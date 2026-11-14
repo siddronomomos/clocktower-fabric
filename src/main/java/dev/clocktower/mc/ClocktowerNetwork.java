@@ -1,8 +1,5 @@
 package dev.clocktower.mc;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
@@ -22,6 +19,7 @@ import net.minecraft.server.permissions.PermissionLevel;
  *   <li>{@link StatePayload} (server to client): the player's grimoire state as JSON.</li>
  *   <li>{@link CardPayload} (server to client): an info card to show on screen.</li>
  *   <li>{@link LinePayload} (server to client): a feedback line, shown inside open screens.</li>
+ *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower}).</li>
  *   <li>{@link ActionPayload} (client to server): something done in a screen.</li>
  * </ul>
  *
@@ -63,6 +61,16 @@ public final class ClocktowerNetwork {
 		}
 	}
 
+	public record OpenPayload() implements CustomPacketPayload {
+		public static final Type<OpenPayload> TYPE = new Type<>(ClocktowerMod.id("open"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, OpenPayload> CODEC = StreamCodec.unit(new OpenPayload());
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
 	public record ActionPayload(String json) implements CustomPacketPayload {
 		public static final Type<ActionPayload> TYPE = new Type<>(ClocktowerMod.id("action"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, ActionPayload> CODEC =
@@ -82,6 +90,7 @@ public final class ClocktowerNetwork {
 		PayloadTypeRegistry.clientboundPlay().registerLarge(StatePayload.TYPE, StatePayload.CODEC, MAX_STATE_BYTES + 16);
 		PayloadTypeRegistry.clientboundPlay().register(CardPayload.TYPE, CardPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(LinePayload.TYPE, LinePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(OpenPayload.TYPE, OpenPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(ActionPayload.TYPE, ActionPayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE, (payload, context) -> {
@@ -101,53 +110,8 @@ public final class ClocktowerNetwork {
 
 	private static void handleAction(ServerPlayer player, String json) {
 		Controller controller = ClocktowerServer.controller();
-		if (controller == null) {
-			return;
+		if (controller != null) {
+			controller.handleAction(actor(player), json);
 		}
-		Actor actor = actor(player);
-		// A few actions need the server's player list, so they're handled here.
-		try {
-			JsonElement parsed = JsonParser.parseString(json);
-			if (parsed.isJsonObject()) {
-				JsonObject o = parsed.getAsJsonObject();
-				String action = o.has("a") ? o.get("a").getAsString() : "";
-				switch (action) {
-					case "addall" -> {
-						for (ServerPlayer online : player.level().getServer().getPlayerList().getPlayers()) {
-							boolean seated = controller.seatNames().stream().anyMatch(n -> n.equalsIgnoreCase(online.getScoreboardName()));
-							if (!online.getUUID().equals(player.getUUID()) && !seated) {
-								controller.addPlayer(actor, online.getUUID(), online.getScoreboardName());
-							}
-						}
-						return;
-					}
-					case "circle.here" -> {
-						controller.setCircle(actor, player.level().dimension().identifier().toString(),
-							player.getX(), player.getY(), player.getZ());
-						return;
-					}
-					case "add", "traveller" -> {
-						String name = o.get("player").getAsString();
-						ServerPlayer target = player.level().getServer().getPlayerList().getPlayerByName(name);
-						if (target == null) {
-							controller.error(actor, name + " isn't online.");
-							return;
-						}
-						if (action.equals("add")) {
-							controller.addPlayer(actor, target.getUUID(), target.getScoreboardName());
-						} else {
-							controller.addTraveller(actor, target.getUUID(), target.getScoreboardName(),
-								o.get("character").getAsString(), o.get("team").getAsString());
-						}
-						return;
-					}
-					default -> {
-					}
-				}
-			}
-		} catch (RuntimeException e) {
-			// Fall through: the controller reports unreadable actions to the player.
-		}
-		controller.handleAction(actor, json);
 	}
 }

@@ -15,7 +15,8 @@ import net.minecraft.client.gui.screens.TitleScreen;
 /**
  * Development only: when Minecraft is started with {@code -Dclocktower.uitest=<folder>}
  * (the {@code runUiScreenshots} Gradle task), opens the grimoire with each sample state
- * in that folder at a few window sizes, saves a screenshot of each, and quits.
+ * in that folder at a few window sizes, saves a screenshot of each, and quits. A sample whose
+ * file name contains "-selected" is shown with the third seat selected.
  * The sample states are written by the {@code UiSamples} test. Never active otherwise.
  */
 final class UiScreenshots {
@@ -80,7 +81,11 @@ final class UiScreenshots {
 		client.getWindow().setGuiScale(size[2]);
 		client.options.guiScale().set(size[2]);
 		client.resizeGui();
-		client.setScreenAndShow(GrimoireScreen.forRole());
+		net.minecraft.client.gui.screens.Screen screen = GrimoireScreen.forRole();
+		if (screen instanceof GrimoireScreen grimoire && sample.getFileName().toString().contains("-selected")) {
+			grimoire.selectedSeat = 3; // shows the buttons for a selected player
+		}
+		client.setScreenAndShow(screen);
 		dev.clocktower.ClocktowerMod.LOGGER.info("Clocktower UI screenshot {}: {} at {}x{} scale {}", step, sample.getFileName(),
 			size[0], size[1], size[2]);
 		shot = false;

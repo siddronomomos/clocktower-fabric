@@ -35,12 +35,16 @@ final class PickerScreen extends Screen {
 			Option option = options.get(i);
 			int x = left + (i % columns) * (buttonW + 4);
 			int y = top + (i / columns) * 22;
-			Button b = Button.builder(Component.literal(option.label()), btn -> {
+			boolean fits = font.width(option.label()) <= buttonW - 8;
+			String shown = fits ? option.label() : font.plainSubstrByWidth(option.label(), buttonW - 8 - font.width("…")) + "…";
+			String tip = fits ? option.tooltip() : option.tooltip() == null || option.tooltip().isEmpty() ? option.label()
+				: option.label() + ": " + option.tooltip();
+			Button b = Button.builder(Component.literal(shown), btn -> {
 				minecraft.setScreenAndShow(parent);
 				onPick.accept(option);
 			}).bounds(x, y, buttonW, 20).build();
-			if (option.tooltip() != null && !option.tooltip().isEmpty()) {
-				b.setTooltip(Tooltip.create(Component.literal(option.tooltip())));
+			if (tip != null && !tip.isEmpty()) {
+				b.setTooltip(Tooltip.create(Component.literal(tip)));
 			}
 			b.visible = y > 20 && y < height - 30;
 			addRenderableWidget(b);

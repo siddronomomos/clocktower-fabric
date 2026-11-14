@@ -38,11 +38,29 @@ public final class Snapshots {
 	private Snapshots() {
 	}
 
-	/** No game is running (or this person isn't in it). */
-	public static String none(boolean canHost) {
+	/**
+	 * What someone outside the game sees: whether a game is running, who runs it and how far along
+	 * it is (all public), whether they are watching, and whether they may host.
+	 *
+	 * @param session the running game, or null
+	 */
+	static String lobby(boolean canHost, Controller.Session session, boolean watching) {
 		JsonObject root = new JsonObject();
 		root.addProperty("role", "none");
 		root.addProperty("canHost", canHost);
+		root.addProperty("watching", watching);
+		if (session != null) {
+			Game game = session.game;
+			JsonObject g = new JsonObject();
+			g.addProperty("storyteller", session.storytellerName);
+			g.addProperty("storytellerOnline", session.storytellerOnline);
+			g.addProperty("phase", game.phase().name().toLowerCase(Locale.ROOT));
+			g.addProperty("day", game.day());
+			g.addProperty("night", game.night());
+			g.addProperty("players", game.seats().size());
+			g.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
+			root.add("game", g);
+		}
 		return root.toString();
 	}
 
@@ -237,7 +255,7 @@ public final class Snapshots {
 
 	/** The part of the day and its timer: {"part": "discussion", "seconds": 272} (-1 seconds: no limit). */
 	private static com.google.gson.JsonElement dayTimer(Controller.Session session) {
-		if (session.dayPart == null) {
+		if (session.dayPart == null || session.game.phase() != dev.clocktower.core.Phase.DAY) {
 			return JsonNull.INSTANCE;
 		}
 		JsonObject o = new JsonObject();

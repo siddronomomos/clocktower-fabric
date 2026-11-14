@@ -10,10 +10,10 @@ loaded. A broken file is refused as a whole and every problem in it is listed, s
 | **Script** | The characters (and optional rules) for one game | `config/clocktower/scripts/*.json` |
 | **Official data** | The published character list, jinxes and night sheet | `config/clocktower/botc/` |
 
-Files are read when the server starts and on `/clocktower st reload`. A script's key is its file name without `.json`,
-keeping only letters and digits: `scripts/My-Town.json` is used with `/clocktower st new mytown`.
- Files over 1 MB are skipped. Broken files are listed in the server log and in the reply to `reload`; the
-other files still load.
+Files are read when the server starts and on `/clocktower reload` (or *Reload config files* in the grimoire). A
+script's key is its file name without `.json`, keeping only letters and digits: `scripts/My-Town.json` has the key
+`mytown`. Scripts are chosen in the grimoire with *Choose script…*. Files over 1 MB are
+skipped. Broken files are listed in the server log and in the reply to the reload; the other files still load.
 
 ## Scripts
 
@@ -105,7 +105,7 @@ is subject to TPI's [Community Created Content Policy](https://bloodontheclockto
 To play with them on your own server:
 
 1. Copy `roles.json`, `jinxes.json` and `nightsheet.json` into `config/clocktower/botc/`.
-2. Restart the server, or run `/clocktower st reload`.
+2. Restart the server, or run `/clocktower reload`.
 
 The server then has:
 

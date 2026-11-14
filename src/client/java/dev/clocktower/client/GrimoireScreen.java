@@ -34,6 +34,8 @@ abstract class GrimoireScreen extends Screen {
 	protected static final int NEUTRAL = 0xFF505050;
 	private static final int MARKED = 0xFFFF3030;
 	private static final int LOG_LINES = 6;
+	/** Text sizes tried, in order, when text doesn't fit its box at full size. */
+	private static final float[] SMALLER_SCALES = {0.75f, 0.5f};
 	private static final int BUTTON_H = 18;
 
 	/** A reminder chip drawn under a seat. */
@@ -71,6 +73,8 @@ abstract class GrimoireScreen extends Screen {
 	private int panelY;
 	private int panelScroll;
 	private int sideWidth;
+	private float rowScale = 1f;
+	private String hoveredRow;
 	private final List<PanelText> panelTexts = new ArrayList<>();
 	private final List<Button> panelButtons = new ArrayList<>();
 	protected final List<Row> rows = new ArrayList<>();
@@ -149,7 +153,9 @@ abstract class GrimoireScreen extends Screen {
 		for (Row row : rows) {
 			widest = Math.max(widest, row.w());
 		}
-		sideWidth = rows.isEmpty() ? 0 : Math.clamp(widest + 10, 70, Math.max(70, width / 6));
+		int sideMax = Math.max(70, width / 6);
+		rowScale = widest + 10 <= sideMax ? 1f : (widest * 0.75f) + 10 <= sideMax ? 0.75f : width < 560 ? 0.5f : 0.75f;
+		sideWidth = rows.isEmpty() ? 0 : Math.clamp((int) (widest * rowScale) + 10, 70, sideMax);
 		int bottom = panelBottom();
 		for (Button b : panelButtons) {
 			b.visible = b.getY() >= 0 && b.getY() + BUTTON_H <= bottom;
@@ -242,6 +248,7 @@ abstract class GrimoireScreen extends Screen {
 		mouseY = my;
 		int panelLeft = width - panelW();
 		int bottom = panelBottom();
+		hoveredRow = null;
 		g.fill(0, 0, panelLeft, height, 0x90080810);
 		if (sideWidth > 0) {
 			g.fill(0, 0, sideWidth, height, 0x60000000);
@@ -250,7 +257,15 @@ abstract class GrimoireScreen extends Screen {
 		drawCircle(g, mx, my);
 		for (Row row : rows) {
 			boolean hover = mx >= row.x() && mx < sideWidth && my >= row.y() && my < row.y() + row.h();
-			g.text(font, fit(row.text(), sideWidth - row.x() - 4), row.x() + 2, row.y() + 1, hover ? WHITE : row.color());
+			String shown = fit(row.text(), (int) ((sideWidth - row.x() - 4) / rowScale));
+			g.pose().pushMatrix();
+			g.pose().translate(row.x() + 2, row.y() + 1 + (rowScale < 1f ? 1 : 0));
+			g.pose().scale(rowScale, rowScale);
+			g.text(font, shown, 0, 0, hover ? WHITE : row.color());
+			g.pose().popMatrix();
+			if (hover && !shown.equals(row.text())) {
+				hoveredRow = row.text();
+			}
 		}
 		g.enableScissor(panelLeft, 0, width, bottom);
 		for (PanelText t : panelTexts) {
@@ -274,6 +289,8 @@ abstract class GrimoireScreen extends Screen {
 			int w = dragging.w();
 			g.fill(mx - w / 2, my - 5, mx + w / 2, my + 6, c.color());
 			g.centeredText(font, fit(c.label(), w - 4), mx, my - 4, WHITE);
+		} else if (hoveredRow != null) {
+			drawTooltip(g, List.of(hoveredRow), mx, my);
 		} else {
 			drawSeatTooltip(g, mx, my);
 		}
@@ -304,7 +321,7 @@ abstract class GrimoireScreen extends Screen {
 		int n = seats.size();
 		Layout l = layout(n);
 		if (n == 0) {
-			g.centeredText(font, "No players yet", l.cx(), l.cy(), GREY);
+			g.centeredText(font, emptyText(), l.cx(), l.cy(), GREY);
 			return;
 		}
 		JsonObject vote = ClientState.obj(state, "vote");
@@ -340,10 +357,13 @@ abstract class GrimoireScreen extends Screen {
 			String text = seatLabel(seat);
 			float labelScale = l.textScale();
 			List<String> label = wrap(text, (int) ((w - 4) / labelScale), 2);
-			if (labelScale > 0.75f && shortened(label, text)) {
-				labelScale = 0.75f;
+			for (float smaller : SMALLER_SCALES) {
+				if (smaller >= labelScale || !shortened(label, text)) {
+					continue;
+				}
+				labelScale = smaller;
 				int room = Math.max(1, (int) ((l.seatH() - strip - 3) / ((font.lineHeight + 1) * labelScale)));
-				label = wrap(text, (int) ((w - 4) / labelScale), Math.min(3, room));
+				label = wrap(text, (int) ((w - 4) / labelScale), Math.min(4, room));
 			}
 			drawLines(g, label, sx + w / 2, sy + strip + 2, labelScale, alive ? WHITE : 0xFFC0C0C0);
 
@@ -514,18 +534,7 @@ abstract class GrimoireScreen extends Screen {
 				if (ClientState.integer(ClientState.state(), "aboutToDie", -1) == e.getKey()) {
 					lines.add("Marked for execution");
 				}
-				int w = 0;
-				for (String line : lines) {
-					w = Math.max(w, font.width(line));
-				}
-				int x = Math.min(mx + 10, width - w - 8);
-				int y = my + 10;
-				g.fill(x - 3, y - 3, x + w + 3, y + lines.size() * (font.lineHeight + 1) + 2, 0xF0100010);
-				g.outline(x - 3, y - 3, w + 6, lines.size() * (font.lineHeight + 1) + 5, 0xFF5000A0);
-				for (String line : lines) {
-					g.text(font, line, x, y, WHITE);
-					y += font.lineHeight + 1;
-				}
+				drawTooltip(g, lines, mx, my);
 				return;
 			}
 		}
@@ -543,6 +552,27 @@ abstract class GrimoireScreen extends Screen {
 			return part;
 		}
 		return left == 0 ? part + ": time's up" : part + " " + left / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", left % 60);
+	}
+
+	private void drawTooltip(GuiGraphicsExtractor g, List<String> lines, int mx, int my) {
+		int w = 0;
+		for (String line : lines) {
+			w = Math.max(w, font.width(line));
+		}
+		int h = lines.size() * (font.lineHeight + 1);
+		int x = Math.max(4, Math.min(mx + 10, width - w - 8));
+		int y = Math.min(my + 10, height - h - 6);
+		g.fill(x - 3, y - 3, x + w + 3, y + h + 2, 0xF0100010);
+		g.outline(x - 3, y - 3, w + 6, h + 5, 0xFF5000A0);
+		for (String line : lines) {
+			g.text(font, line, x, y, WHITE);
+			y += font.lineHeight + 1;
+		}
+	}
+
+	/** What the middle says when nobody is seated. */
+	protected String emptyText() {
+		return "No players yet";
 	}
 
 	/** Text in the middle of the circle. */
@@ -569,14 +599,20 @@ abstract class GrimoireScreen extends Screen {
 		g.pose().popMatrix();
 	}
 
-	/** 1 (or {@code preferred}) if every line fits the width at that size, otherwise ¾. */
+	/** The largest of {@code preferred}, ¾ and ½ at which every line fits the width (½ if none does). */
 	private float scaleToFit(List<String> lines, int maxWidth, float preferred) {
-		for (String line : lines) {
-			if (font.width(line) * preferred > maxWidth) {
-				return 0.75f;
+		float scale = preferred;
+		for (float smaller : SMALLER_SCALES) {
+			boolean fits = true;
+			for (String line : lines) {
+				fits &= font.width(line) * scale <= maxWidth;
 			}
+			if (fits) {
+				return scale;
+			}
+			scale = Math.min(scale, smaller);
 		}
-		return preferred;
+		return scale;
 	}
 
 	/** True if wrapping lost or shortened some of the text. */

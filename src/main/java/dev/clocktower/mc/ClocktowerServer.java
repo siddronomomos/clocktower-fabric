@@ -7,6 +7,11 @@ import dev.clocktower.server.ServerData;
 import dev.clocktower.server.Settings;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -14,6 +19,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -26,6 +33,9 @@ import net.minecraft.server.level.ServerPlayer;
  * the server starts, delivers chat, and reports joins and disconnects.
  */
 public final class ClocktowerServer {
+	private static final int MAX_REMEMBERED_FAILURES = 300;
+	private static final List<String> COMMAND_FAILURES = Collections.synchronizedList(new ArrayList<>());
+	private static final Set<String> LOGGED_FAILURES = Collections.synchronizedSet(new HashSet<>());
 	private static MinecraftServer server;
 	private static Controller controller;
 
@@ -75,12 +85,10 @@ public final class ClocktowerServer {
 		return data;
 	}
 
-	public static boolean isOnline(UUID playerId) {
-		return server != null && server.getPlayerList().getPlayer(playerId) != null;
-	}
-
 	private static void onStarted(MinecraftServer started) {
 		server = started;
+		COMMAND_FAILURES.clear();
+		LOGGED_FAILURES.clear();
 		controller = new Controller(loadData(), new dev.clocktower.server.Messenger() {
 			@Override
 			public void send(UUID player, dev.clocktower.server.Line line) {
@@ -97,21 +105,90 @@ public final class ClocktowerServer {
 		}, new SecureRandom(), (message, error) -> ClocktowerMod.LOGGER.error(message, error));
 		controller.attachStage(new CircleStage(controller.settings(), ClocktowerServer::runCommand),
 			configDir().resolve(Settings.FILE_NAME));
+		controller.attachServer(new dev.clocktower.server.Players() {
+			@Override
+			public List<Person> online() {
+				return server == null ? List.of() : server.getPlayerList().getPlayers().stream()
+					.map(p -> new Person(p.getUUID(), p.getScoreboardName())).toList();
+			}
+
+			@Override
+			public java.util.Optional<Location> locationOf(UUID id) {
+				ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
+				return player == null ? java.util.Optional.empty() : java.util.Optional.of(new Location(
+					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ()));
+			}
+		}, ClocktowerServer::loadData);
 	}
 
 	/**
-	 * Runs one of the circle's commands as the server, without output. The circle
-	 * is built from vanilla display entities this way, so it needs no extra code
-	 * on players' clients.
+	 * Runs one of the circle's commands as the server. The circle is built from vanilla
+	 * display entities this way, so it needs no extra code on players' clients.
+	 *
+	 * <p>Nothing is printed when a command works. A command that fails (a syntax error, or no
+	 * such entity because the circle's chunks aren't loaded) is remembered in
+	 * {@link #commandFailures()} and logged once per kind of failure.
 	 */
 	private static void runCommand(String command) {
 		if (server == null) {
 			return;
 		}
 		try {
-			server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+			CommandSourceStack source = server.createCommandSourceStack().withSource(new CommandSource() {
+				@Override
+				public void sendSystemMessage(Component message) {
+					commandFailed(command, message.getString());
+				}
+
+				@Override
+				public boolean acceptsSuccess() {
+					return false;
+				}
+
+				@Override
+				public boolean acceptsFailure() {
+					return true;
+				}
+
+				@Override
+				public boolean shouldInformAdmins() {
+					return false;
+				}
+			});
+			server.getCommands().performPrefixedCommand(source, command);
 		} catch (RuntimeException e) {
-			ClocktowerMod.LOGGER.warn("Clocktower: circle command failed: {}", command, e);
+			commandFailed(command, String.valueOf(e));
+		}
+	}
+
+	private static void commandFailed(String command, String why) {
+		if (isExpectedFailure(command, why)) {
+			return;
+		}
+		if (COMMAND_FAILURES.size() < MAX_REMEMBERED_FAILURES) {
+			COMMAND_FAILURES.add(command + "  ->  " + why);
+		}
+		String kind = command.split(" ", 2)[0] + ": " + why;
+		if (LOGGED_FAILURES.size() < 30 && LOGGED_FAILURES.add(kind)) {
+			ClocktowerMod.LOGGER.warn("Clocktower: a circle command failed (this kind is logged once): {} -> {}", command, why);
+		}
+	}
+
+	/**
+	 * Commands that are allowed to do nothing: removing a circle that isn't there, standing up a
+	 * player who isn't sitting, clearing a tag that isn't set, or setting a value that is already set.
+	 */
+	static boolean isExpectedFailure(String command, String why) {
+		return why.startsWith("Nothing changed")
+			|| command.startsWith("kill @e[") && why.startsWith("No entity was found")
+			|| command.endsWith(" dismount") && why.contains("is not riding")
+			|| command.startsWith("tag ") && command.contains(" remove ") && why.contains("does not have this tag");
+	}
+
+	/** Circle commands that failed since the server started (at most a few hundred are kept). */
+	public static List<String> commandFailures() {
+		synchronized (COMMAND_FAILURES) {
+			return List.copyOf(COMMAND_FAILURES);
 		}
 	}
 

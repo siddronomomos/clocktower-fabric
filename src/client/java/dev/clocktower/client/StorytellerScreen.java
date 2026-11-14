@@ -205,7 +205,8 @@ final class StorytellerScreen extends GrimoireScreen {
 		if (day) {
 			button("Day ability…", () -> ClientState.act("prompt", "seat", id));
 			buttons("Nominates…", () -> startMode(Mode.NOMINATE, id), "Calls exile…", () -> startMode(Mode.EXILE, id));
-			button("Execute", () -> ClientState.act("execute", "seat", id));
+			buttons("Execute", () -> ClientState.act("execute", "seat", id),
+				"Execute (survives)", () -> ClientState.act("execute", "seat", id, "survives", true));
 		}
 		buttons("Tell…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(id), "Private message", "",
 			t -> ClientState.act("tell", "seat", id, "text", t))), "Add token…", () -> pickToken(id));
@@ -214,6 +215,9 @@ final class StorytellerScreen extends GrimoireScreen {
 		} else {
 			button("Revive", () -> ClientState.act("revive", "seat", id));
 		}
+		buttons("Substitute…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Who takes " + seatName(id) + "'s seat?",
+				"Their Minecraft name (they must be online)", "", n -> ClientState.act("substitute", "seat", id, "player", n))),
+			"Show grimoire…", () -> showGrimoire(id));
 		if (ClientState.str(seat, "traveller", null) != null) {
 			button("Traveller leaves", () -> ClientState.act("leave", "seat", id));
 		}
@@ -231,12 +235,14 @@ final class StorytellerScreen extends GrimoireScreen {
 				buttons("Add everyone", () -> ClientState.act("addall"), "Add player…", () -> minecraft.setScreenAndShow(
 					new TextScreen(this, "Add a player", "Their Minecraft name", "", n -> ClientState.act("add", "player", n))));
 				buttons("Deal characters", () -> ClientState.act("deal"), "Bluffs…", this::pickBluffs);
-				button("Add Fabled…", () -> pickCharacter("Add a Fabled or Loric", true, c -> ClientState.act("fabled", "character", c)));
+				buttons("Add Fabled…", this::pickFabled, "Add Traveller…", this::addTraveller);
 				button("Start the game", () -> ClientState.act("start"));
+				button("Reload config files", () -> ClientState.act("reload"));
 			}
 			case "first_night", "night" -> {
 				if (phase.equals("first_night")) {
 					buttons("Minion info", () -> ClientState.act("minioninfo"), "Demon info", () -> ClientState.act("demoninfo"));
+					button("Change bluffs…", this::pickBluffs);
 				}
 				button("Dawn (start the day)", () -> ClientState.act("next"));
 			}
@@ -260,8 +266,21 @@ final class StorytellerScreen extends GrimoireScreen {
 			button("Announce…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Announce to everyone", "Announcement", "",
 				t -> ClientState.act("announce", "text", t))));
 		}
+		if (!phase.equals("setup") && !phase.equals("ended")) {
+			buttons("Add Traveller…", this::addTraveller, "Add Fabled…", this::pickFabled);
+			button("Declare a winner…", this::declareWinner);
+		}
 		buttons("Build circle here", () -> ClientState.act("circle.here"), "Seat everyone", () -> ClientState.act("seat.all"));
 		button(phase.equals("ended") ? "Close the game" : "End the game", () -> ClientState.act("end"));
+		gap(4);
+		String bluffs = names(ClientState.objects(s, "bluffs"));
+		if (!bluffs.isEmpty()) {
+			text("Demon bluffs: " + bluffs, GREY);
+		}
+		String fabled = names(ClientState.objects(s, "fabled"));
+		if (!fabled.isEmpty()) {
+			text("Fabled and Loric in play: " + fabled, GREY);
+		}
 		gap(6);
 		text("Drag tokens between players. Right-click a token: public/private. Shift-click: remove.", GREY);
 	}
@@ -305,6 +324,67 @@ final class StorytellerScreen extends GrimoireScreen {
 				capital(ClientState.str(c, "type", "")) + ": " + ClientState.str(c, "ability", "")))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, o -> onPick.accept(o.id())));
+	}
+
+	private static String names(List<JsonObject> characters) {
+		return String.join(", ", characters.stream().map(c -> ClientState.str(c, "name", "?")).toList());
+	}
+
+	private void pickFabled() {
+		pickCharacter("Add a Fabled or Loric", true, c -> ClientState.act("fabled", "character", c));
+	}
+
+	/** Asks for an online player, a Traveller character and an alignment, then adds them to the circle. */
+	private void addTraveller() {
+		List<PickerScreen.Option> travellers = ClientState.objects(ClientState.state(), "characters").stream()
+			.filter(c -> "traveller".equals(ClientState.str(c, "type", "")))
+			.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""), ClientState.str(c, "ability", "")))
+			.toList();
+		if (travellers.isEmpty()) {
+			ClientState.log("error", "This script has no Traveller characters.");
+			return;
+		}
+		List<PickerScreen.Option> teams = List.of(new PickerScreen.Option("good", "Good", null), new PickerScreen.Option("evil", "Evil", null));
+		minecraft.setScreenAndShow(new TextScreen(this, "Add a Traveller", "Their Minecraft name (they must be online)", "",
+			name -> minecraft.setScreenAndShow(new PickerScreen(this, name + " travels as", travellers,
+				character -> minecraft.setScreenAndShow(new PickerScreen(this, name + " the " + character.label() + " is", teams,
+					team -> ClientState.act("traveller", "player", name, "character", character.id(), "team", team.id())))))));
+	}
+
+	/** Ends the game by hand, for wins the mod can't see. */
+	private void declareWinner() {
+		List<PickerScreen.Option> teams = List.of(new PickerScreen.Option("good", "Good wins", "Ends the game now"),
+			new PickerScreen.Option("evil", "Evil wins", "Ends the game now"));
+		minecraft.setScreenAndShow(new PickerScreen(this, "Declare a winner (ends the game)", teams,
+			team -> ClientState.act("win.declare", "team", team.id())));
+	}
+
+	/**
+	 * Shows a player the grimoire (for characters that see it). The text starts as the true
+	 * grimoire; the Storyteller can change it before it is sent as a private message.
+	 */
+	private void showGrimoire(int toSeat) {
+		List<String> parts = new ArrayList<>();
+		for (JsonObject seat : ClientState.objects(ClientState.state(), "seats")) {
+			JsonObject character = ClientState.obj(seat, "char");
+			JsonObject believes = ClientState.obj(seat, "believes");
+			StringBuilder part = new StringBuilder(ClientState.str(seat, "name", "?")).append(": ")
+				.append(character == null ? "?" : ClientState.str(character, "name", "?"));
+			if (believes != null) {
+				part.append(" (believes ").append(ClientState.str(believes, "name", "?")).append(')');
+			}
+			if (!ClientState.bool(seat, "alive")) {
+				part.append(", dead");
+			}
+			List<String> tokens = ClientState.objects(seat, "tokens").stream().map(t -> ClientState.str(t, "label", "")).toList();
+			if (!tokens.isEmpty()) {
+				part.append(" [").append(String.join(", ", tokens)).append(']');
+			}
+			parts.add(part.toString());
+		}
+		minecraft.setScreenAndShow(new TextScreen(this, "Show " + seatName(toSeat) + " the grimoire (edit before sending)",
+			"What they see", "The grimoire: " + String.join("; ", parts), TextScreen.LONG,
+			text -> ClientState.act("tell", "seat", toSeat, "text", text)));
 	}
 
 	private void pickBluffs() {

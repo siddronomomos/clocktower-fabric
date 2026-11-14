@@ -85,6 +85,13 @@ class UiSamples {
 		n.kill(night.host(), "Papa");
 		n.handleAction(night.host(), "{\"a\":\"wake\",\"seat\":3}");
 		write("3-storyteller-9-night.json", night.chat(), night.host().id());
+		write("6-storyteller-9-night-selected.json", night.chat(), night.host().id());
+
+		// Someone outside that game opens their grimoire while its Storyteller is offline.
+		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", true);
+		n.playerLeft(night.host().id());
+		n.requestState(passerby);
+		write("7-lobby-game-running.json", night.chat(), passerby.id());
 
 		// Setup with 7 players, and a 5-player game from a player's side.
 		Table setup = table(7);
@@ -94,6 +101,8 @@ class UiSamples {
 		small.controller().start(small.host());
 		small.controller().next(small.host());
 		write("5-player-5-day.json", small.chat(), small.players().get(0).id());
+		small.controller().nominate(small.host(), "Notch", "Papa");
+		write("8-storyteller-5-day-selected.json", small.chat(), small.host().id());
 		assertTrue(Files.exists(OUT.resolve("5-player-5-day.json")));
 	}
 }

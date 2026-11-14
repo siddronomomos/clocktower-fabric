@@ -13,8 +13,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 2. **Counts that differ from the standard numbers produce a warning, not an error**, because some characters change the
    setup. A game with no Demon is refused. (`Game.start`)
 3. **The same character held twice** produces a warning, not an error. (`Game.start`)
-4. **Demon bluffs** must be up to 3 different good characters (Townsfolk or Outsiders) that nobody holds.
-   (`Game.setDemonBluffs`)
+4. **Demon bluffs** are normally up to 3 different good characters (Townsfolk or Outsiders) that nobody holds. Anything
+   else is a warning the Storyteller can confirm (#46). (`Game.setDemonBluffs`)
 
 ## Information
 
@@ -23,13 +23,14 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 6. **Alignment.** A player is told their alignment explicitly only if they're a Traveller, or if their alignment differs
    from the one their true character normally has. Otherwise it's implied by the character they're told.
    (`Game.toldTeam`)
-7. **Minion and Demon info** happens only on the first night, only with 7 or more players (not counting Travellers), and
-   only when the Storyteller triggers that step. Minions and Demons are identified by their *true* character type. If a
+7. **Minion and Demon info** is given when the Storyteller triggers that step. It's on the night sheet only on the
+   first night with 7 or more players (not counting Travellers); giving it at another time or with fewer players is a
+   warning (#46). Minions and Demons are identified by their *true* character type. If a
    player falsely believes they're evil, the Storyteller sends them fake info by hand. (`Game.giveMinionInfo`,
    `Game.giveDemonInfo`)
 8. **Traveller characters are public; Traveller alignments are secret.** (`PlayerView.PublicSeat`)
-9. **Reminder tokens are Storyteller-only.** A player's death is shown by their alive/dead state, not by a reminder
-   token. (`ReminderToken`, `Seat.isAlive`)
+9. **Reminder tokens are Storyteller-only unless made public** (#49). A player's death is shown by their alive/dead
+   state, not by a reminder token. (`ReminderToken`, `Seat.isAlive`)
 
 ## Night
 
@@ -37,8 +38,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     markers `dusk`, `minioninfo`, `demoninfo` and `dawn`. Characters act where the sheet places them. Entries after
     `dawn` act after dawn. A character missing from the sheet but with its own night-order number wakes just before
     dawn, ordered by that number. The same character held twice follows seat order. The server's default sheet is loaded
-    from `config/clocktower/night_order.json`. A script with its own `firstNight`/`otherNight` lists replaces it for
-    that game (wired up with the script importer). The sheet is validated: it must start with `dusk` and contain
+    from `config/clocktower/night_order.json` (or `botc/nightsheet.json`). A script with its own
+    `firstNight`/`otherNight` lists replaces it for that game (#30). The sheet is validated: it must start with `dusk` and contain
     `dawn`, the first night must contain `minioninfo` and `demoninfo`, other nights must not, and there can be no
     duplicates. (`NightOrderSheet`, `NightOrder`)
 11. **Dead players stay on the night sheet, flagged as dead.** Whether they act is the Storyteller's call, because some
@@ -47,8 +48,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 
 ## Nominations and voting
 
-13. Only **living** players may nominate. Each player may nominate once per day and be nominated once per day.
-    **Self-nomination is allowed.** **Dead players can be nominated.** (`Game.nominate`)
+13. Normally only **living** players nominate, and each player nominates once per day and is nominated once per day.
+    Breaking any of these is a warning the Storyteller can confirm (#46). **Self-nomination is allowed.** **Dead
+    players can be nominated.** (`Game.nominate`, `Game.nominationWarnings`)
 14. **Vote threshold:** at least half the living players, rounded up. **Living Travellers count** toward this.
     (`Game.voteThreshold`)
 15. **About to die:** a nomination that reaches the threshold and gets *more* votes than any earlier nomination that day
@@ -57,7 +59,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 16. **Ghost votes:** a dead player has one vote for the rest of the game. It's spent when the vote is counted with their
     hand up. Raising and then lowering a hand doesn't spend it. A revived player gets their ghost vote back for their
     next death. (`Game.closeVote`, `Game.revive`) **(check revival)**
-17. **One execution per day.** After an execution, no more nominations can be made that day. Executing a dead player is
+17. **One execution per day.** After an execution, a further nomination or execution that day is a warning the
+    Storyteller can confirm (#46). Executing a dead player is
     allowed, counts as the day's execution, and they stay dead. An execution may be marked as not killing (for
     abilities that survive execution); it still counts. (`Game.execute`)
 18. **End of day:** whoever is about to die when the Storyteller moves to night is executed. If nobody is about to die,
@@ -86,8 +89,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the dusk execution meets a win, the day stays open until the Storyteller decides. Ability hooks still run before
     the check, so an ability that, for example, makes a Minion the new Demon means no win is proposed at all. A hook
     that crashes is skipped and reported to the Storyteller. (`Game.confirmWin`, `Game.dismissWin`, `GameListener`)
-25. Character-specific win conditions call `Game.proposeWinner` from their ability hook (milestone 4), which the
-    Storyteller confirms the same way. `Game.declareWinner` ends the game at once and is for the Storyteller only.
+25. Character-specific win conditions are suggested by their ability and proposed with `Game.proposeWinner`, which the
+    Storyteller confirms the same way. `Game.declareWinner` (*Declare a winner…* in the grimoire) ends the game at once
+    and is for the Storyteller only.
 
 ## Robustness
 
@@ -120,7 +124,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 35. **Actions run for the believed character; reactions run for the true character.** A player who believes they're
     the Slayer is woken and prompted as the Slayer, but their shot never works. A Saint's loss condition depends on
     them really being the Saint. (`AbilityRunner`)
-36. **One action per player per night, and dead players don't act**. Choosing nobody, where allowed, counts as tonight's action but doesn't use up a once-per-game
+36. **Normally one action per player per night, and dead players don't act.** Acting twice, or for a dead player, is a
+    warning the Storyteller can confirm (#46). Choosing nobody, where allowed, counts as tonight's action but doesn't use up a once-per-game
     ability. (`AbilityRunner.resolveNight`)
 37. **Protection** stops the Demon's kill only; it lasts until dawn. A "kill even if protected" ability ignores it.
     Executions ignore it. (`ActionAbilities.protect`, `demonKill`, `killOnce`)
@@ -186,7 +191,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote count. Characters
     and tokens never appear there. (`CircleStage.label`)
 54. **The execution animation is only a show.** The game state (death, ghost vote) changes when the Storyteller clicks
-    *Execute*; the cage, bell and soul fire follow. A player who survives gets a totem effect instead.
+    *Execute* or goes to dusk; the cage, bell and soul fire follow. A player who survives gets a totem effect instead.
 55. **The day has two parts: discussion, then nominations.** Each has a timer the Storyteller sets (defaults in
     `settings.json`; 0 = no limit). When the discussion time is up, nominations open by themselves; the Storyteller can
     open them early, and recording a nomination opens them too. (`Controller.DayPart`)
@@ -195,3 +200,18 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 57. **When the nomination time is up nothing happens on its own** except a bell: the Storyteller decides when to go to
     dusk. A nomination after the time is up is a warning the Storyteller can confirm.
 58. **Dusk executes the player marked for execution** (#18), and the execution animation plays for them.
+
+## Screens and people
+
+59. **Everything the Storyteller does is in the grimoire.** Chat only carries announcements, private information and a
+    log. The few commands left are for players without the client mod, and `reload`. (`ActionDispatcher`,
+    `ClocktowerCommands`)
+60. **People outside the game see only public facts about it:** who the Storyteller is and whether they're online, the
+    phase, the number of players and the script. (`Snapshots.lobby`)
+61. **Taking over needs the Storyteller to be offline**, permission to host, and not being a player in that game. The
+    previous Storyteller returns as someone outside the game. (`Controller.takeOver`)
+62. **A substitute gets the seat as it is:** character, alignment, alive or dead, votes and the private messages the seat
+    has received. The person who left keeps nothing. The Storyteller can't be a substitute. Private guesses and notes
+    belong to a person, so the substitute starts with none. (`Controller.substitute`)
+63. **"Show grimoire" is a private message the Storyteller can edit first.** It starts as the true grimoire (characters,
+    believed characters, deaths and tokens). (`StorytellerScreen.showGrimoire`)

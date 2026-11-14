@@ -28,20 +28,26 @@ toolmaker data files into `config/clocktower/botc/`. They aren't part of the mod
 [docs/SCRIPTS.md](docs/SCRIPTS.md#the-official-characters-and-base-scripts).
 
 Optional: put a night order in `config/clocktower/night_order.json`, extra role packs in `config/clocktower/packs/`,
-and scripts in `config/clocktower/scripts/`. Then run `/clocktower st reload` or restart. See
+and scripts in `config/clocktower/scripts/`. Then run `/clocktower reload` or restart. See
 [docs/SCRIPTS.md](docs/SCRIPTS.md).
 
 ## Play
 
-See **[docs/COMMANDS.md](docs/COMMANDS.md)** for how to set up and run a game. The short version:
+Everything is done from the grimoire: press **G**. See **[docs/GRIMOIRE.md](docs/GRIMOIRE.md)** and
+**[docs/CIRCLE.md](docs/CIRCLE.md)**. The short version, for the Storyteller:
 
-- `/clocktower st new tb`, then `/clocktower st addall`, `/clocktower st deal` and `/clocktower st start`
-- Click through the night sheet, use `/clocktower st next` for dawn, and players use `/clocktower nominate` and
-  `/clocktower vote yes`
+1. Press **G** and *Start a new game*. Then *Choose script…*, *Add everyone*, *Deal characters* and *Start the game*.
+2. Stand where the circle should be and press *Build circle here* (once; it's remembered).
+3. At night, click through the night sheet on the left, then *Dawn*.
+4. By day, players talk until the timer ends, then nominations open. Record each nomination (*Nominates…*) and press
+   *Start the clock* for the vote. *Dusk* executes the player marked for execution.
+
+Players press **G** to see their character, vote and keep notes.
 
 ## Compatibility
 
-- **Commands:** the mod registers only `/clocktower`, so it can't collide with other mods' commands.
+- **Commands:** the mod registers only `/clocktower`, so it can't collide with other mods' commands. See
+  [docs/COMMANDS.md](docs/COMMANDS.md).
 - **Permissions:** `clocktower:play` (everyone by default) and `clocktower:storyteller` (op level 2 by default). These
   work with any permission mod that supports the Fabric Permission API, and fall back to vanilla op levels.
 - **Chat:** the mod doesn't touch normal chat. It only sends system messages to specific players, so chat mods and the
@@ -65,6 +71,7 @@ among other things requires community content to be free and non-commercial.
 | `gradlew runClient` | Opens Minecraft with the mod (single-player worlds with cheats on let you be Storyteller) |
 | `gradlew runServer` | Runs a dev server in `run/` (accept the EULA in `run/eula.txt` first) |
 | `gradlew test runUiScreenshots` | Development: screenshots of the grimoire screens with sample states, in `run/uitest/screenshots` |
+| `gradlew runWorldCheck` | Development: plays a short game in a real single-player world and checks the circle there; screenshots in `run/worldcheck/screenshots`, problems in `run/worldcheck/worldcheck-findings.txt` |
 
 | Folder | What goes there |
 |---|---|
@@ -72,7 +79,7 @@ among other things requires community content to be free and non-commercial.
 | `src/main/java/dev/clocktower/core/script` | Script and role pack importer |
 | `src/main/java/dev/clocktower/core/ability` | Ability behaviours and the runner that applies them |
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
-| `src/main/java/dev/clocktower/mc` | Minecraft glue: the `/clocktower` commands, chat formatting, server events |
+| `src/main/java/dev/clocktower/mc` | Minecraft glue: networking, the few `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The mod's own data files |
 | `src/client/java` | Client-only code: the grimoire screens, info-card overlay, G key; never loaded on a dedicated server |
 | `src/test/java` | Unit tests |
@@ -81,7 +88,7 @@ among other things requires community content to be free and non-commercial.
 
 - [docs/GRIMOIRE.md](docs/GRIMOIRE.md): the Storyteller's and players' grimoire screens
 - [docs/CIRCLE.md](docs/CIRCLE.md): the circle of cushions, the voting clock, executions and `settings.json`
-- [docs/COMMANDS.md](docs/COMMANDS.md): the chat commands (being replaced by the screens)
+- [docs/COMMANDS.md](docs/COMMANDS.md): the few chat commands that remain, and permissions
 - [docs/SCRIPTS.md](docs/SCRIPTS.md): script, role pack and night order files
 - [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds
 - [docs/RULES-NOTES.md](docs/RULES-NOTES.md): every rule interpretation the engine makes

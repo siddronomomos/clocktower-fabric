@@ -28,7 +28,7 @@ public final class ClientState {
 	private static Card card;
 	private static String clockKey = "";
 	private static long clockChangedAt;
-	private static String dayTimerKey = "";
+
 	private static long dayTimerChangedAt;
 
 	private ClientState() {
@@ -46,12 +46,8 @@ public final class ClientState {
 					clockKey = key;
 					clockChangedAt = System.currentTimeMillis();
 				}
-				JsonObject day = obj(state, "dayTimer");
-				String dayKey = day == null ? "" : str(day, "part", "") + "/" + integer(day, "seconds", -1);
-				if (!dayKey.equals(dayTimerKey)) {
-					dayTimerKey = dayKey;
-					dayTimerChangedAt = System.currentTimeMillis();
-				}
+				// The server's number is what's left right now, so the local countdown restarts from every state.
+				dayTimerChangedAt = System.currentTimeMillis();
 			}
 		} catch (RuntimeException e) {
 			dev.clocktower.ClocktowerMod.LOGGER.warn("Clocktower: ignored an unreadable grimoire state", e);

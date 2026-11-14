@@ -43,8 +43,15 @@ See [CIRCLE.md](CIRCLE.md) for the circle of cushions in the world and the votin
 - **The circle:** *Build circle here* puts the circle of cushions where you stand; *Seat everyone* sits every player
   on their cushion.
 - **Winning:** *Confirm win* or *Dismiss* when a win condition is met.
-- **Setup:** choose a script, add everyone online or a single player, deal characters, pick bluffs, add Fabled, then
-  start the game.
+- **Setup:** choose a script, add everyone online or a single player, deal characters, pick bluffs, add Fabled and
+  Travellers, then start the game. The panel lists the Demon's bluffs and the Fabled in play. *Reload config files*
+  rereads the config folder.
+- **People:** *Add Traveller…* (any time) asks for an online player, a Traveller character and an alignment.
+  *Substitute…* gives a selected player's seat, with its character, to another online player.
+- **Executions:** *Execute* or *Execute (survives)*, for abilities that survive an execution.
+- **Show grimoire…** writes out the whole grimoire for a selected player (for characters that see it). You can edit
+  the text before it's sent as a private message.
+- **Declare a winner…** ends the game by hand, for wins the mod can't see.
 
 ## Player's grimoire
 
@@ -56,6 +63,15 @@ See [CIRCLE.md](CIRCLE.md) for the circle of cushions in the world and the votin
 - **Votes:** when someone is nominated, *Raise my hand* / *Lower my hand*. Once the clock reaches you, your vote is
   locked in.
 - **What you've been told:** your character, the cards and information the Storyteller has given you.
+
+## Outside the game
+
+If you aren't in the game, **G** shows the lobby: who is running a game and how far along it is. *Watch this game* lets
+you hear its public announcements. If you may host:
+
+- *Start a new game* when none is running.
+- *Take over as Storyteller* when the Storyteller is offline.
+- *Reload config files*.
 
 ## Info cards
 

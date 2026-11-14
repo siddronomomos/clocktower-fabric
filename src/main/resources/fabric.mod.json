@@ -16,6 +16,9 @@
 		],
 		"client": [
 			"dev.clocktower.client.ClocktowerClient"
+		],
+		"fabric-client-gametest": [
+			"dev.clocktower.client.WorldCheck"
 		]
 	},
 	"depends": {

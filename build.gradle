@@ -32,6 +32,15 @@ loom {
 			vmArg "-Dclocktower.uitest=${file('build/uitest').absolutePath}"
 			runDir "run/uitest"
 		}
+		// Development only: plays a short game in a real single-player world and checks the
+		// circle there (commands accepted, seating, screenshots). Run "gradlew runWorldCheck".
+		worldCheck {
+			client()
+			name "World check"
+			vmArg "-Dfabric.client.gametest"
+			vmArg "-Dfabric.client.gametest.modid=clocktower"
+			runDir "run/worldcheck"
+		}
 	}
 }
 

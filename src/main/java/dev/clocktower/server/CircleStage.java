@@ -21,13 +21,17 @@ import java.util.function.Consumer;
  * Seats go clockwise (seen from above) starting north of the centre, the same
  * order as the grimoire screen. Every entity is tagged {@code clocktower}.
  *
- * <p>This class only produces commands; the Minecraft side runs them.
+ * <p>This class only produces commands; the Minecraft side runs them. Entity data follows
+ * Minecraft 26.3: a block is written as its id ({@code block_state:"minecraft:red_wool"}) or as
+ * {@code {id:"...",properties:{...}}}. {@code gradlew runWorldCheck} runs every command in a real world.
  */
 public final class CircleStage implements Stage {
 	static final String TAG = "clocktower";
 	private static final double CUSHION_HEIGHT = 0.25;
 	/** The hand lies on the floor like a clock face, so the centre stays free for executions. */
 	private static final double HAND_HEIGHT = 0.02;
+	/** Just above a seated player's head, so everyone in the circle can read it without looking up. */
+	private static final double LABEL_HEIGHT = 2.1;
 	private static final int MAX_TELEPORT_TICKS = 59;
 	private static final int MARKED_GLOW = 0xFF3030;
 
@@ -151,17 +155,17 @@ public final class CircleStage implements Stage {
 			float facing = (yawTowards(i, count) + 180) % 360;
 			run(in() + "summon minecraft:item_display " + num(p[0]) + " " + num(c.y() + CUSHION_HEIGHT) + " " + num(p[1])
 				+ " {" + tags + "\"ct_seat\"],Rotation:[" + num(facing) + "f,0f]}");
-			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(c.y() + 2.7) + " " + num(p[1])
+			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(c.y() + LABEL_HEIGHT) + " " + num(p[1])
 				+ " {" + tags + "\"ct_label\"],billboard:\"center\",background:0,shadow:1b,text:" + label(seat) + "}");
 			shown.put(seat.seatId(), seat);
 		}
 		double handLength = Math.max(1.0, c.radiusFor(count) - 1.0);
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f],block_state:{Name:\"minecraft:gold_block\"},"
+			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
 			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.07f,0f,0f],"
 			+ "scale:[0.14f,0.06f," + num(handLength) + "f]}}");
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y()) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:{Name:\"minecraft:gold_block\"},"
+			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:\"minecraft:gold_block\","
 			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.15f,0f,-0.15f],"
 			+ "scale:[0.3f,0.12f,0.3f]}}");
 		shownCentre = centreText(view);
@@ -183,7 +187,7 @@ public final class CircleStage implements Stage {
 
 	private String cushionData(SeatView seat) {
 		Settings.Circle c = settings.circle();
-		return "{block_state:{Name:\"" + (seat.alive() ? c.cushion() : c.deadCushion()) + "\"},Glowing:"
+		return "{block_state:\"" + (seat.alive() ? c.cushion() : c.deadCushion()) + "\",Glowing:"
 			+ (seat.marked() ? "1b" : "0b") + ",glow_color_override:" + (seat.marked() ? MARKED_GLOW : -1) + "}";
 	}
 
@@ -304,7 +308,7 @@ public final class CircleStage implements Stage {
 			String props = side[2] == 1 ? "north:\"true\",south:\"true\"" : "east:\"true\",west:\"true\"";
 			start.add(in() + "summon minecraft:block_display " + num(c.x() + side[0]) + " " + num(c.y() + 6) + " "
 				+ num(c.z() + side[1]) + " {Tags:[\"" + TAG + "\",\"ct_cage\"],teleport_duration:20,"
-				+ "block_state:{Name:\"minecraft:iron_bars\",Properties:{" + props + "}},"
+				+ "block_state:{id:\"minecraft:iron_bars\",properties:{" + props + "}},"
 				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.5f,0f,-0.5f],"
 				+ "scale:[1f,2.2f,1f]}}");
 		}

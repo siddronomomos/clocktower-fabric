@@ -85,8 +85,17 @@ go back to their cushion, now grey if they died.
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
 | `execution.animation` | `false` to skip the execution animation. |
 
-Edit the file and run `/clocktower st reload` (or restart). Wrong values fall back to the defaults, and the server log
+Edit the file and press *Reload config files* in the grimoire, or run `/clocktower reload`, or restart. Wrong values fall back to the defaults, and the server log
 says which.
+
+## How this was checked
+
+`gradlew runWorldCheck` opens Minecraft, creates a single-player world and plays a short seven-player game through the
+real game code. It checks that Minecraft accepts every command the circle runs, that the cushions, labels and clock
+hand exist, that the player is seated and is put back after standing up during nominations, and that everything is
+removed when the game ends. It saves screenshots of each stage. Six of its seven players are offline stand-ins, so it
+doesn't replace a game with real players: several people being moved and seated at once, and the sounds, have only
+been checked that way.
 
 ## Not yet
 

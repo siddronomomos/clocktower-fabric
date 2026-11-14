@@ -28,6 +28,9 @@ public final class ClocktowerClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.LinePayload.TYPE,
 			(payload, context) -> context.client().execute(() -> ClientState.log(payload.kind(), payload.text())));
 
+		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.OpenPayload.TYPE,
+			(payload, context) -> context.client().execute(() -> openGrimoire(context.client())));
+
 		KeyMapping.Category category = KeyMapping.Category.register(ClocktowerMod.id("clocktower"));
 		openGrimoire = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.grimoire", InputConstants.KEY_G, category));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {

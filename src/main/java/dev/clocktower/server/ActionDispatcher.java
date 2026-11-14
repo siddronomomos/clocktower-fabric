@@ -45,11 +45,19 @@ final class ActionDispatcher {
 			case "note.add" -> c.addNote(actor, a.integer("seat"), a.str("label"));
 			case "note.move" -> c.moveNote(actor, a.integer("id"), a.integer("seat"));
 			case "note.remove" -> c.removeNote(actor, a.integer("id"));
+			case "watch" -> c.watch(actor);
 			// ---- hosting
 			case "new" -> c.newGame(actor, a.optStr("script"));
 			case "end" -> c.endGame(actor);
+			case "takeover" -> c.takeOver(actor);
+			case "reload" -> c.reload(actor);
+			case "circle.here" -> c.setCircleHere(actor);
 			case "script" -> c.useScript(actor, a.str("script"));
 			// ---- setup
+			case "add" -> c.addOnline(actor, a.str("player"));
+			case "addall" -> c.addAllOnline(actor);
+			case "traveller" -> c.addTravellerNamed(actor, a.str("player"), a.str("character"), a.str("team"));
+			case "substitute" -> c.substituteNamed(actor, a.seat("seat"), a.str("player"));
 			case "remove" -> c.removePlayer(actor, a.seat("seat"));
 			case "deal" -> c.deal(actor);
 			case "assign" -> c.assign(actor, a.seat("seat"), a.str("character"));

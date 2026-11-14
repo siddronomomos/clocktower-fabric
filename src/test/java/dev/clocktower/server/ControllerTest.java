@@ -130,8 +130,9 @@ class ControllerTest {
 	void storytellerResolvesAnAbilityAndSendsTheSuggestedInformation() {
 		fixedFivePlayerGame();
 		controller.act(host, "Player1", List.of());
-		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> l.text().startsWith("[Send:")
-			&& "/clocktower st sendinfo Player1".equals(l.clickCommand())));
+		assertEquals("1 of your living neighbours is evil.", chat.lastState(host.id()).getAsJsonArray("pendingInfo")
+			.get(0).getAsJsonObject().get("text").getAsString(), "the Storyteller's grimoire offers it; nothing is sent yet");
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.contains("neighbours")));
 		controller.sendInfo(host, "Player1");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).contains("1 of your living neighbours is evil."));
 		controller.sendInfo(host, "Player1");
@@ -149,7 +150,7 @@ class ControllerTest {
 	}
 
 	@Test
-	void nightSheetLinesAreClickable() {
+	void theStorytellersChatHasNoCommandButtons() {
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
 			controller.addPlayer(host, p(i).id(), p(i).name());
@@ -157,8 +158,14 @@ class ControllerTest {
 		}
 		chat.clear();
 		controller.start(host);
-		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> "/clocktower st prompt Player2".equals(l.clickCommand())));
-		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> "/clocktower st next".equals(l.clickCommand())));
+		assertTrue(chat.lastState(host.id()).getAsJsonArray("nightSheet").size() > 2, "the night sheet is in the grimoire state");
+		controller.prompt(host, "Player2");
+		controller.act(host, "Player2", List.of("Player1"));
+		controller.next(host);
+		controller.nominate(host, "Player1", "Player2");
+		controller.nominate(host, "Player1", "Player3");
+		assertTrue(chat.lines(host.id()).stream().allMatch(l -> l.clickCommand() == null),
+			"the Storyteller works from the grimoire; chat lines never point at commands");
 	}
 
 	// ---------------------------------------------------------- voting
@@ -197,9 +204,8 @@ class ControllerTest {
 		chat.clear();
 		controller.nominate(host, "Player3", "Player2");
 		assertEquals(List.of("Player2 has already been nominated today."), chat.texts(host.id(), Line.Kind.WARNING).subList(0, 1));
-		Line confirm = chat.lines(host.id()).stream().filter(l -> l.text().equals("[Do it anyway]")).findFirst().orElseThrow();
 		assertFalse(chat.texts(p(5).id()).stream().anyMatch(t -> t.contains("nominates")), "nothing happened yet");
-		int id = Integer.parseInt(confirm.clickCommand().substring((Controller.ST + " confirm ").length()));
+		int id = chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt();
 		controller.confirm(host, id);
 		assertTrue(chat.texts(p(5).id(), Line.Kind.PUBLIC).contains("Player3 nominates Player2."));
 		controller.confirm(host, id);
@@ -214,10 +220,10 @@ class ControllerTest {
 		chat.clear();
 		controller.act(host, "Player4", List.of("Player3")); // Imp
 		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).contains("Suggested: Kill Player3"));
-		Line apply = chat.lines(host.id()).stream().filter(l -> l.text().equals("[Apply]")).findFirst().orElseThrow();
+		int suggestion = chat.lastState(host.id()).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt();
 		controller.next(host);
 		assertFalse(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 died last night."), "not applied, so nobody died");
-		controller.applySuggestion(host, Integer.parseInt(apply.clickCommand().substring((Controller.ST + " apply ").length())));
+		controller.applySuggestion(host, suggestion);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 has died."));
 	}
 
@@ -271,7 +277,7 @@ class ControllerTest {
 		fixedFivePlayerGame();
 		controller.next(host);
 		controller.execute(host, "Player4", true); // the Imp
-		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> "/clocktower st win confirm".equals(l.clickCommand())));
+		assertEquals("good", chat.lastState(host.id()).getAsJsonObject("pendingWin").get("team").getAsString());
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before it's confirmed");
 		controller.confirmWin(host);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Good wins! The Demon is dead."));
@@ -297,11 +303,11 @@ class ControllerTest {
 	@Test
 	void anotherHostCanTakeOverOnlyWhenTheStorytellerIsOffline() {
 		fixedFivePlayerGame();
-		controller.takeOver(otherHost, true);
+		controller.takeOver(otherHost);
 		assertTrue(chat.texts(otherHost.id(), Line.Kind.ERROR).getFirst().startsWith("Host is online"));
 		controller.playerLeft(host.id());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().anyMatch(t -> t.startsWith("The Storyteller has disconnected")));
-		controller.takeOver(otherHost, false);
+		controller.takeOver(otherHost);
 		assertTrue(controller.isStoryteller(otherHost.id()));
 		controller.next(otherHost);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Day 1 begins."));
@@ -311,7 +317,8 @@ class ControllerTest {
 	void playerCannotTakeOverTheirOwnGame() {
 		Actor playingHost = new Actor(p(1).id(), p(1).name(), true);
 		fixedFivePlayerGame();
-		controller.takeOver(playingHost, false);
+		controller.playerLeft(host.id());
+		controller.takeOver(playingHost);
 		assertTrue(chat.texts(playingHost.id(), Line.Kind.ERROR).getFirst().contains("You are playing in this game"));
 	}
 

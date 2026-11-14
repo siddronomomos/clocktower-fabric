@@ -14,21 +14,30 @@ final class TextScreen extends Screen {
 	private final Screen parent;
 	private final String hint;
 	private final String initial;
+	/** Enough for a whole grimoire. */
+	static final int LONG = 2000;
 	private final Consumer<String> onDone;
+	private final int maxLength;
 	private EditBox box;
 
 	TextScreen(Screen parent, String title, String hint, String initial, Consumer<String> onDone) {
+		this(parent, title, hint, initial, 256, onDone);
+	}
+
+	TextScreen(Screen parent, String title, String hint, String initial, int maxLength, Consumer<String> onDone) {
 		super(Component.literal(title));
 		this.parent = parent;
 		this.hint = hint;
 		this.initial = initial == null ? "" : initial;
+		this.maxLength = maxLength;
 		this.onDone = onDone;
 	}
 
 	@Override
 	protected void init() {
-		box = new EditBox(font, width / 2 - 150, height / 2 - 10, 300, 20, Component.literal(hint));
-		box.setMaxLength(256);
+		int boxWidth = maxLength > 256 ? Math.max(300, width - 40) : Math.min(300, width - 20);
+		box = new EditBox(font, width / 2 - boxWidth / 2, height / 2 - 10, boxWidth, 20, Component.literal(hint));
+		box.setMaxLength(maxLength);
 		box.setHint(Component.literal(hint));
 		box.setValue(initial);
 		addRenderableWidget(box);

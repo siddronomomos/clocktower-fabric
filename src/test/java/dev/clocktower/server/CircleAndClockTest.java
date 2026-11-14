@@ -128,6 +128,25 @@ class CircleAndClockTest {
 		assertEquals(-3.5, saved.circle().z());
 	}
 
+	/**
+	 * Minecraft 26.3 reads a block in entity data as its id, or as {id, properties}. The older
+	 * {Name, Properties} form is silently dropped, leaving invisible displays (found by runWorldCheck).
+	 */
+	@Test
+	void blocksAreWrittenTheWayMinecraft26Reads() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.kill(host, "Player2");
+		controller.execute(host, "Player3", true);
+		ticks(5);
+		List<String> withBlocks = commandsMatching("block_state");
+		assertTrue(withBlocks.size() >= 12, "cushions, hand, hub and cage");
+		for (String command : withBlocks) {
+			assertFalse(command.contains("Name:") || command.contains("Properties:"), command);
+			assertTrue(command.contains("block_state:\"minecraft:") || command.contains("block_state:{id:\"minecraft:"), command);
+		}
+		assertTrue(withBlocks.stream().anyMatch(c -> c.contains("block_state:{id:\"minecraft:iron_bars\",properties:{north:\"true\",south:\"true\"}}")));
+	}
+
 	@Test
 	void seatsGoClockwiseFromNorthLikeTheScreen() {
 		CircleStage stage = new CircleStage(Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0)), c -> { });
