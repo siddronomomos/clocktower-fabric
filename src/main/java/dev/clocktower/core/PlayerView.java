@@ -13,8 +13,9 @@ import java.util.List;
  * @param toldTeam  the alignment the player has been told, or null if only implied by their character
  * @param phase     current phase
  * @param day       current day number
- * @param circle    public facts about everyone in the circle, in seat order
- * @param inbox     private messages this player has received
+ * @param circle       public facts about everyone in the circle, in seat order
+ * @param inbox        private messages this player has received
+ * @param publicTokens reminder tokens the Storyteller has made public
  */
 public record PlayerView(
 	int seatId,
@@ -24,7 +25,8 @@ public record PlayerView(
 	Phase phase,
 	int day,
 	List<PublicSeat> circle,
-	List<Message> inbox
+	List<Message> inbox,
+	List<ReminderToken> publicTokens
 ) {
 	/**
 	 * What everyone can see about a seat. Traveller characters are public;

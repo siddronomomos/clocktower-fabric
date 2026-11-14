@@ -6,11 +6,13 @@ import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Abilities that change the game: protection, poison, kills, and triggered effects. */
+/**
+ * Abilities that change the game: protection, poison, kills, and triggered
+ * effects. They only ever suggest the change; the Storyteller applies it.
+ */
 final class ActionAbilities {
 	private ActionAbilities() {
 	}
@@ -21,7 +23,7 @@ final class ActionAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Ask them to choose another player to protect tonight.", 1, 1, false, false))
+					? Optional.of(Ability.prompt(ctx, "They choose another player to protect tonight.", 1, 1, false, false))
 					: Optional.empty();
 			}
 
@@ -29,9 +31,9 @@ final class ActionAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
 				if (!ctx.broken()) {
-					ctx.placeToken("Protected", target, TokenEffect.PROTECTED, AbilityContext.Expiry.DAWN);
+					ctx.suggestToken("Protected", target, TokenEffect.PROTECTED, AbilityContext.Expiry.DAWN);
 				}
-				return ctx.effect(target.name() + " is protected tonight.");
+				return ctx.effect(target.name() + " would be protected from the Demon tonight.");
 			}
 		};
 	}
@@ -42,7 +44,7 @@ final class ActionAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Ask them to choose a player to poison.", 1, 1, true, false))
+					? Optional.of(Ability.prompt(ctx, "They choose a player to poison.", 1, 1, true, false))
 					: Optional.empty();
 			}
 
@@ -50,15 +52,15 @@ final class ActionAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
 				if (!ctx.broken()) {
-					ctx.placeToken("Poisoned", target, TokenEffect.POISONED, AbilityContext.Expiry.DUSK);
+					ctx.suggestToken("Poisoned", target, TokenEffect.POISONED, AbilityContext.Expiry.DUSK);
 				}
-				return ctx.effect(target.name() + " is poisoned tonight and tomorrow.");
+				return ctx.effect(target.name() + " would be poisoned tonight and tomorrow.");
 			}
 
 			@Override
 			public void onDeath(AbilityContext ctx, Seat dead, DeathCause cause) {
 				if (dead.id() == ctx.owner().id()) {
-					ctx.runner().removeTokensPlacedBy(ctx.owner());
+					ctx.runner().suggestRemovingTokensPlacedBy(ctx.owner(), "The " + ctx.role().name() + " died, so their poison ends");
 				}
 			}
 		};
@@ -71,7 +73,7 @@ final class ActionAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Ask them to choose a player to kill.", 1, 1, true, false))
+					? Optional.of(Ability.prompt(ctx, "They choose a player to kill.", 1, 1, true, false))
 					: Optional.empty();
 			}
 
@@ -82,21 +84,18 @@ final class ActionAbilities {
 					return ctx.effect("");
 				}
 				if (!target.isAlive()) {
-					return ctx.effect(target.name() + " is already dead; nothing happens.");
+					return ctx.effect(target.name() + " is already dead; nothing would happen.");
 				}
-				if (ctx.game().hasEffect(target.id(), TokenEffect.PROTECTED)) {
-					return ctx.effect(target.name() + " is protected and survives.");
-				}
-				ctx.game().kill(target.id(), DeathCause.NIGHT_KILL);
-				List<String> poisoned = new ArrayList<>();
+				boolean isProtected = ctx.game().hasEffect(target.id(), TokenEffect.PROTECTED);
+				ctx.suggestKill(target, DeathCause.NIGHT_KILL, isProtected ? "they are protected!" : "");
 				if (poisonNeighbours) {
 					for (Seat neighbour : ctx.game().livingNeighbours(target.id())) {
-						ctx.placeToken("Poisoned", neighbour, TokenEffect.POISONED, AbilityContext.Expiry.DUSK);
-						poisoned.add(neighbour.name());
+						ctx.suggestToken("Poisoned", neighbour, TokenEffect.POISONED, AbilityContext.Expiry.DUSK);
 					}
 				}
-				return ctx.effect(target.name() + " dies."
-					+ (poisoned.isEmpty() ? "" : " Their neighbours " + String.join(" and ", poisoned) + " are poisoned until dusk."));
+				return ctx.effect(isProtected
+					? target.name() + " is protected, so they would normally survive."
+					: target.name() + " would die." + (poisonNeighbours ? " Their living neighbours would be poisoned until dusk." : ""));
 			}
 		};
 	}
@@ -124,10 +123,10 @@ final class ActionAbilities {
 					return ctx.effect("");
 				}
 				if (!target.isAlive()) {
-					return ctx.effect(target.name() + " is already dead; nothing happens. The ability is used up.");
+					return ctx.effect(target.name() + " is already dead; nothing would happen. The ability is used up.");
 				}
-				ctx.game().kill(target.id(), DeathCause.NIGHT_KILL);
-				return ctx.effect(target.name() + " dies, even if protected.");
+				ctx.suggestKill(target, DeathCause.NIGHT_KILL, "even if protected");
+				return ctx.effect(target.name() + " would die, even if protected.");
 			}
 		};
 	}
@@ -139,7 +138,7 @@ final class ActionAbilities {
 				if (ctx.used()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "Once per game: publicly choose a player. If they are the Demon, they die.",
+				return Optional.of(Ability.prompt(ctx, "Once per game: they publicly choose a player. If that player is the Demon, they die.",
 					1, 1, true, false));
 			}
 
@@ -147,14 +146,12 @@ final class ActionAbilities {
 			public AbilityResult day(AbilityContext ctx, List<Seat> targets) {
 				ctx.markUsed();
 				Seat target = targets.getFirst();
-				ctx.game().announce(ctx.owner().name() + " uses their ability on " + target.name() + ".");
 				boolean hit = !ctx.broken() && target.isAlive() && target.trueRole().type() == CharacterType.DEMON;
 				if (hit) {
-					ctx.game().kill(target.id(), DeathCause.DAY_KILL);
-					return ctx.effect(target.name() + " is the Demon and dies.");
+					ctx.suggestKill(target, DeathCause.DAY_KILL, "they are the Demon");
+					return ctx.effect(target.name() + " is the Demon and would die.");
 				}
-				ctx.game().announce("Nothing happens.");
-				return ctx.effect(target.name() + " is not the Demon; nothing happens.");
+				return ctx.effect(target.name() + " is not the Demon; nothing would happen.");
 			}
 		};
 	}
@@ -172,8 +169,7 @@ final class ActionAbilities {
 				if (ctx.broken()) {
 					ctx.game().tellStoryteller(ctx.label() + " was nominated for the first time, but their ability isn't working.");
 				} else if (nominator.team() == Team.EVIL && nominator.isAlive()) {
-					ctx.game().kill(nominator.id(), DeathCause.DAY_KILL);
-					ctx.game().tellStoryteller(ctx.label() + " was nominated by an evil player, who dies.");
+					ctx.suggestKill(nominator, DeathCause.DAY_KILL, "evil player nominated the " + ctx.role().name());
 				} else {
 					ctx.game().tellStoryteller(ctx.label() + " was nominated for the first time by a good player; nothing happens.");
 				}

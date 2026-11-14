@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.Audience;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.List;
@@ -12,14 +13,15 @@ import org.junit.jupiter.api.Test;
 
 class PassiveAbilityTest {
 	@Test
-	void drunkIsDrunkAndWokenAsTheTownsfolkTheyBelieveIn() {
+	void drunkDrunkTokenIsSuggestedAtStartAndTheyAreWokenAsTheirBelievedTownsfolk() {
 		Table t = Table.of("drunk", "poisoner", "washerwoman", "imp", "investigator");
 		t.game().setBelievedCharacter(1, Table.role("empath"));
 		t.start();
+		assertEquals("Place \"Drunk\" on P1", t.runner().pendingSuggestions().getFirst().text());
+		t.applyAll();
 		assertTrue(t.game().hasEffect(1, TokenEffect.DRUNK));
 		assertTrue(t.runner().nightPrompt(1).isPresent(), "woken as the Empath");
-		AbilityResult result = t.night(1);
-		assertFalse(result.worked());
+		assertFalse(t.night(1).worked());
 		assertTrue(t.seat(1).inbox().getFirst().text().startsWith("You are the Empath."));
 	}
 
@@ -31,41 +33,50 @@ class PassiveAbilityTest {
 	}
 
 	@Test
-	void saintExecutionProposesAWinForTheOtherTeam() {
+	void saintExecutionSuggestsTheOtherTeamWins() {
 		Table t = Table.of("saint", "poisoner", "washerwoman", "imp", "empath").start().next();
 		t.game().execute(1, true);
-		assertEquals(Team.EVIL, t.game().pendingWin().orElseThrow().winner());
-		assertEquals("The Saint was executed.", t.game().pendingWin().orElseThrow().reason());
+		Suggestion win = t.runner().pendingSuggestions().getFirst();
+		assertEquals("evil wins: The Saint was executed.", win.text());
+		assertEquals(Phase.DAY, t.game().phase(), "not until the Storyteller says so");
+		t.runner().apply(win.id());
+		assertEquals(Team.EVIL, t.game().result().orElseThrow().winner());
 	}
 
 	@Test
 	void poisonedSaintCanBeExecutedSafely() {
 		Table t = Table.of("saint", "poisoner", "washerwoman", "imp", "empath").start();
-		t.night(2, 1);
+		t.nightApplied(2, 1);
 		t.next();
 		t.game().execute(1, true);
-		assertTrue(t.game().pendingWin().isEmpty());
+		assertTrue(t.runner().pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.DeclareWin));
 	}
 
 	@Test
 	void saintKilledAtNightIsNotAnExecution() {
 		Table t = Table.of("saint", "poisoner", "washerwoman", "imp", "empath").toNightTwo();
-		t.night(4, 1);
-		assertTrue(t.game().pendingWin().isEmpty());
+		t.nightApplied(4, 1);
+		assertTrue(t.runner().pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.DeclareWin));
 	}
 
 	@Test
-	void recluseGetsNoGhostVote() {
+	void recluseGhostVoteRemovalIsSuggested() {
 		Table t = Table.of("recluse", "poisoner", "washerwoman", "imp", "empath").start().next();
 		t.game().kill(1, DeathCause.DAY_KILL);
+		assertTrue(t.seat(1).hasGhostVote(), "not until applied");
+		t.applyAll();
 		assertFalse(t.seat(1).hasGhostVote());
 	}
 
 	@Test
-	void scarletwomanBecomesTheDemonWithFiveOrMoreAlive() {
+	void scarletwomanTakeoverIsSuggestedAndApplyingItClearsTheWaitingWin() {
 		Table t = Table.of("empath", "washerwoman", "investigator", "seamstress", "ravenkeeper", "scarletwoman", "imp").start().next();
 		t.game().execute(7, true);
-		assertTrue(t.game().pendingWin().isEmpty(), "a Demon is still alive");
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "the Demon is dead for now");
+		Suggestion takeover = t.runner().pendingSuggestions().getFirst();
+		assertEquals("P6 (Scarlet Woman) becomes the Imp", takeover.text());
+		t.runner().apply(takeover.id());
+		assertTrue(t.game().pendingWin().isEmpty());
 		assertEquals(CharacterType.DEMON, t.seat(6).trueRole().type());
 		assertEquals("You are now the Imp. Each night*, choose a player: they die.", t.seat(6).inbox().getLast().text());
 		t.next();
@@ -78,7 +89,7 @@ class PassiveAbilityTest {
 		t.game().kill(1, DeathCause.DAY_KILL);
 		t.game().execute(4, true); // 4 alive when the Demon dies
 		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner());
-		assertEquals(CharacterType.MINION, t.seat(3).trueRole().type());
+		assertEquals(List.of(), t.runner().pendingSuggestions());
 	}
 
 	@Test

@@ -9,6 +9,11 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -84,8 +89,15 @@ public final class ClocktowerServer {
 			return;
 		}
 		ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-		if (player != null) {
-			player.sendSystemMessage(ChatFormat.toComponent(line));
+		if (player == null) {
+			return;
 		}
+		if (line.kind() == dev.clocktower.server.Line.Kind.CARD) {
+			// Until the client screens exist, cards are shown as an on-screen title.
+			player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
+			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(line.text()).withStyle(ChatFormatting.LIGHT_PURPLE)));
+			player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(line.detail() == null ? "" : line.detail())));
+		}
+		player.sendSystemMessage(ChatFormat.toComponent(line));
 	}
 }

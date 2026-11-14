@@ -1,7 +1,7 @@
 package dev.clocktower.core.ability;
 
+import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
-import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
@@ -9,13 +9,15 @@ import java.util.Optional;
 import java.util.Random;
 
 /**
- * Everything an ability needs while it runs.
+ * Everything an ability needs while it runs. Abilities never change the game
+ * directly: they {@linkplain #suggest suggest} changes, which the Storyteller
+ * applies or not.
  *
  * @param game   the game
  * @param owner  the seat whose ability this is
  * @param role   the character providing the ability
- * @param broken true if the ability must have no effect (poisoned, drunk, or the player only believes
- *               they have this character)
+ * @param broken true if the ability doesn't work (poisoned, drunk, or the player only believes
+ *               they have this character); abilities make no suggestions then
  * @param runner the runner, for per-game ability state
  */
 public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean broken, AbilityRunner runner) {
@@ -35,32 +37,47 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 		runner.markUsed(owner, role);
 	}
 
-	/** Places a token from this ability that the runner removes automatically. */
-	public ReminderToken placeToken(String label, Seat target, TokenEffect effect, Expiry expiry) {
-		return runner.placeToken(this, label, target, effect, expiry);
-	}
-
 	public Optional<Seat> executedToday() {
 		return runner.executedToday();
+	}
+
+	/** Suggests a change for the Storyteller to apply. */
+	public Suggestion suggest(String text, Suggestion.Effect effect) {
+		return runner.suggest(text, effect);
+	}
+
+	public Suggestion suggestToken(String label, Seat target, TokenEffect effect, Expiry expiry) {
+		String until = switch (expiry) {
+			case DAWN -> " (until dawn)";
+			case DUSK -> " (until dusk)";
+			case NEVER -> "";
+		};
+		return suggest("Place \"" + label + "\" on " + target.name() + until,
+			new Suggestion.PlaceToken(role.id(), label, target.id(), effect, expiry, owner.id()));
+	}
+
+	public Suggestion suggestKill(Seat target, DeathCause cause, String why) {
+		return suggest("Kill " + target.name() + (why == null || why.isBlank() ? "" : " (" + why + ")"),
+			new Suggestion.Kill(target.id(), cause));
 	}
 
 	/** An information result: the true answer, flagged if the ability isn't working. */
 	public AbilityResult info(String trueAnswer) {
 		String note = label() + (broken
-			? ": ability not working (poisoned, drunk or misled). True answer: " + trueAnswer + " You may show something else."
-			: ": " + trueAnswer);
+			? ": ability not working (poisoned, drunk or misled). True answer: " + trueAnswer + " Tell them whatever you choose."
+			: ": true answer: " + trueAnswer);
 		return new AbilityResult(!broken, note, trueAnswer);
 	}
 
-	/** An effect result. When broken, nothing happened. */
-	public AbilityResult effect(String whatHappened) {
+	/** An effect result. When broken, nothing is suggested. */
+	public AbilityResult effect(String whatItWouldDo) {
 		String note = label() + (broken
-			? ": ability not working (poisoned, drunk or misled), so nothing happens."
-			: ": " + whatHappened);
+			? ": ability not working (poisoned, drunk or misled), so it has no effect."
+			: ": " + whatItWouldDo);
 		return new AbilityResult(!broken, note, null);
 	}
 
-	/** When a token placed by an ability is removed automatically. */
+	/** When a token placed by an ability should come off again (suggested to the Storyteller). */
 	public enum Expiry {
 		/** At the next dawn (e.g. protection for one night). */
 		DAWN,

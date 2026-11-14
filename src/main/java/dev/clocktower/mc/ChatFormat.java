@@ -15,14 +15,18 @@ final class ChatFormat {
 	static Component toComponent(Line line) {
 		MutableComponent prefix = switch (line.kind()) {
 			case PUBLIC -> Component.literal("[Clocktower] ").withStyle(ChatFormatting.DARK_AQUA);
-			case PRIVATE -> Component.literal("[Only you] ").withStyle(ChatFormatting.DARK_PURPLE);
+			case PRIVATE, CARD -> Component.literal("[Only you] ").withStyle(ChatFormatting.DARK_PURPLE);
 			case STORYTELLER -> Component.literal("[Storyteller] ").withStyle(ChatFormatting.DARK_GRAY);
+			case WARNING -> Component.literal("[Warning] ").withStyle(ChatFormatting.GOLD);
 			default -> Component.empty();
 		};
 		MutableComponent body = switch (line.kind()) {
 			case PUBLIC -> Component.literal(line.text()).withStyle(ChatFormatting.YELLOW);
 			case PRIVATE -> Component.literal(line.text()).withStyle(ChatFormatting.LIGHT_PURPLE);
+			case CARD -> Component.literal(line.text() + (line.detail() == null || line.detail().isEmpty() ? "" : ": " + line.detail()))
+				.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD);
 			case STORYTELLER -> Component.literal(line.text()).withStyle(ChatFormatting.GRAY);
+			case WARNING -> Component.literal(line.text()).withStyle(ChatFormatting.YELLOW);
 			case FEEDBACK -> Component.literal(line.text()).withStyle(ChatFormatting.WHITE);
 			case ERROR -> Component.literal(line.text()).withStyle(ChatFormatting.RED);
 			case HEADER -> Component.literal("— " + line.text() + " —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);

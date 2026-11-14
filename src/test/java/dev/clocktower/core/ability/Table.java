@@ -47,7 +47,20 @@ record Table(Game game, AbilityRunner runner) {
 	}
 
 	AbilityResult day(int seatId, Integer... targets) {
-		return runner.useDayAbility(seatId, List.of(targets));
+		return runner.resolveDay(seatId, List.of(targets));
+	}
+
+	/** Resolves a night action and applies everything it suggests, as a Storyteller who agrees would. */
+	AbilityResult nightApplied(int seatId, Integer... targets) {
+		AbilityResult result = night(seatId, targets);
+		result.suggestions().forEach(s -> runner.apply(s.id()));
+		return result;
+	}
+
+	/** Applies every waiting suggestion. */
+	Table applyAll() {
+		runner.pendingSuggestions().forEach(s -> runner.apply(s.id()));
+		return this;
 	}
 
 	Seat seat(int id) {

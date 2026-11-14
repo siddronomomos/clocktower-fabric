@@ -164,10 +164,10 @@ class ControllerTest {
 	// ---------------------------------------------------------- voting
 
 	@Test
-	void playersNominateAndVoteAndTheStorytellerCounts() {
+	void storytellerRecordsANominationPlayersVoteAndTheStorytellerCounts() {
 		fixedFivePlayerGame();
 		controller.next(host); // day 1
-		controller.nominate(p(1), "Player2");
+		controller.nominate(host, "Player1", "Player2");
 		assertTrue(chat.lines(p(3).id()).stream().anyMatch(l -> "/clocktower vote yes".equals(l.clickCommand())));
 		controller.vote(p(1), true);
 		controller.vote(p(3), true);
@@ -178,21 +178,90 @@ class ControllerTest {
 	}
 
 	@Test
-	void nonPlayersCannotNominateOrVote() {
+	void onlyTheStorytellerRecordsNominationsAndOnlyPlayersVote() {
 		fixedFivePlayerGame();
 		controller.next(host);
-		controller.nominate(outsider, "Player1");
+		controller.nominate(p(1), "Player1", "Player2");
+		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getFirst().startsWith("Only the Storyteller"));
+		controller.nominate(host, "Player1", "Player2");
+		controller.vote(outsider, true);
 		assertEquals("You aren't playing in this game.", chat.texts(outsider.id(), Line.Kind.ERROR).getFirst());
 	}
 
 	@Test
-	void bluffedDayAbilityLooksTheSameAsAMiss() {
+	void secondNominationOfTheSamePlayerNeedsConfirming() {
 		fixedFivePlayerGame();
 		controller.next(host);
-		controller.useAbility(p(3), List.of("Player4"));
-		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 uses their ability on Player4."));
-		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Nothing happens."));
-		assertTrue(chat.received(host.id(), "claimed a day ability they don't have"));
+		controller.nominate(host, "Player1", "Player2");
+		controller.closeVote(host);
+		chat.clear();
+		controller.nominate(host, "Player3", "Player2");
+		assertEquals(List.of("Player2 has already been nominated today."), chat.texts(host.id(), Line.Kind.WARNING).subList(0, 1));
+		Line confirm = chat.lines(host.id()).stream().filter(l -> l.text().equals("[Do it anyway]")).findFirst().orElseThrow();
+		assertFalse(chat.texts(p(5).id()).stream().anyMatch(t -> t.contains("nominates")), "nothing happened yet");
+		int id = Integer.parseInt(confirm.clickCommand().substring((Controller.ST + " confirm ").length()));
+		controller.confirm(host, id);
+		assertTrue(chat.texts(p(5).id(), Line.Kind.PUBLIC).contains("Player3 nominates Player2."));
+		controller.confirm(host, id);
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("That warning has expired"), "a confirmation works once");
+	}
+
+	@Test
+	void abilityEffectsAreSuggestedAndAppliedByTheStoryteller() {
+		fixedFivePlayerGame();
+		controller.next(host);
+		controller.next(host); // night 2
+		chat.clear();
+		controller.act(host, "Player4", List.of("Player3")); // Imp
+		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).contains("Suggested: Kill Player3"));
+		Line apply = chat.lines(host.id()).stream().filter(l -> l.text().equals("[Apply]")).findFirst().orElseThrow();
+		controller.next(host);
+		assertFalse(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 died last night."), "not applied, so nobody died");
+		controller.applySuggestion(host, Integer.parseInt(apply.clickCommand().substring((Controller.ST + " apply ").length())));
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 has died."));
+	}
+
+	@Test
+	void wakingADeadPlayerNeedsConfirmingAndCardsGoOnlyToThatPlayer() {
+		fixedFivePlayerGame();
+		controller.next(host);
+		controller.kill(host, "Player1");
+		controller.next(host); // night 2
+		chat.clear();
+		controller.wake(host, "Player1");
+		assertTrue(chat.texts(host.id(), Line.Kind.WARNING).contains("Player1 is dead; dead players normally don't act."));
+		assertTrue(chat.texts(p(1).id()).isEmpty());
+		controller.wake(host, "Player2");
+		assertEquals("Wake up", chat.lines(p(2).id()).getFirst().text());
+		controller.showCardFromWords(host, "Player2", "this_is_the_demon", List.of("Player4"));
+		Line card = chat.lines(p(2).id()).stream().filter(l -> l.kind() == Line.Kind.CARD && l.text().equals("This is the Demon"))
+			.findFirst().orElseThrow();
+		assertEquals("Player4", card.detail());
+		for (int i : new int[] {1, 3, 4, 5}) {
+			assertTrue(chat.lines(p(i).id()).stream().noneMatch(l -> l.kind() == Line.Kind.CARD), "card leaked to Player" + i);
+		}
+		assertTrue(chat.received(host.id(), "[to Player2] This is the Demon: Player4"));
+		controller.me(p(2));
+		assertTrue(chat.texts(p(2).id(), Line.Kind.PRIVATE).stream().anyMatch(t -> t.contains("This is the Demon: Player4")),
+			"cards are kept in the player's notes");
+	}
+
+	@Test
+	void customCardsTakeTheirTitleFromTheText() {
+		fixedFivePlayerGame();
+		controller.wake(host, "Player1");
+		controller.showCardFromWords(host, "Player1", "custom", List.of("You", "feel", "uneasy"));
+		assertTrue(chat.lines(p(1).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You feel uneasy")));
+	}
+
+	@Test
+	void publicTokensAppearInEveryPlayersViewOnlyWhenTheStorytellerSaysSo() {
+		fixedFivePlayerGame();
+		controller.addToken(host, "Player3", "Safe", null);
+		controller.setTokenPublic(host, 1, true);
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The Storyteller places a \"Safe\" token by Player3."));
+		controller.setTokenPublic(host, 1, false);
+		assertTrue(chat.received(host.id(), "\"Safe\" is now private."));
 	}
 
 	// --------------------------------------------------- winning

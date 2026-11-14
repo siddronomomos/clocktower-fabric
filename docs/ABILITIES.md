@@ -13,15 +13,20 @@ A character without a `behaviour` still works. The Storyteller runs it by hand u
 
 ## How abilities run
 
-- **Night and day actions.** The Storyteller opens a player's prompt, which says what to ask and how many players to
-  choose. They enter the player's choices and the mod resolves them. **Effects** (poison, protection, kills) are
-  applied automatically. **Information** is only *suggested*: the Storyteller sees the true answer and decides what to
-  show the player.
-- **Reactions** (to deaths, executions, nominations and setup) run on their own.
+- **The Storyteller decides everything.** They wake a player, open the prompt (what to ask, how many players to
+  choose) and enter the player's choices. The mod works out the result:
+  - **Information:** the Storyteller sees the true answer and tells the player that, or anything else.
+  - **Effects** (poison, protection, kills, character changes): the mod makes **suggestions**, such as *Place
+    "Poisoned" on P1 (until dusk)* or *Kill P3*. The Storyteller applies or dismisses each one. Nothing changes until
+    they do.
+- **Reactions** (to deaths, executions, nominations and setup) also only make suggestions. That includes token expiry:
+  at dawn and dusk the mod suggests removing the tokens that have run out.
+- **Unusual actions are warnings.** Waking a dead player, acting twice in a night, or an unusual target shows a warning
+  with *[Do it anyway]*.
 - **An ability doesn't work** if its player is poisoned or drunk. An action also doesn't work if the player only
   *believes* they have the character. In that case effects don't happen, and for information the Storyteller still sees
   the true answer, flagged as "not working", and may show something else.
-- Each player acts **at most once per night**. Dead players don't act.
+- Normally each player acts **once per night** and dead players don't act; the Storyteller can override both.
 - Information uses each player's true character and alignment. A character that "might register as" something else
   (like the Butler) is the Storyteller's call.
 

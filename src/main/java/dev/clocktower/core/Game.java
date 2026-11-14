@@ -124,22 +124,32 @@ public final class Game {
 
 	/** The three good characters shown to the Demon as safe bluffs. */
 	public void setDemonBluffs(List<RoleDefinition> bluffs) {
+		setDemonBluffs(bluffs, false);
+	}
+
+	/**
+	 * Sets the bluffs. Unusual choices (more than 3, evil characters, characters
+	 * in play, repeats) are warnings the Storyteller can override.
+	 */
+	public void setDemonBluffs(List<RoleDefinition> bluffs, boolean override) {
 		requireNotEnded();
+		List<String> warnings = new ArrayList<>();
 		if (bluffs.size() > 3) {
-			throw new GameRuleException("The Demon is shown at most 3 bluffs, not " + bluffs.size() + ".");
+			warnings.add("The Demon is normally shown at most 3 bluffs, not " + bluffs.size() + ".");
 		}
 		Set<String> inPlay = seats.stream().filter(Seat::hasRole).map(s -> s.trueRole().id()).collect(Collectors.toSet());
 		for (RoleDefinition bluff : bluffs) {
 			if (bluff.type() != CharacterType.TOWNSFOLK && bluff.type() != CharacterType.OUTSIDER) {
-				throw new GameRuleException(bluff.name() + " can't be a bluff: bluffs must be good characters.");
+				warnings.add(bluff.name() + " is not a good character; bluffs are normally good.");
 			}
 			if (inPlay.contains(bluff.id())) {
-				throw new GameRuleException(bluff.name() + " can't be a bluff: it is in play.");
+				warnings.add(bluff.name() + " is in play.");
 			}
 		}
 		if (bluffs.stream().map(RoleDefinition::id).distinct().count() != bluffs.size()) {
-			throw new GameRuleException("The same character can't be shown as a bluff twice.");
+			warnings.add("The same character is shown twice.");
 		}
+		RuleWarning.check(warnings, override);
 		demonBluffs.clear();
 		demonBluffs.addAll(bluffs);
 	}
@@ -363,7 +373,13 @@ public final class Game {
 
 	/** First night, 7+ players: each Minion learns the Demon and the other Minions. */
 	public void giveMinionInfo() {
-		requireEvilInfoAllowed();
+		giveMinionInfo(false);
+	}
+
+	/** Gives Minion info; outside the first night or with fewer than 7 players it's a warning to override. */
+	public void giveMinionInfo(boolean override) {
+		requireInProgress();
+		RuleWarning.check(evilInfoWarnings(), override);
 		List<Seat> minions = seatsOfType(CharacterType.MINION);
 		String demons = names(seatsOfType(CharacterType.DEMON));
 		for (Seat minion : minions) {
@@ -375,7 +391,13 @@ public final class Game {
 
 	/** First night, 7+ players: the Demon learns their Minions and the bluffs. */
 	public void giveDemonInfo() {
-		requireEvilInfoAllowed();
+		giveDemonInfo(false);
+	}
+
+	/** Gives Demon info; outside the first night or with fewer than 7 players it's a warning to override. */
+	public void giveDemonInfo(boolean override) {
+		requireInProgress();
+		RuleWarning.check(evilInfoWarnings(), override);
 		String minions = names(seatsOfType(CharacterType.MINION));
 		String bluffs = demonBluffs.stream().map(RoleDefinition::name).collect(Collectors.joining(", "));
 		for (Seat demon : seatsOfType(CharacterType.DEMON)) {
@@ -389,6 +411,7 @@ public final class Game {
 
 	// -------------------------------------------------------- reminders
 
+	/** Places a private reminder token (only the Storyteller sees it). */
 	public ReminderToken placeReminder(String sourceRoleId, String label, int seatId, TokenEffect effect) {
 		requireNotEnded();
 		seat(seatId);
@@ -396,7 +419,7 @@ public final class Game {
 			throw new GameRuleException("A reminder token needs a label.");
 		}
 		ReminderToken token = new ReminderToken(nextTokenId++, label, sourceRoleId == null ? "" : sourceRoleId, seatId,
-			effect == null ? TokenEffect.NONE : effect);
+			effect == null ? TokenEffect.NONE : effect, false);
 		tokens.add(token);
 		return token;
 	}
@@ -405,6 +428,41 @@ public final class Game {
 		if (!tokens.removeIf(t -> t.id() == tokenId)) {
 			throw new GameRuleException("There is no reminder token " + tokenId + ".");
 		}
+	}
+
+	/** Moves a reminder token next to another seat (dragging it in the grimoire). */
+	public ReminderToken moveReminder(int tokenId, int seatId) {
+		seat(seatId);
+		return replaceToken(tokenId, t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), seatId, t.effect(), t.isPublic()));
+	}
+
+	/**
+	 * Makes a token public (shown in every player's grimoire) or private again.
+	 * Only the Storyteller decides this.
+	 */
+	public ReminderToken setReminderPublic(int tokenId, boolean isPublic) {
+		ReminderToken token = replaceToken(tokenId,
+			t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), t.seatId(), t.effect(), isPublic));
+		if (isPublic && phase != Phase.SETUP) {
+			announce("The Storyteller places a \"" + token.label() + "\" token by " + seat(token.seatId()).name() + ".");
+		}
+		return token;
+	}
+
+	/** Tokens the Storyteller has made public. */
+	public List<ReminderToken> publicReminders() {
+		return tokens.stream().filter(ReminderToken::isPublic).toList();
+	}
+
+	private ReminderToken replaceToken(int tokenId, java.util.function.UnaryOperator<ReminderToken> change) {
+		for (int i = 0; i < tokens.size(); i++) {
+			if (tokens.get(i).id() == tokenId) {
+				ReminderToken updated = change.apply(tokens.get(i));
+				tokens.set(i, updated);
+				return updated;
+			}
+		}
+		throw new GameRuleException("There is no reminder token " + tokenId + ".");
 	}
 
 	public List<ReminderToken> remindersOn(int seatId) {
@@ -543,14 +601,17 @@ public final class Game {
 	 * @param dies false if an ability means the executed player survives
 	 */
 	public void execute(int seatId, boolean dies) {
+		execute(seatId, dies, false);
+	}
+
+	/** Executes a player; a second execution in a day is a warning the Storyteller can override. */
+	public void execute(int seatId, boolean dies, boolean override) {
 		requirePhase(Phase.DAY);
-		if (executedToday) {
-			throw new GameRuleException("There has already been an execution today.");
-		}
 		if (currentVote != null) {
 			throw new GameRuleException("Close or cancel the current vote first.");
 		}
 		Seat seat = seat(seatId);
+		RuleWarning.check(executedToday ? List.of("There has already been an execution today.") : List.of(), override);
 		executedToday = true;
 		aboutToDieSeatId = null;
 		announce(seat.name() + " is executed.");
@@ -585,22 +646,19 @@ public final class Game {
 
 	/** A living player nominates someone for execution. Each player nominates and is nominated at most once per day. */
 	public Nomination nominate(int nominatorSeatId, int nomineeSeatId) {
+		return nominate(nominatorSeatId, nomineeSeatId, false);
+	}
+
+	/**
+	 * Records a nomination (the Storyteller enters what was said). Breaking the
+	 * usual limits is a warning the Storyteller can override.
+	 */
+	public Nomination nominate(int nominatorSeatId, int nomineeSeatId, boolean override) {
 		requirePhase(Phase.DAY);
 		requireNoVoteInProgress();
-		if (executedToday) {
-			throw new GameRuleException("Nominations are closed: there has already been an execution today.");
-		}
 		Seat nominator = seat(nominatorSeatId);
 		Seat nominee = seat(nomineeSeatId);
-		if (!nominator.isAlive()) {
-			throw new GameRuleException(nominator.name() + " is dead and can't nominate.");
-		}
-		if (nominatorsToday.contains(nominatorSeatId)) {
-			throw new GameRuleException(nominator.name() + " has already nominated today.");
-		}
-		if (nominatedToday.contains(nomineeSeatId)) {
-			throw new GameRuleException(nominee.name() + " has already been nominated today.");
-		}
+		RuleWarning.check(nominationWarnings(nominator, nominee), override);
 		Nomination nomination = new Nomination(nextNominationId++, Nomination.Kind.EXECUTION, nominatorSeatId, nomineeSeatId, day);
 		nominatorsToday.add(nominatorSeatId);
 		nominatedToday.add(nomineeSeatId);
@@ -613,6 +671,11 @@ public final class Game {
 
 	/** Anyone, alive or dead, may call for a Traveller's exile, once per Traveller per day. */
 	public Nomination callForExile(int callerSeatId, int travellerSeatId) {
+		return callForExile(callerSeatId, travellerSeatId, false);
+	}
+
+	/** Records a call for exile; a second call for the same Traveller in a day is a warning to override. */
+	public Nomination callForExile(int callerSeatId, int travellerSeatId, boolean override) {
 		requirePhase(Phase.DAY);
 		requireNoVoteInProgress();
 		Seat caller = seat(callerSeatId);
@@ -623,9 +686,8 @@ public final class Game {
 		if (traveller.isExiled()) {
 			throw new GameRuleException(traveller.name() + " has already been exiled.");
 		}
-		if (exileCalledToday.contains(travellerSeatId)) {
-			throw new GameRuleException("Someone has already called for " + traveller.name() + "'s exile today.");
-		}
+		RuleWarning.check(exileCalledToday.contains(travellerSeatId)
+			? List.of("Someone has already called for " + traveller.name() + "'s exile today.") : List.of(), override);
 		Nomination call = new Nomination(nextNominationId++, Nomination.Kind.EXILE, callerSeatId, travellerSeatId, day);
 		exileCalledToday.add(travellerSeatId);
 		nominationsToday.add(call);
@@ -857,7 +919,7 @@ public final class Game {
 				s.isTraveller() ? s.trueRole().name() : null, s.isConnected()))
 			.toList();
 		return new PlayerView(seat.id(), seat.name(), seat.shownRole(), toldTeam(seat), phase, day, circle,
-			List.copyOf(seat.inbox()));
+			List.copyOf(seat.inbox()), publicReminders());
 	}
 
 	// ------------------------------------------------------- listeners
@@ -1056,18 +1118,34 @@ public final class Game {
 		}
 	}
 
-	private void requireEvilInfoAllowed() {
-		requirePhaseIs(Phase.FIRST_NIGHT, "Minion and Demon info is given on the first night.");
+	private List<String> evilInfoWarnings() {
+		List<String> warnings = new ArrayList<>();
+		if (phase != Phase.FIRST_NIGHT) {
+			warnings.add("Minion and Demon info is normally given on the first night.");
+		}
 		if (nonTravellerCount() < NightOrder.EVIL_INFO_MIN_PLAYERS) {
-			throw new GameRuleException("Minion and Demon info is only given with " + NightOrder.EVIL_INFO_MIN_PLAYERS
+			warnings.add("Minion and Demon info is normally only given with " + NightOrder.EVIL_INFO_MIN_PLAYERS
 				+ " or more players.");
 		}
+		return warnings;
 	}
 
-	private void requirePhaseIs(Phase required, String message) {
-		if (phase != required) {
-			throw new GameRuleException(message);
+	/** Why a nomination would break the usual rules (empty if it doesn't). */
+	public List<String> nominationWarnings(Seat nominator, Seat nominee) {
+		List<String> warnings = new ArrayList<>();
+		if (executedToday) {
+			warnings.add("There has already been an execution today, so nominations are normally closed.");
 		}
+		if (!nominator.isAlive()) {
+			warnings.add(nominator.name() + " is dead; dead players normally can't nominate.");
+		}
+		if (nominatorsToday.contains(nominator.id())) {
+			warnings.add(nominator.name() + " has already nominated today.");
+		}
+		if (nominatedToday.contains(nominee.id())) {
+			warnings.add(nominee.name() + " has already been nominated today.");
+		}
+		return warnings;
 	}
 
 	private void requireNoVoteInProgress() {

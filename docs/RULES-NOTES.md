@@ -137,3 +137,36 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     gives no warning. (`PassiveAbilities.setup`, `GameListener.adjustDistribution`)
 43. **Random choices in suggested information** (which two players to show) are made by the mod, but the Storyteller
     can always show something else. (`InfoAbilities.oneOfTwo`)
+
+## Storyteller control
+
+44. **The Storyteller decides everything.** Abilities never change the game on their own. Everything in #33–43 that
+    "happens" (tokens, deaths, ghost votes, a Minion becoming the Demon, an ability winning the game, tokens expiring at
+    dawn or dusk) is a **suggestion** the Storyteller applies or dismisses. Applying "becomes the Demon" also dismisses
+    the waiting "the Demon is dead" win. (`AbilityRunner.apply`, `Suggestion`)
+45. **Information is never sent by the mod.** The Storyteller sees the true answer and sends it, or anything else they
+    choose. (`Controller.act`, `sendInfo`, `tell`)
+46. **Rules on Storyteller actions are warnings, not blocks.** The action waits and the Storyteller can click *[Do it
+    anyway]*. This covers:
+    - nominating after an execution
+    - a dead nominator
+    - a second nomination by or of the same player
+    - a second exile call for a Traveller
+    - a second execution in a day
+    - evil info outside the first night or with fewer than 7 players
+    - unusual bluffs
+    - waking or acting for a dead player
+    - acting twice in a night
+    - a player choosing themselves when they normally can't
+    - a dead target where a living one is normal
+
+    Things that can't make sense stay errors: a vote already in progress, the wrong number of choices, or killing
+    someone already dead. (`RuleWarning`)
+47. **Nominations and exile calls are entered by the Storyteller** from what players say in voice chat. Players only
+    raise and lower their own hands; the Storyteller counts the vote. (`Controller.nominate`, `vote`, `closeVote`)
+48. **Waking and info cards.** The Storyteller wakes and puts to sleep players, and shows them generic cards ("This is
+    the Demon", "These characters are not in play", "You learn", custom text…) so any character, including custom ones,
+    can be run by hand. Cards are kept in the player's notes, like any private information. Everyone awake goes back to
+    sleep at dawn and dusk. (`Controller.wake`, `showCard`, `InfoCard`)
+49. **Reminder tokens are private unless the Storyteller makes one public.** Making a token public announces it, and
+    every player then sees it in their grimoire. (`Game.setReminderPublic`)

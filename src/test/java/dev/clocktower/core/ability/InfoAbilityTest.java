@@ -92,7 +92,7 @@ class InfoAbilityTest {
 	@Test
 	void poisonedInformationIsFlaggedButTheTrueAnswerIsStillShownToTheStoryteller() {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start();
-		t.night(2, 1); // Poisoner poisons the Empath
+		t.nightApplied(2, 1); // Poisoner poisons the Empath
 		AbilityResult result = t.night(1);
 		assertFalse(result.worked());
 		assertEquals("1 of your living neighbours is evil.", result.suggestedInfo());

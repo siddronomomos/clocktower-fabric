@@ -1,5 +1,8 @@
 # Playing and running a game
 
+> **Temporary:** these chat commands are being replaced by on-screen grimoires (a Storyteller grimoire and one for
+> each player). Once the screens exist, most of the commands below will be removed.
+
 Everything happens in chat. Most Storyteller steps are **clickable**: the mod prints `[buttons]` and night-sheet lines
 you can click instead of typing.
 
@@ -12,11 +15,10 @@ All commands start with `/clocktower`. Tab completion suggests players, characte
 | `/clocktower` | What's going on, with buttons |
 | `/clocktower me` | Your character, your ability and everything the Storyteller has told you |
 | `/clocktower circle` | Everyone in the circle: alive or dead, ghost votes, Travellers |
-| `/clocktower nominate <player>` | Nominate someone for execution (once per day, if you're alive) |
-| `/clocktower exile <traveller>` | Call for a Traveller's exile (anyone, alive or dead) |
 | `/clocktower vote yes` / `vote no` | Raise or lower your hand in the current vote (hands are public) |
-| `/clocktower ability <players>` | Publicly use a day ability, e.g. a once-per-game shot |
 | `/clocktower watch` | Not playing? Hear the public announcements |
+
+Nominations, exile calls and day abilities are said out loud (in voice chat); the Storyteller enters them.
 
 Private information ("[Only you]", purple) is only ever sent to you, plus a copy to the Storyteller.
 
@@ -45,25 +47,40 @@ default), and only the game's own Storyteller can use them.
 
 ### At night
 
-The night sheet appears automatically. Click a line to see that player's prompt, then enter their choice:
+The night sheet appears automatically. Click a line to see that player's prompt.
 
-- `/clocktower st prompt <player>` shows what to ask them.
-- `/clocktower st act <player> [chosen players…]` resolves it. Poison, protection and kills happen automatically.
-  For information you get two buttons: **[Send "…"]** sends the true answer, and **[Send something else]** sends text
-  you choose (for poisoned or drunk players, or anything else).
-- `/clocktower st sendinfo <player>` sends the suggested information.
-- `/clocktower st tell <player> <text>` sends any private message.
-- `/clocktower st minioninfo` and `/clocktower st demoninfo` send the first-night evil info (7+ players).
+- **Waking and showing information**
+  - `/clocktower st wake <player>` / `sleep <player>` wakes a player or puts them back to sleep. They see it on
+    screen.
+  - `/clocktower st card <player> <card> [players, characters or text]` shows a woken player an info card. Cards:
+    `you_are`, `this_is_the_demon`, `these_are_your_minions`, `not_in_play`, `this_player_is`,
+    `this_character_selected_you`, `you_learn`, `use_your_ability`, `choose_a_player`, `choose_a_character`,
+    `your_alignment`, `custom`.
+  - `/clocktower st tell <player> <text>` sends any private message.
+- **Working out abilities**
+  - `/clocktower st prompt <player>` shows what to ask them.
+  - `/clocktower st act <player> [chosen players…]` works it out. You see the true answer with **[Send "…"]** or
+    **[Send something else]**, and suggested changes with **[Apply]** and **[Dismiss]**. Nothing happens until you
+    click.
+  - `/clocktower st suggestions` lists everything still waiting; `apply <id>` and `dismiss <id>` act on one.
+- **First-night evil info:** `/clocktower st minioninfo` and `/clocktower st demoninfo`.
 - `/clocktower st next` moves to dawn. Deaths are announced then.
+
+Anything unusual (waking a dead player, acting twice, a second nomination of the same player…) shows a warning with
+**[Do it anyway]** (`/clocktower st confirm <id>`).
 
 ### By day
 
-- Players nominate and vote themselves.
-- `/clocktower st close` counts the vote; `/clocktower st cancel` abandons it.
+- Record what's said:
+  - `/clocktower st nominate <nominator> <nominee>`
+  - `/clocktower st exile <caller> <traveller>`
+  - `/clocktower st act <player> <target>` for a day ability someone announces
+- Players raise their hands themselves. `/clocktower st close` counts the vote; `/clocktower st cancel` abandons it.
 - `/clocktower st next` ends the day: whoever is about to die is executed, and night falls.
 - Other controls:
   - `kill`, `revive` and `execute <player> [survives]`
-  - `token add <player> <label> [poisoned|drunk|protected]` and `token remove <id>`
+  - `token add <player> <label> [poisoned|drunk|protected]`, `token remove <id>` and `token move <id> <player>`
+  - `token public <id>` / `token private <id>`: public tokens are announced and shown to every player
   - `announce <text>`
   - `leave <traveller>`
   - `substitute <seat> <player>`

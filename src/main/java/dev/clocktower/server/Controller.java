@@ -15,6 +15,8 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.RuleWarning;
+import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
@@ -66,6 +68,9 @@ public final class Controller {
 		UUID storyteller;
 		String storytellerName;
 		final Map<Integer, String> suggestions = new HashMap<>();
+		final Set<Integer> awake = new LinkedHashSet<>();
+		final Map<Integer, Runnable> confirmations = new HashMap<>();
+		int nextConfirmation = 1;
 		boolean winButtonsShown;
 		boolean revealed;
 
@@ -86,6 +91,37 @@ public final class Controller {
 
 	public ServerData data() {
 		return data;
+	}
+
+	/**
+	 * Runs a Storyteller action that the rules might normally forbid. If it
+	 * breaks a rule, nothing happens yet: the Storyteller sees the warnings and a
+	 * [Do it anyway] button that runs it again with the rule overridden.
+	 */
+	private void runOverridable(Actor actor, java.util.function.Consumer<Boolean> command) {
+		run(actor, () -> {
+			try {
+				command.accept(false);
+			} catch (RuleWarning warning) {
+				Session current = session;
+				int id = current.nextConfirmation++;
+				current.confirmations.put(id, () -> command.accept(true));
+				warning.warnings().forEach(w -> reply(actor, Line.Kind.WARNING, w));
+				say(actor, Line.of(Line.Kind.WARNING, "[Do it anyway]").runs(ST + " confirm " + id, "Override the rule and go ahead"));
+			}
+		});
+	}
+
+	/** The Storyteller confirms an action that broke a rule. */
+	public void confirm(Actor actor, int confirmationId) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			Runnable action = session.confirmations.remove(confirmationId);
+			if (action == null) {
+				throw new GameRuleException("That warning has expired; try the action again.");
+			}
+			action.run();
+		});
 	}
 
 	/** Runs one command for an actor, reporting refusals and never throwing. */
@@ -160,19 +196,22 @@ public final class Controller {
 		});
 	}
 
-	public void nominate(Actor actor, String nomineeName) {
-		run(actor, () -> {
-			Seat seat = requireSeat(actor);
+	/** The Storyteller records a nomination that was made out loud. */
+	public void nominate(Actor actor, String nominatorName, String nomineeName) {
+		runOverridable(actor, override -> {
+			requireStoryteller(actor);
+			Seat nominator = seatNamed(nominatorName);
 			Seat nominee = seatNamed(nomineeName);
-			session.game.nominate(seat.id(), nominee.id());
+			session.game.nominate(nominator.id(), nominee.id(), override);
 			afterVoteOpened();
 		});
 	}
 
-	public void callForExile(Actor actor, String travellerName) {
-		run(actor, () -> {
-			Seat seat = requireSeat(actor);
-			session.game.callForExile(seat.id(), seatNamed(travellerName).id());
+	/** The Storyteller records a call for a Traveller's exile. */
+	public void callForExile(Actor actor, String callerName, String travellerName) {
+		runOverridable(actor, override -> {
+			requireStoryteller(actor);
+			session.game.callForExile(seatNamed(callerName).id(), seatNamed(travellerName).id(), override);
 			afterVoteOpened();
 		});
 	}
@@ -186,27 +225,6 @@ public final class Controller {
 			game.setHand(seat.id(), raised);
 			if (before != raised) {
 				game.announce(seat.name() + (raised ? " raises their hand." : " lowers their hand."));
-			}
-		});
-	}
-
-	/** A player publicly uses a day ability (e.g. a once-per-game shot). */
-	public void useAbility(Actor actor, List<String> targetNames) {
-		run(actor, () -> {
-			Seat seat = requireSeat(actor);
-			Game game = session.game;
-			if (game.phase() != Phase.DAY) {
-				throw new GameRuleException("Day abilities can only be used during the day.");
-			}
-			List<Integer> targets = targetNames.stream().map(n -> seatNamed(n).id()).toList();
-			if (session.runner.dayPrompt(seat.id()).isPresent()) {
-				session.runner.useDayAbility(seat.id(), targets);
-			} else {
-				// Claiming an ability you don't have looks the same to everyone else.
-				String names = targets.stream().map(id -> game.seat(id).name()).collect(Collectors.joining(" and "));
-				game.announce(seat.name() + " uses their ability" + (names.isEmpty() ? "" : " on " + names) + ".");
-				game.announce("Nothing happens.");
-				storyteller(seat.name() + " claimed a day ability they don't have.");
 			}
 		});
 	}
@@ -392,10 +410,10 @@ public final class Controller {
 	}
 
 	public void bluffs(Actor actor, List<String> characters) {
-		run(actor, () -> {
+		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			List<RoleDefinition> roles = characters.stream().map(this::character).toList();
-			session.game.setDemonBluffs(roles);
+			session.game.setDemonBluffs(roles, override);
 			reply(actor, Line.Kind.FEEDBACK, "Demon bluffs: " + roles.stream().map(RoleDefinition::name).collect(Collectors.joining(", ")) + ".");
 		});
 	}
@@ -484,21 +502,28 @@ public final class Controller {
 				: "Choose " + (p.minTargets() == p.maxTargets() ? p.minTargets() : p.minTargets() + "-" + p.maxTargets())
 				+ " player" + (p.maxTargets() == 1 ? "" : "s") + (p.allowSelf() ? "" : " (not themselves)") + ".";
 			reply(actor, Line.Kind.STORYTELLER, p.label() + ": " + p.instruction() + " " + choose);
-			String act = game.phase().isNight() ? ST + " act " + seat.name() : null;
-			if (act != null) {
-				Line line = Line.of(Line.Kind.STORYTELLER, "[Enter their choice]");
-				say(actor, p.maxTargets() == 0 ? line.runs(act, "Resolve now") : line.suggests(act + " ", "Type the chosen players"));
+			if (game.phase().isNight()) {
+				session.runner.wakeWarnings(seat.id()).forEach(w -> reply(actor, Line.Kind.WARNING, w));
 			}
+			String act = ST + " act " + seat.name();
+			Line line = Line.of(Line.Kind.STORYTELLER, "[Enter their choice]");
+			say(actor, p.maxTargets() == 0 ? line.runs(act, "Work it out now") : line.suggests(act + " ", "Type the chosen players"));
 		});
 	}
 
-	/** Resolves a player's night action with the players they chose. */
+	/**
+	 * Works out a player's ability (at night, or a day ability they announced)
+	 * with the players they chose. Shows the Storyteller the true information and
+	 * any suggested changes; nothing is told or changed until the Storyteller decides.
+	 */
 	public void act(Actor actor, String name, List<String> targetNames) {
-		run(actor, () -> {
+		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			List<Integer> targets = targetNames.stream().map(n -> seatNamed(n).id()).toList();
-			AbilityResult result = session.runner.resolveNight(seat.id(), targets);
+			AbilityResult result = session.game.phase() == Phase.DAY
+				? session.runner.resolveDay(seat.id(), targets, override)
+				: session.runner.resolveNight(seat.id(), targets, override);
 			flush();
 			if (result.hasInfo()) {
 				session.suggestions.put(seat.id(), result.suggestedInfo());
@@ -539,19 +564,145 @@ public final class Controller {
 	}
 
 	public void minionInfo(Actor actor) {
-		run(actor, () -> {
+		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			session.game.giveMinionInfo();
+			session.game.giveMinionInfo(override);
 			reply(actor, Line.Kind.FEEDBACK, "Minion info sent.");
 		});
 	}
 
 	public void demonInfo(Actor actor) {
-		run(actor, () -> {
+		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			session.game.giveDemonInfo();
+			session.game.giveDemonInfo(override);
 			reply(actor, Line.Kind.FEEDBACK, "Demon info sent.");
 		});
+	}
+
+	// --------------------------------------------------- waking
+
+	/** Wakes a player: they see that they're awake; waking a dead player is a warning to override. */
+	public void wake(Actor actor, String name) {
+		runOverridable(actor, override -> {
+			requireStoryteller(actor);
+			Game game = session.game;
+			Seat seat = seatNamed(name);
+			List<String> warnings = new ArrayList<>(session.runner.wakeWarnings(seat.id()));
+			if (!game.phase().isNight()) {
+				warnings.add("It is not night.");
+			}
+			if (session.awake.contains(seat.id())) {
+				warnings.add(seat.name() + " is already awake.");
+			}
+			RuleWarning.check(warnings, override);
+			session.awake.add(seat.id());
+			playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card("Wake up", "The Storyteller is waking you.")));
+			reply(actor, Line.Kind.FEEDBACK, seat.name() + " is awake.");
+		});
+	}
+
+	public void sleep(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			Seat seat = seatNamed(name);
+			session.awake.remove(seat.id());
+			playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card("Close your eyes", "")));
+			reply(actor, Line.Kind.FEEDBACK, seat.name() + " goes back to sleep.");
+		});
+	}
+
+	/**
+	 * Shows a woken player an info card: a title, plus whatever players,
+	 * characters or text the Storyteller picks. It is also kept in their notes.
+	 */
+	public void showCard(Actor actor, String name, String cardId, List<String> players, List<String> characters, String text) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			Seat seat = seatNamed(name);
+			InfoCard card = InfoCard.byId(cardId).orElseThrow(() -> new GameRuleException("Unknown card \"" + cardId
+				+ "\". Cards: " + java.util.Arrays.stream(InfoCard.values()).map(InfoCard::id).collect(Collectors.joining(", ")) + "."));
+			List<String> parts = new ArrayList<>();
+			players.forEach(p -> parts.add(seatNamed(p).name()));
+			characters.forEach(c -> parts.add(character(c).name()));
+			if (text != null && !text.isBlank()) {
+				parts.add(text.strip());
+			}
+			String title = card == InfoCard.CUSTOM ? (parts.isEmpty() ? "" : parts.removeFirst()) : card.title();
+			if (title.isBlank()) {
+				throw new GameRuleException("A custom card needs some text.");
+			}
+			String detail = String.join(", ", parts);
+			if (!session.awake.contains(seat.id())) {
+				reply(actor, Line.Kind.WARNING, seat.name() + " isn't marked awake; the card is shown anyway.");
+			}
+			session.game.sendPrivate(seat.id(), title + (detail.isEmpty() ? "" : ": " + detail));
+			playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card(title, detail)));
+		});
+	}
+
+	/**
+	 * Card from typed words: each word that is a player's name becomes a player,
+	 * each character id or name a character, and anything else is text.
+	 */
+	public void showCardFromWords(Actor actor, String name, String cardId, List<String> words) {
+		List<String> players = new ArrayList<>();
+		List<String> characters = new ArrayList<>();
+		List<String> text = new ArrayList<>();
+		for (String word : words) {
+			if (session != null && session.game.seats().stream().anyMatch(s -> s.name().equalsIgnoreCase(word))) {
+				players.add(word);
+			} else if (isCharacter(word)) {
+				characters.add(word);
+			} else {
+				text.add(word);
+			}
+		}
+		showCard(actor, name, cardId, players, characters, String.join(" ", text));
+	}
+
+	private boolean isCharacter(String word) {
+		try {
+			character(word);
+			return true;
+		} catch (GameRuleException e) {
+			return false;
+		}
+	}
+
+	// ------------------------------------------------ suggestions
+
+	public void applySuggestion(Actor actor, int suggestionId) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.runner.apply(suggestionId);
+			reply(actor, Line.Kind.FEEDBACK, "Done.");
+		});
+	}
+
+	public void dismissSuggestion(Actor actor, int suggestionId) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.runner.dismiss(suggestionId);
+			reply(actor, Line.Kind.FEEDBACK, "Dismissed.");
+		});
+	}
+
+	public void listSuggestions(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			reply(actor, Line.Kind.HEADER, "Waiting suggestions");
+			List<Suggestion> waiting = session.runner.pendingSuggestions();
+			if (waiting.isEmpty()) {
+				reply(actor, Line.Kind.FEEDBACK, "None.");
+			}
+			waiting.forEach(s -> suggestionLines(actor.id(), s));
+		});
+	}
+
+	private void suggestionLines(UUID to, Suggestion s) {
+		messenger.send(to, Line.of(Line.Kind.STORYTELLER, "Suggested: " + s.text()));
+		messenger.send(to, Line.of(Line.Kind.STORYTELLER, "[Apply]").runs(ST + " apply " + s.id(), s.text()));
+		messenger.send(to, Line.of(Line.Kind.STORYTELLER, "[Dismiss]").runs(ST + " dismiss " + s.id(), "Don't do this"));
 	}
 
 	/** Dawn or dusk. */
@@ -559,6 +710,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.game.advancePhase();
+			session.awake.clear();
 			flush();
 			if (session.game.phase().isNight()) {
 				nightSheetLines(actor);
@@ -582,9 +734,9 @@ public final class Controller {
 	}
 
 	public void execute(Actor actor, String name, boolean dies) {
-		run(actor, () -> {
+		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			session.game.execute(seatNamed(name).id(), dies);
+			session.game.execute(seatNamed(name).id(), dies, override);
 		});
 	}
 
@@ -616,6 +768,22 @@ public final class Controller {
 			requireStoryteller(actor);
 			session.game.removeReminder(tokenId);
 			reply(actor, Line.Kind.FEEDBACK, "Token " + tokenId + " removed.");
+		});
+	}
+
+	public void moveToken(Actor actor, int tokenId, String seatName) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.game.moveReminder(tokenId, seatNamed(seatName).id());
+		});
+	}
+
+	/** Makes a token public (every player sees it in their grimoire) or private again. */
+	public void setTokenPublic(Actor actor, int tokenId, boolean isPublic) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			ReminderToken token = session.game.setReminderPublic(tokenId, isPublic);
+			reply(actor, Line.Kind.FEEDBACK, "\"" + token.label() + "\" is now " + (isPublic ? "public." : "private."));
 		});
 	}
 
@@ -732,6 +900,7 @@ public final class Controller {
 				});
 			}
 		}
+		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
 		boolean pending = game.pendingWin().isPresent();
 		if (pending && !session.winButtonsShown) {
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "[Confirm win]").runs(ST + " win confirm", "End the game"));
@@ -848,7 +1017,7 @@ public final class Controller {
 				case DAWN -> line.runs(ST + " next", "Move to the day");
 				case CHARACTER -> step.seatId() >= 0
 					? line.runs(ST + " prompt " + game.seat(step.seatId()).name(), step.reminder())
-					: new Line(line.kind(), line.text() + ": " + step.reminder(), null, false, null);
+					: Line.of(line.kind(), line.text() + ": " + step.reminder());
 				default -> line;
 			});
 		}
