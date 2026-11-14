@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "clocktower",
+	"version": "${version}",
+	"name": "Clocktower",
+	"description": "A social deduction game mode run by a human Storyteller: hidden roles, night actions, nominations and votes.",
+	"authors": [
+		"Clocktower mod contributors"
+	],
+	"license": "MIT",
+	"icon": "assets/clocktower/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.clocktower.ClocktowerMod"
+		],
+		"client": [
+			"dev.clocktower.client.ClocktowerClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

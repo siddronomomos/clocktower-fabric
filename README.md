@@ -1,0 +1,43 @@
+# Clocktower
+
+A social deduction game mode for Minecraft (Fabric), run by a human Storyteller.
+
+- Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API **0.165.2+26.3**
+- Java **25** is required to build and to run the server.
+
+## Build
+
+From this folder:
+
+```
+gradlew build
+```
+
+The mod jar ends up in `build/libs/clocktower-<version>.jar` (ignore the `-sources` jar).
+
+## Run the unit tests
+
+```
+gradlew test
+```
+
+## Try it in a development game
+
+- `gradlew runClient` opens Minecraft with the mod loaded.
+- `gradlew runServer` starts a local dedicated server in the `run/` folder. On the first run you must accept the
+  Minecraft EULA by editing `run/eula.txt` (set `eula=true`).
+
+In game, type `/clocktower` to check the mod is installed.
+
+## Project layout
+
+| Folder | What goes there |
+|---|---|
+| `src/main/java/dev/clocktower/core` | The game engine: plain Java, no Minecraft imports, fully unit tested |
+| `src/main/java/dev/clocktower` | Code that hooks the engine into Minecraft (commands, items, networking) |
+| `src/client/java` | Client-only code (screens, rendering); never loaded on a dedicated server |
+| `src/test/java` | Unit tests |
+
+## Credits
+
+See [CREDITS.md](CREDITS.md).
