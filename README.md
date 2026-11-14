@@ -38,6 +38,10 @@ In game, type `/clocktower` to check the mod is installed.
 | `src/client/java` | Client-only code (screens, rendering); never loaded on a dedicated server |
 | `src/test/java` | Unit tests |
 
+## Rules
+
+[docs/RULES-NOTES.md](docs/RULES-NOTES.md) lists every rule interpretation the engine makes and where it is implemented.
+
 ## Credits
 
 See [CREDITS.md](CREDITS.md).

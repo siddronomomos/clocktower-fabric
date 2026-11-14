@@ -1,0 +1,1011 @@
+package dev.clocktower.core;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/**
+ * The state of one game, and every rule-checked action the Storyteller and
+ * players can take.
+ *
+ * <h2>Guarantees</h2>
+ * <ul>
+ *   <li>Each action checks all of its rules before changing anything. If it throws
+ *       {@link GameRuleException}, nothing has changed.</li>
+ *   <li>Information is never handed out directly. Everything the game says goes
+ *       through {@link #drainOutbox()} with an {@link Audience}, and players' screens
+ *       are built from {@link #viewFor(int)}, which only contains what that player
+ *       is allowed to know.</li>
+ *   <li>Win conditions are checked immediately after every death and execution,
+ *       once ability hooks ({@link GameListener}) have run. A win is only
+ *       <em>proposed</em> to the Storyteller; the game ends when they confirm it
+ *       ({@link #confirmWin()}) and carries on if they dismiss it.</li>
+ * </ul>
+ *
+ * <p>Not thread-safe: call it from the Minecraft server thread only.
+ */
+public final class Game {
+	/** Most people that can sit in the circle, including Travellers. */
+	public static final int MAX_SEATS = 20;
+
+	private final List<Seat> seats = new ArrayList<>();
+	private int nextSeatId = 1;
+	private Phase phase = Phase.SETUP;
+	private int day;
+	private int night;
+	private GameResult result;
+	private GameResult pendingWin;
+	private NightOrderSheet nightOrderSheet = NightOrderSheet.standard();
+
+	private final List<RoleDefinition> demonBluffs = new ArrayList<>();
+	private final List<RoleDefinition> fabled = new ArrayList<>();
+	private final List<ReminderToken> tokens = new ArrayList<>();
+	private int nextTokenId = 1;
+
+	private final List<GameListener> listeners = new ArrayList<>();
+	private final List<Message> outbox = new ArrayList<>();
+	private final List<Message> log = new ArrayList<>();
+
+	// Day state, reset at each dawn.
+	private final List<Nomination> nominationsToday = new ArrayList<>();
+	private final Set<Integer> nominatedToday = new HashSet<>();
+	private final Set<Integer> nominatorsToday = new HashSet<>();
+	private final Set<Integer> exileCalledToday = new HashSet<>();
+	private Nomination currentVote;
+	private Integer aboutToDieSeatId;
+	private int highestVoteCount;
+	private boolean executedToday;
+	private int nextNominationId = 1;
+
+	// Deaths during a night are announced together at dawn.
+	private final List<Integer> diedTonight = new ArrayList<>();
+
+	// ---------------------------------------------------------------- setup
+
+	/** Seats a new player at the end of the circle. Setup only. */
+	public Seat addPlayer(String playerId, String name) {
+		requirePhase(Phase.SETUP);
+		checkNewPlayer(playerId, name);
+		Seat seat = new Seat(nextSeatId++, playerId, name);
+		seats.add(seat);
+		return seat;
+	}
+
+	/** Removes a player before the game starts. */
+	public void removePlayer(int seatId) {
+		requirePhase(Phase.SETUP);
+		Seat seat = seat(seatId);
+		seats.remove(seat);
+		tokens.removeIf(t -> t.seatId() == seatId);
+	}
+
+	/** Gives a seat its character. Setup only; use {@link #changeCharacter} once the game has started. */
+	public void assignCharacter(int seatId, RoleDefinition role) {
+		requirePhase(Phase.SETUP);
+		Seat seat = seat(seatId);
+		requireSeatable(role);
+		seat.setRoles(role, role);
+		seat.setTeam(role.type().defaultTeam());
+	}
+
+	/**
+	 * Sets the character a player believes they have, when it differs from their
+	 * true character (for characters that are misled about who they are).
+	 */
+	public void setBelievedCharacter(int seatId, RoleDefinition shown) {
+		requireNotEnded();
+		Seat seat = seat(seatId);
+		requireRole(seat);
+		requireSeatable(shown);
+		seat.setShownRole(shown);
+	}
+
+	/** Changes a player's alignment. During a game, optionally tells them. */
+	public void setTeam(int seatId, Team team, boolean tellPlayer) {
+		requireNotEnded();
+		Objects.requireNonNull(team, "team");
+		Seat seat = seat(seatId);
+		seat.setTeam(team);
+		if (tellPlayer && phase != Phase.SETUP) {
+			sendPrivate(seatId, "You are now " + team.displayName() + ".");
+		}
+	}
+
+	/** The three good characters shown to the Demon as safe bluffs. */
+	public void setDemonBluffs(List<RoleDefinition> bluffs) {
+		requireNotEnded();
+		if (bluffs.size() > 3) {
+			throw new GameRuleException("The Demon is shown at most 3 bluffs, not " + bluffs.size() + ".");
+		}
+		Set<String> inPlay = seats.stream().filter(Seat::hasRole).map(s -> s.trueRole().id()).collect(Collectors.toSet());
+		for (RoleDefinition bluff : bluffs) {
+			if (bluff.type() != CharacterType.TOWNSFOLK && bluff.type() != CharacterType.OUTSIDER) {
+				throw new GameRuleException(bluff.name() + " can't be a bluff: bluffs must be good characters.");
+			}
+			if (inPlay.contains(bluff.id())) {
+				throw new GameRuleException(bluff.name() + " can't be a bluff: it is in play.");
+			}
+		}
+		if (bluffs.stream().map(RoleDefinition::id).distinct().count() != bluffs.size()) {
+			throw new GameRuleException("The same character can't be shown as a bluff twice.");
+		}
+		demonBluffs.clear();
+		demonBluffs.addAll(bluffs);
+	}
+
+	/** Sets the order characters wake in. Can be changed between nights. */
+	public void setNightOrderSheet(NightOrderSheet sheet) {
+		requireNotEnded();
+		nightOrderSheet = Objects.requireNonNull(sheet, "sheet");
+	}
+
+	public NightOrderSheet nightOrderSheet() {
+		return nightOrderSheet;
+	}
+
+	/** Adds a Fabled or Loric character to the game. */
+	public void addFabled(RoleDefinition role) {
+		requireNotEnded();
+		if (role.type() != CharacterType.FABLED && role.type() != CharacterType.LORIC) {
+			throw new GameRuleException(role.name() + " is not a Fabled or Loric character.");
+		}
+		if (fabled.stream().anyMatch(f -> f.id().equals(role.id()))) {
+			throw new GameRuleException(role.name() + " is already in play.");
+		}
+		fabled.add(role);
+		if (phase != Phase.SETUP) {
+			announce("The Storyteller adds the " + role.name() + ".");
+		}
+	}
+
+	/**
+	 * Checks the setup and starts the first night. Every player learns the
+	 * character they believe they have.
+	 *
+	 * @return warnings for the Storyteller, such as character counts that don't
+	 *         match the usual numbers (fine when a setup-changing character is in play)
+	 */
+	public List<String> start() {
+		requirePhase(Phase.SETUP);
+		for (Seat seat : seats) {
+			if (!seat.hasRole()) {
+				throw new GameRuleException(seat.name() + " has not been given a character.");
+			}
+			if (seat.team() == null) {
+				throw new GameRuleException(seat.name() + " is a Traveller and needs an alignment.");
+			}
+		}
+		int players = nonTravellerCount();
+		Distribution expected = Distribution.forPlayerCount(players);
+		if (seats.stream().noneMatch(s -> s.trueRole().type() == CharacterType.DEMON)) {
+			throw new GameRuleException("There is no Demon in play.");
+		}
+
+		List<String> warnings = new ArrayList<>();
+		Map<CharacterType, Integer> actual = new EnumMap<>(CharacterType.class);
+		seats.stream().filter(s -> !s.isTraveller())
+			.forEach(s -> actual.merge(s.trueRole().type(), 1, Integer::sum));
+		for (CharacterType type : List.of(CharacterType.TOWNSFOLK, CharacterType.OUTSIDER, CharacterType.MINION, CharacterType.DEMON)) {
+			int have = actual.getOrDefault(type, 0);
+			int want = expected.countOf(type);
+			if (have != want) {
+				warnings.add("Expected " + want + " " + plural(type, want) + " for " + players + " players, found " + have
+					+ ". This is fine only if a character in play changes the setup.");
+			}
+		}
+		seats.stream().collect(Collectors.groupingBy(s -> s.trueRole().id(), Collectors.counting()))
+			.forEach((id, count) -> {
+				if (count > 1) {
+					warnings.add("The character '" + id + "' is held by " + count + " players.");
+				}
+			});
+
+		phase = Phase.FIRST_NIGHT;
+		night = 1;
+		announce("The game begins. Night 1 falls.");
+		for (Seat seat : seats) {
+			tellCharacter(seat, "You are the ");
+		}
+		warnings.forEach(this::tellStoryteller);
+		notifyListeners(l -> l.onPhaseChange(this, phase));
+		return List.copyOf(warnings);
+	}
+
+	// ---------------------------------------------------------- players
+
+	/** A Traveller joins (before or during the game). Their character is public; their alignment is not. */
+	public Seat addTraveller(String playerId, String name, RoleDefinition role, Team team) {
+		requireNotEnded();
+		checkNewPlayer(playerId, name);
+		if (role.type() != CharacterType.TRAVELLER) {
+			throw new GameRuleException(role.name() + " is not a Traveller.");
+		}
+		Objects.requireNonNull(team, "team");
+		Seat seat = new Seat(nextSeatId++, playerId, name);
+		seat.setRoles(role, role);
+		seat.setTeam(team);
+		seats.add(seat);
+		if (phase != Phase.SETUP) {
+			announce(name + " joins as the " + role.name() + " (a Traveller).");
+			tellCharacter(seat, "You are the ");
+		}
+		return seat;
+	}
+
+	/** A Traveller leaves the game. They don't die; they are simply no longer in the circle. */
+	public void travellerLeaves(int seatId) {
+		requireNotEnded();
+		Seat seat = seat(seatId);
+		if (!seat.isTraveller()) {
+			throw new GameRuleException(seat.name() + " is not a Traveller. Other players can't leave mid-game; "
+				+ "give their seat to a substitute instead.");
+		}
+		if (currentVote != null && (currentVote.nomineeSeatId() == seatId || currentVote.nominatorSeatId() == seatId)) {
+			throw new GameRuleException("Finish or cancel the current vote first.");
+		}
+		if (currentVote != null) {
+			currentVote.lower(seatId);
+		}
+		seats.remove(seat);
+		tokens.removeIf(t -> t.seatId() == seatId);
+		if (Objects.equals(aboutToDieSeatId, seatId)) {
+			aboutToDieSeatId = null;
+		}
+		announce(seat.name() + " the " + seat.trueRole().name() + " leaves the game.");
+	}
+
+	/** Hands a seat to a different person (a substitute), keeping its character and state. */
+	public void substitutePlayer(int seatId, String newPlayerId, String newName) {
+		Seat seat = seat(seatId);
+		checkNewPerson(newPlayerId, newName);
+		String oldName = seat.name();
+		seat.rebind(newPlayerId, newName);
+		seat.setConnected(true);
+		if (phase != Phase.SETUP) {
+			announce(newName + " takes over " + oldName + "'s seat.");
+		}
+	}
+
+	/**
+	 * Records a disconnect or reconnect. This never changes the game itself:
+	 * the seat, character and votes are kept, and the player's private messages
+	 * are still in their inbox when they return.
+	 *
+	 * @return false if that person isn't in the game
+	 */
+	public boolean setConnected(String playerId, boolean connected) {
+		Optional<Seat> found = seatOfPlayer(playerId);
+		if (found.isEmpty()) {
+			return false;
+		}
+		Seat seat = found.get();
+		if (seat.isConnected() != connected) {
+			seat.setConnected(connected);
+			tellStoryteller(seat.name() + (connected ? " reconnected." : " disconnected."));
+		}
+		return true;
+	}
+
+	// ------------------------------------------------------ characters
+
+	/** Changes a player's character mid-game. Their alignment is unchanged; use {@link #setTeam} for that. */
+	public void changeCharacter(int seatId, RoleDefinition role, boolean tellPlayer) {
+		requireInProgress();
+		Seat seat = seat(seatId);
+		requireSeatable(role);
+		seat.setRoles(role, role);
+		if (tellPlayer) {
+			tellCharacter(seat, "You are now the ");
+		}
+		tellStoryteller(seat.name() + " is now the " + role.name() + ".");
+	}
+
+	/** First night, 7+ players: each Minion learns the Demon and the other Minions. */
+	public void giveMinionInfo() {
+		requireEvilInfoAllowed();
+		List<Seat> minions = seatsOfType(CharacterType.MINION);
+		String demons = names(seatsOfType(CharacterType.DEMON));
+		for (Seat minion : minions) {
+			String others = names(minions.stream().filter(m -> m != minion).toList());
+			sendPrivate(minion.id(), "The Demon is: " + demons + ". "
+				+ (others.isEmpty() ? "There are no other Minions." : "The other Minions are: " + others + "."));
+		}
+	}
+
+	/** First night, 7+ players: the Demon learns their Minions and the bluffs. */
+	public void giveDemonInfo() {
+		requireEvilInfoAllowed();
+		String minions = names(seatsOfType(CharacterType.MINION));
+		String bluffs = demonBluffs.stream().map(RoleDefinition::name).collect(Collectors.joining(", "));
+		for (Seat demon : seatsOfType(CharacterType.DEMON)) {
+			sendPrivate(demon.id(), "Your Minions are: " + (minions.isEmpty() ? "none" : minions) + ". "
+				+ "These characters are not in play: " + (bluffs.isEmpty() ? "(none chosen)" : bluffs) + ".");
+		}
+		if (demonBluffs.size() < 3) {
+			tellStoryteller("Only " + demonBluffs.size() + " bluffs were chosen for the Demon.");
+		}
+	}
+
+	// -------------------------------------------------------- reminders
+
+	public ReminderToken placeReminder(String sourceRoleId, String label, int seatId, TokenEffect effect) {
+		requireNotEnded();
+		seat(seatId);
+		if (label == null || label.isBlank()) {
+			throw new GameRuleException("A reminder token needs a label.");
+		}
+		ReminderToken token = new ReminderToken(nextTokenId++, label, sourceRoleId == null ? "" : sourceRoleId, seatId,
+			effect == null ? TokenEffect.NONE : effect);
+		tokens.add(token);
+		return token;
+	}
+
+	public void removeReminder(int tokenId) {
+		if (!tokens.removeIf(t -> t.id() == tokenId)) {
+			throw new GameRuleException("There is no reminder token " + tokenId + ".");
+		}
+	}
+
+	public List<ReminderToken> remindersOn(int seatId) {
+		return tokens.stream().filter(t -> t.seatId() == seatId).toList();
+	}
+
+	public boolean hasEffect(int seatId, TokenEffect effect) {
+		return tokens.stream().anyMatch(t -> t.seatId() == seatId && t.effect() == effect);
+	}
+
+	/** True if the seat is poisoned or drunk, so its ability doesn't work. */
+	public boolean abilityIsBroken(int seatId) {
+		return tokens.stream().anyMatch(t -> t.seatId() == seatId && t.effect().breaksAbility());
+	}
+
+	// ---------------------------------------------------------- phases
+
+	/** Night to day (dawn), or day to night (dusk, executing whoever is about to die). */
+	public void advancePhase() {
+		if (pendingWin != null) {
+			throw new GameRuleException("A win is waiting for the Storyteller: confirm it or dismiss it first.");
+		}
+		switch (phase) {
+			case SETUP -> throw new GameRuleException("Start the game first.");
+			case FIRST_NIGHT, NIGHT -> dawn();
+			case DAY -> dusk();
+			case ENDED -> throw new GameRuleException("The game is over.");
+		}
+	}
+
+	private void dawn() {
+		List<Seat> died = diedTonight.stream().map(this::findSeat).flatMap(Optional::stream).toList();
+		diedTonight.clear();
+		phase = Phase.DAY;
+		day++;
+		nominationsToday.clear();
+		nominatedToday.clear();
+		nominatorsToday.clear();
+		exileCalledToday.clear();
+		currentVote = null;
+		aboutToDieSeatId = null;
+		highestVoteCount = 0;
+		executedToday = false;
+		announce("Day " + day + " begins.");
+		announce(died.isEmpty() ? "Nobody died last night." : names(died) + " died last night.");
+		notifyListeners(l -> l.onPhaseChange(this, phase));
+	}
+
+	private void dusk() {
+		if (currentVote != null) {
+			throw new GameRuleException("Close or cancel the current vote first.");
+		}
+		if (!executedToday) {
+			if (aboutToDieSeatId != null) {
+				execute(aboutToDieSeatId, true);
+			} else {
+				announce("Nobody was executed today.");
+			}
+		}
+		if (phase == Phase.ENDED || pendingWin != null) {
+			// Stay in the day until the Storyteller confirms or dismisses the win.
+			return;
+		}
+		phase = Phase.NIGHT;
+		night++;
+		announce("Night " + night + " falls.");
+		notifyListeners(l -> l.onPhaseChange(this, phase));
+	}
+
+	// ---------------------------------------------------------- death
+
+	/** Kills a living player. At night the death is announced at dawn; by day, at once. */
+	public void kill(int seatId, DeathCause cause) {
+		requireInProgress();
+		Seat seat = seat(seatId);
+		if (!seat.isAlive()) {
+			throw new GameRuleException(seat.name() + " is already dead.");
+		}
+		die(seat, Objects.requireNonNull(cause, "cause"), phase.isNight() ? null : seat.name() + " has died.");
+	}
+
+	/** Brings a dead player back to life. They regain their ghost vote for when they next die. */
+	public void revive(int seatId) {
+		requireInProgress();
+		Seat seat = seat(seatId);
+		if (seat.isAlive()) {
+			throw new GameRuleException(seat.name() + " is not dead.");
+		}
+		seat.setAlive(true);
+		seat.setGhostVote(true);
+		diedTonight.remove(Integer.valueOf(seatId));
+		if (!phase.isNight()) {
+			announce(seat.name() + " has come back to life.");
+		}
+		tellStoryteller(seat.name() + " was revived.");
+	}
+
+	/**
+	 * Executes a player. Only one execution happens per day, and nominations
+	 * close afterwards. Executing a dead player is allowed; they stay dead.
+	 *
+	 * @param dies false if an ability means the executed player survives
+	 */
+	public void execute(int seatId, boolean dies) {
+		requirePhase(Phase.DAY);
+		if (executedToday) {
+			throw new GameRuleException("There has already been an execution today.");
+		}
+		if (currentVote != null) {
+			throw new GameRuleException("Close or cancel the current vote first.");
+		}
+		Seat seat = seat(seatId);
+		executedToday = true;
+		aboutToDieSeatId = null;
+		announce(seat.name() + " is executed.");
+		notifyListeners(l -> l.onExecution(this, seat));
+		if (phase == Phase.ENDED) {
+			return;
+		}
+		if (!seat.isAlive()) {
+			tellStoryteller(seat.name() + " was already dead.");
+		} else if (dies) {
+			die(seat, DeathCause.EXECUTION, seat.name() + " dies.");
+		} else {
+			announce(seat.name() + " does not die.");
+		}
+		checkWin();
+	}
+
+	private void die(Seat seat, DeathCause cause, String publicNotice) {
+		seat.setAlive(false);
+		seat.setGhostVote(true);
+		if (publicNotice == null) {
+			diedTonight.add(seat.id());
+		} else {
+			announce(publicNotice);
+		}
+		tellStoryteller(seat.name() + " died (" + cause.name().toLowerCase().replace('_', ' ') + ").");
+		notifyListeners(l -> l.onDeath(this, seat, cause));
+		checkWin();
+	}
+
+	// ------------------------------------------------------ nominations
+
+	/** A living player nominates someone for execution. Each player nominates and is nominated at most once per day. */
+	public Nomination nominate(int nominatorSeatId, int nomineeSeatId) {
+		requirePhase(Phase.DAY);
+		requireNoVoteInProgress();
+		if (executedToday) {
+			throw new GameRuleException("Nominations are closed: there has already been an execution today.");
+		}
+		Seat nominator = seat(nominatorSeatId);
+		Seat nominee = seat(nomineeSeatId);
+		if (!nominator.isAlive()) {
+			throw new GameRuleException(nominator.name() + " is dead and can't nominate.");
+		}
+		if (nominatorsToday.contains(nominatorSeatId)) {
+			throw new GameRuleException(nominator.name() + " has already nominated today.");
+		}
+		if (nominatedToday.contains(nomineeSeatId)) {
+			throw new GameRuleException(nominee.name() + " has already been nominated today.");
+		}
+		Nomination nomination = new Nomination(nextNominationId++, Nomination.Kind.EXECUTION, nominatorSeatId, nomineeSeatId, day);
+		nominatorsToday.add(nominatorSeatId);
+		nominatedToday.add(nomineeSeatId);
+		nominationsToday.add(nomination);
+		currentVote = nomination;
+		announce(nominator.name() + " nominates " + nominee.name() + ".");
+		notifyListeners(l -> l.onNomination(this, nomination));
+		return nomination;
+	}
+
+	/** Anyone, alive or dead, may call for a Traveller's exile, once per Traveller per day. */
+	public Nomination callForExile(int callerSeatId, int travellerSeatId) {
+		requirePhase(Phase.DAY);
+		requireNoVoteInProgress();
+		Seat caller = seat(callerSeatId);
+		Seat traveller = seat(travellerSeatId);
+		if (!traveller.isTraveller()) {
+			throw new GameRuleException(traveller.name() + " is not a Traveller, so they can't be exiled.");
+		}
+		if (traveller.isExiled()) {
+			throw new GameRuleException(traveller.name() + " has already been exiled.");
+		}
+		if (exileCalledToday.contains(travellerSeatId)) {
+			throw new GameRuleException("Someone has already called for " + traveller.name() + "'s exile today.");
+		}
+		Nomination call = new Nomination(nextNominationId++, Nomination.Kind.EXILE, callerSeatId, travellerSeatId, day);
+		exileCalledToday.add(travellerSeatId);
+		nominationsToday.add(call);
+		currentVote = call;
+		announce(caller.name() + " calls for the exile of " + traveller.name() + ".");
+		return call;
+	}
+
+	/**
+	 * Raises or lowers a hand in the current vote. Dead players need their ghost
+	 * vote to vote on an execution; anyone may vote on an exile.
+	 */
+	public void setHand(int voterSeatId, boolean raised) {
+		Nomination vote = requireVoteInProgress();
+		Seat voter = seat(voterSeatId);
+		if (raised) {
+			if (vote.kind() == Nomination.Kind.EXECUTION && !voter.canVoteForExecution()) {
+				throw new GameRuleException(voter.name() + " is dead and has already used their ghost vote.");
+			}
+			vote.raise(voterSeatId);
+		} else {
+			vote.lower(voterSeatId);
+		}
+	}
+
+	/**
+	 * The order hands are counted in: clockwise, starting with the player after
+	 * the nominee and ending with the nominee.
+	 */
+	public List<Integer> votingOrder() {
+		Nomination vote = requireVoteInProgress();
+		int start = seats.indexOf(seat(vote.nomineeSeatId()));
+		List<Integer> order = new ArrayList<>(seats.size());
+		for (int i = 1; i <= seats.size(); i++) {
+			order.add(seats.get((start + i) % seats.size()).id());
+		}
+		return order;
+	}
+
+	/** Votes needed for an execution or exile: half the living players, rounded up. */
+	public int voteThreshold() {
+		int living = (int) seats.stream().filter(Seat::isAlive).count();
+		return (living + 1) / 2;
+	}
+
+	/** Counts the current vote and applies the result. */
+	public VoteResult closeVote() {
+		Nomination vote = requireVoteInProgress();
+		Seat nominee = seat(vote.nomineeSeatId());
+		int threshold = voteThreshold();
+		int votes = vote.raisedHands().size();
+		VoteResult.Outcome outcome;
+
+		currentVote = null;
+		vote.close(votes, threshold);
+
+		if (vote.kind() == Nomination.Kind.EXECUTION) {
+			for (int voterId : vote.raisedHands()) {
+				Seat voter = seat(voterId);
+				if (!voter.isAlive()) {
+					voter.setGhostVote(false);
+				}
+			}
+			if (votes < threshold || votes < highestVoteCount) {
+				outcome = VoteResult.Outcome.NOT_ENOUGH;
+			} else if (votes == highestVoteCount) {
+				outcome = VoteResult.Outcome.TIED;
+				aboutToDieSeatId = null;
+			} else {
+				outcome = VoteResult.Outcome.ABOUT_TO_DIE;
+				aboutToDieSeatId = nominee.id();
+				highestVoteCount = votes;
+			}
+			announce(nominee.name() + " received " + votes + " vote" + (votes == 1 ? "" : "s") + " (" + threshold + " needed). "
+				+ switch (outcome) {
+					case ABOUT_TO_DIE -> nominee.name() + " is about to die.";
+					case TIED -> "That ties the highest vote today, so nobody is about to die.";
+					default -> aboutToDie().map(s -> s.name() + " is still about to die.").orElse("Nobody is about to die.");
+				});
+		} else {
+			if (votes >= threshold) {
+				outcome = VoteResult.Outcome.EXILED;
+				nominee.setExiled(true);
+				announce(nominee.name() + " received " + votes + " votes (" + threshold + " needed) and is exiled.");
+				if (nominee.isAlive()) {
+					die(nominee, DeathCause.EXILE, nominee.name() + " dies.");
+				}
+			} else {
+				outcome = VoteResult.Outcome.NOT_ENOUGH;
+				announce(nominee.name() + " received " + votes + " vote" + (votes == 1 ? "" : "s") + " (" + threshold
+					+ " needed) and is not exiled.");
+			}
+		}
+		return new VoteResult(vote, votes, threshold, outcome);
+	}
+
+	/** The Storyteller abandons the current vote without counting it. */
+	public void cancelVote() {
+		Nomination vote = requireVoteInProgress();
+		currentVote = null;
+		vote.close(0, voteThreshold());
+		announce("The vote is cancelled.");
+	}
+
+	// ------------------------------------------------------------ win
+
+	/**
+	 * Checks the standard win conditions: good wins when no Demon is alive; evil
+	 * wins when only two players (not counting Travellers) are alive. If one is
+	 * met and no win is already waiting, it is proposed to the Storyteller.
+	 * Runs automatically after deaths and executions; safe to call any time.
+	 *
+	 * @return the win waiting for the Storyteller (or the final result if the game is over)
+	 */
+	public Optional<GameResult> checkWin() {
+		if (result != null) {
+			return Optional.of(result);
+		}
+		if (phase == Phase.SETUP) {
+			return Optional.empty();
+		}
+		if (pendingWin == null) {
+			boolean demonAlive = seats.stream().anyMatch(s -> s.isAlive() && s.trueRole().type() == CharacterType.DEMON);
+			long living = seats.stream().filter(s -> s.isAlive() && !s.isTraveller()).count();
+			if (!demonAlive) {
+				propose(new GameResult(Team.GOOD, "The Demon is dead."));
+			} else if (living <= 2) {
+				propose(new GameResult(Team.EVIL, "Only two players are left alive."));
+			}
+		}
+		return Optional.ofNullable(pendingWin);
+	}
+
+	/**
+	 * An ability says a team has won (e.g. a character whose execution loses the
+	 * game). Like the standard conditions, the Storyteller must confirm it.
+	 * Replaces any win already waiting.
+	 */
+	public void proposeWinner(Team team, String reason) {
+		requireInProgress();
+		propose(new GameResult(Objects.requireNonNull(team, "team"), reason == null || reason.isBlank() ? "An ability ended the game." : reason));
+	}
+
+	/** The win waiting for the Storyteller to confirm or dismiss, if any. */
+	public Optional<GameResult> pendingWin() {
+		return Optional.ofNullable(pendingWin);
+	}
+
+	/** The Storyteller confirms the waiting win and the game ends. */
+	public GameResult confirmWin() {
+		requireInProgress();
+		if (pendingWin == null) {
+			throw new GameRuleException("No win is waiting to be confirmed.");
+		}
+		return end(pendingWin);
+	}
+
+	/**
+	 * The Storyteller rejects the waiting win (e.g. an ability prevents it) and the
+	 * game carries on. Win conditions are checked again at the next death or execution.
+	 */
+	public void dismissWin() {
+		requireInProgress();
+		if (pendingWin == null) {
+			throw new GameRuleException("No win is waiting to be dismissed.");
+		}
+		tellStoryteller("Win dismissed (" + capitalize(pendingWin.winner().displayName()) + ": " + pendingWin.reason()
+			+ "). The game continues.");
+		pendingWin = null;
+	}
+
+	/** The Storyteller ends the game at once with the winner they choose. */
+	public GameResult declareWinner(Team team, String reason) {
+		requireInProgress();
+		return end(new GameResult(Objects.requireNonNull(team, "team"),
+			reason == null || reason.isBlank() ? "Declared by the Storyteller." : reason));
+	}
+
+	private void propose(GameResult win) {
+		pendingWin = win;
+		tellStoryteller("Win condition met: " + capitalize(win.winner().displayName()) + " wins. " + win.reason()
+			+ " Confirm to end the game, or dismiss if an ability changes this.");
+	}
+
+	private GameResult end(GameResult win) {
+		result = win;
+		pendingWin = null;
+		phase = Phase.ENDED;
+		currentVote = null;
+		announce(capitalize(win.winner().displayName()) + " wins! " + win.reason());
+		return result;
+	}
+
+	// -------------------------------------------------------- messages
+
+	/** Sends private information to one player. */
+	public void sendPrivate(int seatId, String text) {
+		Seat seat = seat(seatId);
+		Message message = new Message(Audience.player(seatId), text, phase, day);
+		seat.receive(message);
+		emit(message);
+	}
+
+	public void announce(String text) {
+		emit(new Message(Audience.everyone(), text, phase, day));
+	}
+
+	public void tellStoryteller(String text) {
+		emit(new Message(Audience.storyteller(), text, phase, day));
+	}
+
+	/** Returns and clears the messages waiting to be delivered. */
+	public List<Message> drainOutbox() {
+		List<Message> pending = List.copyOf(outbox);
+		outbox.clear();
+		return pending;
+	}
+
+	/** Every message so far, for the Storyteller's game log. */
+	public List<Message> log() {
+		return Collections.unmodifiableList(log);
+	}
+
+	/** What one player is allowed to know. */
+	public PlayerView viewFor(int seatId) {
+		Seat seat = seat(seatId);
+		List<PlayerView.PublicSeat> circle = seats.stream()
+			.map(s -> new PlayerView.PublicSeat(s.id(), s.name(), s.isAlive(), s.hasGhostVote(),
+				s.isTraveller() ? s.trueRole().name() : null, s.isConnected()))
+			.toList();
+		return new PlayerView(seat.id(), seat.name(), seat.shownRole(), toldTeam(seat), phase, day, circle,
+			List.copyOf(seat.inbox()));
+	}
+
+	// ------------------------------------------------------- listeners
+
+	public void addListener(GameListener listener) {
+		listeners.add(Objects.requireNonNull(listener, "listener"));
+	}
+
+	public void removeListener(GameListener listener) {
+		listeners.remove(listener);
+	}
+
+	private void notifyListeners(Consumer<GameListener> call) {
+		for (GameListener listener : List.copyOf(listeners)) {
+			if (phase == Phase.ENDED) {
+				return;
+			}
+			try {
+				call.accept(listener);
+			} catch (RuntimeException e) {
+				tellStoryteller("An ability hook failed and was skipped: " + e.getMessage());
+			}
+		}
+	}
+
+	// --------------------------------------------------------- queries
+
+	public Phase phase() {
+		return phase;
+	}
+
+	public int day() {
+		return day;
+	}
+
+	public int night() {
+		return night;
+	}
+
+	public Optional<GameResult> result() {
+		return Optional.ofNullable(result);
+	}
+
+	/** Everyone in the circle, in clockwise order. */
+	public List<Seat> seats() {
+		return Collections.unmodifiableList(seats);
+	}
+
+	public Seat seat(int seatId) {
+		return findSeat(seatId).orElseThrow(() -> new GameRuleException("There is no seat " + seatId + "."));
+	}
+
+	public Optional<Seat> findSeat(int seatId) {
+		return seats.stream().filter(s -> s.id() == seatId).findFirst();
+	}
+
+	public Optional<Seat> seatOfPlayer(String playerId) {
+		return seats.stream().filter(s -> s.playerId().equals(playerId)).findFirst();
+	}
+
+	/** Players who aren't Travellers. This is the count the setup numbers use. */
+	public int nonTravellerCount() {
+		return (int) seats.stream().filter(s -> !s.isTraveller()).count();
+	}
+
+	public List<RoleDefinition> demonBluffs() {
+		return List.copyOf(demonBluffs);
+	}
+
+	public List<RoleDefinition> fabled() {
+		return List.copyOf(fabled);
+	}
+
+	public List<ReminderToken> reminders() {
+		return List.copyOf(tokens);
+	}
+
+	public List<Nomination> nominationsToday() {
+		return List.copyOf(nominationsToday);
+	}
+
+	public Optional<Nomination> currentVote() {
+		return Optional.ofNullable(currentVote);
+	}
+
+	public Optional<Seat> aboutToDie() {
+		return aboutToDieSeatId == null ? Optional.empty() : findSeat(aboutToDieSeatId);
+	}
+
+	public int highestVoteCount() {
+		return highestVoteCount;
+	}
+
+	public boolean executedToday() {
+		return executedToday;
+	}
+
+	// ---------------------------------------------------------- helpers
+
+	/** Checks a person joining in a new seat. */
+	private void checkNewPlayer(String playerId, String name) {
+		checkNewPerson(playerId, name);
+		if (seats.size() >= MAX_SEATS) {
+			throw new GameRuleException("The circle is full (" + MAX_SEATS + " seats).");
+		}
+	}
+
+	/** Checks a person who isn't in the game yet, whether or not they take a new seat. */
+	private void checkNewPerson(String playerId, String name) {
+		if (playerId == null || playerId.isBlank()) {
+			throw new GameRuleException("A player needs an id.");
+		}
+		if (name == null || name.isBlank()) {
+			throw new GameRuleException("A player needs a name.");
+		}
+		if (seatOfPlayer(playerId).isPresent()) {
+			throw new GameRuleException(name + " is already in the game.");
+		}
+	}
+
+	private void tellCharacter(Seat seat, String prefix) {
+		StringBuilder text = new StringBuilder(prefix).append(seat.shownRole().name()).append('.');
+		Team told = toldTeam(seat);
+		if (told != null) {
+			text.append(" You are ").append(told.displayName()).append('.');
+		}
+		if (!seat.shownRole().ability().isEmpty()) {
+			text.append(' ').append(seat.shownRole().ability());
+		}
+		sendPrivate(seat.id(), text.toString());
+	}
+
+	/**
+	 * The alignment a player is explicitly told: always for Travellers, otherwise
+	 * only when it differs from what their true character normally is.
+	 */
+	private static Team toldTeam(Seat seat) {
+		if (!seat.hasRole()) {
+			return null;
+		}
+		if (seat.isTraveller() || seat.team() != seat.trueRole().type().defaultTeam()) {
+			return seat.team();
+		}
+		return null;
+	}
+
+	private List<Seat> seatsOfType(CharacterType type) {
+		return seats.stream().filter(s -> s.hasRole() && s.trueRole().type() == type).toList();
+	}
+
+	private static String names(List<Seat> list) {
+		return list.stream().map(Seat::name).collect(Collectors.joining(", "));
+	}
+
+	private void emit(Message message) {
+		outbox.add(message);
+		log.add(message);
+	}
+
+	private void requirePhase(Phase required) {
+		if (phase != required) {
+			throw new GameRuleException(switch (required) {
+				case SETUP -> "That can only be done before the game starts.";
+				case DAY -> "That can only be done during the day.";
+				default -> "That can't be done now (it is " + phase.name().toLowerCase().replace('_', ' ') + ").";
+			});
+		}
+	}
+
+	private void requireInProgress() {
+		if (phase == Phase.SETUP) {
+			throw new GameRuleException("The game hasn't started yet.");
+		}
+		requireNotEnded();
+	}
+
+	private void requireNotEnded() {
+		if (phase == Phase.ENDED) {
+			throw new GameRuleException("The game is over.");
+		}
+	}
+
+	private void requireEvilInfoAllowed() {
+		requirePhaseIs(Phase.FIRST_NIGHT, "Minion and Demon info is given on the first night.");
+		if (nonTravellerCount() < NightOrder.EVIL_INFO_MIN_PLAYERS) {
+			throw new GameRuleException("Minion and Demon info is only given with " + NightOrder.EVIL_INFO_MIN_PLAYERS
+				+ " or more players.");
+		}
+	}
+
+	private void requirePhaseIs(Phase required, String message) {
+		if (phase != required) {
+			throw new GameRuleException(message);
+		}
+	}
+
+	private void requireNoVoteInProgress() {
+		if (currentVote != null) {
+			throw new GameRuleException("A vote is already in progress.");
+		}
+	}
+
+	private Nomination requireVoteInProgress() {
+		if (currentVote == null) {
+			throw new GameRuleException("No vote is in progress.");
+		}
+		return currentVote;
+	}
+
+	private static void requireRole(Seat seat) {
+		if (!seat.hasRole()) {
+			throw new GameRuleException(seat.name() + " has not been given a character.");
+		}
+	}
+
+	private static void requireSeatable(RoleDefinition role) {
+		Objects.requireNonNull(role, "role");
+		if (!role.type().isSeatable()) {
+			throw new GameRuleException(role.name() + " is a " + role.type().name().toLowerCase()
+				+ " character and can't be given to a player.");
+		}
+	}
+
+	private static String plural(CharacterType type, int count) {
+		String name = switch (type) {
+			case TOWNSFOLK -> "Townsfolk";
+			case OUTSIDER -> count == 1 ? "Outsider" : "Outsiders";
+			case MINION -> count == 1 ? "Minion" : "Minions";
+			case DEMON -> count == 1 ? "Demon" : "Demons";
+			default -> type.name();
+		};
+		return name;
+	}
+
+	private static String capitalize(String s) {
+		return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+	}
+}

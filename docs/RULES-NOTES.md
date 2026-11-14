@@ -1,0 +1,96 @@
+# Rule decisions
+
+Where the rules leave room for interpretation, or where a tabletop habit has to become a fixed rule in code, this file
+records what the engine does. Each entry names the code that implements it. The Storyteller can always override an
+outcome by hand (kill, revive, execute, change a character or alignment, or declare a winner).
+
+Entries marked **(check)** are the ones most worth confirming by someone who knows the tabletop rules well.
+
+## Setup
+
+1. **Player counts.** 5–15 players who aren't Travellers, using the standard Townsfolk/Outsider/Minion/Demon numbers.
+   Travellers are extra, up to 20 seats in total. (`Distribution`, `Game.MAX_SEATS`)
+2. **Counts that differ from the standard numbers produce a warning, not an error**, because some characters change the
+   setup. A game with no Demon is refused. (`Game.start`)
+3. **The same character held twice** produces a warning, not an error. (`Game.start`)
+4. **Demon bluffs** must be up to 3 different good characters (Townsfolk or Outsiders) that nobody holds.
+   (`Game.setDemonBluffs`)
+
+## Information
+
+5. **Characters a player is misled about.** Each seat has a *true* character and a *believed* character. Players are
+   only ever told, and woken as, the believed one. (`Seat.shownRole`, `NightOrder`)
+6. **Alignment.** A player is told their alignment explicitly only if they're a Traveller, or if their alignment differs
+   from the one their true character normally has. Otherwise it's implied by the character they're told.
+   (`Game.toldTeam`)
+7. **Minion and Demon info** happens only on the first night, only with 7 or more players (not counting Travellers), and
+   only when the Storyteller triggers that step. Minions and Demons are identified by their *true* character type. If a
+   player falsely believes they're evil, the Storyteller sends them fake info by hand. (`Game.giveMinionInfo`,
+   `Game.giveDemonInfo`)
+8. **Traveller characters are public; Traveller alignments are secret.** (`PlayerView.PublicSeat`)
+9. **Reminder tokens are Storyteller-only.** A player's death is shown by their alive/dead state, not by a reminder
+   token. (`ReminderToken`, `Seat.isAlive`)
+
+## Night
+
+10. **Night order** comes from a *night sheet*: a `firstNight` list and an `otherNight` list of character ids with the
+    markers `dusk`, `minioninfo`, `demoninfo` and `dawn`. Characters act where the sheet places them. Entries after
+    `dawn` act after dawn. A character missing from the sheet but with its own night-order number wakes just before
+    dawn, ordered by that number. The same character held twice follows seat order. The server's default sheet is loaded
+    from `config/clocktower/night_order.json`. A script with its own `firstNight`/`otherNight` lists replaces it for
+    that game (wired up with the script importer). The sheet is validated: it must start with `dusk` and contain
+    `dawn`, the first night must contain `minioninfo` and `demoninfo`, other nights must not, and there can be no
+    duplicates. (`NightOrderSheet`, `NightOrder`)
+11. **Dead players stay on the night sheet, flagged as dead.** Whether they act is the Storyteller's call, because some
+    abilities work after death. (`NightStep.seatDead`)
+12. **Night deaths are announced together at dawn; day deaths are announced immediately.** (`Game.kill`, `Game.dawn`)
+
+## Nominations and voting
+
+13. Only **living** players may nominate. Each player may nominate once per day and be nominated once per day.
+    **Self-nomination is allowed.** **Dead players can be nominated.** (`Game.nominate`)
+14. **Vote threshold:** at least half the living players, rounded up. **Living Travellers count** toward this.
+    (`Game.voteThreshold`)
+15. **About to die:** a nomination that reaches the threshold and gets *more* votes than any earlier nomination that day
+    puts its nominee about to die. **Equalling** the highest count means nobody is about to die, and a later nomination
+    must beat that count. (`Game.closeVote`)
+16. **Ghost votes:** a dead player has one vote for the rest of the game. It's spent when the vote is counted with their
+    hand up. Raising and then lowering a hand doesn't spend it. A revived player gets their ghost vote back for their
+    next death. (`Game.closeVote`, `Game.revive`) **(check revival)**
+17. **One execution per day.** After an execution, no more nominations can be made that day. Executing a dead player is
+    allowed, counts as the day's execution, and they stay dead. An execution may be marked as not killing (for
+    abilities that survive execution); it still counts. (`Game.execute`)
+18. **End of day:** whoever is about to die when the Storyteller moves to night is executed. If nobody is about to die,
+    there is no execution. (`Game.dusk`)
+19. **Cancelling a vote** leaves nothing changed, but the nominator and nominee are still used up for the day.
+    (`Game.cancelVote`)
+
+## Travellers and exile
+
+20. **Anyone, alive or dead, may call for a Traveller's exile**, once per Traveller per day. Everyone may vote, and dead
+    players don't spend their ghost vote. The threshold is the same as for executions. An exiled Traveller dies (if
+    alive). An exile is **not** an execution and doesn't affect who is about to die. (`Game.callForExile`,
+    `Game.closeVote`) **(check)**
+21. **Travellers can also be nominated for execution** like any other player. (`Game.nominate`) **(check)**
+22. A Traveller may **leave** at any time without dying. Any hand they had raised is removed. Other players can't leave
+    mid-game; a substitute takes over their seat instead. (`Game.travellerLeaves`, `Game.substitutePlayer`)
+
+## Winning
+
+23. **Win conditions:** good when no Demon is alive; evil when only two players (not counting Travellers) are alive while
+    a Demon lives. If one death causes both (the Demon dies leaving two alive), good. These are checked right after
+    every death and execution. (`Game.checkWin`)
+24. **The Storyteller confirms every win.** A met condition is only *proposed*, privately, to the Storyteller. The game
+    ends when they confirm it. If they dismiss it (because an ability prevents or delays it), the game carries on and
+    conditions are checked again at the next death or execution. While a win is waiting, the phase can't advance. If
+    the dusk execution meets a win, the day stays open until the Storyteller decides. Ability hooks still run before
+    the check, so an ability that, for example, makes a Minion the new Demon means no win is proposed at all. A hook
+    that crashes is skipped and reported to the Storyteller. (`Game.confirmWin`, `Game.dismissWin`, `GameListener`)
+25. Character-specific win conditions call `Game.proposeWinner` from their ability hook (milestone 4), which the
+    Storyteller confirms the same way. `Game.declareWinner` ends the game at once and is for the Storyteller only.
+
+## Robustness
+
+26. **Disconnects never change the game.** The seat, character and votes are kept, and private messages wait in the
+    player's inbox until they return. (`Game.setConnected`)
+27. **Any refused action changes nothing.** Every action checks all its rules before modifying state. (`GameRuleException`)

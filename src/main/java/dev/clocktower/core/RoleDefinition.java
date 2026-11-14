@@ -1,0 +1,117 @@
+package dev.clocktower.core;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Everything the engine needs to know about a character, independent of any
+ * player holding it. Abilities themselves are implemented in later milestones;
+ * this record carries the data a script provides (night order, reminders, text).
+ *
+ * @param id                 stable identifier, normalised by {@link CharacterIds#normalize}, e.g. {@code "empath"}
+ * @param name               display name
+ * @param type               character type
+ * @param ability            ability text shown to the player who holds it
+ * @param firstNight         fallback first-night order number, used only when the character isn't on the
+ *                           game's {@link NightOrderSheet}; 0 means it does not wake
+ * @param otherNight         the same for other nights
+ * @param firstNightReminder Storyteller prompt for the first night (may be empty)
+ * @param otherNightReminder Storyteller prompt for other nights (may be empty)
+ * @param reminders          reminder token labels this character uses
+ * @param setup              true if this character changes the setup (e.g. adds Outsiders)
+ */
+public record RoleDefinition(
+	String id,
+	String name,
+	CharacterType type,
+	String ability,
+	double firstNight,
+	double otherNight,
+	String firstNightReminder,
+	String otherNightReminder,
+	List<String> reminders,
+	boolean setup
+) {
+	public RoleDefinition {
+		String rawId = id;
+		id = CharacterIds.normalize(id);
+		if (id.isEmpty()) {
+			throw new IllegalArgumentException("Character id '" + rawId + "' has no letters or digits");
+		}
+		if (name == null || name.isBlank()) {
+			throw new IllegalArgumentException("Character '" + id + "' needs a name");
+		}
+		Objects.requireNonNull(type, "Character '" + id + "' needs a type");
+		if (firstNight < 0 || otherNight < 0 || Double.isNaN(firstNight) || Double.isNaN(otherNight)) {
+			throw new IllegalArgumentException("Character '" + id + "' has a negative or invalid night order");
+		}
+		ability = ability == null ? "" : ability;
+		firstNightReminder = firstNightReminder == null ? "" : firstNightReminder;
+		otherNightReminder = otherNightReminder == null ? "" : otherNightReminder;
+		reminders = reminders == null ? List.of() : List.copyOf(reminders);
+	}
+
+	public boolean wakesOnFirstNight() {
+		return firstNight > 0;
+	}
+
+	public boolean wakesOnOtherNights() {
+		return otherNight > 0;
+	}
+
+	public static Builder builder(String id, String name, CharacterType type) {
+		return new Builder(id, name, type);
+	}
+
+	public static final class Builder {
+		private final String id;
+		private final String name;
+		private final CharacterType type;
+		private String ability = "";
+		private double firstNight;
+		private double otherNight;
+		private String firstNightReminder = "";
+		private String otherNightReminder = "";
+		private final List<String> reminders = new ArrayList<>();
+		private boolean setup;
+
+		private Builder(String id, String name, CharacterType type) {
+			this.id = id;
+			this.name = name;
+			this.type = type;
+		}
+
+		public Builder ability(String ability) {
+			this.ability = ability;
+			return this;
+		}
+
+		public Builder firstNight(double order, String reminder) {
+			this.firstNight = order;
+			this.firstNightReminder = reminder;
+			return this;
+		}
+
+		public Builder otherNight(double order, String reminder) {
+			this.otherNight = order;
+			this.otherNightReminder = reminder;
+			return this;
+		}
+
+		public Builder reminders(String... labels) {
+			this.reminders.addAll(List.of(labels));
+			return this;
+		}
+
+		public Builder setup(boolean setup) {
+			this.setup = setup;
+			return this;
+		}
+
+		public RoleDefinition build() {
+			return new RoleDefinition(id, name, type, ability, firstNight, otherNight,
+				firstNightReminder, otherNightReminder, reminders, setup);
+		}
+	}
+}
