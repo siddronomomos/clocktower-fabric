@@ -46,6 +46,15 @@ public final class CharacterRegistry {
 	 * @throws DataValidationException listing every problem in the pack
 	 */
 	public List<String> loadPack(String json, String packName) {
+		return loadPack(json, packName, false);
+	}
+
+	/**
+	 * Like {@link #loadPack(String, String)}, but with {@code skipDefined} a character whose id another pack
+	 * already uses is left out (with a warning) instead of failing the whole pack. Used for large rosters
+	 * that may overlap a server's own packs.
+	 */
+	public List<String> loadPack(String json, String packName, boolean skipDefined) {
 		String what = "Role pack \"" + packName + "\"";
 		JsonElement root;
 		try {
@@ -76,6 +85,8 @@ public final class CharacterRegistry {
 			Integer first = seenAt.putIfAbsent(id, i + 1);
 			if (first != null) {
 				problems.add(where + ": \"" + id + "\" is already defined in entry " + first + ".");
+			} else if (sourceOf.containsKey(id) && skipDefined) {
+				warnings.add("\"" + id + "\" was left out: \"" + sourceOf.get(id) + "\" already defines a character with that id.");
 			} else if (sourceOf.containsKey(id)) {
 				problems.add(where + ": \"" + id + "\" is already defined by \"" + sourceOf.get(id) + "\".");
 			} else {

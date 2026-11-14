@@ -1050,11 +1050,18 @@ public final class Controller {
 	}
 
 	/** Characters to pick from: the script's, or everything the server knows. */
+	/** The script's characters (or every known one), plus every Fabled and Loric, which can join any game. */
 	private List<RoleDefinition> characterPool() {
-		if (session != null && session.game.script().isPresent()) {
-			return session.game.script().get().characters();
+		if (session == null || session.game.script().isEmpty()) {
+			return List.copyOf(data.registry().all());
 		}
-		return List.copyOf(data.registry().all());
+		List<RoleDefinition> pool = new ArrayList<>(session.game.script().get().characters());
+		Set<String> ids = pool.stream().map(RoleDefinition::id).collect(java.util.stream.Collectors.toSet());
+		data.registry().all().stream()
+			.filter(r -> r.type() == CharacterType.FABLED || r.type() == CharacterType.LORIC)
+			.filter(r -> !ids.contains(r.id()))
+			.forEach(pool::add);
+		return pool;
 	}
 
 	private Set<UUID> audienceIds() {

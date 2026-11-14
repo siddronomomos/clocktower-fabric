@@ -8,6 +8,7 @@ loaded. A broken file is refused as a whole and every problem in it is listed, s
 | **Role pack** | Full definitions of characters the server knows about | `config/clocktower/packs/*.json` |
 | **Night order** | The default order characters wake in | `config/clocktower/night_order.json` |
 | **Script** | The characters (and optional rules) for one game | `config/clocktower/scripts/*.json` |
+| **Official data** | The published character list, jinxes and night sheet | `config/clocktower/botc/` |
 
 Files are read when the server starts and on `/clocktower st reload`. A script's key is its file name without `.json`,
 keeping only letters and digits: `scripts/My-Town.json` is used with `/clocktower st new mytown`.
@@ -94,3 +95,27 @@ A night order file has a `firstNight` and an `otherNight` list. See rule #10 in 
 
 Unlike a script's night order, this file must already contain its markers: it must start with `dusk` and contain
 `dawn`, the first night must contain `minioninfo` and `demoninfo`, and other nights must not.
+
+## The official characters and base scripts
+
+The mod doesn't include the official Blood on the Clocktower characters. The Pandemonium Institute publishes data files
+for community toolmakers at <https://release.botc.app/resources> (the
+[botc-release](https://github.com/ThePandemoniumInstitute/botc-release) repository, under `resources/data/`). Their use
+is subject to TPI's [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy).
+To play with them on your own server:
+
+1. Copy `roles.json`, `jinxes.json` and `nightsheet.json` into `config/clocktower/botc/`.
+2. Restart the server, or run `/clocktower st reload`.
+
+The server then has:
+
+- **Every released character**, with ability text, reminders and jinxes. They have no automatic behaviour: wake the
+  player, show cards and place tokens yourself, as with any custom character.
+- **Three scripts:** Trouble Brewing (`tb`), Sects & Violets (`snv`) and Bad Moon Rising (`bmr`), each with that
+  edition's characters and Travellers. Choose them in the grimoire with *Choose script…*. Fabled and Loric can be added
+  to any game with *Add Fabled…*.
+- **The night order** from `nightsheet.json`, unless you have your own `night_order.json`, which wins.
+
+If a character in `roles.json` has the same id as one already loaded (from the mod or from `packs/`), the earlier one
+is kept and the server log says which was left out. Setup changes (such as extra Outsiders) aren't applied
+automatically for these characters: adjust the deal yourself before starting.

@@ -1,8 +1,10 @@
 package dev.clocktower.server;
 
+import com.google.gson.JsonArray;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.DataValidationException;
 import dev.clocktower.core.NightOrderSheet;
+import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.script.CharacterRegistry;
 import dev.clocktower.core.script.Script;
 import dev.clocktower.core.script.ScriptImporter;
@@ -17,6 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -31,7 +35,13 @@ import java.util.stream.Stream;
  *   night_order.json   default night order (optional)
  *   packs/*.json       extra role packs (optional)
  *   scripts/*.json     scripts; the file name (without .json) is the script's key
+ *   botc/              the official toolmaker files, copied in by the server owner (optional):
+ *     roles.json         every released character, loaded as a role pack
+ *     jinxes.json        their jinxes
+ *     nightsheet.json    the night order, used when there is no night_order.json
  * </pre>
+ *
+ * <p>When {@code botc/roles.json} is present, the base editions become scripts too (see {@link ReleaseData}).
  */
 public final class ServerData {
 	/** Files bigger than this are refused, so a huge file can't stall the server. */
@@ -69,6 +79,7 @@ public final class ServerData {
 
 		NightOrderSheet nightOrder = NightOrderSheet.standard();
 		Map<String, Script> scripts = new LinkedHashMap<>();
+		Map<String, String> releaseScripts = new LinkedHashMap<>();
 
 		if (configDir != null) {
 			try {
@@ -87,7 +98,27 @@ public final class ServerData {
 					}
 				});
 			}
+			Path botc = configDir.resolve("botc");
+			Optional<String> roles = Files.exists(botc.resolve("roles.json")) ? readFile(botc.resolve("roles.json"), problems) : Optional.empty();
+			if (roles.isPresent()) {
+				String jinxes = Files.exists(botc.resolve("jinxes.json")) ? readFile(botc.resolve("jinxes.json"), problems).orElse(null) : null;
+				JsonArray merged = ReleaseData.rolesWithJinxes(roles.get(), jinxes, problems);
+				if (merged != null) {
+					Set<String> before = registry.all().stream().map(RoleDefinition::id).collect(Collectors.toSet());
+					try {
+						registry.loadPack(merged.toString(), "botc/roles.json", true).forEach(w -> notes.add("botc/roles.json: " + w));
+						Set<String> loaded = registry.all().stream().map(RoleDefinition::id)
+							.filter(id -> !before.contains(id)).collect(Collectors.toSet());
+						releaseScripts.putAll(ReleaseData.editionScripts(merged, loaded));
+					} catch (DataValidationException e) {
+						problems.add(e.getMessage());
+					}
+				}
+			}
 			Path nightOrderFile = configDir.resolve("night_order.json");
+			if (!Files.exists(nightOrderFile) && Files.exists(botc.resolve("nightsheet.json"))) {
+				nightOrderFile = botc.resolve("nightsheet.json");
+			}
 			if (Files.exists(nightOrderFile)) {
 				Optional<String> json = readFile(nightOrderFile, problems);
 				if (json.isPresent()) {
@@ -98,11 +129,20 @@ public final class ServerData {
 					}
 				}
 			} else {
-				notes.add("No night_order.json; characters wake in the order of their own night numbers.");
+				notes.add("No night_order.json or botc/nightsheet.json; characters wake in the order of their own night numbers.");
 			}
 		}
 
 		ScriptImporter importer = new ScriptImporter(registry);
+		releaseScripts.forEach((key, json) -> {
+			try {
+				Script script = importer.importScript(json);
+				scripts.put(key, script);
+				script.warnings().forEach(w -> notes.add("botc/" + key + ": " + w));
+			} catch (DataValidationException e) {
+				problems.add("botc/" + key + ": " + e.getMessage());
+			}
+		});
 		if (configDir != null) {
 			for (Path file : jsonFiles(configDir.resolve("scripts"), problems)) {
 				String key = scriptKey(file);

@@ -214,7 +214,7 @@ final class StorytellerScreen extends GrimoireScreen {
 				buttons("Add everyone", () -> ClientState.act("addall"), "Add player…", () -> minecraft.setScreenAndShow(
 					new TextScreen(this, "Add a player", "Their Minecraft name", "", n -> ClientState.act("add", "player", n))));
 				buttons("Deal characters", () -> ClientState.act("deal"), "Bluffs…", this::pickBluffs);
-				button("Add Fabled…", () -> pickCharacter("Add a Fabled or Loric", c -> ClientState.act("fabled", "character", c)));
+				button("Add Fabled…", () -> pickCharacter("Add a Fabled or Loric", true, c -> ClientState.act("fabled", "character", c)));
 				button("Start the game", () -> ClientState.act("start"));
 			}
 			case "first_night", "night" -> {
@@ -261,8 +261,16 @@ final class StorytellerScreen extends GrimoireScreen {
 
 	// ----------------------------------------------------------- pickers
 
+	private static final Set<String> ADDED_TO_GAME = Set.of("fabled", "loric");
+
+	/** Characters a player can have: everything except Fabled and Loric. */
 	private void pickCharacter(String title, java.util.function.Consumer<String> onPick) {
+		pickCharacter(title, false, onPick);
+	}
+
+	private void pickCharacter(String title, boolean fabled, java.util.function.Consumer<String> onPick) {
 		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
+			.filter(c -> ADDED_TO_GAME.contains(ClientState.str(c, "type", "")) == fabled)
 			.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""),
 				capital(ClientState.str(c, "type", "")) + ": " + ClientState.str(c, "ability", "")))
 			.toList();

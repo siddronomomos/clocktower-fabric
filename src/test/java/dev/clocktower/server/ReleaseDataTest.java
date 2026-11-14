@@ -1,0 +1,129 @@
+package dev.clocktower.server;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Game;
+import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.script.Script;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Loading the toolmaker files (roles.json, jinxes.json, nightsheet.json) from config/clocktower/botc.
+ * The made-up characters here only mimic the files' shape; the official data is never part of the mod.
+ */
+class ReleaseDataTest {
+	private static final String ROLES = """
+		[
+		  {"id": "bellwether", "name": "Bellwether", "team": "townsfolk", "edition": "tb", "ability": "A.",
+		   "firstNightReminder": "Wake them.", "reminders": [], "setup": false, "flavor": "..."},
+		  {"id": "candlemaker", "name": "Candlemaker", "team": "townsfolk", "edition": "tb", "ability": "B.",
+		   "reminders": ["Lit"], "setup": false, "flavor": "...", "special": [{"type": "reminder", "name": "public"}]},
+		  {"id": "mudlark", "name": "Mudlark", "team": "outsider", "edition": "snv", "ability": "C.", "reminders": [], "setup": false},
+		  {"id": "hollowking", "name": "Hollow King", "team": "demon", "edition": "snv", "ability": "C2.", "reminders": [], "setup": false},
+		  {"id": "warlock", "name": "Warlock", "team": "demon", "edition": "tb", "ability": "D.",
+		   "otherNightReminder": "They choose a player.", "reminders": ["Dead"], "setup": false},
+		  {"id": "pedlar", "name": "Pedlar", "team": "traveller", "edition": "tb", "ability": "E.", "reminders": [], "setup": false},
+		  {"id": "oracle", "name": "Oracle", "team": "fabled", "edition": "fabled", "ability": "F.", "reminders": [], "setup": false},
+		  {"id": "seamstress", "name": "Seamstress", "team": "fabled", "edition": "fabled", "ability": "G.", "reminders": [], "setup": false},
+		  {"id": "jester", "name": "Jester", "team": "minion", "edition": "carousel", "ability": "H.", "reminders": [], "setup": false}
+		]""";
+	private static final String JINXES = """
+		[{"id": "warlock", "jinx": [{"id": "candlemaker", "reason": "They don't mix."}]}]""";
+	private static final String NIGHT_SHEET = """
+		{"firstNight": ["dusk", "minioninfo", "demoninfo", "bellwether", "dawn"],
+		 "otherNight": ["dusk", "warlock", "dawn"]}""";
+
+	@TempDir
+	Path config;
+
+	private ServerData loadWith(String roles, String jinxes, String nightSheet) throws IOException {
+		Path botc = Files.createDirectories(config.resolve("botc"));
+		if (roles != null) {
+			Files.writeString(botc.resolve("roles.json"), roles);
+		}
+		if (jinxes != null) {
+			Files.writeString(botc.resolve("jinxes.json"), jinxes);
+		}
+		if (nightSheet != null) {
+			Files.writeString(botc.resolve("nightsheet.json"), nightSheet);
+		}
+		return ServerData.load(config);
+	}
+
+	@Test
+	void rolesLoadAndTheBaseEditionsBecomeScripts() throws IOException {
+		ServerData data = loadWith(ROLES, JINXES, NIGHT_SHEET);
+		assertEquals(List.of(), data.problems());
+		assertTrue(data.registry().find("bellwether").isPresent());
+		assertEquals(CharacterType.FABLED, data.registry().find("oracle").orElseThrow().type());
+
+		Script tb = data.script("tb").orElseThrow();
+		assertEquals("Trouble Brewing", tb.name());
+		assertEquals(List.of("bellwether", "candlemaker", "warlock", "pedlar"),
+			tb.characters().stream().map(RoleDefinition::id).toList(), "its edition only, without Fabled");
+		assertEquals("Sects & Violets", data.script("snv").orElseThrow().name());
+		assertTrue(data.script("bmr").isEmpty(), "an edition with no characters gets no script");
+	}
+
+	@Test
+	void jinxesAndTheNightSheetAreUsed() throws IOException {
+		ServerData data = loadWith(ROLES, JINXES, NIGHT_SHEET);
+		assertTrue(data.registry().jinxes().stream()
+			.anyMatch(j -> j.reason().equals("They don't mix.")));
+		assertEquals(3, data.nightOrder().indexOf("bellwether", true));
+		assertEquals(1, data.nightOrder().indexOf("warlock", false));
+	}
+
+	@Test
+	void anEarlierPackWinsAnIdClash() throws IOException {
+		ServerData data = loadWith(ROLES, null, null);
+		assertEquals(List.of(), data.problems());
+		assertEquals(CharacterType.TOWNSFOLK, data.registry().find("seamstress").orElseThrow().type());
+		assertTrue(data.notes().stream().anyMatch(n -> n.contains("\"seamstress\" was left out")));
+		assertTrue(data.registry().find("oracle").isPresent(), "the rest of the file still loads");
+	}
+
+	@Test
+	void aNightOrderFileBeatsTheNightSheet() throws IOException {
+		Files.writeString(config.resolve("night_order.json"), """
+			{"firstNight": ["dusk", "minioninfo", "demoninfo", "candlemaker", "bellwether", "dawn"], "otherNight": ["dusk", "dawn"]}""");
+		ServerData data = loadWith(ROLES, null, NIGHT_SHEET);
+		assertEquals(4, data.nightOrder().indexOf("bellwether", true));
+	}
+
+	@Test
+	void brokenFilesAreReportedNotFatal() throws IOException {
+		ServerData data = loadWith("{not json", "[1]", null);
+		assertTrue(data.problems().stream().anyMatch(p -> p.contains("botc/roles.json is not valid JSON")));
+		assertTrue(data.script("tb").isEmpty());
+	}
+
+	/** Checks the real files when they've been copied into run/config/clocktower/botc on this PC; skipped otherwise. */
+	@Test
+	void theLocalCopyOfTheOfficialFilesLoads() {
+		Path local = Path.of("run", "config", "clocktower");
+		Assumptions.assumeTrue(Files.exists(local.resolve("botc").resolve("roles.json")), "no local botc files");
+		ServerData data = ServerData.load(local);
+		assertEquals(List.of(), data.problems());
+		for (String key : List.of("tb", "snv", "bmr")) {
+			Script script = data.script(key).orElseThrow(() -> new AssertionError("missing script " + key));
+			for (int players = 5; players <= 15; players++) {
+				Game game = new Game();
+				for (int i = 1; i <= players; i++) {
+					game.addPlayer("id" + i, "P" + i);
+				}
+				Dealer.Deal deal = Dealer.deal(game, script, new Random(players));
+				assertEquals(players, deal.characters().size(), key + " with " + players + " players");
+				assertTrue(deal.characters().values().stream().noneMatch(r -> r.type() == CharacterType.TRAVELLER));
+			}
+		}
+	}
+}

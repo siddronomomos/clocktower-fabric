@@ -23,6 +23,10 @@ nominations and votes.
 6. Players connect to your PC's address (`localhost` on this PC; friends need your local or public IP, and possibly
    port 25565 forwarded on your router).
 
+To play the official characters and the Trouble Brewing, Sects & Violets and Bad Moon Rising scripts, copy TPI's
+toolmaker data files into `config/clocktower/botc/`. They aren't part of the mod. See
+[docs/SCRIPTS.md](docs/SCRIPTS.md#the-official-characters-and-base-scripts).
+
 Optional: put a night order in `config/clocktower/night_order.json`, extra role packs in `config/clocktower/packs/`,
 and scripts in `config/clocktower/scripts/`. Then run `/clocktower st reload` or restart. See
 [docs/SCRIPTS.md](docs/SCRIPTS.md).
@@ -43,6 +47,14 @@ See **[docs/COMMANDS.md](docs/COMMANDS.md)** for how to set up and run a game. T
 - **Chat:** the mod doesn't touch normal chat. It only sends system messages to specific players, so chat mods and the
   **Essential** client mod are unaffected. Essential is a client-side mod; players can use it freely.
 - **Saving:** a game in progress isn't saved across server restarts yet.
+
+## Not official
+
+Clocktower is a community-made project. It isn't made, endorsed or supported by The Pandemonium Institute, the makers
+of *Blood on the Clocktower*. The mod's art is original. Official game data is only used
+when a server owner supplies it, subject to TPI's
+[Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy), which
+among other things requires community content to be free and non-commercial.
 
 ## Develop
 
