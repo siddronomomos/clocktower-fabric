@@ -1,19 +1,22 @@
 package dev.clocktower;
 
-import dev.clocktower.core.Phase;
+import dev.clocktower.mc.ClocktowerCommands;
+import dev.clocktower.mc.ClocktowerServer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Entry point that runs on both the dedicated server and the client.
- * Game logic lives in {@code dev.clocktower.core}, which has no Minecraft
- * imports so it can be unit tested on its own.
+ *
+ * <ul>
+ *   <li>{@code dev.clocktower.core} - the game engine (no Minecraft code)</li>
+ *   <li>{@code dev.clocktower.server} - the server's game controller (no Minecraft code)</li>
+ *   <li>{@code dev.clocktower.mc} - the Minecraft glue: commands, chat, events</li>
+ * </ul>
  */
 public final class ClocktowerMod implements ModInitializer {
 	public static final String MOD_ID = "clocktower";
@@ -21,20 +24,10 @@ public final class ClocktowerMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		registerCommands();
-		LOGGER.info("Clocktower loaded (version {})", version());
-	}
-
-	private static void registerCommands() {
-		// "/clocktower" is namespaced on purpose so it can't collide with
-		// commands from other mods (e.g. /vote, /night, /role are left alone).
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-			dispatcher.register(Commands.literal(MOD_ID)
-				.executes(context -> {
-					context.getSource().sendSuccess(() -> Component.literal(
-						"Clocktower " + version() + " is installed. Game phases: " + Phase.describeCycle()), false);
-					return 1;
-				})));
+			ClocktowerCommands.register(dispatcher));
+		ClocktowerServer.register();
+		LOGGER.info("Clocktower loaded (version {})", version());
 	}
 
 	public static String version() {

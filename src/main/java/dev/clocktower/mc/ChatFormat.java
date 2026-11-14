@@ -1,0 +1,41 @@
+package dev.clocktower.mc;
+
+import dev.clocktower.server.Line;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+
+/** Turns controller lines into chat components in vanilla chat colours. */
+final class ChatFormat {
+	private ChatFormat() {
+	}
+
+	static Component toComponent(Line line) {
+		MutableComponent prefix = switch (line.kind()) {
+			case PUBLIC -> Component.literal("[Clocktower] ").withStyle(ChatFormatting.DARK_AQUA);
+			case PRIVATE -> Component.literal("[Only you] ").withStyle(ChatFormatting.DARK_PURPLE);
+			case STORYTELLER -> Component.literal("[Storyteller] ").withStyle(ChatFormatting.DARK_GRAY);
+			default -> Component.empty();
+		};
+		MutableComponent body = switch (line.kind()) {
+			case PUBLIC -> Component.literal(line.text()).withStyle(ChatFormatting.YELLOW);
+			case PRIVATE -> Component.literal(line.text()).withStyle(ChatFormatting.LIGHT_PURPLE);
+			case STORYTELLER -> Component.literal(line.text()).withStyle(ChatFormatting.GRAY);
+			case FEEDBACK -> Component.literal(line.text()).withStyle(ChatFormatting.WHITE);
+			case ERROR -> Component.literal(line.text()).withStyle(ChatFormatting.RED);
+			case HEADER -> Component.literal("— " + line.text() + " —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+		};
+		if (line.clickCommand() != null) {
+			ClickEvent click = line.suggest()
+				? new ClickEvent.SuggestCommand(line.clickCommand())
+				: new ClickEvent.RunCommand(line.clickCommand());
+			body = body.withStyle(style -> {
+				var styled = style.withClickEvent(click).withUnderlined(true).withColor(ChatFormatting.AQUA);
+				return line.hover() == null ? styled : styled.withHoverEvent(new HoverEvent.ShowText(Component.literal(line.hover())));
+			});
+		}
+		return prefix.append(body);
+	}
+}

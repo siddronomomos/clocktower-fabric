@@ -9,8 +9,10 @@ loaded. A broken file is refused as a whole and every problem in it is listed, s
 | **Night order** | The default order characters wake in | `config/clocktower/night_order.json` |
 | **Script** | The characters (and optional rules) for one game | `config/clocktower/scripts/*.json` |
 
-> The Minecraft commands that load these files arrive in milestone 5. Until then, the importer is used and tested
-> through the game engine directly.
+Files are read when the server starts and on `/clocktower st reload`. A script's key is its file name without `.json`,
+keeping only letters and digits: `scripts/My-Town.json` is used with `/clocktower st new mytown`.
+ Files over 1 MB are skipped. Broken files are listed in the server log and in the reply to `reload`; the
+other files still load.
 
 ## Scripts
 
