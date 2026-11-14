@@ -1,6 +1,7 @@
 package dev.clocktower;
 
 import dev.clocktower.mc.ClocktowerCommands;
+import dev.clocktower.mc.ClocktowerNetwork;
 import dev.clocktower.mc.ClocktowerServer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -26,6 +27,7 @@ public final class ClocktowerMod implements ModInitializer {
 	public void onInitialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 			ClocktowerCommands.register(dispatcher));
+		ClocktowerNetwork.register();
 		ClocktowerServer.register();
 		LOGGER.info("Clocktower loaded (version {})", version());
 	}

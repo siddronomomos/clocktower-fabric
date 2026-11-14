@@ -1,0 +1,159 @@
+package dev.clocktower.server;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import dev.clocktower.core.GameRuleException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Turns an action sent by a grimoire screen into a {@link Controller} call. An
+ * action is a JSON object: {@code {"a": "wake", "seat": 3}}. Seats are sent by
+ * id and characters by id. The controller still checks everything (who is the
+ * Storyteller, the rules, ...), so a modified client can't do more than a
+ * command could.
+ */
+final class ActionDispatcher {
+	/** Actions bigger than this are refused. */
+	static final int MAX_LENGTH = 8192;
+
+	private ActionDispatcher() {
+	}
+
+	static void dispatch(Controller c, Actor actor, String json) {
+		if (json == null || json.length() > MAX_LENGTH) {
+			throw new GameRuleException("That action is too large.");
+		}
+		JsonObject o;
+		try {
+			JsonElement parsed = JsonParser.parseString(json);
+			if (!parsed.isJsonObject()) {
+				throw new GameRuleException("That action couldn't be read.");
+			}
+			o = parsed.getAsJsonObject();
+		} catch (JsonParseException e) {
+			throw new GameRuleException("That action couldn't be read.");
+		}
+		Args a = new Args(o, c);
+		switch (a.str("a")) {
+			// ---- everyone
+			case "state" -> c.requestState(actor);
+			case "vote" -> c.vote(actor, a.bool("raised"));
+			case "guess" -> c.guess(actor, a.integer("seat"), a.optStr("character"));
+			case "note.add" -> c.addNote(actor, a.integer("seat"), a.str("label"));
+			case "note.move" -> c.moveNote(actor, a.integer("id"), a.integer("seat"));
+			case "note.remove" -> c.removeNote(actor, a.integer("id"));
+			// ---- hosting
+			case "new" -> c.newGame(actor, a.optStr("script"));
+			case "end" -> c.endGame(actor);
+			case "script" -> c.useScript(actor, a.str("script"));
+			// ---- setup
+			case "remove" -> c.removePlayer(actor, a.seat("seat"));
+			case "deal" -> c.deal(actor);
+			case "assign" -> c.assign(actor, a.seat("seat"), a.str("character"));
+			case "believe" -> c.believe(actor, a.seat("seat"), a.str("character"));
+			case "team" -> c.setTeam(actor, a.seat("seat"), a.str("team"));
+			case "bluffs" -> c.bluffs(actor, a.strings("characters"));
+			case "fabled" -> c.addFabled(actor, a.str("character"));
+			case "leave" -> c.travellerLeaves(actor, a.seat("seat"));
+			case "start" -> c.start(actor);
+			// ---- night and day
+			case "next" -> c.next(actor);
+			case "prompt" -> c.prompt(actor, a.seat("seat"));
+			case "prompt.close" -> c.closePrompt(actor);
+			case "act" -> c.act(actor, a.seat("seat"), a.seats("targets"));
+			case "sendinfo" -> c.sendInfo(actor, a.seat("seat"));
+			case "tell" -> c.tell(actor, a.seat("seat"), a.str("text"));
+			case "announce" -> c.announce(actor, a.str("text"));
+			case "wake" -> c.wake(actor, a.seat("seat"));
+			case "sleep" -> c.sleep(actor, a.seat("seat"));
+			case "card" -> c.showCard(actor, a.seat("seat"), a.str("card"), a.seats("players"), a.strings("characters"), a.optStr("text"));
+			case "cardwords" -> c.showCardFromWords(actor, a.seat("seat"), a.str("card"), a.strings("words"));
+			case "minioninfo" -> c.minionInfo(actor);
+			case "demoninfo" -> c.demonInfo(actor);
+			case "apply" -> c.applySuggestion(actor, a.integer("id"));
+			case "dismiss" -> c.dismissSuggestion(actor, a.integer("id"));
+			case "confirm" -> c.confirm(actor, a.integer("id"));
+			case "warning.dismiss" -> c.dismissWarning(actor);
+			case "kill" -> c.kill(actor, a.seat("seat"));
+			case "revive" -> c.revive(actor, a.seat("seat"));
+			case "execute" -> c.execute(actor, a.seat("seat"), !a.bool("survives"));
+			case "nominate" -> c.nominate(actor, a.seat("nominator"), a.seat("nominee"));
+			case "exile" -> c.callForExile(actor, a.seat("caller"), a.seat("traveller"));
+			case "close" -> c.closeVote(actor);
+			case "cancel" -> c.cancelVote(actor);
+			case "token.add" -> c.addToken(actor, a.seat("seat"), a.str("label"), a.optStr("effect"));
+			case "token.remove" -> c.removeToken(actor, a.integer("id"));
+			case "token.move" -> c.moveToken(actor, a.integer("id"), a.seat("seat"));
+			case "token.public" -> c.setTokenPublic(actor, a.integer("id"), a.bool("public"));
+			case "win.confirm" -> c.confirmWin(actor);
+			case "win.dismiss" -> c.dismissWin(actor);
+			case "win.declare" -> c.declareWinner(actor, a.str("team"), a.optStr("reason"));
+			default -> throw new GameRuleException("Unknown action \"" + a.str("a") + "\".");
+		}
+	}
+
+	/** Typed access to the action's fields. */
+	private record Args(JsonObject o, Controller c) {
+		String str(String key) {
+			JsonElement e = o.get(key);
+			if (e == null || !e.isJsonPrimitive()) {
+				throw new GameRuleException("The action is missing \"" + key + "\".");
+			}
+			return e.getAsString();
+		}
+
+		String optStr(String key) {
+			JsonElement e = o.get(key);
+			return e == null || e.isJsonNull() ? null : e.getAsString();
+		}
+
+		int integer(String key) {
+			try {
+				return Integer.parseInt(str(key));
+			} catch (NumberFormatException e) {
+				throw new GameRuleException("\"" + key + "\" must be a number.");
+			}
+		}
+
+		boolean bool(String key) {
+			JsonElement e = o.get(key);
+			return e != null && e.isJsonPrimitive() && e.getAsBoolean();
+		}
+
+		/** A seat id, turned into the seat's name for the controller. */
+		String seat(String key) {
+			return c.seatNameOf(integer(key));
+		}
+
+		List<String> strings(String key) {
+			JsonElement e = o.get(key);
+			List<String> out = new ArrayList<>();
+			if (e != null && e.isJsonArray()) {
+				for (JsonElement item : e.getAsJsonArray()) {
+					if (item.isJsonPrimitive()) {
+						out.add(item.getAsString());
+					}
+				}
+			}
+			return out;
+		}
+
+		List<String> seats(String key) {
+			JsonElement e = o.get(key);
+			List<String> out = new ArrayList<>();
+			if (e != null && e.isJsonArray()) {
+				for (JsonElement item : e.getAsJsonArray()) {
+					try {
+						out.add(c.seatNameOf(Integer.parseInt(item.getAsString())));
+					} catch (NumberFormatException ex) {
+						throw new GameRuleException("\"" + key + "\" must list seat numbers.");
+					}
+				}
+			}
+			return out;
+		}
+	}
+}

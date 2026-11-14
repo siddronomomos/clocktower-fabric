@@ -62,7 +62,10 @@ public final class Controller {
 	private Session session;
 	private final Set<UUID> watchers = new LinkedHashSet<>();
 
-	private static final class Session {
+	private final Map<UUID, String> lastState = new HashMap<>();
+
+	/** One running game. Package-private so {@link Snapshots} can read it. */
+	static final class Session {
 		final Game game;
 		final AbilityRunner runner;
 		UUID storyteller;
@@ -70,9 +73,19 @@ public final class Controller {
 		final Map<Integer, String> suggestions = new HashMap<>();
 		final Set<Integer> awake = new LinkedHashSet<>();
 		final Map<Integer, Runnable> confirmations = new HashMap<>();
+		final Map<UUID, PlayerNotes> notes = new HashMap<>();
 		int nextConfirmation = 1;
+		/** The latest rule warning waiting for [Do it anyway], for the grimoire screen. */
+		int warningId;
+		List<String> warning = List.of();
+		/** The ability prompt the Storyteller has open, for the grimoire screen. */
+		Snapshots.OpenPrompt openPrompt;
 		boolean winButtonsShown;
 		boolean revealed;
+
+		PlayerNotes notesOf(UUID player) {
+			return notes.computeIfAbsent(player, k -> new PlayerNotes());
+		}
 
 		Session(Game game, AbilityRunner runner, UUID storyteller, String storytellerName) {
 			this.game = game;
@@ -106,6 +119,8 @@ public final class Controller {
 				Session current = session;
 				int id = current.nextConfirmation++;
 				current.confirmations.put(id, () -> command.accept(true));
+				current.warningId = id;
+				current.warning = warning.warnings();
 				warning.warnings().forEach(w -> reply(actor, Line.Kind.WARNING, w));
 				say(actor, Line.of(Line.Kind.WARNING, "[Do it anyway]").runs(ST + " confirm " + id, "Override the rule and go ahead"));
 			}
@@ -117,10 +132,22 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Runnable action = session.confirmations.remove(confirmationId);
+			if (session.warningId == confirmationId) {
+				session.warning = List.of();
+			}
 			if (action == null) {
 				throw new GameRuleException("That warning has expired; try the action again.");
 			}
 			action.run();
+		});
+	}
+
+	/** The Storyteller closes the warning without going ahead. */
+	public void dismissWarning(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.confirmations.remove(session.warningId);
+			session.warning = List.of();
 		});
 	}
 
@@ -227,6 +254,68 @@ public final class Controller {
 				game.announce(seat.name() + (raised ? " raises their hand." : " lowers their hand."));
 			}
 		});
+	}
+
+	// =========================================== player grimoire
+
+	/** A player marks which character they think a seat has (null clears it). Only they see it. */
+	public void guess(Actor actor, int seatId, String characterId) {
+		run(actor, () -> {
+			requireSeat(actor);
+			session.game.seat(seatId);
+			String id = characterId == null || characterId.isBlank() ? null : character(characterId).id();
+			session.notesOf(actor.id()).guess(seatId, id);
+		});
+	}
+
+	public void addNote(Actor actor, int seatId, String label) {
+		run(actor, () -> {
+			requireSeat(actor);
+			session.game.seat(seatId);
+			session.notesOf(actor.id()).add(seatId, label);
+		});
+	}
+
+	public void moveNote(Actor actor, int noteId, int seatId) {
+		run(actor, () -> {
+			requireSeat(actor);
+			session.game.seat(seatId);
+			session.notesOf(actor.id()).move(noteId, seatId);
+		});
+	}
+
+	public void removeNote(Actor actor, int noteId) {
+		run(actor, () -> {
+			requireSeat(actor);
+			session.notesOf(actor.id()).remove(noteId);
+		});
+	}
+
+	/** A screen opened: send this person their current grimoire state even if it hasn't changed. */
+	public void requestState(Actor actor) {
+		lastState.remove(actor.id());
+		run(actor, () -> {
+			if (session == null) {
+				messenger.state(actor.id(), Snapshots.none(actor.canHost()));
+			}
+		});
+	}
+
+	/** Reports a problem found outside the controller (e.g. a player who isn't online). */
+	public void error(Actor actor, String text) {
+		run(actor, () -> reply(actor, Line.Kind.ERROR, text));
+	}
+
+	/** Runs an action sent by a grimoire screen. */
+	public void handleAction(Actor actor, String json) {
+		try {
+			ActionDispatcher.dispatch(this, actor, json);
+		} catch (GameRuleException | DataValidationException e) {
+			run(actor, () -> reply(actor, Line.Kind.ERROR, e.getMessage()));
+		} catch (RuntimeException e) {
+			errorLog.accept("Clocktower screen action failed for " + actor.name(), e);
+			run(actor, () -> reply(actor, Line.Kind.ERROR, "That action couldn't be read; it has been logged."));
+		}
 	}
 
 	// ==================================================== hosting
@@ -490,24 +579,36 @@ public final class Controller {
 			Optional<AbilityPrompt> prompt = game.phase().isNight()
 				? session.runner.nightPrompt(seat.id())
 				: game.phase() == Phase.DAY ? session.runner.dayPrompt(seat.id()) : Optional.empty();
+			List<String> warnings = game.phase().isNight() ? session.runner.wakeWarnings(seat.id()) : List.of();
 			if (prompt.isEmpty()) {
 				RoleDefinition shown = seat.shownRole();
 				String reminder = shown == null ? "" : game.phase() == Phase.FIRST_NIGHT ? shown.firstNightReminder() : shown.otherNightReminder();
+				session.openPrompt = new Snapshots.OpenPrompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"),
+					"Nothing for the mod to work out; run it by hand." + (reminder.isBlank() ? "" : " Reminder: " + reminder),
+					0, 0, true, false, warnings);
 				reply(actor, Line.Kind.STORYTELLER, seat.name() + " has nothing for the mod to run right now."
 					+ (reminder.isBlank() ? "" : " Reminder: " + reminder));
 				return;
 			}
 			AbilityPrompt p = prompt.get();
+			session.openPrompt = new Snapshots.OpenPrompt(seat.id(), p.label(), p.instruction(), p.minTargets(), p.maxTargets(),
+				p.allowSelf(), true, warnings);
 			String choose = p.maxTargets() == 0 ? "No choice needed."
 				: "Choose " + (p.minTargets() == p.maxTargets() ? p.minTargets() : p.minTargets() + "-" + p.maxTargets())
 				+ " player" + (p.maxTargets() == 1 ? "" : "s") + (p.allowSelf() ? "" : " (not themselves)") + ".";
 			reply(actor, Line.Kind.STORYTELLER, p.label() + ": " + p.instruction() + " " + choose);
-			if (game.phase().isNight()) {
-				session.runner.wakeWarnings(seat.id()).forEach(w -> reply(actor, Line.Kind.WARNING, w));
-			}
+			warnings.forEach(w -> reply(actor, Line.Kind.WARNING, w));
 			String act = ST + " act " + seat.name();
 			Line line = Line.of(Line.Kind.STORYTELLER, "[Enter their choice]");
 			say(actor, p.maxTargets() == 0 ? line.runs(act, "Work it out now") : line.suggests(act + " ", "Type the chosen players"));
+		});
+	}
+
+	/** Closes the ability prompt in the grimoire without working anything out. */
+	public void closePrompt(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.openPrompt = null;
 		});
 	}
 
@@ -524,6 +625,7 @@ public final class Controller {
 			AbilityResult result = session.game.phase() == Phase.DAY
 				? session.runner.resolveDay(seat.id(), targets, override)
 				: session.runner.resolveNight(seat.id(), targets, override);
+			session.openPrompt = null;
 			flush();
 			if (result.hasInfo()) {
 				session.suggestions.put(seat.id(), result.suggestedInfo());
@@ -711,6 +813,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			session.game.advancePhase();
 			session.awake.clear();
+			session.openPrompt = null;
 			flush();
 			if (session.game.phase().isNight()) {
 				nightSheetLines(actor);
@@ -816,6 +919,7 @@ public final class Controller {
 
 	/** A player joined the server: they're marked connected and caught up. */
 	public void playerJoined(UUID playerId, String name) {
+		lastState.remove(playerId);
 		Actor actor = new Actor(playerId, name, false);
 		run(actor, () -> {
 			if (session == null) {
@@ -873,6 +977,11 @@ public final class Controller {
 		return List.copyOf(data.scripts().keySet());
 	}
 
+	/** The name of the player in a seat, for screens that send seat ids. */
+	public String seatNameOf(int seatId) {
+		return requireGame().seat(seatId).name();
+	}
+
 	public boolean isStoryteller(UUID playerId) {
 		return session != null && playerId.equals(session.storyteller);
 	}
@@ -886,6 +995,7 @@ public final class Controller {
 	/** Delivers every message the game has produced to the people allowed to see it. */
 	private void flush() {
 		if (session == null) {
+			pushStates();
 			return;
 		}
 		Game game = session.game;
@@ -907,6 +1017,44 @@ public final class Controller {
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "[Dismiss]").runs(ST + " win dismiss", "The game carries on"));
 		}
 		session.winButtonsShown = pending;
+		pushStates();
+	}
+
+	/**
+	 * Sends each person the grimoire state they may see, if it changed: the full
+	 * grimoire to the Storyteller, and each player's own grimoire to them.
+	 */
+	private void pushStates() {
+		Map<UUID, String> next = new java.util.LinkedHashMap<>();
+		if (session != null) {
+			Map<String, String> scripts = new java.util.LinkedHashMap<>();
+			data.scripts().forEach((key, script) -> scripts.put(key, script.name()));
+			next.put(session.storyteller, Snapshots.storyteller(session, characterPool(), scripts).toString());
+			for (Seat seat : session.game.seats()) {
+				playerUuid(seat).ifPresent(id -> next.put(id,
+					Snapshots.player(session, seat, session.notesOf(id), characterPool()).toString()));
+			}
+		}
+		for (UUID gone : List.copyOf(lastState.keySet())) {
+			if (!next.containsKey(gone)) {
+				messenger.state(gone, Snapshots.none(false));
+				lastState.remove(gone);
+			}
+		}
+		next.forEach((id, json) -> {
+			if (!json.equals(lastState.get(id))) {
+				messenger.state(id, json);
+				lastState.put(id, json);
+			}
+		});
+	}
+
+	/** Characters to pick from: the script's, or everything the server knows. */
+	private List<RoleDefinition> characterPool() {
+		if (session != null && session.game.script().isPresent()) {
+			return session.game.script().get().characters();
+		}
+		return List.copyOf(data.registry().all());
 	}
 
 	private Set<UUID> audienceIds() {

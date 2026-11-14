@@ -1,0 +1,175 @@
+package dev.clocktower.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.clocktower.mc.ClocktowerNetwork;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+
+/**
+ * What this client knows about the game: the latest grimoire state the server
+ * sent, recent feedback lines, and the info card being shown. Also sends actions.
+ */
+public final class ClientState {
+	public record LogLine(String kind, String text) {
+	}
+
+	public record Card(String title, String detail, long shownAt) {
+	}
+
+	private static JsonObject state = new JsonObject();
+	private static int version;
+	private static final Deque<LogLine> log = new ArrayDeque<>();
+	private static Card card;
+
+	private ClientState() {
+	}
+
+	static void update(String json) {
+		try {
+			JsonElement parsed = JsonParser.parseString(json);
+			if (parsed.isJsonObject()) {
+				state = parsed.getAsJsonObject();
+				version++;
+			}
+		} catch (RuntimeException e) {
+			dev.clocktower.ClocktowerMod.LOGGER.warn("Clocktower: ignored an unreadable grimoire state", e);
+		}
+	}
+
+	static void log(String kind, String text) {
+		log.addLast(new LogLine(kind, text));
+		while (log.size() > 8) {
+			log.removeFirst();
+		}
+		version++;
+	}
+
+	static void showCard(String title, String detail) {
+		card = new Card(title, detail, System.currentTimeMillis());
+	}
+
+	public static JsonObject state() {
+		return state;
+	}
+
+	/** Changes whenever new state or log lines arrive, so screens know to rebuild. */
+	public static int version() {
+		return version;
+	}
+
+	public static List<LogLine> log() {
+		return new ArrayList<>(log);
+	}
+
+	public static Card card() {
+		return card;
+	}
+
+	public static void clearCard() {
+		card = null;
+	}
+
+	public static String role() {
+		return str(state, "role", "none");
+	}
+
+	/** Sends an action to the server. */
+	public static void send(JsonObject action) {
+		if (ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
+			ClientPlayNetworking.send(new ClocktowerNetwork.ActionPayload(action.toString()));
+		} else {
+			log("error", "This server doesn't have Clocktower installed.");
+		}
+	}
+
+	/** Builds and sends {@code {"a": action, key1: value1, ...}}. */
+	public static void act(String action, Object... keyValues) {
+		JsonObject o = new JsonObject();
+		o.addProperty("a", action);
+		for (int i = 0; i + 1 < keyValues.length; i += 2) {
+			String key = (String) keyValues[i];
+			Object value = keyValues[i + 1];
+			switch (value) {
+				case null -> o.add(key, com.google.gson.JsonNull.INSTANCE);
+				case Number n -> o.addProperty(key, n);
+				case Boolean b -> o.addProperty(key, b);
+				case List<?> list -> {
+					JsonArray array = new JsonArray();
+					for (Object item : list) {
+						if (item instanceof Number n) {
+							array.add(n);
+						} else {
+							array.add(String.valueOf(item));
+						}
+					}
+					o.add(key, array);
+				}
+				default -> o.addProperty(key, value.toString());
+			}
+		}
+		send(o);
+	}
+
+	// ------------------------------------------------------ json helpers
+
+	public static String str(JsonObject o, String key, String fallback) {
+		JsonElement e = o == null ? null : o.get(key);
+		return e == null || e.isJsonNull() ? fallback : e.getAsString();
+	}
+
+	public static int integer(JsonObject o, String key, int fallback) {
+		JsonElement e = o == null ? null : o.get(key);
+		return e == null || e.isJsonNull() ? fallback : e.getAsInt();
+	}
+
+	public static boolean bool(JsonObject o, String key) {
+		JsonElement e = o == null ? null : o.get(key);
+		return e != null && !e.isJsonNull() && e.getAsBoolean();
+	}
+
+	public static JsonObject obj(JsonObject o, String key) {
+		JsonElement e = o == null ? null : o.get(key);
+		return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
+	}
+
+	public static List<JsonObject> objects(JsonObject o, String key) {
+		List<JsonObject> out = new ArrayList<>();
+		JsonElement e = o == null ? null : o.get(key);
+		if (e != null && e.isJsonArray()) {
+			for (JsonElement item : e.getAsJsonArray()) {
+				if (item.isJsonObject()) {
+					out.add(item.getAsJsonObject());
+				}
+			}
+		}
+		return out;
+	}
+
+	public static List<String> strings(JsonObject o, String key) {
+		List<String> out = new ArrayList<>();
+		JsonElement e = o == null ? null : o.get(key);
+		if (e != null && e.isJsonArray()) {
+			for (JsonElement item : e.getAsJsonArray()) {
+				out.add(item.getAsString());
+			}
+		}
+		return out;
+	}
+
+	public static List<Integer> ints(JsonObject o, String key) {
+		List<Integer> out = new ArrayList<>();
+		JsonElement e = o == null ? null : o.get(key);
+		if (e != null && e.isJsonArray()) {
+			for (JsonElement item : e.getAsJsonArray()) {
+				out.add(item.getAsInt());
+			}
+		}
+		return out;
+	}
+}

@@ -1,0 +1,291 @@
+package dev.clocktower.server;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import dev.clocktower.core.Game;
+import dev.clocktower.core.Message;
+import dev.clocktower.core.NightOrder;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.core.Nomination;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.PlayerView;
+import dev.clocktower.core.ReminderToken;
+import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.Seat;
+import dev.clocktower.core.ability.Suggestion;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The grimoire state sent to each person's screen, as JSON.
+ *
+ * <ul>
+ *   <li>{@link #storyteller}: everything, for the Storyteller's grimoire.</li>
+ *   <li>{@link #player}: only what that player may know. It is built from
+ *       {@link Game#viewFor} (so other players' characters, true characters and
+ *       private tokens are never included) plus the player's own notes.</li>
+ * </ul>
+ */
+public final class Snapshots {
+	/** An ability prompt the Storyteller has open in their grimoire. */
+	public record OpenPrompt(int seatId, String label, String instruction, int minTargets, int maxTargets,
+	                         boolean allowSelf, boolean automatic, List<String> warnings) {
+	}
+
+	private static final int INBOX_LIMIT = 30;
+
+	private Snapshots() {
+	}
+
+	/** No game is running (or this person isn't in it). */
+	public static String none(boolean canHost) {
+		JsonObject root = new JsonObject();
+		root.addProperty("role", "none");
+		root.addProperty("canHost", canHost);
+		return root.toString();
+	}
+
+	static JsonObject storyteller(Controller.Session session, List<RoleDefinition> pool, java.util.Map<String, String> scripts) {
+		Game game = session.game;
+		JsonObject root = common("storyteller", game, pool);
+		JsonArray scriptList = new JsonArray();
+		scripts.forEach((key, name) -> {
+			JsonObject o = new JsonObject();
+			o.addProperty("key", key);
+			o.addProperty("name", name);
+			scriptList.add(o);
+		});
+		root.add("scripts", scriptList);
+		JsonArray seats = new JsonArray();
+		for (Seat seat : game.seats()) {
+			JsonObject s = publicSeat(seat);
+			s.add("char", seat.hasRole() ? character(seat.trueRole()) : JsonNull.INSTANCE);
+			boolean misled = seat.hasRole() && !seat.shownRole().id().equals(seat.trueRole().id());
+			s.add("believes", misled ? character(seat.shownRole()) : JsonNull.INSTANCE);
+			s.addProperty("team", seat.team() == null ? null : seat.team().name().toLowerCase(Locale.ROOT));
+			s.addProperty("awake", session.awake.contains(seat.id()));
+			JsonArray tokens = new JsonArray();
+			game.remindersOn(seat.id()).forEach(t -> tokens.add(token(t, true)));
+			s.add("tokens", tokens);
+			seats.add(s);
+		}
+		root.add("seats", seats);
+		root.add("bluffs", characters(game.demonBluffs()));
+		root.add("fabled", characters(game.fabled()));
+		root.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
+		root.add("aboutToDie", game.aboutToDie().map(s -> (com.google.gson.JsonElement) new com.google.gson.JsonPrimitive(s.id()))
+			.orElse(JsonNull.INSTANCE));
+		root.add("vote", vote(game, null));
+
+		JsonArray sheet = new JsonArray();
+		if (game.phase().isNight()) {
+			for (NightStep step : NightOrder.tonight(game)) {
+				JsonObject st = new JsonObject();
+				st.addProperty("kind", step.kind().name().toLowerCase(Locale.ROOT));
+				st.addProperty("label", step.label());
+				st.addProperty("seat", step.seatId());
+				st.addProperty("dead", step.seatDead());
+				st.addProperty("reminder", step.reminder());
+				sheet.add(st);
+			}
+		}
+		root.add("nightSheet", sheet);
+
+		JsonArray suggestions = new JsonArray();
+		for (Suggestion suggestion : session.runner.pendingSuggestions()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", suggestion.id());
+			o.addProperty("text", suggestion.text());
+			suggestions.add(o);
+		}
+		root.add("suggestions", suggestions);
+
+		JsonArray info = new JsonArray();
+		session.suggestions.forEach((seatId, text) -> {
+			JsonObject o = new JsonObject();
+			o.addProperty("seat", seatId);
+			o.addProperty("text", text);
+			info.add(o);
+		});
+		root.add("pendingInfo", info);
+
+		if (session.openPrompt != null) {
+			OpenPrompt p = session.openPrompt;
+			JsonObject o = new JsonObject();
+			o.addProperty("seat", p.seatId());
+			o.addProperty("label", p.label());
+			o.addProperty("instruction", p.instruction());
+			o.addProperty("min", p.minTargets());
+			o.addProperty("max", p.maxTargets());
+			o.addProperty("allowSelf", p.allowSelf());
+			o.addProperty("automatic", p.automatic());
+			o.add("warnings", strings(p.warnings()));
+			root.add("prompt", o);
+		}
+		if (!session.warning.isEmpty()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", session.warningId);
+			o.add("lines", strings(session.warning));
+			root.add("warning", o);
+		}
+		game.pendingWin().ifPresent(win -> {
+			JsonObject o = new JsonObject();
+			o.addProperty("team", win.winner().name().toLowerCase(Locale.ROOT));
+			o.addProperty("reason", win.reason());
+			root.add("pendingWin", o);
+		});
+		game.result().ifPresent(result -> {
+			JsonObject o = new JsonObject();
+			o.addProperty("team", result.winner().name().toLowerCase(Locale.ROOT));
+			o.addProperty("reason", result.reason());
+			root.add("result", o);
+		});
+		JsonArray cards = new JsonArray();
+		for (InfoCard card : InfoCard.values()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", card.id());
+			o.addProperty("title", card == InfoCard.CUSTOM ? "Custom text" : card.title());
+			cards.add(o);
+		}
+		root.add("cards", cards);
+		return root;
+	}
+
+	static JsonObject player(Controller.Session session, Seat seat, PlayerNotes notes, List<RoleDefinition> pool) {
+		Game game = session.game;
+		PlayerView view = game.viewFor(seat.id());
+		JsonObject root = common("player", game, pool);
+		root.addProperty("seatId", view.seatId());
+		JsonObject me = new JsonObject();
+		me.add("char", view.character() == null || game.phase() == Phase.SETUP ? JsonNull.INSTANCE : character(view.character()));
+		me.addProperty("team", view.toldTeam() == null ? null : view.toldTeam().name().toLowerCase(Locale.ROOT));
+		root.add("me", me);
+
+		JsonArray seats = new JsonArray();
+		for (PlayerView.PublicSeat s : view.circle()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", s.seatId());
+			o.addProperty("name", s.name());
+			o.addProperty("alive", s.alive());
+			o.addProperty("ghost", s.hasGhostVote());
+			o.addProperty("connected", s.connected());
+			o.addProperty("traveller", s.travellerCharacter());
+			seats.add(o);
+		}
+		root.add("seats", seats);
+
+		JsonArray publicTokens = new JsonArray();
+		// Without the source character: a public "Poisoned" token mustn't reveal who placed it.
+		view.publicTokens().forEach(t -> publicTokens.add(token(t, false)));
+		root.add("publicTokens", publicTokens);
+
+		JsonObject guesses = new JsonObject();
+		notes.guesses().forEach((seatId, characterId) -> guesses.addProperty(String.valueOf(seatId), characterId));
+		root.add("guesses", guesses);
+		JsonArray noteArray = new JsonArray();
+		for (PlayerNotes.Note note : notes.notes()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", note.id());
+			o.addProperty("seat", note.seatId());
+			o.addProperty("label", note.label());
+			noteArray.add(o);
+		}
+		root.add("notes", noteArray);
+		root.add("vote", vote(game, seat));
+
+		JsonArray inbox = new JsonArray();
+		List<Message> messages = view.inbox();
+		for (Message message : messages.subList(Math.max(0, messages.size() - INBOX_LIMIT), messages.size())) {
+			inbox.add(message.text());
+		}
+		root.add("inbox", inbox);
+		game.result().ifPresent(result -> {
+			JsonObject o = new JsonObject();
+			o.addProperty("team", result.winner().name().toLowerCase(Locale.ROOT));
+			o.addProperty("reason", result.reason());
+			root.add("result", o);
+		});
+		return root;
+	}
+
+	// ------------------------------------------------------------ parts
+
+	private static JsonObject common(String role, Game game, List<RoleDefinition> pool) {
+		JsonObject root = new JsonObject();
+		root.addProperty("role", role);
+		root.addProperty("phase", game.phase().name().toLowerCase(Locale.ROOT));
+		root.addProperty("day", game.day());
+		root.addProperty("night", game.night());
+		root.addProperty("threshold", game.voteThreshold());
+		root.add("characters", characters(pool));
+		return root;
+	}
+
+	private static JsonObject publicSeat(Seat seat) {
+		JsonObject o = new JsonObject();
+		o.addProperty("id", seat.id());
+		o.addProperty("name", seat.name());
+		o.addProperty("alive", seat.isAlive());
+		o.addProperty("ghost", seat.hasGhostVote());
+		o.addProperty("connected", seat.isConnected());
+		o.addProperty("traveller", seat.isTraveller() ? seat.trueRole().name() : null);
+		return o;
+	}
+
+	private static com.google.gson.JsonElement vote(Game game, Seat viewer) {
+		Nomination vote = game.currentVote().orElse(null);
+		if (vote == null) {
+			return JsonNull.INSTANCE;
+		}
+		JsonObject o = new JsonObject();
+		o.addProperty("kind", vote.kind().name().toLowerCase(Locale.ROOT));
+		o.addProperty("nominator", vote.nominatorSeatId());
+		o.addProperty("nominee", vote.nomineeSeatId());
+		JsonArray hands = new JsonArray();
+		vote.raisedHands().forEach(hands::add);
+		o.add("hands", hands);
+		if (viewer != null) {
+			o.addProperty("myHand", vote.raisedHands().contains(viewer.id()));
+			o.addProperty("canVote", vote.kind() == Nomination.Kind.EXILE || viewer.canVoteForExecution());
+		}
+		return o;
+	}
+
+	private static JsonObject token(ReminderToken t, boolean withSource) {
+		JsonObject o = new JsonObject();
+		o.addProperty("id", t.id());
+		o.addProperty("label", t.label());
+		o.addProperty("seat", t.seatId());
+		o.addProperty("public", t.isPublic());
+		if (withSource) {
+			o.addProperty("source", t.sourceRoleId());
+		}
+		return o;
+	}
+
+	private static JsonArray characters(List<RoleDefinition> roles) {
+		JsonArray array = new JsonArray();
+		roles.forEach(r -> array.add(character(r)));
+		return array;
+	}
+
+	static JsonObject character(RoleDefinition role) {
+		JsonObject o = new JsonObject();
+		o.addProperty("id", role.id());
+		o.addProperty("name", role.name());
+		o.addProperty("type", role.type().name().toLowerCase(Locale.ROOT));
+		o.addProperty("ability", role.ability());
+		JsonArray reminders = new JsonArray();
+		role.reminders().forEach(reminders::add);
+		role.globalReminders().forEach(reminders::add);
+		o.add("reminders", reminders);
+		return o;
+	}
+
+	private static JsonArray strings(List<String> values) {
+		JsonArray array = new JsonArray();
+		values.forEach(array::add);
+		return array;
+	}
+}

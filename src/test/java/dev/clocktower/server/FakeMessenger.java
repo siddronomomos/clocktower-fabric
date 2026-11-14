@@ -9,10 +9,26 @@ import java.util.UUID;
 /** Records every line sent, per player. */
 final class FakeMessenger implements Messenger {
 	private final Map<UUID, List<Line>> lines = new LinkedHashMap<>();
+	private final Map<UUID, List<String>> states = new LinkedHashMap<>();
 
 	@Override
 	public void send(UUID player, Line line) {
 		lines.computeIfAbsent(player, k -> new ArrayList<>()).add(line);
+	}
+
+	@Override
+	public void state(UUID player, String json) {
+		states.computeIfAbsent(player, k -> new ArrayList<>()).add(json);
+	}
+
+	/** The latest grimoire state sent to this player, parsed. */
+	com.google.gson.JsonObject lastState(UUID player) {
+		List<String> sent = states.get(player);
+		return sent == null || sent.isEmpty() ? null : com.google.gson.JsonParser.parseString(sent.getLast()).getAsJsonObject();
+	}
+
+	int stateCount(UUID player) {
+		return states.getOrDefault(player, List.of()).size();
 	}
 
 	List<Line> lines(UUID player) {

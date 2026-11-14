@@ -8,6 +8,7 @@ import java.security.SecureRandom;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -72,8 +73,20 @@ public final class ClocktowerServer {
 
 	private static void onStarted(MinecraftServer started) {
 		server = started;
-		controller = new Controller(loadData(), ClocktowerServer::send, new SecureRandom(),
-			(message, error) -> ClocktowerMod.LOGGER.error(message, error));
+		controller = new Controller(loadData(), new dev.clocktower.server.Messenger() {
+			@Override
+			public void send(UUID player, dev.clocktower.server.Line line) {
+				ClocktowerServer.send(player, line);
+			}
+
+			@Override
+			public void state(UUID player, String json) {
+				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
+				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
+					ServerPlayNetworking.send(online, new ClocktowerNetwork.StatePayload(json));
+				}
+			}
+		}, new SecureRandom(), (message, error) -> ClocktowerMod.LOGGER.error(message, error));
 	}
 
 	private static void onStopping(MinecraftServer stopping) {
@@ -92,11 +105,19 @@ public final class ClocktowerServer {
 		if (player == null) {
 			return;
 		}
+		boolean modded = ClocktowerNetwork.hasClientMod(player);
 		if (line.kind() == dev.clocktower.server.Line.Kind.CARD) {
-			// Until the client screens exist, cards are shown as an on-screen title.
-			player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
-			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(line.text()).withStyle(ChatFormatting.LIGHT_PURPLE)));
-			player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(line.detail() == null ? "" : line.detail())));
+			if (modded) {
+				ServerPlayNetworking.send(player, new ClocktowerNetwork.CardPayload(line.text(), line.detail() == null ? "" : line.detail()));
+			} else {
+				// Without the client mod, cards are shown as an on-screen title.
+				player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
+				player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(line.text()).withStyle(ChatFormatting.LIGHT_PURPLE)));
+				player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(line.detail() == null ? "" : line.detail())));
+			}
+		}
+		if (modded && line.clickCommand() == null) {
+			ServerPlayNetworking.send(player, new ClocktowerNetwork.LinePayload(line.kind().name().toLowerCase(java.util.Locale.ROOT), line.text()));
 		}
 		player.sendSystemMessage(ChatFormat.toComponent(line));
 	}

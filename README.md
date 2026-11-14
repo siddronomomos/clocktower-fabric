@@ -4,9 +4,9 @@ A social deduction game mode for Minecraft (Fabric), run by a human Storyteller:
 nominations and votes.
 
 - Minecraft **26.3**, Fabric Loader **0.20.1+**, Fabric API **0.165.2+26.3**, Java **25**
-- **Server-side only for now.** The mod only uses chat and commands, so players shouldn't need it installed: a normal
-  26.3 client should be able to join (not yet tested with a vanilla client). That changes once custom items and art
-  arrive (milestone 6).
+- **Install it on the server and on every player's client** (with Fabric API) to get the grimoire screens: press
+  **G** in game. Players without the client mod can still join and play through chat, but they don't get the screens.
+  See [docs/GRIMOIRE.md](docs/GRIMOIRE.md).
 
 ## Run a server on this PC
 
@@ -61,12 +61,13 @@ See **[docs/COMMANDS.md](docs/COMMANDS.md)** for how to set up and run a game. T
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
 | `src/main/java/dev/clocktower/mc` | Minecraft glue: the `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The mod's own data files |
-| `src/client/java` | Client-only code (screens, rendering); never loaded on a dedicated server |
+| `src/client/java` | Client-only code: the grimoire screens, info-card overlay, G key; never loaded on a dedicated server |
 | `src/test/java` | Unit tests |
 
 ## Documentation
 
-- [docs/COMMANDS.md](docs/COMMANDS.md): playing and running a game
+- [docs/GRIMOIRE.md](docs/GRIMOIRE.md): the Storyteller's and players' grimoire screens
+- [docs/COMMANDS.md](docs/COMMANDS.md): the chat commands (being replaced by the screens)
 - [docs/SCRIPTS.md](docs/SCRIPTS.md): script, role pack and night order files
 - [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds
 - [docs/RULES-NOTES.md](docs/RULES-NOTES.md): every rule interpretation the engine makes
