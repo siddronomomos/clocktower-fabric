@@ -1,0 +1,94 @@
+# Scripts, role packs and night orders
+
+Three kinds of JSON file control which characters a game uses and the order they wake in. All three are checked when
+loaded. A broken file is refused as a whole and every problem in it is listed, so it can be fixed in one go.
+
+| File | What it is | Where it lives on a server |
+|---|---|---|
+| **Role pack** | Full definitions of characters the server knows about | `config/clocktower/packs/*.json` |
+| **Night order** | The default order characters wake in | `config/clocktower/night_order.json` |
+| **Script** | The characters (and optional rules) for one game | `config/clocktower/scripts/*.json` |
+
+> The Minecraft commands that load these files arrive in milestone 5. Until then, the importer is used and tested
+> through the game engine directly.
+
+## Scripts
+
+A script is the JSON the script tool exports: a list where each entry is one of these.
+
+```json
+[
+  { "id": "_meta", "name": "My Script", "author": "Sam",
+    "firstNight": ["dusk", "minioninfo", "demoninfo", "empath", "dawn"],
+    "otherNight": ["dusk", "empath", "dawn"],
+    "bootlegger": ["An extra rule for this script."] },
+  "empath",
+  { "id": "beekeeper" },
+  { "id": "wayfarer", "name": "Wayfarer", "team": "traveller", "ability": "...",
+    "otherNight": 12, "otherNightReminder": "...", "reminders": ["Visited"],
+    "jinxes": [{ "id": "empath", "reason": "..." }] }
+]
+```
+
+- **A plain id** (`"empath"`) or **an id object** (`{"id": "beekeeper"}`) names a character from a loaded role
+  pack. IDs ignore case, spaces, underscores and hyphens, so `Fortune_Teller` and `fortuneteller` match.
+- **A full definition** (anything with `name`, `team` or `ability`) defines a custom character just for this script.
+  If it reuses the id of a role pack character, the script's version replaces it for this script and you get a warning.
+- **`_meta`** (optional, at most one):
+  - `name` and `author`
+  - `bootlegger`: extra rules, shown to the Storyteller
+  - `firstNight` / `otherNight`: a night order just for this script. If the lists leave out `dusk`, `dawn`,
+    `minioninfo` or `demoninfo`, those are added (with a warning). A night the script doesn't list uses the server's
+    night order.
+  - `logo`, `background`, `almanac` and `hideTitle` are accepted and ignored.
+
+### Character definition fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique id |
+| `name` | yes | Display name |
+| `team` | yes | `townsfolk`, `outsider`, `minion`, `demon`, `traveller` (or `traveler`), `fabled`, `loric` |
+| `ability` | recommended | Ability text shown to the player (a warning if missing) |
+| `firstNight`, `otherNight` | no | Fallback night-order number when the character isn't on the night order list; 0 = doesn't wake |
+| `firstNightReminder`, `otherNightReminder` | no | Prompts for the Storyteller |
+| `reminders`, `remindersGlobal` | no | Reminder token labels |
+| `setup` | no | `true` if the character changes the setup |
+| `jinxes` | no | `[{"id": "other", "reason": "..."}]` special rules with another character |
+| `image`, `edition`, `flavor`, `special` | no | Accepted and ignored |
+
+### What makes a script fail to import
+
+- It isn't valid JSON, isn't a list, is empty, or has more than 300 entries.
+- An id isn't in any loaded role pack and has no definition in the script.
+- The same character appears twice, or there is more than one `_meta` entry.
+- A definition has a missing or empty `id`, `name` or `team`, an unknown team, a negative night number, or a field of
+  the wrong type (e.g. `"reminders": "Poisoned"` instead of a list).
+- The script's own night order is invalid (e.g. lists a character twice).
+- The script has no Demon.
+
+### Warnings (the script still imports)
+
+- Unknown fields, which are ignored.
+- A character with no ability text.
+- No Minions, or fewer than 3 Townsfolk.
+- A jinx with a character that isn't on the script (the jinx is ignored).
+- When a game starts: a player has, or believes they have, a character that's not on the script, or a Demon bluff isn't
+  on the script. The Storyteller is allowed to do this, so it's only flagged.
+
+## Role packs
+
+A role pack is a JSON list of full character definitions (same fields as above). Plain ids aren't allowed in a pack.
+Every id must be unique across all loaded packs. Jinxes defined in packs apply to any script that has both characters.
+
+## Night order
+
+A night order file has a `firstNight` and an `otherNight` list. See rule #10 in [RULES-NOTES.md](RULES-NOTES.md).
+
+```json
+{ "firstNight": ["dusk", "...", "minioninfo", "...", "demoninfo", "...", "dawn", "..."],
+  "otherNight": ["dusk", "...", "dawn", "..."] }
+```
+
+Unlike a script's night order, this file must already contain its markers: it must start with `dusk` and contain
+`dawn`, the first night must contain `minioninfo` and `demoninfo`, and other nights must not.

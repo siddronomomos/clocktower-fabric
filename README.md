@@ -34,13 +34,16 @@ In game, type `/clocktower` to check the mod is installed.
 | Folder | What goes there |
 |---|---|
 | `src/main/java/dev/clocktower/core` | The game engine: plain Java, no Minecraft imports, fully unit tested |
+| `src/main/java/dev/clocktower/core/script` | Script and role pack importer |
 | `src/main/java/dev/clocktower` | Code that hooks the engine into Minecraft (commands, items, networking) |
 | `src/client/java` | Client-only code (screens, rendering); never loaded on a dedicated server |
 | `src/test/java` | Unit tests |
 
-## Rules
+## Rules and scripts
 
-[docs/RULES-NOTES.md](docs/RULES-NOTES.md) lists every rule interpretation the engine makes and where it is implemented.
+- [docs/RULES-NOTES.md](docs/RULES-NOTES.md) lists every rule interpretation the engine makes and where it is implemented.
+- [docs/SCRIPTS.md](docs/SCRIPTS.md) explains the script, role pack and night order file formats, and what makes an
+  import fail.
 
 ## Credits
 

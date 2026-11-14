@@ -1,5 +1,7 @@
 package dev.clocktower.core;
 
+import dev.clocktower.core.script.Jinx;
+import dev.clocktower.core.script.Script;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -43,7 +45,8 @@ public final class Game {
 	private int night;
 	private GameResult result;
 	private GameResult pendingWin;
-	private NightOrderSheet nightOrderSheet = NightOrderSheet.standard();
+	private NightOrderSheet defaultNightOrder = NightOrderSheet.standard();
+	private Script script;
 
 	private final List<RoleDefinition> demonBluffs = new ArrayList<>();
 	private final List<RoleDefinition> fabled = new ArrayList<>();
@@ -141,14 +144,38 @@ public final class Game {
 		demonBluffs.addAll(bluffs);
 	}
 
-	/** Sets the order characters wake in. Can be changed between nights. */
+	/**
+	 * Sets the default order characters wake in (normally the server's night
+	 * order file). A script's own night order still takes precedence where it has
+	 * one. Can be changed between nights.
+	 */
 	public void setNightOrderSheet(NightOrderSheet sheet) {
 		requireNotEnded();
-		nightOrderSheet = Objects.requireNonNull(sheet, "sheet");
+		defaultNightOrder = Objects.requireNonNull(sheet, "sheet");
 	}
 
+	/** The night order in effect: the script's lists where it has them, otherwise the default. */
 	public NightOrderSheet nightOrderSheet() {
-		return nightOrderSheet;
+		return script == null ? defaultNightOrder : script.nightOrderSheet(defaultNightOrder);
+	}
+
+	/**
+	 * Plays this game on a script. Its Fabled and Loric characters join the game,
+	 * and its night order (if it has one) is used. Setup only.
+	 */
+	public void useScript(Script script) {
+		requirePhase(Phase.SETUP);
+		this.script = Objects.requireNonNull(script, "script");
+		for (RoleDefinition role : script.characters()) {
+			boolean storytellerSide = role.type() == CharacterType.FABLED || role.type() == CharacterType.LORIC;
+			if (storytellerSide && fabled.stream().noneMatch(f -> f.id().equals(role.id()))) {
+				fabled.add(role);
+			}
+		}
+	}
+
+	public Optional<Script> script() {
+		return Optional.ofNullable(script);
 	}
 
 	/** Adds a Fabled or Loric character to the game. */
@@ -207,6 +234,24 @@ public final class Game {
 					warnings.add("The character '" + id + "' is held by " + count + " players.");
 				}
 			});
+		if (script != null) {
+			for (Seat seat : seats) {
+				if (!script.contains(seat.trueRole().id())) {
+					warnings.add(seat.name() + "'s character " + seat.trueRole().name() + " is not on the script \""
+						+ script.name() + "\".");
+				}
+				boolean misled = !seat.shownRole().id().equals(seat.trueRole().id());
+				if (misled && !script.contains(seat.shownRole().id())) {
+					warnings.add(seat.name() + " believes they are the " + seat.shownRole().name()
+						+ ", which is not on the script \"" + script.name() + "\".");
+				}
+			}
+			for (RoleDefinition bluff : demonBluffs) {
+				if (!script.contains(bluff.id())) {
+					warnings.add("The bluff " + bluff.name() + " is not on the script \"" + script.name() + "\".");
+				}
+			}
+		}
 
 		phase = Phase.FIRST_NIGHT;
 		night = 1;
@@ -215,6 +260,7 @@ public final class Game {
 			tellCharacter(seat, "You are the ");
 		}
 		warnings.forEach(this::tellStoryteller);
+		activeJinxes().forEach(j -> tellStoryteller("Jinx in play (" + j.characterId() + " + " + j.otherId() + "): " + j.reason()));
 		notifyListeners(l -> l.onPhaseChange(this, phase));
 		return List.copyOf(warnings);
 	}
@@ -834,6 +880,22 @@ public final class Game {
 	/** Players who aren't Travellers. This is the count the setup numbers use. */
 	public int nonTravellerCount() {
 		return (int) seats.stream().filter(s -> !s.isTraveller()).count();
+	}
+
+	/** The script's jinxes whose two characters are both in play (seated or Fabled/Loric). */
+	public List<Jinx> activeJinxes() {
+		if (script == null) {
+			return List.of();
+		}
+		Set<String> inPlay = new HashSet<>();
+		seats.stream().filter(Seat::hasRole).forEach(s -> {
+			inPlay.add(s.trueRole().id());
+			inPlay.add(s.shownRole().id());
+		});
+		fabled.forEach(f -> inPlay.add(f.id()));
+		return script.jinxes().stream()
+			.filter(j -> inPlay.contains(j.characterId()) && inPlay.contains(j.otherId()))
+			.toList();
 	}
 
 	public List<RoleDefinition> demonBluffs() {

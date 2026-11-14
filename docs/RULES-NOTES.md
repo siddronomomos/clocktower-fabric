@@ -94,3 +94,17 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 26. **Disconnects never change the game.** The seat, character and votes are kept, and private messages wait in the
     player's inbox until they return. (`Game.setConnected`)
 27. **Any refused action changes nothing.** Every action checks all its rules before modifying state. (`GameRuleException`)
+
+## Scripts
+
+28. **Characters, bluffs and believed characters off the script are allowed but flagged** to the Storyteller when the
+    game starts. Some setups legitimately use them. (`Game.start`)
+29. **Fabled and Loric characters on a script are put into play automatically** when the script is chosen.
+    (`Game.useScript`)
+30. **A script's night order wins** over the server's for the nights it lists. Missing markers are added: `dusk` first,
+    `minioninfo` and `demoninfo` straight after it, `dawn` last. `minioninfo` and `demoninfo` are dropped from other
+    nights. (`ScriptImporter`, `Script.nightOrderSheet`)
+31. **A script may redefine a role pack character.** Its version is used for that script, and the pack's jinxes for
+    that character no longer apply. (`ScriptImporter`)
+32. **Jinxes** apply only when both characters are on the script. At the start of a game, the Storyteller is told about
+    every jinx whose two characters are both in play. (`Game.activeJinxes`)

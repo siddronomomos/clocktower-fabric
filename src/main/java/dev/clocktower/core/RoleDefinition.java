@@ -19,6 +19,7 @@ import java.util.Objects;
  * @param firstNightReminder Storyteller prompt for the first night (may be empty)
  * @param otherNightReminder Storyteller prompt for other nights (may be empty)
  * @param reminders          reminder token labels this character uses
+ * @param globalReminders    reminder tokens that stay available even when this character isn't in play
  * @param setup              true if this character changes the setup (e.g. adds Outsiders)
  */
 public record RoleDefinition(
@@ -31,6 +32,7 @@ public record RoleDefinition(
 	String firstNightReminder,
 	String otherNightReminder,
 	List<String> reminders,
+	List<String> globalReminders,
 	boolean setup
 ) {
 	public RoleDefinition {
@@ -50,6 +52,7 @@ public record RoleDefinition(
 		firstNightReminder = firstNightReminder == null ? "" : firstNightReminder;
 		otherNightReminder = otherNightReminder == null ? "" : otherNightReminder;
 		reminders = reminders == null ? List.of() : List.copyOf(reminders);
+		globalReminders = globalReminders == null ? List.of() : List.copyOf(globalReminders);
 	}
 
 	public boolean wakesOnFirstNight() {
@@ -74,6 +77,7 @@ public record RoleDefinition(
 		private String firstNightReminder = "";
 		private String otherNightReminder = "";
 		private final List<String> reminders = new ArrayList<>();
+		private final List<String> globalReminders = new ArrayList<>();
 		private boolean setup;
 
 		private Builder(String id, String name, CharacterType type) {
@@ -104,6 +108,11 @@ public record RoleDefinition(
 			return this;
 		}
 
+		public Builder globalReminders(String... labels) {
+			this.globalReminders.addAll(List.of(labels));
+			return this;
+		}
+
 		public Builder setup(boolean setup) {
 			this.setup = setup;
 			return this;
@@ -111,7 +120,7 @@ public record RoleDefinition(
 
 		public RoleDefinition build() {
 			return new RoleDefinition(id, name, type, ability, firstNight, otherNight,
-				firstNightReminder, otherNightReminder, reminders, setup);
+				firstNightReminder, otherNightReminder, reminders, globalReminders, setup);
 		}
 	}
 }
