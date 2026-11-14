@@ -32,6 +32,7 @@ import java.util.stream.Stream;
  *
  * <pre>
  * config/clocktower/
+ *   settings.json      the circle's position and size, the voting clock's speed (created if missing)
  *   night_order.json   default night order (optional)
  *   packs/*.json       extra role packs (optional)
  *   scripts/*.json     scripts; the file name (without .json) is the script's key
@@ -52,9 +53,11 @@ public final class ServerData {
 	private final Map<String, Script> scripts;
 	private final List<String> problems;
 	private final List<String> notes;
+	private final Settings settings;
 
 	private ServerData(CharacterRegistry registry, NightOrderSheet nightOrder, Map<String, Script> scripts,
-	                   List<String> problems, List<String> notes) {
+	                   List<String> problems, List<String> notes, Settings settings) {
+		this.settings = settings;
 		this.registry = registry;
 		this.nightOrder = nightOrder;
 		this.scripts = Collections.unmodifiableMap(scripts);
@@ -161,11 +164,18 @@ public final class ServerData {
 				});
 			}
 		}
-		return new ServerData(registry, nightOrder, scripts, problems, notes);
+		Settings settings = configDir == null ? Settings.defaults()
+			: Settings.load(configDir.resolve(Settings.FILE_NAME), problems);
+		return new ServerData(registry, nightOrder, scripts, problems, notes, settings);
 	}
 
 	public CharacterRegistry registry() {
 		return registry;
+	}
+
+	/** The circle and voting clock settings from settings.json. */
+	public Settings settings() {
+		return settings;
 	}
 
 	public NightOrderSheet nightOrder() {

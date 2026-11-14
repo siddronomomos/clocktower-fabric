@@ -136,7 +136,17 @@ final class StorytellerScreen extends GrimoireScreen {
 		text(seatName(ClientState.integer(vote, "nominator", -1)) + (exile ? " calls for the exile of " : " nominated ")
 			+ seatName(ClientState.integer(vote, "nominee", -1)) + ".", WHITE);
 		text(ClientState.ints(vote, "hands").size() + " hands up, " + ClientState.integer(s, "threshold", 0) + " needed.", GREY);
-		buttons("Count votes", () -> ClientState.act("close"), "Cancel vote", () -> ClientState.act("cancel"));
+		JsonObject clock = ClientState.obj(vote, "clock");
+		if (clock == null) {
+			text("Start the clock: after a countdown the hand goes clockwise from the player after the nominee, "
+				+ "locking in each vote as it passes.", GREY);
+			button("Start the clock", () -> ClientState.act("clock"));
+			buttons("Count now", () -> ClientState.act("close"), "Cancel vote", () -> ClientState.act("cancel"));
+		} else {
+			int countdown = ClientState.integer(clock, "countdown", 0);
+			text(countdown > 0 ? "Counting down: " + countdown : "The clock is at " + seatName(ClientState.integer(clock, "to", -1)) + ".", GOLD);
+			button("Cancel vote", () -> ClientState.act("cancel"));
+		}
 	}
 
 	private void selectedSection(JsonObject s, String phase) {
@@ -162,6 +172,13 @@ final class StorytellerScreen extends GrimoireScreen {
 			+ (ClientState.str(seat, "team", null) == null ? "" : ", " + ClientState.str(seat, "team", "")), WHITE);
 		if (character != null) {
 			text(ClientState.str(character, "ability", ""), GREY);
+		}
+		for (JsonObject token : ClientState.objects(seat, "tokens")) {
+			int tokenId = ClientState.integer(token, "id", 0);
+			boolean isPublic = ClientState.bool(token, "public");
+			text("Token: " + ClientState.str(token, "label", "") + (isPublic ? " (public)" : ""), 0xFFC8C8FF);
+			buttons(isPublic ? "Make private" : "Make public", () -> ClientState.act("token.public", "id", tokenId, "public", !isPublic),
+				"Remove", () -> ClientState.act("token.remove", "id", tokenId));
 		}
 		boolean setup = phase.equals("setup");
 		boolean night = phase.equals("first_night") || phase.equals("night");
@@ -223,7 +240,19 @@ final class StorytellerScreen extends GrimoireScreen {
 				}
 				button("Dawn (start the day)", () -> ClientState.act("next"));
 			}
-			case "day" -> button("Dusk (end the day)", () -> ClientState.act("next"));
+			case "day" -> {
+				JsonObject day = ClientState.obj(s, "dayTimer");
+				boolean discussion = "discussion".equals(ClientState.str(day, "part", ""));
+				text(discussion ? "Discussion: players walk around and talk, privately or publicly. When the time is up, nominations open."
+					: "Nominations: everyone stays in their seat until dusk.", GREY);
+				if (discussion) {
+					buttons("Start nominations", () -> ClientState.act("nominations"), "Set time…", this::setTime);
+				} else {
+					button("Set time…", this::setTime);
+				}
+				int marked = ClientState.integer(s, "aboutToDie", -1);
+				button(marked >= 0 ? "Dusk: execute " + seatName(marked) : "Dusk (no execution)", () -> ClientState.act("next"));
+			}
 			default -> {
 			}
 		}
@@ -231,6 +260,7 @@ final class StorytellerScreen extends GrimoireScreen {
 			button("Announce…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Announce to everyone", "Announcement", "",
 				t -> ClientState.act("announce", "text", t))));
 		}
+		buttons("Build circle here", () -> ClientState.act("circle.here"), "Seat everyone", () -> ClientState.act("seat.all"));
 		button(phase.equals("ended") ? "Close the game" : "End the game", () -> ClientState.act("end"));
 		gap(6);
 		text("Drag tokens between players. Right-click a token: public/private. Shift-click: remove.", GREY);
@@ -341,6 +371,33 @@ final class StorytellerScreen extends GrimoireScreen {
 			default -> "none";
 		};
 		ClientState.act("token.add", "seat", seat, "label", label, "effect", effect);
+	}
+
+	/** Asks how long is left of this part of the day: "5" (minutes), "2:30", or "0" for no limit. */
+	private void setTime() {
+		minecraft.setScreenAndShow(new TextScreen(this, "Time left", "Minutes, e.g. 5 or 2:30 (0 = no limit)", "", text -> {
+			Integer seconds = parseTime(text);
+			if (seconds == null) {
+				ClientState.log("error", "\"" + text + "\" isn't a time. Use minutes like 5 or 2:30.");
+			} else {
+				ClientState.act("timer", "seconds", seconds);
+			}
+		}));
+	}
+
+	static Integer parseTime(String text) {
+		try {
+			String t = text.trim();
+			if (t.contains(":")) {
+				String[] parts = t.split(":", 2);
+				int seconds = Integer.parseInt(parts[0].trim()) * 60 + Integer.parseInt(parts[1].trim());
+				return seconds >= 0 ? seconds : null;
+			}
+			double minutes = Double.parseDouble(t.replace(',', '.'));
+			return minutes >= 0 && minutes <= 60 ? (int) Math.round(minutes * 60) : null;
+		} catch (NumberFormatException e) {
+			return null;
+		}
 	}
 
 	private void startMode(Mode newMode, int from) {

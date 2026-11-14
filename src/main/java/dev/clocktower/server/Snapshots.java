@@ -74,9 +74,8 @@ public final class Snapshots {
 		root.add("bluffs", characters(game.demonBluffs()));
 		root.add("fabled", characters(game.fabled()));
 		root.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
-		root.add("aboutToDie", game.aboutToDie().map(s -> (com.google.gson.JsonElement) new com.google.gson.JsonPrimitive(s.id()))
-			.orElse(JsonNull.INSTANCE));
-		root.add("vote", vote(game, null));
+		root.add("vote", vote(session, null));
+		root.add("dayTimer", dayTimer(session));
 
 		JsonArray sheet = new JsonArray();
 		if (game.phase().isNight()) {
@@ -192,7 +191,8 @@ public final class Snapshots {
 			noteArray.add(o);
 		}
 		root.add("notes", noteArray);
-		root.add("vote", vote(game, seat));
+		root.add("vote", vote(session, seat));
+		root.add("dayTimer", dayTimer(session));
 
 		JsonArray inbox = new JsonArray();
 		List<Message> messages = view.inbox();
@@ -219,6 +219,8 @@ public final class Snapshots {
 		root.addProperty("night", game.night());
 		root.addProperty("threshold", game.voteThreshold());
 		root.add("characters", characters(pool));
+		root.add("aboutToDie", game.aboutToDie().map(s -> (com.google.gson.JsonElement) new com.google.gson.JsonPrimitive(s.id()))
+			.orElse(JsonNull.INSTANCE));
 		return root;
 	}
 
@@ -233,7 +235,23 @@ public final class Snapshots {
 		return o;
 	}
 
-	private static com.google.gson.JsonElement vote(Game game, Seat viewer) {
+	/** The part of the day and its timer: {"part": "discussion", "seconds": 272} (-1 seconds: no limit). */
+	private static com.google.gson.JsonElement dayTimer(Controller.Session session) {
+		if (session.dayPart == null) {
+			return JsonNull.INSTANCE;
+		}
+		JsonObject o = new JsonObject();
+		o.addProperty("part", session.dayPart.name().toLowerCase(Locale.ROOT));
+		o.addProperty("seconds", Controller.secondsLeft(session));
+		return o;
+	}
+
+	/**
+	 * The current vote: who nominated whom, raised hands, hands the clock has
+	 * locked in, and the clock itself so screens can draw its hand.
+	 */
+	private static com.google.gson.JsonElement vote(Controller.Session session, Seat viewer) {
+		Game game = session.game;
 		Nomination vote = game.currentVote().orElse(null);
 		if (vote == null) {
 			return JsonNull.INSTANCE;
@@ -245,9 +263,26 @@ public final class Snapshots {
 		JsonArray hands = new JsonArray();
 		vote.raisedHands().forEach(hands::add);
 		o.add("hands", hands);
+		JsonArray locked = new JsonArray();
+		vote.lockedHands().forEach(locked::add);
+		o.add("locked", locked);
+		dev.clocktower.core.VoteClock clock = session.clock;
+		if (clock != null) {
+			JsonObject c = new JsonObject();
+			c.addProperty("countdown", clock.countdownLeft());
+			c.addProperty("from", clock.fromSeat());
+			c.addProperty("to", clock.toSeat());
+			c.addProperty("ticks", clock.ticksPerVoter());
+			JsonArray order = new JsonArray();
+			clock.order().forEach(order::add);
+			c.add("order", order);
+			o.add("clock", c);
+		}
 		if (viewer != null) {
 			o.addProperty("myHand", vote.raisedHands().contains(viewer.id()));
-			o.addProperty("canVote", vote.kind() == Nomination.Kind.EXILE || viewer.canVoteForExecution());
+			o.addProperty("canVote", (vote.kind() == Nomination.Kind.EXILE || viewer.canVoteForExecution())
+				&& !vote.isLocked(viewer.id()));
+			o.addProperty("myVoteLocked", vote.isLocked(viewer.id()));
 		}
 		return o;
 	}

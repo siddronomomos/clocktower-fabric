@@ -703,6 +703,9 @@ public final class Game {
 	public void setHand(int voterSeatId, boolean raised) {
 		Nomination vote = requireVoteInProgress();
 		Seat voter = seat(voterSeatId);
+		if (vote.isLocked(voterSeatId)) {
+			throw new GameRuleException("The clock hand has passed " + voter.name() + ", so their vote is locked in.");
+		}
 		if (raised) {
 			if (vote.kind() == Nomination.Kind.EXECUTION && !voter.canVoteForExecution()) {
 				throw new GameRuleException(voter.name() + " is dead and has already used their ghost vote.");
@@ -711,6 +714,18 @@ public final class Game {
 		} else {
 			vote.lower(voterSeatId);
 		}
+	}
+
+	/**
+	 * The clock hand reaches a voter: their hand as it is now is final.
+	 *
+	 * @return true if their hand is raised, so their vote counts
+	 */
+	public boolean lockHand(int voterSeatId) {
+		Nomination vote = requireVoteInProgress();
+		seat(voterSeatId);
+		vote.lock(voterSeatId);
+		return vote.raisedHands().contains(voterSeatId);
 	}
 
 	/**

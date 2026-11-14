@@ -26,6 +26,10 @@ public final class ClientState {
 	private static int version;
 	private static final Deque<LogLine> log = new ArrayDeque<>();
 	private static Card card;
+	private static String clockKey = "";
+	private static long clockChangedAt;
+	private static String dayTimerKey = "";
+	private static long dayTimerChangedAt;
 
 	private ClientState() {
 	}
@@ -36,6 +40,18 @@ public final class ClientState {
 			if (parsed.isJsonObject()) {
 				state = parsed.getAsJsonObject();
 				version++;
+				JsonObject clock = obj(obj(state, "vote"), "clock");
+				String key = clock == null ? "" : integer(clock, "from", -1) + ">" + integer(clock, "to", -1) + "/" + integer(clock, "countdown", 0);
+				if (!key.equals(clockKey)) {
+					clockKey = key;
+					clockChangedAt = System.currentTimeMillis();
+				}
+				JsonObject day = obj(state, "dayTimer");
+				String dayKey = day == null ? "" : str(day, "part", "") + "/" + integer(day, "seconds", -1);
+				if (!dayKey.equals(dayTimerKey)) {
+					dayTimerKey = dayKey;
+					dayTimerChangedAt = System.currentTimeMillis();
+				}
 			}
 		} catch (RuntimeException e) {
 			dev.clocktower.ClocktowerMod.LOGGER.warn("Clocktower: ignored an unreadable grimoire state", e);
@@ -52,6 +68,24 @@ public final class ClientState {
 
 	static void showCard(String title, String detail) {
 		card = new Card(title, detail, System.currentTimeMillis());
+	}
+
+	/** When the voting clock's hand last started moving to a new player (or the countdown changed). */
+	public static long clockChangedAt() {
+		return clockChangedAt;
+	}
+
+	/**
+	 * Seconds left of this part of the day, counted down locally from the last state
+	 * the server sent; -1 for no time limit or outside the day.
+	 */
+	public static int daySecondsLeft() {
+		JsonObject day = obj(state, "dayTimer");
+		int seconds = integer(day, "seconds", -1);
+		if (seconds < 0) {
+			return -1;
+		}
+		return Math.max(0, seconds - (int) ((System.currentTimeMillis() - dayTimerChangedAt) / 1000));
 	}
 
 	public static JsonObject state() {

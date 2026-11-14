@@ -170,3 +170,28 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     sleep at dawn and dusk. (`Controller.wake`, `showCard`, `InfoCard`)
 49. **Reminder tokens are private unless the Storyteller makes one public.** Making a token public announces it, and
     every player then sees it in their grimoire. (`Game.setReminderPublic`)
+
+## The voting clock and the circle
+
+50. **The clock counts clockwise, starting with the player after the nominee and ending with the nominee.** After a
+    countdown (3 seconds by default), the hand moves from player to player (1 second each by default). When it reaches a
+    player, their hand as it is then is locked in: raised counts, lowered doesn't, and it can't change afterwards. A
+    hand raised after the clock has passed doesn't count. (`VoteClock`, `Game.lockHand`)
+51. **When the hand is back at the nominee, the vote is counted automatically**, with the usual rules (#14–16). The
+    Storyteller can still *Count now* without the clock, or cancel the vote at any time. (`Controller.tick`)
+52. **Seats in the world go clockwise seen from above, starting north of the centre**, the same order as the grimoire
+    screens, so the hand points at the same player in both. Players are seated when the game starts, at every
+    nomination and at dusk, and the Storyteller can *Seat everyone* at any time. (`CircleStage`)
+53. **Only public things are shown in the world:** dead players (grey cushion, ☠, whether they still have a ghost vote),
+    the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote count. Characters
+    and tokens never appear there. (`CircleStage.label`)
+54. **The execution animation is only a show.** The game state (death, ghost vote) changes when the Storyteller clicks
+    *Execute*; the cage, bell and soul fire follow. A player who survives gets a totem effect instead.
+55. **The day has two parts: discussion, then nominations.** Each has a timer the Storyteller sets (defaults in
+    `settings.json`; 0 = no limit). When the discussion time is up, nominations open by themselves; the Storyteller can
+    open them early, and recording a nomination opens them too. (`Controller.DayPart`)
+56. **During nominations everyone stays seated.** Once a second, anyone not riding their own seat is sat back down.
+    Players being executed are left alone until the animation ends. (`CircleStage.keepSeated`)
+57. **When the nomination time is up nothing happens on its own** except a bell: the Storyteller decides when to go to
+    dusk. A nomination after the time is up is a warning the Storyteller can confirm.
+58. **Dusk executes the player marked for execution** (#18), and the execution animation plays for them.

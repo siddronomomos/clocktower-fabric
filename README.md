@@ -64,6 +64,7 @@ among other things requires community content to be free and non-commercial.
 | `gradlew test` | Runs the unit tests only |
 | `gradlew runClient` | Opens Minecraft with the mod (single-player worlds with cheats on let you be Storyteller) |
 | `gradlew runServer` | Runs a dev server in `run/` (accept the EULA in `run/eula.txt` first) |
+| `gradlew test runUiScreenshots` | Development: screenshots of the grimoire screens with sample states, in `run/uitest/screenshots` |
 
 | Folder | What goes there |
 |---|---|
@@ -79,6 +80,7 @@ among other things requires community content to be free and non-commercial.
 ## Documentation
 
 - [docs/GRIMOIRE.md](docs/GRIMOIRE.md): the Storyteller's and players' grimoire screens
+- [docs/CIRCLE.md](docs/CIRCLE.md): the circle of cushions, the voting clock, executions and `settings.json`
 - [docs/COMMANDS.md](docs/COMMANDS.md): the chat commands (being replaced by the screens)
 - [docs/SCRIPTS.md](docs/SCRIPTS.md): script, role pack and night order files
 - [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds

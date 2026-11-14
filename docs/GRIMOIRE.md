@@ -3,9 +3,16 @@
 Press **G** (changeable in Controls → Clocktower) to open your grimoire. You need the Clocktower mod installed on
 your client. Players without it can still play through chat, but don't get the screens.
 
-Both grimoires show the circle: one seat per player, clockwise from the top, in seating order. Dead players are
-darkened (☠, plus "vote" if they still have a ghost vote). Offline players are marked "(off)". The bottom-left corner
-shows recent replies and errors.
+Both grimoires show the circle: one seat per player, clockwise from the top, in seating order, sized to fit the
+number of players. Each seat shows the player's name at the top. Hover over a seat to see its full text. The bottom of
+the right-hand panel shows recent replies and errors.
+
+- **Dead players** are darkened with ☠ before their name, plus a small "v" badge while they still have a ghost vote.
+- **The player marked for execution** has a red double outline and a ⚖ badge, and the middle of the circle says so.
+- **Votes:** ✋ means a hand is up, ✔ means the clock counted it, "N" marks the nominee. While the clock runs, its golden
+  hand moves around the circle in step with the hand in the world, and the middle shows the countdown, then the count.
+
+See [CIRCLE.md](CIRCLE.md) for the circle of cushions in the world and the voting clock.
 
 ## Storyteller's grimoire
 
@@ -28,7 +35,13 @@ shows recent replies and errors.
   - **Suggestions** (tokens, deaths, …), each with *Apply* or *Dismiss*. Nothing changes until you click.
 - **Warnings** (a second nomination of the same player, waking a dead player, …) appear at the top of the panel with
   *Do it anyway* or *Cancel*.
-- **Votes:** see the live count, then *Count votes* or *Cancel vote*.
+- **Votes:** see the live count, then *Start the clock* (countdown, then the hand goes round), *Count now* or
+  *Cancel vote*.
+- **The day:** the middle of the circle shows *Discussion* or *Nominations* and the time left. *Start nominations*
+  ends the discussion early, *Set time…* changes the time left (`5`, `2:30`, `0` = no limit), and *Dusk: execute …*
+  ends the day.
+- **The circle:** *Build circle here* puts the circle of cushions where you stand; *Seat everyone* sits every player
+  on their cushion.
 - **Winning:** *Confirm win* or *Dismiss* when a win condition is met.
 - **Setup:** choose a script, add everyone online or a single player, deal characters, pick bluffs, add Fabled, then
   start the game.
@@ -40,7 +53,8 @@ shows recent replies and errors.
   chips you can drag to another player; right-click or shift-click one to remove it. Only you see your guesses and
   notes, not even the Storyteller. They're kept on the server, so they're still there after a reconnect.
 - **Public tokens** (★) are the ones the Storyteller has chosen to show everyone.
-- **Votes:** when someone is nominated, *Raise my hand* / *Lower my hand*.
+- **Votes:** when someone is nominated, *Raise my hand* / *Lower my hand*. Once the clock reaches you, your vote is
+  locked in.
 - **What you've been told:** your character, the cards and information the Storyteller has given you.
 
 ## Info cards

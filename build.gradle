@@ -22,6 +22,17 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+	runs {
+		// Development only: screenshots of the grimoire screens with the sample states that
+		// the UiSamples test writes to build/uitest. Run "gradlew test runUiScreenshots".
+		uiScreenshots {
+			client()
+			name "UI screenshots"
+			vmArg "-Dclocktower.uitest=${file('build/uitest').absolutePath}"
+			runDir "run/uitest"
+		}
+	}
 }
 
 dependencies {

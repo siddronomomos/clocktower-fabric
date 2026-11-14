@@ -83,6 +83,10 @@ final class ActionDispatcher {
 			case "nominate" -> c.nominate(actor, a.seat("nominator"), a.seat("nominee"));
 			case "exile" -> c.callForExile(actor, a.seat("caller"), a.seat("traveller"));
 			case "close" -> c.closeVote(actor);
+			case "clock" -> c.startClock(actor);
+			case "nominations" -> c.startNominations(actor);
+			case "timer" -> c.setDayTimer(actor, a.integer("seconds"));
+			case "seat.all" -> c.seatEveryone(actor);
 			case "cancel" -> c.cancelVote(actor);
 			case "token.add" -> c.addToken(actor, a.seat("seat"), a.str("label"), a.optStr("effect"));
 			case "token.remove" -> c.removeToken(actor, a.integer("id"));

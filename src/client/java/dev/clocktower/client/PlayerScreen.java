@@ -39,6 +39,14 @@ final class PlayerScreen extends GrimoireScreen {
 			text(ClientState.str(character, "ability", ""), GREY);
 		}
 
+		JsonObject day = ClientState.obj(s, "dayTimer");
+		if (day != null) {
+			heading("discussion".equals(ClientState.str(day, "part", "")) ? "Discussion" : "Nominations");
+			text("discussion".equals(ClientState.str(day, "part", ""))
+				? "Talk to anyone, privately or publicly. Nominations open when the time is up."
+				: "Stay in your seat. The Storyteller records nominations; vote here.", GREY);
+		}
+
 		JsonObject result = ClientState.obj(s, "result");
 		if (result != null) {
 			heading("Game over");
@@ -52,7 +60,15 @@ final class PlayerScreen extends GrimoireScreen {
 			text(seatName(ClientState.integer(vote, "nominator", -1)) + (exile ? " calls for the exile of " : " nominated ")
 				+ seatName(ClientState.integer(vote, "nominee", -1)) + ". " + ClientState.ints(vote, "hands").size() + " hands up, "
 				+ ClientState.integer(s, "threshold", 0) + " needed.", WHITE);
-			if (ClientState.bool(vote, "canVote")) {
+			JsonObject clock = ClientState.obj(vote, "clock");
+			if (clock != null) {
+				int countdown = ClientState.integer(clock, "countdown", 0);
+				text(countdown > 0 ? "The clock starts in " + countdown + "…" : "The clock is at " + seatName(ClientState.integer(clock, "to", -1))
+					+ ". Your hand counts when the clock reaches you.", GOLD);
+			}
+			if (ClientState.bool(vote, "myVoteLocked")) {
+				text(ClientState.bool(vote, "myHand") ? "Your vote counted." : "The clock has passed you: you didn't vote.", GREY);
+			} else if (ClientState.bool(vote, "canVote")) {
 				if (ClientState.bool(vote, "myHand")) {
 					button("Lower my hand", () -> ClientState.act("vote", "raised", false));
 				} else {

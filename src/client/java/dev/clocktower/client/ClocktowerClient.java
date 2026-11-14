@@ -37,6 +37,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 		});
 
 		HudElementRegistry.addLast(ClocktowerMod.id("card"), CardOverlay::extractRenderState);
+		UiScreenshots.registerIfRequested();
 		ClocktowerMod.LOGGER.info("Clocktower client ready");
 	}
 

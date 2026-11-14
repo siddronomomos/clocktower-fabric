@@ -1,12 +1,15 @@
 package dev.clocktower.mc;
 
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.server.CircleStage;
 import dev.clocktower.server.Controller;
 import dev.clocktower.server.ServerData;
+import dev.clocktower.server.Settings;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
@@ -32,6 +35,11 @@ public final class ClocktowerServer {
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(ClocktowerServer::onStarted);
 		ServerLifecycleEvents.SERVER_STOPPING.register(ClocktowerServer::onStopping);
+		ServerTickEvents.END_SERVER_TICK.register(srv -> {
+			if (controller != null) {
+				controller.tick();
+			}
+		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, srv) -> {
 			ServerPlayer player = handler.getPlayer();
 			if (controller != null) {
@@ -87,6 +95,24 @@ public final class ClocktowerServer {
 				}
 			}
 		}, new SecureRandom(), (message, error) -> ClocktowerMod.LOGGER.error(message, error));
+		controller.attachStage(new CircleStage(controller.settings(), ClocktowerServer::runCommand),
+			configDir().resolve(Settings.FILE_NAME));
+	}
+
+	/**
+	 * Runs one of the circle's commands as the server, without output. The circle
+	 * is built from vanilla display entities this way, so it needs no extra code
+	 * on players' clients.
+	 */
+	private static void runCommand(String command) {
+		if (server == null) {
+			return;
+		}
+		try {
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+		} catch (RuntimeException e) {
+			ClocktowerMod.LOGGER.warn("Clocktower: circle command failed: {}", command, e);
+		}
 	}
 
 	private static void onStopping(MinecraftServer stopping) {

@@ -121,6 +121,11 @@ public final class ClocktowerNetwork {
 						}
 						return;
 					}
+					case "circle.here" -> {
+						controller.setCircle(actor, player.level().dimension().identifier().toString(),
+							player.getX(), player.getY(), player.getZ());
+						return;
+					}
 					case "add", "traveller" -> {
 						String name = o.get("player").getAsString();
 						ServerPlayer target = player.level().getServer().getPlayerList().getPlayerByName(name);

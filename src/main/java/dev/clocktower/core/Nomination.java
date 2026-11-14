@@ -20,6 +20,7 @@ public final class Nomination {
 	private final int nomineeSeatId;
 	private final int day;
 	private final Set<Integer> raisedHands = new LinkedHashSet<>();
+	private final Set<Integer> lockedHands = new LinkedHashSet<>();
 	private boolean closed;
 	private int voteCount;
 	private int threshold;
@@ -57,6 +58,15 @@ public final class Nomination {
 		return Collections.unmodifiableSet(raisedHands);
 	}
 
+	/** Seats the clock hand has passed: their vote can no longer change. */
+	public Set<Integer> lockedHands() {
+		return Collections.unmodifiableSet(lockedHands);
+	}
+
+	public boolean isLocked(int seatId) {
+		return lockedHands.contains(seatId);
+	}
+
 	public boolean isClosed() {
 		return closed;
 	}
@@ -77,6 +87,10 @@ public final class Nomination {
 
 	void lower(int seatId) {
 		raisedHands.remove(seatId);
+	}
+
+	void lock(int seatId) {
+		lockedHands.add(seatId);
 	}
 
 	void close(int voteCount, int threshold) {
