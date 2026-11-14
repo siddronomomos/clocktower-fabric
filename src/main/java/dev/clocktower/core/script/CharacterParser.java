@@ -3,10 +3,13 @@ package dev.clocktower.core.script;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.clocktower.core.BehaviourSpec;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.ability.Abilities;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,7 +38,8 @@ final class CharacterParser {
 	/** Fields that are understood, or safely ignored (art and app-specific extras). */
 	private static final Set<String> KNOWN_FIELDS = Set.of(
 		"id", "name", "team", "ability", "firstNight", "otherNight", "firstNightReminder", "otherNightReminder",
-		"reminders", "remindersGlobal", "setup", "jinxes", "image", "edition", "flavor", "special", "author");
+		"reminders", "remindersGlobal", "setup", "jinxes", "image", "edition", "flavor", "special", "author",
+		"behaviour", "behavior");
 
 	record Parsed(RoleDefinition role, List<Jinx> jinxes) {
 	}
@@ -82,6 +86,8 @@ final class CharacterParser {
 		List<String> globalReminders = f.stringList("remindersGlobal");
 		boolean setup = f.bool("setup");
 		List<Jinx> jinxes = parseJinxes(f.array("jinxes"), id, label, problems);
+		String behaviourKey = object.has("behaviour") ? "behaviour" : "behavior";
+		BehaviourSpec behaviour = parseBehaviour(object.get(behaviourKey), label, problems);
 
 		for (String key : object.keySet()) {
 			if (!KNOWN_FIELDS.contains(key)) {
@@ -93,8 +99,42 @@ final class CharacterParser {
 			return null;
 		}
 		RoleDefinition role = new RoleDefinition(id, name, type, ability, firstNight, otherNight,
-			firstNightReminder, otherNightReminder, reminders, globalReminders, setup);
+			firstNightReminder, otherNightReminder, reminders, globalReminders, setup, behaviour);
 		return new Parsed(role, jinxes);
+	}
+
+	/**
+	 * Reads {@code {"kind": "oneOfTwo", "type": "minion"}}: a kind plus settings,
+	 * checked against the built-in catalogue.
+	 */
+	private static BehaviourSpec parseBehaviour(JsonElement element, String label, List<String> problems) {
+		if (element == null || element.isJsonNull()) {
+			return null;
+		}
+		if (!element.isJsonObject()) {
+			problems.add(label + ": \"behaviour\" must be an object like {\"kind\": \"poison\"}.");
+			return null;
+		}
+		JsonObject object = element.getAsJsonObject();
+		String kind = new JsonFields(object, label + " behaviour", problems).string("kind", true, "");
+		Map<String, String> params = new LinkedHashMap<>();
+		for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+			if (entry.getKey().equals("kind")) {
+				continue;
+			}
+			if (!entry.getValue().isJsonPrimitive()) {
+				problems.add(label + ": behaviour setting \"" + entry.getKey() + "\" must be text, a number or true/false.");
+				continue;
+			}
+			params.put(entry.getKey(), entry.getValue().getAsString());
+		}
+		if (kind.isBlank()) {
+			return null;
+		}
+		BehaviourSpec spec = new BehaviourSpec(kind, params);
+		List<String> found = Abilities.validate(spec);
+		found.forEach(p -> problems.add(label + ": " + p));
+		return found.isEmpty() ? spec : null;
 	}
 
 	private static List<Jinx> parseJinxes(JsonArray array, String id, String label, List<String> problems) {

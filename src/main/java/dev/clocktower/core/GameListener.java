@@ -20,4 +20,12 @@ public interface GameListener {
 
 	default void onPhaseChange(Game game, Phase newPhase) {
 	}
+
+	/**
+	 * Lets setup-changing characters adjust the expected character counts that
+	 * {@link Game#start()} checks against (e.g. a character that adds Outsiders).
+	 */
+	default Distribution adjustDistribution(Game game, Distribution expected) {
+		return expected;
+	}
 }

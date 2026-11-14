@@ -21,6 +21,7 @@ import java.util.Objects;
  * @param reminders          reminder token labels this character uses
  * @param globalReminders    reminder tokens that stay available even when this character isn't in play
  * @param setup              true if this character changes the setup (e.g. adds Outsiders)
+ * @param behaviour          the built-in behaviour that runs this ability, or null if the Storyteller runs it by hand
  */
 public record RoleDefinition(
 	String id,
@@ -33,7 +34,8 @@ public record RoleDefinition(
 	String otherNightReminder,
 	List<String> reminders,
 	List<String> globalReminders,
-	boolean setup
+	boolean setup,
+	BehaviourSpec behaviour
 ) {
 	public RoleDefinition {
 		String rawId = id;
@@ -79,6 +81,7 @@ public record RoleDefinition(
 		private final List<String> reminders = new ArrayList<>();
 		private final List<String> globalReminders = new ArrayList<>();
 		private boolean setup;
+		private BehaviourSpec behaviour;
 
 		private Builder(String id, String name, CharacterType type) {
 			this.id = id;
@@ -118,9 +121,14 @@ public record RoleDefinition(
 			return this;
 		}
 
+		public Builder behaviour(String kind, String... params) {
+			this.behaviour = BehaviourSpec.of(kind, params);
+			return this;
+		}
+
 		public RoleDefinition build() {
 			return new RoleDefinition(id, name, type, ability, firstNight, otherNight,
-				firstNightReminder, otherNightReminder, reminders, globalReminders, setup);
+				firstNightReminder, otherNightReminder, reminders, globalReminders, setup, behaviour);
 		}
 	}
 }

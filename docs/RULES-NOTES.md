@@ -108,3 +108,32 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     that character no longer apply. (`ScriptImporter`)
 32. **Jinxes** apply only when both characters are on the script. At the start of a game, the Storyteller is told about
     every jinx whose two characters are both in play. (`Game.activeJinxes`)
+
+## Abilities
+
+33. **A broken ability does nothing.** An ability is broken when its player is poisoned or drunk, and (for night and
+    day actions) when the player only believes they have that character. Information abilities still show the
+    Storyteller the true answer, flagged, and the Storyteller decides what the player sees. (`AbilityRunner`,
+    `AbilityContext`)
+34. **Information is suggested, never sent automatically.** The Storyteller always decides what a player is shown,
+    because registration and broken abilities are their judgement. (`AbilityResult.suggestedInfo`)
+35. **Actions run for the believed character; reactions run for the true character.** A player who believes they're
+    the Slayer is woken and prompted as the Slayer, but their shot never works. A Saint's loss condition depends on
+    them really being the Saint. (`AbilityRunner`)
+36. **One action per player per night, and dead players don't act**. Choosing nobody, where allowed, counts as tonight's action but doesn't use up a once-per-game
+    ability. (`AbilityRunner.resolveNight`)
+37. **Protection** stops the Demon's kill only; it lasts until dawn. A "kill even if protected" ability ignores it.
+    Executions ignore it. (`ActionAbilities.protect`, `demonKill`, `killOnce`)
+38. **Poison** lasts tonight and the following day, ending at dusk. A poisoner's poison also ends as soon as the
+    poisoner dies. (`ActionAbilities.poison`)
+39. **Becoming the Demon** (`inheritDemon`) counts the players alive at the moment the Demon died, including the Demon
+    and excluding Travellers. It happens before the win check, so no win is proposed. It doesn't happen if the inheritor
+    is dead, poisoned, or another Demon is still alive. (`PassiveAbilities.inheritDemon`) **(check the count)**
+40. **A first-nomination trap** is spent by the first nomination of its player, even if the nominator was good or the
+    ability was broken. (`ActionAbilities.nominationTrap`)
+41. **"If executed, your team loses"** only triggers for a death by execution, and is proposed to the Storyteller like
+    any win. (`PassiveAbilities.executionLoses`)
+42. **Setup-changing characters** adjust the numbers that game start checks against, so a correct setup with them
+    gives no warning. (`PassiveAbilities.setup`, `GameListener.adjustDistribution`)
+43. **Random choices in suggested information** (which two players to show) are made by the mod, but the Storyteller
+    can always show something else. (`InfoAbilities.oneOfTwo`)

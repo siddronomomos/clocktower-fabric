@@ -212,6 +212,13 @@ public final class Game {
 		}
 		int players = nonTravellerCount();
 		Distribution expected = Distribution.forPlayerCount(players);
+		for (GameListener listener : List.copyOf(listeners)) {
+			try {
+				expected = Objects.requireNonNull(listener.adjustDistribution(this, expected));
+			} catch (RuntimeException e) {
+				tellStoryteller("A setup rule failed and was skipped: " + e.getMessage());
+			}
+		}
 		if (seats.stream().noneMatch(s -> s.trueRole().type() == CharacterType.DEMON)) {
 			throw new GameRuleException("There is no Demon in play.");
 		}
@@ -493,6 +500,40 @@ public final class Game {
 			announce(seat.name() + " has come back to life.");
 		}
 		tellStoryteller(seat.name() + " was revived.");
+	}
+
+	/** Takes away a dead player's ghost vote (for abilities that remove it). */
+	public void removeGhostVote(int seatId) {
+		requireInProgress();
+		seat(seatId).setGhostVote(false);
+	}
+
+	/**
+	 * The nearest living player on each side of a seat, skipping dead players.
+	 * Returns one seat if only one other player is alive, none if nobody else is.
+	 */
+	public List<Seat> livingNeighbours(int seatId) {
+		Seat seat = seat(seatId);
+		int index = seats.indexOf(seat);
+		int n = seats.size();
+		List<Seat> result = new ArrayList<>(2);
+		for (int step = 1; step < n; step++) {
+			Seat left = seats.get(Math.floorMod(index - step, n));
+			if (left.isAlive()) {
+				result.add(left);
+				break;
+			}
+		}
+		for (int step = 1; step < n; step++) {
+			Seat right = seats.get((index + step) % n);
+			if (right.isAlive()) {
+				if (!result.contains(right)) {
+					result.add(right);
+				}
+				break;
+			}
+		}
+		return List.copyOf(result);
 	}
 
 	/**
