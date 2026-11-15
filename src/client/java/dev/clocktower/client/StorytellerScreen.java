@@ -408,7 +408,9 @@ final class StorytellerScreen extends GrimoireScreen {
 				boolean discussion = "discussion".equals(ClientState.str(day, "part", ""));
 				text(discussion ? "Discussion: players walk around and talk, privately or publicly. When the time is up, nominations open."
 					: "Nominations: everyone stays in their seat until dusk.", GREY);
-				button("Set time…", this::setTime);
+				buttons("Set time…", this::setTime, "Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
+					"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
+					name -> ClientState.act("timer.name", "name", name))));
 			}
 			default -> {
 			}
@@ -443,8 +445,9 @@ final class StorytellerScreen extends GrimoireScreen {
 		for (JsonObject step : sheet) {
 			int seat = ClientState.integer(step, "seat", -1);
 			String kind = ClientState.str(step, "kind", "");
-			String label = (ClientState.bool(step, "dead") ? "☠ " : "") + ClientState.str(step, "label", "");
-			int color = ClientState.bool(step, "dead") ? GREY : kind.equals("character") ? WHITE : GOLD;
+			boolean done = ClientState.bool(step, "done");
+			String label = (done ? "✔ " : "") + (ClientState.bool(step, "dead") ? "☠ " : "") + ClientState.str(step, "label", "");
+			int color = done ? 0xFF6A8A6A : ClientState.bool(step, "dead") ? GREY : kind.equals("character") ? WHITE : GOLD;
 			Runnable click = switch (kind) {
 				case "minion_info" -> () -> ClientState.act("minioninfo");
 				case "demon_info" -> () -> ClientState.act("demoninfo");
@@ -455,7 +458,10 @@ final class StorytellerScreen extends GrimoireScreen {
 				} : () -> {
 				};
 			};
-			row(6, y, label, color, click);
+			String key = ClientState.str(step, "key", null);
+			Runnable tick = key == null || kind.equals("dusk") || kind.equals("dawn") ? null
+				: () -> ClientState.act("night.done", "key", key, "done", !done);
+			row(6, y, label, color, click, tick);
 			y += font.lineHeight + 2;
 		}
 	}

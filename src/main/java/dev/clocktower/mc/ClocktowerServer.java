@@ -38,6 +38,7 @@ public final class ClocktowerServer {
 	private static final Set<String> LOGGED_FAILURES = Collections.synchronizedSet(new HashSet<>());
 	private static MinecraftServer server;
 	private static Controller controller;
+	private static final HudBars HUD_BARS = new HudBars();
 
 	private ClocktowerServer() {
 	}
@@ -48,6 +49,7 @@ public final class ClocktowerServer {
 		ServerTickEvents.END_SERVER_TICK.register(srv -> {
 			if (controller != null) {
 				controller.tick();
+				HUD_BARS.tick(srv, controller);
 			}
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, srv) -> {
@@ -66,6 +68,11 @@ public final class ClocktowerServer {
 	/** The controller, or null before the server has started. */
 	public static Controller controller() {
 		return controller;
+	}
+
+	/** Development: who sees the boss-bar timer (client-mod bar, plain bar), for the world check. */
+	public static List<List<String>> timerBarViewers() {
+		return HUD_BARS.viewers();
 	}
 
 	public static MinecraftServer server() {
@@ -201,6 +208,7 @@ public final class ClocktowerServer {
 	}
 
 	private static void onStopping(MinecraftServer stopping) {
+		HUD_BARS.clear();
 		if (controller != null && controller.storyteller().isPresent()) {
 			ClocktowerMod.LOGGER.warn("Clocktower: the server is stopping with a game in progress; it will not be resumed.");
 		}

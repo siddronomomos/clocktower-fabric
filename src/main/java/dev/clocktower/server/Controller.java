@@ -5,6 +5,7 @@ import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DataValidationException;
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
@@ -27,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +64,9 @@ public final class Controller {
 	private ServerData data;
 	private Session session;
 	private final Set<UUID> watchers = new LinkedHashSet<>();
+	/** People who turned the HUD (timer and count) off, and Storytellers who turned the night row off. */
+	private final Set<UUID> hudHidden = new HashSet<>();
+	private final Set<UUID> nightRowHidden = new HashSet<>();
 
 	private final Map<UUID, String> lastState = new HashMap<>();
 	private Stage stage = Stage.NONE;
@@ -115,6 +120,23 @@ public final class Controller {
 		boolean atHome;
 		/** Who follows which seat: the Storyteller or people watching. */
 		final Map<UUID, Integer> following = new HashMap<>();
+		/** The timer's name in the boss bar, set by the Storyteller; null for "Discussion" / "Nominations". */
+		String timerName;
+		/** How long the day's timer was set for, in ticks, for the boss bar's progress. */
+		int timerTotal = -1;
+		/** Tonight's night-order steps the Storyteller has done ("character:3", "minion_info:-1"...). */
+		final Set<String> nightDone = new LinkedHashSet<>();
+		/** The night {@link #nightDone} is for. */
+		int nightDoneFor = -1;
+
+		/** Tonight's done steps, emptied when a new night begins. */
+		Set<String> nightDone() {
+			if (nightDoneFor != game.night()) {
+				nightDone.clear();
+				nightDoneFor = game.night();
+			}
+			return nightDone;
+		}
 
 		/** The part of the day; null at night and before the game starts. */
 		DayPart dayPart;
@@ -305,6 +327,131 @@ public final class Controller {
 			session.following.put(actor.id(), seat.id());
 			reply(actor, Line.Kind.FEEDBACK, "You're following " + seat.name() + ". They glow for you.");
 		});
+	}
+
+	// ======================================================= the HUD
+
+	/** The boss bar: a title, how full it is (0 to 1), and what it's timing ("discussion", "nominations", "vote"). */
+	public record Bar(String title, float progress, String kind) {
+	}
+
+	/**
+	 * The boss bar at the top of everyone's screen, or null when no timer is running: the day's timer while it
+	 * counts down (named by the Storyteller), or the voting clock while it goes round.
+	 */
+	public Bar timerBar() {
+		Session s = session;
+		if (s == null || s.game.phase() != Phase.DAY) {
+			return null;
+		}
+		Nomination vote = s.game.currentVote().orElse(null);
+		if (s.clock != null && vote != null) {
+			String nominee = s.game.seat(vote.nomineeSeatId()).name();
+			if (s.clock.countdownLeft() > 0) {
+				return new Bar("Vote on " + nominee + " in " + s.clock.countdownLeft(), 1f, "vote");
+			}
+			int counted = (int) vote.raisedHands().stream().filter(vote::isLocked).count();
+			int size = Math.max(1, s.clock.order().size());
+			return new Bar("Vote on " + nominee + ": " + counted + " vote" + (counted == 1 ? "" : "s") + ", "
+				+ s.game.voteThreshold() + " needed", 1f - Math.min(size, s.clock.index()) / (float) size, "vote");
+		}
+		if (s.dayPart == null || s.timerTicks <= 0) {
+			return null;
+		}
+		String name = s.timerName != null ? s.timerName : s.dayPart == DayPart.DISCUSSION ? "Discussion" : "Nominations";
+		return new Bar(name + " " + clock(secondsLeft(s)), s.timerTotal > 0 ? s.timerTicks / (float) s.timerTotal : 1f,
+			s.dayPart == DayPart.DISCUSSION ? "discussion" : "nominations");
+	}
+
+	/**
+	 * The setup count everyone knows: how many Townsfolk, Outsiders, Minions and Demons a game of this many
+	 * (non-Traveller) players has. The base count only: a Baron or a Godfather changes the real one, and that's
+	 * secret. Null without a game, or with fewer than 5 or more than 15 players.
+	 */
+	public Distribution setupCount() {
+		if (session == null) {
+			return null;
+		}
+		int players = (int) session.game.seats().stream().filter(seat -> !seat.isTraveller()).count();
+		return players < Distribution.MIN_PLAYERS || players > Distribution.MAX_PLAYERS ? null : Distribution.forPlayerCount(players);
+	}
+
+	/** Everyone who sees the HUD: the game's audience, minus those who turned it off. */
+	public Set<UUID> hudViewers() {
+		Set<UUID> viewers = new LinkedHashSet<>(session == null ? Set.of() : audienceIds());
+		viewers.removeAll(hudHidden);
+		return viewers;
+	}
+
+	/**
+	 * Turns a part of someone's HUD on or off: "hud" (the timer and the count) for anyone, "night" (the night
+	 * progress row) for the Storyteller.
+	 */
+	public void toggleHud(Actor actor, String part) {
+		run(actor, () -> {
+			Set<UUID> hidden = switch (part) {
+				case "hud" -> hudHidden;
+				case "night" -> nightRowHidden;
+				default -> throw new GameRuleException("There is no \"" + part + "\" on the HUD: use hud or night.");
+			};
+			boolean nowShown = hidden.remove(actor.id());
+			if (!nowShown) {
+				hidden.add(actor.id());
+			}
+			reply(actor, Line.Kind.FEEDBACK, (part.equals("hud") ? "The timer and count are " : "The night row is ") + (nowShown ? "shown." : "hidden."));
+		});
+	}
+
+	/** The Storyteller names the timer shown in the boss bar (blank for the usual name). */
+	public void nameTimer(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			String trimmed = name == null ? "" : name.strip();
+			if (trimmed.length() > 40) {
+				throw new GameRuleException("Keep the timer's name under 40 letters.");
+			}
+			session.timerName = trimmed.isEmpty() ? null : trimmed;
+			reply(actor, Line.Kind.FEEDBACK, trimmed.isEmpty() ? "The timer has its usual name again." : "The timer is called \"" + trimmed + "\".");
+		});
+	}
+
+	/** The Storyteller ticks a step of tonight's night order off, or back on. */
+	public void markNightStep(Actor actor, String key, boolean done) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			if (!session.game.phase().isNight()) {
+				throw new GameRuleException("The night order is for the night.");
+			}
+			if (done) {
+				session.nightDone().add(key);
+			} else {
+				session.nightDone().remove(key);
+			}
+		});
+	}
+
+	private void markNightStep(String key) {
+		if (session.game.phase().isNight()) {
+			session.nightDone().add(key);
+		}
+	}
+
+	/** The HUD part of someone's state: whether the bar shows, the count, and what they turned off. */
+	private com.google.gson.JsonObject hudJson(UUID id) {
+		com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+		o.addProperty("shown", !hudHidden.contains(id));
+		o.addProperty("night", !nightRowHidden.contains(id));
+		o.addProperty("timer", timerBar() != null);
+		Distribution count = setupCount();
+		if (count != null) {
+			com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+			a.add(count.townsfolk());
+			a.add(count.outsiders());
+			a.add(count.minions());
+			a.add(count.demons());
+			o.add("count", a);
+		}
+		return o;
 	}
 
 	/** The Storyteller records a nomination that was made out loud. */
@@ -787,6 +934,7 @@ public final class Controller {
 				? session.runner.resolveDay(seat.id(), targets, override)
 				: session.runner.resolveNight(seat.id(), targets, override);
 			session.openPrompt = null;
+			markNightStep("character:" + seat.id());
 			flush();
 			if (result.hasInfo()) {
 				session.suggestions.put(seat.id(), result.suggestedInfo());
@@ -805,6 +953,7 @@ public final class Controller {
 				throw new GameRuleException("There is no suggested information waiting for " + seat.name() + ".");
 			}
 			session.game.sendPrivate(seat.id(), info);
+			markNightStep("character:" + seat.id());
 		});
 	}
 
@@ -814,6 +963,7 @@ public final class Controller {
 			Seat seat = seatNamed(name);
 			session.suggestions.remove(seat.id());
 			session.game.sendPrivate(seat.id(), requireText(text));
+			markNightStep("character:" + seat.id());
 		});
 	}
 
@@ -828,6 +978,7 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			session.game.giveMinionInfo(override);
+			markNightStep("minion_info:-1");
 			reply(actor, Line.Kind.FEEDBACK, "Minion info sent.");
 		});
 	}
@@ -836,6 +987,7 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			session.game.giveDemonInfo(override);
+			markNightStep("demon_info:-1");
 			reply(actor, Line.Kind.FEEDBACK, "Demon info sent.");
 		});
 	}
@@ -1048,6 +1200,8 @@ public final class Controller {
 	private void beginDiscussion(int seconds) {
 		session.dayPart = DayPart.DISCUSSION;
 		session.timerTicks = seconds > 0 ? seconds * VoteClock.TICKS_PER_SECOND : -1;
+		session.timerTotal = session.timerTicks;
+		session.timerName = null;
 		session.dayTicks = 0;
 		session.game.announce("Talk to anyone, privately or publicly" + (seconds > 0 ? " (" + duration(seconds) + ")." : "."));
 	}
@@ -1056,6 +1210,8 @@ public final class Controller {
 	private void beginNominations(int seconds, boolean announce) {
 		session.dayPart = DayPart.NOMINATIONS;
 		session.timerTicks = seconds > 0 ? seconds * VoteClock.TICKS_PER_SECOND : -1;
+		session.timerTotal = session.timerTicks;
+		session.timerName = null;
 		session.dayTicks = 0;
 		if (announce) {
 			session.game.announce("Nominations are open" + (seconds > 0 ? " (" + duration(seconds) + ")" : "") + ". Take your seats.");
@@ -1089,6 +1245,7 @@ public final class Controller {
 				throw new GameRuleException("Choose a time from 0 to 60 minutes.");
 			}
 			session.timerTicks = seconds == 0 ? -1 : seconds * VoteClock.TICKS_PER_SECOND;
+			session.timerTotal = session.timerTicks;
 			String part = session.dayPart == DayPart.DISCUSSION ? "discussion" : "nominations";
 			session.game.announce(seconds == 0 ? "No time limit for " + part + "." : duration(seconds) + " left for " + part + ".");
 		});
@@ -1656,18 +1813,27 @@ public final class Controller {
 			data.scripts().forEach((key, script) -> scripts.put(key, script.name()));
 			com.google.gson.JsonObject grimoire = Snapshots.storyteller(session, characterPool(), scripts, settings);
 			grimoire.addProperty("following", session.following.get(session.storyteller));
+			grimoire.add("hud", hudJson(session.storyteller));
+			Snapshots.markNightSteps(grimoire, session.nightDone());
 			next.put(session.storyteller, grimoire.toString());
 			for (Seat seat : session.game.seats()) {
-				playerUuid(seat).ifPresent(id -> next.put(id,
-					Snapshots.player(session, seat, session.notesOf(id), characterPool()).toString()));
+				playerUuid(seat).ifPresent(id -> {
+					com.google.gson.JsonObject state = Snapshots.player(session, seat, session.notesOf(id), characterPool());
+					state.add("hud", hudJson(id));
+					next.put(id, state.toString());
+				});
 			}
 		}
 		Set<UUID> outside = new LinkedHashSet<>(lobby.keySet());
 		outside.addAll(lastState.keySet());
 		outside.removeAll(next.keySet());
 		for (UUID id : outside) {
-			next.put(id, Snapshots.lobby(lobby.getOrDefault(id, false), session, watchers.contains(id), settings,
-				session == null ? null : session.following.get(id)));
+			com.google.gson.JsonObject state = com.google.gson.JsonParser.parseString(Snapshots.lobby(lobby.getOrDefault(id, false), session,
+				watchers.contains(id), settings, session == null ? null : session.following.get(id))).getAsJsonObject();
+			if (session != null) {
+				state.add("hud", hudJson(id));
+			}
+			next.put(id, state.toString());
 		}
 		next.forEach((id, json) -> {
 			if (!json.equals(lastState.get(id))) {

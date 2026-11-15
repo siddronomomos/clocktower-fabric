@@ -87,7 +87,7 @@ among other things requires community content to be free and non-commercial.
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
 | `src/main/java/dev/clocktower/mc` | Minecraft glue: networking, the few `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The mod's own data files |
-| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, G key, the follow glow (`mixin/`); never loaded on a dedicated server |
+| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, the HUD at the top of the screen, the G, H and J keys, the follow glow (`mixin/`); never loaded on a dedicated server |
 | `resourcepack/clocktower-animations` | The optional resource pack for Entity Model Features and Entity Texture Features |
 | `src/test/java` | Unit tests |
 

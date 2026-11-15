@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.clocktower.core.Game;
@@ -270,6 +271,20 @@ public final class Snapshots {
 		// The player's Minecraft UUID, for their face in the grimoire. Public: everyone sees who's playing.
 		o.addProperty("uuid", seat.playerId());
 		return o;
+	}
+
+	/** Ticks off the night sheet's steps the Storyteller has done tonight, and gives each its key. */
+	static void markNightSteps(JsonObject grimoire, java.util.Set<String> done) {
+		JsonElement sheet = grimoire.get("nightSheet");
+		if (sheet == null || !sheet.isJsonArray()) {
+			return;
+		}
+		for (JsonElement e : sheet.getAsJsonArray()) {
+			JsonObject step = e.getAsJsonObject();
+			String key = step.get("kind").getAsString() + ":" + step.get("seat").getAsInt();
+			step.addProperty("key", key);
+			step.addProperty("done", done.contains(key));
+		}
 	}
 
 	/** The server's settings (settings.json) and the execution styles, for the settings screen. Hosts only. */

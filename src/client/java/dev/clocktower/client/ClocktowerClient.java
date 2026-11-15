@@ -18,6 +18,8 @@ import net.minecraft.network.chat.Component;
  */
 public final class ClocktowerClient implements ClientModInitializer {
 	private static KeyMapping openGrimoire;
+	private static KeyMapping toggleHud;
+	private static KeyMapping toggleNightRow;
 
 	@Override
 	public void onInitializeClient() {
@@ -38,15 +40,31 @@ public final class ClocktowerClient implements ClientModInitializer {
 
 		KeyMapping.Category category = KeyMapping.Category.register(ClocktowerMod.id("clocktower"));
 		openGrimoire = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.grimoire", InputConstants.KEY_G, category));
+		toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.hud", InputConstants.KEY_H, category));
+		toggleNightRow = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.night_row", InputConstants.KEY_J, category));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openGrimoire.consumeClick()) {
 				openGrimoire(client);
 			}
+			while (toggleHud.consumeClick()) {
+				toggleHud("hud");
+			}
+			while (toggleNightRow.consumeClick()) {
+				toggleHud("night");
+			}
 		});
 
+		HudElementRegistry.addLast(ClocktowerMod.id("hud"), HudOverlay::extractRenderState);
 		HudElementRegistry.addLast(ClocktowerMod.id("card"), CardOverlay::extractRenderState);
 		UiScreenshots.registerIfRequested();
 		ClocktowerMod.LOGGER.info("Clocktower client ready");
+	}
+
+	/** Turns part of the HUD off or on: "hud" (the timer and the count) or "night" (the Storyteller's night row). */
+	private static void toggleHud(String part) {
+		if (ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
+			ClientState.act("hud.toggle", "part", part);
+		}
 	}
 
 	/** Opens the right grimoire for this player: the Storyteller's, or their own. */

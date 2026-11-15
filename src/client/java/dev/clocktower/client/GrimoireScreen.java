@@ -80,8 +80,8 @@ abstract class GrimoireScreen extends Screen {
 	private record PanelIcon(int y, JsonObject character, String team, int size) {
 	}
 
-	/** A clickable row of text (e.g. the night sheet). */
-	protected record Row(int x, int y, int w, int h, String text, int color, Runnable onClick) {
+	/** A clickable row of text (e.g. the night sheet); {@code onRightClick} may be null. */
+	protected record Row(int x, int y, int w, int h, String text, int color, Runnable onClick, Runnable onRightClick) {
 	}
 
 	private record Placed(Chip chip, int x, int y, int w, int h) {
@@ -424,7 +424,11 @@ abstract class GrimoireScreen extends Screen {
 	}
 
 	protected void row(int x, int y, String text, int color, Runnable onClick) {
-		rows.add(new Row(x, y, font.width(text) + 4, font.lineHeight + 2, text, color, onClick));
+		row(x, y, text, color, onClick, null);
+	}
+
+	protected void row(int x, int y, String text, int color, Runnable onClick, Runnable onRightClick) {
+		rows.add(new Row(x, y, font.width(text) + 4, font.lineHeight + 2, text, color, onClick, onRightClick));
 	}
 
 	// -------------------------------------------------------------- draw
@@ -1252,7 +1256,11 @@ abstract class GrimoireScreen extends Screen {
 		}
 		for (Row row : rows) {
 			if (x >= row.x() && x < sideWidth && y >= row.y() && y < row.y() + row.h()) {
-				row.onClick().run();
+				if (event.button() == 1 && row.onRightClick() != null) {
+					row.onRightClick().run();
+				} else {
+					row.onClick().run();
+				}
 				return true;
 			}
 		}

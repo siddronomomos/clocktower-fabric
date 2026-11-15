@@ -47,6 +47,7 @@ final class ActionDispatcher {
 			case "note.remove" -> c.removeNote(actor, a.integer("id"));
 			case "watch" -> c.watch(actor);
 			case "follow" -> c.follow(actor, a.o().has("seat") ? a.integer("seat") : -1);
+			case "hud.toggle" -> c.toggleHud(actor, a.str("part"));
 			// ---- hosting
 			case "new" -> c.newGame(actor, a.optStr("script"));
 			case "end" -> c.endGame(actor);
@@ -98,6 +99,8 @@ final class ActionDispatcher {
 			case "settings" -> c.updateSettings(actor, a.object("changes"));
 			case "nominations" -> c.startNominations(actor);
 			case "timer" -> c.setDayTimer(actor, a.integer("seconds"));
+			case "timer.name" -> c.nameTimer(actor, a.optStr("name"));
+			case "night.done" -> c.markNightStep(actor, a.str("key"), a.bool("done"));
 			case "seat.all" -> c.seatEveryone(actor);
 			case "everyone.square" -> c.seatEveryone(actor);
 			case "everyone.home" -> c.everyoneHome(actor);

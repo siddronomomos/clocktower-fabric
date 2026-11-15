@@ -1,4 +1,6 @@
 {
   "key.clocktower.grimoire": "Open grimoire",
+  "key.clocktower.hud": "Show/hide the timer and count",
+  "key.clocktower.night_row": "Show/hide the night row (Storyteller)",
   "key.category.clocktower.clocktower": "Clocktower"
 }

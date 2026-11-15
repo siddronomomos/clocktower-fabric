@@ -68,12 +68,15 @@ then *Other…* for the rest of the script, then *Custom…*.
 - **Winning:** *Confirm win* or *Dismiss* when a win condition is met; *Declare a winner…* ends the game by hand.
 - **Setup:** choose a script, add everyone online or a single player, deal characters, pick bluffs, add Fabled and
   Travellers. *Reload config files* rereads the config folder.
-- **The day:** *Set time…* changes the time left (`5`, `2:30`, `0` = no limit).
+- **The day:** *Set time…* changes the time left (`5`, `2:30`, `0` = no limit). *Timer name…* changes what the timer
+  at the top of the screen is called (blank for the usual *Discussion* / *Nominations*); the name lasts until the
+  next part of the day.
 - **Places:** *Everyone home*, *Town square*, *Build circle here*, *Seats on circle* (see [CIRCLE.md](CIRCLE.md)).
 - *Announce…*, *Add Traveller…*, *Add Fabled…*, *End the game*. The Demon's bluffs and the Fabled in play are listed.
 
 **Night sheet:** at night it's listed top-left. Click a character's line to select that player and open their ability
-prompt. Click *Minion info*, *Demon info* or *Dawn* to do those.
+prompt. **Right-click** a line to tick it off (✔) or back on; working out an ability, sending information, *Tell…*
+and Minion/Demon info tick their step off by themselves. The ticks also show in the night row at the top of the screen. Click *Minion info*, *Demon info* or *Dawn* to do those.
 
 **Settings:** the small gear in the bottom-left corner opens the server's settings: the clock's speed, the day's
 timers, the execution style and animation, and the circle's size and cushions. They're saved to `settings.json` and
@@ -105,6 +108,24 @@ they glow for you. If you may host:
 - *Start a new game* when none is running.
 - *Take over as Storyteller* when the Storyteller is offline.
 - *Reload config files*.
+
+## At the top of the screen
+
+Outside the grimoire, three rows sit at the top of the screen:
+
+1. **The timer**, a boss bar, only while a timer is running: the day's discussion or nominations (green, then yellow),
+   or the voting clock (red, with the votes so far). It is hidden at night, in setup, and when there's no time limit.
+   The Storyteller can rename it (*Timer name…*). Players without the client mod see it too.
+2. **T : O : M : D**, the setup count for everyone in a game: how many Townsfolk, Outsiders, Minions and Demons a game
+   of this many players (Travellers not counted) has. It's the usual count, not the real one: a Baron's extra
+   Outsiders are secret. It moves up to the timer's place when no timer runs. Players without the client mod get it
+   in the timer's title instead.
+3. **The night row**, for the Storyteller at night: one icon per step of tonight's night order, from dusk on the left
+   to dawn on the right. Done steps are dimmed with a ✔, the next step has a gold frame, and dead players' steps are
+   grey.
+
+**H** hides or shows the timer and count, **J** the night row (change them in Controls → Clocktower, or use
+`/clocktower hud` and `/clocktower hud night`). The choice is per person.
 
 ## Info cards
 

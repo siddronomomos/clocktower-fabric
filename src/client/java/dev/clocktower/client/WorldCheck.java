@@ -101,6 +101,17 @@ public final class WorldCheck implements FabricClientGameTest {
 			});
 			context.waitTicks(20);
 			shot(context, "2-nominated-hands-up");
+			// The boss-bar timer: nominations are timed, so this player (with the client mod) sees the bar.
+			List<List<String>> bar = server.computeOnServer(s -> ClocktowerServer.timerBarViewers());
+			if (!bar.get(0).contains(me.name()) || !bar.get(1).isEmpty()) {
+				findings.add("the timer bar should show to " + me.name() + " (client mod) only; it shows to " + bar);
+			}
+			onController(server, c -> c.toggleHud(me, "hud"));
+			context.waitTicks(10);
+			if (server.computeOnServer(s -> ClocktowerServer.timerBarViewers()).get(0).contains(me.name())) {
+				findings.add("the timer bar still showed after turning the HUD off");
+			}
+			onController(server, c -> c.toggleHud(me, "hud"));
 			onController(server, c -> c.closeVote(STORYTELLER));
 			context.waitTicks(20);
 			shot(context, "3-marked-for-execution-and-dead");
@@ -235,6 +246,21 @@ public final class WorldCheck implements FabricClientGameTest {
 			if (followed != null) {
 				findings.add("the followed player " + followed);
 			}
+
+			// The Storyteller's night row, drawn from a sample state: two steps done, the next one framed.
+			context.runOnClient(client -> ClientState.update("""
+				{"role":"storyteller","phase":"night","hud":{"shown":true,"night":true,"timer":false,"count":[5,1,1,1]},
+				 "seats":[{"id":1,"char":{"id":"empath","name":"Empath","type":"townsfolk"},"team":"good"},
+				          {"id":2,"char":{"id":"poisoner","name":"Poisoner","type":"minion"},"team":"evil"},
+				          {"id":3,"char":{"id":"washerwoman","name":"Washerwoman","type":"townsfolk"},"team":"good"}],
+				 "nightSheet":[{"kind":"dusk","seat":-1,"label":"Dusk","done":false},
+				               {"kind":"minion_info","seat":-1,"label":"Minion info","done":true},
+				               {"kind":"character","seat":2,"label":"Poisoner","done":true},
+				               {"kind":"character","seat":1,"label":"Empath","done":false},
+				               {"kind":"character","seat":3,"label":"Washerwoman","done":false,"dead":true},
+				               {"kind":"dawn","seat":-1,"label":"Dawn","done":false}]}"""));
+			context.waitTicks(3);
+			context.takeScreenshot("31-hud-night-row");
 
 			onController(server, c -> c.endGame(STORYTELLER));
 			context.waitTicks(10);
