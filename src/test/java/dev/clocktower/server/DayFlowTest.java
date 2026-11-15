@@ -42,8 +42,8 @@ class DayFlowTest {
 			}
 
 			@Override
-			public void execution(SeatView seat, boolean dies) {
-				circle.execution(seat, dies);
+			public void execution(SeatView seat, boolean dies, ExecutionStyle style) {
+				circle.execution(seat, dies, style);
 			}
 
 			@Override
@@ -174,7 +174,7 @@ class DayFlowTest {
 		assertTrue(chat.received(p(3).id(), "Player2 is executed."));
 		assertFalse(chat.lastState(p(3).id()).get("dayTimer").isJsonObject(), "the day's timer is gone at night");
 		ticks(1);
-		assertEquals(4, commands.stream().filter(c -> c.contains("summon") && c.contains("ct_cage")).count());
+		assertTrue(commands.stream().anyMatch(c -> c.contains("summon") && c.contains("\"ct_exec\"")), "the execution animation starts");
 		commands.clear();
 		ticks(40);
 		assertEquals(0, keepSeatedChecks(), "nothing to keep seated at night");

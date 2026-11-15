@@ -1,0 +1,83 @@
+package dev.clocktower.client.ui;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.network.chat.Component;
+
+/**
+ * The grimoire's button: dark wood with a gold edge when the mouse is over it. Labels that don't fit are
+ * shortened with "…" and shown in full as a tooltip.
+ */
+public final class CtButton extends AbstractButton {
+	/** How the button looks. */
+	public enum Style {
+		NORMAL("button"),
+		/** The step that moves the game on (Dawn, Dusk, Start the clock). */
+		PRIMARY("button_primary"),
+		/** Kills, executions, ending the game. */
+		DANGER("button_danger");
+
+		final String sprite;
+
+		Style(String sprite) {
+			this.sprite = sprite;
+		}
+	}
+
+	private String label;
+	private final Runnable onPress;
+	private Style style = Style.NORMAL;
+
+	public CtButton(int x, int y, int w, int h, String label, Runnable onPress) {
+		super(x, y, w, h, Component.literal(label));
+		this.label = label;
+		this.onPress = onPress;
+		String shown = Ui.fit(label, w - 6);
+		if (!shown.equals(label)) {
+			setTooltip(Tooltip.create(Component.literal(label)));
+		}
+	}
+
+	/** Changes the label (a button that cycles through choices). */
+	public void setLabel(String label) {
+		this.label = label;
+		setMessage(Component.literal(label));
+	}
+
+	public CtButton style(Style style) {
+		this.style = style;
+		return this;
+	}
+
+	public CtButton tooltip(String text) {
+		if (text != null && !text.isEmpty()) {
+			setTooltip(Tooltip.create(Component.literal(text)));
+		}
+		return this;
+	}
+
+	@Override
+	public void onPress(InputWithModifiers input) {
+		onPress.run();
+	}
+
+	@Override
+	protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		String sprite = !active ? "button_disabled" : isHoveredOrFocused() ? "button_hover" : style.sprite;
+		Ui.sprite(g, sprite, getX(), getY(), getWidth(), getHeight());
+		if (isHoveredOrFocused() && active && style != Style.NORMAL) {
+			g.outline(getX(), getY(), getWidth(), getHeight(), Ui.GOLD);
+		}
+		String shown = Ui.fit(label, getWidth() - 6);
+		int colour = !active ? Ui.TEXT_DIM : isHoveredOrFocused() ? Ui.GOLD : Ui.TEXT;
+		Ui.centred(g, shown, getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 1f, colour, true);
+	}
+
+	@Override
+	protected void updateWidgetNarration(NarrationElementOutput output) {
+		defaultButtonNarrationText(output);
+	}
+}

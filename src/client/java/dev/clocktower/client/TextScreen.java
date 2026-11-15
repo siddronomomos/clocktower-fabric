@@ -2,7 +2,8 @@ package dev.clocktower.client;
 
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import dev.clocktower.client.ui.CtButton;
+import dev.clocktower.client.ui.Ui;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -42,9 +43,8 @@ final class TextScreen extends Screen {
 		box.setValue(initial);
 		addRenderableWidget(box);
 		setInitialFocus(box);
-		addRenderableWidget(Button.builder(Component.literal("OK"), b -> done()).bounds(width / 2 - 102, height / 2 + 16, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> minecraft.setScreenAndShow(parent))
-			.bounds(width / 2 + 2, height / 2 + 16, 100, 20).build());
+		addRenderableWidget(new CtButton(width / 2 - 102, height / 2 + 16, 100, 20, "OK", this::done).style(CtButton.Style.PRIMARY));
+		addRenderableWidget(new CtButton(width / 2 + 2, height / 2 + 16, 100, 20, "Cancel", () -> minecraft.setScreenAndShow(parent)));
 	}
 
 	private void done() {
@@ -67,7 +67,9 @@ final class TextScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		g.fill(0, 0, width, height, 0xC0080810);
-		g.centeredText(font, title, width / 2, height / 2 - 30, 0xFFFFD060);
+		int boxWidth = maxLength > 256 ? Math.max(300, width - 40) : Math.min(300, width - 20);
+		Ui.panel(g, width / 2 - boxWidth / 2 - 10, height / 2 - 42, boxWidth + 20, 88);
+		g.centeredText(font, Ui.fit(title.getString(), boxWidth), width / 2, height / 2 - 30, Ui.GOLD);
 		super.extractRenderState(g, mx, my, delta);
 	}
 

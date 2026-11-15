@@ -12,8 +12,26 @@ next games. Press it again to move the circle.
 - One cushion per player, clockwise seen from above, starting north of the centre (the same order as the grimoire).
 - Players are sat on their cushion when the game starts, when nominations open and at dusk. **Seat everyone** does it
   at any time. During nominations they're kept seated: anyone who stands up is sat down again within a second.
-- In the middle, a golden clock hand lies on the floor, and a text shows the day, the nominee or the vote count.
+- In the middle lies a clock on the floor: a netherite hub with a short golden hand and a long one. When someone is
+  nominated, the short hand points at the nominator and the long hand at the nominee. A text above shows the day, the
+  timer, the nominee or the vote count.
 - When the game ends, the circle is removed.
+
+## Any map: seats and homes where you want them
+
+The circle is only the starting layout. Each seat can be anywhere: a bench, a balcony, a table in a hall.
+
+- **Set seat here** (select a player in the grimoire): their seat moves to where you stand. The cushion, label and vote
+  number go there. Players are seated there, and the clock's hands point at it from the town square.
+- **Seats on circle** puts every seat back on the circle.
+- **Set home here**: where that seat's player goes at night.
+- **Everyone home** sends every player with a home to it; the others stay put, and you're told who. Nobody is pulled back
+  to their seat until **Town square**, which seats everyone again. Nothing moves home on its own.
+- **Build circle here** moves the town square, which is the centre of the circle and the clock.
+
+Seats and homes are numbered by seat (seat 1 is the first player in the circle) and saved in `settings.json`
+(`circle.seats` and `circle.homes`), so they stay for the next games. They must be in the same dimension as the town
+square.
 
 ## What everyone can see
 
@@ -22,7 +40,7 @@ next games. Press it again to move the circle.
 | Grey cushion, "☠ Dead" above the seat | Dark seat, ☠ before the name | Dead. "(ghost vote)" / a small "v" badge if they can still vote once |
 | Glowing red cushion, "⚖ Marked for execution" | Red double outline, ⚖ badge, line in the middle | The player who will be executed at the end of the day if nothing changes |
 | "✋ Hand raised" | Yellow ✋ badge | Hand up in the current vote (not counted yet) |
-| "✋ Vote counted" | Green ✔ badge | The clock passed them with their hand up |
+| A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... It stays until the next nomination or the end of the day |
 | | "N" badge | The nominee |
 
 ## The day
@@ -43,19 +61,25 @@ next games. Press it again to move the circle.
 
 1. The Storyteller records the nomination (*Nominates…*, then click the nominee). A bell rings.
 2. Players raise or lower their hand in their grimoire.
-3. The Storyteller presses **Start the clock**. A 3-second countdown ticks, then the hand starts at the nominee and moves
-   clockwise, one player per second. Each player's vote locks in when the hand reaches them: a chime if it counted, a
-   drum if not. The nominee votes last.
-4. When the hand is back at the nominee, a bell rings and the vote is counted.
+3. The Storyteller presses **Start the clock**. A 3-second countdown ticks, then the long hand goes clockwise from the
+   player after the nominee. It moves to each player, stops there for a moment, and moves on. When it stops at a player,
+   their vote locks in: a chime and a number over their head if their hand was up, a drum if not. The nominee votes last.
+4. When the hand has stopped at the nominee, a bell rings and the vote is counted.
 
 The Storyteller can also *Count now* (no clock) or *Cancel vote*.
+
+How long the hand takes to reach each player and how long it stops there are settings (`vote.moveSeconds`,
+`vote.pauseSeconds`, 0.6 s and 0.4 s by default). The Storyteller changes them with the **settings gear** in the
+bottom-left corner of the grimoire, or by editing `settings.json` and reloading. A clock that is counting takes the new
+speed from the hand's next move.
 
 ## Executions
 
 At dusk the player marked for execution is executed; the Storyteller can also press *Execute* on any player during
-the day. The player is brought to the middle of the circle. An iron cage drops over them,
-a bell tolls three times, then soul fire rises if they die (or a totem flash if they survive). The cage lifts and they
-go back to their cushion, now grey if they died.
+the day. The player is brought to the middle of the circle, the bell tolls three times, and they die (soul fire) or
+survive (a totem flash) in one of five styles: axe, guillotine, pyre, anvil or judgement. Then they go back to their
+cushion, now grey if they died. The style (or *Random*) is a setting, changed with the **settings gear**. See
+[ANIMATIONS.md](ANIMATIONS.md), which also covers the optional resource pack that gives the executioner a custom model.
 
 ## settings.json
 
@@ -69,23 +93,29 @@ go back to their cushion, now grey if they died.
     "cushion": "minecraft:red_wool",
     "deadCushion": "minecraft:gray_wool"
   },
-  "vote": { "secondsPerPlayer": 1.0, "countdownSeconds": 3 },
+  "vote": { "moveSeconds": 0.6, "pauseSeconds": 0.4, "countdownSeconds": 3 },
   "day": { "discussionMinutes": 5, "nominationMinutes": 5 },
-  "execution": { "animation": true }
+  "execution": { "animation": true, "style": "random" }
 }
 ```
 
 | Setting | What it does |
 |---|---|
 | `x`, `y`, `z`, `dimension` | The middle of the circle; `y` is the floor the cushions stand on. Set by *Build circle here*. |
+| `seats` | Seats placed by hand, by seat number: `{"x": .., "y": .., "z": ..}` or `null` (on the circle). Set by *Set seat here*. |
+| `homes` | Each seat's home, the same way. Set by *Set home here*. |
 | `radius` | Blocks from the middle to the cushions. `0` fits the number of players (at least 3). Up to 64. |
 | `cushion`, `deadCushion` | Any block id, for living and dead players' cushions. |
-| `secondsPerPlayer` | How long the hand takes from one player to the next (0.25–10). |
+| `moveSeconds` | How long the long hand takes to reach the next player (0.1–10). |
+| `pauseSeconds` | How long it stops at each player (0–10). Older files with `secondsPerPlayer` still work. |
 | `countdownSeconds` | Countdown before the hand moves (0–10). |
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
 | `execution.animation` | `false` to skip the execution animation. |
+| `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil` or `judgement`: the default for new games. |
 
-Edit the file and press *Reload config files* in the grimoire, or run `/clocktower reload`, or restart. Wrong values fall back to the defaults, and the server log
+The Storyteller can change everything except the circle's position with the **settings gear** in the bottom-left
+corner of the grimoire (hosts also have it in the lobby). It checks the values, saves `settings.json` and applies them
+at once. You can also edit the file and press *Reload config files*, run `/clocktower reload`, or restart. Wrong values fall back to the defaults, and the server log
 says which.
 
 ## How this was checked
@@ -99,5 +129,4 @@ been checked that way.
 
 ## Not yet
 
-- The optional Entity Model Features / Entity Texture Features resource pack for fancier execution animations.
 - Keeping players seated at night (they're seated at dusk, but can stand up).

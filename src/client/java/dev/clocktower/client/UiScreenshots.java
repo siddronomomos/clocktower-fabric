@@ -16,7 +16,9 @@ import net.minecraft.client.gui.screens.TitleScreen;
  * Development only: when Minecraft is started with {@code -Dclocktower.uitest=<folder>}
  * (the {@code runUiScreenshots} Gradle task), opens the grimoire with each sample state
  * in that folder at a few window sizes, saves a screenshot of each, and quits. A sample whose
- * file name contains "-selected" is shown with the third seat selected.
+ * file name contains "-selected" is shown with the third seat selected, and one with "-picker"
+ * shows the character picker, "-tokens" the reminder token picker, "-settings" the settings screen,
+ * "-menu" the right-click menu of the third seat, and "-closed" the grimoire with its drawer folded away.
  * The sample states are written by the {@code UiSamples} test. Never active otherwise.
  */
 final class UiScreenshots {
@@ -28,8 +30,11 @@ final class UiScreenshots {
 	private int wait = 100;
 	private boolean shot;
 
-	private UiScreenshots(List<Path> samples) {
+	private final Path iconFolder;
+
+	private UiScreenshots(List<Path> samples, Path iconFolder) {
 		this.samples = samples;
+		this.iconFolder = iconFolder;
 	}
 
 	static void registerIfRequested() {
@@ -44,7 +49,9 @@ final class UiScreenshots {
 			dev.clocktower.ClocktowerMod.LOGGER.error("Clocktower UI screenshots: can't read {}", folder, e);
 			return;
 		}
-		UiScreenshots run = new UiScreenshots(samples);
+		// A folder of extra icons, if one is given, so the screenshots show them.
+		String icons = System.getProperty("clocktower.uitest.icons");
+		UiScreenshots run = new UiScreenshots(samples, icons == null || icons.isBlank() ? null : Path.of(icons));
 		ClientTickEvents.END_CLIENT_TICK.register(run::tick);
 	}
 
@@ -60,6 +67,9 @@ final class UiScreenshots {
 			shot = true;
 			wait = 5;
 			return;
+		}
+		if (step == -1 && iconFolder != null) {
+			Icons.receive(dev.clocktower.server.IconPack.pack(dev.clocktower.server.IconPack.load(iconFolder, new ArrayList<>())));
 		}
 		step++;
 		int total = samples.size() * SIZES.length;
@@ -81,11 +91,28 @@ final class UiScreenshots {
 		client.getWindow().setGuiScale(size[2]);
 		client.options.guiScale().set(size[2]);
 		client.resizeGui();
+		String file = sample.getFileName().toString();
+		GrimoireScreen.setDrawerOpen(!file.contains("-closed"));
 		net.minecraft.client.gui.screens.Screen screen = GrimoireScreen.forRole();
 		if (screen instanceof GrimoireScreen grimoire && sample.getFileName().toString().contains("-selected")) {
 			grimoire.selectedSeat = 3; // shows the buttons for a selected player
 		}
 		client.setScreenAndShow(screen);
+		if (file.contains("-menu") && screen instanceof GrimoireScreen grimoire) {
+			grimoire.openSeatMenu(3);
+		}
+		if (sample.getFileName().toString().contains("-settings")) {
+			SettingsScreen.open(screen);
+		} else if (sample.getFileName().toString().contains("-tokens") && screen instanceof StorytellerScreen storyteller) {
+			storyteller.pickToken(3);
+		} else if (sample.getFileName().toString().contains("-tokens") && screen instanceof PlayerScreen player) {
+			player.pickToken(3);
+		} else if (sample.getFileName().toString().contains("-picker")) {
+			List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
+				.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""), ClientState.str(c, "ability", ""), c))
+				.toList();
+			client.setScreenAndShow(new PickerScreen(screen, "Character for Papa", options, o -> { }));
+		}
 		dev.clocktower.ClocktowerMod.LOGGER.info("Clocktower UI screenshot {}: {} at {}x{} scale {}", step, sample.getFileName(),
 			size[0], size[1], size[2]);
 		shot = false;

@@ -179,8 +179,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 ## The voting clock and the circle
 
 50. **The clock counts clockwise, starting with the player after the nominee and ending with the nominee.** After a
-    countdown (3 seconds by default), the hand moves from player to player (1 second each by default). When it reaches a
-    player, their hand as it is then is locked in: raised counts, lowered doesn't, and it can't change afterwards. A
+    countdown (3 seconds by default), the long hand moves to each player (0.6 s by default) and stops there (0.4 s).
+    When it reaches a player, their hand as it is then is locked in: raised counts, lowered doesn't, and it can't change afterwards. A
     hand raised after the clock has passed doesn't count. (`VoteClock`, `Game.lockHand`)
 51. **When the hand is back at the nominee, the vote is counted automatically**, with the usual rules (#14–16). The
     Storyteller can still *Count now* without the clock, or cancel the vote at any time. (`Controller.tick`)
@@ -215,3 +215,35 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     belong to a person, so the substitute starts with none. (`Controller.substitute`)
 63. **"Show grimoire" is a private message the Storyteller can edit first.** It starts as the true grimoire (characters,
     believed characters, deaths and tokens). (`StorytellerScreen.showGrimoire`)
+
+## Art
+
+64. **Character icons are the mod's assets.** A server's `config/clocktower/icons` adds icons for homebrew characters;
+    it sends them once to each client, which checks them again (PNG, at most 64 pixels a side, 16 KB each, 2,000
+    icons). (`Icons`, `IconPack`)
+65. **An icon's colour never tells a player anything new.** The Storyteller's grimoire colours icons by true alignment.
+    A player sees their own icon in their own alignment, and every guess in the neutral version. (`PlayerScreen.seatTeam`)
+66. **A character with no icon uses its type's icon**, then the generic one. (`IconPack.candidates`)
+67. **Every reminder token belongs to a character and shows its icon**, in its usual colours. A custom token belongs to
+    no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as
+    the physical token would on the table: making a token public reveals which character it comes from.
+    (`Icons.drawToken`, `Snapshots.token`)
+68. **The executioner is an armor stand named "Executioner"** that the server poses. The optional resource pack only
+    changes how that armor stand is drawn, so players with and without it see the same events. (`CircleStage.execution`)
+69. **The clock's short hand points at the nominator and its long hand at the nominee** as soon as the nomination is
+    recorded. Each counted voter gets a number over their head (1 for the first vote counted, 2 for the second ...), kept
+    until the next nomination or dusk, so everyone can see who voted. (`CircleStage.moveHands`, `Controller.voteNumbers`)
+70. **The clock's speed is a server setting** (`settings.json`). The Storyteller changes it, and the other settings, with
+    the settings gear, which saves the file; a running clock uses the new speed from the hand's next move. Only the
+    Storyteller of a running game can change settings, and the circle's position only moves with *Build circle here*.
+    (`Controller.updateSettings`, `Settings.with`, `VoteClock.setTiming`)
+71. **Every execution style shows the same events:** the player at the centre, three tolls, death or survival, back to
+    their seat. Only how it looks differs; *Random* picks one each time. (`ExecutionStyle`, `CircleStage.execution`)
+72. **The token picker shows the characters that matter first:** for the Storyteller those in play, for a player those
+    in their own grimoire (theirs and their guesses). *Other…* has every other character on the script; *Custom…* is a
+    token with any text, belonging to no character. A player's tokens are private, like their notes. (`TokenPicker`)
+73. **Seats and homes go anywhere.** A seat placed by hand replaces its place on the circle; everything about that seat
+    (cushion, label, vote number, seating, the clock's hands) uses its real place. Homes are only used when the
+    Storyteller sends everyone home; players at home aren't pulled back to their seats until the town square.
+    (`Settings.Circle`, `CircleStage.seatPlace`, `Controller.everyoneHome`)
+74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)

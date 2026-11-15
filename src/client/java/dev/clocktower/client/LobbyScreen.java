@@ -2,8 +2,12 @@ package dev.clocktower.client;
 
 import com.google.gson.JsonObject;
 import java.util.List;
+import dev.clocktower.client.ui.CtMenu;
 
-/** Shown when no game is running: hosts can start one. */
+/**
+ * For people outside the game: hosts can start one; while one runs, anyone can watch it, see who sits
+ * where, and follow a player (click them: they glow for you).
+ */
 final class LobbyScreen extends GrimoireScreen {
 	LobbyScreen() {
 		super("Clocktower");
@@ -46,6 +50,7 @@ final class LobbyScreen extends GrimoireScreen {
 		button(watching ? "Stop watching" : "Watch this game", () -> ClientState.act("watch"));
 		text(watching ? "You hear the public announcements, here and in chat."
 			: "Watching lets you hear the public announcements.", GREY);
+		text("Click a player in the circle to follow them: they glow for you.", GREY);
 		if (canHost && !ClientState.bool(game, "storytellerOnline")) {
 			gap(4);
 			text(storyteller + " is offline.", GOLD);
@@ -60,6 +65,11 @@ final class LobbyScreen extends GrimoireScreen {
 	@Override
 	protected String emptyText() {
 		return "";
+	}
+
+	@Override
+	protected boolean hasSettingsGear() {
+		return ClientState.bool(ClientState.state(), "canHost");
 	}
 
 	private void newGameButton() {
@@ -83,7 +93,26 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void seatClicked(JsonObject seat) {
+	protected void seatClicked(JsonObject seat, boolean onTop) {
+		ClientState.act("follow", "seat", ClientState.integer(seat, "id", -1));
+	}
+
+	@Override
+	protected void seatMiddleClicked(JsonObject seat) {
+		seatClicked(seat, false);
+	}
+
+	@Override
+	protected void seatMenu(JsonObject seat, CtMenu m) {
+		int id = ClientState.integer(seat, "id", -1);
+		m.add(ClientState.integer(ClientState.state(), "following", -1) == id ? "Stop following" : "Follow",
+			() -> ClientState.act("follow", "seat", id));
+	}
+
+	@Override
+	protected List<String> seatHints(JsonObject seat, boolean onTop) {
+		return List.of(ClientState.integer(ClientState.state(), "following", -1) == ClientState.integer(seat, "id", -1)
+			? "Click: stop following" : "Click: follow (they glow for you)");
 	}
 
 	@Override

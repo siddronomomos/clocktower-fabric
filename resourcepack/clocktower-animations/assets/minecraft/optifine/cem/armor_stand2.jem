@@ -1,0 +1,71 @@
+{
+  "credit": "Clocktower mod: hooded executioner. Original work, MIT licence.",
+  "texture": "textures/entity/clocktower/executioner.png",
+  "textureSize": [64, 64],
+  "models": [
+    {
+      "part": "head",
+      "id": "head",
+      "attach": false,
+      "invertAxis": "xy",
+      "translate": [0.0, -23.0, 0.0],
+      "boxes": [
+        { "textureOffset": [0, 0], "sizeAdd": 1.4, "coordinates": [-4.0, 23.0, -4.0, 8.0, 8.0, 8.0] },
+        { "textureOffset": [32, 0], "coordinates": [-2.0, 29.5, 3.5, 4.0, 4.0, 4.0] }
+      ],
+      "animations": [
+        {
+          "head.ry": "head.ry + sin(age / 34) * 0.2",
+          "left_arm.rx": "left_arm.rx + sin(age / 20) * 0.06",
+          "body.ry": "body.ry + sin(age / 26) * 0.04"
+        }
+      ]
+    },
+    {
+      "part": "headwear",
+      "id": "headwear",
+      "attach": false,
+      "invertAxis": "xy",
+      "translate": [0.0, -23.0, 0.0],
+      "boxes": []
+    },
+    {
+      "part": "body",
+      "id": "body",
+      "attach": false,
+      "invertAxis": "xy",
+      "translate": [0.0, -24.0, 0.0],
+      "boxes": [
+        { "textureOffset": [16, 16], "coordinates": [-4.0, 12.0, -2.0, 8.0, 12.0, 4.0] },
+        { "textureOffset": [0, 32], "coordinates": [-5.0, 0.0, -3.0, 10.0, 12.0, 6.0] }
+      ]
+    },
+    {
+      "part": "right_arm",
+      "id": "right_arm",
+      "attach": false,
+      "invertAxis": "xy",
+      "translate": [-5.0, -22.0, 0.0],
+      "boxes": [
+        { "textureOffset": [40, 16], "coordinates": [4.0, 12.0, -2.0, 4.0, 12.0, 4.0] }
+      ]
+    },
+    {
+      "part": "left_arm",
+      "id": "left_arm",
+      "attach": false,
+      "invertAxis": "xy",
+      "translate": [5.0, -22.0, 0.0],
+      "mirrorTexture": "u",
+      "boxes": [
+        { "textureOffset": [40, 16], "coordinates": [-8.0, 12.0, -2.0, 4.0, 12.0, 4.0] }
+      ]
+    },
+    { "part": "right_leg", "id": "right_leg", "attach": false, "invertAxis": "xy", "translate": [-1.9, -12.0, 0.0], "boxes": [] },
+    { "part": "left_leg", "id": "left_leg", "attach": false, "invertAxis": "xy", "translate": [1.9, -12.0, 0.0], "boxes": [] },
+    { "part": "right", "id": "right", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [] },
+    { "part": "left", "id": "left", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [] },
+    { "part": "waist", "id": "waist", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [] },
+    { "part": "base", "id": "base", "attach": false, "invertAxis": "xy", "translate": [0.0, -12.0, 0.0], "boxes": [] }
+  ]
+}

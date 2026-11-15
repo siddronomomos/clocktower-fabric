@@ -14,20 +14,35 @@ public interface Stage {
 	Stage NONE = new Stage() {
 	};
 
-	/** One seat as the whole table can see it. Nothing secret. */
+	/**
+	 * One seat as the whole table can see it. Nothing secret.
+	 *
+	 * @param voteNumber when the voting clock counted this player's raised hand, the count it
+	 *                   reached with them (1 for the first vote, 2 for the second ...); 0 otherwise
+	 */
 	record SeatView(int seatId, UUID player, String name, boolean alive, boolean ghostVote, boolean marked,
-	                boolean handRaised, boolean voteCounted) {
+	                boolean handRaised, int voteNumber) {
+		public boolean voteCounted() {
+			return voteNumber > 0;
+		}
 	}
 
 	/**
-	 * The voting clock: the hand moves from one seat to the next over {@code ticks}.
-	 * {@code countdown} is the second shown before it starts (0 once it moves).
+	 * The voting clock: the hand moves from one seat to the next over {@code moveTicks}, then stops
+	 * there until {@code ticks} have passed. {@code countdown} is the second shown before it starts (0 once it moves).
 	 */
-	record ClockView(int fromSeat, int toSeat, int ticks, int countdown, int counted, int needed) {
+	record ClockView(int fromSeat, int toSeat, int ticks, int moveTicks, int countdown, int counted, int needed) {
 	}
 
-	/** Everything the stage shows. {@code clock} is null when no clock is running. */
-	record View(List<SeatView> seats, ClockView clock, String centre) {
+	/**
+	 * Everything the stage shows. {@code clock} is null when no clock is running.
+	 * {@code nominator} and {@code nominee} are seat ids while a vote is open, otherwise -1:
+	 * the clock's short hand points at the nominator and its long hand at the nominee.
+	 */
+	record View(List<SeatView> seats, ClockView clock, String centre, int nominator, int nominee) {
+		public View(List<SeatView> seats, ClockView clock, String centre) {
+			this(seats, clock, centre, -1, -1);
+		}
 	}
 
 	/** A sound one person hears. */
@@ -62,6 +77,10 @@ public interface Stage {
 	default void seatEveryone(List<SeatView> seats) {
 	}
 
+	/** Send every player to their home (settings.json "homes"); players without one stay where they are. */
+	default void sendHome(List<SeatView> seats) {
+	}
+
 	/**
 	 * Called every second while players must stay seated (during nominations): anyone who
 	 * has stood up is put back on their cushion.
@@ -69,8 +88,8 @@ public interface Stage {
 	default void keepSeated(List<SeatView> seats) {
 	}
 
-	/** Play the execution at the circle's centre. */
-	default void execution(SeatView seat, boolean dies) {
+	/** Play the execution at the circle's centre, in the given style. */
+	default void execution(SeatView seat, boolean dies, ExecutionStyle style) {
 	}
 
 	/** The game ended: remove the circle's labels and the clock. */

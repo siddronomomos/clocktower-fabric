@@ -182,36 +182,164 @@ class CircleAndClockTest {
 	}
 
 	@Test
-	void theClockHandTurnsTowardsEachVoter() {
+	void theShortHandPointsAtTheNominatorAndTheLongHandGoesRoundFromTheNominee() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		assertTrue(commandsMatching("ct_hub").getFirst().contains("block_state:\"minecraft:netherite_block\""));
+		commands.clear();
 		controller.nominate(host, "Player1", "Player3");
+		assertTrue(commandsMatching("tp @e[tag=ct_hour").getFirst().endsWith(" 0.5 64.08 0.5 " + CircleStage.num(CircleStage.yawTowards(0, 5)) + " 0"),
+			"the short hand points at the nominator");
+		assertTrue(commandsMatching("tp @e[tag=ct_hand").getFirst().endsWith(" 0.5 64.02 0.5 " + CircleStage.num(CircleStage.yawTowards(2, 5)) + " 0"),
+			"the long hand at the nominee");
 		commands.clear();
 		controller.startClock(host);
-		assertTrue(commandsMatching("tp @e[tag=ct_hand").getFirst().endsWith(" 0.5 64.02 0.5 " + CircleStage.num(CircleStage.yawTowards(2, 5)) + " 0"),
-			"the hand starts at the nominee");
-		commands.clear();
+		assertEquals(List.of(), commandsMatching("tp @e[tag=ct_hand"), "the clock starts where the long hand already is");
 		ticks(61);
-		assertEquals("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:20}", commandsMatching("ct_hand").getFirst());
+		int move = controller.settings().vote().moveTicks();
+		assertEquals("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:" + move + "}", commandsMatching("ct_hand").getFirst(),
+			"it moves to the next player over the move time, then stops there");
 		assertTrue(commandsMatching("tp @e[tag=ct_hand").getFirst().endsWith(CircleStage.num(CircleStage.yawTowards(3, 5)) + " 0"),
 			"then turns to the player after them");
+		assertEquals(List.of(), commandsMatching("tp @e[tag=ct_hour"), "the short hand stays on the nominator");
+	}
+
+	@Test
+	void eachVoterGetsANumberOverTheirHeadThatStaysAfterTheCount() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.nominate(host, "Player1", "Player3");
+		controller.vote(p(5), true);
+		controller.vote(p(1), true);
+		commands.clear();
+		controller.startClock(host);
+		ticks(400);
+		// The order is Player4, Player5, Player1, Player2, Player3: Player5 is the first vote, Player1 the second.
+		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s5,limit=1] {text:{text:\"1\",color:\"green\",bold:1b}}"));
+		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s1,limit=1] {text:{text:\"2\",color:\"green\",bold:1b}}"));
+		assertFalse(commands.stream().anyMatch(c -> c.contains("ct_count,tag=ct_s4") && c.contains("green")), "no number without a vote");
+		JsonObject counts = chat.lastState(p(2).id()).getAsJsonObject("voteCounts");
+		assertEquals(1, counts.get("5").getAsInt(), "screens show the same numbers, after the vote too");
+		assertEquals(2, counts.get("1").getAsInt());
+		commands.clear();
+		controller.nominate(host, "Player2", "Player4");
+		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s5,limit=1] {text:\"\"}"), "cleared at the next nomination");
+		assertEquals(0, chat.lastState(p(2).id()).getAsJsonObject("voteCounts").size());
+	}
+
+	/** The clock's speed is only in settings.json; a reload changes it, even for a clock that is counting. */
+	@Test
+	void theClockSpeedComesFromSettingsAndAReloadChangesItWhileRunning() throws IOException {
+		assertFalse(chat.lastState(host.id()).has("clockSpeed"), "not in the grimoire");
+		controller.handleAction(host, "{\"a\":\"clock.speed\",\"move\":1.5,\"pause\":1}");
+		assertEquals("Unknown action \"clock.speed\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+
+		controller.nominate(host, "Player1", "Player3");
+		controller.startClock(host);
+		ticks(61);
+		JsonObject clock = chat.lastState(p(1).id()).getAsJsonObject("vote").getAsJsonObject("clock");
+		assertEquals(12, clock.get("move").getAsInt(), "0.6 seconds by default");
+
+		Path folder = Files.createDirectories(config.resolve("reload"));
+		Files.writeString(folder.resolve(Settings.FILE_NAME), "{\"vote\": {\"moveSeconds\": 1.5, \"pauseSeconds\": 1}}");
+		controller.reload(host, () -> ServerData.load(folder));
+		ticks(25); // the hand finishes this move and stop, then takes the new speed
+		assertEquals(30, chat.lastState(p(1).id()).getAsJsonObject("vote").getAsJsonObject("clock").get("move").getAsInt());
 	}
 
 	@Test
 	void anExecutionIsStagedAtTheCentreAndThePlayerReturnsToTheirSeat() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
-		controller.execute(host, "Player2", true);
+		controller.execute(host, "Player2", true, "axe");
 		ticks(1);
 		String uuid = p(2).id().toString();
 		assertTrue(commands.contains("ride " + uuid + " dismount"));
 		assertTrue(commands.contains("execute in minecraft:overworld run tp " + uuid + " 0.5 64 0.5"));
 		assertEquals(4, commandsMatching("ct_cage").stream().filter(c -> c.contains("summon")).count());
 		ticks(200);
-		assertTrue(commands.contains("kill @e[tag=ct_cage]"));
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"));
+		// The executioner: an armor stand with an axe that raises it, strikes, and leaves.
+		String summon = commandsMatching("summon minecraft:armor_stand").getFirst();
+		assertTrue(summon.contains("CustomName:\"Executioner\"") && summon.contains("mainhand:{id:\"minecraft:iron_axe\",count:1}"), summon);
+		List<String> axe = commandsMatching("Pose:{RightArm:");
+		assertTrue(axe.contains("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-165f,0f,0f]}}"), "raised");
+		assertTrue(axe.contains("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-35f,0f,0f]}}"), "struck");
+		assertTrue(axe.indexOf("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-165f,0f,0f]}}")
+			< axe.indexOf("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-35f,0f,0f]}}"));
+		assertTrue(commands.contains("kill @e[tag=ct_executioner]"));
 		assertTrue(commandsMatching("soul_fire_flame").size() == 1, "they died");
-		int cageRemoved = commands.indexOf("kill @e[tag=ct_cage]");
+		int cageRemoved = commands.indexOf("kill @e[tag=ct_exec]");
 		assertTrue(commands.subList(cageRemoved, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),
 			"back to their cushion");
+	}
+
+	@Test
+	void whenTheExecutedPlayerSurvivesTheAxeIsStoppedShort() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
+		ticks(200);
+		assertFalse(commandsMatching("Pose:{RightArm:").contains("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-35f,0f,0f]}}"),
+			"the axe never comes all the way down");
+		assertEquals(1, commandsMatching("totem_of_undying").size());
+		assertEquals(1, commandsMatching("item.shield.block").size());
+		assertEquals(0, commandsMatching("soul_fire_flame").size());
+	}
+
+	@Test
+	void everyExecutionStyleCleansUpAndSeatsThePlayerAgain() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		String uuid = p(2).id().toString();
+		for (ExecutionStyle style : ExecutionStyle.values()) {
+			for (boolean dies : new boolean[] {true, false}) {
+				commands.clear();
+				controller.revive(host, "Player2"); // a fresh, living player each time (an error if already alive)
+				controller.execute(host, "Player2", dies, style.id());
+				// A second execution in a day is a warning; confirm it so every style runs.
+				JsonObject warning = chat.lastState(host.id()).getAsJsonObject("warning");
+				if (warning != null) {
+					controller.confirm(host, warning.get("id").getAsInt());
+				}
+				ticks(200);
+				assertTrue(commandsMatching("summon minecraft:block_display").stream().allMatch(c -> c.contains("\"ct_exec\"")), style + ": props tagged");
+				int removed = commands.indexOf("kill @e[tag=ct_exec]");
+				assertTrue(removed >= 0, style + " removes its props");
+				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),
+					style + " seats the player again");
+				assertEquals(dies ? 1 : 0, commandsMatching("soul_fire_flame").size(), style + (dies ? " dies" : " survives"));
+				assertEquals(dies ? 0 : 1, commandsMatching("totem_of_undying").size(), style + (dies ? " dies" : " survives"));
+				assertTrue(commands.stream().noneMatch(c -> c.contains("\n")), "one command per line");
+			}
+		}
+		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"style\":\"catapult\"}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no execution style \"catapult\""));
+	}
+
+	@Test
+	void theStorytellerChangesTheSettingsInGameAndTheyAreSaved() throws IOException {
+		JsonObject shown = chat.lastState(host.id()).getAsJsonObject("settings");
+		assertEquals(0.6, shown.getAsJsonObject("vote").get("moveSeconds").getAsDouble(), 1e-9, "the grimoire gets the settings");
+		assertFalse(chat.lastState(p(1).id()).has("settings"), "players don't");
+
+		controller.nominate(host, "Player1", "Player3");
+		controller.startClock(host);
+		ticks(61);
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":1.5,\"pauseSeconds\":1},"
+			+ "\"execution\":{\"style\":\"pyre\"},\"circle\":{\"x\":999,\"radius\":6}}}");
+		assertTrue(chat.received(host.id(), "Settings saved."));
+		ticks(25);
+		assertEquals(30, chat.lastState(p(1).id()).getAsJsonObject("vote").getAsJsonObject("clock").get("move").getAsInt(),
+			"a running clock takes the new speed");
+		Settings saved = Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>());
+		assertEquals(1.5, saved.vote().moveSeconds(), 1e-9, "saved to settings.json");
+		assertEquals("pyre", saved.executionStyle());
+		assertEquals(6, saved.circle().radius(), 1e-9);
+		assertEquals(controller.settings().circle().x(), saved.circle().x(), "the circle's position isn't changed from here");
+
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":0}}}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("Nothing was changed."));
+		assertEquals(1.5, controller.settings().vote().moveSeconds(), 1e-9);
+		controller.handleAction(p(1), "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":2}}}");
+		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
 	}
 
 	@Test

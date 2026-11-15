@@ -41,6 +41,17 @@ loom {
 			vmArg "-Dfabric.client.gametest.modid=clocktower"
 			runDir "run/worldcheck"
 		}
+		// The same check with the Clocktower Animations resource pack switched on. Put the Entity
+		// Model Features and Entity Texture Features jars in run/worldcheck-pack/mods first.
+		// Run "gradlew runWorldCheckPack" (it copies the pack into that run folder first).
+		worldCheckPack {
+			client()
+			name "World check with the animation pack"
+			vmArg "-Dfabric.client.gametest"
+			vmArg "-Dfabric.client.gametest.modid=clocktower"
+			vmArg "-Dclocktower.worldcheck.pack=file/clocktower-animations"
+			runDir "run/worldcheck-pack"
+		}
 	}
 }
 
@@ -61,6 +72,25 @@ test {
 		events "passed", "skipped", "failed"
 		exceptionFormat "full"
 	}
+}
+
+// Zips the optional resource pack: build/libs/clocktower-animations-<version>.zip
+tasks.register('zipResourcePack', Zip) {
+	group = 'clocktower'
+	description = 'Zips the Clocktower Animations resource pack (for Entity Model Features and Entity Texture Features).'
+	from 'resourcepack/clocktower-animations'
+	archiveBaseName = 'clocktower-animations'
+	destinationDirectory = layout.buildDirectory.dir('libs')
+}
+tasks.named('build') { dependsOn 'zipResourcePack' }
+
+// Puts the pack where the "world check with the pack" run looks for it.
+tasks.register('syncPackForWorldCheck', Copy) {
+	from 'resourcepack/clocktower-animations'
+	into 'run/worldcheck-pack/resourcepacks/clocktower-animations'
+}
+afterEvaluate {
+	tasks.named('runWorldCheckPack') { dependsOn 'syncPackForWorldCheck' }
 }
 
 processResources {

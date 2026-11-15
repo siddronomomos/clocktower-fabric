@@ -14,4 +14,8 @@ public interface Messenger {
 	 */
 	default void state(UUID player, String json) {
 	}
+
+	/** The server's character icons, packed by {@link IconPack#pack}. Sent once to each client with the mod. */
+	default void icons(UUID player, byte[] packed) {
+	}
 }

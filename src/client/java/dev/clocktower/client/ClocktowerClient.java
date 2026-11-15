@@ -28,6 +28,11 @@ public final class ClocktowerClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.LinePayload.TYPE,
 			(payload, context) -> context.client().execute(() -> ClientState.log(payload.kind(), payload.text())));
 
+		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.IconsPayload.TYPE,
+			(payload, context) -> context.client().execute(() -> {
+				Icons.receive(payload.packed());
+				ClientState.changed();
+			}));
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.OpenPayload.TYPE,
 			(payload, context) -> context.client().execute(() -> openGrimoire(context.client())));
 

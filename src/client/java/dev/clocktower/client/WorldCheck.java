@@ -34,6 +34,10 @@ public final class WorldCheck implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		String pack = System.getProperty("clocktower.worldcheck.pack");
+		if (pack != null && !pack.isBlank()) {
+			enablePack(context, pack);
+		}
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			world.getConnection().waitForChunksRender();
@@ -69,7 +73,12 @@ public final class WorldCheck implements FabricClientGameTest {
 					c.addPlayer(STORYTELLER, bot.id(), bot.name());
 					c.playerLeft(bot.id());
 				}
-				c.deal(STORYTELLER);
+				// Fixed characters, so the executions below never execute the Demon (which would end the game).
+				String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator", "librarian", "chef"};
+				c.assign(STORYTELLER, me.name(), characters[0]);
+				for (int i = 0; i < bots.size(); i++) {
+					c.assign(STORYTELLER, bots.get(i).name(), characters[i + 1]);
+				}
 				c.setCircle(STORYTELLER, "minecraft:overworld", x, y, z);
 				c.start(STORYTELLER);
 			});
@@ -116,20 +125,116 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.waitTicks(90);
 			shot(context, "5-clock-hand-moving");
 			context.waitTicks(120);
+			// The count stays over the voters' heads after the vote. Look at Bot1 (the next seat clockwise), who voted second.
+			double[] bot1 = server.computeOnServer(srv -> {
+				double r = dev.clocktower.server.Settings.defaults().circle().radiusFor(7);
+				double a = 2 * Math.PI / 7;
+				return new double[] {x + 0.5 + r * Math.sin(a), z + 0.5 - r * Math.cos(a)};
+			});
+			server.runCommand("rotate " + me.id() + " facing " + bot1[0] + " " + (y + 1.2) + " " + bot1[1]);
+			context.waitTicks(4);
+			shot(context, "5b-vote-count-over-a-voter");
+			String count = server.computeOnServer(srv -> {
+				for (Entity e : srv.overworld().getAllEntities()) {
+					if (e.entityTags().contains("ct_count") && e.entityTags().contains("ct_s2")
+						&& e instanceof net.minecraft.world.entity.Display.TextDisplay text) {
+						return text.getText().getString();
+					}
+				}
+				return "(no count entity)";
+			});
+			if (!count.equals("2")) {
+				findings.add("Bot1 voted second, but the number over their head is \"" + count + "\"");
+			}
 
-			// Dusk: the marked player is executed at the centre.
-			onController(server, c -> c.next(STORYTELLER));
-			context.waitTicks(45);
-			shot(context, "6-execution-cage");
-			context.waitTicks(55);
-			shot(context, "7-execution-fire");
-			context.waitTicks(70);
+			// Dusk: the marked player is executed at the centre, with the axe.
+			onController(server, c -> {
+				c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+				c.next(STORYTELLER);
+			});
+			context.waitTicks(26);
+			shot(context, "6-execution-cage-and-executioner");
+			context.waitTicks(34);
+			shot(context, "7-execution-axe-raised");
+			context.waitTicks(33);
+			shot(context, "8-execution-strike");
+			context.waitTicks(62);
 
 			// From above, at night (nobody is kept seated then).
 			server.runCommand("gamemode spectator @a");
 			server.runCommand("tp @a " + (x + 0.5) + " " + (y + 11) + " " + (z + 0.5) + " 180 90");
 			context.waitTicks(30);
-			shot(context, "8-from-above");
+			shot(context, "9-from-above");
+			server.runCommand("gamemode adventure @a");
+
+			// Every other style, each on a new day, watched from the side. Bot5 is executed and revived after.
+			String[][] styles = {{"guillotine", "dies"}, {"pyre", "dies"}, {"anvil", "dies"}, {"judgement", "dies"},
+				{"pyre", "survives"}, {"anvil", "survives"}};
+			int number = 10;
+			for (String[] style : styles) {
+				boolean survives = style[1].equals("survives");
+				onController(server, c -> {
+					c.next(STORYTELLER);
+					c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":6,\"survives\":" + survives + ",\"style\":\"" + style[0] + "\"}");
+				});
+				server.runCommand("tp @a " + (x + 3.1) + " " + (y + 0.4) + " " + (z + 3.1) + " facing " + (x + 0.5) + " " + (y - 0.2) + " " + (z + 0.5));
+				context.waitTicks(62);
+				shot(context, number + "-" + style[0] + "-" + style[1] + "-tolls");
+				context.waitTicks(34);
+				shot(context, (number + 1) + "-" + style[0] + "-" + style[1]);
+				context.waitTicks(56);
+				onController(server, c -> {
+					c.revive(STORYTELLER, "Bot5");
+					c.next(STORYTELLER);
+				});
+				number += 2;
+			}
+
+			// Any map: three seats placed by hand off the circle, and a home for the real player.
+			server.runCommand("gamemode adventure @a");
+			server.runCommand("fill " + (x + 6) + " " + (y + 2) + " " + (z - 2) + " " + (x + 8) + " " + (y + 2) + " " + (z) + " minecraft:oak_planks");
+			onController(server, c -> {
+				dev.clocktower.server.Settings.Circle circle = c.settings().circle()
+					.withSeat(0, new dev.clocktower.server.Settings.Pos(x + 7.5, y + 3, z - 0.5))
+					.withSeat(2, new dev.clocktower.server.Settings.Pos(x - 4.5, y, z + 6.5))
+					.withSeat(4, new dev.clocktower.server.Settings.Pos(x + 0.5, y, z - 7.5))
+					.withHome(0, new dev.clocktower.server.Settings.Pos(x - 8.5, y, z - 8.5));
+				try {
+					c.settings().withCircle(circle).save(ClocktowerServer.configDir().resolve(dev.clocktower.server.Settings.FILE_NAME));
+				} catch (java.io.IOException e) {
+					throw new IllegalStateException(e);
+				}
+				c.reload(STORYTELLER, ClocktowerServer::loadData);
+				c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}");
+			});
+			context.waitTicks(20);
+			expectNear(server, me, x + 7.5, y + 3, z - 0.5, "sitting on seat 1, placed on a platform off the circle");
+			expectSeated(server, me, true, "seated on a seat placed by hand");
+			server.runCommand("gamemode spectator @a");
+			server.runCommand("tp @a " + (x + 0.5) + " " + (y + 14) + " " + (z + 0.5) + " 180 90");
+			context.waitTicks(30);
+			shot(context, "30-custom-seats-from-above");
+			server.runCommand("gamemode adventure @a");
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.home\"}"));
+			context.waitTicks(10);
+			expectNear(server, me, x - 8.5, y, z - 8.5, "sent home");
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}"));
+			context.waitTicks(10);
+			expectNear(server, me, x + 7.5, y + 3, z - 0.5, "back in their seat from the town square");
+
+			// Following: the followed player glows for the follower only. Here the client stands in as a
+			// Storyteller following seat 1 (this player), straight after its state arrives.
+			String followed = context.computeOnClient(client -> {
+				String before = client.shouldEntityAppearGlowing(client.player) ? "glowed before following" : null;
+				ClientState.update("{\"role\":\"storyteller\",\"following\":1,\"seats\":[{\"id\":1,\"uuid\":\"" + me.id() + "\"}]}");
+				boolean glows = client.shouldEntityAppearGlowing(client.player);
+				ClientState.update("{\"role\":\"storyteller\",\"seats\":[{\"id\":1,\"uuid\":\"" + me.id() + "\"}]}");
+				boolean stops = !client.shouldEntityAppearGlowing(client.player);
+				return before != null ? before : !glows ? "didn't glow while followed" : !stops ? "still glowed after unfollowing" : null;
+			});
+			if (followed != null) {
+				findings.add("the followed player " + followed);
+			}
 
 			onController(server, c -> c.endGame(STORYTELLER));
 			context.waitTicks(10);
@@ -142,6 +247,32 @@ public final class WorldCheck implements FabricClientGameTest {
 			}
 		}
 		report();
+	}
+
+	/** Switches on a resource pack from the resourcepacks folder and waits for it to load. */
+	private void enablePack(ClientGameTestContext context, String id) {
+		boolean found = context.computeOnClient(client -> {
+			client.getResourcePackRepository().reload();
+			if (client.getResourcePackRepository().getSelectedIds().contains(id)) {
+				return true; // still on from the last run
+			}
+			if (!client.getResourcePackRepository().addPack(id)) {
+				return false;
+			}
+			client.options.updateResourcePacks(client.getResourcePackRepository());
+			return true;
+		});
+		if (!found) {
+			findings.add("the resource pack " + id + " isn't in the resourcepacks folder");
+			return;
+		}
+		context.waitTicks(10);
+		context.waitFor(client -> client.gui.overlay() == null, 2400);
+		context.waitTicks(10);
+		List<String> selected = context.computeOnClient(client -> List.copyOf(client.getResourcePackRepository().getSelectedIds()));
+		if (!selected.contains(id)) {
+			findings.add("the resource pack " + id + " was refused; selected packs: " + selected);
+		}
 	}
 
 	private static void onController(TestServerContext server, java.util.function.Consumer<Controller> action) {
@@ -158,10 +289,11 @@ public final class WorldCheck implements FabricClientGameTest {
 		return n;
 	}
 
-	/** Checks the circle's entities: a cushion, a seat and a label per player, plus the hand, hub and centre text. */
+	/** Checks the circle's entities: a cushion, seat, label and vote count per player, plus both hands, the hub and the text. */
 	private void expect(TestServerContext server, String when, int seats) {
 		int found = server.computeOnServer(s -> count(s.overworld().getAllEntities()));
-		int wanted = seats * 3 + 3;
+		// Per seat: cushion, seat, label and vote count. In the middle: two hands, the hub and the text.
+		int wanted = seats * 4 + 4;
 		if (found != wanted) {
 			findings.add(when + ": expected " + wanted + " circle entities, found " + found);
 		}
@@ -178,6 +310,17 @@ public final class WorldCheck implements FabricClientGameTest {
 	}
 
 	/** The player has the first seat, north of the centre: face south and look slightly down. */
+	private void expectNear(TestServerContext server, Actor who, double x, double y, double z, String what) {
+		double[] at = server.computeOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayer(who.id());
+			return p == null ? new double[] {Double.NaN, 0, 0} : new double[] {p.getX(), p.getY(), p.getZ()};
+		});
+		if (!(Math.abs(at[0] - x) < 0.6 && Math.abs(at[1] - y) < 1.2 && Math.abs(at[2] - z) < 0.6)) {
+			findings.add("the player was not " + what + ": expected about " + x + " " + y + " " + z + ", was "
+				+ String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", at[0], at[1], at[2]));
+		}
+	}
+
 	private static void lookAtCentre(TestServerContext server, Actor who, int x, int y, int z) {
 		server.runCommand("rotate " + who.id() + " 0 18");
 	}

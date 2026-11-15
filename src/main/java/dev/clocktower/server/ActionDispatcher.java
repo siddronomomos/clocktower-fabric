@@ -42,16 +42,18 @@ final class ActionDispatcher {
 			case "state" -> c.requestState(actor);
 			case "vote" -> c.vote(actor, a.bool("raised"));
 			case "guess" -> c.guess(actor, a.integer("seat"), a.optStr("character"));
-			case "note.add" -> c.addNote(actor, a.integer("seat"), a.str("label"));
+			case "note.add" -> c.addNote(actor, a.integer("seat"), a.str("label"), a.optStr("source"));
 			case "note.move" -> c.moveNote(actor, a.integer("id"), a.integer("seat"));
 			case "note.remove" -> c.removeNote(actor, a.integer("id"));
 			case "watch" -> c.watch(actor);
+			case "follow" -> c.follow(actor, a.o().has("seat") ? a.integer("seat") : -1);
 			// ---- hosting
 			case "new" -> c.newGame(actor, a.optStr("script"));
 			case "end" -> c.endGame(actor);
 			case "takeover" -> c.takeOver(actor);
 			case "reload" -> c.reload(actor);
 			case "circle.here" -> c.setCircleHere(actor);
+			case "place.centre" -> c.setCircleHere(actor);
 			case "script" -> c.useScript(actor, a.str("script"));
 			// ---- setup
 			case "add" -> c.addOnline(actor, a.str("player"));
@@ -87,16 +89,24 @@ final class ActionDispatcher {
 			case "warning.dismiss" -> c.dismissWarning(actor);
 			case "kill" -> c.kill(actor, a.seat("seat"));
 			case "revive" -> c.revive(actor, a.seat("seat"));
-			case "execute" -> c.execute(actor, a.seat("seat"), !a.bool("survives"));
+			case "execute" -> c.execute(actor, a.seat("seat"), !a.bool("survives"), a.optStr("style"));
 			case "nominate" -> c.nominate(actor, a.seat("nominator"), a.seat("nominee"));
 			case "exile" -> c.callForExile(actor, a.seat("caller"), a.seat("traveller"));
 			case "close" -> c.closeVote(actor);
 			case "clock" -> c.startClock(actor);
+
+			case "settings" -> c.updateSettings(actor, a.object("changes"));
 			case "nominations" -> c.startNominations(actor);
 			case "timer" -> c.setDayTimer(actor, a.integer("seconds"));
 			case "seat.all" -> c.seatEveryone(actor);
+			case "everyone.square" -> c.seatEveryone(actor);
+			case "everyone.home" -> c.everyoneHome(actor);
+			case "place.seat" -> c.placeSeat(actor, a.seat("seat"));
+			case "place.home" -> c.placeHome(actor, a.seat("seat"));
+			case "place.auto" -> c.autoSeats(actor);
+			case "ghostvote.give" -> c.giveGhostVote(actor, a.seat("seat"));
 			case "cancel" -> c.cancelVote(actor);
-			case "token.add" -> c.addToken(actor, a.seat("seat"), a.str("label"), a.optStr("effect"));
+			case "token.add" -> c.addToken(actor, a.seat("seat"), a.str("label"), a.optStr("effect"), a.optStr("source"));
 			case "token.remove" -> c.removeToken(actor, a.integer("id"));
 			case "token.move" -> c.moveToken(actor, a.integer("id"), a.seat("seat"));
 			case "token.public" -> c.setTokenPublic(actor, a.integer("id"), a.bool("public"));
@@ -120,6 +130,22 @@ final class ActionDispatcher {
 		String optStr(String key) {
 			JsonElement e = o.get(key);
 			return e == null || e.isJsonNull() ? null : e.getAsString();
+		}
+
+		JsonObject object(String key) {
+			JsonElement e = o.get(key);
+			if (e == null || !e.isJsonObject()) {
+				throw new GameRuleException("The action is missing \"" + key + "\".");
+			}
+			return e.getAsJsonObject();
+		}
+
+		double number(String key) {
+			try {
+				return Double.parseDouble(str(key));
+			} catch (NumberFormatException e) {
+				throw new GameRuleException("\"" + key + "\" must be a number.");
+			}
 		}
 
 		int integer(String key) {

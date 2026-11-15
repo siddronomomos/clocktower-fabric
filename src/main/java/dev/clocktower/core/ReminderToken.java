@@ -7,7 +7,7 @@ package dev.clocktower.core;
  *
  * @param id           unique id within the game, used to remove the token
  * @param label        text on the token, e.g. "Poisoned"
- * @param sourceRoleId the character the token belongs to, or empty for a general token
+ * @param sourceRoleId the character the token belongs to, or empty for a custom token
  * @param seatId       the seat it sits next to
  * @param effect       what the engine should treat the token as meaning
  * @param isPublic     whether every player can see it

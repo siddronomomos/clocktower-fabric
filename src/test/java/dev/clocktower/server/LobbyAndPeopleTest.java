@@ -99,8 +99,12 @@ class LobbyAndPeopleTest {
 		assertEquals(5, game.get("players").getAsInt());
 		assertEquals("Trouble Brewing", game.get("script").getAsString());
 		String text = lobby.toString().toLowerCase();
-		for (String secret : List.of("empath", "poisoner", "imp", "seats", "player1")) {
+		for (String secret : List.of("empath", "poisoner", "imp", "tokens", "team")) {
 			assertFalse(text.contains(secret), "the lobby must not mention \"" + secret + "\"");
+		}
+		// Who sits where is public (everyone sees the players in the world), so people watching can follow them.
+		for (com.google.gson.JsonElement seat : lobby.getAsJsonArray("seats")) {
+			assertEquals(java.util.Set.of("id", "name", "alive", "ghost", "connected", "traveller", "uuid"), seat.getAsJsonObject().keySet());
 		}
 	}
 

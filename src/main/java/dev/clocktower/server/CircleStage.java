@@ -16,7 +16,10 @@ import java.util.function.Consumer;
  *   <li>a cushion per seat (grey when dead, glowing red when marked for execution),</li>
  *   <li>an invisible seat on each cushion that the player rides,</li>
  *   <li>a label above each seat (☠, ⚖ marked for execution, ✋ hand raised),</li>
- *   <li>a clock hand and a text in the middle.</li>
+ *   <li>a big number over each voter's head once the clock has counted them (1, 2, 3 ...),</li>
+ *   <li>a clock in the middle: a short hand for the nominator, a long hand for the nominee that
+ *       goes round while votes are counted, and a netherite hub,</li>
+ *   <li>a text in the middle.</li>
  * </ul>
  * Seats go clockwise (seen from above) starting north of the centre, the same
  * order as the grimoire screen. Every entity is tagged {@code clocktower}.
@@ -28,11 +31,23 @@ import java.util.function.Consumer;
 public final class CircleStage implements Stage {
 	static final String TAG = "clocktower";
 	private static final double CUSHION_HEIGHT = 0.25;
-	/** The hand lies on the floor like a clock face, so the centre stays free for executions. */
+	/** The hands lie on the floor like a clock face, so the centre stays free for executions. */
 	private static final double HAND_HEIGHT = 0.02;
+	/** The short hand lies on top of the long one. */
+	private static final double HOUR_HEIGHT = 0.08;
+	/** How long a hand takes to swing to a new nominator or nominee. */
+	private static final int SWING_TICKS = 12;
+	/** The count above a voter's head: just over a seated player's head, below the label. */
+	private static final double COUNT_HEIGHT = 1.62;
 	/** Just above a seated player's head, so everyone in the circle can read it without looking up. */
 	private static final double LABEL_HEIGHT = 2.1;
 	private static final int MAX_TELEPORT_TICKS = 59;
+	/** The resource pack recognises the executioner by this name. */
+	static final String EXECUTIONER_NAME = "Executioner";
+	private static final double EXECUTIONER_DISTANCE = 1.6;
+	private static final double AXE_RESTING = -20;
+	private static final double AXE_RAISED = -165;
+	private static final double AXE_DOWN = -35;
 	private static final int MARKED_GLOW = 0xFF3030;
 
 	private final Consumer<String> commands;
@@ -40,7 +55,10 @@ public final class CircleStage implements Stage {
 	private boolean built;
 	private List<Integer> builtSeats = List.of();
 	private final Map<Integer, SeatView> shown = new HashMap<>();
-	private ClockView shownClock;
+	/** The seats the clock's hands point at (-1: straight up, north). */
+	private int shownHourSeat = -1;
+	private int shownMinuteSeat = -1;
+	private final Map<Integer, Integer> shownNumbers = new HashMap<>();
 	private String shownCentre = "";
 	private View lastView;
 	private long now;
@@ -67,7 +85,36 @@ public final class CircleStage implements Stage {
 		return 2 * Math.PI * index / count;
 	}
 
-	/** The yaw that faces from the centre towards a seat (Minecraft: 0 = south, 180 = north). */
+	/**
+	 * Where seat {@code index} of {@code count} is: {x, y, z} of the floor its cushion stands on.
+	 * A seat with its own place (settings.json "seats") is there; the others are on the circle.
+	 */
+	double[] seatPlace(int index, int count) {
+		Settings.Circle c = settings.circle();
+		Settings.Pos own = c.seat(index);
+		if (own != null) {
+			return new double[] {own.x(), own.y(), own.z()};
+		}
+		double[] p = seatPosition(index, count);
+		return new double[] {p[0], c.y(), p[1]};
+	}
+
+	/** The yaw that faces from the centre towards a seat, wherever it is. */
+	float yawToSeat(int index, int count) {
+		double[] p = seatPlace(index, count);
+		return yawToward(p[0] - settings.circle().x(), p[2] - settings.circle().z());
+	}
+
+	/** The yaw that faces along (dx, dz), from 0 to 360 (Minecraft: 0 = south, 90 = west, 180 = north). */
+	static float yawToward(double dx, double dz) {
+		if (Math.abs(dx) < 1e-9 && Math.abs(dz) < 1e-9) {
+			return 180;
+		}
+		double yaw = Math.toDegrees(Math.atan2(-dx, dz));
+		return (float) (((yaw % 360) + 360) % 360);
+	}
+
+	/** The yaw that faces from the centre towards a seat on the circle (Minecraft: 0 = south, 180 = north). */
 	static float yawTowards(int index, int count) {
 		return (float) ((180 + Math.toDegrees(angle(index, count))) % 360);
 	}
@@ -94,6 +141,10 @@ public final class CircleStage implements Stage {
 			if (before == null || !label(before).equals(label(seat))) {
 				run(entity("ct_label", seat.seatId()) + " {text:" + label(seat) + "}");
 			}
+			if (shownNumbers.getOrDefault(seat.seatId(), 0) != seat.voteNumber()) {
+				run(entity("ct_count", seat.seatId()) + " {text:" + countText(seat) + "}");
+				shownNumbers.put(seat.seatId(), seat.voteNumber());
+			}
 			shown.put(seat.seatId(), seat);
 		}
 		String centre = centreText(view);
@@ -101,34 +152,43 @@ public final class CircleStage implements Stage {
 			run("data merge entity @e[type=minecraft:text_display,tag=ct_centre,limit=1] {text:" + centre + "}");
 			shownCentre = centre;
 		}
-		moveHand(view);
+		moveHands(view);
+		}
+
+	/**
+	 * The clock has two hands. When someone is nominated, the short hand swings to the nominator
+	 * and the long hand to the nominee. While the votes are counted, the long hand goes round
+	 * from player to player, stopping at each.
+	 */
+	private void moveHands(View view) {
+		int count = view.seats().size();
+		if (view.nominator() >= 0 && view.nominator() != shownHourSeat) {
+			int index = indexOf(view, view.nominator());
+			if (index >= 0) {
+				turn("ct_hour", HOUR_HEIGHT, index, count, SWING_TICKS);
+				shownHourSeat = view.nominator();
+			}
+		}
+		ClockView clock = view.clock();
+		int target = clock != null ? clock.toSeat() : view.nominee();
+		if (target < 0 || target == shownMinuteSeat) {
+			return;
+		}
+		int index = indexOf(view, target);
+		if (index < 0) {
+			return;
+		}
+		boolean counting = clock != null && clock.countdown() == 0;
+		turn("ct_hand", HAND_HEIGHT, index, count, counting ? Math.min(MAX_TELEPORT_TICKS, clock.moveTicks()) : SWING_TICKS);
+		shownMinuteSeat = target;
 	}
 
-	private void moveHand(View view) {
-		ClockView clock = view.clock();
-		if (Objects.equals(clock, shownClock)) {
-			return;
-		}
-		ClockView before = shownClock;
-		shownClock = clock;
-		if (clock == null) {
-			return;
-		}
-		boolean started = clock.countdown() == 0;
-		if (before != null && before.toSeat() == clock.toSeat() && (before.countdown() == 0) == started) {
-			return;
-		}
-		int count = view.seats().size();
-		int to = indexOf(view, clock.toSeat());
-		if (to < 0) {
-			return;
-		}
-		boolean moving = started && before != null;
-		int duration = moving ? Math.min(MAX_TELEPORT_TICKS, clock.ticks()) : 0;
+	/** Turns a hand to point at a seat, smoothly over {@code ticks}. */
+	private void turn(String hand, double height, int index, int count, int ticks) {
 		Settings.Circle c = settings.circle();
-		run("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:" + duration + "}");
-		run(in() + "tp @e[tag=ct_hand,limit=1] " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z()) + " "
-			+ num(yawTowards(to, count)) + " 0");
+		run("data merge entity @e[tag=" + hand + ",limit=1] {teleport_duration:" + ticks + "}");
+		run(in() + "tp @e[tag=" + hand + ",limit=1] " + num(c.x()) + " " + num(c.y() + height) + " " + num(c.z()) + " "
+			+ num(yawToSeat(index, count)) + " 0");
 	}
 
 	private static int indexOf(View view, int seatId) {
@@ -147,31 +207,50 @@ public final class CircleStage implements Stage {
 		int count = view.seats().size();
 		for (int i = 0; i < count; i++) {
 			SeatView seat = view.seats().get(i);
-			double[] p = seatPosition(i, count);
+			double[] place = seatPlace(i, count);
+			double[] p = {place[0], place[2]};
+			double floor = place[1];
 			String tags = "Tags:[\"" + TAG + "\",\"ct_s" + seat.seatId() + "\",";
-			run(in() + "summon minecraft:block_display " + num(p[0]) + " " + num(c.y()) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\"],"
+			run(in() + "summon minecraft:block_display " + num(p[0]) + " " + num(floor) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\"],"
 				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.4f,0f,-0.4f],"
 				+ "scale:[0.8f," + num(CUSHION_HEIGHT) + "f,0.8f]}," + cushionData(seat).substring(1));
-			float facing = (yawTowards(i, count) + 180) % 360;
-			run(in() + "summon minecraft:item_display " + num(p[0]) + " " + num(c.y() + CUSHION_HEIGHT) + " " + num(p[1])
+			float facing = (yawToSeat(i, count) + 180) % 360;
+			run(in() + "summon minecraft:item_display " + num(p[0]) + " " + num(floor + CUSHION_HEIGHT) + " " + num(p[1])
 				+ " {" + tags + "\"ct_seat\"],Rotation:[" + num(facing) + "f,0f]}");
-			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(c.y() + LABEL_HEIGHT) + " " + num(p[1])
+			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + LABEL_HEIGHT) + " " + num(p[1])
 				+ " {" + tags + "\"ct_label\"],billboard:\"center\",background:0,shadow:1b,text:" + label(seat) + "}");
+			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + COUNT_HEIGHT) + " " + num(p[1])
+				+ " {" + tags + "\"ct_count\"],billboard:\"center\",background:0,shadow:1b,"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2f,2f,2f]},"
+				+ "text:" + countText(seat) + "}");
+			shownNumbers.put(seat.seatId(), seat.voteNumber());
 			shown.put(seat.seatId(), seat);
 		}
-		double handLength = Math.max(1.0, c.radiusFor(count) - 1.0);
+		// The long hand (minute hand) reaches almost to the nearest cushion; the short one (hour hand) half way.
+		double nearest = Double.MAX_VALUE;
+		for (int i = 0; i < count; i++) {
+			double[] place = seatPlace(i, count);
+			nearest = Math.min(nearest, Math.hypot(place[0] - c.x(), place[2] - c.z()));
+		}
+		double handLength = Math.max(1.0, (count == 0 ? c.radiusFor(count) : nearest) - 1.0);
+		double hourLength = Math.max(0.7, handLength * 0.55);
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
 			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.07f,0f,0f],"
 			+ "scale:[0.14f,0.06f," + num(handLength) + "f]}}");
+		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
+			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
+			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.12f,0f,0f],"
+			+ "scale:[0.24f,0.06f," + num(hourLength) + "f]}}");
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y()) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:\"minecraft:gold_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.15f,0f,-0.15f],"
-			+ "scale:[0.3f,0.12f,0.3f]}}");
+			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:\"minecraft:netherite_block\","
+			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.18f,0f,-0.18f],"
+			+ "scale:[0.36f,0.16f,0.36f]}}");
 		shownCentre = centreText(view);
 		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_centre\"],billboard:\"center\",text:" + shownCentre + "}");
-		shownClock = null;
+		shownHourSeat = -1;
+		shownMinuteSeat = -1;
 		built = true;
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
 	}
@@ -179,7 +258,9 @@ public final class CircleStage implements Stage {
 	private void removeAll() {
 		run("kill @e[tag=" + TAG + "]");
 		shown.clear();
-		shownClock = null;
+		shownNumbers.clear();
+		shownHourSeat = -1;
+		shownMinuteSeat = -1;
 		shownCentre = "";
 		built = false;
 		builtSeats = List.of();
@@ -200,15 +281,18 @@ public final class CircleStage implements Stage {
 		if (!seat.alive()) {
 			parts.add(component(seat.ghostVote() ? "☠ Dead (ghost vote)" : "☠ Dead", "gray", false));
 		}
-		if (seat.voteCounted()) {
-			parts.add(component("✋ Vote counted", "green", true));
-		} else if (seat.handRaised()) {
+		if (seat.handRaised() && !seat.voteCounted()) {
 			parts.add(component("✋ Hand raised", "yellow", true));
 		}
 		if (parts.isEmpty()) {
 			return "\"\"";
 		}
 		return "{text:\"\",extra:[" + String.join(",{text:\"\\n\"},", parts) + "]}";
+	}
+
+	/** The big number over a voter's head: the count the clock reached with them, or nothing. */
+	static String countText(SeatView seat) {
+		return seat.voteCounted() ? component(String.valueOf(seat.voteNumber()), "green", true) : "\"\"";
 	}
 
 	private static String component(String text, String color, boolean bold) {
@@ -244,6 +328,25 @@ public final class CircleStage implements Stage {
 	}
 
 	/**
+	 * Sends players to their homes: each stands up and is teleported to the home of their seat.
+	 * Seats without a home are left where they are.
+	 */
+	@Override
+	public void sendHome(List<SeatView> seats) {
+		Settings.Circle c = settings.circle();
+		for (int i = 0; i < seats.size(); i++) {
+			SeatView seat = seats.get(i);
+			Settings.Pos home = c.home(i);
+			if (seat.player() == null || home == null) {
+				continue;
+			}
+			String player = seat.player().toString();
+			run("ride " + player + " dismount");
+			run(in() + "tp " + player + " " + num(home.x()) + " " + num(home.y()) + " " + num(home.z()));
+		}
+	}
+
+	/**
 	 * Puts back anyone who stood up. A player counts as seated when they ride their own seat:
 	 * the seat tags its passengers, and whoever isn't tagged is sat down again.
 	 */
@@ -257,7 +360,8 @@ public final class CircleStage implements Stage {
 			if (seat.player() == null || index < 0 || pendingSeats.containsKey(seat.seatId())) {
 				continue; // offline, not in the circle, or being executed
 			}
-			double[] p = seatPosition(index, builtSeats.size());
+			double[] place = seatPlace(index, builtSeats.size());
+			double[] p = {place[0], place[2]};
 			String player = seat.player().toString();
 			String seatEntity = "@e[type=minecraft:item_display,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
 			String standing = "execute as " + player + " unless entity @s[tag=ct_seated] ";
@@ -265,7 +369,7 @@ public final class CircleStage implements Stage {
 			run("execute as " + seatEntity + " on passengers run tag @s add ct_seated");
 			run(standing + "run ride @s dismount");
 			run(standing + "in " + settings.circle().dimension() + " run tp @s " + num(p[0]) + " "
-				+ num(settings.circle().y() + CUSHION_HEIGHT) + " " + num(p[1]));
+				+ num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]));
 			run(standing + "run ride @s mount " + seatEntity);
 		}
 	}
@@ -276,68 +380,290 @@ public final class CircleStage implements Stage {
 		if (index < 0) {
 			return;
 		}
-		double[] p = seatPosition(index, count);
+		double[] place = seatPlace(index, count);
+		double[] p = {place[0], place[2]};
 		String player = seat.player().toString();
 		run("ride " + player + " dismount");
-		run(in() + "tp " + player + " " + num(p[0]) + " " + num(settings.circle().y() + CUSHION_HEIGHT) + " " + num(p[1]));
+		run(in() + "tp " + player + " " + num(p[0]) + " " + num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]));
 		run("ride " + player + " mount @e[type=minecraft:item_display,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]");
 	}
 
+	// ------------------------------------------------------------ executions
+
+	/** When each part of an execution happens, in ticks from its start (20 ticks = 1 second). */
+	private static final int TOLL_1 = 32;
+	private static final int TOLL_2 = 52;
+	private static final int TOLL_3 = 72;
+	private static final int STRIKE = 91;
+	private static final int AFTERMATH = 94;
+	private static final int LEAVE = 120;
+	private static final int END = 142;
+	/** Every execution prop has this tag, so one command removes them all. */
+	private static final String EXEC = "ct_exec";
+
 	/**
-	 * The executed player is brought to the centre. An iron cage drops over them, a
-	 * bell tolls three times, then soul fire (dies) or a totem (survives), and the
-	 * cage lifts and they go back to their cushion.
+	 * Shows an execution at the centre of the circle in one of the {@link ExecutionStyle styles}.
+	 * Every style brings the player to the centre, tolls the bell three times, then shows whether
+	 * they die or survive, clears everything away and sits the player back on their cushion.
+	 *
+	 * <p>Styles with an executioner use a vanilla armor stand named "Executioner", posed step by
+	 * step. The optional resource pack (with the Entity Model Features and Entity Texture Features
+	 * mods) replaces how that armor stand looks; see docs/ANIMATIONS.md.
 	 */
 	@Override
-	public void execution(SeatView seat, boolean dies) {
+	public void execution(SeatView seat, boolean dies, ExecutionStyle style) {
 		Settings.Circle c = settings.circle();
 		if (!c.placed() || !settings.executionAnimation()) {
 			return;
 		}
-		String x = num(c.x());
-		String y = num(c.y());
-		String z = num(c.z());
-		String at = x + " " + y + " " + z;
 		List<String> start = new ArrayList<>();
 		if (seat.player() != null) {
 			start.add("ride " + seat.player() + " dismount");
-			start.add(in() + "tp " + seat.player() + " " + x + " " + y + " " + z);
+			start.add(in() + "tp " + seat.player() + " " + num(c.x()) + " " + num(c.y()) + " " + num(c.z()));
 		}
+		start.add(in() + "playsound minecraft:block.bell.resonate master @a " + at(0) + " 2 0.6");
+		schedule(0, start);
+		for (int toll : new int[] {TOLL_1, TOLL_2, TOLL_3}) {
+			schedule(toll, List.of(in() + "playsound minecraft:block.bell.use master @a " + at(0) + " 3 0.5"));
+		}
+		switch (style) {
+			case AXE -> axe(dies);
+			case GUILLOTINE -> guillotine(dies);
+			case PYRE -> pyre(dies);
+			case ANVIL -> anvil(dies);
+			case JUDGEMENT -> judgement(dies);
+		}
+		schedule(AFTERMATH, dies ? soulFire() : totem());
+		schedule(END, List.of("kill @e[tag=" + EXEC + "]"));
+		if (seat.player() != null) {
+			scheduled.computeIfAbsent(now + END + 1, k -> new ArrayList<>()).add("__seat " + seat.seatId());
+			pendingSeats.put(seat.seatId(), seat);
+		}
+	}
+
+	/** An iron cage drops over the player; the executioner raises an axe and strikes. */
+	private void axe(boolean dies) {
+		Settings.Circle c = settings.circle();
+		List<String> start = new ArrayList<>();
 		double[][] sides = {{-0.6, 0, 1}, {0.6, 0, 1}, {0, -0.6, 0}, {0, 0.6, 0}};
 		for (double[] side : sides) {
 			String props = side[2] == 1 ? "north:\"true\",south:\"true\"" : "east:\"true\",west:\"true\"";
-			start.add(in() + "summon minecraft:block_display " + num(c.x() + side[0]) + " " + num(c.y() + 6) + " "
-				+ num(c.z() + side[1]) + " {Tags:[\"" + TAG + "\",\"ct_cage\"],teleport_duration:20,"
-				+ "block_state:{id:\"minecraft:iron_bars\",properties:{" + props + "}},"
-				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.5f,0f,-0.5f],"
-				+ "scale:[1f,2.2f,1f]}}");
+			start.add(summonBlock("ct_cage", c.x() + side[0], c.y() + 6, c.z() + side[1],
+				"{id:\"minecraft:iron_bars\",properties:{" + props + "}}", -0.5, 0, -0.5, 1, 2.2, 1, 20));
 		}
-		start.add(in() + "playsound minecraft:block.bell.resonate master @a " + at + " 2 0.6");
+		start.addAll(executioner("minecraft:iron_axe"));
 		schedule(0, start);
-		schedule(2, List.of("execute as @e[tag=ct_cage] at @s run tp @s ~ ~-6 ~"));
-		schedule(22, List.of(in() + "playsound minecraft:block.iron_door.close master @a " + at + " 2 0.5",
-			in() + "playsound minecraft:block.chain.place master @a " + at + " 2 0.6"));
-		for (int toll = 0; toll < 3; toll++) {
-			schedule(32 + toll * 20, List.of(in() + "playsound minecraft:block.bell.use master @a " + at + " 3 0.5"));
+		schedule(2, List.of(move("ct_cage", -6, 20)));
+		schedule(22, List.of(in() + "playsound minecraft:block.iron_door.close master @a " + at(0) + " 2 0.5",
+			in() + "playsound minecraft:block.chain.place master @a " + at(0) + " 2 0.6"));
+		// The axe rises with the first toll, and stays up until the third has rung.
+		for (int step = 0; step <= 10; step++) {
+			schedule(TOLL_1 - 2 + step * 2, List.of(arm(AXE_RESTING + (AXE_RAISED - AXE_RESTING) * step / 10.0)));
 		}
-		String px = x;
-		String py = num(c.y() + 1);
+		schedule(STRIKE, List.of(arm(AXE_RAISED * 0.65), in() + "playsound minecraft:entity.player.attack.sweep master @a " + at(0) + " 2 0.6"));
 		if (dies) {
-			schedule(94, List.of(
-				in() + "particle minecraft:soul_fire_flame " + px + " " + py + " " + z + " 0.3 0.7 0.3 0.02 60 force",
-				in() + "particle minecraft:large_smoke " + px + " " + py + " " + z + " 0.3 0.7 0.3 0.01 30 force",
-				in() + "playsound minecraft:entity.wither.ambient master @a " + at + " 2 0.6"));
+			schedule(STRIKE + 1, List.of(arm(AXE_RAISED * 0.3)));
+			schedule(STRIKE + 2, List.of(arm(AXE_DOWN)));
 		} else {
-			schedule(94, List.of(
-				in() + "particle minecraft:totem_of_undying " + px + " " + py + " " + z + " 0.3 0.7 0.3 0.4 80 force",
-				in() + "playsound minecraft:item.totem.use master @a " + at + " 1.5 1"));
+			// The axe is stopped half way.
+			schedule(STRIKE + 2, List.of(arm(AXE_RAISED * 0.5), in() + "playsound minecraft:item.shield.block master @a " + at(0) + " 2 0.8"));
 		}
-		schedule(120, List.of("execute as @e[tag=ct_cage] at @s run tp @s ~ ~6 ~"));
-		schedule(142, List.of("kill @e[tag=ct_cage]"));
-		if (seat.player() != null) {
-			scheduled.computeIfAbsent(now + 143, k -> new ArrayList<>()).add("__seat " + seat.seatId());
-			pendingSeats.put(seat.seatId(), seat);
+		double from = dies ? AXE_DOWN : AXE_RAISED * 0.5;
+		for (int step = 0; step <= 5; step++) {
+			schedule(108 + step * 2, List.of(arm(from + (AXE_RESTING - from) * step / 5.0)));
 		}
+		schedule(LEAVE, List.of(move("ct_cage", 6, 20)));
+		schedule(END - 4, executionerLeaves());
+	}
+
+	/** A guillotine rises from the floor around the player; the executioner pulls the rope and the blade falls. */
+	private void guillotine(boolean dies) {
+		Settings.Circle c = settings.circle();
+		double below = -3.6;
+		List<String> start = new ArrayList<>();
+		for (double side : new double[] {-0.85, 0.85}) {
+			start.add(summonBlock("ct_frame", c.x(), c.y() + below, c.z() + side, "\"minecraft:dark_oak_log\"",
+				-0.15, 0, -0.15, 0.3, 3.3, 0.3, 20));
+		}
+		start.add(summonBlock("ct_frame", c.x(), c.y() + 3.3 + below, c.z(), "\"minecraft:dark_oak_planks\"",
+			-0.2, 0, -1.0, 0.4, 0.35, 2.0, 20));
+		start.add(summonBlock("ct_blade", c.x(), c.y() + 2.7 + below, c.z(), "\"minecraft:iron_block\"",
+			-0.06, 0, -0.7, 0.12, 0.5, 1.4, 20));
+		start.addAll(executioner("minecraft:lead"));
+		schedule(0, start);
+		schedule(2, List.of(move("ct_frame", -below, 20), move("ct_blade", -below, 20),
+			in() + "playsound minecraft:block.wood.place master @a " + at(0) + " 2 0.5"));
+		schedule(22, List.of(in() + "playsound minecraft:block.chain.place master @a " + at(0) + " 2 0.7"));
+		// The executioner reaches up for the rope while the bell tolls.
+		for (int step = 0; step <= 8; step++) {
+			schedule(TOLL_2 + step * 2, List.of(arm(AXE_RESTING + (-150 - AXE_RESTING) * step / 8.0)));
+		}
+		schedule(STRIKE, List.of(arm(-40), in() + "playsound minecraft:block.chain.break master @a " + at(0) + " 2 0.8"));
+		if (dies) {
+			schedule(STRIKE + 1, List.of(move("ct_blade", -2.5, 3)));
+			schedule(STRIKE + 4, List.of(in() + "playsound minecraft:block.anvil.land master @a " + at(0) + " 1.5 0.7"));
+		} else {
+			// The blade jams half way down.
+			schedule(STRIKE + 1, List.of(move("ct_blade", -0.6, 3)));
+			schedule(STRIKE + 4, List.of(in() + "playsound minecraft:item.shield.block master @a " + at(0) + " 2 0.6"));
+		}
+		schedule(108, List.of(arm(AXE_RESTING)));
+		schedule(LEAVE, List.of(move("ct_frame", below, 20), move("ct_blade", below - 3, 20),
+			in() + "playsound minecraft:block.wood.break master @a " + at(0) + " 2 0.5"));
+		schedule(END - 4, executionerLeaves());
+	}
+
+	/** Logs gather around the player's feet and the executioner lights them with a torch. */
+	private void pyre(boolean dies) {
+		Settings.Circle c = settings.circle();
+		List<String> start = new ArrayList<>();
+		// Four logs in a square around the feet, lying down, and a stake behind the player.
+		double[][] logs = {{0, -0.6, 1}, {0, 0.6, 1}, {-0.6, 0, 0}, {0.6, 0, 0}};
+		for (double[] log : logs) {
+			boolean alongX = log[2] == 1;
+			start.add(summonBlock("ct_logs", c.x() + log[0], c.y() - 0.6, c.z() + log[1],
+				"{id:\"minecraft:oak_log\",properties:{axis:\"" + (alongX ? "x" : "z") + "\"}}",
+				alongX ? -0.75 : -0.18, 0, alongX ? -0.18 : -0.75, alongX ? 1.5 : 0.36, 0.36, alongX ? 0.36 : 1.5, 10));
+		}
+		start.add(summonBlock("ct_stake", c.x(), c.y() - 2.5, c.z() + 0.42, "\"minecraft:stripped_dark_oak_log\"",
+			-0.11, 0, -0.11, 0.22, 2.5, 0.22, 10));
+		start.addAll(executioner("minecraft:torch"));
+		schedule(0, start);
+		schedule(4, List.of(move("ct_logs", 0.6, 10), move("ct_stake", 2.5, 14),
+			in() + "playsound minecraft:block.wood.place master @a " + at(0) + " 2 0.6"));
+		// The torch is raised while the bell tolls, then lowered to the logs.
+		for (int step = 0; step <= 6; step++) {
+			schedule(TOLL_1 + step * 3, List.of(arm(AXE_RESTING + (-110 - AXE_RESTING) * step / 6.0)));
+		}
+		schedule(STRIKE, List.of(arm(-55), in() + "playsound minecraft:item.flintandsteel.use master @a " + at(0) + " 2 0.8"));
+		if (dies) {
+			List<String> fire = new ArrayList<>();
+			for (double[] log : logs) {
+				fire.add(summonBlock("ct_fire", c.x() + log[0], c.y() + 0.2, c.z() + log[1], "\"minecraft:fire\"",
+					-0.4, 0, -0.4, 0.8, 1.0, 0.8, 0));
+			}
+			fire.add(in() + "playsound minecraft:item.firecharge.use master @a " + at(0) + " 2 0.7");
+			schedule(STRIKE + 2, fire);
+			for (int t = STRIKE + 6; t < LEAVE; t += 6) {
+				schedule(t, List.of(in() + "particle minecraft:flame " + at(0.5) + " 0.5 0.6 0.5 0.02 25 force",
+					in() + "particle minecraft:campfire_cosy_smoke " + at(1.5) + " 0.4 0.4 0.4 0.01 3 force",
+					in() + "playsound minecraft:block.fire.ambient master @a " + at(0) + " 1.5 1"));
+			}
+			schedule(LEAVE - 2, List.of("kill @e[tag=ct_fire]", in() + "playsound minecraft:block.fire.extinguish master @a " + at(0) + " 1.5 0.8"));
+		} else {
+			// The flame won't take: a puff of steam and it goes out.
+			schedule(STRIKE + 3, List.of(in() + "particle minecraft:cloud " + at(0.4) + " 0.6 0.2 0.6 0.02 40 force",
+				in() + "particle minecraft:falling_water " + at(3) + " 0.8 0.2 0.8 0 60 force",
+				in() + "playsound minecraft:block.fire.extinguish master @a " + at(0) + " 2 1"));
+		}
+		schedule(108, List.of(arm(AXE_RESTING)));
+		schedule(LEAVE, List.of(move("ct_logs", -3, 20), move("ct_stake", -3, 20)));
+		schedule(END - 4, executionerLeaves());
+	}
+
+	/** An anvil appears high above, creeps down with each toll, and falls. */
+	private void anvil(boolean dies) {
+		Settings.Circle c = settings.circle();
+		schedule(0, List.of(summonBlock("ct_anvil", c.x(), c.y() + 16, c.z(), "{id:\"minecraft:anvil\",properties:{facing:\"north\"}}",
+			-0.5, 0, -0.5, 1, 1, 1, 10)));
+		schedule(TOLL_1, List.of(move("ct_anvil", -4, 10), in() + "playsound minecraft:block.chain.step master @a " + at(10) + " 2 0.6"));
+		schedule(TOLL_2, List.of(move("ct_anvil", -4, 10), in() + "playsound minecraft:block.chain.step master @a " + at(7) + " 2 0.6"));
+		schedule(TOLL_3, List.of(move("ct_anvil", -3, 10), in() + "playsound minecraft:block.chain.step master @a " + at(5) + " 2 0.6",
+			in() + "particle minecraft:white_ash " + at(4) + " 0.4 0.2 0.4 0 30 force"));
+		if (dies) {
+			schedule(STRIKE, List.of(move("ct_anvil", -5, 3)));
+			schedule(STRIKE + 3, List.of(in() + "playsound minecraft:block.anvil.land master @a " + at(0) + " 2 0.7",
+				in() + "particle minecraft:cloud " + at(0.2) + " 0.7 0.1 0.7 0.05 30 force",
+				in() + "particle minecraft:crit " + at(0.5) + " 0.5 0.3 0.5 0.3 30 force"));
+			schedule(LEAVE, List.of(move("ct_anvil", -1.2, 20)));
+		} else {
+			// It stops just above their head, then floats away.
+			schedule(STRIKE, List.of(move("ct_anvil", -2.8, 4)));
+			schedule(STRIKE + 4, List.of(in() + "playsound minecraft:block.anvil.place master @a " + at(2) + " 2 1.4"));
+			schedule(108, List.of(move("ct_anvil", 14, 30)));
+		}
+	}
+
+	/** A column of light comes down from above, with thunder. */
+	private void judgement(boolean dies) {
+		Settings.Circle c = settings.circle();
+		schedule(0, List.of(summonBlock("ct_light", c.x(), c.y() + 60, c.z(), "\"minecraft:sea_lantern\"",
+			-0.35, 0, -0.35, 0.7, 40, 0.7, 6, ",brightness:{sky:15,block:15}"),
+			in() + "particle minecraft:end_rod " + at(6) + " 1.5 2 1.5 0.01 60 force"));
+		schedule(TOLL_2, List.of(in() + "particle minecraft:end_rod " + at(4) + " 1 2 1 0.01 60 force",
+			in() + "playsound minecraft:block.beacon.ambient master @a " + at(0) + " 2 0.6"));
+		schedule(TOLL_3, List.of(in() + "playsound minecraft:block.beacon.power_select master @a " + at(0) + " 2 0.5"));
+		schedule(STRIKE, List.of(move("ct_light", -60, 4), in() + "playsound minecraft:entity.lightning_bolt.thunder master @a " + at(0) + " 2 0.8"));
+		schedule(STRIKE + 4, List.of(in() + "playsound minecraft:entity.lightning_bolt.impact master @a " + at(0) + " 2 0.9",
+			in() + "particle minecraft:electric_spark " + at(1) + " 0.6 1 0.6 0.4 80 force",
+			in() + "particle minecraft:end_rod " + at(1) + " 0.6 1 0.6 0.15 60 force"));
+		if (!dies) {
+			// The light fades without harming them.
+			schedule(AFTERMATH + 2, List.of(in() + "playsound minecraft:block.beacon.deactivate master @a " + at(0) + " 2 1"));
+		}
+		schedule(LEAVE, List.of(move("ct_light", 60, 20)));
+	}
+
+	/** The executioner appears west of the centre in a puff of smoke, facing it, holding an item. */
+	private List<String> executioner(String item) {
+		Settings.Circle c = settings.circle();
+		String ex = num(c.x() - EXECUTIONER_DISTANCE);
+		return List.of(
+			in() + "summon minecraft:armor_stand " + ex + " " + num(c.y()) + " " + num(c.z()) + " {Tags:[\"" + TAG + "\",\"" + EXEC
+				+ "\",\"ct_executioner\"],CustomName:\"" + EXECUTIONER_NAME + "\",NoGravity:1b,Invulnerable:1b,ShowArms:1b,"
+				+ "NoBasePlate:1b,DisabledSlots:4144959,Rotation:[-90f,0f],equipment:{mainhand:{id:\"" + item + "\",count:1},"
+				+ "head:{id:\"minecraft:wither_skeleton_skull\",count:1}},"
+				+ "Pose:{RightArm:[" + num(AXE_RESTING) + "f,0f,0f],LeftArm:[-10f,0f,-10f],Head:[12f,0f,0f]}}",
+			in() + "particle minecraft:large_smoke " + ex + " " + num(c.y() + 1) + " " + num(c.z()) + " 0.25 0.6 0.25 0.01 25 force");
+	}
+
+	private List<String> executionerLeaves() {
+		Settings.Circle c = settings.circle();
+		return List.of(in() + "particle minecraft:large_smoke " + num(c.x() - EXECUTIONER_DISTANCE) + " " + num(c.y() + 1) + " "
+			+ num(c.z()) + " 0.25 0.6 0.25 0.01 25 force", "kill @e[tag=ct_executioner]");
+	}
+
+	private List<String> soulFire() {
+		return List.of(in() + "particle minecraft:soul_fire_flame " + at(1) + " 0.3 0.7 0.3 0.02 60 force",
+			in() + "particle minecraft:large_smoke " + at(1) + " 0.3 0.7 0.3 0.01 30 force",
+			in() + "playsound minecraft:entity.wither.ambient master @a " + at(0) + " 2 0.6");
+	}
+
+	private List<String> totem() {
+		return List.of(in() + "particle minecraft:totem_of_undying " + at(1) + " 0.3 0.7 0.3 0.4 80 force",
+			in() + "playsound minecraft:item.totem.use master @a " + at(0) + " 1.5 1");
+	}
+
+	/** A block display for an execution prop: placed at (x, y, z), its block shifted and scaled inside it. */
+	private String summonBlock(String tag, double x, double y, double z, String block,
+	                           double tx, double ty, double tz, double sx, double sy, double sz, int teleportTicks) {
+		return summonBlock(tag, x, y, z, block, tx, ty, tz, sx, sy, sz, teleportTicks, "");
+	}
+
+	/** @param extra more entity data, starting with a comma (e.g. {@code ",brightness:{sky:15,block:15}"}) */
+	private String summonBlock(String tag, double x, double y, double z, String block,
+	                           double tx, double ty, double tz, double sx, double sy, double sz, int teleportTicks, String extra) {
+		return in() + "summon minecraft:block_display " + num(x) + " " + num(y) + " " + num(z) + " {Tags:[\"" + TAG + "\",\"" + EXEC
+			+ "\",\"" + tag + "\"],teleport_duration:" + teleportTicks + ",block_state:" + block
+			+ ",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(tx) + "f," + num(ty) + "f,"
+			+ num(tz) + "f],scale:[" + num(sx) + "f," + num(sy) + "f," + num(sz) + "f]}" + extra + "}";
+	}
+
+	/** Moves every prop with a tag up or down, smoothly over {@code ticks}. */
+	private static String move(String tag, double dy, int ticks) {
+		return "execute as @e[tag=" + tag + "] at @s run data merge entity @s {teleport_duration:" + ticks + "}\n"
+			+ "execute as @e[tag=" + tag + "] at @s run tp @s ~ ~" + num(dy) + " ~";
+	}
+
+	/** The centre of the circle, {@code up} blocks above the floor, as "x y z". */
+	private String at(double up) {
+		Settings.Circle c = settings.circle();
+		return num(c.x()) + " " + num(c.y() + up) + " " + num(c.z());
+	}
+
+	/** Sets the executioner's right arm: 0 hangs down, negative raises it forwards and up. */
+	private static String arm(double degrees) {
+		return "data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[" + num(degrees) + "f,0f,0f]}}";
 	}
 
 	@Override
@@ -385,7 +711,10 @@ public final class CircleStage implements Stage {
 	// ---------------------------------------------------------- commands
 
 	private void schedule(int delay, List<String> list) {
-		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).addAll(list);
+		List<String> at = scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>());
+		for (String command : list) {
+			at.addAll(List.of(command.split("\n")));
+		}
 	}
 
 	private String in() {

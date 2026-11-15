@@ -15,6 +15,7 @@ import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.ability.Suggestion;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 /**
@@ -44,10 +45,13 @@ public final class Snapshots {
 	 *
 	 * @param session the running game, or null
 	 */
-	static String lobby(boolean canHost, Controller.Session session, boolean watching) {
+	static String lobby(boolean canHost, Controller.Session session, boolean watching, Settings settings, Integer following) {
 		JsonObject root = new JsonObject();
 		root.addProperty("role", "none");
 		root.addProperty("canHost", canHost);
+		if (canHost) {
+			addSettings(root, settings);
+		}
 		root.addProperty("watching", watching);
 		if (session != null) {
 			Game game = session.game;
@@ -60,11 +64,17 @@ public final class Snapshots {
 			g.addProperty("players", game.seats().size());
 			g.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
 			root.add("game", g);
+			// Who sits where is public: people watching can follow a player from here.
+			JsonArray seats = new JsonArray();
+			game.seats().forEach(seat -> seats.add(publicSeat(seat)));
+			root.add("seats", seats);
+			root.addProperty("following", following);
 		}
 		return root.toString();
 	}
 
-	static JsonObject storyteller(Controller.Session session, List<RoleDefinition> pool, java.util.Map<String, String> scripts) {
+	static JsonObject storyteller(Controller.Session session, List<RoleDefinition> pool, java.util.Map<String, String> scripts,
+	                              Settings settings) {
 		Game game = session.game;
 		JsonObject root = common("storyteller", game, pool);
 		JsonArray scriptList = new JsonArray();
@@ -84,7 +94,7 @@ public final class Snapshots {
 			s.addProperty("team", seat.team() == null ? null : seat.team().name().toLowerCase(Locale.ROOT));
 			s.addProperty("awake", session.awake.contains(seat.id()));
 			JsonArray tokens = new JsonArray();
-			game.remindersOn(seat.id()).forEach(t -> tokens.add(token(t, true)));
+			game.remindersOn(seat.id()).forEach(t -> tokens.add(token(t)));
 			s.add("tokens", tokens);
 			seats.add(s);
 		}
@@ -93,6 +103,9 @@ public final class Snapshots {
 		root.add("fabled", characters(game.fabled()));
 		root.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
 		root.add("vote", vote(session, null));
+
+		addSettings(root, settings);
+		root.add("voteCounts", voteCounts(session));
 		root.add("dayTimer", dayTimer(session));
 
 		JsonArray sheet = new JsonArray();
@@ -188,13 +201,15 @@ public final class Snapshots {
 			o.addProperty("ghost", s.hasGhostVote());
 			o.addProperty("connected", s.connected());
 			o.addProperty("traveller", s.travellerCharacter());
+			o.addProperty("uuid", game.seat(s.seatId()).playerId());
 			seats.add(o);
 		}
 		root.add("seats", seats);
 
 		JsonArray publicTokens = new JsonArray();
 		// Without the source character: a public "Poisoned" token mustn't reveal who placed it.
-		view.publicTokens().forEach(t -> publicTokens.add(token(t, false)));
+		// A public token is on the table for everyone, icon and all, so its character is part of it.
+		view.publicTokens().forEach(t -> publicTokens.add(token(t)));
 		root.add("publicTokens", publicTokens);
 
 		JsonObject guesses = new JsonObject();
@@ -206,10 +221,12 @@ public final class Snapshots {
 			o.addProperty("id", note.id());
 			o.addProperty("seat", note.seatId());
 			o.addProperty("label", note.label());
+			o.addProperty("source", note.source());
 			noteArray.add(o);
 		}
 		root.add("notes", noteArray);
 		root.add("vote", vote(session, seat));
+		root.add("voteCounts", voteCounts(session));
 		root.add("dayTimer", dayTimer(session));
 
 		JsonArray inbox = new JsonArray();
@@ -250,6 +267,33 @@ public final class Snapshots {
 		o.addProperty("ghost", seat.hasGhostVote());
 		o.addProperty("connected", seat.isConnected());
 		o.addProperty("traveller", seat.isTraveller() ? seat.trueRole().name() : null);
+		// The player's Minecraft UUID, for their face in the grimoire. Public: everyone sees who's playing.
+		o.addProperty("uuid", seat.playerId());
+		return o;
+	}
+
+	/** The server's settings (settings.json) and the execution styles, for the settings screen. Hosts only. */
+	private static void addSettings(JsonObject root, Settings settings) {
+		root.add("settings", com.google.gson.JsonParser.parseString(settings.toJson()));
+		JsonArray styles = new JsonArray();
+		for (ExecutionStyle style : ExecutionStyle.values()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", style.id());
+			o.addProperty("label", style.label());
+			o.addProperty("description", style.description());
+			styles.add(o);
+		}
+		root.add("executionStyles", styles);
+	}
+
+	/**
+	 * The number above each voter the clock counted ({"3": 1, "5": 2}): the vote being counted, or
+	 * the last one, until the next nomination. Public, like raised hands.
+	 */
+	private static JsonObject voteCounts(Controller.Session session) {
+		JsonObject o = new JsonObject();
+		Map<Integer, Integer> numbers = session.game.currentVote().map(Controller::voteNumbers).orElse(session.lastCount);
+		numbers.forEach((seat, n) -> o.addProperty(String.valueOf(seat), n));
 		return o;
 	}
 
@@ -290,7 +334,8 @@ public final class Snapshots {
 			c.addProperty("countdown", clock.countdownLeft());
 			c.addProperty("from", clock.fromSeat());
 			c.addProperty("to", clock.toSeat());
-			c.addProperty("ticks", clock.ticksPerVoter());
+			c.addProperty("ticks", clock.moveTicks() + clock.pauseTicks());
+			c.addProperty("move", clock.moveTicks());
 			JsonArray order = new JsonArray();
 			clock.order().forEach(order::add);
 			c.add("order", order);
@@ -305,15 +350,14 @@ public final class Snapshots {
 		return o;
 	}
 
-	private static JsonObject token(ReminderToken t, boolean withSource) {
+	/** A reminder token: its label, seat, whether it's public, and the character it belongs to ("" for a custom token). */
+	private static JsonObject token(ReminderToken t) {
 		JsonObject o = new JsonObject();
 		o.addProperty("id", t.id());
 		o.addProperty("label", t.label());
 		o.addProperty("seat", t.seatId());
 		o.addProperty("public", t.isPublic());
-		if (withSource) {
-			o.addProperty("source", t.sourceRoleId());
-		}
+		o.addProperty("source", t.sourceRoleId());
 		return o;
 	}
 

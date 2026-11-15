@@ -20,30 +20,60 @@ class VoteClockTest {
 	}
 
 	@Test
-	void countsDownThenVisitsEachVoterInOrderEndingWithTheNominee() {
-		VoteClock clock = new VoteClock(List.of(3, 4, 5, 1, 2), 10, 3);
+	void countsDownThenMovesToEachVoterAndStopsThereEndingWithTheNominee() {
+		VoteClock clock = new VoteClock(List.of(3, 4, 5, 1, 2), 6, 4, 3);
 		List<String> log = run(clock, Set.of(4, 1));
 		assertEquals(List.of(
 			"0 Countdown[secondsLeft=3]",
 			"20 Countdown[secondsLeft=2]",
 			"40 Countdown[secondsLeft=1]",
 			"60 Moving[index=0, seatId=3]",
-			"70 Locked[seatId=3, counted=false]",
+			"66 Locked[seatId=3, counted=false]",
 			"70 Moving[index=1, seatId=4]",
-			"80 Locked[seatId=4, counted=true]",
+			"76 Locked[seatId=4, counted=true]",
 			"80 Moving[index=2, seatId=5]",
-			"90 Locked[seatId=5, counted=false]",
+			"86 Locked[seatId=5, counted=false]",
 			"90 Moving[index=3, seatId=1]",
-			"100 Locked[seatId=1, counted=true]",
+			"96 Locked[seatId=1, counted=true]",
 			"100 Moving[index=4, seatId=2]",
-			"110 Locked[seatId=2, counted=false]",
+			"106 Locked[seatId=2, counted=false]",
 			"110 Finished[]"), log);
 		assertEquals(List.of(4, 1), clock.counted());
 	}
 
 	@Test
+	void theTimingCanChangeWhileTheClockRunsFromTheNextMoveOrStop() {
+		VoteClock clock = new VoteClock(List.of(3, 4, 2), 6, 4, 0);
+		List<String> log = new ArrayList<>();
+		for (int tick = 0; !clock.isFinished(); tick++) {
+			if (tick == 3) {
+				clock.setTiming(2, 10); // half way to the first voter: this move still takes 6
+			}
+			for (VoteClock.Event e : clock.tick(s -> false)) {
+				log.add(tick + " " + e);
+			}
+		}
+		assertEquals(List.of(
+			"0 Moving[index=0, seatId=3]",
+			"6 Locked[seatId=3, counted=false]",
+			"16 Moving[index=1, seatId=4]",
+			"18 Locked[seatId=4, counted=false]",
+			"28 Moving[index=2, seatId=2]",
+			"30 Locked[seatId=2, counted=false]",
+			"40 Finished[]"), log);
+	}
+
+	@Test
+	void withNoStopTheHandMovesStraightOn() {
+		VoteClock clock = new VoteClock(List.of(3, 2), 5, 0, 0);
+		List<String> log = run(clock, Set.of());
+		assertEquals(List.of("0 Moving[index=0, seatId=3]", "5 Locked[seatId=3, counted=false]", "5 Moving[index=1, seatId=2]",
+			"10 Locked[seatId=2, counted=false]", "10 Finished[]"), log);
+	}
+
+	@Test
 	void theHandStartsAtTheNomineeAndMovesOneSeatAtATime() {
-		VoteClock clock = new VoteClock(List.of(3, 4, 2), 5, 1);
+		VoteClock clock = new VoteClock(List.of(3, 4, 2), 3, 2, 1);
 		assertEquals(2, clock.fromSeat());
 		assertEquals(2, clock.toSeat(), "during the countdown the hand rests on the nominee");
 		for (int i = 0; i <= 20; i++) {
@@ -61,13 +91,13 @@ class VoteClockTest {
 
 	@Test
 	void aHandRaisedBeforeTheClockArrivesCountsAndOneRaisedLaterDoesNot() {
-		VoteClock clock = new VoteClock(List.of(3, 4, 2), 4, 0);
+		VoteClock clock = new VoteClock(List.of(3, 4, 2), 2, 2, 0);
 		List<Integer> raised = new ArrayList<>();
 		List<VoteClock.Event> all = new ArrayList<>();
 		for (int tick = 0; !clock.isFinished(); tick++) {
 			if (tick == 6) {
-				raised.add(3); // too late: the hand reached seat 3 at tick 4
-				raised.add(4); // in time: the hand reaches seat 4 at tick 8
+				raised.add(3); // too late: the hand reached seat 3 at tick 2
+				raised.add(4); // in time: the hand reaches seat 4 at tick 6
 			}
 			all.addAll(clock.tick(raised::contains));
 		}

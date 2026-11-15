@@ -33,6 +33,7 @@ import java.util.stream.Stream;
  * <pre>
  * config/clocktower/
  *   settings.json      the circle's position and size, the voting clock's speed (created if missing)
+ *   icons/*.png        extra character icons for the grimoire screens (optional)
  *   night_order.json   default night order (optional)
  *   packs/*.json       extra role packs (optional)
  *   scripts/*.json     scripts; the file name (without .json) is the script's key
@@ -54,10 +55,12 @@ public final class ServerData {
 	private final List<String> problems;
 	private final List<String> notes;
 	private final Settings settings;
+	private final Map<String, byte[]> icons;
 
 	private ServerData(CharacterRegistry registry, NightOrderSheet nightOrder, Map<String, Script> scripts,
-	                   List<String> problems, List<String> notes, Settings settings) {
+	                   List<String> problems, List<String> notes, Settings settings, Map<String, byte[]> icons) {
 		this.settings = settings;
+		this.icons = Collections.unmodifiableMap(icons);
 		this.registry = registry;
 		this.nightOrder = nightOrder;
 		this.scripts = Collections.unmodifiableMap(scripts);
@@ -166,7 +169,11 @@ public final class ServerData {
 		}
 		Settings settings = configDir == null ? Settings.defaults()
 			: Settings.load(configDir.resolve(Settings.FILE_NAME), problems);
-		return new ServerData(registry, nightOrder, scripts, problems, notes, settings);
+		Map<String, byte[]> icons = configDir == null ? Map.of() : IconPack.load(configDir.resolve("icons"), problems);
+		if (!icons.isEmpty()) {
+			notes.add(icons.size() + " character icons loaded from icons/.");
+		}
+		return new ServerData(registry, nightOrder, scripts, problems, notes, settings, icons);
 	}
 
 	public CharacterRegistry registry() {
@@ -174,6 +181,11 @@ public final class ServerData {
 	}
 
 	/** The circle and voting clock settings from settings.json. */
+	/** Character icons by key (see {@link IconPack}); empty if the server has none. */
+	public Map<String, byte[]> icons() {
+		return icons;
+	}
+
 	public Settings settings() {
 		return settings;
 	}

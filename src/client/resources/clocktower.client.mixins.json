@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "dev.clocktower.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"FollowGlowMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

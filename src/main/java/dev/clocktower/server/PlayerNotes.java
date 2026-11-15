@@ -9,13 +9,17 @@ import java.util.Map;
 
 /**
  * One player's private notes in their own grimoire: which character they think
- * each player is, and free-text reminder notes next to seats. Only that player
- * ever sees them (not even the Storyteller), and they are kept on the server so
- * they survive a disconnect.
+ * each player is, and reminder tokens next to seats (a character's token, or a
+ * custom one with any text). Only that player ever sees them (not even the
+ * Storyteller), and they are kept on the server so they survive a disconnect.
  */
 public final class PlayerNotes {
-	/** A note token next to a seat. */
-	public record Note(int id, int seatId, String label) {
+	/**
+	 * A reminder token next to a seat in this player's grimoire.
+	 *
+	 * @param source the character it belongs to (its icon is shown), or "" for a custom token
+	 */
+	public record Note(int id, int seatId, String label, String source) {
 	}
 
 	public static final int MAX_NOTES = 200;
@@ -35,6 +39,11 @@ public final class PlayerNotes {
 	}
 
 	public Note add(int seatId, String label) {
+		return add(seatId, label, "");
+	}
+
+	/** Adds a token; {@code source} is the character it belongs to, or "" for a custom one. */
+	public Note add(int seatId, String label, String source) {
 		String text = label == null ? "" : label.strip();
 		if (text.isEmpty()) {
 			throw new GameRuleException("A note needs some text.");
@@ -42,7 +51,8 @@ public final class PlayerNotes {
 		if (notes.size() >= MAX_NOTES) {
 			throw new GameRuleException("You have too many notes; remove some first.");
 		}
-		Note note = new Note(nextId++, seatId, text.length() > MAX_LABEL ? text.substring(0, MAX_LABEL) : text);
+		Note note = new Note(nextId++, seatId, text.length() > MAX_LABEL ? text.substring(0, MAX_LABEL) : text,
+			source == null ? "" : source);
 		notes.add(note);
 		return note;
 	}
@@ -50,7 +60,7 @@ public final class PlayerNotes {
 	public void move(int noteId, int seatId) {
 		for (int i = 0; i < notes.size(); i++) {
 			if (notes.get(i).id() == noteId) {
-				notes.set(i, new Note(noteId, seatId, notes.get(i).label()));
+				notes.set(i, new Note(noteId, seatId, notes.get(i).label(), notes.get(i).source()));
 				return;
 			}
 		}

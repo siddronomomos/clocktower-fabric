@@ -69,6 +69,9 @@ public final class Controller {
 	private Supplier<ServerData> reloader;
 	/** People who opened a grimoire while outside the game, and whether they may host. */
 	private final Map<UUID, Boolean> lobby = new HashMap<>();
+	/** The server's icons packed for the network (null if it has none), and who already has them. */
+	private byte[] packedIcons;
+	private final Set<UUID> iconsSent = new LinkedHashSet<>();
 	private Path settingsFile;
 	private Settings settings;
 	private Stage.View lastView;
@@ -103,6 +106,16 @@ public final class Controller {
 		boolean storytellerOnline = true;
 		/** The voting clock, while it runs. */
 		VoteClock clock;
+		/**
+		 * The numbers the clock showed above each voter, kept after the vote is counted so everyone
+		 * can see who voted, until the next nomination or the end of the day.
+		 */
+		Map<Integer, Integer> lastCount = Map.of();
+		/** True after "Everyone home": players aren't kept in their seats until they're seated again. */
+		boolean atHome;
+		/** Who follows which seat: the Storyteller or people watching. */
+		final Map<UUID, Integer> following = new HashMap<>();
+
 		/** The part of the day; null at night and before the game starts. */
 		DayPart dayPart;
 		/** Ticks left on the day's timer: -1 for no time limit, 0 once the time is up. */
@@ -128,6 +141,7 @@ public final class Controller {
 		this.random = Objects.requireNonNull(random, "random");
 		this.errorLog = Objects.requireNonNull(errorLog, "errorLog");
 		this.settings = data.settings();
+		this.packedIcons = data.icons().isEmpty() ? null : IconPack.pack(data.icons());
 	}
 
 	/**
@@ -270,6 +284,29 @@ public final class Controller {
 		});
 	}
 
+	/**
+	 * Follows a player: their figure glows for the follower (drawn by the client mod), and later the
+	 * follower moves with them into voice groups. For the Storyteller and people watching, not for
+	 * players, who mustn't see others through walls. Following the same seat again, or seat -1, stops.
+	 */
+	public void follow(Actor actor, int seatId) {
+		run(actor, () -> {
+			requireGame();
+			if (!isStoryteller(actor) && seatOf(actor.id()).isPresent()) {
+				throw new GameRuleException("Players can't follow others; only the Storyteller and people watching can.");
+			}
+			Integer was = session.following.get(actor.id());
+			if (seatId < 0 || was != null && was == seatId) {
+				session.following.remove(actor.id());
+				reply(actor, Line.Kind.FEEDBACK, "You stopped following.");
+				return;
+			}
+			Seat seat = session.game.seat(seatId);
+			session.following.put(actor.id(), seat.id());
+			reply(actor, Line.Kind.FEEDBACK, "You're following " + seat.name() + ". They glow for you.");
+		});
+	}
+
 	/** The Storyteller records a nomination that was made out loud. */
 	public void nominate(Actor actor, String nominatorName, String nomineeName) {
 		runOverridable(actor, override -> {
@@ -282,6 +319,7 @@ public final class Controller {
 			}
 			RuleWarning.check(warnings, override);
 			session.game.nominate(nominator.id(), nominee.id(), true);
+			session.lastCount = Map.of();
 			if (session.dayPart == DayPart.DISCUSSION) {
 				beginNominations(settings.day().nominationSeconds(), false);
 			}
@@ -297,6 +335,7 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			session.game.callForExile(seatNamed(callerName).id(), seatNamed(travellerName).id(), override);
+			session.lastCount = Map.of();
 			afterVoteOpened();
 		});
 	}
@@ -327,10 +366,16 @@ public final class Controller {
 	}
 
 	public void addNote(Actor actor, int seatId, String label) {
+		addNote(actor, seatId, label, null);
+	}
+
+	/** A player puts a reminder token in their own grimoire: a character's token, or a custom one (source null or empty). */
+	public void addNote(Actor actor, int seatId, String label, String source) {
 		run(actor, () -> {
 			requireSeat(actor);
 			session.game.seat(seatId);
-			session.notesOf(actor.id()).add(seatId, label);
+			String sourceId = source == null || source.isBlank() ? "" : character(source).id();
+			session.notesOf(actor.id()).add(seatId, label, sourceId);
 		});
 	}
 
@@ -353,6 +398,9 @@ public final class Controller {
 	public void requestState(Actor actor) {
 		lastState.remove(actor.id());
 		lobby.put(actor.id(), actor.canHost());
+		if (packedIcons != null && iconsSent.add(actor.id())) {
+			messenger.icons(actor.id(), packedIcons);
+		}
 		run(actor, () -> {
 		});
 	}
@@ -389,6 +437,8 @@ public final class Controller {
 			game.setNightOrderSheet(data.nightOrder());
 			AbilityRunner runner = new AbilityRunner(game, random);
 			Session created = new Session(game, runner, actor.id(), actor.name());
+
+
 			if (scriptKey != null && !scriptKey.isBlank()) {
 				Script script = data.script(scriptKey).orElseThrow(() -> unknownScript(scriptKey));
 				game.useScript(script);
@@ -466,6 +516,17 @@ public final class Controller {
 			ServerData loaded = loader.get();
 			data = loaded;
 			settings = loaded.settings();
+			// A clock that is counting votes takes the new speed from the hand's next move.
+			if (session != null && session.clock != null) {
+				session.clock.setTiming(settings.vote().moveTicks(), settings.vote().pauseTicks());
+			}
+			// Clients that already have icons get the new set at once (an empty one if the icons are gone).
+			packedIcons = loaded.icons().isEmpty() ? null : IconPack.pack(loaded.icons());
+			byte[] update = packedIcons != null ? packedIcons : IconPack.pack(Map.of());
+			iconsSent.forEach(id -> messenger.icons(id, update));
+			if (packedIcons == null) {
+				iconsSent.clear();
+			}
 			stage.settingsChanged(settings);
 			lastView = null;
 			reply(actor, Line.Kind.FEEDBACK, "Reloaded: " + loaded.registry().size() + " characters, "
@@ -903,6 +964,7 @@ public final class Controller {
 			session.awake.clear();
 			session.openPrompt = null;
 			session.clock = null;
+			session.lastCount = Map.of();
 			if (game.phase() == Phase.DAY && before != Phase.DAY) {
 				beginDiscussion(settings.day().discussionSeconds());
 			} else if (game.phase() != Phase.DAY) {
@@ -910,12 +972,12 @@ public final class Controller {
 				session.timerTicks = -1;
 			}
 			flush();
-			if (game.phase() == Phase.NIGHT) {
+			if (game.phase() == Phase.NIGHT && !session.atHome) {
 				stage.seatEveryone(seatViews());
 			}
 			if (executing.isPresent() && game.executedToday()) {
 				Seat seat = executing.get();
-				stage.execution(seatView(seat), wasAlive && !seat.isAlive());
+				stage.execution(seatView(seat), wasAlive && !seat.isAlive(), executionStyle(null));
 			}
 
 		});
@@ -937,14 +999,31 @@ public final class Controller {
 	}
 
 	public void execute(Actor actor, String name, boolean dies) {
+		execute(actor, name, dies, null);
+	}
+
+	/**
+	 * Executes a player. {@code style} picks the animation (see {@link ExecutionStyle});
+	 * null uses the server's setting, which is usually "random".
+	 */
+	public void execute(Actor actor, String name, boolean dies, String style) {
+		if (style != null && !style.isBlank() && ExecutionStyle.byId(style).isEmpty()) {
+			error(actor, "There is no execution style \"" + style + "\". Choose one of: " + String.join(", ", ExecutionStyle.settingValues()) + ".");
+			return;
+		}
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			boolean wasAlive = seat.isAlive();
 			session.game.execute(seat.id(), dies, override);
 			flush();
-			stage.execution(seatView(seat), wasAlive && !seat.isAlive());
+			stage.execution(seatView(seat), wasAlive && !seat.isAlive(), executionStyle(style));
 		});
+	}
+
+	/** The style asked for, or the one in the settings ("random" picks one each time). */
+	private ExecutionStyle executionStyle(String asked) {
+		return ExecutionStyle.choose(asked != null && !asked.isBlank() ? asked : settings.executionStyle(), random);
 	}
 
 	public void closeVote(Actor actor) {
@@ -1039,7 +1118,7 @@ public final class Controller {
 			}
 		}
 		if (s.dayTicks % VoteClock.TICKS_PER_SECOND == 0) {
-			if (s.dayPart == DayPart.NOMINATIONS) {
+			if (s.dayPart == DayPart.NOMINATIONS && !s.atHome) {
 				stage.keepSeated(seatViews());
 			}
 			Stage.View view = stageView();
@@ -1092,7 +1171,7 @@ public final class Controller {
 				throw new GameRuleException("The clock is already running.");
 			}
 			Settings.Vote vote = settings.vote();
-			session.clock = new VoteClock(game.votingOrder(), vote.ticksPerPlayer(), vote.countdownSeconds());
+			session.clock = new VoteClock(game.votingOrder(), vote.moveTicks(), vote.pauseTicks(), vote.countdownSeconds());
 			game.announce("The vote begins. The clock hand starts at " + game.seat(game.currentVote().get().nomineeSeatId()).name()
 				+ " and goes clockwise; raise your hand before it reaches you.");
 			stage.seatEveryone(seatViews());
@@ -1137,6 +1216,7 @@ public final class Controller {
 						soundToEveryone(l.counted() ? Stage.Sound.VOTE_COUNTED : Stage.Sound.VOTE_NOT_COUNTED);
 					}
 					case VoteClock.Event.Finished f -> {
+						s.lastCount = voteNumbers(vote);
 						s.clock = null;
 						soundToEveryone(Stage.Sound.CLOCK_DONE);
 						s.game.closeVote();
@@ -1159,22 +1239,146 @@ public final class Controller {
 			if (!actor.canHost()) {
 				throw new GameRuleException("You don't have permission to place the circle (clocktower:storyteller).");
 			}
-			settings = settings.withCircle(settings.circle().at(dimension, Math.floor(x) + 0.5, Math.floor(y), Math.floor(z) + 0.5));
-			if (settingsFile != null) {
-				try {
-					settings.save(settingsFile);
-				} catch (IOException e) {
-					throw new GameRuleException("The circle moved, but settings.json couldn't be saved: " + e.getMessage());
-				}
-			}
-			stage.settingsChanged(settings);
-			lastView = null;
+			applySettings(settings.withCircle(settings.circle().at(dimension, Math.floor(x) + 0.5, Math.floor(y), Math.floor(z) + 0.5)));
 			reply(actor, Line.Kind.FEEDBACK, "The circle is centred here (radius "
 				+ CircleStage.num(settings.circle().radiusFor(session == null ? 8 : session.game.seats().size())) + ").");
 			if (session != null) {
 				flush();
 				stage.seatEveryone(seatViews());
 			}
+		});
+	}
+
+	/**
+	 * Changes settings from the grimoire's settings screen, e.g. {@code {"vote": {"moveSeconds": 1}}},
+	 * and saves them to settings.json. They apply at once: a clock that is counting takes the new
+	 * speed from the hand's next move. During a game only its Storyteller may change them.
+	 */
+	public void updateSettings(Actor actor, com.google.gson.JsonObject changes) {
+		run(actor, () -> {
+			if (!actor.canHost()) {
+				throw new GameRuleException("You don't have permission to change Clocktower's settings (clocktower:storyteller).");
+			}
+			if (session != null && session.game.phase() != Phase.ENDED && !isStoryteller(actor)) {
+				throw new GameRuleException("Only the Storyteller (" + session.storytellerName + ") can change the settings during a game.");
+			}
+			List<String> problems = new ArrayList<>();
+			Settings updated = settings.with(changes, problems);
+			if (!problems.isEmpty()) {
+				throw new GameRuleException("Nothing was changed. " + String.join(" ", problems).replace(Settings.FILE_NAME + ": ", ""));
+			}
+			settings = updated;
+			if (settingsFile != null) {
+				try {
+					settings.save(settingsFile);
+				} catch (IOException e) {
+					throw new GameRuleException("The settings changed, but settings.json couldn't be saved: " + e.getMessage());
+				}
+			}
+			stage.settingsChanged(settings);
+			lastView = null;
+			if (session != null && session.clock != null) {
+				session.clock.setTiming(settings.vote().moveTicks(), settings.vote().pauseTicks());
+			}
+			reply(actor, Line.Kind.FEEDBACK, "Settings saved.");
+		});
+	}
+
+	/** Uses new settings: saves settings.json and rebuilds what the world shows. */
+	private void applySettings(Settings updated) {
+		settings = updated;
+		if (settingsFile != null) {
+			try {
+				settings.save(settingsFile);
+			} catch (IOException e) {
+				throw new GameRuleException("The change was made, but settings.json couldn't be saved: " + e.getMessage());
+			}
+		}
+		stage.settingsChanged(settings);
+		lastView = null;
+	}
+
+	/** Where the actor stands, rounded to the middle of the block, in the circle's dimension. */
+	private Settings.Pos standingPlace(Actor actor, String what) {
+		Players.Location at = players.locationOf(actor.id())
+			.orElseThrow(() -> new GameRuleException("Couldn't tell where you are standing."));
+		if (!settings.circle().placed()) {
+			throw new GameRuleException("Build the circle first (stand in the town square and press \"Build circle here\").");
+		}
+		if (!at.dimension().equals(settings.circle().dimension())) {
+			throw new GameRuleException(what + " must be in the same dimension as the circle (" + settings.circle().dimension() + ").");
+		}
+		return new Settings.Pos(Math.floor(at.x()) + 0.5, Math.floor(at.y()), Math.floor(at.z()) + 0.5);
+	}
+
+	/** Where seats and homes are numbered: the seat's position in the circle. */
+	private int seatIndex(Seat seat) {
+		return session.game.seats().indexOf(seat);
+	}
+
+	/** Seat N (in the circle's order) sits where the Storyteller stands: on any map, not only on the circle. */
+	public void placeSeat(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			Seat seat = seatNamed(name);
+			int index = seatIndex(seat);
+			applySettings(settings.withCircle(settings.circle().withSeat(index, standingPlace(actor, "A seat"))));
+			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + " (" + seat.name() + ") is here now.");
+			flush();
+			stage.seatEveryone(seatViews());
+		});
+	}
+
+	/** The home of seat N's player is where the Storyteller stands. */
+	public void placeHome(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			Seat seat = seatNamed(name);
+			int index = seatIndex(seat);
+			applySettings(settings.withCircle(settings.circle().withHome(index, standingPlace(actor, "A home"))));
+			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + "'s home (" + seat.name() + ") is here.");
+		});
+	}
+
+	/** Every seat goes back on the circle around the town square. */
+	public void autoSeats(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			applySettings(settings.withCircle(settings.circle().withoutCustomSeats()));
+			reply(actor, Line.Kind.FEEDBACK, "Every seat is on the circle again.");
+			flush();
+			stage.seatEveryone(seatViews());
+		});
+	}
+
+	/** Sends every player to their home (they aren't kept seated until they're seated again). */
+	public void everyoneHome(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			List<Seat> seats = session.game.seats();
+			List<String> homeless = new ArrayList<>();
+			for (int i = 0; i < seats.size(); i++) {
+				if (settings.circle().home(i) == null) {
+					homeless.add(seats.get(i).name());
+				}
+			}
+			if (homeless.size() == seats.size()) {
+				throw new GameRuleException("Nobody has a home yet. Stand where a player's home is and choose \"Set home here\" for them.");
+			}
+			session.atHome = true;
+			stage.sendHome(seatViews());
+			session.game.announce("Everyone goes home.");
+			if (!homeless.isEmpty()) {
+				reply(actor, Line.Kind.WARNING, "No home yet, so they stayed put: " + String.join(", ", homeless) + ".");
+			}
+		});
+	}
+
+	/** The Storyteller gives a dead player back their ghost vote. */
+	public void giveGhostVote(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.game.giveGhostVote(seatNamed(name).id());
 		});
 	}
 
@@ -1195,15 +1399,25 @@ public final class Controller {
 			if (!settings.circle().placed()) {
 				throw new GameRuleException("Place the circle first: stand in the middle and press \"Build the circle here\".");
 			}
+			session.atHome = false;
 			stage.seatEveryone(seatViews());
 		});
 	}
 
 	public void addToken(Actor actor, String name, String label, String effect) {
+		addToken(actor, name, label, effect, null);
+	}
+
+	/**
+	 * Places a reminder token by a player. {@code source} is the character the token belongs to
+	 * (its picture comes from that character), or null/empty for a custom token (any text).
+	 */
+	public void addToken(Actor actor, String name, String label, String effect, String source) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
-			ReminderToken token = session.game.placeReminder("", requireText(label), seat.id(), effect(effect));
+			String sourceId = source == null || source.isBlank() ? "" : character(source).id();
+			ReminderToken token = session.game.placeReminder(sourceId, requireText(label), seat.id(), effect(effect));
 			reply(actor, Line.Kind.FEEDBACK, "Token " + token.id() + " \"" + token.label() + "\" placed by " + seat.name() + ".");
 		});
 	}
@@ -1293,6 +1507,7 @@ public final class Controller {
 			watchers.remove(playerId);
 			lobby.remove(playerId);
 			lastState.remove(playerId);
+			iconsSent.remove(playerId);
 			if (session == null) {
 				return;
 			}
@@ -1368,11 +1583,30 @@ public final class Controller {
 
 	// ======================================================= stage
 
+	/**
+	 * The count the clock reached with each voter it counted: the first raised hand it passed is 1,
+	 * the next 2, and so on. Players whose hand was down have no number.
+	 */
+	static Map<Integer, Integer> voteNumbers(Nomination vote) {
+		Map<Integer, Integer> numbers = new java.util.LinkedHashMap<>();
+		for (int seatId : vote.lockedHands()) {
+			if (vote.raisedHands().contains(seatId)) {
+				numbers.put(seatId, numbers.size() + 1);
+			}
+		}
+		return numbers;
+	}
+
+	/** The numbers above voters' heads now: the vote being counted, or the last one counted by the clock. */
+	Map<Integer, Integer> shownVoteNumbers() {
+		return session.game.currentVote().map(Controller::voteNumbers).orElse(session.lastCount);
+	}
+
 	private Stage.SeatView seatView(Seat seat) {
 		Game game = session.game;
 		Nomination vote = game.currentVote().orElse(null);
 		boolean raised = vote != null && vote.raisedHands().contains(seat.id());
-		boolean counted = raised && vote.isLocked(seat.id());
+		int counted = shownVoteNumbers().getOrDefault(seat.id(), 0);
 		boolean marked = game.aboutToDie().map(s -> s.id() == seat.id()).orElse(false);
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
@@ -1390,7 +1624,8 @@ public final class Controller {
 		VoteClock c = session.clock;
 		if (c != null) {
 			int counted = game.currentVote().map(v -> (int) v.raisedHands().stream().filter(v::isLocked).count()).orElse(0);
-			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.ticksPerVoter(), c.countdownLeft(), counted, game.voteThreshold());
+			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(), counted,
+				game.voteThreshold());
 		}
 		String centre = switch (game.phase()) {
 			case SETUP -> "";
@@ -1398,7 +1633,9 @@ public final class Controller {
 			case DAY -> game.currentVote().map(v -> game.seat(v.nomineeSeatId()).name() + " is nominated").orElse(dayText());
 			case ENDED -> "Game over";
 		};
-		return new Stage.View(seatViews(), clock, centre);
+		Nomination vote = game.currentVote().orElse(null);
+		return new Stage.View(seatViews(), clock, centre, vote == null ? -1 : vote.nominatorSeatId(),
+			vote == null ? -1 : vote.nomineeSeatId());
 	}
 
 	private void soundToEveryone(Stage.Sound sound) {
@@ -1417,7 +1654,9 @@ public final class Controller {
 		if (session != null) {
 			Map<String, String> scripts = new java.util.LinkedHashMap<>();
 			data.scripts().forEach((key, script) -> scripts.put(key, script.name()));
-			next.put(session.storyteller, Snapshots.storyteller(session, characterPool(), scripts).toString());
+			com.google.gson.JsonObject grimoire = Snapshots.storyteller(session, characterPool(), scripts, settings);
+			grimoire.addProperty("following", session.following.get(session.storyteller));
+			next.put(session.storyteller, grimoire.toString());
 			for (Seat seat : session.game.seats()) {
 				playerUuid(seat).ifPresent(id -> next.put(id,
 					Snapshots.player(session, seat, session.notesOf(id), characterPool()).toString()));
@@ -1427,7 +1666,8 @@ public final class Controller {
 		outside.addAll(lastState.keySet());
 		outside.removeAll(next.keySet());
 		for (UUID id : outside) {
-			next.put(id, Snapshots.lobby(lobby.getOrDefault(id, false), session, watchers.contains(id)));
+			next.put(id, Snapshots.lobby(lobby.getOrDefault(id, false), session, watchers.contains(id), settings,
+				session == null ? null : session.following.get(id)));
 		}
 		next.forEach((id, json) -> {
 			if (!json.equals(lastState.get(id))) {

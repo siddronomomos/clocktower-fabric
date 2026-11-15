@@ -42,6 +42,63 @@ class UiSamples {
 		Files.writeString(OUT.resolve(name), chat.lastState(who).toString());
 	}
 
+	/**
+	 * A game on an official script, if this PC has the toolmaker files in run/config/clocktower/botc
+	 * (they are never part of the repository).
+	 */
+	@Test
+	void writeOfficialScriptSamples() throws IOException {
+		Path local = Path.of("run", "config", "clocktower");
+		org.junit.jupiter.api.Assumptions.assumeTrue(Files.exists(local.resolve("botc").resolve("roles.json")), "no local botc files");
+		FakeMessenger chat = new FakeMessenger();
+		Controller c = new Controller(ServerData.load(local), chat, new Random(5), (m, e) -> fail(m, e));
+		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
+		c.newGame(host, "tb");
+		List<Actor> players = new ArrayList<>();
+		for (int i = 0; i < 12; i++) {
+			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+			players.add(p);
+			c.addPlayer(host, p.id(), p.name());
+		}
+		c.deal(host);
+		c.start(host);
+		c.next(host);
+		c.kill(host, "Grumm");
+		Actor jeb = players.get(3);
+		String[] guesses = {"imp", "washerwoman", "poisoner", null, "empath", "butler", "slayer", "baron"};
+		for (int i = 0; i < guesses.length; i++) {
+			if (guesses[i] != null) {
+				c.guess(jeb, i + 1, guesses[i]);
+			}
+		}
+		c.addToken(host, "Papa", "Poisoned", "poisoned", "poisoner");
+		c.addToken(host, "Moo", "Red herring", "none", "fortuneteller");
+		c.addToken(host, "Kat", "Is the Drunk", "drunk", "drunk");
+		c.addToken(host, "Kat", "said they're the Chef", "none", null);
+		c.addToken(host, "Steve", "Safe", "protected", "monk");
+		c.addToken(host, "Steve", "Townsfolk", "none", "washerwoman");
+		c.addToken(host, "Steve", "Wrong", "none", "washerwoman");
+		c.nominate(host, "Notch", "Papa");
+		for (Actor voter : players.subList(4, 9)) {
+			c.vote(voter, true);
+		}
+		c.startClock(host);
+		for (int i = 0; i < 60 + 20 * 7 + 5; i++) {
+			c.tick();
+		}
+		write("9-storyteller-12-official.json", chat, host.id());
+		write("9b-storyteller-12-official-selected.json", chat, host.id());
+		c.addNote(jeb, 1, "Is the Demon", "imp");
+		c.addNote(jeb, 3, "Poisoned", "poisoner");
+		c.addNote(jeb, 3, "voted twice", null);
+		write("9c-player-12-official.json", chat, jeb.id());
+		write("9f-player-12-official-tokens.json", chat, jeb.id());
+		write("9d-storyteller-12-official-picker.json", chat, host.id());
+		write("9e-storyteller-12-official-tokens.json", chat, host.id());
+		write("9g-storyteller-12-official-settings.json", chat, host.id());
+		write("9h-storyteller-12-official-menu.json", chat, host.id());
+	}
+
 	@Test
 	void writeSamples() throws IOException {
 		// A 15-player day: deaths, a marked player, tokens, notes, and the voting clock half way round.
@@ -73,7 +130,10 @@ class UiSamples {
 		c.guess(jeb, 1, "imp");
 		c.addNote(jeb, 2, "claims Ravenkeeper, voted for Papa");
 		c.addNote(jeb, 2, "trust?");
+		c.follow(big.host(), 5);
 		write("1-storyteller-15-vote.json", big.chat(), big.host().id());
+		write("1b-storyteller-15-vote-closed.json", big.chat(), big.host().id());
+		write("1c-storyteller-15-vote-menu.json", big.chat(), big.host().id());
 		write("2-player-15-vote.json", big.chat(), jeb.id());
 
 		// A first night with 9 players: night sheet, an open ability prompt and a warning.

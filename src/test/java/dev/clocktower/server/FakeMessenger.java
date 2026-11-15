@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** Records every line sent, per player. */
-final class FakeMessenger implements Messenger {
+class FakeMessenger implements Messenger {
 	private final Map<UUID, List<Line>> lines = new LinkedHashMap<>();
 	private final Map<UUID, List<String>> states = new LinkedHashMap<>();
 

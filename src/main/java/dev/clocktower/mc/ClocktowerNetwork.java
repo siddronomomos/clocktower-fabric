@@ -20,6 +20,7 @@ import net.minecraft.server.permissions.PermissionLevel;
  *   <li>{@link CardPayload} (server to client): an info card to show on screen.</li>
  *   <li>{@link LinePayload} (server to client): a feedback line, shown inside open screens.</li>
  *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower}).</li>
+ *   <li>{@link IconsPayload} (server to client): the server's character icons, once per player.</li>
  *   <li>{@link ActionPayload} (client to server): something done in a screen.</li>
  * </ul>
  *
@@ -61,6 +62,18 @@ public final class ClocktowerNetwork {
 		}
 	}
 
+	/** Every character icon the server has, packed by {@code IconPack}. */
+	public record IconsPayload(byte[] packed) implements CustomPacketPayload {
+		public static final Type<IconsPayload> TYPE = new Type<>(ClocktowerMod.id("icons"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, IconsPayload> CODEC =
+			StreamCodec.composite(ByteBufCodecs.byteArray(dev.clocktower.server.IconPack.MAX_PACKED_BYTES), IconsPayload::packed, IconsPayload::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
 	public record OpenPayload() implements CustomPacketPayload {
 		public static final Type<OpenPayload> TYPE = new Type<>(ClocktowerMod.id("open"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, OpenPayload> CODEC = StreamCodec.unit(new OpenPayload());
@@ -91,6 +104,7 @@ public final class ClocktowerNetwork {
 		PayloadTypeRegistry.clientboundPlay().register(CardPayload.TYPE, CardPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(LinePayload.TYPE, LinePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OpenPayload.TYPE, OpenPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().registerLarge(IconsPayload.TYPE, IconsPayload.CODEC, dev.clocktower.server.IconPack.MAX_PACKED_BYTES + 16);
 		PayloadTypeRegistry.serverboundPlay().register(ActionPayload.TYPE, ActionPayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE, (payload, context) -> {

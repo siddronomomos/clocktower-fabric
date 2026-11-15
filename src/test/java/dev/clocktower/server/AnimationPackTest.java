@@ -1,0 +1,97 @@
+package dev.clocktower.server;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Properties;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The optional resource pack in resourcepack/clocktower-animations must keep matching what the mod
+ * does: it recognises the executioner by the name the mod gives it, and its model must use the
+ * armor stand's part names and stay inside its texture. (How it looks is checked by "gradlew runWorldCheckPack".)
+ */
+class AnimationPackTest {
+	private static final Path PACK = Path.of("resourcepack", "clocktower-animations");
+	private static final Path CEM = PACK.resolve("assets/minecraft/optifine/cem");
+
+	private static Properties properties(Path file) throws IOException {
+		Properties p = new Properties();
+		try (var in = Files.newBufferedReader(file)) {
+			p.load(in);
+		}
+		return p;
+	}
+
+	@Test
+	void thePackPicksTheExecutionerByTheNameTheModUses() throws IOException {
+		Properties model = properties(CEM.resolve("armor_stand.properties"));
+		assertEquals(CircleStage.EXECUTIONER_NAME, model.getProperty("name.1"));
+		assertEquals("2", model.getProperty("models.1"), "which means armor_stand2.jem");
+		assertTrue(Files.exists(CEM.resolve("armor_stand2.jem")));
+		assertFalse(Files.exists(CEM.resolve("armor_stand.jem")), "other armor stands must keep their normal model");
+
+		// Minecraft 26.3 calls the armor stand's texture armorstand.png; the fallback must use that name.
+		Path random = PACK.resolve("assets/minecraft/optifine/random/entity/armorstand");
+		Properties texture = properties(random.resolve("armorstand.properties"));
+		assertEquals(CircleStage.EXECUTIONER_NAME, texture.getProperty("name.1"));
+		assertEquals("2", texture.getProperty("textures.1"));
+		assertTrue(Files.exists(random.resolve("armorstand2.png")));
+		assertTrue(Files.exists(random.resolve("armorstand2_e.png")));
+	}
+
+	@Test
+	void theModelUsesTheArmorStandsPartsAndStaysInsideItsTexture() throws IOException {
+		JsonObject jem = JsonParser.parseString(Files.readString(CEM.resolve("armor_stand2.jem"))).getAsJsonObject();
+		String texture = jem.get("texture").getAsString();
+		Path textureFile = PACK.resolve("assets/minecraft").resolve(texture);
+		assertTrue(Files.exists(textureFile), texture);
+		BufferedImage image = ImageIO.read(textureFile.toFile());
+		JsonArray size = jem.getAsJsonArray("textureSize");
+		assertEquals(image.getWidth(), size.get(0).getAsInt());
+		assertEquals(image.getHeight(), size.get(1).getAsInt());
+		String name = textureFile.getFileName().toString();
+		assertTrue(Files.exists(textureFile.resolveSibling(name.replace(".png", "_e.png"))), "the glowing layer for Entity Texture Features");
+
+		// Every part of the vanilla armor stand is listed (so none of its sticks show through), once each.
+		List<String> parts = jem.getAsJsonArray("models").asList().stream().map(m -> m.getAsJsonObject().get("part").getAsString()).sorted().toList();
+		assertEquals(List.of("base", "body", "head", "headwear", "left", "left_arm", "left_leg", "right", "right_arm", "right_leg", "waist"), parts);
+
+		int boxes = 0;
+		for (JsonElement m : jem.getAsJsonArray("models")) {
+			for (JsonElement b : m.getAsJsonObject().getAsJsonArray("boxes")) {
+				JsonObject box = b.getAsJsonObject();
+				JsonArray c = box.getAsJsonArray("coordinates");
+				int w = (int) c.get(3).getAsDouble();
+				int h = (int) c.get(4).getAsDouble();
+				int d = (int) c.get(5).getAsDouble();
+				int u = box.getAsJsonArray("textureOffset").get(0).getAsInt();
+				int v = box.getAsJsonArray("textureOffset").get(1).getAsInt();
+				assertTrue(u + 2 * (w + d) <= image.getWidth() && v + d + h <= image.getHeight(), "box at " + u + "," + v + " leaves the texture");
+				// The middle of the box's front face is painted (the hood's front is open, so try its side too).
+				int front = image.getRGB(u + d + w / 2, v + d + h / 2);
+				int side = image.getRGB(u + d / 2, v + d + h / 2);
+				assertTrue((front >>> 24) != 0 || (side >>> 24) != 0, "box at " + u + "," + v + " has nothing painted");
+				boxes++;
+			}
+		}
+		assertEquals(6, boxes, "hood, hood tip, torso, robe and two sleeves");
+	}
+
+	@Test
+	void thePackDescribesItselfForMinecraft26() throws IOException {
+		JsonObject meta = JsonParser.parseString(Files.readString(PACK.resolve("pack.mcmeta"))).getAsJsonObject().getAsJsonObject("pack");
+		assertEquals(97, meta.get("min_format").getAsInt());
+		assertTrue(meta.get("description").getAsString().contains("EMF"));
+		assertTrue(Files.exists(PACK.resolve("pack.png")));
+	}
+}

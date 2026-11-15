@@ -566,6 +566,20 @@ public final class Game {
 		seat(seatId).setGhostVote(false);
 	}
 
+	/** The Storyteller gives a dead player back the ghost vote they spent. Public. */
+	public void giveGhostVote(int seatId) {
+		requireInProgress();
+		Seat seat = seat(seatId);
+		if (seat.isAlive()) {
+			throw new GameRuleException(seat.name() + " is alive; only dead players have a ghost vote.");
+		}
+		if (seat.hasGhostVote()) {
+			throw new GameRuleException(seat.name() + " still has their ghost vote.");
+		}
+		seat.setGhostVote(true);
+		announce(seat.name() + " has their ghost vote back.");
+	}
+
 	/**
 	 * The nearest living player on each side of a seat, skipping dead players.
 	 * Returns one seat if only one other player is alive, none if nobody else is.

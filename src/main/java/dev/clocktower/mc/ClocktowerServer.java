@@ -96,6 +96,14 @@ public final class ClocktowerServer {
 			}
 
 			@Override
+			public void icons(UUID player, byte[] packed) {
+				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
+				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
+					ServerPlayNetworking.send(online, new ClocktowerNetwork.IconsPayload(packed));
+				}
+			}
+
+			@Override
 			public void state(UUID player, String json) {
 				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
 				if (online != null && ClocktowerNetwork.hasClientMod(online)) {

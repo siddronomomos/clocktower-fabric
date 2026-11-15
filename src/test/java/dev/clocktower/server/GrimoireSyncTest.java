@@ -67,17 +67,18 @@ class GrimoireSyncTest {
 		}
 	}
 
+	/** A public token is on the table for everyone, so it shows its character's icon, like the physical token. */
 	@Test
-	void publicTokensReachPlayersWithoutRevealingTheirSource() {
+	void publicTokensReachPlayersWithTheirCharacter() {
 		controller.start(host);
-		controller.addToken(host, "Player3", "Poisoned", "poisoned");
+		controller.addToken(host, "Player3", "Poisoned", "poisoned", "poisoner");
 		JsonObject st = stateOf(host);
 		int tokenId = st.getAsJsonArray("seats").get(2).getAsJsonObject().getAsJsonArray("tokens").get(0).getAsJsonObject().get("id").getAsInt();
 		controller.handleAction(host, "{\"a\":\"token.public\",\"id\":" + tokenId + ",\"public\":true}");
 		JsonObject token = stateOf(p(1)).getAsJsonArray("publicTokens").get(0).getAsJsonObject();
 		assertEquals("Poisoned", token.get("label").getAsString());
 		assertEquals(3, token.get("seat").getAsInt());
-		assertFalse(token.has("source"));
+		assertEquals("poisoner", token.get("source").getAsString());
 	}
 
 	@Test
@@ -127,6 +128,23 @@ class GrimoireSyncTest {
 		assertEquals(4, stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject().get("seat").getAsInt());
 		controller.handleAction(p(1), "{\"a\":\"note.remove\",\"id\":" + noteId + "}");
 		assertEquals(0, stateOf(p(1)).getAsJsonArray("notes").size());
+	}
+
+	@Test
+	void playersPlaceReminderTokensFromACharacterOrCustomInTheirOwnGrimoire() {
+		controller.start(host);
+		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"Poisoned\",\"source\":\"Poisoner\"}");
+		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":3,\"label\":\"claims Ravenkeeper\",\"source\":\"\"}");
+		var notes = stateOf(p(1)).getAsJsonArray("notes");
+		assertEquals("poisoner", notes.get(0).getAsJsonObject().get("source").getAsString(), "a character's token shows its icon");
+		assertEquals("", notes.get(1).getAsJsonObject().get("source").getAsString(), "a custom token is text");
+		int id = notes.get(0).getAsJsonObject().get("id").getAsInt();
+		controller.handleAction(p(1), "{\"a\":\"note.move\",\"id\":" + id + ",\"seat\":4}");
+		assertEquals("poisoner", stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject().get("source").getAsString(),
+			"moving keeps its character");
+		assertFalse(stateOf(host).toString().contains("claims Ravenkeeper"), "the Storyteller doesn't see them");
+		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"X\",\"source\":\"nobody\"}");
+		assertEquals("Unknown character \"nobody\".", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
 	}
 
 	@Test

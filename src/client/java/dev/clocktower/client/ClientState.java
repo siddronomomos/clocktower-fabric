@@ -54,6 +54,11 @@ public final class ClientState {
 		}
 	}
 
+	/** Something the screens draw changed without a new state (e.g. icons arrived): rebuild them. */
+	static void changed() {
+		version++;
+	}
+
 	static void log(String kind, String text) {
 		log.addLast(new LogLine(kind, text));
 		while (log.size() > 8) {
@@ -86,6 +91,28 @@ public final class ClientState {
 
 	public static JsonObject state() {
 		return state;
+	}
+
+	private static int followedVersion = -1;
+	private static java.util.UUID followed;
+
+	/** The Minecraft UUID of the player this person follows (they glow for them), or null. */
+	public static java.util.UUID followed() {
+		if (followedVersion != version) {
+			followedVersion = version;
+			followed = null;
+			int seat = integer(state, "following", -1);
+			for (JsonObject s : objects(state, "seats")) {
+				if (seat >= 0 && integer(s, "id", -2) == seat) {
+					try {
+						followed = java.util.UUID.fromString(str(s, "uuid", ""));
+					} catch (IllegalArgumentException e) {
+						followed = null; // a test seat with a made-up id
+					}
+				}
+			}
+		}
+		return followed;
 	}
 
 	/** Changes whenever new state or log lines arrive, so screens know to rebuild. */
@@ -129,6 +156,7 @@ public final class ClientState {
 				case null -> o.add(key, com.google.gson.JsonNull.INSTANCE);
 				case Number n -> o.addProperty(key, n);
 				case Boolean b -> o.addProperty(key, b);
+				case JsonElement element -> o.add(key, element);
 				case List<?> list -> {
 					JsonArray array = new JsonArray();
 					for (Object item : list) {

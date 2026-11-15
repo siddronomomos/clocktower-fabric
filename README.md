@@ -27,6 +27,9 @@ To play the official characters and the Trouble Brewing, Sects & Violets and Bad
 toolmaker data files into `config/clocktower/botc/`. They aren't part of the mod. See
 [docs/SCRIPTS.md](docs/SCRIPTS.md#the-official-characters-and-base-scripts).
 
+The grimoire shows a pixel-art icon for every character; reminder tokens show their character's icon. The icons are in
+the mod's assets and can be replaced; see [docs/ICONS.md](docs/ICONS.md).
+
 Optional: put a night order in `config/clocktower/night_order.json`, extra role packs in `config/clocktower/packs/`,
 and scripts in `config/clocktower/scripts/`. Then run `/clocktower reload` or restart. See
 [docs/SCRIPTS.md](docs/SCRIPTS.md).
@@ -52,6 +55,8 @@ Players press **G** to see their character, vote and keep notes.
   work with any permission mod that supports the Fabric Permission API, and fall back to vanilla op levels.
 - **Chat:** the mod doesn't touch normal chat. It only sends system messages to specific players, so chat mods and the
   **Essential** client mod are unaffected. Essential is a client-side mod; players can use it freely.
+- **Entity Model Features / Entity Texture Features:** optional. With the *Clocktower Animations* resource pack they
+  give the executioner a custom animated model. See [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
 - **Saving:** a game in progress isn't saved across server restarts yet.
 
 ## Not official
@@ -71,6 +76,7 @@ among other things requires community content to be free and non-commercial.
 | `gradlew runClient` | Opens Minecraft with the mod (single-player worlds with cheats on let you be Storyteller) |
 | `gradlew runServer` | Runs a dev server in `run/` (accept the EULA in `run/eula.txt` first) |
 | `gradlew test runUiScreenshots` | Development: screenshots of the grimoire screens with sample states, in `run/uitest/screenshots` |
+| `gradlew runWorldCheckPack` | Development: the world check with the animation pack on (needs the EMF and ETF jars in `run/worldcheck-pack/mods`) |
 | `gradlew runWorldCheck` | Development: plays a short game in a real single-player world and checks the circle there; screenshots in `run/worldcheck/screenshots`, problems in `run/worldcheck/worldcheck-findings.txt` |
 
 | Folder | What goes there |
@@ -81,13 +87,16 @@ among other things requires community content to be free and non-commercial.
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
 | `src/main/java/dev/clocktower/mc` | Minecraft glue: networking, the few `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The mod's own data files |
-| `src/client/java` | Client-only code: the grimoire screens, info-card overlay, G key; never loaded on a dedicated server |
+| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, G key, the follow glow (`mixin/`); never loaded on a dedicated server |
+| `resourcepack/clocktower-animations` | The optional resource pack for Entity Model Features and Entity Texture Features |
 | `src/test/java` | Unit tests |
 
 ## Documentation
 
 - [docs/GRIMOIRE.md](docs/GRIMOIRE.md): the Storyteller's and players' grimoire screens
 - [docs/CIRCLE.md](docs/CIRCLE.md): the circle of cushions, the voting clock, executions and `settings.json`
+- [docs/ICONS.md](docs/ICONS.md): character icons (also used by reminder tokens), and how to change them
+- [docs/ANIMATIONS.md](docs/ANIMATIONS.md): the five execution styles and the optional resource pack
 - [docs/COMMANDS.md](docs/COMMANDS.md): the few chat commands that remain, and permissions
 - [docs/SCRIPTS.md](docs/SCRIPTS.md): script, role pack and night order files
 - [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds
