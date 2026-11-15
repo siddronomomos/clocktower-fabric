@@ -39,6 +39,8 @@ public final class ClocktowerServer {
 	private static MinecraftServer server;
 	private static Controller controller;
 	private static final HudBars HUD_BARS = new HudBars();
+	/** Simple Voice Chat's groups, set by {@link VoiceChat} when voice chat is installed. */
+	private static dev.clocktower.server.VoiceGroups voice = dev.clocktower.server.VoiceGroups.NONE;
 
 	private ClocktowerServer() {
 	}
@@ -134,6 +136,32 @@ public final class ClocktowerServer {
 					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ()));
 			}
 		}, ClocktowerServer::loadData);
+		controller.attachVoice(voice);
+	}
+
+	/** Development: is voice chat running, and which group a player is in (for the world check). */
+	public static boolean voiceAvailable() {
+		return voice.available();
+	}
+
+	public static java.util.Optional<UUID> voiceGroupOf(UUID player) {
+		return voice.groupOf(player);
+	}
+
+	/** Called by the voice chat plugin: Clocktower can use Simple Voice Chat's groups. */
+	static void useVoice(dev.clocktower.server.VoiceGroups groups) {
+		voice = groups;
+		if (controller != null) {
+			controller.attachVoice(groups);
+		}
+	}
+
+	/** Runs something on the server thread (voice chat's events may come from elsewhere). */
+	static void onServerThread(Runnable task) {
+		MinecraftServer current = server;
+		if (current != null) {
+			current.execute(task);
+		}
 	}
 
 	/**

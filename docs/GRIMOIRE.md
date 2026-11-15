@@ -53,6 +53,8 @@ the icons.
 - *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, *Give back ghost vote*
 - *Follow*, *Tell…*, *Show grimoire…* (the whole grimoire as text, editable before it's sent), *Set seat here*,
   *Set home here*, *Substitute…*, *Traveller leaves*, and in setup *Remove from game*
+- with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
+  [VOICECHAT.md](VOICECHAT.md))
 
 **Reminder tokens:** drag one to another seat to move it; right-click it to make it public (★, shown in everyone's
 grimoire) or private again; shift-click it to remove it. The token picker lists the tokens of the characters in play,

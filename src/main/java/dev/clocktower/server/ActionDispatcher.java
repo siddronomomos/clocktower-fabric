@@ -104,6 +104,9 @@ final class ActionDispatcher {
 			case "seat.all" -> c.seatEveryone(actor);
 			case "everyone.square" -> c.seatEveryone(actor);
 			case "everyone.home" -> c.everyoneHome(actor);
+			case "voice.join" -> c.joinVoiceGroupOf(actor, a.seat("seat"));
+			case "voice.leave" -> c.leaveVoiceGroup(actor);
+			case "voice.bring" -> c.bringIntoVoiceGroup(actor, a.seat("seat"), a.seat("to"));
 			case "place.seat" -> c.placeSeat(actor, a.seat("seat"));
 			case "place.home" -> c.placeHome(actor, a.seat("seat"));
 			case "place.auto" -> c.autoSeats(actor);

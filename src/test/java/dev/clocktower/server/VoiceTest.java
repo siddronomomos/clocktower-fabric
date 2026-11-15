@@ -1,0 +1,211 @@
+package dev.clocktower.server;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Simple Voice Chat groups: everyone home, the town square, following, and the Storyteller's buttons. */
+class VoiceTest {
+	/** Voice chat in memory: who is connected, and who is in which group. */
+	static final class FakeVoice implements VoiceGroups {
+		final Set<UUID> connected = new HashSet<>();
+		final Map<UUID, UUID> groupOf = new HashMap<>();
+		final Map<String, UUID> ownGroups = new HashMap<>();
+		final Map<UUID, String> names = new HashMap<>();
+		boolean removed;
+
+		@Override
+		public boolean available() {
+			return true;
+		}
+
+		@Override
+		public boolean join(UUID player, String key, String name) {
+			if (!connected.contains(player)) {
+				return false;
+			}
+			UUID group = ownGroups.computeIfAbsent(key, k -> UUID.randomUUID());
+			names.put(group, name);
+			groupOf.put(player, group);
+			return true;
+		}
+
+		@Override
+		public boolean joinGroup(UUID player, UUID group) {
+			if (!connected.contains(player)) {
+				return false;
+			}
+			groupOf.put(player, group);
+			return true;
+		}
+
+		@Override
+		public void leave(UUID player) {
+			groupOf.remove(player);
+		}
+
+		@Override
+		public Optional<UUID> groupOf(UUID player) {
+			return Optional.ofNullable(groupOf.get(player));
+		}
+
+		@Override
+		public void removeOwnGroups() {
+			removed = true;
+			groupOf.values().removeIf(ownGroups::containsValue);
+			ownGroups.clear();
+		}
+
+		String groupName(UUID player) {
+			UUID group = groupOf.get(player);
+			return group == null ? null : names.get(group);
+		}
+	}
+
+	private FakeMessenger chat;
+	private Controller controller;
+	private final FakeVoice voice = new FakeVoice();
+	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
+	private final List<Actor> players = new ArrayList<>();
+	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
+
+	@TempDir
+	Path config;
+
+	@BeforeEach
+	void setUp() {
+		chat = new FakeMessenger();
+		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
+		controller.attachStage(new CircleStage(controller.settings(), c -> { }), config.resolve(Settings.FILE_NAME));
+		controller.attachVoice(voice);
+		controller.newGame(host, "tb");
+		for (int i = 1; i <= 5; i++) {
+			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
+			players.add(p);
+			controller.addPlayer(host, p.id(), p.name());
+			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			if (i != 5) {
+				voice.connected.add(p.id()); // Player5 doesn't use voice chat
+			}
+		}
+		voice.connected.add(host.id());
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.start(host);
+	}
+
+	private Actor p(int n) {
+		return players.get(n - 1);
+	}
+
+	/** Everyone home needs at least one home: give Player1 one by hand. */
+	private void everyoneHome() {
+		controller.attachServer(new Players() {
+			@Override
+			public List<Person> online() {
+				return List.of();
+			}
+
+			@Override
+			public Optional<Location> locationOf(UUID id) {
+				return Optional.of(new Location("minecraft:overworld", 20, 64, 20));
+			}
+		}, null);
+		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":1}");
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+	}
+
+	@Test
+	void everyoneHomePutsEachPlayerAloneInTheirOwnGroup() {
+		everyoneHome();
+		assertEquals("Player1's home", voice.groupName(p(1).id()));
+		assertEquals("Player2's home", voice.groupName(p(2).id()));
+		assertNotEquals(voice.groupOf(p(1).id()), voice.groupOf(p(2).id()), "nobody hears anyone");
+		assertTrue(chat.received(host.id(), "Each player is in their own voice group. Not using voice chat: Player5."));
+		assertEquals(Optional.empty(), voice.groupOf(host.id()), "the Storyteller stays out");
+
+		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		for (Actor p : players) {
+			assertEquals(Optional.empty(), voice.groupOf(p.id()), "the town square takes everyone out of their groups");
+		}
+	}
+
+	@Test
+	void theStorytellerListensInAndLetsPlayersVisitEachOther() {
+		everyoneHome();
+		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
+		assertEquals(voice.groupOf(p(2).id()), voice.groupOf(host.id()));
+		assertTrue(chat.received(host.id(), "You're in Player2's voice group."));
+
+		controller.handleAction(host, "{\"a\":\"voice.bring\",\"seat\":3,\"to\":1}");
+		assertEquals(voice.groupOf(p(1).id()), voice.groupOf(p(3).id()), "Player3 visits Player1");
+
+		controller.handleAction(host, "{\"a\":\"voice.bring\",\"seat\":5,\"to\":1}");
+		assertEquals("Player5 isn't using voice chat.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+
+		controller.handleAction(host, "{\"a\":\"voice.leave\"}");
+		assertEquals(Optional.empty(), voice.groupOf(host.id()));
+
+		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
+		assertEquals("Player2 isn't in a voice group.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+	}
+
+	@Test
+	void whoeverFollowsAPlayerGoesWithThemFromGroupToGroup() {
+		everyoneHome();
+		controller.follow(host, 2);
+		assertEquals(voice.groupOf(p(2).id()), voice.groupOf(host.id()), "into the group they're in now");
+
+		// Player2 joins another group through the voice chat's own screen.
+		UUID other = UUID.randomUUID();
+		voice.joinGroup(p(2).id(), other);
+		controller.voiceGroupChanged(p(2).id(), other);
+		assertEquals(Optional.of(other), voice.groupOf(host.id()));
+
+		controller.voiceGroupChanged(p(2).id(), null);
+		assertEquals(Optional.empty(), voice.groupOf(host.id()), "and out of it when they leave");
+
+		voice.joinGroup(p(2).id(), other);
+		controller.voiceGroupChanged(p(2).id(), other);
+		controller.follow(host, 2);
+		assertEquals(Optional.empty(), voice.groupOf(host.id()), "stopping following leaves their group");
+	}
+
+	@Test
+	void theGameEndingRemovesClocktowersGroups() {
+		everyoneHome();
+		controller.endGame(host);
+		assertTrue(voice.removed);
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()));
+	}
+
+	@Test
+	void nominationsBringEveryoneBackToTheSquare() {
+		controller.next(host); // day
+		everyoneHome();
+		assertTrue(voice.groupOf(p(1).id()).isPresent());
+		controller.startNominations(host);
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "seated for nominations, they hear each other again");
+	}
+
+	@Test
+	void withoutVoiceChatTheButtonsSaySo() {
+		assertTrue(chat.lastState(host.id()).get("voice").getAsBoolean());
+		controller.attachVoice(VoiceGroups.NONE);
+		assertFalse(chat.lastState(host.id()).get("voice").getAsBoolean(), "the grimoire hides the voice buttons");
+		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
+		assertEquals("Simple Voice Chat isn't running on this server.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+	}
+}

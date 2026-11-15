@@ -26,7 +26,8 @@ The circle is only the starting layout. Each seat can be anywhere: a bench, a ba
 - **Seats on circle** puts every seat back on the circle.
 - **Set home here**: where that seat's player goes at night.
 - **Everyone home** sends every player with a home to it; the others stay put, and you're told who. Nobody is pulled back
-  to their seat until **Town square**, which seats everyone again. Nothing moves home on its own.
+  to their seat until **Town square**, which seats everyone again. Nothing moves home on its own. With Simple Voice
+  Chat, each player is also alone in their home's voice group until the town square (see [VOICECHAT.md](VOICECHAT.md)).
 - **Build circle here** moves the town square, which is the centre of the circle and the clock.
 
 Seats and homes are numbered by seat (seat 1 is the first player in the circle) and saved in `settings.json`

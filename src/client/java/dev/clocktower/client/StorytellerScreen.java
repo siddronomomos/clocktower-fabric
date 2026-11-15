@@ -313,6 +313,10 @@ final class StorytellerScreen extends GrimoireScreen {
 		m.add("Show grimoire…", () -> showGrimoire(id));
 		m.add("Set seat here", () -> ClientState.act("place.seat", "seat", id));
 		m.add("Set home here", () -> ClientState.act("place.home", "seat", id));
+		if (ClientState.bool(ClientState.state(), "voice")) {
+			m.add("Join their voice group", () -> ClientState.act("voice.join", "seat", id));
+			m.add("Let someone into their group…", () -> pickVisitor(id));
+		}
 		m.add("Substitute…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Who takes " + seatName(id) + "'s seat?",
 			"Their Minecraft name (they must be online)", "", n -> ClientState.act("substitute", "seat", id, "player", n))));
 		if (ClientState.str(seat, "traveller", null) != null && !setup) {
@@ -324,6 +328,17 @@ final class StorytellerScreen extends GrimoireScreen {
 				selectedSeat = null;
 			});
 		}
+	}
+
+	/** Chooses a player to put into {@code host}'s voice group (a visit at night, say). */
+	private void pickVisitor(int host) {
+		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "seats").stream()
+			.filter(seat -> ClientState.integer(seat, "id", -1) != host)
+			.map(seat -> new PickerScreen.Option(String.valueOf(ClientState.integer(seat, "id", -1)), ClientState.str(seat, "name", "?"),
+				"Puts them in " + seatName(host) + "'s voice group", ClientState.obj(seat, "char")))
+			.toList();
+		minecraft.setScreenAndShow(new PickerScreen(this, "Who joins " + seatName(host) + "'s voice group?", options,
+			o -> ClientState.act("voice.bring", "seat", Integer.parseInt(o.id()), "to", host)));
 	}
 
 	private void killFromMenu(int id, boolean night) {
@@ -424,6 +439,9 @@ final class StorytellerScreen extends GrimoireScreen {
 			button("Declare a winner…", this::declareWinner);
 		}
 		buttons("Everyone home", () -> ClientState.act("everyone.home"), "Town square", () -> ClientState.act("everyone.square"));
+		if (ClientState.bool(s, "voice")) {
+			button("Leave my voice group", () -> ClientState.act("voice.leave"));
+		}
 		buttons("Build circle here", () -> ClientState.act("place.centre"), "Seats on circle", () -> ClientState.act("place.auto"));
 		dangerButton(phase.equals("ended") ? "Close the game" : "End the game", () -> ClientState.act("end"));
 		gap(4);

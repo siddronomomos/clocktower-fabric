@@ -7,6 +7,8 @@ nominations and votes.
 - **Install it on the server and on every player's client** (with Fabric API) to get the grimoire screens: press
   **G** in game. Players without the client mod can still join and play through chat, but they don't get the screens.
   See [docs/GRIMOIRE.md](docs/GRIMOIRE.md).
+- Optional: **Simple Voice Chat** on the server gives every home its own voice group and lets the Storyteller listen in
+  and follow players between groups. See [docs/VOICECHAT.md](docs/VOICECHAT.md).
 
 ## Run a server on this PC
 
@@ -77,6 +79,7 @@ among other things requires community content to be free and non-commercial.
 | `gradlew runServer` | Runs a dev server in `run/` (accept the EULA in `run/eula.txt` first) |
 | `gradlew test runUiScreenshots` | Development: screenshots of the grimoire screens with sample states, in `run/uitest/screenshots` |
 | `gradlew runWorldCheckPack` | Development: the world check with the animation pack on (needs the EMF and ETF jars in `run/worldcheck-pack/mods`) |
+| `gradlew runWorldCheckVoice` | Development: the world check with Simple Voice Chat running (needs its jar in `run/worldcheck-voice/mods`) |
 | `gradlew runWorldCheck` | Development: plays a short game in a real single-player world and checks the circle there; screenshots in `run/worldcheck/screenshots`, problems in `run/worldcheck/worldcheck-findings.txt` |
 
 | Folder | What goes there |
@@ -95,6 +98,7 @@ among other things requires community content to be free and non-commercial.
 
 - [docs/GRIMOIRE.md](docs/GRIMOIRE.md): the Storyteller's and players' grimoire screens
 - [docs/CIRCLE.md](docs/CIRCLE.md): the circle of cushions, the voting clock, executions and `settings.json`
+- [docs/VOICECHAT.md](docs/VOICECHAT.md): voice groups with Simple Voice Chat (optional)
 - [docs/ICONS.md](docs/ICONS.md): character icons (also used by reminder tokens), and how to change them
 - [docs/ANIMATIONS.md](docs/ANIMATIONS.md): the five execution styles and the optional resource pack
 - [docs/COMMANDS.md](docs/COMMANDS.md): the few chat commands that remain, and permissions

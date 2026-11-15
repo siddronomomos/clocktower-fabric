@@ -9,6 +9,11 @@ base {
 repositories {
 	// Loom adds the Minecraft and Fabric repositories automatically.
 	mavenCentral()
+	// Simple Voice Chat's plugin API (compile-only: the mod works without voice chat).
+	maven {
+		url = 'https://maven.maxhenkel.de/repository/public'
+		content { includeGroup 'de.maxhenkel.voicechat' }
+	}
 }
 
 loom {
@@ -52,6 +57,16 @@ loom {
 			vmArg "-Dclocktower.worldcheck.pack=file/clocktower-animations"
 			runDir "run/worldcheck-pack"
 		}
+		// The same check with Simple Voice Chat running: home groups, follow and the town square.
+		// Put voicechat-fabric-<version>.jar in run/worldcheck-voice/mods first. Run "gradlew runWorldCheckVoice".
+		worldCheckVoice {
+			client()
+			name "World check with Simple Voice Chat"
+			vmArg "-Dfabric.client.gametest"
+			vmArg "-Dfabric.client.gametest.modid=clocktower"
+			vmArg "-Dclocktower.worldcheck.voice=true"
+			runDir "run/worldcheck-voice"
+		}
 	}
 }
 
@@ -59,6 +74,8 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Simple Voice Chat's API: only to compile against. Voice chat itself is optional (see docs/VOICECHAT.md).
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
 
 	// Unit tests for the game engine (run with: gradlew test)
 	testImplementation platform("org.junit:junit-bom:${project.junit_version}")

@@ -229,9 +229,24 @@ public final class WorldCheck implements FabricClientGameTest {
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.home\"}"));
 			context.waitTicks(10);
 			expectNear(server, me, x - 8.5, y, z - 8.5, "sent home");
+			boolean withVoice = Boolean.getBoolean("clocktower.worldcheck.voice");
+			if (withVoice) {
+				// Simple Voice Chat is running: going home put this player alone in their home's voice group.
+				boolean available = server.computeOnServer(s -> ClocktowerServer.voiceAvailable());
+				java.util.Optional<UUID> group = server.computeOnServer(s -> ClocktowerServer.voiceGroupOf(me.id()));
+				if (!available) {
+					findings.add("Simple Voice Chat is installed, but Clocktower didn't connect to it");
+				} else if (group.isEmpty()) {
+					findings.add("after \"Everyone home\", the player wasn't in a voice group");
+				}
+				shot(context, "32-voice-home-group");
+			}
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}"));
 			context.waitTicks(10);
 			expectNear(server, me, x + 7.5, y + 3, z - 0.5, "back in their seat from the town square");
+			if (withVoice && server.computeOnServer(s -> ClocktowerServer.voiceGroupOf(me.id())).isPresent()) {
+				findings.add("after the town square, the player was still in a voice group");
+			}
 
 			// Following: the followed player glows for the follower only. Here the client stands in as a
 			// Storyteller following seat 1 (this player), straight after its state arrives.

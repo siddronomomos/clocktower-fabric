@@ -19,6 +19,9 @@
 		],
 		"fabric-client-gametest": [
 			"dev.clocktower.client.WorldCheck"
+		],
+		"voicechat": [
+			"dev.clocktower.mc.VoiceChat"
 		]
 	},
 	"mixins": [
@@ -27,6 +30,9 @@
 			"environment": "client"
 		}
 	],
+	"suggests": {
+		"voicechat": "*"
+	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

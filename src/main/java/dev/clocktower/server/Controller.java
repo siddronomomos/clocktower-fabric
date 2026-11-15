@@ -71,6 +71,7 @@ public final class Controller {
 	private final Map<UUID, String> lastState = new HashMap<>();
 	private Stage stage = Stage.NONE;
 	private Players players = Players.NONE;
+	private VoiceGroups voice = VoiceGroups.NONE;
 	private Supplier<ServerData> reloader;
 	/** People who opened a grimoire while outside the game, and whether they may host. */
 	private final Map<UUID, Boolean> lobby = new HashMap<>();
@@ -175,6 +176,12 @@ public final class Controller {
 		this.settingsFile = newSettingsFile;
 		stage.settingsChanged(settings);
 		lastView = null;
+	}
+
+	/** Connects Simple Voice Chat's groups (when it is installed). */
+	public void attachVoice(VoiceGroups newVoice) {
+		this.voice = Objects.requireNonNull(newVoice, "voice");
+		pushStates();
 	}
 
 	/** Connects the server: who is online and where, and how to reload the config folder. */
@@ -320,12 +327,22 @@ public final class Controller {
 			Integer was = session.following.get(actor.id());
 			if (seatId < 0 || was != null && was == seatId) {
 				session.following.remove(actor.id());
+				// Out of the group they followed someone into.
+				Optional<UUID> theirs = session.game.findSeat(was == null ? -1 : was).flatMap(Controller::playerUuid).flatMap(voice::groupOf);
+				if (theirs.isPresent() && voice.groupOf(actor.id()).equals(theirs)) {
+					voice.leave(actor.id());
+				}
 				reply(actor, Line.Kind.FEEDBACK, "You stopped following.");
 				return;
 			}
 			Seat seat = session.game.seat(seatId);
 			session.following.put(actor.id(), seat.id());
-			reply(actor, Line.Kind.FEEDBACK, "You're following " + seat.name() + ". They glow for you.");
+			boolean withVoice = voice.available() && playerUuid(seat).isPresent();
+			if (withVoice) {
+				moveFollower(actor.id(), voice.groupOf(playerUuid(seat).get()).orElse(null));
+			}
+			reply(actor, Line.Kind.FEEDBACK, "You're following " + seat.name() + ". They glow for you"
+				+ (withVoice ? ", and you go into any voice group they're in." : "."));
 		});
 	}
 
@@ -613,6 +630,7 @@ public final class Controller {
 			revealGrimoire(game);
 			flush();
 			session = null;
+			voice.removeOwnGroups();
 			stage.clear();
 			lastView = null;
 			reply(actor, Line.Kind.FEEDBACK, "The game is closed.");
@@ -1217,7 +1235,9 @@ public final class Controller {
 			session.game.announce("Nominations are open" + (seconds > 0 ? " (" + duration(seconds) + ")" : "") + ". Take your seats.");
 			soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
 		}
+		session.atHome = false;
 		stage.seatEveryone(seatViews());
+		toTownSquare();
 	}
 
 	/** The Storyteller ends the discussion early. */
@@ -1528,7 +1548,121 @@ public final class Controller {
 			if (!homeless.isEmpty()) {
 				reply(actor, Line.Kind.WARNING, "No home yet, so they stayed put: " + String.join(", ", homeless) + ".");
 			}
+			// With voice chat, each player is alone in their home's group: nobody hears anyone until the town square.
+			if (voice.available()) {
+				List<String> silent = new ArrayList<>();
+				for (Seat seat : seats) {
+					Optional<UUID> id = playerUuid(seat);
+					if (id.isEmpty() || !voice.join(id.get(), homeGroup(seat), seat.name() + "'s home")) {
+						silent.add(seat.name());
+					}
+				}
+				syncAllFollowers();
+				reply(actor, Line.Kind.FEEDBACK, "Each player is in their own voice group."
+					+ (silent.isEmpty() ? "" : " Not using voice chat: " + String.join(", ", silent) + "."));
+			}
 		});
+	}
+
+	// ======================================================= voice chat
+
+	private static String homeGroup(Seat seat) {
+		return "home:" + seat.id();
+	}
+
+	/** Everyone back in the circle: out of their voice groups, so they hear each other again. */
+	private void toTownSquare() {
+		if (!voice.available()) {
+			return;
+		}
+		session.game.seats().forEach(seat -> playerUuid(seat).ifPresent(voice::leave));
+		voice.leave(session.storyteller);
+		session.following.keySet().forEach(voice::leave);
+	}
+
+	private void requireVoice() {
+		if (!voice.available()) {
+			throw new GameRuleException("Simple Voice Chat isn't running on this server.");
+		}
+	}
+
+	/** The Storyteller joins the voice group a player is in, to listen in on their home. */
+	public void joinVoiceGroupOf(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			requireVoice();
+			Seat seat = seatNamed(name);
+			UUID group = playerUuid(seat).flatMap(voice::groupOf)
+				.orElseThrow(() -> new GameRuleException(seat.name() + " isn't in a voice group."));
+			if (!voice.joinGroup(actor.id(), group)) {
+				throw new GameRuleException("You aren't connected to voice chat.");
+			}
+			reply(actor, Line.Kind.FEEDBACK, "You're in " + seat.name() + "'s voice group.");
+		});
+	}
+
+	/** The Storyteller leaves whatever voice group they are in. */
+	public void leaveVoiceGroup(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			requireVoice();
+			voice.leave(actor.id());
+			reply(actor, Line.Kind.FEEDBACK, "You left your voice group.");
+		});
+	}
+
+	/** The Storyteller lets one player into another's voice group (two players talking at night, say). */
+	public void bringIntoVoiceGroup(Actor actor, String guestName, String hostName) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			requireVoice();
+			Seat guest = seatNamed(guestName);
+			Seat host = seatNamed(hostName);
+			if (guest.id() == host.id()) {
+				throw new GameRuleException("Choose someone else to join " + host.name() + ".");
+			}
+			UUID group = playerUuid(host).flatMap(voice::groupOf)
+				.orElseThrow(() -> new GameRuleException(host.name() + " isn't in a voice group."));
+			UUID guestId = playerUuid(guest).orElseThrow(() -> new GameRuleException(guest.name() + " isn't using voice chat."));
+			if (!voice.joinGroup(guestId, group)) {
+				throw new GameRuleException(guest.name() + " isn't using voice chat.");
+			}
+			syncFollowersOf(guestId, group);
+			reply(actor, Line.Kind.FEEDBACK, guest.name() + " is in " + host.name() + "'s voice group.");
+		});
+	}
+
+	/**
+	 * Voice chat says a player joined a group (or left one: {@code group} null). Whoever follows them goes with
+	 * them. Called by the voice chat glue on the server thread.
+	 */
+	public void voiceGroupChanged(UUID player, UUID group) {
+		if (session == null || !voice.available()) {
+			return;
+		}
+		syncFollowersOf(player, group);
+	}
+
+	private void syncFollowersOf(UUID player, UUID group) {
+		session.following.forEach((follower, seatId) -> {
+			Optional<UUID> followed = session.game.findSeat(seatId).flatMap(Controller::playerUuid);
+			if (followed.isPresent() && followed.get().equals(player) && !follower.equals(player)) {
+				moveFollower(follower, group);
+			}
+		});
+	}
+
+	private void syncAllFollowers() {
+		session.following.forEach((follower, seatId) -> session.game.findSeat(seatId).flatMap(Controller::playerUuid)
+			.ifPresent(followed -> moveFollower(follower, voice.groupOf(followed).orElse(null))));
+	}
+
+	private void moveFollower(UUID follower, UUID group) {
+		if (group == null) {
+			voice.leave(follower);
+		} else if (!voice.groupOf(follower).equals(Optional.of(group))) {
+			voice.joinGroup(follower, group);
+		}
 	}
 
 	/** The Storyteller gives a dead player back their ghost vote. */
@@ -1558,6 +1692,7 @@ public final class Controller {
 			}
 			session.atHome = false;
 			stage.seatEveryone(seatViews());
+			toTownSquare();
 		});
 	}
 
@@ -1814,6 +1949,7 @@ public final class Controller {
 			com.google.gson.JsonObject grimoire = Snapshots.storyteller(session, characterPool(), scripts, settings);
 			grimoire.addProperty("following", session.following.get(session.storyteller));
 			grimoire.add("hud", hudJson(session.storyteller));
+			grimoire.addProperty("voice", voice.available());
 			Snapshots.markNightSteps(grimoire, session.nightDone());
 			next.put(session.storyteller, grimoire.toString());
 			for (Seat seat : session.game.seats()) {
