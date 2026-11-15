@@ -108,6 +108,13 @@ public final class Snapshots {
 		addSettings(root, settings);
 		root.add("voteCounts", voteCounts(session));
 		root.add("dayTimer", dayTimer(session));
+		// Last night's deaths, for the "Show night deaths" button.
+		JsonArray deaths = new JsonArray();
+		if (game.phase() == Phase.DAY) {
+			session.nightDeaths.forEach(id -> game.findSeat(id).ifPresent(seat -> deaths.add(seat.name())));
+		}
+		root.add("nightDeaths", deaths);
+		root.addProperty("nightDeathsShown", session.nightDeathsShown);
 
 		JsonArray sheet = new JsonArray();
 		if (game.phase().isNight()) {
@@ -299,6 +306,15 @@ public final class Snapshots {
 			styles.add(o);
 		}
 		root.add("executionStyles", styles);
+		JsonArray deathStyles = new JsonArray();
+		for (NightDeathStyle style : NightDeathStyle.values()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("id", style.id());
+			o.addProperty("label", style.label());
+			o.addProperty("description", style.description());
+			deathStyles.add(o);
+		}
+		root.add("nightDeathStyles", deathStyles);
 	}
 
 	/**

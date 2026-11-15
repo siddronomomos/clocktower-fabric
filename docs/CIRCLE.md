@@ -12,8 +12,10 @@ next games. Press it again to move the circle.
 - One cushion per player, clockwise seen from above, starting north of the centre (the same order as the grimoire).
 - Players are sat on their cushion when the game starts, when nominations open and at dusk. **Seat everyone** does it
   at any time. During nominations they're kept seated: anyone who stands up is sat down again within a second.
-- In the middle lies a clock on the floor: a netherite hub with a short golden hand and a long one. When someone is
-  nominated, the short hand points at the nominator and the long hand at the nominee. A text above shows the day, the
+- In the middle lies a clock on the floor: a netherite hub with a short golden hand and a long one, drawn by the mod
+  (pictures in its assets). When someone is nominated, the short hand points at the nominator and the long hand at
+  the nominee. Players need the client mod or the animation pack to see the drawn clock; with `"clock": {"drawn":
+  false}` it's made of gold and netherite blocks instead, which everyone sees. A text above shows the day, the
   timer, the nominee or the vote count.
 - When the game ends, the circle is removed.
 
@@ -96,7 +98,9 @@ cushion, now grey if they died. The style (or *Random*) is a setting, changed wi
   },
   "vote": { "moveSeconds": 0.6, "pauseSeconds": 0.4, "countdownSeconds": 3 },
   "day": { "discussionMinutes": 5, "nominationMinutes": 5 },
-  "execution": { "animation": true, "style": "random" }
+  "execution": { "animation": true, "style": "random" },
+  "nightDeaths": { "automatic": true, "style": "random" },
+  "clock": { "drawn": true }
 }
 ```
 
@@ -113,6 +117,9 @@ cushion, now grey if they died. The style (or *Random*) is a setting, changed wi
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
 | `execution.animation` | `false` to skip the execution animation. |
 | `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil` or `judgement`: the default for new games. |
+| `nightDeaths.automatic` | `true`: deaths in the night are shown at dawn (or at the town square). `false`: only with *Show night deaths*. |
+| `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `candle`. See [ANIMATIONS.md](ANIMATIONS.md). |
+| `clock.drawn` | `true`: the mod's drawn hands and hub. `false`: gold and netherite blocks, for servers where players don't have the client mod. |
 
 The Storyteller can change everything except the circle's position with the **settings gear** in the bottom-left
 corner of the grimoire (hosts also have it in the lobby). It checks the values, saves `settings.json` and applies them

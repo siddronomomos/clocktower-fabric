@@ -23,7 +23,9 @@ import java.util.regex.Pattern;
   *              "seats": [{"x": 3.5, "y": 64, "z": 0.5}, null], "homes": [{"x": 40.5, "y": 70, "z": 12.5}]},
  *   "vote": {"moveSeconds": 0.6, "pauseSeconds": 0.4, "countdownSeconds": 3},
  *   "day": {"discussionMinutes": 5, "nominationMinutes": 5},
- *   "execution": {"animation": true, "style": "random"}
+ *   "execution": {"animation": true, "style": "random"},
+ *   "nightDeaths": {"automatic": true, "style": "random"},
+ *   "clock": {"drawn": true}
  * }</pre>
  *
   * <p>Seats go round a circle around the centre unless a seat has its own place in
@@ -31,13 +33,23 @@ import java.util.regex.Pattern;
   * works: benches, a hall, a table. {@code homes} are where each seat's player goes at
   * night when the Storyteller sends everyone home.
   *
+  * <p>{@code nightDeaths}: how the night's deaths are shown at dawn ({@link NightDeathStyle}); with
+  * {@code automatic} false, only when the Storyteller presses "Show night deaths".
+  * {@code clock.drawn}: the clock's hands and hub are the mod's own pixel art (players need the client mod or
+  * the animation pack to see them); false uses gold and netherite blocks, which everyone sees.
+  *
   * <p>{@code radius} 0 means "fit the number of players". {@code y} is the floor
  * the cushions sit on. Day times are in minutes; 0 means no time limit. Wrong values are replaced by the defaults and reported.
  */
-public record Settings(Circle circle, Vote vote, Day day, boolean executionAnimation, String executionStyle) {
+public record Settings(Circle circle, Vote vote, Day day, boolean executionAnimation, String executionStyle,
+                       NightDeaths nightDeaths, boolean drawnClock) {
 	public static final String FILE_NAME = "settings.json";
 	private static final Pattern BLOCK_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+	/** How deaths in the night are shown at dawn: by themselves, or when the Storyteller asks; in which style. */
+	public record NightDeaths(boolean automatic, String style) {
+	}
 
 	/** A place in the world: the floor a seat's cushion stands on, or where a player stands at home. */
 	public record Pos(double x, double y, double z) {
@@ -153,11 +165,11 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 
 	public static Settings defaults() {
 		return new Settings(new Circle(false, "minecraft:overworld", 0.5, 64, 0.5, 0, "minecraft:red_wool", "minecraft:gray_wool"),
-			new Vote(0.6, 0.4, 3), new Day(5, 5), true, ExecutionStyle.RANDOM);
+			new Vote(0.6, 0.4, 3), new Day(5, 5), true, ExecutionStyle.RANDOM, new NightDeaths(true, NightDeathStyle.RANDOM), true);
 	}
 
 	public Settings withCircle(Circle newCircle) {
-		return new Settings(newCircle, vote, day, executionAnimation, executionStyle);
+		return new Settings(newCircle, vote, day, executionAnimation, executionStyle, nightDeaths, drawnClock);
 	}
 
 	/** Reads settings, falling back to the default for anything missing or wrong (listed in {@code problems}). */
@@ -174,6 +186,8 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		JsonObject v = object(root, "vote");
 		JsonObject e = object(root, "execution");
 		JsonObject dy = object(root, "day");
+		JsonObject nd = object(root, "nightDeaths");
+		JsonObject ck = object(root, "clock");
 		Circle dc = d.circle();
 		Circle circle = new Circle(
 			bool(c, "placed", dc.placed()),
@@ -201,7 +215,14 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			problems.add(FILE_NAME + ": \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues()) + "; using random.");
 			style = ExecutionStyle.RANDOM;
 		}
-		return new Settings(circle, vote, day, bool(e, "animation", d.executionAnimation()), style);
+		String deathStyle = nd.has("style") ? text(nd, "style") : d.nightDeaths().style();
+		if (!NightDeathStyle.settingValues().contains(deathStyle)) {
+			problems.add(FILE_NAME + ": night deaths' \"style\" must be one of " + String.join(", ", NightDeathStyle.settingValues())
+				+ "; using random.");
+			deathStyle = NightDeathStyle.RANDOM;
+		}
+		return new Settings(circle, vote, day, bool(e, "animation", d.executionAnimation()), style,
+			new NightDeaths(bool(nd, "automatic", d.nightDeaths().automatic()), deathStyle), bool(ck, "drawn", d.drawnClock()));
 	}
 
 	/** The settings that can be changed from the grimoire: everything except where the circle is. */
@@ -209,6 +230,8 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		"vote", java.util.Set.of("moveSeconds", "pauseSeconds", "countdownSeconds"),
 		"day", java.util.Set.of("discussionMinutes", "nominationMinutes"),
 		"execution", java.util.Set.of("animation", "style"),
+		"nightDeaths", java.util.Set.of("automatic", "style"),
+		"clock", java.util.Set.of("drawn"),
 		"circle", java.util.Set.of("radius", "cushion", "deadCushion"));
 
 	/**
@@ -283,6 +306,13 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		e.addProperty("animation", executionAnimation);
 		e.addProperty("style", executionStyle);
 		root.add("execution", e);
+		JsonObject nd = new JsonObject();
+		nd.addProperty("automatic", nightDeaths.automatic());
+		nd.addProperty("style", nightDeaths.style());
+		root.add("nightDeaths", nd);
+		JsonObject ck = new JsonObject();
+		ck.addProperty("drawn", drawnClock);
+		root.add("clock", ck);
 		return GSON.toJson(root);
 	}
 

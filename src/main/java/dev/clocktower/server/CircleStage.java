@@ -234,6 +234,23 @@ public final class CircleStage implements Stage {
 		}
 		double handLength = Math.max(1.0, (count == 0 ? c.radiusFor(count) : nearest) - 1.0);
 		double hourLength = Math.max(0.7, handLength * 0.55);
+		if (settings.drawnClock()) {
+			drawnClock(handLength, hourLength);
+		} else {
+			blockClock(handLength, hourLength);
+		}
+		shownCentre = centreText(view);
+		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
+			+ " {Tags:[\"" + TAG + "\",\"ct_centre\"],billboard:\"center\",text:" + shownCentre + "}");
+		shownHourSeat = -1;
+		shownMinuteSeat = -1;
+		built = true;
+		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
+	}
+
+	/** The clock made of blocks: gold hands and a netherite hub, which every player sees. */
+	private void blockClock(double handLength, double hourLength) {
+		Settings.Circle c = settings.circle();
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
 			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.07f,0f,0f],"
@@ -246,13 +263,39 @@ public final class CircleStage implements Stage {
 			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:\"minecraft:netherite_block\","
 			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.18f,0f,-0.18f],"
 			+ "scale:[0.36f,0.16f,0.36f]}}");
-		shownCentre = centreText(view);
-		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_centre\"],billboard:\"center\",text:" + shownCentre + "}");
-		shownHourSeat = -1;
-		shownMinuteSeat = -1;
-		built = true;
-		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
+	}
+
+	/**
+	 * Turns a flat item picture (its length along the texture's x, its face towards +z) so it lies on the floor
+	 * pointing the way the entity faces (+z). Item displays are drawn turned half way round, which this undoes.
+	 */
+	private static final String LIE_ALONG = "[0.5f,0.5f,-0.5f,0.5f]";
+	/** Lays a flat item picture on the floor, face up. */
+	private static final String LIE_FLAT = "[-0.70710677f,0f,0f,0.70710677f]";
+
+	/**
+	 * The clock drawn by the mod: pixel-art gold hands and a netherite hub (item pictures in the mod's assets), shown as
+	 * flat item pictures lying on the floor. Players need the client mod (or the animation pack) to see them.
+	 */
+	private void drawnClock(double handLength, double hourLength) {
+		Settings.Circle c = settings.circle();
+		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
+			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f]," + clockItem("clock_hand_long")
+			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(handLength / 2) + "f],"
+			+ "scale:[" + num(handLength) + "f,1f,1f]}}");
+		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
+			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f]," + clockItem("clock_hand_short")
+			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(hourLength / 2) + "f],"
+			+ "scale:[" + num(hourLength) + "f,1f,1f]}}");
+		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + 0.12) + " " + num(c.z())
+			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"]," + clockItem("clock_hub")
+			+ ",transformation:{left_rotation:" + LIE_FLAT + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],"
+			+ "scale:[0.9f,0.9f,2f]}}");
+	}
+
+	/** An item display's item, shown with one of the mod's item models. */
+	private static String clockItem(String model) {
+		return "item:{id:\"minecraft:stick\",count:1,components:{\"minecraft:item_model\":\"clocktower:" + model + "\"}}";
 	}
 
 	private void removeAll() {
@@ -666,6 +709,234 @@ public final class CircleStage implements Stage {
 		return "data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[" + num(degrees) + "f,0f,0f]}}";
 	}
 
+	// ------------------------------------------------------------ deaths in the night
+
+	static final String REAPER_NAME = "Reaper";
+	static final String CROW_NAME = "Crow";
+	/** Every prop of a death in the night has this tag, plus one for that death. */
+	private static final String NIGHT = "ct_night";
+	/** When a death in the night has finished and its props are gone (less than {@link Controller#NIGHT_DEATH_TICKS}). */
+	private static final int NIGHT_END = 92;
+	private static final int BLACK_CLOTH = 0x141418;
+
+	/** Where a seat is, and which way is "out" (away from the centre), to place things around it. */
+	private record Spot(String dimension, double x, double y, double z, double ox, double oz) {
+		/** A point {@code out} blocks further out than the seat (negative: towards the centre), {@code side} to its right. */
+		String at(double out, double side, double up) {
+			return num(x + ox * out - oz * side) + " " + num(y + up) + " " + num(z + oz * out + ox * side);
+		}
+
+		double[] xyz(double out, double side, double up) {
+			return new double[] {x + ox * out - oz * side, y + up, z + oz * out + ox * side};
+		}
+
+		/** The yaw that faces the seat from outside it (towards the centre). */
+		float facingIn() {
+			return yawToward(-ox, -oz);
+		}
+	}
+
+	/**
+	 * Shows a death in the night at the player's seat. The player stays in their seat; the show happens around
+	 * it, and everything it summoned is gone {@link #NIGHT_END} ticks later.
+	 */
+	@Override
+	public void nightDeath(SeatView seat, NightDeathStyle style, int delay) {
+		Settings.Circle c = settings.circle();
+		int index = builtSeats.indexOf(seat.seatId());
+		if (!c.placed() || !built || index < 0) {
+			return;
+		}
+		double[] p = seatPlace(index, builtSeats.size());
+		double dx = p[0] - c.x();
+		double dz = p[2] - c.z();
+		double length = Math.hypot(dx, dz);
+		Spot spot = new Spot(c.dimension(), p[0], p[1], p[2], length < 1e-6 ? 0 : dx / length, length < 1e-6 ? 1 : dz / length);
+		String tag = NIGHT + "_" + seat.seatId();
+		switch (style) {
+			case REAPER -> reaper(spot, tag, delay);
+			case CROWS -> crows(spot, tag, delay);
+			case GHOST -> ghost(spot, tag, delay);
+			case CANDLE -> candle(spot, tag, delay);
+		}
+		schedule(delay + NIGHT_END, List.of("kill @e[tag=" + tag + "]"));
+	}
+
+	/** A hooded reaper rises out of the ground behind the seat, raises a scythe and swings it; a soul escapes. */
+	private void reaper(Spot s, String tag, int t0) {
+		String reaper = tag + "_reaper";
+		schedule(t0, List.of(
+			in() + "summon minecraft:armor_stand " + s.at(1.3, 0, -2) + " {Tags:[\"" + TAG + "\",\"" + NIGHT + "\",\"" + tag + "\",\""
+				+ reaper + "\"],CustomName:\"" + REAPER_NAME + "\",NoGravity:1b,Invulnerable:1b,ShowArms:1b,NoBasePlate:1b,"
+				+ "DisabledSlots:4144959,Rotation:[" + num(s.facingIn()) + "f,0f],equipment:{mainhand:{id:\"minecraft:netherite_hoe\",count:1},"
+				+ "head:{id:\"minecraft:wither_skeleton_skull\",count:1}," + dyed("chest", "leather_chestplate") + ","
+				+ dyed("legs", "leather_leggings") + "," + dyed("feet", "leather_boots") + "},"
+				+ "Pose:{RightArm:[-20f,0f,0f],LeftArm:[-30f,0f,-10f],Head:[15f,0f,0f]}}",
+			in() + "particle minecraft:large_smoke " + s.at(1.3, 0, 0.3) + " 0.4 0.2 0.4 0.01 30 force",
+			in() + "playsound minecraft:entity.vex.charge master @a " + s.at(0, 0, 1) + " 1.5 0.5"));
+		// It rises out of the ground.
+		for (int step = 1; step <= 10; step++) {
+			schedule(t0 + step * 2, List.of(nudge(reaper, 0.2),
+				in() + "particle minecraft:soul " + s.at(1.3, 0, 0.1) + " 0.3 0.05 0.3 0.01 2 force"));
+		}
+		// The scythe goes up...
+		for (int step = 0; step <= 10; step++) {
+			schedule(t0 + 24 + step * 2, List.of(pose(reaper, "RightArm", -20 + (-160 + 20) * step / 10.0)));
+		}
+		// ...and comes down.
+		schedule(t0 + 48, List.of(pose(reaper, "RightArm", -100),
+			in() + "playsound minecraft:entity.player.attack.sweep master @a " + s.at(0, 0, 1) + " 2 0.5"));
+		schedule(t0 + 50, List.of(pose(reaper, "RightArm", -35),
+			in() + "particle minecraft:sweep_attack " + s.at(0.3, 0, 1.2) + " 0.2 0.2 0.2 0 2 force"));
+		schedule(t0 + 54, List.of(in() + "particle minecraft:soul " + s.at(0, 0, 1) + " 0.25 0.5 0.25 0.03 30 force",
+			in() + "particle minecraft:soul_fire_flame " + s.at(0, 0, 1) + " 0.2 0.4 0.2 0.02 20 force",
+			in() + "playsound minecraft:particle.soul_escape master @a " + s.at(0, 0, 1) + " 2 0.8"));
+		// It sinks back into the ground.
+		for (int step = 1; step <= 10; step++) {
+			schedule(t0 + 70 + step * 2, List.of(nudge(reaper, -0.22)));
+		}
+		schedule(t0 + 72, List.of(in() + "particle minecraft:large_smoke " + s.at(1.3, 0, 0.6) + " 0.4 0.4 0.4 0.01 20 force"));
+	}
+
+	/** Three crows circle down above the seat, dive at it, and fly off. */
+	private void crows(Spot s, String tag, int t0) {
+		int crows = 3;
+		List<String> start = new ArrayList<>();
+		for (int i = 0; i < crows; i++) {
+			start.add(in() + "summon minecraft:armor_stand " + s.at(0, 0, 6) + " {Tags:[\"" + TAG + "\",\"" + NIGHT + "\",\"" + tag + "\",\""
+				+ tag + "_crow" + i + "\"],CustomName:\"" + CROW_NAME + "\",Small:1b,NoGravity:1b,Invulnerable:1b,ShowArms:1b,NoBasePlate:1b,"
+				// No equipment: the animation pack's crow model would show it floating around the bird.
+				+ "DisabledSlots:4144959,Pose:{RightArm:[0f,0f,80f],LeftArm:[0f,0f,-80f]}}");
+		}
+		start.add(in() + "playsound minecraft:entity.parrot.ambient master @a " + s.at(0, 0, 5) + " 2 0.5");
+		schedule(t0, start);
+		// Circling down: from 6 blocks up to 2.5, a third of the way round apart.
+		int steps = 16;
+		for (int step = 0; step < steps; step++) {
+			int t = t0 + 2 + step * 3;
+			List<String> list = new ArrayList<>();
+			double up = 6 - 3.5 * step / (steps - 1.0);
+			for (int i = 0; i < crows; i++) {
+				double a = 2 * Math.PI * i / crows + step * 0.45;
+				double[] p = s.xyz(0, 0, up);
+				double x = p[0] + Math.cos(a) * 1.5;
+				double z = p[2] + Math.sin(a) * 1.5;
+				// Flying round: facing along the circle.
+				float yaw = yawToward(-Math.sin(a), Math.cos(a));
+				list.add(in() + "tp @e[tag=" + tag + "_crow" + i + ",limit=1] " + num(x) + " " + num(up + s.y()) + " " + num(z) + " " + num(yaw) + " 0");
+				list.add(pose(tag + "_crow" + i, "RightArm", 0, step % 2 == 0 ? 60 : 110));
+				list.add(pose(tag + "_crow" + i, "LeftArm", 0, step % 2 == 0 ? -60 : -110));
+			}
+			if (step % 5 == 2) {
+				list.add(in() + "playsound minecraft:entity.parrot.ambient master @a " + s.at(0, 0, up) + " 1.5 " + num(0.45 + 0.05 * (step % 3)));
+			}
+			schedule(t, list);
+		}
+		// The dive.
+		for (int i = 0; i < crows; i++) {
+			double a = 2 * Math.PI * i / crows;
+			schedule(t0 + 52, List.of(in() + "tp @e[tag=" + tag + "_crow" + i + ",limit=1] "
+				+ s.at(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 1.3) + " ~ 40"));
+		}
+		schedule(t0 + 53, List.of(in() + "particle minecraft:squid_ink " + s.at(0, 0, 1.3) + " 0.4 0.3 0.4 0.02 25 force",
+			in() + "playsound minecraft:entity.phantom.bite master @a " + s.at(0, 0, 1) + " 1.5 0.7",
+			in() + "playsound minecraft:entity.parrot.hurt master @a " + s.at(0, 0, 1) + " 1.5 0.5"));
+		// And away, up and out.
+		for (int step = 1; step <= 10; step++) {
+			List<String> list = new ArrayList<>();
+			for (int i = 0; i < crows; i++) {
+				double a = 2 * Math.PI * i / crows;
+				list.add(in() + "tp @e[tag=" + tag + "_crow" + i + ",limit=1] "
+					+ s.at(Math.cos(a) * 0.4 + step * 0.7, Math.sin(a) * (0.4 + step * 0.3), 1.3 + step * 0.8) + " "
+					+ num(s.facingIn() + 180) + " -30");
+				list.add(pose(tag + "_crow" + i, "RightArm", 0, step % 2 == 0 ? 60 : 110));
+				list.add(pose(tag + "_crow" + i, "LeftArm", 0, step % 2 == 0 ? -60 : -110));
+			}
+			schedule(t0 + 60 + step * 2, list);
+		}
+	}
+
+	/** A pale figure of glass rises from the seat in a column of light and fades away. */
+	private void ghost(Spot s, String tag, int t0) {
+		String ghost = tag + "_ghost";
+		String light = ",brightness:{sky:15,block:15}";
+		schedule(t0, List.of(
+			summonProp(List.of(NIGHT, tag, ghost), s.xyz(0, 0, 0.6), "\"minecraft:white_stained_glass\"",
+				-0.25, 0, -0.15, 0.5, 0.9, 0.3, 50, light),
+			summonProp(List.of(NIGHT, tag, ghost), s.xyz(0, 0, 1.55), "\"minecraft:white_stained_glass\"",
+				-0.2, 0, -0.2, 0.4, 0.4, 0.4, 50, light),
+			in() + "playsound minecraft:entity.vex.ambient master @a " + s.at(0, 0, 1) + " 1.5 0.6",
+			in() + "particle minecraft:end_rod " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.02 20 force"));
+		schedule(t0 + 10, List.of(move(ghost, 4.5, 50)));
+		for (int t = 0; t <= 60; t += 4) {
+			double up = 1 + 4.5 * Math.min(1, t / 60.0);
+			schedule(t0 + 10 + t, List.of(in() + "particle minecraft:end_rod " + s.at(0, 0, up) + " 0.2 0.4 0.2 0.01 4 force",
+				in() + "particle minecraft:soul " + s.at(0, 0, up - 0.5) + " 0.25 0.3 0.25 0.01 2 force",
+				in() + "particle minecraft:white_ash " + s.at(0, 0, up) + " 0.4 1 0.4 0 10 force"));
+		}
+		schedule(t0 + 30, List.of(in() + "playsound minecraft:particle.soul_escape master @a " + s.at(0, 0, 2) + " 2 1.2"));
+		schedule(t0 + 66, List.of("kill @e[tag=" + ghost + "]",
+			in() + "particle minecraft:cloud " + s.at(0, 0, 5.8) + " 0.3 0.4 0.3 0.02 20 force",
+			in() + "playsound minecraft:block.amethyst_block.chime master @a " + s.at(0, 0, 5) + " 1.5 1.4"));
+	}
+
+	/** A tall candle burns on the floor in front of the seat, flickers and goes out; its smoke drifts up. */
+	private void candle(Spot s, String tag, int t0) {
+		String candle = tag + "_candle";
+		double[] at = s.xyz(-1.0, 0, 0);
+		// A candle block is small: this one is drawn 2.5 times its size, its flame just above the top.
+		String flame = s.at(-1.0, 0, 1.0);
+		schedule(t0, List.of(summonProp(List.of(NIGHT, tag, candle), at,
+			"{id:\"minecraft:white_candle\",properties:{candles:\"1\",lit:\"true\"}}", -1.25, 0, -1.25, 2.5, 2.5, 2.5, 0,
+			",brightness:{sky:15,block:15}"),
+			in() + "playsound minecraft:block.candle.place master @a " + flame + " 1 1"));
+		for (int t = 2; t < 60; t += 3) {
+			// Steady at first, then it gutters.
+			boolean gutter = t > 40 && t % 2 == 0;
+			if (!gutter) {
+				schedule(t0 + t, List.of(in() + "particle minecraft:flame " + flame + " 0.01 0.02 0.01 0.002 1 force"));
+			}
+		}
+		schedule(t0 + 20, List.of(in() + "playsound minecraft:block.candle.ambient master @a " + flame + " 1 0.8"));
+		schedule(t0 + 62, List.of(
+			"data merge entity @e[tag=" + candle + ",limit=1] {block_state:{id:\"minecraft:white_candle\",properties:{candles:\"1\",lit:\"false\"}}}",
+			in() + "playsound minecraft:block.candle.extinguish master @a " + flame + " 2 0.8",
+			in() + "particle minecraft:smoke " + flame + " 0.02 0.05 0.02 0.01 10 force"));
+		for (int t = 66; t < 88; t += 4) {
+			schedule(t0 + t, List.of(in() + "particle minecraft:smoke " + s.at(-1.0, 0, 1.1 + (t - 66) * 0.05) + " 0.02 0.1 0.02 0.005 2 force"));
+		}
+	}
+
+	/** An armor slot holding a piece of black leather armour, as SNBT ({@code chest:{...}}). */
+	private static String dyed(String slot, String item) {
+		return slot + ":{id:\"minecraft:" + item + "\",count:1,components:{\"minecraft:dyed_color\":" + BLACK_CLOTH + "}}";
+	}
+
+	/** Moves an armor stand up or down a little (armor stands can't glide like display entities). */
+	private static String nudge(String tag, double dy) {
+		return "execute as @e[tag=" + tag + ",limit=1] at @s run tp @s ~ ~" + num(dy) + " ~";
+	}
+
+	/** Sets one limb of an armor stand: {@code x} degrees forward (negative raises it). */
+	private static String pose(String tag, String limb, double x) {
+		return pose(tag, limb, x, 0);
+	}
+
+	private static String pose(String tag, String limb, double x, double z) {
+		return "data merge entity @e[tag=" + tag + ",limit=1] {Pose:{" + limb + ":[" + num(x) + "f,0f," + num(z) + "f]}}";
+	}
+
+	/** A block display with Clocktower's tag and the given ones. */
+	private String summonProp(List<String> tags, double[] xyz, String block, double tx, double ty, double tz,
+	                          double sx, double sy, double sz, int teleportTicks, String extra) {
+		StringBuilder t = new StringBuilder("\"" + TAG + "\"");
+		tags.forEach(tag -> t.append(",\"").append(tag).append('"'));
+		return in() + "summon minecraft:block_display " + num(xyz[0]) + " " + num(xyz[1]) + " " + num(xyz[2]) + " {Tags:[" + t
+			+ "],teleport_duration:" + teleportTicks + ",block_state:" + block
+			+ ",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(tx) + "f," + num(ty) + "f,"
+			+ num(tz) + "f],scale:[" + num(sx) + "f," + num(sy) + "f," + num(sz) + "f]}" + extra + "}";
+	}
+
 	@Override
 	public void clear() {
 		removeAll();
@@ -698,7 +969,7 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void settingsChanged(Settings newSettings) {
-		boolean moved = !newSettings.circle().equals(settings.circle());
+		boolean moved = !newSettings.circle().equals(settings.circle()) || newSettings.drawnClock() != settings.drawnClock();
 		settings = newSettings;
 		if (moved) {
 			removeAll();

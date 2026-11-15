@@ -1,0 +1,30 @@
+{
+  "credit": "Clocktower mod: a crow of the deaths in the night. Original work, MIT licence.",
+  "texture": "textures/entity/clocktower/crow.png",
+  "textureSize": [64, 64],
+  "models": [
+    { "part": "head", "id": "head", "attach": false, "invertAxis": "xy", "translate": [0.0, -23.0, 0.0], "animations": [{ "head.rx": "head.rx + sin(age / 4) * 0.12" }], "boxes": [
+      { "textureOffset": [0, 18], "coordinates": [-2.0, 14.0, -10.0, 4, 4, 4] },
+      { "textureOffset": [16, 18], "coordinates": [-1.0, 15.0, -13.0, 2, 1, 3] }
+    ] },
+    { "part": "headwear", "id": "headwear", "attach": false, "invertAxis": "xy", "translate": [0.0, -23.0, 0.0], "boxes": [] },
+    { "part": "body", "id": "body", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [
+      { "textureOffset": [0, 0], "coordinates": [-3.0, 10.0, -6.0, 6, 6, 12] },
+      { "textureOffset": [36, 0], "coordinates": [-2.0, 12.0, 6.0, 4, 1, 6] },
+      { "textureOffset": [56, 0], "coordinates": [1.0, 8.0, -1.0, 1, 2, 1] },
+      { "textureOffset": [60, 0], "coordinates": [-2.0, 8.0, -1.0, 1, 2, 1] }
+    ] },
+    { "part": "right_arm", "id": "right_arm", "attach": false, "invertAxis": "xy", "translate": [-3.0, -15.0, 0.0], "boxes": [
+      { "textureOffset": [0, 32], "coordinates": [3.0, 6.0, -5.0, 1, 9, 9] }
+    ] },
+    { "part": "left_arm", "id": "left_arm", "attach": false, "invertAxis": "xy", "translate": [3.0, -15.0, 0.0], "mirrorTexture": "u", "boxes": [
+      { "textureOffset": [0, 32], "coordinates": [-4.0, 6.0, -5.0, 1, 9, 9] }
+    ] },
+    { "part": "right_leg", "id": "right_leg", "attach": false, "invertAxis": "xy", "translate": [-1.9, -12.0, 0.0], "boxes": [] },
+    { "part": "left_leg", "id": "left_leg", "attach": false, "invertAxis": "xy", "translate": [1.9, -12.0, 0.0], "boxes": [] },
+    { "part": "right", "id": "right", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [] },
+    { "part": "left", "id": "left", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [] },
+    { "part": "waist", "id": "waist", "attach": false, "invertAxis": "xy", "translate": [0.0, -24.0, 0.0], "boxes": [] },
+    { "part": "base", "id": "base", "attach": false, "invertAxis": "xy", "translate": [0.0, -12.0, 0.0], "boxes": [] }
+  ]
+}

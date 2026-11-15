@@ -24,7 +24,7 @@ The grimoire looks like one laid out on a table:
   you; while it's folded, a red **!** on the tab says something is waiting, and the latest messages show small in the
   top-right corner.
 - **The bar under the circle** has the next step of the game: *Start the game*, *Dawn*, *Start nominations*, *Dusk*,
-  *Start the clock*, *Count now*, *Raise my hand*...
+  *Start the clock*, *Count now*, *Show night deaths*, *Raise my hand*...
 - **Hover** anything for its full text: a token shows its character and what the mouse buttons do.
 
 Every button, panel and token picture is a sprite in `assets/clocktower/textures/gui/sprites/`, painted for the mod.
@@ -72,7 +72,8 @@ then *Other…* for the rest of the script, then *Custom…*.
   Travellers. *Reload config files* rereads the config folder.
 - **The day:** *Set time…* changes the time left (`5`, `2:30`, `0` = no limit). *Timer name…* changes what the timer
   at the top of the screen is called (blank for the usual *Discussion* / *Nominations*); the name lasts until the
-  next part of the day.
+  next part of the day. The drawer lists who died last night, with *Show night deaths again* (see
+  [ANIMATIONS.md](ANIMATIONS.md)).
 - **Places:** *Everyone home*, *Town square*, *Build circle here*, *Seats on circle* (see [CIRCLE.md](CIRCLE.md)).
 - *Announce…*, *Add Traveller…*, *Add Fabled…*, *End the game*. The Demon's bluffs and the Fabled in play are listed.
 
@@ -81,7 +82,8 @@ prompt. **Right-click** a line to tick it off (✔) or back on; working out an a
 and Minion/Demon info tick their step off by themselves. The ticks also show in the night row at the top of the screen. Click *Minion info*, *Demon info* or *Dawn* to do those.
 
 **Settings:** the small gear in the bottom-left corner opens the server's settings: the clock's speed, the day's
-timers, the execution style and animation, and the circle's size and cushions. They're saved to `settings.json` and
+timers, the clock's look (drawn, or blocks), the execution style and animation, how and when deaths in the night are
+shown, and the circle's size and cushions. They're saved to `settings.json` and
 apply at once, also to a clock that is counting.
 
 ## Player's grimoire

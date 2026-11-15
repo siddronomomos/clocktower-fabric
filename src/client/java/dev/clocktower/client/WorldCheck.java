@@ -201,6 +201,46 @@ public final class WorldCheck implements FabricClientGameTest {
 				number += 2;
 			}
 
+			// Deaths in the night, one style each night: Bot6 (seat 7, next to this player) dies, and is shown dying at dawn.
+			double r7 = dev.clocktower.server.Settings.defaults().circle().radiusFor(7);
+			double a7 = 2 * Math.PI * 6 / 7;
+			double seat7x = x + 0.5 + r7 * Math.sin(a7);
+			double seat7z = z + 0.5 - r7 * Math.cos(a7);
+			String[][] deaths = {{"reaper", "50"}, {"crows", "30"}, {"ghost", "45"}, {"candle", "30"}};
+			int deathShot = 24;
+			for (String[] death : deaths) {
+				onController(server, c -> {
+					c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"nightDeaths\":{\"automatic\":true,\"style\":\"" + death[0] + "\"}}}");
+					c.kill(STORYTELLER, "Bot6");
+					c.next(STORYTELLER); // dawn
+				});
+				server.runCommand("gamemode spectator @a");
+				// Watched from across the circle, a little above the seats.
+				double camX = x + 0.5 - (seat7x - x - 0.5) * 0.7;
+				double camZ = z + 0.5 - (seat7z - z - 0.5) * 0.7;
+				server.runCommand("tp @a " + camX + " " + (y + 2.6) + " " + camZ + " facing " + seat7x + " " + (y + 1.4) + " " + seat7z);
+				context.waitTicks(40 + Integer.parseInt(death[1]));
+				shot(context, deathShot++ + "-night-death-" + death[0]);
+				context.waitTicks(110 - Integer.parseInt(death[1]));
+				int left = server.computeOnServer(s -> {
+					int n = 0;
+					for (Entity e : s.overworld().getAllEntities()) {
+						if (e.entityTags().contains("ct_night")) {
+							n++;
+						}
+					}
+					return n;
+				});
+				if (left != 0) {
+					findings.add("after the " + death[0] + " night death, " + left + " of its props were still there");
+				}
+				onController(server, c -> {
+					c.revive(STORYTELLER, "Bot6");
+					c.next(STORYTELLER); // night again
+				});
+			}
+			server.runCommand("gamemode adventure @a");
+
 			// Any map: three seats placed by hand off the circle, and a home for the real player.
 			server.runCommand("gamemode adventure @a");
 			server.runCommand("fill " + (x + 6) + " " + (y + 2) + " " + (z - 2) + " " + (x + 8) + " " + (y + 2) + " " + (z) + " minecraft:oak_planks");

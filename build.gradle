@@ -96,6 +96,11 @@ tasks.register('zipResourcePack', Zip) {
 	group = 'clocktower'
 	description = 'Zips the Clocktower Animations resource pack (for Entity Model Features and Entity Texture Features).'
 	from 'resourcepack/clocktower-animations'
+	// The clock's drawn hands and hub too, so players without the client mod see them with the pack.
+	from('src/main/resources/assets/clocktower') {
+		include 'items/clock_*', 'models/item/clock_*', 'textures/item/clock_*'
+		into 'assets/clocktower'
+	}
 	archiveBaseName = 'clocktower-animations'
 	destinationDirectory = layout.buildDirectory.dir('libs')
 }

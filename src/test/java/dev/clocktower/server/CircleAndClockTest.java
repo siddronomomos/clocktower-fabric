@@ -139,7 +139,7 @@ class CircleAndClockTest {
 		controller.execute(host, "Player3", true);
 		ticks(5);
 		List<String> withBlocks = commandsMatching("block_state");
-		assertTrue(withBlocks.size() >= 12, "cushions, hand, hub and cage");
+		assertTrue(withBlocks.size() >= 9, "cushions and cage (the clock is drawn, with items)");
 		for (String command : withBlocks) {
 			assertFalse(command.contains("Name:") || command.contains("Properties:"), command);
 			assertTrue(command.contains("block_state:\"minecraft:") || command.contains("block_state:{id:\"minecraft:"), command);
@@ -182,9 +182,25 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void theClockIsDrawnByTheModOrMadeOfBlocksForEveryone() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		String hand = commandsMatching("\"ct_hand\"").getFirst();
+		assertTrue(hand.startsWith("execute in minecraft:overworld run summon minecraft:item_display "), hand);
+		assertTrue(hand.contains("\"minecraft:item_model\":\"clocktower:clock_hand_long\""));
+		assertTrue(commandsMatching("\"ct_hour\"").getFirst().contains("clocktower:clock_hand_short"));
+
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"clock\":{\"drawn\":false}}}");
+		assertTrue(commands.contains("kill @e[tag=clocktower]"), "the circle is rebuilt");
+		assertTrue(commandsMatching("\"ct_hand\"").getFirst().contains("block_state:\"minecraft:gold_block\""));
+		assertTrue(commandsMatching("\"ct_hub\"").getFirst().contains("block_state:\"minecraft:netherite_block\""));
+		assertFalse(Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>()).drawnClock(), "saved");
+	}
+
+	@Test
 	void theShortHandPointsAtTheNominatorAndTheLongHandGoesRoundFromTheNominee() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		assertTrue(commandsMatching("ct_hub").getFirst().contains("block_state:\"minecraft:netherite_block\""));
+		assertTrue(commandsMatching("ct_hub").getFirst().contains("\"minecraft:item_model\":\"clocktower:clock_hub\""));
 		commands.clear();
 		controller.nominate(host, "Player1", "Player3");
 		assertTrue(commandsMatching("tp @e[tag=ct_hour").getFirst().endsWith(" 0.5 64.08 0.5 " + CircleStage.num(CircleStage.yawTowards(0, 5)) + " 0"),

@@ -129,6 +129,12 @@ public final class Controller {
 		final Set<String> nightDone = new LinkedHashSet<>();
 		/** The night {@link #nightDone} is for. */
 		int nightDoneFor = -1;
+		/** Who was alive when the night began, to see at dawn who died in the night. */
+		Set<Integer> aliveAtDusk = Set.of();
+		/** Who died last night, in seating order, until the next night. */
+		List<Integer> nightDeaths = List.of();
+		/** Whether last night's deaths have been shown (at dawn, at the town square, or by the Storyteller). */
+		boolean nightDeathsShown = true;
 
 		/** Tonight's done steps, emptied when a new night begins. */
 		Set<String> nightDone() {
@@ -890,6 +896,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			List<String> warnings = session.game.start();
+			session.aliveAtDusk = aliveSeats();
 			reply(actor, Line.Kind.FEEDBACK, "The game has started" + (warnings.isEmpty() ? "." : " (warnings above)."));
 			flush();
 			stage.seatEveryone(seatViews());
@@ -1141,6 +1148,13 @@ public final class Controller {
 				session.dayPart = null;
 				session.timerTicks = -1;
 			}
+			if (game.phase() == Phase.DAY && before.isNight()) {
+				dawn();
+			} else if (game.phase().isNight()) {
+				session.aliveAtDusk = aliveSeats();
+				session.nightDeaths = List.of();
+				session.nightDeathsShown = true;
+			}
 			flush();
 			if (game.phase() == Phase.NIGHT && !session.atHome) {
 				stage.seatEveryone(seatViews());
@@ -1192,6 +1206,58 @@ public final class Controller {
 	}
 
 	/** The style asked for, or the one in the settings ("random" picks one each time). */
+	// ======================================================= deaths in the night
+
+	private Set<Integer> aliveSeats() {
+		Set<Integer> alive = new LinkedHashSet<>();
+		session.game.seats().stream().filter(Seat::isAlive).forEach(seat -> alive.add(seat.id()));
+		return alive;
+	}
+
+	/**
+	 * Dawn: whoever died in the night is shown dying at their seat, if the settings say so and everyone is in the
+	 * circle; if they're at home, it waits for the town square. Otherwise the Storyteller shows it with a button.
+	 */
+	private void dawn() {
+		session.nightDeaths = session.game.seats().stream()
+			.filter(seat -> !seat.isAlive() && session.aliveAtDusk.contains(seat.id()))
+			.map(Seat::id).toList();
+		session.nightDeathsShown = session.nightDeaths.isEmpty();
+		if (!session.nightDeathsShown && settings.nightDeaths().automatic() && !session.atHome) {
+			playNightDeaths(DAWN_PAUSE_TICKS);
+		}
+	}
+
+	/** A pause after dawn breaks, before the first death is shown. */
+	private static final int DAWN_PAUSE_TICKS = 40;
+	/** How long each death in the night takes to show, so the next one starts after it. */
+	static final int NIGHT_DEATH_TICKS = 100;
+
+	/** Plays last night's deaths one after another. */
+	private void playNightDeaths(int delay) {
+		int at = delay;
+		for (int seatId : session.nightDeaths) {
+			Optional<Seat> seat = session.game.findSeat(seatId);
+			if (seat.isPresent()) {
+				stage.nightDeath(seatView(seat.get()), NightDeathStyle.choose(settings.nightDeaths().style(), random), at);
+				at += NIGHT_DEATH_TICKS;
+			}
+		}
+		session.nightDeathsShown = true;
+	}
+
+	/** The Storyteller shows last night's deaths (again). */
+	public void showNightDeaths(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			if (session.game.phase() != Phase.DAY || session.nightDeaths.isEmpty()) {
+				throw new GameRuleException("Nobody died last night.");
+			}
+			playNightDeaths(0);
+			reply(actor, Line.Kind.FEEDBACK, "Showing last night's deaths.");
+		});
+	}
+
 	private ExecutionStyle executionStyle(String asked) {
 		return ExecutionStyle.choose(asked != null && !asked.isBlank() ? asked : settings.executionStyle(), random);
 	}
@@ -1693,6 +1759,10 @@ public final class Controller {
 			session.atHome = false;
 			stage.seatEveryone(seatViews());
 			toTownSquare();
+			// Deaths that happened while everyone was at home are shown now everyone is back.
+			if (!session.nightDeathsShown && settings.nightDeaths().automatic() && session.game.phase() == Phase.DAY) {
+				playNightDeaths(DAWN_PAUSE_TICKS);
+			}
 		});
 	}
 

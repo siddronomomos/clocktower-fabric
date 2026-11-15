@@ -47,11 +47,36 @@ class AnimationPackTest {
 		assertEquals("2", texture.getProperty("textures.1"));
 		assertTrue(Files.exists(random.resolve("armorstand2.png")));
 		assertTrue(Files.exists(random.resolve("armorstand2_e.png")));
+
+		// The figures of the deaths in the night, by the names the mod gives them.
+		assertEquals(CircleStage.REAPER_NAME, model.getProperty("name.2"));
+		assertEquals("3", model.getProperty("models.2"));
+		// Crows are small armor stands, which have their own model.
+		Properties small = properties(CEM.resolve("armor_stand_small.properties"));
+		assertEquals(CircleStage.CROW_NAME, small.getProperty("name.1"));
+		assertEquals("2", small.getProperty("models.1"));
+		assertTrue(Files.exists(CEM.resolve("armor_stand_small2.jem")));
+		assertFalse(Files.exists(CEM.resolve("armor_stand_small.jem")), "other small armor stands keep their model");
+		assertEquals(CircleStage.REAPER_NAME, texture.getProperty("name.2"));
+		assertEquals("3", texture.getProperty("textures.2"));
+		assertEquals(CircleStage.CROW_NAME, texture.getProperty("name.3"));
+		assertEquals("4", texture.getProperty("textures.3"));
+		assertTrue(Files.exists(CEM.resolve("armor_stand3.jem")));
+		for (String n : List.of("3", "4")) {
+			assertTrue(Files.exists(random.resolve("armorstand" + n + ".png")));
+			assertTrue(Files.exists(random.resolve("armorstand" + n + "_e.png")));
+		}
 	}
 
 	@Test
-	void theModelUsesTheArmorStandsPartsAndStaysInsideItsTexture() throws IOException {
-		JsonObject jem = JsonParser.parseString(Files.readString(CEM.resolve("armor_stand2.jem"))).getAsJsonObject();
+	void theModelsUseTheArmorStandsPartsAndStayInsideTheirTextures() throws IOException {
+		checkModel("armor_stand2.jem", 6); // the executioner: hood, hood tip, torso, robe and two sleeves
+		checkModel("armor_stand3.jem", 7); // the reaper: hood, hood tip, torso, robe, cape and two sleeves
+		checkModel("armor_stand_small2.jem", 8); // the crow: head, beak, body, tail, two feet and two wings
+	}
+
+	private static void checkModel(String file, int expectedBoxes) throws IOException {
+		JsonObject jem = JsonParser.parseString(Files.readString(CEM.resolve(file))).getAsJsonObject();
 		String texture = jem.get("texture").getAsString();
 		Path textureFile = PACK.resolve("assets/minecraft").resolve(texture);
 		assertTrue(Files.exists(textureFile), texture);
@@ -84,7 +109,7 @@ class AnimationPackTest {
 				boxes++;
 			}
 		}
-		assertEquals(6, boxes, "hood, hood tip, torso, robe and two sleeves");
+		assertEquals(expectedBoxes, boxes, file);
 	}
 
 	@Test

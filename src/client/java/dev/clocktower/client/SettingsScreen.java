@@ -1,12 +1,13 @@
 package dev.clocktower.client;
 
 import com.google.gson.JsonObject;
+import dev.clocktower.client.ui.CtButton;
+import dev.clocktower.client.ui.Ui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import dev.clocktower.client.ui.CtButton;
-import dev.clocktower.client.ui.Ui;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,11 +15,10 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The server's settings (config/clocktower/settings.json), for the Storyteller or a host to change
- * in game: the voting clock, the day's timers, executions and the circle's cushions. Saving sends
- * them to the server, which checks them, saves the file and applies them at once.
+ * in game: the voting clock, the day's timers, executions, deaths in the night, and the circle. Saving
+ * sends them to the server, which checks them, saves the file and applies them at once.
  */
 final class SettingsScreen extends Screen {
-	private static final int ROW = 22;
 	private static final int FIELD_W = 44;
 	private static final int BLOCK_W = 96;
 	private static final int GOLD = 0xFFFFD060;
@@ -31,18 +31,33 @@ final class SettingsScreen extends Screen {
 	private final Screen parent;
 	private final JsonObject settings;
 	private final List<JsonObject> styles;
+	private final List<JsonObject> deathStyles;
 	private final List<Label> labels = new ArrayList<>();
 	private final List<Runnable> collect = new ArrayList<>();
 	private String style;
 	private boolean animation;
+	private String deathStyle;
+	private boolean deathsAutomatic;
+	private boolean drawnClock;
+	/** Sizes, smaller on short screens so everything fits. */
+	private int row;
+	private int fieldH;
+	private int headingGap;
+	private int sectionGap;
+	private int top;
+	private int buttonsY;
 
-	SettingsScreen(Screen parent, JsonObject settings, List<JsonObject> styles) {
+	SettingsScreen(Screen parent, JsonObject settings, List<JsonObject> styles, List<JsonObject> deathStyles) {
 		super(Component.literal("Clocktower settings"));
 		this.parent = parent;
 		this.settings = settings == null ? new JsonObject() : settings;
 		this.styles = styles;
+		this.deathStyles = deathStyles;
 		this.style = ClientState.str(section("execution"), "style", "random");
-		this.animation = !section("execution").has("animation") || ClientState.bool(section("execution"), "animation");
+		this.animation = flag("execution", "animation");
+		this.deathStyle = ClientState.str(section("nightDeaths"), "style", "random");
+		this.deathsAutomatic = flag("nightDeaths", "automatic");
+		this.drawnClock = flag("clock", "drawn");
 	}
 
 	private JsonObject section(String name) {
@@ -50,71 +65,88 @@ final class SettingsScreen extends Screen {
 		return o == null ? new JsonObject() : o;
 	}
 
+	/** A true/false setting; true when it's missing (all of them default to on). */
+	private boolean flag(String section, String key) {
+		return !section(section).has(key) || ClientState.bool(section(section), key);
+	}
+
 	@Override
 	protected void init() {
 		labels.clear();
 		collect.clear();
+		boolean compact = height < 300;
+		row = compact ? 20 : 22;
+		fieldH = compact ? 18 : 20;
+		headingGap = compact ? 10 : 12;
+		sectionGap = compact ? 2 : 4;
 		JsonObject changes = new JsonObject();
 		int columnW = Math.min(200, (width - 30) / 2);
 		int left = width / 2 - columnW - 5;
 		int right = width / 2 + 5;
-		int top = Math.max(26, height / 2 - 100);
+		top = Math.max(22, height / 2 - 104);
 
-		// Left: the voting clock and the day.
-		int y = top;
-		heading("Voting clock", left, y);
-		y += 12;
+		// Left: the voting clock, the day, and the clock's look.
+		int y = heading("Voting clock", left, top);
 		y = number(changes, "vote", "moveSeconds", "Move to a player (s)", left, y, columnW);
 		y = number(changes, "vote", "pauseSeconds", "Stop at a player (s)", left, y, columnW);
 		y = number(changes, "vote", "countdownSeconds", "Countdown (s)", left, y, columnW);
-		y += 4;
-		heading("Day (minutes, 0 = no limit)", left, y);
-		y += 12;
+		y = heading("Day (minutes, 0 = no limit)", left, y + sectionGap);
 		y = number(changes, "day", "discussionMinutes", "Discussion", left, y, columnW);
-		number(changes, "day", "nominationMinutes", "Nominations", left, y, columnW);
+		y = number(changes, "day", "nominationMinutes", "Nominations", left, y, columnW);
+		y = heading("Clock in the world", left, y + sectionGap);
+		int leftEnd = choice("Hands and hub", left, y, columnW, () -> drawnClock ? "Drawn" : "Blocks",
+			() -> drawnClock ? "The mod's pixel-art hands and hub. Players need the Clocktower mod or the animation pack to see them."
+				: "Gold and netherite blocks, which every player sees.",
+			() -> drawnClock = !drawnClock);
 
-		// Right: executions and the circle.
-		y = top;
-		heading("Executions", right, y);
-		y += 12;
-		labels.add(new Label("Animation", right, y + 6, 0xFFE0E0E0));
-		CtButton[] animationButton = new CtButton[1];
-		animationButton[0] = new CtButton(right + columnW - BLOCK_W, y, BLOCK_W, 20, animation ? "On" : "Off", () -> {
-			animation = !animation;
-			animationButton[0].setLabel(animation ? "On" : "Off");
-		});
-		addRenderableWidget(animationButton[0]);
-		y += ROW;
-		labels.add(new Label("Style", right, y + 6, 0xFFE0E0E0));
-		CtButton[] styleButton = new CtButton[1];
-		styleButton[0] = new CtButton(right + columnW - BLOCK_W, y, BLOCK_W, 20, styleLabel(), () -> {
-			style = nextStyle();
-			styleButton[0].setLabel(styleLabel());
-			styleButton[0].setTooltip(Tooltip.create(Component.literal(styleDescription())));
-		}).tooltip(styleDescription());
-		addRenderableWidget(styleButton[0]);
-		y += ROW + 4;
-		heading("Circle", right, y);
-		y += 12;
+		// Right: executions, deaths in the night, and the circle.
+		y = heading("Executions", right, top);
+		y = choice("Animation", right, y, columnW, () -> animation ? "On" : "Off", () -> "", () -> animation = !animation);
+		y = choice("Style", right, y, columnW, () -> label(styles, style), () -> description(styles, style),
+			() -> style = next(styles, style));
+		y = heading("Deaths in the night", right, y + sectionGap);
+		y = choice("Shown", right, y, columnW, () -> deathsAutomatic ? "At dawn" : "By button",
+			() -> deathsAutomatic ? "At dawn, at each dead player's seat (or at the town square if everyone is at home)."
+				: "Only when you press \"Show night deaths\".",
+			() -> deathsAutomatic = !deathsAutomatic);
+		y = choice("Style", right, y, columnW, () -> label(deathStyles, deathStyle), () -> description(deathStyles, deathStyle),
+			() -> deathStyle = next(deathStyles, deathStyle));
+		y = heading("Circle", right, y + sectionGap);
 		y = number(changes, "circle", "radius", "Radius (0 = fit)", right, y, columnW);
 		y = text(changes, "circle", "cushion", "Cushion", right, y, columnW);
-		text(changes, "circle", "deadCushion", "Dead cushion", right, y, columnW);
+		y = text(changes, "circle", "deadCushion", "Dead cushion", right, y, columnW);
 
-		int buttonsY = Math.min(height - 36, top + 7 * ROW + 40);
-		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, 20, "Save", () -> {
+		buttonsY = Math.min(height - 16 - fieldH, Math.max(leftEnd, y) + sectionGap + 2);
+		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {
 			collect.forEach(Runnable::run);
-			JsonObject execution = changes.has("execution") ? changes.getAsJsonObject("execution") : new JsonObject();
-			execution.addProperty("animation", animation);
-			execution.addProperty("style", style);
-			changes.add("execution", execution);
+			sectionOf(changes, "execution").addProperty("animation", animation);
+			sectionOf(changes, "execution").addProperty("style", style);
+			sectionOf(changes, "nightDeaths").addProperty("automatic", deathsAutomatic);
+			sectionOf(changes, "nightDeaths").addProperty("style", deathStyle);
+			sectionOf(changes, "clock").addProperty("drawn", drawnClock);
 			ClientState.act("settings", "changes", changes);
 			minecraft.setScreenAndShow(parent);
 		}).style(CtButton.Style.PRIMARY));
-		addRenderableWidget(new CtButton(width / 2 + 2, buttonsY, 100, 20, "Cancel", () -> minecraft.setScreenAndShow(parent)));
+		addRenderableWidget(new CtButton(width / 2 + 2, buttonsY, 100, fieldH, "Cancel", () -> minecraft.setScreenAndShow(parent)));
 	}
 
-	private void heading(String text, int x, int y) {
+	/** A heading; returns where the next row goes. */
+	private int heading(String text, int x, int y) {
 		labels.add(new Label(text, x, y, GOLD));
+		return y + headingGap;
+	}
+
+	/** A button that steps through choices; its label and tooltip follow the current choice. */
+	private int choice(String label, int x, int y, int columnW, Supplier<String> shown, Supplier<String> tip, Runnable next) {
+		labels.add(new Label(label, x, y + (fieldH - 8) / 2, 0xFFE0E0E0));
+		CtButton[] button = new CtButton[1];
+		button[0] = new CtButton(x + columnW - BLOCK_W, y, BLOCK_W, fieldH, shown.get(), () -> {
+			next.run();
+			button[0].setLabel(shown.get());
+			button[0].setTooltip(tip.get().isEmpty() ? null : Tooltip.create(Component.literal(tip.get())));
+		}).tooltip(tip.get());
+		addRenderableWidget(button[0]);
+		return y + row;
 	}
 
 	/** A number field; its value goes into {@code changes} when saving. */
@@ -130,7 +162,7 @@ final class SettingsScreen extends Screen {
 				}
 			}
 		});
-		return y + ROW;
+		return y + row;
 	}
 
 	/** A text field (a block id); its value goes into {@code changes} when saving. */
@@ -144,21 +176,17 @@ final class SettingsScreen extends Screen {
 				sectionOf(changes, section).addProperty(key, text.contains(":") ? text : "minecraft:" + text);
 			}
 		});
-		return y + ROW;
+		return y + row;
 	}
 
 	private EditBox field(String label, int x, int y, int columnW, String value) {
 		boolean wide = !value.matches("[0-9.]*");
 		int w = wide ? BLOCK_W : FIELD_W;
-		labels.add(new Label(fitLabel(label, columnW - w - 6), x, y + 6, 0xFFE0E0E0));
-		EditBox box = new EditBox(font, x + columnW - w, y, w, 20, Component.literal(label));
+		labels.add(new Label(Ui.fit(label, columnW - w - 6), x, y + (fieldH - 8) / 2, 0xFFE0E0E0));
+		EditBox box = new EditBox(font, x + columnW - w, y, w, fieldH, Component.literal(label));
 		box.setValue(value);
 		addRenderableWidget(box);
 		return box;
-	}
-
-	private String fitLabel(String label, int maxWidth) {
-		return font.width(label) <= maxWidth ? label : font.plainSubstrByWidth(label, maxWidth - font.width("…")) + "…";
 	}
 
 	private static JsonObject sectionOf(JsonObject changes, String name) {
@@ -168,18 +196,19 @@ final class SettingsScreen extends Screen {
 		return changes.getAsJsonObject(name);
 	}
 
-	private String styleLabel() {
-		for (JsonObject s : styles) {
-			if (style.equals(ClientState.str(s, "id", ""))) {
-				return ClientState.str(s, "label", style);
+	/** The label of a style ("random" or one from the list). */
+	private static String label(List<JsonObject> list, String id) {
+		for (JsonObject s : list) {
+			if (id.equals(ClientState.str(s, "id", ""))) {
+				return ClientState.str(s, "label", id);
 			}
 		}
 		return "Random";
 	}
 
-	private String styleDescription() {
-		for (JsonObject s : styles) {
-			if (style.equals(ClientState.str(s, "id", ""))) {
+	private static String description(List<JsonObject> list, String id) {
+		for (JsonObject s : list) {
+			if (id.equals(ClientState.str(s, "id", ""))) {
 				return ClientState.str(s, "description", "");
 			}
 		}
@@ -187,22 +216,19 @@ final class SettingsScreen extends Screen {
 	}
 
 	/** Random, then each style in turn. */
-	private String nextStyle() {
+	private static String next(List<JsonObject> list, String id) {
 		List<String> ids = new ArrayList<>();
 		ids.add("random");
-		styles.forEach(s -> ids.add(ClientState.str(s, "id", "")));
-		int at = ids.indexOf(style);
-		return ids.get((at + 1) % ids.size());
+		list.forEach(s -> ids.add(ClientState.str(s, "id", "")));
+		return ids.get((ids.indexOf(id) + 1) % ids.size());
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		g.fill(0, 0, width, height, 0xD0080810);
 		int columnW = Math.min(200, (width - 30) / 2);
-		int top = Math.max(26, height / 2 - 100);
-		int buttonsY = Math.min(height - 36, top + 7 * ROW + 40);
-		Ui.panel(g, width / 2 - columnW - 15, top - 22, 2 * columnW + 30, buttonsY + 28 - (top - 22));
-		g.centeredText(font, title, width / 2, Math.max(8, height / 2 - 118), GOLD);
+		Ui.panel(g, width / 2 - columnW - 15, top - 20, 2 * columnW + 30, buttonsY + fieldH + 8 - (top - 20));
+		g.centeredText(font, title, width / 2, top - 14, GOLD);
 		for (Label label : labels) {
 			g.text(font, label.text(), label.x(), label.y(), label.color());
 		}
@@ -224,7 +250,7 @@ final class SettingsScreen extends Screen {
 	static void open(Screen parent) {
 		JsonObject state = ClientState.state();
 		net.minecraft.client.Minecraft.getInstance().setScreenAndShow(new SettingsScreen(parent, ClientState.obj(state, "settings"),
-			ClientState.objects(state, "executionStyles")));
+			ClientState.objects(state, "executionStyles"), ClientState.objects(state, "nightDeathStyles")));
 	}
 
 	/** Numbers without trailing zeros: 0.6, 1, 2.5. */

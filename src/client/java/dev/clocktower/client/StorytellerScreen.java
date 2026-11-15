@@ -94,6 +94,10 @@ final class StorytellerScreen extends GrimoireScreen {
 			case "setup" -> quick("Start the game", CtButton.Style.PRIMARY, () -> ClientState.act("start"));
 			case "first_night", "night" -> quick("Dawn", CtButton.Style.PRIMARY, () -> ClientState.act("next"));
 			case "day" -> {
+				List<String> deaths = ClientState.strings(s, "nightDeaths");
+				if (!deaths.isEmpty() && !ClientState.bool(s, "nightDeathsShown")) {
+					quick("Show night deaths", CtButton.Style.NORMAL, () -> ClientState.act("nightdeaths.show"));
+				}
 				if ("discussion".equals(ClientState.str(ClientState.obj(s, "dayTimer"), "part", ""))) {
 					quick("Start nominations", CtButton.Style.NORMAL, () -> ClientState.act("nominations"));
 				}
@@ -426,6 +430,13 @@ final class StorytellerScreen extends GrimoireScreen {
 				buttons("Set time…", this::setTime, "Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
 					"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
 					name -> ClientState.act("timer.name", "name", name))));
+				List<String> deaths = ClientState.strings(s, "nightDeaths");
+				if (!deaths.isEmpty()) {
+					text("Died last night: " + String.join(", ", deaths) + ".", GREY);
+					if (ClientState.bool(s, "nightDeathsShown")) {
+						button("Show night deaths again", () -> ClientState.act("nightdeaths.show"));
+					}
+				}
 			}
 			default -> {
 			}

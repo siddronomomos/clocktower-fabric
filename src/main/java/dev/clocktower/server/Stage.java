@@ -92,6 +92,13 @@ public interface Stage {
 	default void execution(SeatView seat, boolean dies, ExecutionStyle style) {
 	}
 
+	/**
+	 * Show a death in the night at the player's seat, in the given style, starting {@code delayTicks} from now
+	 * (several deaths play one after another).
+	 */
+	default void nightDeath(SeatView seat, NightDeathStyle style, int delayTicks) {
+	}
+
 	/** The game ended: remove the circle's labels and the clock. */
 	default void clear() {
 	}
