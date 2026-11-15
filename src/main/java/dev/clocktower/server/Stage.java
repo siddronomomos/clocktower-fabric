@@ -99,6 +99,14 @@ public interface Stage {
 	default void nightDeath(SeatView seat, NightDeathStyle style, int delayTicks) {
 	}
 
+	/** Teleports someone (the Storyteller) to a place. */
+	default void teleport(UUID who, String dimension, double x, double y, double z) {
+	}
+
+	/** Teleports someone (the Storyteller) to a seat's cushion, wherever it is. */
+	default void teleportToSeat(UUID who, SeatView seat) {
+	}
+
 	/** The game ended: remove the circle's labels and the clock. */
 	default void clear() {
 	}

@@ -103,6 +103,6 @@ among other things requires community content to be free and non-commercial.
 - [docs/ANIMATIONS.md](docs/ANIMATIONS.md): the five execution styles and the optional resource pack
 - [docs/COMMANDS.md](docs/COMMANDS.md): the few chat commands that remain, and permissions
 - [docs/SCRIPTS.md](docs/SCRIPTS.md): script, role pack and night order files
-- [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds
+- [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds, the official characters the mod runs, and the night helper
 - [docs/RULES-NOTES.md](docs/RULES-NOTES.md): every rule interpretation the engine makes
 - [CREDITS.md](CREDITS.md): asset licenses

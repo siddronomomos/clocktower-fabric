@@ -51,7 +51,7 @@ the icons.
 - at night: *Wake* / *Put to sleep*, *Their ability tonight*, *Show card…*
 - by day: *Day ability…*, *Nominates themselves*, *Calls for an exile…* (then click the Traveller)
 - *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, *Give back ghost vote*
-- *Follow*, *Tell…*, *Show grimoire…* (the whole grimoire as text, editable before it's sent), *Set seat here*,
+- *Follow*, *Tell…*, *Show grimoire…* (the whole grimoire as text, editable before it's sent), *Teleport to them*, *Set seat here*,
   *Set home here*, *Substitute…*, *Traveller leaves*, and in setup *Remove from game*
 - with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
   [VOICECHAT.md](VOICECHAT.md))
@@ -64,7 +64,8 @@ then *Other…* for the rest of the script, then *Custom…*.
 
 - **Warnings** (a second nomination of the same player, waking a dead player, …) with *Do it anyway* or *Cancel*.
 - **Ability prompts:** click players in the circle to choose them (green rim), then *Work it out*. You then see the
-  **true information**, with *Send this* or *Tell other…*, and **suggestions** (tokens, deaths, …), each with *Apply*
+  **true information** ("you should say: …", or the true answer and the things that may change it), with *Send this*
+  or *Tell other…*, and **suggestions** (tokens, deaths, …), each with *Apply*
   or *Dismiss*. Nothing changes until you click.
 - **The vote:** the live count; the clock's buttons are in the bar under the circle.
 - **Winning:** *Confirm win* or *Dismiss* when a win condition is met; *Declare a winner…* ends the game by hand.
@@ -78,7 +79,8 @@ then *Other…* for the rest of the script, then *Custom…*.
 - *Announce…*, *Add Traveller…*, *Add Fabled…*, *End the game*. The Demon's bluffs and the Fabled in play are listed.
 
 **Night sheet:** at night it's listed top-left. Click a character's line to select that player and open their ability
-prompt. **Right-click** a line to tick it off (✔) or back on; working out an ability, sending information, *Tell…*
+prompt. Players who won't wake tonight are greyed, with the reason; **TP** at the start of a line teleports you to that
+player (see the night helper in [ABILITIES.md](ABILITIES.md)). **Right-click** a line to tick it off (✔) or back on; working out an ability, sending information, *Tell…*
 and Minion/Demon info tick their step off by themselves. The ticks also show in the night row at the top of the screen. Click *Minion info*, *Demon info* or *Dawn* to do those.
 
 **Settings:** the small gear in the bottom-left corner opens the server's settings: the clock's speed, the day's

@@ -247,3 +247,25 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Storyteller sends everyone home; players at home aren't pulled back to their seats until the town square.
     (`Settings.Circle`, `CircleStage.seatPlace`, `Controller.everyoneHome`)
 74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)
+75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as
+    evil), the Vortox's false information, and broken abilities (poisoned, drunk, or only believing a character) are
+    never applied by the mod: they are listed as "things that may change this" and the Storyteller chooses. With none
+    of them, the grimoire says "you should say". (`core/NightHelper`)
+76. **Who wakes is a guide, not a rule.** A player is greyed out on the night sheet when they're dead (unless their
+    ability works on the night they die: the Ravenkeeper, the Sage), when their ability has nothing to do tonight, or
+    when it's used up. Characters the mod can't run are assumed to wake if alive. Greyed players can still be woken.
+    (`AbilityRunner.wakeTonight`)
+77. **The official characters' behaviours are the mod's own reading of their abilities** (`official-behaviours.json`),
+    for the three base editions. Choices worth knowing:
+    - The Fortune Teller's Red Herring is any token labelled "Red Herring" on the player.
+    - The Undertaker wakes only if the player executed today died.
+    - The Dreamer is shown the true character and a random one of the other alignment from the script.
+    - The Sage wakes on the night they die; whether the Demon killed them is the Storyteller's call.
+    - The Chambermaid counts the players whose ability was worked out in the grimoire tonight (players woken by hand
+      for an ability the mod doesn't run aren't counted).
+    - The Flowergirl counts a Demon's raised hand in any of today's votes; the Town Crier any nomination by a Minion.
+    - No Dashii poisons both living neighbours (the official ability poisons the nearest Townsfolk on each side).
+    - The Godfather's behaviour is only its first-night information; its setup change (one more or one fewer
+      Outsider) is left to the Storyteller.
+78. **TP takes the Storyteller to the player**, wherever they stand; if they're offline, to their home, else to their
+    seat. (`Controller.teleportTo`)

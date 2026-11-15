@@ -14,6 +14,7 @@ import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.ability.Suggestion;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +126,11 @@ public final class Snapshots {
 				st.addProperty("seat", step.seatId());
 				st.addProperty("dead", step.seatDead());
 				st.addProperty("reminder", step.reminder());
+				// The night helper: does this player wake tonight, and if not, why not (greyed in the grimoire).
+				AbilityRunner.Wake wake = step.kind() == NightStep.Kind.CHARACTER && step.seatId() >= 0
+					? session.runner.wakeTonight(step.seatId()) : AbilityRunner.Wake.YES;
+				st.addProperty("wakes", wake.wakes());
+				st.addProperty("why", wake.why());
 				sheet.add(st);
 			}
 		}
@@ -144,6 +150,7 @@ public final class Snapshots {
 			JsonObject o = new JsonObject();
 			o.addProperty("seat", seatId);
 			o.addProperty("text", text);
+			o.add("caveats", strings(session.infoCaveats.getOrDefault(seatId, List.of())));
 			info.add(o);
 		});
 		root.add("pendingInfo", info);

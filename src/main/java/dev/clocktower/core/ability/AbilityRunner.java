@@ -79,6 +79,37 @@ public final class AbilityRunner implements GameListener {
 		return actingAbility(seat).flatMap(a -> a.nightPrompt(actingContext(seat), game.phase() == Phase.FIRST_NIGHT));
 	}
 
+	/**
+	 * Whether this player wakes tonight, for the night order: false (with the reason) if they are dead and their
+	 * ability doesn't work dead, or their ability has nothing to do tonight (nobody was executed for an Undertaker,
+	 * an ability used up, ...). Characters the mod can't run are assumed to wake if alive. Only a guide: the
+	 * Storyteller can still wake anyone.
+	 */
+	public Wake wakeTonight(int seatId) {
+		Seat seat = game.seat(seatId);
+		if (!seat.hasRole() || !game.phase().isNight()) {
+			return Wake.YES;
+		}
+		Optional<Ability> ability = actingAbility(seat);
+		if (ability.isEmpty()) {
+			return seat.isAlive() ? Wake.YES : new Wake(false, "dead");
+		}
+		AbilityContext ctx = actingContext(seat);
+		boolean hasPrompt = ability.get().nightPrompt(ctx, game.phase() == Phase.FIRST_NIGHT).isPresent();
+		if (!seat.isAlive() && !(ability.get().worksWhileDead() && hasPrompt)) {
+			return new Wake(false, "dead");
+		}
+		if (!hasPrompt) {
+			return new Wake(false, ctx.used() ? "their ability is used up" : "nothing for them tonight");
+		}
+		return Wake.YES;
+	}
+
+	/** Whether a player wakes tonight, and if not, why. */
+	public record Wake(boolean wakes, String why) {
+		public static final Wake YES = new Wake(true, "");
+	}
+
 	/** Why waking this player would be unusual (dead, already acted tonight), for the Storyteller. */
 	public List<String> wakeWarnings(int seatId) {
 		Seat seat = game.seat(seatId);
@@ -321,6 +352,11 @@ public final class AbilityRunner implements GameListener {
 		if (!ids.isEmpty()) {
 			suggest(why + ": remove " + describe(ids), new Suggestion.RemoveTokens(ids));
 		}
+	}
+
+	/** True if this player's ability was worked out with the mod tonight (they woke for it). */
+	public boolean actedTonight(int seatId) {
+		return actedTonight.contains(seatId);
 	}
 
 	Optional<Seat> executedToday() {

@@ -94,7 +94,8 @@ final class HudOverlay {
 	static int nextStep(List<JsonObject> steps) {
 		for (int i = 0; i < steps.size(); i++) {
 			String kind = ClientState.str(steps.get(i), "kind", "");
-			if (!kind.equals("dusk") && !ClientState.bool(steps.get(i), "done")) {
+			boolean asleep = steps.get(i).has("wakes") && !ClientState.bool(steps.get(i), "wakes");
+			if (!kind.equals("dusk") && !ClientState.bool(steps.get(i), "done") && !asleep) {
 				return i;
 			}
 		}
@@ -105,7 +106,9 @@ final class HudOverlay {
 		String kind = ClientState.str(s, "kind", "");
 		boolean done = ClientState.bool(s, "done") || kind.equals("dusk");
 		boolean dead = ClientState.bool(s, "dead");
-		int tint = done ? 0xFF6A6A6A : dead ? 0xFF8A8A8A : 0xFFFFFFFF;
+		// Won't wake tonight (the night helper): greyed out.
+		boolean asleep = s.has("wakes") && !ClientState.bool(s, "wakes");
+		int tint = done ? 0xFF6A6A6A : asleep ? 0xFF404040 : dead ? 0xFF8A8A8A : 0xFFFFFFFF;
 		switch (kind) {
 			case "dusk" -> symbol(g, "☾", x, y, 0xFF8A9AD0);
 			case "dawn" -> symbol(g, "☀", x, y, 0xFFFFD060);

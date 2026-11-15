@@ -97,6 +97,33 @@ class UiSamples {
 		write("9e-storyteller-12-official-tokens.json", chat, host.id());
 		write("9g-storyteller-12-official-settings.json", chat, host.id());
 		write("9h-storyteller-12-official-menu.json", chat, host.id());
+
+		// The night helper on night 2: the dead and those with nothing to do greyed, and an Empath (or Fortune
+		// Teller) who is poisoned, so the true answer comes with what may change it.
+		FakeMessenger nightChat = new FakeMessenger();
+		Controller n = new Controller(ServerData.load(local), nightChat, new Random(11), (m, e) -> fail(m, e));
+		n.newGame(host, "tb");
+		for (int i = 0; i < 12; i++) {
+			n.addPlayer(host, UUID.randomUUID(), NAMES[i]);
+		}
+		n.deal(host);
+		n.start(host);
+		n.next(host);
+		n.kill(host, NAMES[7]); // with this deal, the Monk: greyed tonight, "dead"
+		n.next(host); // night 2
+		com.google.gson.JsonObject st = nightChat.lastState(host.id());
+		for (var e : st.getAsJsonArray("seats")) {
+			com.google.gson.JsonObject seat = e.getAsJsonObject();
+			String id = seat.has("char") && seat.get("char").isJsonObject() ? seat.getAsJsonObject("char").get("id").getAsString() : "";
+			int seatId = seat.get("id").getAsInt();
+			if ((id.equals("empath") || id.equals("fortuneteller")) && seat.get("alive").getAsBoolean()) {
+				n.addToken(host, seat.get("name").getAsString(), "Poisoned", "poisoned", "poisoner");
+				String targets = id.equals("fortuneteller") ? "[1,2]" : "[]";
+				n.handleAction(host, "{\"a\":\"act\",\"seat\":" + seatId + ",\"targets\":" + targets + "}");
+				break;
+			}
+		}
+		write("9i-storyteller-12-official-night-helper.json", nightChat, host.id());
 	}
 
 	@Test

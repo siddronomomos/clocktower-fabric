@@ -938,6 +938,25 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
+	public void teleport(UUID who, String dimension, double x, double y, double z) {
+		run("execute in " + dimension + " run tp " + who + " " + num(x) + " " + num(y) + " " + num(z));
+	}
+
+	@Override
+	public void teleportToSeat(UUID who, SeatView seat) {
+		int index = builtSeats.indexOf(seat.seatId());
+		if (!settings.circle().placed() || index < 0) {
+			return;
+		}
+		double[] p = seatPlace(index, builtSeats.size());
+		// Just outside the cushion, so the Storyteller doesn't land on the player sitting there.
+		double dx = p[0] - settings.circle().x();
+		double dz = p[2] - settings.circle().z();
+		double length = Math.max(1e-6, Math.hypot(dx, dz));
+		teleport(who, settings.circle().dimension(), p[0] + dx / length * 1.2, p[1], p[2] + dz / length * 1.2);
+	}
+
+	@Override
 	public void clear() {
 		removeAll();
 		scheduled.clear();

@@ -28,6 +28,9 @@ final class ReleaseData {
 		new String[] {"snv", "snv", "Sects & Violets"},
 		new String[] {"bmr", "bmr", "Bad Moon Rising"});
 
+	/** The mod's own mapping of official characters to built-in behaviours (for the night helper). */
+	static final String OFFICIAL_BEHAVIOURS = "/clocktower/official-behaviours.json";
+
 	/** Teams that are never part of an edition's script (they are added separately). */
 	private static final Set<String> NOT_ON_SCRIPTS = Set.of("fabled", "loric");
 
@@ -61,9 +64,14 @@ final class ReleaseData {
 		for (JsonElement e : roles) {
 			if (e.isJsonObject() && e.getAsJsonObject().has("id")) {
 				JsonObject role = e.getAsJsonObject().deepCopy();
-				JsonArray own = jinxes.get(CharacterIds.normalize(role.get("id").getAsString()));
+				String id = CharacterIds.normalize(role.get("id").getAsString());
+				JsonArray own = jinxes.get(id);
 				if (own != null && !role.has("jinxes")) {
 					role.add("jinxes", own);
+				}
+				JsonObject behaviour = OfficialBehaviours.MAP.get(id);
+				if (behaviour != null && !role.has("behaviour")) {
+					role.add("behaviour", behaviour.deepCopy());
 				}
 				merged.add(role);
 			} else {
@@ -101,6 +109,32 @@ final class ReleaseData {
 			}
 		}
 		return scripts;
+	}
+
+	/** The built-in mapping, read once from the mod's jar. */
+	static final class OfficialBehaviours {
+		static final Map<String, JsonObject> MAP = load();
+
+		private OfficialBehaviours() {
+		}
+
+		private static Map<String, JsonObject> load() {
+			Map<String, JsonObject> map = new LinkedHashMap<>();
+			try (var in = ReleaseData.class.getResourceAsStream(OFFICIAL_BEHAVIOURS)) {
+				if (in == null) {
+					return map;
+				}
+				JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+				for (var entry : root.entrySet()) {
+					if (!entry.getKey().startsWith("_") && entry.getValue().isJsonObject()) {
+						map.put(CharacterIds.normalize(entry.getKey()), entry.getValue().getAsJsonObject());
+					}
+				}
+			} catch (java.io.IOException | RuntimeException e) {
+				throw new IllegalStateException("The mod's " + OFFICIAL_BEHAVIOURS + " couldn't be read", e);
+			}
+			return map;
+		}
 	}
 
 	private static String string(JsonObject object, String key) {

@@ -297,7 +297,7 @@ abstract class GrimoireScreen extends Screen {
 		buildPanel(state);
 		int widest = 0;
 		for (Row row : rows) {
-			widest = Math.max(widest, row.w());
+			widest = Math.max(widest, row.x() + row.w());
 		}
 		int sideMax = Math.max(70, width / 6);
 		rowScale = widest + 10 <= sideMax ? 1f : (widest * 0.75f) + 10 <= sideMax ? 0.75f : width < 560 ? 0.5f : 0.75f;
@@ -423,6 +423,17 @@ abstract class GrimoireScreen extends Screen {
 		quick.add(new Quick(label, style, onPress));
 	}
 
+	/** The mouse is over a row: its text (as drawn, at its scale), up to the next row on the line or the column's edge. */
+	private boolean overRow(Row row, double mx, double my) {
+		int right = sideWidth;
+		for (Row other : rows) {
+			if (other.y() == row.y() && other.x() > row.x()) {
+				right = Math.min(right, other.x());
+			}
+		}
+		return mx >= row.x() && mx < right && my >= row.y() && my < row.y() + row.h();
+	}
+
 	protected void row(int x, int y, String text, int color, Runnable onClick) {
 		row(x, y, text, color, onClick, null);
 	}
@@ -444,7 +455,7 @@ abstract class GrimoireScreen extends Screen {
 		}
 		drawCircle(g, mx, my);
 		for (Row row : rows) {
-			boolean hover = mx >= row.x() && mx < sideWidth && my >= row.y() && my < row.y() + row.h();
+			boolean hover = overRow(row, mx, my);
 			String shown = fit(row.text(), (int) ((sideWidth - row.x() - 4) / rowScale));
 			g.pose().pushMatrix();
 			g.pose().translate(row.x() + 2, row.y() + 1 + (rowScale < 1f ? 1 : 0));
@@ -1255,7 +1266,7 @@ abstract class GrimoireScreen extends Screen {
 			return true;
 		}
 		for (Row row : rows) {
-			if (x >= row.x() && x < sideWidth && y >= row.y() && y < row.y() + row.h()) {
+			if (overRow(row, x, y)) {
 				if (event.button() == 1 && row.onRightClick() != null) {
 					row.onRightClick().run();
 				} else {

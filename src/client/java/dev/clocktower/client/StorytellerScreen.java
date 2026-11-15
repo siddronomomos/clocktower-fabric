@@ -176,7 +176,15 @@ final class StorytellerScreen extends GrimoireScreen {
 		for (JsonObject item : info) {
 			int seat = ClientState.integer(item, "seat", -1);
 			String text = ClientState.str(item, "text", "");
-			text(seatName(seat) + ": " + text, 0xFFE0B0FF);
+			List<String> caveats = ClientState.strings(item, "caveats");
+			if (caveats.isEmpty()) {
+				// Nothing bends it: the night helper says what to tell them.
+				text(seatName(seat) + ", you should say: " + text, 0xFFE0B0FF);
+			} else {
+				text(seatName(seat) + ", the true answer: " + text, 0xFFE0B0FF);
+				text("Things that may change this:", GOLD);
+				caveats.forEach(c -> text("• " + c, GOLD));
+			}
 			buttons("Send this", () -> ClientState.act("sendinfo", "seat", seat),
 				"Tell other…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(seat), "What they learn", text,
 					t -> ClientState.act("tell", "seat", seat, "text", t))));
@@ -315,6 +323,7 @@ final class StorytellerScreen extends GrimoireScreen {
 		m.add("Tell…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(id), "Private message", "",
 			t -> ClientState.act("tell", "seat", id, "text", t))));
 		m.add("Show grimoire…", () -> showGrimoire(id));
+		m.add("Teleport to them", () -> ClientState.act("tp", "seat", id));
 		m.add("Set seat here", () -> ClientState.act("place.seat", "seat", id));
 		m.add("Set home here", () -> ClientState.act("place.home", "seat", id));
 		if (ClientState.bool(ClientState.state(), "voice")) {
@@ -475,8 +484,12 @@ final class StorytellerScreen extends GrimoireScreen {
 			int seat = ClientState.integer(step, "seat", -1);
 			String kind = ClientState.str(step, "kind", "");
 			boolean done = ClientState.bool(step, "done");
-			String label = (done ? "✔ " : "") + (ClientState.bool(step, "dead") ? "☠ " : "") + ClientState.str(step, "label", "");
-			int color = done ? 0xFF6A8A6A : ClientState.bool(step, "dead") ? GREY : kind.equals("character") ? WHITE : GOLD;
+			// The night helper: a player who won't wake tonight is greyed, with the reason, but can still be clicked.
+			boolean asleep = step.has("wakes") && !ClientState.bool(step, "wakes");
+			String why = ClientState.str(step, "why", "");
+			String label = (done ? "✔ " : "") + (ClientState.bool(step, "dead") ? "☠ " : "") + ClientState.str(step, "label", "")
+				+ (asleep && !why.isEmpty() ? " (" + why + ")" : "");
+			int color = done ? 0xFF6A8A6A : asleep ? 0xFF5A5A5A : ClientState.bool(step, "dead") ? GREY : kind.equals("character") ? WHITE : GOLD;
 			Runnable click = switch (kind) {
 				case "minion_info" -> () -> ClientState.act("minioninfo");
 				case "demon_info" -> () -> ClientState.act("demoninfo");
@@ -490,7 +503,10 @@ final class StorytellerScreen extends GrimoireScreen {
 			String key = ClientState.str(step, "key", null);
 			Runnable tick = key == null || kind.equals("dusk") || kind.equals("dawn") ? null
 				: () -> ClientState.act("night.done", "key", key, "done", !done);
-			row(6, y, label, color, click, tick);
+			if (seat >= 0 && kind.equals("character")) {
+				row(4, y, "TP", 0xFF7FC8D8, () -> ClientState.act("tp", "seat", seat));
+			}
+			row(22, y, label, color, click, tick);
 			y += font.lineHeight + 2;
 		}
 	}
@@ -623,7 +639,7 @@ final class StorytellerScreen extends GrimoireScreen {
 		String effect = switch (label.toLowerCase(java.util.Locale.ROOT)) {
 			case "poisoned" -> "poisoned";
 			case "drunk" -> "drunk";
-			case "protected" -> "protected";
+			case "protected", "safe" -> "protected";
 			default -> "none";
 		};
 		ClientState.act("token.add", "seat", seat, "label", label, "effect", effect, "source", source);

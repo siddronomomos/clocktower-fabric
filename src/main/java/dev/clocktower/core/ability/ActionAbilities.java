@@ -19,6 +19,7 @@ final class ActionAbilities {
 
 	static Ability protect(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
+		String token = s.text("token");
 		return new Ability() {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
@@ -31,7 +32,7 @@ final class ActionAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
 				if (!ctx.broken()) {
-					ctx.suggestToken("Protected", target, TokenEffect.PROTECTED, AbilityContext.Expiry.DAWN);
+					ctx.suggestToken(token, target, TokenEffect.PROTECTED, AbilityContext.Expiry.DAWN);
 				}
 				return ctx.effect(target.name() + " would be protected from the Demon tonight.");
 			}
@@ -69,7 +70,15 @@ final class ActionAbilities {
 	static Ability demonKill(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
 		boolean poisonNeighbours = s.bool("poisonNeighbours");
+		int outsiders = s.integer("outsiders");
 		return new Ability() {
+			/** Some Demons change the setup too (Fang Gu +1 Outsider, Vigormortis -1). */
+			@Override
+			public dev.clocktower.core.Distribution adjustDistribution(dev.clocktower.core.Distribution expected) {
+				return outsiders == 0 ? expected : new dev.clocktower.core.Distribution(expected.townsfolk() - outsiders,
+					expected.outsiders() + outsiders, expected.minions(), expected.demons());
+			}
+
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)

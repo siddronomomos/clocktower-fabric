@@ -24,7 +24,7 @@ public final class Abilities {
 		}
 	}
 
-	enum ParamType { INT, BOOL, NIGHTS, CHARACTER_TYPE }
+	enum ParamType { INT, BOOL, NIGHTS, CHARACTER_TYPE, TEXT }
 
 	record Param(String name, ParamType type, String defaultValue) {
 	}
@@ -44,18 +44,45 @@ public final class Abilities {
 		kind("oneOfTwo", "Learn two players, one of whom has a character of the given type, and which character.",
 			InfoAbilities::oneOfTwo, nights("first"), new Param("type", ParamType.CHARACTER_TYPE, null));
 		kind("sameTeam", "Choose two players: learn whether they are on the same team.",
-			InfoAbilities::sameTeam, nights("each"));
+			InfoAbilities::sameTeam, nights("each"), new Param("once", ParamType.BOOL, "false"));
 		kind("executedType", "Learn the character type of the player executed today.",
 			InfoAbilities::executedType, nights("other"));
 		kind("learnCharacter", "Once per game, choose a player: learn their character.",
 			InfoAbilities::learnCharacter, nights("each"));
+		kind("demonCheck", "Choose two players: learn whether either is the Demon (a \"Red Herring\" token counts as the Demon).",
+			NightInfoAbilities::demonCheck, nights("each"));
+		kind("executedCharacter", "Learn the character of the player executed today, if they died.",
+			NightInfoAbilities::executedCharacter, nights("other"));
+		kind("deathCharacter", "If you die tonight, you wake: choose a player and learn their character.",
+			NightInfoAbilities::deathCharacter);
+		kind("demonMinionDistance", "Learn how many steps the Demon is from its nearest Minion.",
+			NightInfoAbilities::demonMinionDistance, nights("first"));
+		kind("goodOrEvilCharacter", "Choose a player: learn their character and a character of the other alignment, one of them right.",
+			NightInfoAbilities::goodOrEvilCharacter, nights("each"));
+		kind("isDemon", "Choose a living player: learn whether they are the Demon.",
+			NightInfoAbilities::isDemon, nights("each"));
+		kind("deadEvil", "Learn how many dead players are evil.",
+			NightInfoAbilities::deadEvil, nights("other"));
+		kind("demonAmongTwo", "If the Demon kills you, you wake: learn two players, one of whom is the Demon.",
+			NightInfoAbilities::demonAmongTwo);
+		kind("demonVoted", "Learn whether a Demon voted today.",
+			NightInfoAbilities::demonVoted, nights("other"));
+		kind("minionNominated", "Learn whether a Minion nominated today.",
+			NightInfoAbilities::minionNominated, nights("other"));
+		kind("goodPlayerCharacter", "Learn a good player and their character.",
+			NightInfoAbilities::goodPlayerCharacter, nights("first"));
+		kind("wokeTonight", "Choose two living players (not you): learn how many of them woke tonight because of their ability.",
+			NightInfoAbilities::wokeTonight, nights("each"));
+		kind("charactersOfType", "Learn which characters of a type are in play.",
+			NightInfoAbilities::charactersOfType, nights("first"), new Param("type", ParamType.CHARACTER_TYPE, null));
 		// Effects
 		kind("protect", "Choose another player: they can't die tonight.",
-			ActionAbilities::protect, nights("other"));
+			ActionAbilities::protect, nights("other"), new Param("token", ParamType.TEXT, "Protected"));
 		kind("poison", "Choose a player: they are poisoned tonight and tomorrow. Ends if you die.",
 			ActionAbilities::poison, nights("each"));
 		kind("demonKill", "Choose a player: they die. Optionally poisons their living neighbours.",
-			ActionAbilities::demonKill, nights("other"), new Param("poisonNeighbours", ParamType.BOOL, "false"));
+			ActionAbilities::demonKill, nights("other"), new Param("poisonNeighbours", ParamType.BOOL, "false"),
+			new Param("outsiders", ParamType.INT, "0"));
 		kind("killOnce", "Once per game, you may choose a player: they die, even if protected.",
 			ActionAbilities::killOnce, nights("other"));
 		kind("dayShot", "Once per game, during the day, publicly choose a player: if they are the Demon, they die.",
@@ -141,6 +168,7 @@ public final class Abilities {
 			case NIGHTS -> parseNights(value) != null ? null : "must be \"first\", \"other\" or \"each\", not \"" + value + "\".";
 			case CHARACTER_TYPE -> parseType(value) != null ? null
 				: "must be \"townsfolk\", \"outsider\", \"minion\" or \"demon\", not \"" + value + "\".";
+			case TEXT -> value.isBlank() || value.length() > 40 ? "must be a short text." : null;
 		};
 	}
 
@@ -193,6 +221,10 @@ public final class Abilities {
 
 		public CharacterType type(String name) {
 			return parseType(values.get(CharacterIds.normalize(name)));
+		}
+
+		public String text(String name) {
+			return values.get(CharacterIds.normalize(name));
 		}
 	}
 }

@@ -103,16 +103,28 @@ final class InfoAbilities {
 
 	static Ability sameTeam(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
+		boolean once = s.bool("once");
 		return new Ability() {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
-				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Ask them to choose two players.", 2, 2, true, false))
-					: Optional.empty();
+				if (!nights.includes(firstNight) || once && ctx.used()) {
+					return Optional.empty();
+				}
+				return Optional.of(Ability.prompt(ctx, once ? "Once per game: they may choose two players (not themselves)."
+					: "Ask them to choose two players.", once ? 0 : 2, 2, !once, false));
 			}
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
+				if (targets.isEmpty()) {
+					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+				}
+				if (targets.size() != 2) {
+					throw new dev.clocktower.core.GameRuleException(ctx.label() + " chooses two players, or none.");
+				}
+				if (once) {
+					ctx.markUsed();
+				}
 				Seat a = targets.get(0);
 				Seat b = targets.get(1);
 				boolean same = a.team() == b.team();

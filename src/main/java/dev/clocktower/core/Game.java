@@ -1042,6 +1042,11 @@ public final class Game {
 		return List.copyOf(tokens);
 	}
 
+	/** The seats that died since the night began (empty by day). */
+	public List<Integer> diedTonight() {
+		return List.copyOf(diedTonight);
+	}
+
 	public List<Nomination> nominationsToday() {
 		return List.copyOf(nominationsToday);
 	}

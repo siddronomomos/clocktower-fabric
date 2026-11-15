@@ -1,0 +1,38 @@
+{
+  "_comment": "Clocktower's own data: which built-in behaviour (docs/ABILITIES.md) runs each official character of the three base editions, so the night helper can work out the true information. Characters not listed are run by the Storyteller by hand. A behaviour in config/clocktower/botc/roles.json wins over this.",
+
+  "washerwoman": {"kind": "oneOfTwo", "type": "townsfolk"},
+  "librarian": {"kind": "oneOfTwo", "type": "outsider"},
+  "investigator": {"kind": "oneOfTwo", "type": "minion"},
+  "chef": {"kind": "evilPairs"},
+  "empath": {"kind": "neighbourEvil"},
+  "fortuneteller": {"kind": "demonCheck"},
+  "undertaker": {"kind": "executedCharacter"},
+  "monk": {"kind": "protect", "token": "Safe"},
+  "ravenkeeper": {"kind": "deathCharacter"},
+  "slayer": {"kind": "dayShot"},
+  "drunk": {"kind": "believesTownsfolk"},
+  "saint": {"kind": "executionLoses"},
+  "poisoner": {"kind": "poison"},
+  "scarletwoman": {"kind": "inheritDemon", "minAlive": "5"},
+  "baron": {"kind": "setup", "outsiders": "2"},
+  "imp": {"kind": "demonKill"},
+
+  "clockmaker": {"kind": "demonMinionDistance"},
+  "dreamer": {"kind": "goodOrEvilCharacter"},
+  "snakecharmer": {"kind": "isDemon"},
+  "oracle": {"kind": "deadEvil"},
+  "seamstress": {"kind": "sameTeam", "once": "true"},
+  "sage": {"kind": "demonAmongTwo"},
+  "flowergirl": {"kind": "demonVoted"},
+  "towncrier": {"kind": "minionNominated"},
+  "fanggu": {"kind": "demonKill", "outsiders": "1"},
+  "vigormortis": {"kind": "demonKill", "outsiders": "-1"},
+  "vortox": {"kind": "demonKill"},
+  "nodashii": {"kind": "demonKill", "poisonNeighbours": "true"},
+
+  "grandmother": {"kind": "goodPlayerCharacter"},
+  "chambermaid": {"kind": "wokeTonight"},
+  "godfather": {"kind": "charactersOfType", "type": "outsider"},
+  "assassin": {"kind": "killOnce"}
+}

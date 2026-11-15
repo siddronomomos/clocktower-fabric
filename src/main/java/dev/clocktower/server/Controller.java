@@ -9,6 +9,7 @@ import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
+import dev.clocktower.core.NightHelper;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PlayerView;
@@ -98,6 +99,8 @@ public final class Controller {
 		UUID storyteller;
 		String storytellerName;
 		final Map<Integer, String> suggestions = new HashMap<>();
+		/** For each true answer waiting to be sent: what may change it (the night helper). Empty: say it as it is. */
+		final Map<Integer, List<String>> infoCaveats = new HashMap<>();
 		final Set<Integer> awake = new LinkedHashSet<>();
 		final Map<Integer, Runnable> confirmations = new HashMap<>();
 		final Map<UUID, PlayerNotes> notes = new HashMap<>();
@@ -914,7 +917,9 @@ public final class Controller {
 			Optional<AbilityPrompt> prompt = game.phase().isNight()
 				? session.runner.nightPrompt(seat.id())
 				: game.phase() == Phase.DAY ? session.runner.dayPrompt(seat.id()) : Optional.empty();
-			List<String> warnings = game.phase().isNight() ? session.runner.wakeWarnings(seat.id()) : List.of();
+			List<String> warnings = new ArrayList<>(game.phase().isNight() ? session.runner.wakeWarnings(seat.id()) : List.of());
+			// What may change what they learn (poisoned, drunk, the Vortox, the Spy...): the night helper's reminders.
+			warnings.addAll(NightHelper.caveats(game, seat));
 			if (prompt.isEmpty()) {
 				RoleDefinition shown = seat.shownRole();
 				String reminder = shown == null ? "" : game.phase() == Phase.FIRST_NIGHT ? shown.firstNightReminder() : shown.otherNightReminder();
@@ -963,6 +968,7 @@ public final class Controller {
 			flush();
 			if (result.hasInfo()) {
 				session.suggestions.put(seat.id(), result.suggestedInfo());
+				session.infoCaveats.put(seat.id(), NightHelper.caveats(session.game, seat));
 				reply(actor, Line.Kind.STORYTELLER, "True information for " + seat.name() + ": " + result.suggestedInfo()
 					+ " (send it, or something else, from your grimoire)");
 			}
@@ -974,6 +980,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			String info = session.suggestions.remove(seat.id());
+			session.infoCaveats.remove(seat.id());
 			if (info == null) {
 				throw new GameRuleException("There is no suggested information waiting for " + seat.name() + ".");
 			}
@@ -987,6 +994,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			session.suggestions.remove(seat.id());
+			session.infoCaveats.remove(seat.id());
 			session.game.sendPrivate(seat.id(), requireText(text));
 			markNightStep("character:" + seat.id());
 		});
@@ -1729,6 +1737,35 @@ public final class Controller {
 		} else if (!voice.groupOf(follower).equals(Optional.of(group))) {
 			voice.joinGroup(follower, group);
 		}
+	}
+
+	/**
+	 * The Storyteller teleports to a player, to wake them or talk to them: to where they are if they're online,
+	 * otherwise to their home, otherwise to their seat.
+	 */
+	public void teleportTo(Actor actor, String name) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			Seat seat = seatNamed(name);
+			Optional<Players.Location> at = playerUuid(seat).flatMap(players::locationOf);
+			if (at.isPresent()) {
+				stage.teleport(actor.id(), at.get().dimension(), at.get().x(), at.get().y(), at.get().z());
+				reply(actor, Line.Kind.FEEDBACK, "You're with " + seat.name() + ".");
+				return;
+			}
+			int index = session.game.seats().indexOf(seat);
+			Settings.Pos home = settings.circle().home(index);
+			if (home != null) {
+				stage.teleport(actor.id(), settings.circle().dimension(), home.x(), home.y(), home.z());
+				reply(actor, Line.Kind.FEEDBACK, seat.name() + " is offline: you're at their home.");
+				return;
+			}
+			if (!settings.circle().placed()) {
+				throw new GameRuleException(seat.name() + " is offline and has no home, and the circle isn't built.");
+			}
+			stage.teleportToSeat(actor.id(), seatView(seat));
+			reply(actor, Line.Kind.FEEDBACK, seat.name() + " is offline: you're at their seat.");
+		});
 	}
 
 	/** The Storyteller gives a dead player back their ghost vote. */
