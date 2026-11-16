@@ -10,19 +10,24 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
- * The optional resource pack in resourcepack/clocktower-animations must keep matching what the mod
- * does: it recognises the executioner by the name the mod gives it, and its model must use the
- * armor stand's part names and stay inside its texture. (How it looks is checked by "gradlew runWorldCheckPack".)
+ * The resource pack in resourcepack/clocktower-animations must keep matching what the mod does. Every figure of a
+ * show is a body model (a mannequin, which Minecraft draws with the player model): the pack recognises each by the
+ * name the mod gives it, and has a clip (a player model with an animation) for every part a figure plays. (How it
+ * looks is checked by "gradlew runWorldCheckPack".)
  */
 class AnimationPackTest {
 	private static final Path PACK = Path.of("resourcepack", "clocktower-animations");
 	private static final Path CEM = PACK.resolve("assets/minecraft/optifine/cem");
+	private static final Path MOD = Path.of("src", "main", "resources", "assets", "clocktower");
 
 	private static Properties properties(Path file) throws IOException {
 		Properties p = new Properties();
@@ -33,92 +38,71 @@ class AnimationPackTest {
 	}
 
 	@Test
-	void thePackPicksTheExecutionerByTheNameTheModUses() throws IOException {
-		Properties model = properties(CEM.resolve("armor_stand.properties"));
-		assertEquals(CircleStage.EXECUTIONER_NAME, model.getProperty("name.1"));
-		assertEquals("2", model.getProperty("models.1"), "which means armor_stand2.jem");
-		assertTrue(Files.exists(CEM.resolve("armor_stand2.jem")));
-		assertFalse(Files.exists(CEM.resolve("armor_stand.jem")), "other armor stands must keep their normal model");
-
-		// Minecraft 26.3 calls the armor stand's texture armorstand.png; the fallback must use that name.
-		Path random = PACK.resolve("assets/minecraft/optifine/random/entity/armorstand");
-		Properties texture = properties(random.resolve("armorstand.properties"));
-		assertEquals(CircleStage.EXECUTIONER_NAME, texture.getProperty("name.1"));
-		assertEquals("2", texture.getProperty("textures.1"));
-		assertTrue(Files.exists(random.resolve("armorstand2.png")));
-		assertTrue(Files.exists(random.resolve("armorstand2_e.png")));
-
-		// The figures of the deaths in the night, by the names the mod gives them.
-		assertEquals(CircleStage.REAPER_NAME, model.getProperty("name.2"));
-		assertEquals("3", model.getProperty("models.2"));
-		// The angel of the revivals.
-		assertEquals(CircleStage.ANGEL_NAME, model.getProperty("name.3"));
-		assertEquals("4", model.getProperty("models.3"));
-		assertEquals(CircleStage.ANGEL_NAME, texture.getProperty("name.4"));
-		assertEquals("5", texture.getProperty("textures.4"));
-		assertTrue(Files.exists(CEM.resolve("armor_stand4.jem")));
-		assertTrue(Files.exists(random.resolve("armorstand5.png")));
-		assertTrue(Files.exists(random.resolve("armorstand5_e.png")));
-		// Crows are small armor stands, which have their own model.
-		Properties small = properties(CEM.resolve("armor_stand_small.properties"));
-		assertEquals(CircleStage.CROW_NAME, small.getProperty("name.1"));
-		assertEquals("2", small.getProperty("models.1"));
-		assertTrue(Files.exists(CEM.resolve("armor_stand_small2.jem")));
-		assertFalse(Files.exists(CEM.resolve("armor_stand_small.jem")), "other small armor stands keep their model");
-		assertEquals(CircleStage.REAPER_NAME, texture.getProperty("name.2"));
-		assertEquals("3", texture.getProperty("textures.2"));
-		assertEquals(CircleStage.CROW_NAME, texture.getProperty("name.3"));
-		assertEquals("4", texture.getProperty("textures.3"));
-		assertTrue(Files.exists(CEM.resolve("armor_stand3.jem")));
-		for (String n : List.of("3", "4")) {
-			assertTrue(Files.exists(random.resolve("armorstand" + n + ".png")));
-			assertTrue(Files.exists(random.resolve("armorstand" + n + "_e.png")));
+	void noFigureIsAnArmorStandAnyMore() throws IOException {
+		try (var files = Files.walk(PACK)) {
+			List<String> stands = files.map(Path::toString).filter(f -> f.contains("armor_stand") || f.contains("armorstand")).toList();
+			assertEquals(List.of(), stands, "the pack leaves armor stands alone");
 		}
 	}
 
 	@Test
-	void theModelsUseTheArmorStandsPartsAndStayInsideTheirTextures() throws IOException {
-		checkModel("armor_stand2.jem", 6); // the executioner: hood, hood tip, torso, robe and two sleeves
-		checkModel("armor_stand3.jem", 7); // the reaper: hood, hood tip, torso, robe, cape and two sleeves
-		checkModel("armor_stand4.jem", 6); // the angel: head, halo, torso, robe and two sleeves
-		checkModel("armor_stand_small2.jem", 8); // the crow: head, beak, body, tail, two feet and two wings
+	void theFiguresSkinsAreInTheModAndGlow() throws IOException {
+		for (String figure : List.of("executioner", "reaper", "angel")) {
+			Path skin = MOD.resolve("textures/entity/figure/" + figure + ".png");
+			assertTrue(Files.exists(skin), skin.toString());
+			BufferedImage image = ImageIO.read(skin.toFile());
+			assertEquals(64, image.getWidth());
+			assertEquals(64, image.getHeight());
+			// The glowing layer for Entity Texture Features: something in it, but not everything.
+			BufferedImage glow = ImageIO.read(skin.resolveSibling(figure + "_e.png").toFile());
+			int glowing = 0;
+			for (int y = 0; y < 64; y++) {
+				for (int x = 0; x < 64; x++) {
+					glowing += (glow.getRGB(x, y) >>> 24) != 0 ? 1 : 0;
+				}
+			}
+			assertTrue(glowing > 10 && glowing < 600, figure + " glows in " + glowing + " pixels");
+		}
+		// The reaper's scythe is an item of the mod.
+		for (String file : List.of("items/show_scythe.json", "models/item/show_scythe.json", "textures/item/show_scythe.png")) {
+			assertTrue(Files.exists(MOD.resolve(file)), file);
+		}
 	}
 
-	private static void checkModel(String file, int expectedBoxes) throws IOException {
-		JsonObject jem = JsonParser.parseString(Files.readString(CEM.resolve(file))).getAsJsonObject();
-		String texture = jem.get("texture").getAsString();
-		Path textureFile = PACK.resolve("assets/minecraft").resolve(texture);
-		assertTrue(Files.exists(textureFile), texture);
-		BufferedImage image = ImageIO.read(textureFile.toFile());
-		JsonArray size = jem.getAsJsonArray("textureSize");
-		assertEquals(image.getWidth(), size.get(0).getAsInt());
-		assertEquals(image.getHeight(), size.get(1).getAsInt());
-		String name = textureFile.getFileName().toString();
-		assertTrue(Files.exists(textureFile.resolveSibling(name.replace(".png", "_e.png"))), "the glowing layer for Entity Texture Features");
+	/** The pieces hung on a part of a model, and the pieces hung on those. */
+	private static void collect(JsonObject part, List<JsonObject> into) {
+		if (!part.has("submodels")) {
+			return;
+		}
+		for (JsonElement s : part.getAsJsonArray("submodels")) {
+			into.add(s.getAsJsonObject());
+			collect(s.getAsJsonObject(), into);
+		}
+	}
 
-		// Every part of the vanilla armor stand is listed (so none of its sticks show through), once each.
-		List<String> parts = jem.getAsJsonArray("models").asList().stream().map(m -> m.getAsJsonObject().get("part").getAsString()).sorted().toList();
-		assertEquals(List.of("base", "body", "head", "headwear", "left", "left_arm", "left_leg", "right", "right_arm", "right_leg", "waist"), parts);
+	@Test
+	void theCrowsAreTheGreyParrotsTheModNames() throws IOException {
+		// Minecraft 26.3 calls the grey parrot's texture parrot_grey.png; the pack's rule must use that name.
+		Path parrots = PACK.resolve("assets/minecraft/optifine/random/entity/parrot");
+		Properties rule = properties(parrots.resolve("parrot_grey.properties"));
+		assertEquals(CircleStage.CROW_NAME, rule.getProperty("name.1"));
+		assertEquals("2", rule.getProperty("textures.1"));
+		BufferedImage crow = ImageIO.read(parrots.resolve("parrot_grey2.png").toFile());
+		assertEquals(32, crow.getWidth());
+		assertEquals(32, crow.getHeight());
+		assertFalse(Files.exists(parrots.resolve("parrot_grey.png")), "other grey parrots keep their colours");
+	}
 
-		int boxes = 0;
+	/** The one animation of a model file (they are all on its head part). */
+	private static JsonObject animation(Path file) throws IOException {
+		JsonObject jem = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
 		for (JsonElement m : jem.getAsJsonArray("models")) {
-			for (JsonElement b : m.getAsJsonObject().getAsJsonArray("boxes")) {
-				JsonObject box = b.getAsJsonObject();
-				JsonArray c = box.getAsJsonArray("coordinates");
-				int w = (int) c.get(3).getAsDouble();
-				int h = (int) c.get(4).getAsDouble();
-				int d = (int) c.get(5).getAsDouble();
-				int u = box.getAsJsonArray("textureOffset").get(0).getAsInt();
-				int v = box.getAsJsonArray("textureOffset").get(1).getAsInt();
-				assertTrue(u + 2 * (w + d) <= image.getWidth() && v + d + h <= image.getHeight(), "box at " + u + "," + v + " leaves the texture");
-				// The middle of the box's front face is painted (the hood's front is open, so try its side too).
-				int front = image.getRGB(u + d + w / 2, v + d + h / 2);
-				int side = image.getRGB(u + d / 2, v + d + h / 2);
-				assertTrue((front >>> 24) != 0 || (side >>> 24) != 0, "box at " + u + "," + v + " has nothing painted");
-				boxes++;
+			JsonObject part = m.getAsJsonObject();
+			if (part.has("animations")) {
+				return part.getAsJsonArray("animations").get(0).getAsJsonObject();
 			}
 		}
-		assertEquals(expectedBoxes, boxes, file);
+		throw new AssertionError(file + " has no animation");
 	}
 
 	@Test

@@ -234,6 +234,9 @@ public final class WorldCheck implements FabricClientGameTest {
 				{"pyre", true, new int[] {100, 119, 132, 142}}, {"pyre", false, new int[] {100}},
 				{"anvil", true, new int[] {88, 99, 120, 130}}, {"anvil", false, new int[] {99}},
 				{"judgement", true, new int[] {86, 93, 100, 120, 128}}, {"judgement", false, new int[] {100}},
+				{"hanging", true, new int[] {60, 97, 112}}, {"hanging", false, new int[] {100}},
+				{"drowning", true, new int[] {60, 86, 112}}, {"drowning", false, new int[] {98}},
+				{"crucifixion", true, new int[] {34, 74, 104}}, {"crucifixion", false, new int[] {120}},
 				{"axe", false, new int[] {100}}};
 			int number = 10;
 			for (Object[] style : styles) {

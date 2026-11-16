@@ -76,13 +76,54 @@ class NightDeathTest {
 		List<String> reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
 		assertEquals(1, reapers.size(), "the first death starts after a pause");
 		assertTrue(reapers.getFirst().contains("\"ct_night_2\""), "Player2's, at seat 2");
+		// The reaper is a body model in the reaper's skin, with the mod's scythe in its hand.
+		assertTrue(reapers.getFirst().contains("summon minecraft:mannequin") && reapers.getFirst().contains("texture:\"clocktower:entity/figure/reaper\"")
+			&& reapers.getFirst().contains("\"minecraft:item_model\":\"clocktower:show_scythe\""), reapers.getFirst());
 		ticks(Controller.NIGHT_DEATH_TICKS);
 		assertEquals(2, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
 		assertTrue(commands.contains("kill @e[tag=ct_night_2]"), "and the first one's props are gone");
+		// Their soul left the body: their own body model again, named as a soul.
+		String soul = matching("\"ct_night_2_soul\"").getFirst();
+		assertTrue(soul.contains("summon minecraft:mannequin") && soul.contains("profile:{name:\"Player2\"}")
+			&& soul.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), soul);
+		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 		ticks(Controller.NIGHT_DEATH_TICKS);
 		assertTrue(commands.contains("kill @e[tag=ct_night_3]"));
 		assertTrue(chat.lastState(host.id()).get("nightDeathsShown").getAsBoolean());
 		assertEquals("[\"Player2\",\"Player3\"]", chat.lastState(host.id()).get("nightDeaths").toString());
+	}
+
+	@Test
+	void theCrowsAreParrotsAndTheGhostIsTheirOwnBodyModel() {
+		settings("{\"nightDeaths\":{\"style\":\"crows\"}}");
+		controller.kill(host, "Player2");
+		commands.clear();
+		controller.next(host);
+		ticks(45 + Controller.NIGHT_DEATH_TICKS);
+		List<String> crows = matching("summon minecraft:parrot");
+		assertEquals(3, crows.size());
+		// Grey parrots named "Crow" (the pack paints those black), which do nothing by themselves and drop nothing.
+		assertTrue(crows.stream().allMatch(c -> c.contains("CustomName:\"" + CircleStage.CROW_NAME + "\"") && c.contains("Variant:4")
+			&& c.contains("NoAI:1b") && c.contains("DeathLootTable:\"minecraft:empty\"")), crows.toString());
+		// They are flown by setting where they are, never by /tp (which would land them, and fold their wings).
+		assertFalse(matching("data merge entity @e[tag=ct_night_2_crow0,limit=1] {Pos:[").isEmpty());
+		assertTrue(matching("tp @e[tag=ct_night_2_crow").isEmpty());
+		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_crows]") > commands.indexOf("execute as @e[tag=ct_night_2_crows] at @s run tp @s ~ ~300 ~"),
+			"gone without a death scene");
+		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
+
+		controller.revive(host, "Player2");
+		ticks(Shows.REVIVE_END + 5);
+		controller.next(host); // dusk
+		settings("{\"nightDeaths\":{\"style\":\"ghost\"}}");
+		controller.kill(host, "Player2");
+		commands.clear();
+		controller.next(host);
+		ticks(45 + Controller.NIGHT_DEATH_TICKS);
+		String ghost = matching("\"ct_night_2_ghost\"").getFirst();
+		assertTrue(ghost.contains("summon minecraft:mannequin") && ghost.contains("profile:{name:\"Player2\"}")
+			&& ghost.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), ghost);
+		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 	}
 
 	@Test

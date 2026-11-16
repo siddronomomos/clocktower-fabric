@@ -230,9 +230,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as
     the physical token would on the table: making a token public reveals which character it comes from.
     (`Icons.drawToken`, `Snapshots.token`)
-68. **The shows' figures are armor stands with names:** "Executioner", "Reaper", "Crow" and "Angel", posed by the
-    server. The optional resource pack only changes how those armor stands are drawn, so players with and without it
-    see the same events. (`Shows`)
+68. **The shows' figures are body models named for the part they play.** The executioner, the reaper and the angel
+    are mannequins (drawn with the player model) in skins of the mod's own, named "Executioner.axe.dies", "ct.reaper",
+    "ct.angel" ...; a soul is the player's own body model again, named "ct.soul" and drawn see-through by the mod; the
+    stand-in of an execution is named for its part too ("ct.body.axe.dies" ...). No figure is an armor stand; the
+    crows are parrots. The server decides and times every event; the animation pack acts each part by its name. So
+    players with and without the pack see the same events, but without it the figures stand stiff and a beheaded
+    stand-in keeps its head. (`Shows`, `client/mixin/SoulTintMixin`, and the pack in `resourcepack/`)
 69. **The clock's short hand points at the nominator and its long hand at the nominee** as soon as the nomination is
     recorded. Each counted voter gets a number over their head (1 for the first vote counted, 2 for the second ...), kept
     until the next nomination or dusk, so everyone can see who voted. (`CircleStage.moveHands`, `Controller.voteNumbers`)

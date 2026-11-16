@@ -1,0 +1,19 @@
+{
+  "credit": "Clocktower mod: a figure of the shows (ct.soul). Original work, MIT licence.",
+  "textureSize": [64, 64],
+  "models": [
+    { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
+      "animations": [
+        {
+          "head.rx": "-0.3+sin(age/15)*0.05",
+          "head.ry": "0",
+          "right_arm.rx": "0.2+sin(age/12)*0.05",
+          "left_arm.rx": "0.2-sin(age/12)*0.05",
+          "right_arm.rz": "0.3+sin(age/12)*0.06",
+          "left_arm.rz": "-0.3-sin(age/12)*0.06",
+          "right_leg.rx": "0.1+sin(age/10)*0.06",
+          "left_leg.rx": "0.1-sin(age/10)*0.06"
+        }
+      ] }
+  ]
+}

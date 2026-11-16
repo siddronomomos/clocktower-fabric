@@ -7,8 +7,8 @@ import java.util.Random;
 
 /**
  * How a death in the night is shown at dawn, at the dead player's seat. Several deaths play one after another.
- * Only a show: the game itself has already changed. Figures are armor stands named "Reaper" and "Crow", which
- * the optional animation pack restyles (see docs/ANIMATIONS.md).
+ * Only a show: the game itself has already changed. The reaper and the ghost are body models (mannequins) and
+ * the crows are parrots; the animation pack makes them act (see docs/ANIMATIONS.md).
  */
 public enum NightDeathStyle {
 	/** A hooded reaper rises behind their seat and swings a scythe. */

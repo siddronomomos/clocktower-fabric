@@ -57,8 +57,10 @@ Players press **G** to see their character, vote and keep notes.
   work with any permission mod that supports the Fabric Permission API, and fall back to vanilla op levels.
 - **Chat:** the mod doesn't touch normal chat. It only sends system messages to specific players, so chat mods and the
   **Essential** client mod are unaffected. Essential is a client-side mod; players can use it freely.
-- **Entity Model Features / Entity Texture Features:** optional. With the *Clocktower Animations* resource pack they
-  give the executioner, the reaper, the crows and the angel their own animated models. See
+- **Entity Model Features / Entity Texture Features:** needed for the shows to look right. Every figure of a show is a
+  body model (drawn with the player model, in a skin of the mod's own). With the *Clocktower Animations* resource pack
+  those two mods make every figure act its part (the axe falls, the condemned kneels and loses their head), and give
+  the angel its wings and halo. Without them the shows still run, with stiff figures. See
   [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
 - **Game modes:** a player is in spectator mode while a show plays about them (their execution, their death in the
   night, their revival), and gets the game mode they had back when it ends.
@@ -94,8 +96,8 @@ among other things requires community content to be free and non-commercial.
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
 | `src/main/java/dev/clocktower/mc` | Minecraft glue: networking, the few `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The mod's own data files |
-| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, the HUD at the top of the screen, the G, H and J keys, the follow glow (`mixin/`); never loaded on a dedicated server |
-| `resourcepack/clocktower-animations` | The optional resource pack for Entity Model Features and Entity Texture Features |
+| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, the HUD at the top of the screen, the G, H and J keys, the follow glow and see-through souls (`mixin/`); never loaded on a dedicated server |
+| `resourcepack/clocktower-animations` | The animation pack (for Entity Model Features and Entity Texture Features): the shows' figures and their acting |
 | `src/test/java` | Unit tests |
 
 ## Documentation

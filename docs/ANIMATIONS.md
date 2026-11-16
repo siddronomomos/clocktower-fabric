@@ -1,9 +1,41 @@
-# Executions, deaths in the night, revivals, and the optional resource pack
+# Executions, deaths in the night, revivals, and the animation pack
+
+Every show has two halves:
+
+- **The server stages it.** It puts the props and figures in place, moves them about, and makes the sounds and
+  particles. This is plain Minecraft (commands and vanilla entities), and it decides everything that happens and when.
+- **The animation pack acts it.** How the executioner swings, how the condemned kneels and loses their head, how wings
+  beat: that is the *Clocktower Animations* resource pack, with the client mods **Entity Model Features** and
+  **Entity Texture Features**. Each figure plays its part by itself on every player's computer, so it moves smoothly
+  however busy the server is.
+
+**The shows are made for the pack.** Without it they still run, and nothing breaks, but the figures stand stiff, the
+crows are grey, the angel has no wings or halo, and a beheaded body keeps its head. See
+[the pack](#the-clocktower-animations-resource-pack) for how to give it to your players.
+
+## Every figure is a body model
+
+No figure of a show is an armor stand. The executioner, the reaper and the angel are *mannequins*, which Minecraft
+draws with the **player model**, each in a skin of the mod's own; a player's stand-in and their soul are mannequins
+with the player's own skin. So every figure is shaped like the players, and moves like one: arms, legs, a head that
+turns.
+
+| Figure | What it is |
+|---|---|
+| The player's stand-in | A mannequin with their skin |
+| A player's soul or ghost | The same again, afloat. The mod draws it **see-through** and pale blue on each player's computer (players without the mod see it solid) |
+| The executioner | A mannequin in the executioner's skin: a black hood with burning eyes, bare arms, leather bracers and boots. It holds an ordinary item: an axe, a lead, a torch, a bucket, a mace |
+| The reaper | A mannequin in the reaper's skin: a skull in a ragged hood and robe with soul-blue trim. Its scythe is an item of the mod's own |
+| The angel | A mannequin in the angel's skin: golden hair and a white robe with gold hems. The pack hangs a halo and two feathered wings on it |
+| The crows | Grey parrots that do nothing by themselves: the show flies them, and they beat their wings as birds in the air do. The pack paints them black |
+
+The skins and the scythe are in the mod, so every player who has the mod sees them, with or without the pack.
 
 ## The player's stand-in
 
 Every show is about one player, and that player's **stand-in** takes their place in it: a Minecraft *mannequin* with
-their skin. It is the stand-in that is struck down, beheaded, burnt or flattened, so everyone sees it happen to *them*.
+their skin. It is the stand-in that is beheaded, hanged, drowned, burnt or flattened, so everyone sees it happen to
+*them*.
 
 - While the show runs, the real player is in **spectator mode**, put a few steps away, looking at it. They can fly
   around and watch their own death from anywhere.
@@ -15,21 +47,23 @@ their skin. It is the stand-in that is struck down, beheaded, burnt or flattened
   happened to the game meanwhile. A player who was already a spectator stays one.
 - Other players can't hurt the stand-in or push it about, so nobody ends a show early with their fists.
 - An offline player's stand-in still plays its part. A name Minecraft can't look a skin up for gets the default skin.
-- No extra mods are needed: mannequins, player heads and everything else are plain Minecraft.
 
 ## The execution styles
 
-Every execution brings the stand-in to the middle of the circle (their name over its head), tolls the bell three times,
-then shows what happens to them, clears everything away and sits the player back on their cushion. It takes about
-eight seconds. The voting clock, which lies at the centre, is out of sight until it's over.
+Every execution brings the stand-in to the middle of the circle (their name floats over it), tolls the bell three
+times, then shows what happens to them, clears everything away and sits the player back on their cushion. It takes
+about eight seconds. The voting clock, which lies at the centre, is out of sight until it's over.
 
 | Style | What happens | If they die | If they survive |
 |---|---|---|---|
-| **Axe** | An iron cage drops over them, and lifts again for the blow; the executioner raises an axe with the tolls and strikes | They are struck down, fall on their face, and a pool of blood spreads | The axe is stopped half way with a clang; they flinch, and stand |
-| **Guillotine** | A dark-oak guillotine rises from the floor; they are laid face down on its plank, their head through the lunette; the executioner pulls the rope and the blade falls | **Their head drops out of the lunette and rolls away across the floor**, leaving blood behind; the body sinks away with the guillotine | The blade jams half way |
-| **Pyre** | Logs and a stake rise around them; the executioner lights the logs with a torch | They burn, until only charred bones stand at the stake, still burning; the bones crumble to a heap of ash | The fire won't take: steam, and it goes out |
+| **Axe** | A block rises from the floor and they kneel at it, their neck across it; the executioner raises an axe with the first toll and holds it up | The axe falls: **their head comes off**, drops beyond the block and rolls away; the body sinks forward in a pool of blood | The axe is stopped half way with a clang, trembling; they flinch, and get up again |
+| **Guillotine** | A dark-oak guillotine rises from the floor with them on its plank, face down, their head through the lunette; the executioner reaches up for the rope and pulls | The blade falls: **their head drops out of the lunette and rolls away**; the headless body sinks away with the guillotine | The blade jams half way |
+| **Pyre** | Logs and a stake rise around them; the executioner raises a torch, and lowers it to the logs | They burn, until only charred bones stand at the stake, still burning; the bones crumble to a heap of ash | The fire won't take: steam, and it goes out |
 | **Anvil** | An anvil appears high above and creeps down with each toll, then falls | They are flattened. The anvil lifts again to show what is left: a pancake with their face on it, in a wide pool of blood | It stops just above their head while they duck, and floats away |
 | **Judgement** | A column of light comes down around them and lifts them off the ground; thunder | Their bones show through the flash, twice; then only charred bones hang there, fall, and crumble to ash | The light sets them down again, unharmed |
+| **Hanging** | A gallows rises from the floor with them standing on a stool, hands tied behind their back, the noose round their neck; the executioner kicks the stool away | They drop until the rope is taut, kick, less and less, and hang still, their head to one side | The rope snaps: they land on their feet and shake their head clear |
+| **Drowning** | Glass walls rise around them; the executioner pumps, and water climbs with each toll: to their knees, their chest, over their head | They float up, thrash for air in a cloud of bubbles, and go limp, arms drifting | The glass bursts and the water runs away over the floor; they stand there coughing |
+| **Crucifixion** | A cross rises behind them and lifts them, arms spread along its bar; the executioner drives a nail with each toll (a hand, the other hand, the feet), standing at each in turn | The hammer comes down on their legs: their head drops, and they hang there, bleeding | The last blow is stopped half way; they are let down |
 
 The style is a setting: one style, or *Random* (a different one each time). The Storyteller changes it with the
 **settings gear** in the bottom-left corner of the grimoire. It's saved in `settings.json`:
@@ -38,11 +72,11 @@ The style is a setting: one style, or *Random* (a different one each time). The 
 "execution": { "animation": true, "style": "random" }
 ```
 
-`style` is `random`, `axe`, `guillotine`, `pyre`, `anvil` or `judgement`. `"animation": false` turns the executions'
-and revivals' shows off.
+`style` is `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning` or `crucifixion`.
+`"animation": false` turns the executions' and revivals' shows off.
 
-The executioner (in the axe, guillotine and pyre styles) is a normal armor stand named `Executioner`, with a skull and
-an axe, rope or torch, that the server poses step by step. The severed head is the player's own head as an item; the
+The executioner (in every style but the anvil and judgement) is a body model with an axe, rope, torch, bucket or
+hammer in its hand; at the cross it walks from nail to nail. The severed head is the player's own head as an item; the
 charred bones are a small wither skeleton that does nothing and drops nothing. Everything is tagged `clocktower` and
 `ct_exec`.
 
@@ -53,10 +87,11 @@ Their stand-in sits on their cushion; the player watches from a few steps inside
 
 | Style | What happens |
 |---|---|
-| **Reaper** | A hooded reaper rises out of the ground behind the seat, raises a scythe and swings it through them. They die in their seat, and their soul (their own head on a pale, empty suit of clothes) rises out of the body |
-| **Crows** | Three crows circle down over the seat, dive, and peck: once, twice, and the third time they die |
+| **Reaper** | A hooded reaper rises out of the ground behind the seat, its scythe upright before it like a staff; it swings the scythe up over its head and down through them. They die in their seat, and their soul (their own body again, see-through) rises out of it |
+| **Crows** | Three crows circle down over the seat, beating their wings, dive, and peck: once, twice, and the third time they die |
 | **Rising ghost** | They slump out of their seat, dead, and their ghost rises from it in a column of light and fades away |
 | **Candle snuffed** | A tall candle burns in front of the seat, gutters and goes out; as it does, they slump out of their seat, dead, and its smoke drifts up |
+
 When it plays is a setting, *Shown* in the settings gear:
 
 - **At dawn** (the default): it plays when the day begins. If everyone was sent home, it waits until the Storyteller
@@ -70,42 +105,61 @@ Only deaths in the night count: a player killed by day, or executed, isn't shown
 "nightDeaths": { "automatic": true, "style": "random" }
 ```
 
-`style` is `random`, `reaper`, `crows`, `ghost` or `candle`. The reaper is an armor stand named `Reaper` (a wither skull,
-black leather armour and a netherite hoe for a scythe); the crows are small armor stands named `Crow`. Everything is
-tagged `clocktower` and `ct_night`, and removed when the show ends.
+`style` is `random`, `reaper`, `crows`, `ghost` or `candle`. The reaper is a body model named `ct.reaper`; the crows
+are parrots named `Crow`; a soul is named `ct.soul`. Everything is tagged `clocktower` and `ct_night`, and removed when
+the show ends (without a death scene: no figure falls over and puffs into smoke).
 
 ## Revivals
 
 When the Storyteller revives a player, they come back to life **at their seat**, in about five seconds:
 
 1. A column of golden light comes down on the seat.
-2. An **angel** descends beside it, beating its wings: a figure in white with a halo, and two great feathers for wings.
-3. The player's soul (their own head on a pale suit of clothes) floats down the light into the seat.
-4. A burst of light: they sit in their seat again, alive. The angel raises its arms over them, and rises away.
+2. An **angel** comes down beside it, beating its wings: a figure in white with golden hair, a halo, and two great
+   feathered wings that fold as they beat.
+3. The player's soul (their own body, see-through) floats down the light into the seat.
+4. A burst of light: they sit in their seat again, alive. The angel spreads its wings wide, raises both arms over
+   them, and rises away.
 
-The player watches as a spectator, like the other shows, and is back in their seat when it ends. The angel is an armor
-stand named `Angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in the settings
+The player watches as a spectator, like the other shows, and is back in their seat when it ends. The angel is a body
+model named `ct.angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in the settings
 gear); with it off, a revived player is simply alive again.
 
 ## The Clocktower Animations resource pack
 
-With the pack and two client mods, the mod's figures get their own models: the executioner becomes a hooded figure in a
-dark robe with glowing red trim; the reaper a tall hooded figure in a ragged robe and cape with glowing soul-blue trim;
-the crows black birds with red eyes that flap their wings; the angel a calm figure with golden hair in a white robe
-with glowing gold trim and a halo. They do the same moves either way, because the pack only changes how those armor
-stands are drawn. The players' stand-ins, their heads and their souls always look like the players, pack or not.
+The pack is the acting half of every show. It needs two client mods, [Entity Model Features](https://modrinth.com/mod/entity-model-features)
+and [Entity Texture Features](https://modrinth.com/mod/entitytexturefeatures), which let a resource pack give an
+entity its own model, a texture that glows, and an animation.
 
-| A player has | The executioner | The reaper | The crows | The angel |
-|---|---|---|---|---|
-| Nothing extra | An armor stand with a skull | An armor stand in black with a skull and a scythe | Small wooden armor stands | An armor stand in white with a gold halo and feather wings |
-| The pack + [Entity Texture Features](https://modrinth.com/mod/entitytexturefeatures) | A charred armor stand with glowing embers | A bone-white armor stand with soul sparks | Small black armor stands | A pale marble armor stand with gold sparks |
-| The pack + Entity Texture Features + [Entity Model Features](https://modrinth.com/mod/entity-model-features) | The hooded executioner | The hooded reaper | Crows | The robed angel |
+**What it does**
 
-It's each player's own choice; players with and without it play together. Other armor stands are never changed. The
-crows only look like crows with the pack.
+- **Every figure's acting.** The server gives each figure a name that says which part it plays (`Executioner.axe.dies`,
+  `Executioner.rope`, `ct.reaper`, `ct.angel`, `ct.soul` ...). The pack has a **clip** for each name: an animation of
+  the player model that runs from the moment the figure appears, timed to the tolls of the bell. The executioner leans
+  into its stroke from the hips; the reaper winds up and reaps; a soul floats with its arms adrift.
+- **The stand-in's acting.** The stand-in of an execution has a clip too (`ct.body.axe.dies` ...): it kneels, lies on
+  the plank with its arms at its sides, kicks on the rope, thrashes under water, spreads its arms on the cross, and
+  **stops drawing its head** at the very tick the server puts the severed head in the world.
+- **The angel's wings and halo.** Each wing is a feathered wing drawn flat, in two pieces: the outer half is hinged
+  on the inner, and beats a little after it, so the wing folds as it goes. The gold of its leading edge glows.
+- **The crows' feathers**, and the glow of every figure: the executioner's eyes and red trim, the reaper's soul blue,
+  the angel's gold.
 
-The pack also has the voting clock's drawn hands and hub, for players without the client mod (see
-[CIRCLE.md](CIRCLE.md)).
+Only a mannequin with one of those names is touched: real players, and any other mannequin, keep the normal player
+model. (Every name has a dot in it, which a player's name can never have.) Only parrots named `Crow` are painted black.
+
+**What a player sees**
+
+| A player has | What they see |
+|---|---|
+| The mod + the pack + Entity Model Features + Entity Texture Features | The shows as described above |
+| The mod only | The same events with the same figures in their skins, standing stiff: no wings or halo, grey crows, and bodies that keep their heads |
+| Neither the mod nor the pack | As above, but the executioner, reaper and angel have no skin to wear, and souls are solid |
+
+Players with and without it can play together: the events, sounds and timing are the server's, and the same for
+everyone.
+
+The pack also has the voting clock's drawn hands and hub, the figures' skins and the scythe, for players without the
+client mod (see [CIRCLE.md](CIRCLE.md)).
 
 ### Installing it
 
@@ -113,35 +167,40 @@ The pack also has the voting clock's drawn hands and hub, for players without th
 2. Get `clocktower-animations-<version>.zip` from `build/libs` (made by `gradlew build`).
 3. Put it in your `resourcepacks` folder and switch it on in *Options → Resource Packs*.
 
-A server owner can also offer it as the server's resource pack (`resource-pack=` in `server.properties`).
+A server owner can offer it as the server's resource pack (`resource-pack=` in `server.properties`), so every player
+is asked to take it when they join. They still need the two mods themselves.
 
 ### What's in it
 
 | File | What it does |
 |---|---|
-| `assets/minecraft/optifine/cem/armor_stand.properties` | Uses model 2 for armor stands named `Executioner` |
-| `assets/minecraft/optifine/cem/armor_stand2.jem` | The hooded model on the armor stand's own parts, with a slow sway |
-| `assets/minecraft/textures/entity/clocktower/executioner.png`, `executioner_e.png` | Its cloth, and the parts that glow |
-| `assets/minecraft/optifine/random/entity/armorstand/armorstand.properties`, `armorstand2.png`, `armorstand2_e.png` | The charred armor stand used without Entity Model Features |
-| `cem/armor_stand3.jem`, `textures/entity/clocktower/reaper.png`, `reaper_e.png` | The reaper (model 3, armor stands named `Reaper`) |
-| `cem/armor_stand4.jem`, `textures/entity/clocktower/angel.png`, `angel_e.png` | The angel (model 4, armor stands named `Angel`) |
-| `cem/armor_stand_small.properties`, `armor_stand_small2.jem`, `crow.png`, `crow_e.png` | The crow. Crows are *small* armor stands, which Minecraft draws with their own model, `armor_stand_small` |
-| `random/entity/armorstand/armorstand3.png`, `armorstand4.png`, `armorstand5.png` (and `_e`) | The reaper, crows and angel with Entity Texture Features alone |
-| `assets/clocktower/...` (added when zipping) | The clock's drawn hands and hub |
+| `assets/minecraft/optifine/cem/player.properties` | Which clip a mannequin plays, by its name. Slim skins have their own model in Minecraft, so there is a `player_slim.properties` with the same rules |
+| `cem/player2.jem` to `player11.jem` | The stand-in's clips. They change no shape: each only moves, or hides, the parts of the normal player model |
+| `cem/player12.jem` to `player19.jem` | The executioner's clips (axe, stopped axe, rope, torch, kick, pump, hammer, stopped hammer) |
+| `cem/player20.jem` | The reaper's stroke |
+| `cem/player21.jem`, `textures/entity/clocktower/angel_wings.png`, `angel_wings_e.png` | The angel: its halo and wings hung on the player model, and how they beat |
+| `cem/player22.jem` | A soul, afloat |
+| `cem/player_slim2.jem` to `player_slim22.jem` | The same clips again, for slim skins |
+| `optifine/random/entity/parrot/parrot_grey.properties`, `parrot_grey2.png` | The crows: grey parrots named `Crow` are painted black |
+| `assets/clocktower/...` (added when zipping) | From the mod: the figures' skins (`textures/entity/figure`), the scythe, and the clock's drawn hands and hub |
+
+The clips use the same times as the server's `Shows.java`; the mod's tests fail if the server gives a figure a name
+the pack has no clip for.
 
 ## How it was checked
 
-- `gradlew runWorldCheck` plays a short game in a real single-player world and films every show: each execution style
-  dying and surviving, each death in the night, two deaths in one night, a revival, and the player's own execution
-  and revival through their own eyes. It checks that Minecraft accepts every command, that nothing of a show is left
-  behind, and that the player is a spectator during their show and back in their game mode and their seat after it.
-  Screenshots go to `run/worldcheck/screenshots`.
+- `gradlew runWorldCheckPack` plays a short game in a real single-player world with the pack on, and films every
+  show: each execution style dying and surviving, each death in the night, two deaths in one night, a revival, and
+  the player's own execution and revival through their own eyes. It checks that Minecraft accepts every command, that
+  nothing of a show is left behind, and that the player is a spectator during their show and back in their game mode
+  and their seat after it. It needs the two mods' jars in `run/worldcheck-pack/mods`; screenshots go to
+  `run/worldcheck-pack/screenshots`. The pack was seen working with Entity Model Features 3.3.12 and Entity Texture
+  Features 7.2.7, the glow by night too.
+- `gradlew runWorldCheck` does the same without the pack (the figures stand stiff in their skins, as they do for a
+  player without it): it is the check that the server's half works by itself.
 - `gradlew runWorldCheckPlayers` does the same with six fake players from the
   [Carpet mod](https://modrinth.com/mod/carpet) in the other seats. They have bodies like real players, so the check
   also sees them seated, made spectators for their own shows, left alone while someone else's show plays, and given
   their game mode and seat back. It needs Carpet's jar in `run/worldcheck-players/mods`.
-- `gradlew runWorldCheckPack` does the same with the pack on; it needs the two mods' jars in
-  `run/worldcheck-pack/mods`. The pack was seen working with Entity Model Features 3.3.12 and Entity Texture Features
-  7.2.7, and with Entity Texture Features alone. The glow has only been seen in daylight.
 
 What these can't tell: how the sounds come across, and how the shows feel with real people watching.

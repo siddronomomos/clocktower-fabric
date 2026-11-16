@@ -101,14 +101,16 @@ test {
 	}
 }
 
-// Zips the optional resource pack: build/libs/clocktower-animations-<version>.zip
+// Zips the animation pack: build/libs/clocktower-animations-<version>.zip
 tasks.register('zipResourcePack', Zip) {
 	group = 'clocktower'
 	description = 'Zips the Clocktower Animations resource pack (for Entity Model Features and Entity Texture Features).'
 	from 'resourcepack/clocktower-animations'
-	// The clock's drawn hands and hub too, so players without the client mod see them with the pack.
+	// The clock's drawn hands and hub, the figures' skins and the scythe too, so players without the client mod see
+	// them with the pack.
 	from('src/main/resources/assets/clocktower') {
 		include 'items/clock_*', 'models/item/clock_*', 'textures/item/clock_*'
+		include 'items/show_*', 'models/item/show_*', 'textures/item/show_*', 'textures/entity/figure/**'
 		into 'assets/clocktower'
 	}
 	archiveBaseName = 'clocktower-animations'
@@ -117,7 +119,7 @@ tasks.register('zipResourcePack', Zip) {
 tasks.named('build') { dependsOn 'zipResourcePack' }
 
 // Puts the pack where the "world check with the pack" run looks for it.
-tasks.register('syncPackForWorldCheck', Copy) {
+tasks.register('syncPackForWorldCheck', Sync) {
 	from 'resourcepack/clocktower-animations'
 	into 'run/worldcheck-pack/resourcepacks/clocktower-animations'
 }

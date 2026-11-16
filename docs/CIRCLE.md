@@ -83,9 +83,10 @@ speed from the hand's next move.
 
 At dusk the player marked for execution is executed; the Storyteller can also press *Execute* on any player during
 the day. The player is brought to the middle of the circle, the bell tolls three times, and they die (soul fire) or
-survive (a totem flash) in one of five styles: axe, guillotine, pyre, anvil or judgement. Then they go back to their
-cushion, now grey if they died. The style (or *Random*) is a setting, changed with the **settings gear**. See
-[ANIMATIONS.md](ANIMATIONS.md), which also covers the optional resource pack that gives the executioner a custom model.
+survive (a totem flash) in one of eight styles: axe, guillotine, pyre, anvil, judgement, hanging, drowning or
+crucifixion. Then they go back to their cushion, now grey if they died. The style (or *Random*) is a setting, changed
+with the **settings gear**. See [ANIMATIONS.md](ANIMATIONS.md), which also covers the animation pack that the shows'
+figures need to act their parts.
 
 ## settings.json
 
@@ -119,7 +120,7 @@ cushion, now grey if they died. The style (or *Random*) is a setting, changed wi
 | `countdownSeconds` | Countdown before the hand moves (0–10). |
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
 | `execution.animation` | `false` to skip the shows of executions and revivals (see [ANIMATIONS.md](ANIMATIONS.md)). |
-| `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil` or `judgement`: the default for new games. |
+| `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning` or `crucifixion`: the default for new games. |
 | `nightDeaths.automatic` | `true`: deaths in the night are shown at dawn (or at the town square). `false`: only with *Show night deaths*. |
 | `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `candle`. See [ANIMATIONS.md](ANIMATIONS.md). |
 | `clock.drawn` | `true`: the mod's drawn hands and hub. `false`: gold and netherite blocks, for servers where players don't have the client mod. |

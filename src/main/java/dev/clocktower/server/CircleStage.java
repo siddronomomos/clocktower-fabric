@@ -42,7 +42,7 @@ public final class CircleStage implements Stage {
 	/** Just above a seated player's head, so everyone in the circle can read it without looking up. */
 	private static final double LABEL_HEIGHT = 2.1;
 	private static final int MAX_TELEPORT_TICKS = 59;
-	/** The resource pack recognises the executioner by this name. */
+	/** The resource pack recognises the executioner by how its name starts ("Executioner.axe.dies" ...). */
 	static final String EXECUTIONER_NAME = "Executioner";
 	private static final int MARKED_GLOW = 0xFF3030;
 
@@ -439,10 +439,14 @@ public final class CircleStage implements Stage {
 
 	// ------------------------------------------------------------ shows
 
-	/** The resource pack recognises the figures of the shows by these names. */
-	static final String REAPER_NAME = "Reaper";
+	/**
+	 * The resource pack recognises the figures of the shows by these names. The reaper, the angel and a soul are
+	 * drawn with the player model, so their names have a dot in them: no player can be called that. A crow is a parrot.
+	 */
+	static final String REAPER_NAME = "ct.reaper";
+	static final String ANGEL_NAME = "ct.angel";
+	static final String SOUL_NAME = "ct.soul";
 	static final String CROW_NAME = "Crow";
-	static final String ANGEL_NAME = "Angel";
 
 	/** Executions, deaths in the night and revivals: see {@link Shows}. */
 	private final Shows shows = new Shows(this);

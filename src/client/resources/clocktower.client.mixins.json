@@ -3,7 +3,8 @@
 	"package": "dev.clocktower.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"FollowGlowMixin"
+		"FollowGlowMixin",
+		"SoulTintMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

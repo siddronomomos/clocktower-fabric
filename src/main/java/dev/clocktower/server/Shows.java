@@ -8,7 +8,11 @@ import java.util.regex.Pattern;
 
 /**
  * The shows the stage plays at the circle: executions at its centre, deaths in the night and revivals at the
- * player's seat. Everything is done with commands and vanilla entities, so players need nothing extra.
+ * player's seat. The server does its part with commands and vanilla entities: it puts the props and figures in
+ * place, moves them about, and makes the sounds and particles. The <em>acting</em> is the animation pack's
+ * (resourcepack/clocktower-animations, with Entity Model Features and Entity Texture Features): how the
+ * executioner swings, how the condemned kneels and loses their head, how wings beat. Without the pack the shows
+ * still run, but the figures stand stiff and a beheaded body keeps its head.
  *
  * <p><b>The player's stand-in.</b> While a show is about a player, that player is put in spectator mode a few
  * steps away, looking at it, and a <em>mannequin with their skin</em> takes their place: it is the stand-in that is
@@ -16,9 +20,12 @@ import java.util.regex.Pattern;
  * stand-in is removed, the player gets their game mode back and is sat on their cushion again. An offline player's
  * stand-in still plays its part.
  *
- * <p><b>Figures.</b> The executioner, the reaper, the crows and the angel are armor stands with names
- * ("Executioner", "Reaper", "Crow", "Angel"); the optional resource pack gives them their own models and glowing
- * textures (Entity Model Features and Entity Texture Features). See docs/ANIMATIONS.md.
+ * <p><b>Figures and clips.</b> Every figure is a <em>body model</em>: the executioner, the reaper and the angel are
+ * mannequins too, in skins of the mod's own, and a player's soul is their own body model again. (Only the crows are
+ * not: they are parrots.) A figure's name picks its <em>clip</em> in the pack: an animation that plays by itself on
+ * every player's computer from the moment the figure appears, so it is smooth however busy the server is. The
+ * stand-in of an execution has a clip too ("ct.body.axe.dies" ...). The clips keep the times in this class (a test
+ * checks the pack against them). See docs/ANIMATIONS.md.
  */
 final class Shows {
 	/** When each part of an execution happens, in ticks from its start (20 ticks = 1 second). */
@@ -45,12 +52,44 @@ final class Shows {
 	private static final String EXECUTIONER = "ct_executioner";
 
 	private static final double EXECUTIONER_DISTANCE = 1.6;
-	private static final double AXE_RESTING = -20;
-	private static final double AXE_RAISED = -165;
-	private static final double AXE_DOWN = -35;
-	private static final int BLACK_CLOTH = 0x141418;
-	private static final int PALE_CLOTH = 0xE4EEF6;
-	private static final int WHITE_CLOTH = 0xF6F4EE;
+	/**
+	 * The clips of the animation pack (Entity Model Features): a figure's name picks what it does, and the pack plays
+	 * it by itself from the moment the figure appears. These times and names are the pack's too: its clips use the
+	 * same ones.
+	 */
+	static final int AXE_CHOP = STRIKE + 2;
+	static final int BLADE_CHOP = STRIKE + 4;
+	static final int KNEEL_FROM = 12;
+	static final int KNEEL_TO = 26;
+	static final int RISE_FROM = 112;
+	static final int RISE_TO = 124;
+	/** How far the stand-in is lowered to kneel: its hips come down to just above the floor. */
+	static final double KNEEL_DEPTH = 0.625;
+	static final String BODY_GUILLOTINE_DIES = "ct.body.guillotine.dies";
+	static final String BODY_GUILLOTINE_SURVIVES = "ct.body.guillotine.survives";
+	static final String BODY_AXE_DIES = "ct.body.axe.dies";
+	static final String BODY_AXE_SURVIVES = "ct.body.axe.survives";
+	static final String BODY_HANG_DIES = "ct.body.hang.dies";
+	static final String BODY_HANG_SURVIVES = "ct.body.hang.survives";
+	static final String BODY_DROWN_DIES = "ct.body.drown.dies";
+	static final String BODY_DROWN_SURVIVES = "ct.body.drown.survives";
+	static final String BODY_CROSS_DIES = "ct.body.cross.dies";
+	static final String BODY_CROSS_SURVIVES = "ct.body.cross.survives";
+	/** The stool of the gallows is kicked away a tick after the strike, and the condemned drops. */
+	static final int HANG_DROP = STRIKE + 1;
+	/** On the cross, the condemned's arms are spread between these ticks. */
+	static final int CROSS_ARMS_FROM = 8;
+	static final int CROSS_ARMS_TO = 20;
+	/** In the tank, the condemned starts to fight for air at this tick. */
+	static final int DROWN_FIGHT = TOLL_3 + 4;
+	/** The condemned's name over the show, and how high over the floor it floats: clear of their head and the centre's own text. */
+	private static final String NAME = "ct_name";
+	private static final double NAME_HEIGHT = 2.75;
+	/** The executioner at the cross walks from one nail to the next: for this long, and it has arrived this long before the toll. */
+	static final int NAIL_WALK = 8;
+	static final int NAIL_WALK_BEFORE = 8;
+	/** The reaper's scythe: an item of the mod's own (a hoe, to anyone who somehow lacks its picture). */
+	private static final String SCYTHE = "{id:\"minecraft:netherite_hoe\",count:1,components:{\"minecraft:item_model\":\"clocktower:show_scythe\"}}";
 	private static final String NO_ROTATION = "[0f,0f,0f,1f]";
 	/** A head turned to look straight up, then squashed flat and wide: what an anvil leaves. */
 	private static final String FACE_UP_PANCAKE = "{left_rotation:[0f,0f,0f,1f],right_rotation:[-0.70711f,0f,0f,0.70711f],"
@@ -92,6 +131,9 @@ final class Shows {
 			case PYRE -> pyre(seat, dies);
 			case ANVIL -> anvil(seat, dies);
 			case JUDGEMENT -> judgement(seat, dies);
+			case HANGING -> hanging(seat, dies);
+			case DROWNING -> drowning(seat, dies);
+			case CRUCIFIXION -> crucifixion(seat, dies);
 		}
 		at(AFTERMATH, dies ? soulFire() : totem());
 		// Whatever is left of the stand-in goes quietly, then every prop.
@@ -117,54 +159,56 @@ final class Shows {
 	}
 
 	/**
-	 * The headsman's axe. An iron cage drops over the condemned and lifts again for the blow; the executioner raises
-	 * the axe with the tolls and strikes. They are struck down and lie in their blood; or the axe is stopped half way.
+	 * The headsman's axe. A block rises from the floor and the condemned kneels at it, their neck across it; the
+	 * executioner raises the axe with the tolls and strikes. Their head comes off and rolls away; or the axe is
+	 * stopped half way, and they get up again.
 	 */
 	private void axe(SeatView seat, boolean dies) {
 		Settings.Circle c = circle();
-		double ex = c.x() - 1.25;
+		// The condemned faces east; the block is in front of them and the executioner beside it, to the north.
+		double block = c.x() + 0.58;
+		double ex = c.x() + 0.85;
+		double ez = c.z() - 1.3;
 		List<String> start = new ArrayList<>();
-		start.add(standIn(centre(0), 0, seat, true, EXEC, CONDEMNED));
-		double[][] sides = {{-0.6, 0, 1}, {0.6, 0, 1}, {0, -0.6, 0}, {0, 0.6, 0}};
-		for (double[] side : sides) {
-			String props = side[2] == 1 ? "north:\"true\",south:\"true\"" : "east:\"true\",west:\"true\"";
-			start.add(prop(c.x() + side[0], c.y() + 6, c.z() + side[1], "{id:\"minecraft:iron_bars\",properties:{" + props + "}}",
-				-0.5, 0, -0.5, 1, 2.2, 1, 20, "", EXEC, "ct_cage"));
-		}
-		start.addAll(executioner("minecraft:iron_axe", ex, c.z(), -90));
+		start.add(standIn(centre(0), -90, seat, dies ? BODY_AXE_DIES : BODY_AXE_SURVIVES, EXEC, CONDEMNED));
+		start.add(nameOver(seat, NAME_HEIGHT));
+		start.add(prop(block, c.y() - 0.5, c.z(), "{id:\"minecraft:dark_oak_log\",properties:{axis:\"z\"}}",
+			0, 0, -0.32, 0.62, 0.36, 0.64, 10, "", EXEC, "ct_block"));
+		start.addAll(executioner(dies ? "Executioner.axe.dies" : "Executioner.axe.survives", "minecraft:iron_axe", ex, ez, 0));
 		at(0, start);
-		glide(2, "ct_cage", -6, 20);
-		at(22, in() + "playsound minecraft:block.iron_door.close master @a " + centre(0) + " 2 0.5",
-			in() + "playsound minecraft:block.chain.place master @a " + centre(0) + " 2 0.6");
-		// The axe rises with the first toll, and stays up until the third has rung.
-		for (int step = 0; step <= 10; step++) {
-			at(TOLL_1 - 2 + step * 2, arm(AXE_RESTING + (AXE_RAISED - AXE_RESTING) * step / 10.0));
+		glide(3, "ct_block", 0.5, 10);
+		at(3, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.5");
+		// They kneel at the block (the pack bends them over it as they go down).
+		for (int t = KNEEL_FROM; t < KNEEL_TO; t++) {
+			at(t, nudge(CONDEMNED, -KNEEL_DEPTH / (KNEEL_TO - KNEEL_FROM)));
 		}
-		// The cage lifts for the blow.
-		glide(TOLL_3 - 4, "ct_cage", 2.9, 12);
-		at(TOLL_3 - 4, in() + "playsound minecraft:block.chain.break master @a " + centre(2) + " 2 0.6");
-		at(STRIKE, arm(AXE_RAISED * 0.65), in() + "playsound minecraft:entity.player.attack.sweep master @a " + centre(0) + " 2 0.6");
+		// The axe rises with the first toll, stays up until the third has rung, and falls (the pack's doing).
+		at(STRIKE, in() + "playsound minecraft:entity.player.attack.sweep master @a " + centre(0) + " 2 0.6");
 		if (dies) {
-			at(STRIKE + 1, arm(AXE_RAISED * 0.3));
-			at(STRIKE + 2, arm(AXE_DOWN), hurt(CONDEMNED), blood(centre(1.4), 40), gore(centre(1.3), 14),
+			String neck = xyz(c.x() + 0.62, c.y() + 0.62, c.z());
+			at(AXE_CHOP, hurt(CONDEMNED), blood(neck, 50), gore(neck, 16),
 				in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 2 0.8",
-				in() + "playsound minecraft:entity.player.attack.crit master @a " + centre(1) + " 2 0.7");
-			// Struck down: they fall on their face and don't get up.
-			at(STRIKE + 4, pose(CONDEMNED, "swimming"));
-			at(STRIKE + 10, in() + "playsound minecraft:entity.player.death master @a " + centre(0) + " 2 0.8");
-			pool(STRIKE + 8, EXEC, "ct_pool", c.x(), c.y(), c.z() + 0.4, 1.5, 36);
+				in() + "playsound minecraft:entity.player.attack.crit master @a " + centre(1) + " 2 0.7",
+				in() + "playsound minecraft:block.wood.hit master @a " + centre(0) + " 2 0.6",
+				// Their head comes off: it drops beyond the block...
+				head(xyz(c.x() + 0.98, c.y() + 0.25, c.z()), seat, transform(0, 0.42, 0, NO_ROTATION, 1, 1, 1), EXEC, "ct_head"));
+			at(AXE_CHOP + 2, reshape("ct_head", 4, transform(0.42, 0, 0.05, aboutZ(-90), 1, 1, 1)));
+			// ...and rolls away across the floor.
+			for (int i = 1; i <= 4; i++) {
+				at(AXE_CHOP + 3 + i * 4, reshape("ct_head", 4, transform(0.42 + 0.3 * i, 0, 0.05 + 0.1 * i, aboutZ(-90 - 90 * i), 1, 1, 1)),
+					blood(xyz(c.x() + 1.4 + 0.3 * i, c.y() + 0.15, c.z() + 0.05 + 0.1 * i), 4));
+			}
+			at(AXE_CHOP + 10, in() + "playsound minecraft:entity.player.death master @a " + centre(0) + " 2 0.8");
+			pool(AXE_CHOP + 4, EXEC, "ct_pool", c.x() + 1.05, c.y(), c.z(), 1.4, 34);
 		} else {
-			// The axe is stopped half way; they flinch, and stand.
-			at(STRIKE + 2, arm(AXE_RAISED * 0.5), pose(CONDEMNED, "crouching"),
-				in() + "playsound minecraft:item.shield.block master @a " + centre(0) + " 2 0.8");
-			at(STRIKE + 18, pose(CONDEMNED, "standing"));
+			// The axe is stopped half way; they flinch, and get up again.
+			at(AXE_CHOP, in() + "playsound minecraft:item.shield.block master @a " + centre(0) + " 2 0.8");
+			for (int t = RISE_FROM; t < RISE_TO; t++) {
+				at(t, nudge(CONDEMNED, KNEEL_DEPTH / (RISE_TO - RISE_FROM)));
+			}
 		}
-		double from = dies ? AXE_DOWN : AXE_RAISED * 0.5;
-		for (int step = 0; step <= 5; step++) {
-			at(112 + step * 2, arm(from + (AXE_RESTING - from) * step / 5.0));
-		}
-		glide(LEAVE, "ct_cage", 6, 20);
-		at(END - 4, executionerLeaves(ex, c.z()));
+		glide(LEAVE, "ct_block", -0.6, 12);
+		executionerLeaves(END - 4, ex, ez);
 	}
 
 	/**
@@ -177,7 +221,12 @@ final class Shows {
 		double below = -3.6;
 		double ez = c.z() - 1.6;
 		List<String> start = new ArrayList<>();
-		start.add(standIn(centre(0), -90, seat, true, EXEC, CONDEMNED));
+		// They lie face down on the plank from the start, their neck under the blade and their head inside the lunette,
+		// and come up out of the floor with the guillotine.
+		start.add(standIn(xyz(c.x() - 0.33, c.y() + 0.325 + below, c.z()), -90, seat, dies ? BODY_GUILLOTINE_DIES : BODY_GUILLOTINE_SURVIVES, EXEC, CONDEMNED)
+			.replace("hide_description:1b,", "hide_description:1b,pose:\"swimming\","));
+		// Their name is over the top beam.
+		start.add(nameOver(seat, 4.0));
 		for (double side : new double[] {-0.85, 0.85}) {
 			start.add(prop(c.x(), c.y() + below, c.z() + side, "\"minecraft:dark_oak_log\"",
 				-0.15, 0, -0.15, 0.3, 3.3, 0.3, 20, "", EXEC, "ct_frame"));
@@ -191,20 +240,17 @@ final class Shows {
 			0, 0, -0.33, 1.55, 0.5, 0.66, 20, "", EXEC, "ct_frame"));
 		start.add(prop(c.x(), c.y() + 0.3 + below, c.z(), "{id:\"minecraft:barrel\",properties:{facing:\"east\",open:\"true\"}}",
 			0, 0, -0.31, 0.58, 0.62, 0.62, 20, "", EXEC, "ct_frame"));
-		start.addAll(executioner("minecraft:lead", c.x(), ez, 0));
+		start.addAll(executioner("Executioner.rope", "minecraft:lead", c.x(), ez, 0));
 		at(0, start);
-		glide(2, "ct_frame", -below, 20);
-		glide(2, "ct_blade", -below, 20);
-		at(2, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.5");
-		at(22, in() + "playsound minecraft:block.chain.place master @a " + centre(0) + " 2 0.7");
-		// Laid face down on the plank, their neck under the blade and their head inside the lunette.
-		at(24, pose(CONDEMNED, "swimming"),
-			in() + "tp @e[tag=" + CONDEMNED + ",limit=1] " + xyz(c.x() - 0.33, c.y() + 0.325, c.z()) + " -90 0");
-		// The executioner reaches up for the rope while the bell tolls.
-		for (int step = 0; step <= 8; step++) {
-			at(TOLL_2 + step * 2, arm(AXE_RESTING + (-150 - AXE_RESTING) * step / 8.0));
+		for (int i = 0; i < 20; i++) {
+			at(2 + i, nudge(CONDEMNED, -below / 20));
 		}
-		at(STRIKE, arm(-40), in() + "playsound minecraft:block.chain.break master @a " + centre(0) + " 2 0.8");
+		glide(2 + BODY_LAG, "ct_frame", -below, 20);
+		glide(2 + BODY_LAG, "ct_blade", -below, 20);
+		at(2, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.5");
+		at(24, in() + "playsound minecraft:block.chain.place master @a " + centre(0) + " 2 0.7");
+		// The executioner reaches up for the rope while the bell tolls, and pulls (the pack's doing).
+		at(STRIKE, in() + "playsound minecraft:block.chain.break master @a " + centre(0) + " 2 0.8");
 		if (dies) {
 			glide(STRIKE + 1, "ct_blade", -2.28, 3);
 			String mouth = xyz(c.x() + 0.7, c.y() + 0.6, c.z());
@@ -226,15 +272,14 @@ final class Shows {
 			glide(STRIKE + 1, "ct_blade", -0.6, 3);
 			at(STRIKE + 4, in() + "playsound minecraft:item.shield.block master @a " + centre(0) + " 2 0.6");
 		}
-		at(112, arm(AXE_RESTING));
 		// The guillotine sinks back into the floor, and takes the body with it.
-		glide(LEAVE, "ct_frame", below, 20);
-		glide(LEAVE, "ct_blade", below - 3, 20);
+		glide(LEAVE + BODY_LAG, "ct_frame", below, 20);
+		glide(LEAVE + BODY_LAG, "ct_blade", below - 3, 20);
 		at(LEAVE, in() + "playsound minecraft:block.wood.break master @a " + centre(0) + " 2 0.5");
 		for (int i = 0; i < 20; i++) {
 			at(LEAVE + i, nudge(CONDEMNED, below / 20));
 		}
-		at(END - 4, executionerLeaves(c.x(), ez));
+		executionerLeaves(END - 4, c.x(), ez);
 	}
 
 	/**
@@ -245,7 +290,8 @@ final class Shows {
 		Settings.Circle c = circle();
 		double ex = c.x() - EXECUTIONER_DISTANCE;
 		List<String> start = new ArrayList<>();
-		start.add(standIn(centre(0), 0, seat, true, EXEC, CONDEMNED));
+		start.add(standIn(centre(0), 0, seat, null, EXEC, CONDEMNED));
+		start.add(nameOver(seat, NAME_HEIGHT));
 		// Four logs in a square around the feet, lying down, and a stake behind the condemned.
 		double[][] logs = {{0, -0.6, 1}, {0, 0.6, 1}, {-0.6, 0, 0}, {0.6, 0, 0}};
 		for (double[] log : logs) {
@@ -256,16 +302,13 @@ final class Shows {
 		}
 		start.add(prop(c.x(), c.y() - 2.5, c.z() - 0.36, "\"minecraft:stripped_dark_oak_log\"",
 			-0.11, 0, -0.11, 0.22, 2.5, 0.22, 10, "", EXEC, "ct_stake"));
-		start.addAll(executioner("minecraft:torch", ex, c.z(), -90));
+		start.addAll(executioner("Executioner.torch", "minecraft:torch", ex, c.z(), -90));
 		at(0, start);
 		glide(4, "ct_logs", 0.6, 10);
 		glide(4, "ct_stake", 2.5, 14);
 		at(4, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.6");
-		// The torch is raised while the bell tolls, then lowered to the logs.
-		for (int step = 0; step <= 6; step++) {
-			at(TOLL_1 + step * 3, arm(AXE_RESTING + (-110 - AXE_RESTING) * step / 6.0));
-		}
-		at(STRIKE, arm(-55), in() + "playsound minecraft:item.flintandsteel.use master @a " + centre(0) + " 2 0.8");
+		// The torch is raised while the bell tolls, then lowered to the logs (the pack's doing).
+		at(STRIKE, in() + "playsound minecraft:item.flintandsteel.use master @a " + centre(0) + " 2 0.8");
 		if (dies) {
 			List<String> fire = new ArrayList<>();
 			for (double[] log : logs) {
@@ -289,6 +332,7 @@ final class Shows {
 			at(STRIKE + 20, bones(centre(0), 0, true), in() + "particle minecraft:large_smoke " + centre(1) + " 0.3 0.7 0.3 0.02 16 force",
 				in() + "playsound minecraft:entity.player.death master @a " + centre(0) + " 2 0.6");
 			vanish(STRIKE + 20, CONDEMNED);
+			at(STRIKE + 20, "kill @e[tag=" + NAME + "]");
 			at(STRIKE + 24, "kill @e[tag=ct_fire]", in() + "playsound minecraft:block.fire.extinguish master @a " + centre(0) + " 1.5 0.8");
 			// ...then they only smoke...
 			at(STRIKE + 32, "execute as @e[tag=ct_bones] run data merge entity @s {HasVisualFire:0b}");
@@ -304,10 +348,9 @@ final class Shows {
 				in() + "particle minecraft:falling_water " + centre(3) + " 0.8 0.2 0.8 0 60 force",
 				in() + "playsound minecraft:block.fire.extinguish master @a " + centre(0) + " 2 1");
 		}
-		at(112, arm(AXE_RESTING));
 		glide(LEAVE, "ct_logs", -3, 20);
 		glide(LEAVE, "ct_stake", -3, 20);
-		at(END - 4, executionerLeaves(ex, c.z()));
+		executionerLeaves(END - 4, ex, c.z());
 	}
 
 	/**
@@ -316,7 +359,7 @@ final class Shows {
 	 */
 	private void anvil(SeatView seat, boolean dies) {
 		Settings.Circle c = circle();
-		at(0, standIn(centre(0), 0, seat, true, EXEC, CONDEMNED),
+		at(0, standIn(centre(0), 0, seat, null, EXEC, CONDEMNED), nameOver(seat, NAME_HEIGHT),
 			prop(c.x(), c.y() + 16, c.z(), "{id:\"minecraft:anvil\",properties:{facing:\"north\"}}",
 				-0.5, 0, -0.5, 1, 1, 1, 10, "", EXEC, "ct_anvil"));
 		glide(TOLL_1, "ct_anvil", -4, 10);
@@ -326,6 +369,8 @@ final class Shows {
 		glide(TOLL_3, "ct_anvil", -3, 10);
 		at(TOLL_3, in() + "playsound minecraft:block.chain.step master @a " + centre(5) + " 2 0.6",
 			in() + "particle minecraft:white_ash " + centre(4) + " 0.4 0.2 0.4 0 30 force");
+		// The anvil comes down through where their name is.
+		at(STRIKE, "kill @e[tag=" + NAME + "]");
 		if (dies) {
 			glide(STRIKE, "ct_anvil", -4.84, 3);
 			// Flattened: only a pancake with their face on it is left under the anvil.
@@ -359,17 +404,18 @@ final class Shows {
 		Settings.Circle c = circle();
 		String hidden = xyz(c.x(), c.y() + 120, c.z());
 		String lifted = xyz(c.x(), c.y() + 1.0, c.z());
-		at(0, standIn(centre(0), 0, seat, true, EXEC, CONDEMNED),
+		at(0, standIn(centre(0), 0, seat, null, EXEC, CONDEMNED), nameOver(seat, NAME_HEIGHT),
 			prop(c.x(), c.y() + 60, c.z(), "\"minecraft:yellow_stained_glass\"", -0.45, 0, -0.45, 0.9, 40, 0.9, 6, LIT, EXEC, "ct_light"),
 			in() + "particle minecraft:end_rod " + centre(6) + " 1.5 2 1.5 0.01 60 force");
 		glide(TOLL_2, "ct_light", -60, 12);
 		at(TOLL_2, in() + "particle minecraft:end_rod " + centre(4) + " 1 2 1 0.01 60 force",
 			in() + "playsound minecraft:block.beacon.ambient master @a " + centre(0) + " 2 0.6");
 		at(TOLL_3, in() + "playsound minecraft:block.beacon.power_select master @a " + centre(0) + " 2 0.5");
-		// The light lifts them off the ground.
+		// The light lifts them off the ground, and their name with them.
 		for (int i = 0; i < 18; i++) {
 			at(TOLL_3 + 1 + i, nudge(CONDEMNED, 1.0 / 18));
 		}
+		glide(TOLL_3 + 1 + BODY_LAG, NAME, 1.0, 18);
 		if (dies) {
 			at(0, bones(hidden, 0, false));
 			at(STRIKE, in() + "playsound minecraft:entity.lightning_bolt.thunder master @a " + centre(0) + " 2 0.8");
@@ -384,7 +430,7 @@ final class Shows {
 			at(STRIKE + 4, in() + "playsound minecraft:entity.lightning_bolt.impact master @a " + centre(0) + " 2 0.9",
 				in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 2 0.6",
 				in() + "particle minecraft:end_rod " + centre(1.8) + " 0.6 1 0.6 0.15 60 force");
-			at(STRIKE + 10, "kill @e[tag=" + CONDEMNED + "]");
+			at(STRIKE + 10, "kill @e[tag=" + CONDEMNED + "]", "kill @e[tag=" + NAME + "]");
 			// The bones fall, and crumble to ash.
 			at(STRIKE + 20, in() + "tp @e[tag=ct_bones,limit=1] " + centre(0));
 			crumble(STRIKE + 30);
@@ -396,25 +442,265 @@ final class Shows {
 			for (int i = 0; i < 18; i++) {
 				at(108 + i, nudge(CONDEMNED, -1.0 / 18));
 			}
+			glide(108 + BODY_LAG, NAME, -1.0, 18);
 		}
 		glide(LEAVE, "ct_light", 60, 20);
 	}
 
-	/** The executioner appears in a puff of smoke, facing {@code yaw}, holding an item. */
-	private List<String> executioner(String item, double x, double z, float yaw) {
+	/**
+	 * The gallows. They come up out of the floor standing on a stool, the noose round their neck, and the executioner
+	 * kicks the stool away. They drop, kick, and hang still; or the rope snaps and they land on their feet.
+	 */
+	private void hanging(SeatView seat, boolean dies) {
 		Settings.Circle c = circle();
-		return List.of(
-			in() + "summon minecraft:armor_stand " + xyz(x, c.y(), z) + " {Tags:[" + tags(EXEC, EXECUTIONER) + "],CustomName:\""
-				+ CircleStage.EXECUTIONER_NAME + "\",NoGravity:1b,Invulnerable:1b,ShowArms:1b,"
-				+ "NoBasePlate:1b,DisabledSlots:4144959,Rotation:[" + num(yaw) + "f,0f],equipment:{mainhand:{id:\"" + item + "\",count:1},"
-				+ "head:{id:\"minecraft:wither_skeleton_skull\",count:1}},"
-				+ "Pose:{RightArm:[" + num(AXE_RESTING) + "f,0f,0f],LeftArm:[-10f,0f,-10f],Head:[12f,0f,0f]}}",
-			in() + "particle minecraft:large_smoke " + xyz(x, c.y() + 1, z) + " 0.25 0.6 0.25 0.01 25 force");
+		double below = -3.9;
+		double stool = 0.6;
+		double drop = 0.25;
+		// The condemned faces south; the post is behind them and the executioner beside the stool, to the west.
+		double ex = c.x() - 1.15;
+		double ez = c.z() + 0.15;
+		String rope = "\"minecraft:brown_wool\"";
+		List<String> start = new ArrayList<>();
+		start.add(standIn(xyz(c.x(), c.y() + stool + below, c.z()), 0, seat, dies ? BODY_HANG_DIES : BODY_HANG_SURVIVES, EXEC, CONDEMNED));
+		start.add(nameOver(seat, 4.0));
+		// The post, and the beam that reaches from it over their head.
+		start.add(prop(c.x(), c.y() + below, c.z() - 1.0, "\"minecraft:dark_oak_log\"", -0.15, 0, -0.15, 0.3, 3.6, 0.3, 20, "", EXEC, "ct_gallows"));
+		start.add(prop(c.x(), c.y() + 3.3 + below, c.z(), "\"minecraft:dark_oak_planks\"", -0.13, 0, -1.2, 0.26, 0.3, 1.35, 20, "", EXEC, "ct_gallows"));
+		// The rope comes down behind their head to the noose round their neck.
+		start.add(prop(c.x(), c.y() + stool + 1.42 + below, c.z(), rope, -0.03, 0, -0.3, 0.06, 1.55, 0.06, 20, "", EXEC, "ct_gallows", "ct_rope"));
+		start.add(prop(c.x(), c.y() + stool + 1.38 + below, c.z(), rope, -0.27, 0, -0.27, 0.54, 0.07, 0.54, 20, "", EXEC, "ct_gallows", "ct_noose"));
+		start.add(prop(c.x(), c.y() + below, c.z(), "{id:\"minecraft:barrel\",properties:{facing:\"up\"}}",
+			-0.3, 0, -0.3, 0.6, stool, 0.6, 20, "", EXEC, "ct_gallows", "ct_stool"));
+		start.addAll(executioner("Executioner.kick", null, ex, ez, -90));
+		at(0, start);
+		for (int i = 0; i < 20; i++) {
+			at(2 + i, nudge(CONDEMNED, -below / 20));
+		}
+		glide(2 + BODY_LAG, "ct_gallows", -below, 20);
+		at(2, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.5");
+		for (int toll : new int[] {TOLL_1, TOLL_2, TOLL_3}) {
+			at(toll + 6, in() + "playsound minecraft:block.ladder.step master @a " + centre(3) + " 1.5 0.5");
+		}
+		// The executioner kicks the stool away (the kick is the pack's doing): it tumbles off across the floor.
+		at(STRIKE, in() + "playsound minecraft:entity.zombie.attack_wooden_door master @a " + centre(0) + " 1.2 1.3",
+			reshape("ct_stool", 6, transform(1.4, stool, -0.3, aboutZ(-90), 0.6, stool, 0.6)));
+		if (dies) {
+			// They drop until the rope is taut, kick, and hang still.
+			for (int i = 0; i < 3; i++) {
+				at(HANG_DROP + i, nudge(CONDEMNED, -drop / 3));
+			}
+			glide(HANG_DROP + BODY_LAG, "ct_rope", -drop, 3);
+			glide(HANG_DROP + BODY_LAG, "ct_noose", -drop, 3);
+			at(HANG_DROP + 3, hurt(CONDEMNED),
+				in() + "playsound minecraft:entity.leash_knot.place master @a " + centre(2) + " 2 0.5",
+				in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 2 0.7");
+			at(HANG_DROP + 10, hurt(CONDEMNED), in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 1.5 0.6");
+			for (int t = HANG_DROP + 6; t < LEAVE; t += 14) {
+				at(t, in() + "playsound minecraft:block.ladder.step master @a " + centre(3) + " 1.2 0.5");
+			}
+			at(HANG_DROP + 18, in() + "playsound minecraft:entity.player.death master @a " + centre(1) + " 2 0.7");
+		} else {
+			// The rope snaps: a stub is left on the beam, the rest comes down with them, and they land on their feet.
+			at(HANG_DROP, "kill @e[tag=ct_rope]",
+				prop(c.x(), c.y() + 3.0, c.z(), rope, -0.03, 0, -0.3, 0.06, 0.6, 0.06, 20, "", EXEC, "ct_gallows"),
+				prop(c.x(), c.y() + stool + 1.42, c.z(), rope, -0.03, 0, -0.3, 0.06, 0.45, 0.06, 4, "", EXEC, "ct_gallows", "ct_noose"),
+				in() + "particle minecraft:block{block_state:\"minecraft:brown_wool\"} " + centre(2.7) + " 0.05 0.3 0.05 0.05 20 force",
+				in() + "playsound minecraft:entity.leash_knot.break master @a " + centre(2) + " 2 0.7",
+				in() + "playsound minecraft:item.shield.block master @a " + centre(2) + " 1.5 1.2");
+			for (int i = 0; i < 4; i++) {
+				at(HANG_DROP + i, nudge(CONDEMNED, -stool / 4));
+			}
+			glide(HANG_DROP + BODY_LAG, "ct_noose", -stool, 4);
+			at(HANG_DROP + 5, in() + "playsound minecraft:entity.player.small_fall master @a " + centre(0) + " 2 0.9");
+		}
+		// The gallows sinks back into the floor, and takes the body with it.
+		glide(LEAVE + BODY_LAG, "ct_gallows", below, 20);
+		at(LEAVE, in() + "playsound minecraft:block.wood.break master @a " + centre(0) + " 2 0.5");
+		if (dies) {
+			for (int i = 0; i < 20; i++) {
+				at(LEAVE + i, nudge(CONDEMNED, below / 20));
+			}
+		}
+		executionerLeaves(END - 4, ex, ez);
 	}
 
-	private List<String> executionerLeaves(double x, double z) {
-		return List.of(in() + "particle minecraft:large_smoke " + xyz(x, circle().y() + 1, z) + " 0.25 0.6 0.25 0.01 25 force",
-			"kill @e[tag=" + EXECUTIONER + "]");
+	/**
+	 * The tank. Glass walls rise round the condemned, and the executioner pumps: the water climbs with each toll,
+	 * to their knees, their chest, and over their head. They fight for air and go limp; or the glass bursts and the
+	 * water runs away over the floor.
+	 */
+	private void drowning(SeatView seat, boolean dies) {
+		Settings.Circle c = circle();
+		double tall = 2.5;
+		double floats = 0.3;
+		double ex = c.x() - 1.7;
+		List<String> start = new ArrayList<>();
+		start.add(standIn(centre(0), 0, seat, dies ? BODY_DROWN_DIES : BODY_DROWN_SURVIVES, EXEC, CONDEMNED));
+		start.add(nameOver(seat, 3.1));
+		start.add(prop(c.x(), c.y() - tall, c.z(), "\"minecraft:glass\"", -0.7, 0, -0.7, 1.4, tall, 1.4, 18, "", EXEC, "ct_tank", "ct_glass"));
+		for (double[] corner : new double[][] {{-0.76, -0.76}, {0.66, -0.76}, {-0.76, 0.66}, {0.66, 0.66}}) {
+			start.add(prop(c.x(), c.y() - tall, c.z(), "\"minecraft:iron_block\"", corner[0], 0, corner[1], 0.1, tall + 0.06, 0.1, 18, "", EXEC, "ct_tank"));
+		}
+		start.addAll(executioner("Executioner.pump", "minecraft:bucket", ex, c.z(), -90));
+		at(0, start);
+		glide(3, "ct_tank", tall, 18);
+		at(3, in() + "playsound minecraft:block.copper.place master @a " + centre(0) + " 2 0.5");
+		// The water: a pale blue block that grows upwards inside the glass.
+		at(22, in() + "summon minecraft:block_display " + centre(0) + " {Tags:[" + tags(EXEC, "ct_tank", "ct_water") + "],teleport_duration:18,"
+			+ "block_state:\"minecraft:light_blue_stained_glass\",transformation:" + water(0.02) + "}");
+		double[] levels = {0.75, 1.45, 2.3};
+		int[] tolls = {TOLL_1, TOLL_2, TOLL_3};
+		for (int i = 0; i < tolls.length; i++) {
+			at(tolls[i] + 1, reshape("ct_water", 14, water(levels[i])),
+				in() + "playsound minecraft:item.bucket.empty master @a " + centre(1) + " 2 0.7",
+				in() + "playsound minecraft:block.water.ambient master @a " + centre(1) + " 2 1");
+			for (int t = 2; t < 16; t += 4) {
+				at(tolls[i] + t, in() + "particle minecraft:splash " + centre(levels[i] * t / 16) + " 0.35 0.05 0.35 0 12 force");
+			}
+		}
+		// Under water: they float up off the floor, and fight for air.
+		for (int i = 0; i < 10; i++) {
+			at(DROWN_FIGHT + i, nudge(CONDEMNED, floats / 10));
+		}
+		for (int t = DROWN_FIGHT; t < STRIKE; t += 3) {
+			at(t, in() + "particle minecraft:bubble_pop " + centre(2.0) + " 0.2 0.25 0.2 0.02 8 force",
+				in() + "playsound minecraft:block.bubble_column.upwards_inside master @a " + centre(1) + " 1.2 " + num(1.0 + (t % 2) * 0.2));
+		}
+		at(DROWN_FIGHT + 5, hurt(CONDEMNED), in() + "playsound minecraft:entity.player.hurt_drown master @a " + centre(1) + " 2 0.9");
+		at(DROWN_FIGHT + 12, hurt(CONDEMNED), in() + "playsound minecraft:entity.player.hurt_drown master @a " + centre(1) + " 2 0.8");
+		if (dies) {
+			// A last breath of bubbles, and they hang limp in the water.
+			at(STRIKE, hurt(CONDEMNED), in() + "playsound minecraft:entity.player.hurt_drown master @a " + centre(1) + " 2 0.7",
+				in() + "particle minecraft:bubble_pop " + centre(2.1) + " 0.25 0.3 0.25 0.02 30 force");
+			at(STRIKE + 6, in() + "playsound minecraft:entity.player.death master @a " + centre(1) + " 2 0.6");
+			for (int t = STRIKE + 10; t < LEAVE; t += 9) {
+				at(t, in() + "particle minecraft:bubble_pop " + centre(1.9) + " 0.15 0.2 0.15 0.01 2 force");
+			}
+			for (int i = 0; i < 18; i++) {
+				at(LEAVE + i, nudge(CONDEMNED, -(tall + 0.4) / 18));
+			}
+		} else {
+			// The glass bursts: the water runs away over the floor, and they are left standing, coughing.
+			at(STRIKE, "kill @e[tag=ct_glass]",
+				in() + "particle minecraft:block{block_state:\"minecraft:glass\"} " + centre(1.2) + " 0.7 1.1 0.7 0.3 120 force",
+				in() + "playsound minecraft:block.glass.break master @a " + centre(1) + " 2 0.8",
+				in() + "playsound minecraft:block.glass.break master @a " + centre(1) + " 2 1.2",
+				in() + "playsound minecraft:entity.generic.splash master @a " + centre(0) + " 2 0.8",
+				reshape("ct_water", 7, "{left_rotation:" + NO_ROTATION + ",right_rotation:" + NO_ROTATION
+					+ ",translation:[-1.7f,0.01f,-1.7f],scale:[3.4f,0.03f,3.4f]}"));
+			for (int t = 0; t < 8; t += 2) {
+				at(STRIKE + t, in() + "particle minecraft:splash " + centre(0.2) + " " + num(0.5 + t * 0.15) + " 0.2 " + num(0.5 + t * 0.15) + " 0 40 force");
+			}
+			for (int i = 0; i < 3; i++) {
+				at(STRIKE + i, nudge(CONDEMNED, -floats / 3));
+			}
+			at(STRIKE + 8, in() + "playsound minecraft:entity.player.breath master @a " + centre(1) + " 2 0.9");
+		}
+		glide(LEAVE + BODY_LAG, "ct_tank", -(tall + 0.4), 18);
+		at(LEAVE, in() + "playsound minecraft:block.copper.break master @a " + centre(0) + " 2 0.5");
+		executionerLeaves(END - 4, ex, c.z());
+	}
+
+	/** The water in the tank, {@code deep} blocks deep. */
+	private static String water(double deep) {
+		return transform(-0.66, 0, -0.66, NO_ROTATION, 1.32, deep, 1.32);
+	}
+
+	/**
+	 * The cross. It rises behind the condemned and lifts them, their arms spread along its bar. The executioner
+	 * drives a nail with each toll (a hand, the other hand, the feet), then swings the hammer at their legs: their
+	 * head drops and they hang there; or the last blow is stopped, and they are let down.
+	 */
+	private void crucifixion(SeatView seat, boolean dies) {
+		Settings.Circle c = circle();
+		double below = -3.4;
+		double lift = 0.45;
+		double front = c.z() + 0.95;
+		// The condemned faces south. The executioner stands in front of each nail in turn, its hammer arm in line with
+		// it, and walks from one to the next.
+		double[] stands = {c.x() - 1.3, c.x() + 0.6, c.x() - 0.35};
+		String[] nails = {xyz(c.x() - 0.95, c.y() + lift + 1.3, c.z() + 0.1), xyz(c.x() + 0.95, c.y() + lift + 1.3, c.z() + 0.1),
+			xyz(c.x(), c.y() + lift + 0.1, c.z() + 0.1)};
+		List<String> start = new ArrayList<>();
+		start.add(standIn(centre(0), 0, seat, dies ? BODY_CROSS_DIES : BODY_CROSS_SURVIVES, EXEC, CONDEMNED));
+		start.add(nameOver(seat, 3.6));
+		// The upright behind them, the bar behind their arms, and a rest under their feet.
+		start.add(prop(c.x(), c.y() + below, c.z(), "\"minecraft:dark_oak_log\"", -0.15, 0, -0.42, 0.3, 3.2, 0.27, 20, "", EXEC, "ct_cross"));
+		start.add(prop(c.x(), c.y() + lift + 1.14 + below, c.z(), "{id:\"minecraft:dark_oak_log\",properties:{axis:\"x\"}}",
+			-1.15, 0, -0.44, 2.3, 0.28, 0.29, 20, "", EXEC, "ct_cross"));
+		start.add(prop(c.x(), c.y() + lift - 0.1 + below, c.z(), "\"minecraft:dark_oak_planks\"", -0.2, 0, -0.16, 0.4, 0.1, 0.36, 20, "", EXEC, "ct_cross"));
+		start.addAll(executioner(dies ? "Executioner.hammer.dies" : "Executioner.hammer.survives", "minecraft:mace", stands[0], front, 180));
+		at(0, start);
+		glide(2 + BODY_LAG, "ct_cross", -below, 20);
+		at(2, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.5");
+		// The foot rest comes up under their feet and lifts them (their arms spread as it does: the pack's doing).
+		for (int i = 0; i < 3; i++) {
+			at(19 + i, nudge(CONDEMNED, lift / 3));
+		}
+		int[] tolls = {TOLL_1, TOLL_2, TOLL_3};
+		for (int i = 0; i < tolls.length; i++) {
+			if (i > 0) {
+				// The executioner walks along to the next nail (its legs are the pack's doing).
+				int from = tolls[i] - NAIL_WALK_BEFORE - NAIL_WALK;
+				for (int step = 0; step < NAIL_WALK; step++) {
+					at(from + step, "execute as @e[tag=" + EXECUTIONER + ",limit=1] at @s run tp @s ~" + num((stands[i] - stands[i - 1]) / NAIL_WALK) + " ~ ~");
+				}
+				at(from, in() + "playsound minecraft:block.wood.step master @a " + centre(0) + " 1.5 0.7");
+				at(from + NAIL_WALK / 2, in() + "playsound minecraft:block.wood.step master @a " + centre(0) + " 1.5 0.8");
+			}
+			at(tolls[i], hurt(CONDEMNED), blood(nails[i], 14),
+				in() + "playsound minecraft:block.anvil.place master @a " + nails[i] + " 1.2 1.8",
+				in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 2 " + num(0.9 - i * 0.08));
+		}
+		at(STRIKE, in() + "playsound minecraft:entity.player.attack.sweep master @a " + centre(0) + " 2 0.6");
+		if (dies) {
+			String shins = xyz(c.x(), c.y() + lift + 0.4, c.z() + 0.1);
+			at(AXE_CHOP, hurt(CONDEMNED), blood(shins, 30),
+				in() + "playsound minecraft:block.bone_block.break master @a " + centre(0) + " 2 0.6",
+				in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 2 0.6");
+			at(AXE_CHOP + 10, in() + "playsound minecraft:entity.player.death master @a " + centre(1) + " 2 0.7");
+			for (int t = AXE_CHOP + 6; t < LEAVE; t += 7) {
+				at(t, blood(nails[(t / 7) % 3], 3));
+			}
+			pool(AXE_CHOP + 8, EXEC, "ct_pool", c.x(), c.y(), c.z() + 0.15, 1.2, 34);
+		} else {
+			// The hammer is stopped half way, and they are let down.
+			at(AXE_CHOP, in() + "playsound minecraft:item.shield.block master @a " + centre(0) + " 2 0.8");
+			for (int t = RISE_FROM; t < RISE_TO; t++) {
+				at(t, nudge(CONDEMNED, -lift / (RISE_TO - RISE_FROM)));
+			}
+		}
+		// The cross sinks back into the floor, and takes the body with it.
+		glide(LEAVE + BODY_LAG, "ct_cross", below, 20);
+		at(LEAVE, in() + "playsound minecraft:block.wood.break master @a " + centre(0) + " 2 0.5");
+		if (dies) {
+			for (int i = 0; i < 20; i++) {
+				at(LEAVE + i, nudge(CONDEMNED, below / 20));
+			}
+		}
+		executionerLeaves(END - 4, stands[2], front);
+	}
+
+	/**
+	 * The executioner appears in a puff of smoke, facing {@code yaw}, holding an item. Its name is its {@code clip}:
+	 * the animation pack plays what an executioner of that name does (raising the axe and striking, pulling the rope,
+	 * lighting the pyre ...), in time with the show. No {@code item}: empty hands.
+	 */
+	private List<String> executioner(String clip, String item, double x, double z, float yaw) {
+		Settings.Circle c = circle();
+		return List.of(figure(xyz(x, c.y(), z), yaw, "executioner", clip, item == null ? null : "{id:\"" + item + "\",count:1}", EXEC, EXECUTIONER),
+			smoke(x, z));
+	}
+
+	/** The executioner is gone in a puff of smoke. */
+	private void executionerLeaves(int tick, double x, double z) {
+		at(tick, smoke(x, z));
+		vanish(tick, EXECUTIONER);
+	}
+
+	/** The puff of smoke the executioner comes and goes in. */
+	private String smoke(double x, double z) {
+		return in() + "particle minecraft:large_smoke " + xyz(x, circle().y() + 1, z) + " 0.25 0.6 0.25 0.01 25 force";
 	}
 
 	private List<String> soulFire() {
@@ -426,11 +712,6 @@ final class Shows {
 	private List<String> totem() {
 		return List.of(in() + "particle minecraft:totem_of_undying " + centre(1) + " 0.3 0.7 0.3 0.4 80 force",
 			in() + "playsound minecraft:item.totem.use master @a " + centre(0) + " 1.5 1");
-	}
-
-	/** Sets the executioner's right arm: 0 hangs down, negative raises it forwards and up. */
-	private static String arm(double degrees) {
-		return limb(EXECUTIONER, "RightArm", degrees, 0);
 	}
 
 	// ================================================================ deaths in the night
@@ -481,7 +762,7 @@ final class Shows {
 		String tag = NIGHT + "_" + seat.seatId();
 		String body = tag + "_body";
 		List<String> start = new ArrayList<>(toSpectator(seat, s.at(-3.2, 1.8, 2.0), s.at(0, 0, 1.0)));
-		start.add(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), s.facingIn(), seat, false, NIGHT, tag, body));
+		start.add(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), s.facingIn(), seat, null, NIGHT, tag, body));
 		start.add("ride @e[tag=" + body + ",limit=1] mount " + seatOf(seat));
 		at(delay, start);
 		switch (style) {
@@ -502,26 +783,17 @@ final class Shows {
 	private void reaper(Spot s, SeatView seat, String tag, String body, int t0) {
 		String reaper = tag + "_reaper";
 		at(t0,
-			in() + "summon minecraft:armor_stand " + s.at(1.3, 0, -2) + " {Tags:[" + tags(NIGHT, tag, reaper) + "],CustomName:\""
-				+ CircleStage.REAPER_NAME + "\",NoGravity:1b,Invulnerable:1b,ShowArms:1b,NoBasePlate:1b,"
-				+ "DisabledSlots:4144959,Rotation:[" + num(s.facingIn()) + "f,0f],equipment:{mainhand:{id:\"minecraft:netherite_hoe\",count:1},"
-				+ "head:{id:\"minecraft:wither_skeleton_skull\",count:1}," + dyed("chest", "leather_chestplate", BLACK_CLOTH) + ","
-				+ dyed("legs", "leather_leggings", BLACK_CLOTH) + "," + dyed("feet", "leather_boots", BLACK_CLOTH) + "},"
-				+ "Pose:{RightArm:[-20f,0f,0f],LeftArm:[-30f,0f,-10f],Head:[15f,0f,0f]}}",
+			figure(s.at(1.3, 0, -2), s.facingIn(), "reaper", CircleStage.REAPER_NAME, SCYTHE, NIGHT, tag, reaper),
 			in() + "particle minecraft:large_smoke " + s.at(1.3, 0, 0.3) + " 0.4 0.2 0.4 0.01 30 force",
 			in() + "playsound minecraft:entity.vex.charge master @a " + s.at(0, 0, 1) + " 1.5 0.5");
 		// It rises out of the ground.
+		drift(t0 + 2, reaper, 2.0, 20);
 		for (int step = 1; step <= 10; step++) {
-			at(t0 + step * 2, nudge(reaper, 0.2), in() + "particle minecraft:soul " + s.at(1.3, 0, 0.1) + " 0.3 0.05 0.3 0.01 2 force");
+			at(t0 + step * 2, in() + "particle minecraft:soul " + s.at(1.3, 0, 0.1) + " 0.3 0.05 0.3 0.01 2 force");
 		}
-		// The scythe goes up...
-		for (int step = 0; step <= 10; step++) {
-			at(t0 + 24 + step * 2, limb(reaper, "RightArm", -20 + (-160 + 20) * step / 10.0, 0));
-		}
-		// ...and comes down through the player.
-		at(t0 + 48, limb(reaper, "RightArm", -100, 0),
-			in() + "playsound minecraft:entity.player.attack.sweep master @a " + s.at(0, 0, 1) + " 2 0.5");
-		at(t0 + 50, limb(reaper, "RightArm", -35, 0), hurt(body),
+		// The scythe goes up, and comes down through the player (the pack's doing).
+		at(t0 + 48, in() + "playsound minecraft:entity.player.attack.sweep master @a " + s.at(0, 0, 1) + " 2 0.5");
+		at(t0 + 50, hurt(body),
 			in() + "particle minecraft:sweep_attack " + s.at(0.3, 0, 1.2) + " 0.2 0.2 0.2 0 2 force",
 			in() + "playsound minecraft:entity.player.hurt master @a " + s.at(0, 0, 1) + " 2 0.7");
 		// They die in their seat...
@@ -532,53 +804,53 @@ final class Shows {
 			in() + "particle minecraft:soul " + s.at(0, 0, 1) + " 0.25 0.5 0.25 0.03 30 force",
 			in() + "particle minecraft:soul_fire_flame " + s.at(0, 0, 1) + " 0.2 0.4 0.2 0.02 20 force",
 			in() + "playsound minecraft:particle.soul_escape master @a " + s.at(0, 0, 1) + " 2 0.8");
-		for (int step = 1; step <= 28; step++) {
-			at(t0 + 56 + step, nudge(soul, 0.11));
-		}
-		at(t0 + 85, "kill @e[tag=" + soul + "]", in() + "particle minecraft:cloud " + s.at(0, 0, 4.2) + " 0.3 0.4 0.3 0.02 20 force");
+		drift(t0 + 58, soul, 3.1, 26);
+		at(t0 + 85, in() + "particle minecraft:cloud " + s.at(0, 0, 4.2) + " 0.3 0.4 0.3 0.02 20 force");
+		vanish(t0 + 85, soul);
 		// The reaper sinks back into the ground.
-		for (int step = 1; step <= 10; step++) {
-			at(t0 + 70 + step * 2, nudge(reaper, -0.22));
-		}
+		drift(t0 + 72, reaper, -2.2, 18);
+		vanish(t0 + 90, reaper);
 		at(t0 + 72, in() + "particle minecraft:large_smoke " + s.at(1.3, 0, 0.6) + " 0.4 0.4 0.4 0.01 20 force");
 	}
 
 	/** Three crows circle down above the seat, dive at the player and peck them to death, and fly off. */
 	private void crows(Spot s, String tag, String body, int t0) {
 		int crows = 3;
+		String flock = tag + "_crows";
 		List<String> start = new ArrayList<>();
 		for (int i = 0; i < crows; i++) {
-			start.add(in() + "summon minecraft:armor_stand " + s.at(0, 0, 6) + " {Tags:[" + tags(NIGHT, tag, tag + "_crow" + i) + "],CustomName:\""
-				+ CircleStage.CROW_NAME + "\",Small:1b,NoGravity:1b,Invulnerable:1b,ShowArms:1b,NoBasePlate:1b,"
-				// No equipment: the animation pack's crow model would show it floating around the bird.
-				+ "DisabledSlots:4144959,Pose:{RightArm:[0f,0f,80f],LeftArm:[0f,0f,-80f]}}");
+			double a = 2 * Math.PI * i / crows;
+			double[] p = s.point(0, 0, 6);
+			// A crow is a grey parrot that does nothing by itself (the pack paints it black): the show flies it.
+			start.add(in() + "summon minecraft:parrot " + xyz(p[0] + Math.cos(a) * 1.5, p[1], p[2] + Math.sin(a) * 1.5) + " {Tags:["
+				+ tags(NIGHT, tag, tag + "_crow" + i, flock) + "],CustomName:\"" + CircleStage.CROW_NAME + "\",Variant:4,NoAI:1b,NoGravity:1b,Silent:1b,"
+				+ "Invulnerable:1b,PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",attributes:[{id:\"minecraft:scale\",base:1.4d}]}");
 		}
 		start.add(in() + "playsound minecraft:entity.parrot.ambient master @a " + s.at(0, 0, 5) + " 2 0.5");
 		at(t0, start);
-		// Circling down: from 6 blocks up to 2.5, a third of the way round apart.
-		int steps = 16;
+		// Circling down: from 6 blocks up to 2.5, a third of the way round apart, a small step every tick so they
+		// glide. They beat their wings by themselves, as birds in the air do.
+		int steps = 48;
 		for (int step = 0; step < steps; step++) {
 			List<String> list = new ArrayList<>();
 			double up = 6 - 3.5 * step / (steps - 1.0);
 			for (int i = 0; i < crows; i++) {
-				double a = 2 * Math.PI * i / crows + step * 0.45;
+				double a = 2 * Math.PI * i / crows + step * 0.15;
 				double[] p = s.point(0, 0, up);
 				// Flying round: facing along the circle.
 				float yaw = CircleStage.yawToward(-Math.sin(a), Math.cos(a));
-				list.add(in() + "tp @e[tag=" + tag + "_crow" + i + ",limit=1] " + xyz(p[0] + Math.cos(a) * 1.5, p[1], p[2] + Math.sin(a) * 1.5)
-					+ " " + num(yaw) + " 0");
-				list.add(limb(tag + "_crow" + i, "RightArm", 0, step % 2 == 0 ? 60 : 110));
-				list.add(limb(tag + "_crow" + i, "LeftArm", 0, step % 2 == 0 ? -60 : -110));
+				list.add(fly(tag + "_crow" + i, new double[] {p[0] + Math.cos(a) * 1.5, p[1], p[2] + Math.sin(a) * 1.5}, yaw, 0));
 			}
-			if (step % 5 == 2) {
+			if (step % 15 == 6) {
 				list.add(in() + "playsound minecraft:entity.parrot.ambient master @a " + s.at(0, 0, up) + " 1.5 " + num(0.45 + 0.05 * (step % 3)));
 			}
-			at(t0 + 2 + step * 3, list);
+			at(t0 + 2 + step, list);
 		}
-		// The dive.
+		// The dive: each to its side of the player's head, beak towards it.
 		for (int i = 0; i < crows; i++) {
 			double a = 2 * Math.PI * i / crows;
-			at(t0 + 52, in() + "tp @e[tag=" + tag + "_crow" + i + ",limit=1] " + s.at(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 1.3) + " ~ 40");
+			double[] p = s.point(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 1.3);
+			at(t0 + 52, fly(tag + "_crow" + i, p, CircleStage.yawToward(s.x() - p[0], s.z() - p[2]), 40));
 		}
 		// They peck: once, twice, and the third time the player dies in their seat.
 		for (int peck = 0; peck < 3; peck++) {
@@ -591,23 +863,30 @@ final class Shows {
 		}
 		at(t0 + 61, "kill @e[tag=" + body + "]", in() + "playsound minecraft:entity.player.death master @a " + s.at(0, 0, 1) + " 2 0.8");
 		// And away, up and out.
-		for (int step = 1; step <= 10; step++) {
+		for (int step = 1; step <= 20; step++) {
 			List<String> list = new ArrayList<>();
 			for (int i = 0; i < crows; i++) {
 				double a = 2 * Math.PI * i / crows;
-				list.add(in() + "tp @e[tag=" + tag + "_crow" + i + ",limit=1] "
-					+ s.at(Math.cos(a) * 0.4 + step * 0.7, Math.sin(a) * (0.4 + step * 0.3), 1.3 + step * 0.8) + " "
-					+ num(s.facingIn() + 180) + " -30");
-				list.add(limb(tag + "_crow" + i, "RightArm", 0, step % 2 == 0 ? 60 : 110));
-				list.add(limb(tag + "_crow" + i, "LeftArm", 0, step % 2 == 0 ? -60 : -110));
+				list.add(fly(tag + "_crow" + i, s.point(Math.cos(a) * 0.4 + step * 0.35, Math.sin(a) * (0.4 + step * 0.15), 1.3 + step * 0.4),
+					s.facingIn() + 180, -30));
 			}
-			at(t0 + 62 + step * 2, list);
+			at(t0 + 62 + step, list);
 		}
+		vanish(t0 + 83, flock);
 	}
 
 	/**
-	 * The rising ghost: the player slumps out of their seat, dead, and their ghost (their own head on a pale,
-	 * empty suit of clothes) rises from the seat in a column of light and fades away.
+	 * Puts a crow somewhere, facing a way. Not with /tp: that tells a bird it has landed, and a parrot on the ground
+	 * folds its wings. Set like this it stays in the air, and beats them.
+	 */
+	private static String fly(String crow, double[] p, float yaw, float pitch) {
+		return "data merge entity @e[tag=" + crow + ",limit=1] {Pos:[" + num(p[0]) + "d," + num(p[1]) + "d," + num(p[2]) + "d],Rotation:["
+			+ num(yaw) + "f," + num(pitch) + "f]}";
+	}
+
+	/**
+	 * The rising ghost: the player slumps out of their seat, dead, and their ghost (their own body model again,
+	 * see-through) rises from the seat in a column of light and fades away.
 	 */
 	private void ghost(Spot s, SeatView seat, String tag, String body, int t0) {
 		String ghost = tag + "_ghost";
@@ -618,18 +897,16 @@ final class Shows {
 		at(t0 + 10, slump(s, body), in() + "playsound minecraft:entity.player.death master @a " + s.at(0, 0, 1) + " 2 0.7");
 		at(t0 + 16, soul(s.at(0, 0, 0.2), s.facingIn(), seat, NIGHT, tag, ghost),
 			in() + "playsound minecraft:particle.soul_escape master @a " + s.at(0, 0, 2) + " 2 1.2");
-		for (int t = 0; t < 54; t++) {
-			at(t0 + 17 + t, nudge(ghost, 0.085));
-		}
+		drift(t0 + 18, ghost, 4.6, 52);
 		for (int t = 0; t <= 60; t += 4) {
 			double up = 1 + 4.5 * Math.min(1, t / 60.0);
 			at(t0 + 14 + t, in() + "particle minecraft:end_rod " + s.at(0, 0, up) + " 0.2 0.4 0.2 0.01 4 force",
 				in() + "particle minecraft:soul " + s.at(0, 0, up - 0.5) + " 0.25 0.3 0.25 0.01 2 force",
 				in() + "particle minecraft:white_ash " + s.at(0, 0, up) + " 0.4 1 0.4 0 10 force");
 		}
-		at(t0 + 72, "kill @e[tag=" + ghost + "]",
-			in() + "particle minecraft:cloud " + s.at(0, 0, 5.8) + " 0.3 0.4 0.3 0.02 20 force",
+		at(t0 + 72, in() + "particle minecraft:cloud " + s.at(0, 0, 5.8) + " 0.3 0.4 0.3 0.02 20 force",
 			in() + "playsound minecraft:block.amethyst_block.chime master @a " + s.at(0, 0, 5) + " 1.5 1.4");
+		vanish(t0 + 72, ghost);
 	}
 
 	/**
@@ -685,7 +962,6 @@ final class Shows {
 		}
 		String tag = REVIVE + "_" + seat.seatId();
 		String angel = tag + "_angel";
-		String wings = tag + "_wings";
 		String soul = tag + "_soul";
 		String body = tag + "_body";
 		String light = tag + "_light";
@@ -695,92 +971,82 @@ final class Shows {
 		List<String> start = new ArrayList<>(toSpectator(seat, s.at(-3.9, -1.6, 2.4), s.at(0.2, 0.5, 1.4)));
 		start.add(prop(foot[0], foot[1] + 12, foot[2], "\"minecraft:yellow_stained_glass\"", -0.45, 0, -0.45, 0.9, 12, 0.9, 10, LIT, REVIVE, tag, light));
 		start.add(in() + "playsound minecraft:block.beacon.activate master @a " + s.at(0, 0, 1) + " 2 1.2");
-		// The angel: a figure in white with a halo, and two great feathers for wings.
-		start.add(in() + "summon minecraft:armor_stand " + xyz(beside[0], beside[1], beside[2]) + " {Tags:[" + tags(REVIVE, tag, angel) + "],CustomName:\""
-			+ CircleStage.ANGEL_NAME + "\",NoGravity:1b,Invulnerable:1b,ShowArms:1b,NoBasePlate:1b,DisabledSlots:4144959,Rotation:[" + num(in) + "f,0f],"
-			+ "equipment:{" + dyed("head", "leather_helmet", WHITE_CLOTH) + "," + dyed("chest", "leather_chestplate", WHITE_CLOTH) + ","
-			+ dyed("legs", "leather_leggings", WHITE_CLOTH) + "," + dyed("feet", "leather_boots", WHITE_CLOTH) + "},"
-			+ "Pose:{RightArm:[-25f,0f,12f],LeftArm:[-25f,0f,-12f],Head:[8f,0f,0f]}}");
-		for (int side : new int[] {-1, 1}) {
-			start.add(in() + "summon minecraft:item_display " + xyz(beside[0], beside[1], beside[2]) + " {Tags:[" + tags(REVIVE, tag, wings, wings + (side < 0 ? "_l" : "_r"))
-				+ "],Rotation:[" + num(in) + "f,0f],teleport_duration:1,item:{id:\"minecraft:feather\",count:1}" + LIT
-				+ ",transformation:" + wing(side, false) + "}");
-		}
-		start.add(in() + "summon minecraft:block_display " + xyz(beside[0], beside[1], beside[2]) + " {Tags:[" + tags(REVIVE, tag, wings)
-			+ "],Rotation:[" + num(in) + "f,0f],teleport_duration:1,block_state:\"minecraft:light_weighted_pressure_plate\"" + LIT
-			+ ",transformation:" + transform(-0.3, 2.08, -0.3, NO_ROTATION, 0.6, 1, 0.6) + "}");
+		// The angel: a figure in white with golden hair (its halo and wings are the pack's), turned a little towards the seat.
+		double turn = Math.toRadians(30);
+		float towards = CircleStage.yawToward(-s.ox() * Math.cos(turn) + s.oz() * Math.sin(turn), -s.oz() * Math.cos(turn) - s.ox() * Math.sin(turn));
+		start.add(figure(xyz(beside[0], beside[1], beside[2]), towards, "angel", CircleStage.ANGEL_NAME, null, REVIVE, tag, angel));
 		at(0, start);
 		glide(2, light, -12, 10);
-		// The angel comes down beside the seat, beating its wings.
-		for (int i = 0; i < 30; i++) {
-			at(3 + i, nudge(angel, -0.2));
-		}
-		glide(3 + BODY_LAG, wings, -6.0, 30);
-		for (int beat = 0; beat * 6 < REVIVE_END - 14; beat++) {
-			at(4 + beat * 6, reshape(wings + "_l", 6, wing(-1, beat % 2 == 0)), reshape(wings + "_r", 6, wing(1, beat % 2 == 0)));
-		}
+		// The angel comes down beside the seat, beating its wings (the wings are the pack's doing).
+		drift(3, angel, -6.0, 30);
 		for (int t = 4; t < 64; t += 4) {
 			at(t, in() + "particle minecraft:end_rod " + s.at(0, 0, 0.5 + (t % 12) * 0.4) + " 0.25 1.5 0.25 0.01 4 force");
 		}
 		// Their soul floats down the light into the seat.
 		at(18, soul(s.at(0, 0, 5.3), in, seat, REVIVE, tag, soul),
 			in() + "playsound minecraft:block.amethyst_block.chime master @a " + s.at(0, 0, 3) + " 2 0.8");
-		for (int i = 0; i < 40; i++) {
-			at(19 + i, nudge(soul, -0.125));
-		}
+		drift(20, soul, -5.0, 38);
 		// A burst of light, and they sit there again, alive.
-		at(60, "kill @e[tag=" + soul + "]",
-			standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), in, seat, false, REVIVE, tag, body),
+		vanish(59, soul);
+		at(60, standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), in, seat, null, REVIVE, tag, body),
 			"ride @e[tag=" + body + ",limit=1] mount " + seatOf(seat),
 			in() + "particle minecraft:totem_of_undying " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.45 90 force",
 			in() + "particle minecraft:end_rod " + s.at(0, 0, 1) + " 0.2 0.5 0.2 0.12 40 force",
 			in() + "playsound minecraft:item.totem.use master @a " + s.at(0, 0, 1) + " 1.5 1.1");
 		at(64, in() + "particle minecraft:heart " + s.at(0, 0, 1.6) + " 0.4 0.3 0.4 0 6 force");
-		// The angel raises its arms over them, and rises away.
-		for (int step = 0; step <= 6; step++) {
-			double x = -25 + (-150 + 25) * step / 6.0;
-			at(62 + step, limb(angel, "RightArm", x, 12), limb(angel, "LeftArm", x, -12));
-		}
+		// The angel raises its arms over them (the pack's doing), and rises away.
 		at(70, in() + "playsound minecraft:block.beacon.power_select master @a " + s.at(0, 0, 1) + " 2 1.4",
 			in() + "particle minecraft:happy_villager " + s.at(0, 0, 1) + " 0.5 0.6 0.5 0 14 force");
-		for (int i = 0; i < 20; i++) {
-			at(76 + i, nudge(angel, 0.3));
-		}
-		glide(76 + BODY_LAG, wings, 6.0, 20);
-		at(96 + BODY_LAG, "kill @e[tag=" + angel + "]", "kill @e[tag=" + wings + "]",
-			in() + "particle minecraft:cloud " + xyz(beside[0], beside[1], beside[2]) + " 0.4 0.4 0.4 0.02 25 force");
+		drift(78, angel, 6.0, 20);
+		at(98, in() + "particle minecraft:cloud " + xyz(beside[0], beside[1], beside[2]) + " 0.4 0.4 0.4 0.02 25 force");
+		vanish(98, angel);
 		glide(92, light, 12, 10);
 		vanish(REVIVE_END - 4, body);
 		at(REVIVE_END, "kill @e[tag=" + tag + "]");
 		finish(REVIVE_END + 1, seat);
 	}
 
-	/** One of the angel's wings: a great feather behind its shoulder, spread ({@code up}) or lowered. */
-	private static String wing(int side, boolean up) {
-		double angle = (up ? 28 : 52) * side;
-		return transform(0.55 * side, 1.35, -0.24, aboutZ(angle), -1.9 * side, 1.9, 1.9);
-	}
-
 	// ================================================================ the stand-in and its player
 
 	/**
-	 * The player's stand-in: a mannequin with their skin (and, for executions, their name over its head). Players
-	 * can't hurt or push it, so nobody ends the show early with their fists; only the show strikes it (see
-	 * {@link #hurt}). Nothing drops when it dies.
+	 * The player's stand-in: a mannequin with their skin. Players can't hurt or push it, so nobody ends the show
+	 * early with their fists; only the show strikes it (see {@link #hurt}). Nothing drops when it dies. With a
+	 * {@code clip}, that is its name (never shown), and the animation pack makes it act that part.
 	 */
-	private String standIn(String pos, float yaw, SeatView seat, boolean named, String... tags) {
+	private String standIn(String pos, float yaw, SeatView seat, String clip, String... tags) {
 		boolean known = knownName(seat.name());
 		return in() + "summon minecraft:mannequin " + pos + " {Tags:[" + tags(tags) + "]," + (known ? "profile:{name:\"" + seat.name() + "\"}," : "")
-			+ (known && named ? "CustomName:\"" + seat.name() + "\",CustomNameVisible:1b," : "")
+			+ (clip != null ? "CustomName:\"" + clip + "\"," : "")
 			+ "hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,Rotation:[" + num(yaw) + "f,0f]}";
 	}
 
-	/** The player's soul: their head on a pale, empty suit of clothes (an armor stand nobody can see). */
+	/**
+	 * The condemned's name, floating over the middle of the circle while they are executed. (The stand-in's own name
+	 * is its clip's, and isn't shown.)
+	 */
+	private String nameOver(SeatView seat, double height) {
+		String name = seat.name() == null ? "" : seat.name().replace("\\", "\\\\").replace("\"", "\\\"");
+		return in() + "summon minecraft:text_display " + centre(height) + " {Tags:[" + tags(EXEC, NAME) + "],billboard:\"center\","
+			+ "teleport_duration:1,shadow:1b,background:0,text:{text:\"" + name + "\",color:\"white\"}}";
+	}
+
+	/**
+	 * A figure of the shows: a mannequin, which Minecraft draws with the player model, in one of the mod's own skins
+	 * (the executioner, the reaper, the angel). Its name is its clip: the animation pack makes it act that part.
+	 * Players can't hurt or push it. {@code item}: what it holds in its right hand, or null.
+	 */
+	private String figure(String pos, float yaw, String skin, String clip, String item, String... tags) {
+		return in() + "summon minecraft:mannequin " + pos + " {Tags:[" + tags(tags) + "],profile:{texture:\"clocktower:entity/figure/" + skin
+			+ "\",model:\"wide\"},CustomName:\"" + clip + "\",hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,Rotation:["
+			+ num(yaw) + "f,0f]" + (item == null ? "" : ",equipment:{mainhand:" + item + "}") + "}";
+	}
+
+	/**
+	 * The player's soul: their own body model again, afloat (the pack's doing). The mod draws a figure of this name
+	 * see-through on each player's computer.
+	 */
 	private String soul(String pos, float yaw, SeatView seat, String... tags) {
-		return in() + "summon minecraft:armor_stand " + pos + " {Tags:[" + tags(tags) + "],Invisible:1b,Marker:1b,NoGravity:1b,Invulnerable:1b,"
-			+ "DisabledSlots:4144959,Rotation:[" + num(yaw) + "f,0f],equipment:{head:" + headItem(seat.name()) + ","
-			+ dyed("chest", "leather_chestplate", PALE_CLOTH) + "," + dyed("legs", "leather_leggings", PALE_CLOTH) + ","
-			+ dyed("feet", "leather_boots", PALE_CLOTH) + "}}";
+		return standIn(pos, yaw, seat, CircleStage.SOUL_NAME, tags);
 	}
 
 	/** The player's head on its own, as an item display (for a head that has left its body). */
@@ -949,14 +1215,25 @@ final class Shows {
 	 */
 	private static final int BODY_LAG = 2;
 
-	/** Moves a figure up or down a little (armor stands and stand-ins can't glide like display entities). */
+	/** Moves a figure up or down a little (body models can't glide like display entities). */
 	private static String nudge(String tag, double dy) {
 		return "execute as @e[tag=" + tag + ",limit=1] at @s run tp @s ~ ~" + num(dy) + " ~";
 	}
 
-	/** Sets one limb of an armor stand: {@code x} degrees forward (negative raises it), {@code z} degrees sideways. */
-	private static String limb(String tag, String limb, double x, double z) {
-		return only(tag) + "data merge entity @s {Pose:{" + limb + ":[" + num(x) + "f,0f," + num(z) + "f]}}";
+	/**
+	 * Moves a figure up or down by {@code dy} over {@code ticks}: a step every tick, small at first and at the end, so
+	 * it sets off and arrives gently. (Each player's game fills in between the steps, so it floats.)
+	 */
+	private void drift(int tick, String tag, double dy, int ticks) {
+		double done = 0;
+		for (int i = 1; i <= ticks; i++) {
+			double part = (double) i / ticks;
+			double target = Math.round(dy * part * part * (3 - 2 * part) * 1000) / 1000.0;
+			if (Math.abs(target - done) > 1e-9) {
+				at(tick + i - 1, nudge(tag, target - done));
+			}
+			done = target;
+		}
 	}
 
 	/** Sets a stand-in's pose: "standing", "crouching", or "swimming" (which lays it face down). */
@@ -970,11 +1247,6 @@ final class Shows {
 	 */
 	private static String hurt(String tag) {
 		return only(tag) + "damage @s 1 minecraft:out_of_world";
-	}
-
-	/** An armor slot holding a piece of dyed leather armour, as SNBT ({@code chest:{...}}). */
-	private static String dyed(String slot, String item, int colour) {
-		return slot + ":{id:\"minecraft:" + item + "\",count:1,components:{\"minecraft:dyed_color\":" + colour + "}}";
 	}
 
 	/** A spray of blood. */

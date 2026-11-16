@@ -136,15 +136,15 @@ class CircleAndClockTest {
 	void blocksAreWrittenTheWayMinecraft26Reads() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.kill(host, "Player2");
-		controller.execute(host, "Player3", true);
+		controller.execute(host, "Player3", true, "axe");
 		ticks(5);
 		List<String> withBlocks = commandsMatching("block_state");
-		assertTrue(withBlocks.size() >= 9, "cushions and cage (the clock is drawn, with items)");
+		assertTrue(withBlocks.size() >= 6, "cushions and the block (the clock is drawn, with items)");
 		for (String command : withBlocks) {
 			assertFalse(command.contains("Name:") || command.contains("Properties:"), command);
 			assertTrue(command.contains("block_state:\"minecraft:") || command.contains("block_state:{id:\"minecraft:"), command);
 		}
-		assertTrue(withBlocks.stream().anyMatch(c -> c.contains("block_state:{id:\"minecraft:iron_bars\",properties:{north:\"true\",south:\"true\"}}")));
+		assertTrue(withBlocks.stream().anyMatch(c -> c.contains("block_state:{id:\"minecraft:dark_oak_log\",properties:{axis:\"z\"}}")));
 	}
 
 	@Test
@@ -273,21 +273,20 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("execute as " + uuid + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
 		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run summon minecraft:mannequin 0.5 64 0.5 ")
 			&& c.contains("profile:{name:\"Player2\"}") && c.contains("\"ct_exec\"")), "their stand-in at the centre");
-		assertEquals(4, commandsMatching("ct_cage").stream().filter(c -> c.contains("summon")).count());
+		assertEquals(1, commandsMatching("\"ct_block\"").stream().filter(c -> c.contains("summon")).count(), "the block they kneel at");
 		ticks(200);
 		assertTrue(commands.contains("kill @e[tag=ct_exec]"));
-		// The executioner: an armor stand with an axe that raises it, strikes, and leaves.
-		String summon = commandsMatching("summon minecraft:armor_stand").getFirst();
-		assertTrue(summon.contains("CustomName:\"Executioner\"") && summon.contains("mainhand:{id:\"minecraft:iron_axe\",count:1}"), summon);
-		List<String> axe = commandsMatching("Pose:{RightArm:");
-		String raised = "execute as @e[tag=ct_executioner,limit=1] run data merge entity @s {Pose:{RightArm:[-165f,0f,0f]}}";
-		String struck = "execute as @e[tag=ct_executioner,limit=1] run data merge entity @s {Pose:{RightArm:[-35f,0f,0f]}}";
-		assertTrue(axe.contains(raised), "raised");
-		assertTrue(axe.contains(struck), "struck");
-		assertTrue(axe.indexOf(raised) < axe.indexOf(struck));
-		// The stand-in is struck down: it flashes red, falls on its face, and a pool of blood spreads.
+		// The executioner: a body model (a mannequin in the executioner's skin) with an axe, named for what it does. The
+		// animation pack raises the axe and strikes: the server never moves its arm.
+		String summon = commandsMatching("CustomName:\"Executioner.axe.dies\"").getFirst();
+		assertTrue(summon.contains("summon minecraft:mannequin") && summon.contains("profile:{texture:\"clocktower:entity/figure/executioner\",model:\"wide\"}")
+			&& summon.contains("mainhand:{id:\"minecraft:iron_axe\",count:1}"), summon);
+		assertEquals(0, commandsMatching("minecraft:armor_stand").size(), "no armor stands");
+		assertEquals(0, commandsMatching("Pose:{").size(), "no arm is posed by the server");
+		// The stand-in kneels (it is lowered a step a tick), is struck (it flashes red), and a pool of blood spreads.
+		assertEquals(Shows.KNEEL_TO - Shows.KNEEL_FROM, commands.stream().filter(c -> c.equals("execute as @e[tag=ct_condemned,limit=1] at @s run tp @s ~ ~-0.045 ~")).count());
 		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run damage @s 1 minecraft:out_of_world"));
-		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run data merge entity @s {pose:\"swimming\"}"));
+		assertEquals(1, commandsMatching("\"ct_head\"").stream().filter(c -> c.contains("summon")).count(), "their head comes off");
 		assertEquals(1, commandsMatching("\"ct_pool\"").stream().filter(c -> c.contains("summon")).count());
 		assertTrue(commands.contains("kill @e[tag=ct_executioner]"));
 		assertTrue(commandsMatching("soul_fire_flame").size() == 1, "they died");
@@ -303,10 +302,12 @@ class CircleAndClockTest {
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
 		ticks(200);
-		assertFalse(commandsMatching("Pose:{RightArm:").contains("execute as @e[tag=ct_executioner,limit=1] run data merge entity @s {Pose:{RightArm:[-35f,0f,0f]}}"),
-			"the axe never comes all the way down");
-		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run data merge entity @s {pose:\"crouching\"}"), "they flinch");
-		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run data merge entity @s {pose:\"standing\"}"), "and stand");
+		// The executioner and the stand-in have the names of the clips in which the axe stops and they get up again.
+		assertEquals(1, commandsMatching("CustomName:\"Executioner.axe.survives\"").size());
+		assertEquals(1, commandsMatching("CustomName:\"" + Shows.BODY_AXE_SURVIVES + "\"").size());
+		assertEquals(Shows.RISE_TO - Shows.RISE_FROM, commands.stream().filter(c -> c.equals("execute as @e[tag=ct_condemned,limit=1] at @s run tp @s ~ ~0.052 ~")).count(),
+			"they get up again");
+		assertEquals(0, commandsMatching("\"ct_head\"").size(), "they keep their head");
 		assertEquals(0, commandsMatching("\"ct_pool\"").size(), "no blood");
 		assertEquals(1, commandsMatching("totem_of_undying").size());
 		assertEquals(1, commandsMatching("item.shield.block").size());

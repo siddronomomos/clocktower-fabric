@@ -1,0 +1,19 @@
+{
+  "credit": "Clocktower mod: a player's stand-in in a show (ct.body.guillotine.dies). Original work, MIT licence.",
+  "textureSize": [64, 64],
+  "models": [
+    { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
+      "animations": [
+        {
+          "left_arm.rx": "0",
+          "left_arm.ry": "0",
+          "left_arm.rz": "0",
+          "right_arm.rx": "0",
+          "right_arm.ry": "0",
+          "right_arm.rz": "0",
+          "head.visible": "age < 95",
+          "headwear.visible": "age < 95"
+        }
+      ] }
+  ]
+}

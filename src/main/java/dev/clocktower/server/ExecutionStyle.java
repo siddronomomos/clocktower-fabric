@@ -11,8 +11,8 @@ import java.util.Random;
  * itself has already changed when it starts.
  */
 public enum ExecutionStyle {
-	/** An iron cage drops; the hooded executioner raises an axe and strikes. */
-	AXE("Axe", "An iron cage drops over them; the executioner raises an axe and strikes."),
+	/** They kneel at a block; the hooded executioner raises an axe and strikes. */
+	AXE("Axe", "They kneel at a block; the executioner raises an axe and strikes."),
 	/** A wooden guillotine rises from the ground; the executioner pulls the rope and the blade falls. */
 	GUILLOTINE("Guillotine", "A guillotine rises from the floor; the executioner pulls the rope and the blade falls."),
 	/** Logs gather at their feet and the executioner lights them with a torch. */
@@ -20,7 +20,13 @@ public enum ExecutionStyle {
 	/** An anvil falls from the sky. */
 	ANVIL("Anvil", "An anvil falls from the sky."),
 	/** A column of light comes down from above. */
-	JUDGEMENT("Judgement", "A column of light comes down from above, with thunder.");
+	JUDGEMENT("Judgement", "A column of light comes down from above, with thunder."),
+	/** A gallows rises from the floor; the executioner kicks the stool away. */
+	HANGING("Hanging", "A gallows rises from the floor; the executioner kicks the stool from under them."),
+	/** A glass tank rises around them and fills with water. */
+	DROWNING("Drowning", "A glass tank rises around them and fills with water, higher with each toll."),
+	/** A cross rises behind them; the executioner nails them to it. */
+	CRUCIFIXION("Crucifixion", "A cross rises behind them; the executioner nails them to it, a nail with each toll.");
 
 	private final String label;
 	private final String description;
