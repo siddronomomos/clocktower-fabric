@@ -113,6 +113,25 @@ class NightDeathTest {
 	}
 
 	@Test
+	void sentHomeDuringTheirOwnExecutionTheyFollowWhenItEnds() {
+		// Dusk, then "Everyone home" at once: the executed player is still watching their execution as a spectator.
+		String uuid = players.get(1).id().toString();
+		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":2}");
+		controller.next(host); // day
+		controller.execute(host, "Player2", true, "pyre");
+		ticks(20);
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		assertTrue(matching(uuid).isEmpty(), "they are left watching");
+		ticks(Shows.END + 5);
+		int restored = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
+		List<String> home = matching("run tp " + uuid + " ");
+		assertEquals(1, home.size(), "then they go home, like everyone else");
+		assertTrue(restored >= 0 && commands.indexOf(home.getFirst()) > restored, "with their game mode back first");
+		assertTrue(matching("ride " + uuid + " mount").isEmpty(), "and aren't sat in the circle alone");
+	}
+
+	@Test
 	void deathsByDayAreNotNightDeathsAndAQuietNightShowsNothing() {
 		controller.next(host); // dawn: nobody died
 		assertEquals("[]", chat.lastState(host.id()).get("nightDeaths").toString());
@@ -136,8 +155,11 @@ class NightDeathTest {
 			commands.clear();
 			controller.next(host); // dawn
 			ticks(45 + Controller.NIGHT_DEATH_TICKS);
-			List<String> summons = matching("summon ");
+			// (Reviving the player for the next round plays its own show; only this death's props are looked at.)
+			List<String> summons = matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"")).toList();
 			assertFalse(summons.isEmpty(), style + " shows something");
+			assertTrue(commands.contains("ride @e[tag=ct_night_2_body,limit=1] mount @e[type=minecraft:item_display,tag=ct_seat,tag=ct_s2,limit=1]"),
+				style + ": their stand-in sits in their seat");
 			for (String summon : summons) {
 				assertTrue(summon.contains("\"ct_night_2\""), style + ": every prop is tagged for this death: " + summon);
 				assertFalse(summon.matches(".*[{,]Name:.*") || summon.contains("Properties:"), summon);

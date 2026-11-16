@@ -1186,7 +1186,14 @@ public final class Controller {
 	public void revive(Actor actor, String name) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.game.revive(seatNamed(name).id());
+			Seat seat = seatNamed(name);
+			boolean wasDead = !seat.isAlive();
+			session.game.revive(seat.id());
+			if (wasDead && seat.isAlive()) {
+				// The cushion changes colour first; then the show, at their seat.
+				flush();
+				stage.revive(seatView(seat));
+			}
 		});
 	}
 
@@ -1875,6 +1882,7 @@ public final class Controller {
 	/** A player joined the server: they're marked connected and caught up. */
 	public void playerJoined(UUID playerId, String name) {
 		lastState.remove(playerId);
+		stage.playerJoined(playerId);
 		Actor actor = new Actor(playerId, name, false);
 		run(actor, () -> {
 			if (session == null) {

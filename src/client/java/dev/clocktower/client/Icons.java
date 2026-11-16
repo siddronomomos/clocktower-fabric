@@ -15,7 +15,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Character icons for the screens: {@code assets/clocktower/textures/character/<id>_g.png},
- * {@code _e} and {@code _n} (good, evil and neutral, 16x16, with {@code _x2} versions at 32x32).
+ * {@code _e} and {@code _n} (good, evil and neutral). Every icon is 16x16 pixel art; where the
+ * screens show one larger, its pixels are simply drawn bigger, never smoothed.
  * They come from the mod's own assets, so any of them can be replaced with a resource pack
  * (or by changing the files in the mod). Reminder tokens show the icon of the character they
  * belong to.
@@ -24,10 +25,8 @@ import net.minecraft.resources.Identifier;
  * they're used where the assets have none.
  */
 final class Icons {
-	/** Icons are drawn at whole multiples of this size so their pixels stay square. */
+	/** Every icon is this many pixels square. Drawn at whole multiples of it, its pixels stay square. */
 	static final int SIZE = 16;
-	private static final String LARGE_SUFFIX = "_x2";
-
 
 	private record Icon(Identifier texture, int width, int height) {
 	}
@@ -81,11 +80,8 @@ final class Icons {
 		if (character == null) {
 			return false;
 		}
-		int onScreen = size * Minecraft.getInstance().getWindow().getGuiScale();
-		// The 32x32 version where its pixels land on whole screen pixels, otherwise the 16x16 one.
-		boolean large = onScreen % 32 == 0 || onScreen % 16 != 0;
 		for (String key : IconPack.candidates(ClientState.str(character, "id", ""), ClientState.str(character, "type", null), team)) {
-			Icon icon = find(key, large);
+			Icon icon = find(key);
 			if (icon != null) {
 				blit(g, icon, x, y, size, tint);
 				return true;
@@ -121,20 +117,19 @@ final class Icons {
 		return unknown;
 	}
 
-	/** An icon by key from the assets (the 32x32 one first if asked), else from the server. */
-	private static Icon find(String key, boolean large) {
-		if (large) {
-			Icon big = asset("textures/character/" + key + LARGE_SUFFIX + ".png");
-			if (big != null) {
-				return big;
-			}
-		}
-		Icon small = asset("textures/character/" + key + ".png");
-		if (small != null) {
-			return small;
-		}
-		Icon server = large && SERVER.containsKey(key + LARGE_SUFFIX) ? SERVER.get(key + LARGE_SUFFIX) : SERVER.get(key);
-		return server;
+	/** An icon by key from the assets, else from the server. */
+	private static Icon find(String key) {
+		Icon own = asset("textures/character/" + key + ".png");
+		return own != null ? own : SERVER.get(key);
+	}
+
+	/**
+	 * The largest size up to {@code room} at which an icon's pixels are all the same size on screen: a whole
+	 * multiple of 16, or of 8 where the GUI scale is even. At least 8.
+	 */
+	static int crispSize(int room) {
+		int step = Minecraft.getInstance().getWindow().getGuiScale() % 2 == 0 ? SIZE / 2 : SIZE;
+		return Math.max(SIZE / 2, room / step * step);
 	}
 
 	private static Icon asset(String path) {

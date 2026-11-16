@@ -58,7 +58,10 @@ Players press **G** to see their character, vote and keep notes.
 - **Chat:** the mod doesn't touch normal chat. It only sends system messages to specific players, so chat mods and the
   **Essential** client mod are unaffected. Essential is a client-side mod; players can use it freely.
 - **Entity Model Features / Entity Texture Features:** optional. With the *Clocktower Animations* resource pack they
-  give the executioner a custom animated model. See [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
+  give the executioner, the reaper, the crows and the angel their own animated models. See
+  [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
+- **Game modes:** a player is in spectator mode while a show plays about them (their execution, their death in the
+  night, their revival), and gets the game mode they had back when it ends.
 - **Saving:** a game in progress isn't saved across server restarts yet.
 
 ## Not official
@@ -80,6 +83,7 @@ among other things requires community content to be free and non-commercial.
 | `gradlew test runUiScreenshots` | Development: screenshots of the grimoire screens with sample states, in `run/uitest/screenshots` |
 | `gradlew runWorldCheckPack` | Development: the world check with the animation pack on (needs the EMF and ETF jars in `run/worldcheck-pack/mods`) |
 | `gradlew runWorldCheckVoice` | Development: the world check with Simple Voice Chat running (needs its jar in `run/worldcheck-voice/mods`) |
+| `gradlew runWorldCheckPlayers` | Development: the world check with six fake players from the Carpet mod, who sit, are executed and revived like real ones (needs Carpet's jar in `run/worldcheck-players/mods`) |
 | `gradlew runWorldCheck` | Development: plays a short game in a real single-player world and checks the circle there; screenshots in `run/worldcheck/screenshots`, problems in `run/worldcheck/worldcheck-findings.txt` |
 
 | Folder | What goes there |
@@ -100,7 +104,7 @@ among other things requires community content to be free and non-commercial.
 - [docs/CIRCLE.md](docs/CIRCLE.md): the circle of cushions, the voting clock, executions and `settings.json`
 - [docs/VOICECHAT.md](docs/VOICECHAT.md): voice groups with Simple Voice Chat (optional)
 - [docs/ICONS.md](docs/ICONS.md): character icons (also used by reminder tokens), and how to change them
-- [docs/ANIMATIONS.md](docs/ANIMATIONS.md): the five execution styles and the optional resource pack
+- [docs/ANIMATIONS.md](docs/ANIMATIONS.md): executions, deaths in the night, revivals, and the optional resource pack
 - [docs/COMMANDS.md](docs/COMMANDS.md): the few chat commands that remain, and permissions
 - [docs/SCRIPTS.md](docs/SCRIPTS.md): script, role pack and night order files
 - [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds, the official characters the mod runs, and the night helper

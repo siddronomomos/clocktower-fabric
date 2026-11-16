@@ -656,7 +656,8 @@ abstract class GrimoireScreen extends Screen {
 
 			// The character's icon in the middle, a little low so the shroud doesn't hide it.
 			JsonObject character = seatCharacter(seat);
-			int iconSize = Math.max(12, (int) (size * 0.6));
+			// Icons are 16x16 pixel art: drawn at a size where every one of their pixels is the same size on screen.
+			int iconSize = Icons.crispSize((int) (size * 0.66));
 			int iconY = cy - iconSize / 2 + size / 14;
 			boolean drawn = character != null && Icons.draw(g, character, seatTeam(seat), cx - iconSize / 2, iconY, iconSize,
 				alive ? WHITE : 0xFF9A9A9A);
@@ -671,7 +672,7 @@ abstract class GrimoireScreen extends Screen {
 			}
 			JsonObject second = seatSecondCharacter(seat);
 			if (second != null) {
-				int small = Math.max(9, size / 3);
+				int small = Icons.crispSize(Math.max(8, (int) (size * 0.4)));
 				Icons.draw(g, second, null, x + size - small, y + size - small - 1, small, alive ? WHITE : 0xFF9A9A9A);
 			}
 

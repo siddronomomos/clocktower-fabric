@@ -30,7 +30,7 @@ class ModArtTest {
 	}
 
 	@Test
-	void everyIconIs16Or32Pixels() throws IOException {
+	void everyIconIs16By16Pixels() throws IOException {
 		List<Path> files;
 		try (Stream<Path> list = Files.list(CHARACTER)) {
 			files = list.filter(p -> p.toString().endsWith(".png")).toList();
@@ -38,11 +38,11 @@ class ModArtTest {
 		assertTrue(files.size() > 100, "the icons are in the mod");
 		for (Path file : files) {
 			String name = file.getFileName().toString();
-			assertTrue(name.matches("_?[a-z0-9]+_(g|e|n)(_x2)?[.]png"), "unexpected name " + name);
+			// 16x16 only: no larger versions anywhere (the screens draw the same pixels bigger).
+			assertTrue(name.matches("_?[a-z0-9]+_(g|e|n)[.]png"), "unexpected name " + name);
 			BufferedImage image = image(file);
-			int side = name.endsWith("_x2.png") ? 32 : 16;
-			assertEquals(side, image.getWidth(), name);
-			assertEquals(side, image.getHeight(), name);
+			assertEquals(16, image.getWidth(), name);
+			assertEquals(16, image.getHeight(), name);
 		}
 	}
 

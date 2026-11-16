@@ -12,11 +12,13 @@ server and you can change any of them.
 | `<id>_g.png` | 16×16 | Good (blue): a good player, in the Storyteller's grimoire and your own seat |
 | `<id>_e.png` | 16×16 | Evil (red): an evil player, the same way |
 | `<id>_n.png` | 16×16 | Neutral (silver, or the emblem's own colours): your guesses about others, Fabled and Loric |
-| `<id>_g_x2.png` etc. | 32×32 | The same with more detail. The grimoire picks whichever stays sharp at the player's GUI scale |
 
 `<id>` is the character's id: lower case, letters and digits only (`fortuneteller`). There are icons for every official
 character. A character without icons of its own uses its type's
-(`_townsfolk_g.png`, `_minion_e_x2.png` ...), then `_custom_n.png`.
+(`_townsfolk_g.png`, `_minion_e.png` ...), then `_custom_n.png`.
+
+Every icon is **16×16 pixel art, and only that**: there are no larger versions. Where a screen shows an icon bigger
+(on a seat token, in a tooltip), the same 16×16 pixels are drawn larger, at a size where they all stay square.
 
 ## Reminder tokens
 
@@ -39,15 +41,37 @@ table.
 
 ## Changing them
 
-- **For everyone on your copy of the mod:** replace the PNG files above and rebuild (`gradlew build`). Keep the sizes:
-  16×16 (and 32×32 for `_x2`).
+- **For everyone on your copy of the mod:** replace the PNG files above and rebuild (`gradlew build`). Keep them 16×16.
 - **Without rebuilding, for one player:** a resource pack with the same paths, e.g.
   `assets/clocktower/textures/character/imp_e.png`, in that player's resource packs. Any size works there.
 - **For homebrew characters on one server:** put `<id>_g.png` etc. in the server's `config/clocktower/icons/`. The server
   sends them to players, and they're used for characters the mod has no icon for. At most 64×64 pixels and 16 KB each,
   2,000 icons and 1 MB in total; anything else is skipped and the server log says how many.
 
-## Where the icons come from
+## The hand-designed icons
+
+The icons are being redrawn by hand, a script at a time, as original pixel art in the spirit of a pixel-art role sheet:
+**one object per character, in its natural colours, with a crisp one-pixel outline** (a pink heart for the Empath, a
+flask of green poison for the Poisoner, a gold cross for the Monk).
+
+- **The object is usually the one on the character's official emblem** (a wheelchair for the Savant, a rose for the
+  Godfather, an anchor for the Sailor), drawn afresh. Where that object can't be told at 16 pixels, the icon shows
+  something plainer for the same character: a mortarboard for the Professor instead of an atom, three Zs for the
+  Dreamer instead of a wisp of cloud, a brain for the Cerenovus. Tools lie at the angle of a Minecraft item (the
+  Undertaker's shovel, the Tinker's wrench, the Assassin's dagger), and an object with a middle is the same on both
+  sides of it.
+- **The alignment is the outline's colour:** blue for good, red for evil, near-black for neutral. The object itself
+  looks the same in all three. Where the outline would melt into an object of its
+  own colour (the red outline of an evil Imp's red trident, the blue one round a good Fortune Teller's blue crystal
+  ball), that stretch of outline is drawn in a dark shade of the same colour, so the shape keeps its edge. (Where the
+  dark shade would itself vanish against a darker part of the object, the plain colour stays.)
+- **Thin lines are ink:** a line in the outline's own colour, with no outline of its own, for the few things an
+  outlined shape would draw far too thick: the big wheel of the Savant's chair, the steam over the
+  Barista's cup, the wire of the Moonchild's earring, the chains of the Devil's Advocate's scales.
+- So far: **87 characters**, all in the mod: Trouble Brewing, Sects & Violets and Bad Moon Rising (22 + 25 + 25) and
+  the five Travellers of each. Every other character keeps the redrawn emblem described below.
+
+## The other icons
 
 The official characters' icons are redrawn from The Pandemonium Institute's emblems, published for community tools in
 the `resources/characters` folder of the [botc-release](https://github.com/ThePandemoniumInstitute/botc-release)

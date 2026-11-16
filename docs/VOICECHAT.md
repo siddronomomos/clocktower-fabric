@@ -29,6 +29,9 @@ those too.
   Simple Voice Chat's own instructions). Players install it on their clients to talk.
 - Clocktower finds it by itself; the server log says "Simple Voice Chat found; homes get their own voice groups."
 - Players without voice chat stay where they are in voice terms; the Storyteller is told who isn't using it.
+- While a show plays about a player (their execution, death in the night or revival) they are in spectator mode for a
+  few seconds. With Simple Voice Chat's own default (`spectator_interaction=false` in `voicechat-server.properties`),
+  the players near them don't hear them until the show ends. Set it to `true` if the condemned should be heard.
 
 ## For developers
 

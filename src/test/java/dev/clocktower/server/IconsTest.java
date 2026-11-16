@@ -32,7 +32,7 @@ class IconsTest {
 	private Path iconFolder() throws IOException {
 		Path icons = Files.createDirectories(config.resolve("icons"));
 		Files.write(icons.resolve("warlock_e.png"), png(16));
-		Files.write(icons.resolve("warlock_e_x2.png"), png(32));
+		Files.write(icons.resolve("warlock_n.png"), png(16));
 		Files.write(icons.resolve("_townsfolk_g.png"), png(16));
 		return icons;
 	}
@@ -46,7 +46,7 @@ class IconsTest {
 		Files.writeString(icons.resolve("notes.txt"), "ignored");
 		List<String> problems = new ArrayList<>();
 		Map<String, byte[]> loaded = IconPack.load(icons, problems);
-		assertEquals(List.of("_townsfolk_g", "warlock_e", "warlock_e_x2"), loaded.keySet().stream().sorted().toList());
+		assertEquals(List.of("_townsfolk_g", "warlock_e", "warlock_n"), loaded.keySet().stream().sorted().toList());
 		assertEquals(1, problems.size());
 		assertTrue(problems.getFirst().startsWith("icons/: 3 files were skipped"), problems.getFirst());
 		assertEquals(Map.of(), IconPack.load(config.resolve("missing"), problems), "no folder, no icons, no error");

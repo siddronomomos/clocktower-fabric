@@ -21,7 +21,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 final class HudOverlay {
 	/** Where vanilla draws the first boss bar, and its height with its name. */
 	private static final int BOSS_BAR_BOTTOM = 19;
-	private static final int ICON = 12;
+	/** The icons are 16x16 pixel art, drawn at their own size. */
+	private static final int ICON = Icons.SIZE;
 	private static final int TOWNSFOLK = 0xFF6AAEFF;
 	private static final int OUTSIDER = 0xFF7ADCEB;
 	private static final int MINION = 0xFFFF8A5A;
@@ -130,12 +131,12 @@ final class HudOverlay {
 	}
 
 	private static void symbol(GuiGraphicsExtractor g, String symbol, int x, int y, int colour) {
-		g.centeredText(Ui.font(), symbol, x + ICON / 2, y + 2, colour);
+		g.centeredText(Ui.font(), symbol, x + ICON / 2, y + 4, colour);
 	}
 
 	private static void letter(GuiGraphicsExtractor g, String letter, int x, int y, int colour) {
 		g.fill(x, y, x + ICON, y + ICON, colour);
-		g.centeredText(Ui.font(), letter, x + ICON / 2 + 1, y + 2, 0xFFFFFFFF);
+		g.centeredText(Ui.font(), letter, x + ICON / 2 + 1, y + 4, 0xFFFFFFFF);
 	}
 
 	private static String initial(String label) {

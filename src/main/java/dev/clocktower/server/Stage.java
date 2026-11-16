@@ -99,6 +99,10 @@ public interface Stage {
 	default void nightDeath(SeatView seat, NightDeathStyle style, int delayTicks) {
 	}
 
+	/** Show a player coming back to life, at their seat. */
+	default void revive(SeatView seat) {
+	}
+
 	/** Teleports someone (the Storyteller) to a place. */
 	default void teleport(UUID who, String dimension, double x, double y, double z) {
 	}
@@ -109,6 +113,10 @@ public interface Stage {
 
 	/** The game ended: remove the circle's labels and the clock. */
 	default void clear() {
+	}
+
+	/** Someone joined the server (whether or not they are in the game). */
+	default void playerJoined(UUID player) {
 	}
 
 	default void sound(UUID player, Sound sound) {

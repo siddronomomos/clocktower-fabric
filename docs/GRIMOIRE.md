@@ -84,8 +84,8 @@ player (see the night helper in [ABILITIES.md](ABILITIES.md)). **Right-click** a
 and Minion/Demon info tick their step off by themselves. The ticks also show in the night row at the top of the screen. Click *Minion info*, *Demon info* or *Dawn* to do those.
 
 **Settings:** the small gear in the bottom-left corner opens the server's settings: the clock's speed, the day's
-timers, the clock's look (drawn, or blocks), the execution style and animation, how and when deaths in the night are
-shown, and the circle's size and cushions. They're saved to `settings.json` and
+timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
+(*Animation*), how and when deaths in the night are shown, and the circle's size and cushions. They're saved to `settings.json` and
 apply at once, also to a clock that is counting.
 
 ## Player's grimoire

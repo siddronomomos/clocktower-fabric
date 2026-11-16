@@ -268,8 +268,11 @@ class CircleAndClockTest {
 		controller.execute(host, "Player2", true, "axe");
 		ticks(1);
 		String uuid = p(2).id().toString();
-		assertTrue(commands.contains("ride " + uuid + " dismount"));
-		assertTrue(commands.contains("execute in minecraft:overworld run tp " + uuid + " 0.5 64 0.5"));
+		// The player watches as a spectator; a stand-in with their skin takes their place at the centre.
+		assertTrue(commands.contains("execute as " + uuid + " run ride @s dismount"));
+		assertTrue(commands.contains("execute as " + uuid + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run summon minecraft:mannequin 0.5 64 0.5 ")
+			&& c.contains("profile:{name:\"Player2\"}") && c.contains("\"ct_exec\"")), "their stand-in at the centre");
 		assertEquals(4, commandsMatching("ct_cage").stream().filter(c -> c.contains("summon")).count());
 		ticks(200);
 		assertTrue(commands.contains("kill @e[tag=ct_exec]"));
@@ -277,15 +280,21 @@ class CircleAndClockTest {
 		String summon = commandsMatching("summon minecraft:armor_stand").getFirst();
 		assertTrue(summon.contains("CustomName:\"Executioner\"") && summon.contains("mainhand:{id:\"minecraft:iron_axe\",count:1}"), summon);
 		List<String> axe = commandsMatching("Pose:{RightArm:");
-		assertTrue(axe.contains("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-165f,0f,0f]}}"), "raised");
-		assertTrue(axe.contains("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-35f,0f,0f]}}"), "struck");
-		assertTrue(axe.indexOf("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-165f,0f,0f]}}")
-			< axe.indexOf("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-35f,0f,0f]}}"));
+		String raised = "execute as @e[tag=ct_executioner,limit=1] run data merge entity @s {Pose:{RightArm:[-165f,0f,0f]}}";
+		String struck = "execute as @e[tag=ct_executioner,limit=1] run data merge entity @s {Pose:{RightArm:[-35f,0f,0f]}}";
+		assertTrue(axe.contains(raised), "raised");
+		assertTrue(axe.contains(struck), "struck");
+		assertTrue(axe.indexOf(raised) < axe.indexOf(struck));
+		// The stand-in is struck down: it flashes red, falls on its face, and a pool of blood spreads.
+		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run damage @s 1 minecraft:out_of_world"));
+		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run data merge entity @s {pose:\"swimming\"}"));
+		assertEquals(1, commandsMatching("\"ct_pool\"").stream().filter(c -> c.contains("summon")).count());
 		assertTrue(commands.contains("kill @e[tag=ct_executioner]"));
 		assertTrue(commandsMatching("soul_fire_flame").size() == 1, "they died");
 		int cageRemoved = commands.indexOf("kill @e[tag=ct_exec]");
-		assertTrue(commands.subList(cageRemoved, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),
-			"back to their cushion");
+		List<String> after = commands.subList(cageRemoved, commands.size());
+		assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"), "their game mode back");
+		assertTrue(after.stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")), "back to their cushion");
 	}
 
 	@Test
@@ -294,8 +303,11 @@ class CircleAndClockTest {
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
 		ticks(200);
-		assertFalse(commandsMatching("Pose:{RightArm:").contains("data merge entity @e[tag=ct_executioner,limit=1] {Pose:{RightArm:[-35f,0f,0f]}}"),
+		assertFalse(commandsMatching("Pose:{RightArm:").contains("execute as @e[tag=ct_executioner,limit=1] run data merge entity @s {Pose:{RightArm:[-35f,0f,0f]}}"),
 			"the axe never comes all the way down");
+		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run data merge entity @s {pose:\"crouching\"}"), "they flinch");
+		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run data merge entity @s {pose:\"standing\"}"), "and stand");
+		assertEquals(0, commandsMatching("\"ct_pool\"").size(), "no blood");
 		assertEquals(1, commandsMatching("totem_of_undying").size());
 		assertEquals(1, commandsMatching("item.shield.block").size());
 		assertEquals(0, commandsMatching("soul_fire_flame").size());
@@ -307,8 +319,9 @@ class CircleAndClockTest {
 		String uuid = p(2).id().toString();
 		for (ExecutionStyle style : ExecutionStyle.values()) {
 			for (boolean dies : new boolean[] {true, false}) {
-				commands.clear();
 				controller.revive(host, "Player2"); // a fresh, living player each time (an error if already alive)
+				ticks(Shows.REVIVE_END + 5); // their revival is a show of its own: let it finish
+				commands.clear();
 				controller.execute(host, "Player2", dies, style.id());
 				// A second execution in a day is a warning; confirm it so every style runs.
 				JsonObject warning = chat.lastState(host.id()).getAsJsonObject("warning");
@@ -316,7 +329,9 @@ class CircleAndClockTest {
 					controller.confirm(host, warning.get("id").getAsInt());
 				}
 				ticks(200);
-				assertTrue(commandsMatching("summon minecraft:block_display").stream().allMatch(c -> c.contains("\"ct_exec\"")), style + ": props tagged");
+				assertTrue(commandsMatching("summon ").stream().allMatch(c -> c.contains("\"ct_exec\"")), style + ": props tagged");
+				assertEquals(1, commandsMatching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).count(),
+					style + ": one stand-in");
 				int removed = commands.indexOf("kill @e[tag=ct_exec]");
 				assertTrue(removed >= 0, style + " removes its props");
 				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),

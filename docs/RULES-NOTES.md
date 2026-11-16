@@ -191,12 +191,14 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote count. Characters
     and tokens never appear there. (`CircleStage.label`)
 54. **The execution animation is only a show.** The game state (death, ghost vote) changes when the Storyteller clicks
-    *Execute* or goes to dusk; the cage, bell and soul fire follow. A player who survives gets a totem effect instead.
+    *Execute* or goes to dusk; the bell, the blow and the soul fire follow. A player who survives gets a totem effect
+    instead. The same goes for deaths in the night and revivals: the game has already changed when the show starts.
 55. **The day has two parts: discussion, then nominations.** Each has a timer the Storyteller sets (defaults in
     `settings.json`; 0 = no limit). When the discussion time is up, nominations open by themselves; the Storyteller can
     open them early, and recording a nomination opens them too. (`Controller.DayPart`)
 56. **During nominations everyone stays seated.** Once a second, anyone not riding their own seat is sat back down.
-    Players being executed are left alone until the animation ends. (`CircleStage.keepSeated`)
+    A player a show is about (they are watching it as a spectator) is left alone until it ends.
+    (`CircleStage.keepSeated`)
 57. **When the nomination time is up nothing happens on its own** except a bell: the Storyteller decides when to go to
     dusk. A nomination after the time is up is a warning the Storyteller can confirm.
 58. **Dusk executes the player marked for execution** (#18), and the execution animation plays for them.
@@ -228,8 +230,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as
     the physical token would on the table: making a token public reveals which character it comes from.
     (`Icons.drawToken`, `Snapshots.token`)
-68. **The executioner is an armor stand named "Executioner"** that the server poses. The optional resource pack only
-    changes how that armor stand is drawn, so players with and without it see the same events. (`CircleStage.execution`)
+68. **The shows' figures are armor stands with names:** "Executioner", "Reaper", "Crow" and "Angel", posed by the
+    server. The optional resource pack only changes how those armor stands are drawn, so players with and without it
+    see the same events. (`Shows`)
 69. **The clock's short hand points at the nominator and its long hand at the nominee** as soon as the nomination is
     recorded. Each counted voter gets a number over their head (1 for the first vote counted, 2 for the second ...), kept
     until the next nomination or dusk, so everyone can see who voted. (`CircleStage.moveHands`, `Controller.voteNumbers`)
@@ -238,7 +241,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Storyteller of a running game can change settings, and the circle's position only moves with *Build circle here*.
     (`Controller.updateSettings`, `Settings.with`, `VoteClock.setTiming`)
 71. **Every execution style shows the same events:** the player at the centre, three tolls, death or survival, back to
-    their seat. Only how it looks differs; *Random* picks one each time. (`ExecutionStyle`, `CircleStage.execution`)
+    their seat. Only how it looks differs; *Random* picks one each time. (`ExecutionStyle`, `Shows.execution`)
 72. **The token picker shows the characters that matter first:** for the Storyteller those in play, for a player those
     in their own grimoire (theirs and their guesses). *Other…* has every other character on the script; *Custom…* is a
     token with any text, belonging to no character. A player's tokens are private, like their notes. (`TokenPicker`)
@@ -269,3 +272,20 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
       Outsider) is left to the Storyteller.
 78. **TP takes the Storyteller to the player**, wherever they stand; if they're offline, to their home, else to their
     seat. (`Controller.teleportTo`)
+79. **In a show, a stand-in takes the player's place, and the player watches as a spectator.** The stand-in is a
+    mannequin with their skin; it is what gets struck, beheaded or burnt. The player's game mode is remembered with a
+    tag on the player (`ct_gm_<mode>`), which survives leaving and server restarts, and is given back when the show
+    ends, when the game ends, when they are next seated, or when they join the server again. Someone who was already
+    a spectator stays one. While it plays, *Seat everyone* and *Everyone home* leave them watching; when it ends they
+    are seated, or sent home if everyone went home meanwhile. Other players can't hurt or push the stand-in, and the
+    voting clock at the centre is hidden during an execution. (`Shows.toSpectator`, `Shows.fromSpectator`,
+    `CircleStage.playerJoined`, `CircleStage.tick`)
+80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
+    who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
+    last one sits them down. (`Controller.revive`, `Shows.revive`, `CircleStage.seatAfter`)
+81. **Icons are 16×16 pixel art and nothing else.** A screen draws one larger only at a size where every pixel of
+    the art covers a whole number of screen pixels, so it never blurs. (`Icons.crispSize`)
+82. **A hand-designed icon shows its alignment by its outline:** blue for good, red for evil, near-black for neutral.
+    The object inside keeps its own colours. This is the mod's choice, and #65 still holds: a player sees their own
+    icon in their own alignment and every guess in the neutral version. The few thin lines drawn as *ink* (a wheel's
+    spokes, steam, a pair of scales' chains) take the outline's colour too. (The icons in `textures/character`.)

@@ -9,13 +9,17 @@
 
 | Asset | Source | License |
 |---|---|---|
-| `resourcepack/clocktower-animations` (model, textures, pack icon) | Made for this mod | MIT, like the mod |
+| `resourcepack/clocktower-animations` (models, textures, pack icon) | Made for this mod | MIT, like the mod |
+| The grimoire's buttons, panels, seat tokens and shroud; the voting clock's hands and hub | Made for this mod | MIT, like the mod |
+| The hand-designed character icons | Drawn for this mod, pixel by pixel. Each pictures a Blood on the Clocktower character, usually by the object on its official emblem (drawn afresh, not redrawn from the emblem), so the policy in the next section applies to them too. The idea of one object per character in its natural colours comes from the Yogscast's pixel-art role sheet for the game; none of that art is copied | The pixels are the mod's own; the characters are TPI's |
 
 ## Character icons from The Pandemonium Institute's emblems
 
 `assets/clocktower/textures/character/*.png` are pixel-art redraws of the character emblems
 The Pandemonium Institute publishes for community tools in the
-[botc-release](https://github.com/ThePandemoniumInstitute/botc-release) repository. Blood on the Clocktower, its
+[botc-release](https://github.com/ThePandemoniumInstitute/botc-release) repository. (The hand-designed icons listed
+under *Original art* replace them a script at a time: so far the 87 characters of Trouble Brewing, Sects & Violets and
+Bad Moon Rising, their Travellers included.) Blood on the Clocktower, its
 characters and their art are TPI's intellectual property, used under the
 [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy). **These
 icons are not covered by the mod's MIT licence.** Anyone sharing the mod must follow that policy: free, clearly

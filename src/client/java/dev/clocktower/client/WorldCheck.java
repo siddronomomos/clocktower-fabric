@@ -15,6 +15,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
@@ -24,9 +27,14 @@ import net.minecraft.world.entity.Entity;
  *
  * <p>It checks that every command the circle runs is accepted by the game, that the cushions,
  * labels and clock hand exist, that the player is seated and put back when they stand up during
- * nominations, and it saves screenshots of each stage to {@code run/worldcheck/screenshots}.
- * The other six players are stand-ins who aren't online, so this doesn't replace a real
- * multiplayer test. Never runs in normal play: Fabric only calls it with {@code -Dfabric.client.gametest}.
+ * nominations, that every show (executions, deaths in the night, revivals) leaves nothing behind and
+ * gives its player their game mode and seat back, and it saves screenshots of each stage to
+ * {@code run/worldcheck/screenshots}.
+ *
+ * <p>The other six players are names who aren't online. With the Carpet mod installed
+ * ({@code gradlew runWorldCheckPlayers}) they are Carpet's fake players instead: real players as far as the
+ * server can tell, so seating, shows and game modes are checked on seven bodies. Neither replaces a game
+ * with real people. Never runs in normal play: Fabric only calls it with {@code -Dfabric.client.gametest}.
  */
 public final class WorldCheck implements FabricClientGameTest {
 	private static final Actor STORYTELLER = new Actor(UUID.randomUUID(), "Storyteller", true);
@@ -37,6 +45,13 @@ public final class WorldCheck implements FabricClientGameTest {
 		String pack = System.getProperty("clocktower.worldcheck.pack");
 		if (pack != null && !pack.isBlank()) {
 			enablePack(context, pack);
+		}
+		// Every run starts from the mod's own settings. Near its end this check places seats and a home by hand, which
+		// are saved to settings.json like any Storyteller's; left there, the next run's circle would start with them.
+		try {
+			Files.deleteIfExists(ClocktowerServer.configDir().resolve(dev.clocktower.server.Settings.FILE_NAME));
+		} catch (IOException e) {
+			findings.add("couldn't reset the check's settings.json: " + e);
 		}
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
@@ -57,21 +72,44 @@ public final class WorldCheck implements FabricClientGameTest {
 			server.runCommand("tp @a " + x + " " + y + " " + z);
 			context.waitTicks(20);
 
-			// A seven-player game: the real player and six stand-ins who are "offline".
+			// A seven-player game: the real player and six others. With the Carpet mod installed (gradlew
+			// runWorldCheckPlayers) the six are Carpet's fake players: real players on the server, each with a body, so
+			// seating, the shows and game modes act on all seven. Without it they are stand-ins who are "offline".
 			Actor me = server.computeOnServer(s -> {
 				ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
 				return new Actor(p.getUUID(), p.getScoreboardName(), false);
 			});
+			boolean fakePlayers = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("carpet");
 			List<Actor> bots = new ArrayList<>();
 			for (int i = 1; i <= 6; i++) {
-				bots.add(new Actor(UUID.randomUUID(), "Bot" + i, false));
+				String name = "Bot" + i;
+				UUID id = UUID.randomUUID();
+				if (fakePlayers) {
+					server.runCommand("player " + name + " spawn at " + (x - 3 + i) + " " + y + " " + (z + 5));
+					context.waitTicks(10);
+					UUID spawned = server.computeOnServer(s -> {
+						ServerPlayer p = s.getPlayerList().getPlayerByName(name);
+						return p == null ? null : p.getUUID();
+					});
+					if (spawned == null) {
+						findings.add("Carpet didn't spawn the fake player " + name);
+					} else {
+						id = spawned;
+					}
+				}
+				bots.add(new Actor(id, name, false));
+			}
+			if (fakePlayers) {
+				server.runCommand("gamemode adventure @a");
 			}
 			onController(server, c -> {
 				c.newGame(STORYTELLER, "tb");
 				c.addPlayer(STORYTELLER, me.id(), me.name());
 				for (Actor bot : bots) {
 					c.addPlayer(STORYTELLER, bot.id(), bot.name());
-					c.playerLeft(bot.id());
+					if (!fakePlayers) {
+						c.playerLeft(bot.id());
+					}
 				}
 				// Fixed characters, so the executions below never execute the Demon (which would end the game).
 				String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator", "librarian", "chef"};
@@ -85,6 +123,11 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.waitTicks(30);
 			expect(server, "after the game starts", 7);
 			expectSeated(server, me, true, "seated when the game starts");
+			if (fakePlayers) {
+				for (Actor bot : bots) {
+					expectSeated(server, bot, true, "seated when the game starts");
+				}
+			}
 			lookAtCentre(server, me, x, y, z);
 			context.waitTicks(10);
 			shot(context, "1-night-seated");
@@ -102,9 +145,11 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.waitTicks(20);
 			shot(context, "2-nominated-hands-up");
 			// The boss-bar timer: nominations are timed, so this player (with the client mod) sees the bar.
+			// Fake players have no client mod: they get the other bar, which carries the setup count in its title.
 			List<List<String>> bar = server.computeOnServer(s -> ClocktowerServer.timerBarViewers());
-			if (!bar.get(0).contains(me.name()) || !bar.get(1).isEmpty()) {
-				findings.add("the timer bar should show to " + me.name() + " (client mod) only; it shows to " + bar);
+			if (!bar.get(0).equals(List.of(me.name())) || bar.get(1).size() != (fakePlayers ? bots.size() : 0)) {
+				findings.add("the timer bar should show to " + me.name() + " (client mod) "
+					+ (fakePlayers ? "and the plain one to the six fake players" : "only") + "; it shows to " + bar);
 			}
 			onController(server, c -> c.toggleHud(me, "hud"));
 			context.waitTicks(10);
@@ -119,7 +164,7 @@ public final class WorldCheck implements FabricClientGameTest {
 			// Nominations keep players seated: stand up and expect to be sat down again.
 			server.runCommand("ride " + me.id() + " dismount");
 			context.waitTicks(5);
-			server.runCommand("tp " + me.id() + " " + x + " " + y + " " + z);
+			command(server, "tp " + me.id() + " " + x + " " + y + " " + z);
 			context.waitTicks(45);
 			expectSeated(server, me, true, "put back on the cushion during nominations");
 
@@ -158,88 +203,162 @@ public final class WorldCheck implements FabricClientGameTest {
 				findings.add("Bot1 voted second, but the number over their head is \"" + count + "\"");
 			}
 
-			// Dusk: the marked player is executed at the centre, with the axe.
+			// ---------------------------------------------------------------- the shows
+			// Watched as a spectator, from a little above the seats, so the camera stays where it's put. Only the real
+			// player is the camera: fake players stay in their seats, in adventure mode, like players at a table.
+			String camera = "tp " + me.id() + " " + (x + 3.7) + " " + (y + 1.9) + " " + (z + 3.1) + " facing " + (x + 0.5) + " " + (y + 0.7) + " " + (z + 0.5);
+			command(server, "gamemode spectator " + me.name());
+
+			// Dusk: the marked player is executed at the centre, with the axe: struck down, in a pool of blood.
 			onController(server, c -> {
 				c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
 				c.next(STORYTELLER);
 			});
-			context.waitTicks(26);
-			shot(context, "6-execution-cage-and-executioner");
-			context.waitTicks(34);
-			shot(context, "7-execution-axe-raised");
-			context.waitTicks(33);
-			shot(context, "8-execution-strike");
-			context.waitTicks(62);
-
-			// From above, at night (nobody is kept seated then).
-			server.runCommand("gamemode spectator @a");
-			server.runCommand("tp @a " + (x + 0.5) + " " + (y + 11) + " " + (z + 0.5) + " 180 90");
-			context.waitTicks(30);
-			shot(context, "9-from-above");
-			server.runCommand("gamemode adventure @a");
-
-			// Every other style, each on a new day, watched from the side. Bot5 is executed and revived after.
-			String[][] styles = {{"guillotine", "dies"}, {"pyre", "dies"}, {"anvil", "dies"}, {"judgement", "dies"},
-				{"pyre", "survives"}, {"anvil", "survives"}};
-			int number = 10;
-			for (String[] style : styles) {
-				boolean survives = style[1].equals("survives");
-				onController(server, c -> {
-					c.next(STORYTELLER);
-					c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":6,\"survives\":" + survives + ",\"style\":\"" + style[0] + "\"}");
-				});
-				server.runCommand("tp @a " + (x + 3.1) + " " + (y + 0.4) + " " + (z + 3.1) + " facing " + (x + 0.5) + " " + (y - 0.2) + " " + (z + 0.5));
-				context.waitTicks(62);
-				shot(context, number + "-" + style[0] + "-" + style[1] + "-tolls");
-				context.waitTicks(34);
-				shot(context, (number + 1) + "-" + style[0] + "-" + style[1]);
-				context.waitTicks(56);
-				onController(server, c -> {
-					c.revive(STORYTELLER, "Bot5");
-					c.next(STORYTELLER);
-				});
-				number += 2;
+			command(server, camera);
+			film(context, "6-axe-dies", 166, 40, 88, 98, 124);
+			expectNone(server, "ct_exec", "the axe execution");
+			if (fakePlayers) {
+				// Bot4 was marked, so it was them: a spectator for the show, then back as they were.
+				expectMode(server, bots.get(3), "adventure", "after their execution at dusk");
+				expectSeated(server, bots.get(3), true, "back in their seat after their execution at dusk");
 			}
 
-			// Deaths in the night, one style each night: Bot6 (seat 7, next to this player) dies, and is shown dying at dawn.
+			// From above, at night (nobody is kept seated then).
+			command(server, "tp " + me.id() + " " + (x + 0.5) + " " + (y + 11) + " " + (z + 0.5) + " 180 90");
+			context.waitTicks(30);
+			shot(context, "9-from-above");
+
+			// Every other style, each on a new day. Bot5 is executed, and quietly revived after.
+			Object[][] styles = {
+				{"guillotine", true, new int[] {60, 97, 116}}, {"guillotine", false, new int[] {100}},
+				{"pyre", true, new int[] {100, 119, 132, 142}}, {"pyre", false, new int[] {100}},
+				{"anvil", true, new int[] {88, 99, 120, 130}}, {"anvil", false, new int[] {99}},
+				{"judgement", true, new int[] {86, 93, 100, 120, 128}}, {"judgement", false, new int[] {100}},
+				{"axe", false, new int[] {100}}};
+			int number = 10;
+			for (Object[] style : styles) {
+				boolean dies = (boolean) style[1];
+				onController(server, c -> {
+					c.next(STORYTELLER);
+					c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":6,\"survives\":" + !dies + ",\"style\":\"" + style[0] + "\"}");
+				});
+				command(server, camera);
+				context.waitTicks(20);
+				int standIns = countTagged(server, "ct_condemned");
+				if (standIns != 1) {
+					findings.add(style[0] + ": expected the condemned's stand-in at the centre, found " + standIns);
+				}
+				if (fakePlayers) {
+					expectMode(server, bots.get(4), "spectator", "during their " + style[0] + " execution");
+				}
+				film(context, number + "-" + style[0] + (dies ? "-dies" : "-survives"), 146, shifted((int[]) style[2], -20));
+				expectNone(server, "ct_exec", "the " + style[0] + " execution");
+				if (fakePlayers) {
+					expectMode(server, bots.get(4), "adventure", "after their " + style[0] + " execution");
+					expectSeated(server, bots.get(4), true, "back in their seat after their " + style[0] + " execution");
+				}
+				quietRevive(server, "Bot5");
+				onController(server, c -> c.next(STORYTELLER));
+				number++;
+			}
+
+			// Deaths in the night, one style each night: Bot6 (seat 7, next to this player) dies, and is shown dying at dawn
+			// in their seat. After the first, their revival is watched too.
 			double r7 = dev.clocktower.server.Settings.defaults().circle().radiusFor(7);
 			double a7 = 2 * Math.PI * 6 / 7;
 			double seat7x = x + 0.5 + r7 * Math.sin(a7);
 			double seat7z = z + 0.5 - r7 * Math.cos(a7);
-			String[][] deaths = {{"reaper", "50"}, {"crows", "30"}, {"ghost", "45"}, {"candle", "30"}};
+			// Watched from across the circle, a little above the seats.
+			String seatCamera = "tp " + me.id() + " " + (x + 0.5 - (seat7x - x - 0.5) * 0.75) + " " + (y + 2.4) + " " + (z + 0.5 - (seat7z - z - 0.5) * 0.75)
+				+ " facing " + seat7x + " " + (y + 1.3) + " " + seat7z;
+			Object[][] deaths = {{"reaper", new int[] {46, 52, 68}}, {"crows", new int[] {40, 57, 66}}, {"ghost", new int[] {22, 50}},
+				{"candle", new int[] {30, 70}}};
 			int deathShot = 24;
-			for (String[] death : deaths) {
+			for (Object[] death : deaths) {
 				onController(server, c -> {
 					c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"nightDeaths\":{\"automatic\":true,\"style\":\"" + death[0] + "\"}}}");
 					c.kill(STORYTELLER, "Bot6");
 					c.next(STORYTELLER); // dawn
 				});
-				server.runCommand("gamemode spectator @a");
-				// Watched from across the circle, a little above the seats.
-				double camX = x + 0.5 - (seat7x - x - 0.5) * 0.7;
-				double camZ = z + 0.5 - (seat7z - z - 0.5) * 0.7;
-				server.runCommand("tp @a " + camX + " " + (y + 2.6) + " " + camZ + " facing " + seat7x + " " + (y + 1.4) + " " + seat7z);
-				context.waitTicks(40 + Integer.parseInt(death[1]));
-				shot(context, deathShot++ + "-night-death-" + death[0]);
-				context.waitTicks(110 - Integer.parseInt(death[1]));
-				int left = server.computeOnServer(s -> {
-					int n = 0;
-					for (Entity e : s.overworld().getAllEntities()) {
-						if (e.entityTags().contains("ct_night")) {
-							n++;
-						}
-					}
-					return n;
-				});
-				if (left != 0) {
-					findings.add("after the " + death[0] + " night death, " + left + " of its props were still there");
+				command(server, seatCamera);
+				// The show starts 40 ticks after dawn.
+				context.waitTicks(48);
+				if (fakePlayers) {
+					expectMode(server, bots.get(5), "spectator", "during their " + death[0] + " death in the night");
 				}
-				onController(server, c -> {
-					c.revive(STORYTELLER, "Bot6");
-					c.next(STORYTELLER); // night again
-				});
+				filmFrom(context, deathShot + "-night-" + death[0], 48, 150, shifted((int[]) death[1], 40));
+				expectNone(server, "ct_night", "the " + death[0] + " night death");
+				if (fakePlayers) {
+					expectMode(server, bots.get(5), "adventure", "after their " + death[0] + " death in the night");
+					expectSeated(server, bots.get(5), true, "back in their seat after their " + death[0] + " death in the night");
+				}
+				if (deathShot == 24) {
+					onController(server, c -> c.revive(STORYTELLER, "Bot6"));
+					context.waitTicks(12);
+					if (fakePlayers) {
+						expectMode(server, bots.get(5), "spectator", "during their revival");
+					}
+					filmFrom(context, "28-revive", 12, 112, 20, 46, 63, 86);
+					expectNone(server, "ct_revive", "the revival");
+					if (fakePlayers) {
+						expectMode(server, bots.get(5), "adventure", "after their revival");
+						expectSeated(server, bots.get(5), true, "back in their seat after their revival");
+					}
+				} else {
+					quietRevive(server, "Bot6");
+				}
+				onController(server, c -> c.next(STORYTELLER)); // night again
+				deathShot++;
 			}
+
+			// Two deaths in one night are shown one after the other: Bot1's (seat 2) first, then Bot6's (seat 7). The
+			// second waits in their seat, as they were, until their own show begins.
+			onController(server, c -> {
+				c.kill(STORYTELLER, "Bot1");
+				c.kill(STORYTELLER, "Bot6");
+				c.next(STORYTELLER); // dawn
+			});
+			command(server, "tp " + me.id() + " " + (x + 0.5) + " " + (y + 10) + " " + (z + 0.5) + " 180 90");
+			context.waitTicks(70);
+			if (fakePlayers) {
+				expectMode(server, bots.get(0), "spectator", "during their death in the night, the first of two");
+				expectMode(server, bots.get(5), "adventure", "while the first of two deaths in the night plays");
+				expectSeated(server, bots.get(5), true, "still in their seat while the first of two deaths in the night plays");
+			}
+			filmFrom(context, "27b-two-night-deaths", 70, 250, 90, 190);
+			expectNone(server, "ct_night", "two deaths in one night");
+			if (fakePlayers) {
+				for (Actor bot : List.of(bots.get(0), bots.get(5))) {
+					expectMode(server, bot, "adventure", "after two deaths in one night");
+					expectSeated(server, bot, true, "back in their seat after two deaths in one night");
+				}
+			}
+			quietRevive(server, "Bot1");
+			quietRevive(server, "Bot6");
+			onController(server, c -> c.next(STORYTELLER)); // night again
+
+			// The real player: executed, then revived. They watch their own stand-in as a spectator, from where the show
+			// puts them, and get their game mode and their seat back afterwards.
 			server.runCommand("gamemode adventure @a");
+			onController(server, c -> {
+				c.next(STORYTELLER); // day
+				c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}");
+			});
+			context.waitTicks(20);
+			expectSeated(server, me, true, "seated before their execution");
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":1,\"style\":\"guillotine\"}"));
+			context.waitTicks(20);
+			expectMode(server, me, "spectator", "during their own execution");
+			film(context, "29-my-own-execution", 150, 40, 78);
+			expectMode(server, me, "adventure", "after their execution");
+			expectSeated(server, me, true, "back in their seat after their execution");
+			onController(server, c -> c.revive(STORYTELLER, me.name()));
+			context.waitTicks(20);
+			expectMode(server, me, "spectator", "during their own revival");
+			film(context, "29-my-own-revival", 95, 30, 44);
+			expectMode(server, me, "adventure", "after their revival");
+			expectSeated(server, me, true, "back in their seat after their revival");
+			onController(server, c -> c.next(STORYTELLER)); // night, as the rest expects
 
 			// Any map: three seats placed by hand off the circle, and a home for the real player.
 			server.runCommand("gamemode adventure @a");
@@ -261,11 +380,11 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.waitTicks(20);
 			expectNear(server, me, x + 7.5, y + 3, z - 0.5, "sitting on seat 1, placed on a platform off the circle");
 			expectSeated(server, me, true, "seated on a seat placed by hand");
-			server.runCommand("gamemode spectator @a");
-			server.runCommand("tp @a " + (x + 0.5) + " " + (y + 14) + " " + (z + 0.5) + " 180 90");
+			command(server, "gamemode spectator " + me.name());
+			command(server, "tp " + me.id() + " " + (x + 0.5) + " " + (y + 14) + " " + (z + 0.5) + " 180 90");
 			context.waitTicks(30);
 			shot(context, "30-custom-seats-from-above");
-			server.runCommand("gamemode adventure @a");
+			command(server, "gamemode adventure " + me.name());
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.home\"}"));
 			context.waitTicks(10);
 			expectNear(server, me, x - 8.5, y, z - 8.5, "sent home");
@@ -300,6 +419,25 @@ public final class WorldCheck implements FabricClientGameTest {
 			});
 			if (followed != null) {
 				findings.add("the followed player " + followed);
+			}
+			if (fakePlayers) {
+				// With another player in the world: following them makes them glow, and only them.
+				UUID other = bots.get(0).id();
+				String glow = context.computeOnClient(client -> {
+					Entity them = client.level.getPlayerByUUID(other);
+					if (them == null) {
+						return "isn't in the client's world";
+					}
+					ClientState.update("{\"role\":\"storyteller\",\"following\":2,\"seats\":[{\"id\":1,\"uuid\":\"" + me.id()
+						+ "\"},{\"id\":2,\"uuid\":\"" + other + "\"}]}");
+					boolean glows = client.shouldEntityAppearGlowing(them);
+					boolean notMe = !client.shouldEntityAppearGlowing(client.player);
+					ClientState.update("{\"role\":\"storyteller\",\"seats\":[]}");
+					return !glows ? "didn't glow while followed" : !notMe ? "made the follower glow too" : null;
+				});
+				if (glow != null) {
+					findings.add("another followed player " + glow);
+				}
 			}
 
 			// The Storyteller's night row, drawn from a sample state: two steps done, the next one framed.
@@ -356,6 +494,42 @@ public final class WorldCheck implements FabricClientGameTest {
 		}
 	}
 
+	/**
+	 * Runs one of the check's own commands (the camera, mostly). One that Minecraft refuses is a finding: left
+	 * unnoticed, it would quietly skew everything after it.
+	 */
+	private void command(TestServerContext server, String command) {
+		String refused = server.computeOnServer(s -> {
+			StringBuilder why = new StringBuilder();
+			CommandSourceStack source = s.createCommandSourceStack().withSource(new CommandSource() {
+				@Override
+				public void sendSystemMessage(Component message) {
+					why.append(message.getString()).append(' ');
+				}
+
+				@Override
+				public boolean acceptsSuccess() {
+					return false;
+				}
+
+				@Override
+				public boolean acceptsFailure() {
+					return true;
+				}
+
+				@Override
+				public boolean shouldInformAdmins() {
+					return false;
+				}
+			});
+			s.getCommands().performPrefixedCommand(source, command);
+			return why.toString().trim();
+		});
+		if (!refused.isEmpty()) {
+			findings.add("the check's own command was refused: " + command + " -> " + refused);
+		}
+	}
+
 	private static void onController(TestServerContext server, java.util.function.Consumer<Controller> action) {
 		server.runOnServer(s -> action.accept(ClocktowerServer.controller()));
 	}
@@ -404,6 +578,71 @@ public final class WorldCheck implements FabricClientGameTest {
 
 	private static void lookAtCentre(TestServerContext server, Actor who, int x, int y, int z) {
 		server.runCommand("rotate " + who.id() + " 0 18");
+	}
+
+	/**
+	 * Films a show: a screenshot at each moment (ticks from now, rising), named after it, then waits until {@code end}.
+	 */
+	private static void film(ClientGameTestContext context, String name, int end, int... moments) {
+		filmFrom(context, name, 0, end, moments);
+	}
+
+	/** As {@link #film}, when {@code already} ticks have gone by: the moments and {@code end} still count from the start. */
+	private static void filmFrom(ClientGameTestContext context, String name, int already, int end, int... moments) {
+		int now = already;
+		for (int moment : moments) {
+			// shot() itself takes two ticks.
+			context.waitTicks(Math.max(1, moment - 2 - now));
+			shot(context, name + "-" + moment);
+			now = Math.max(now + 3, moment);
+		}
+		context.waitTicks(Math.max(1, end - now));
+	}
+
+	private static int[] shifted(int[] moments, int by) {
+		int[] out = new int[moments.length];
+		for (int i = 0; i < moments.length; i++) {
+			out[i] = moments[i] + by;
+		}
+		return out;
+	}
+
+	/** Brings a dead player back without the revival show, so the next show isn't played over it. */
+	private static void quietRevive(TestServerContext server, String name) {
+		onController(server, c -> {
+			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":false}}}");
+			c.revive(STORYTELLER, name);
+			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":true}}}");
+		});
+	}
+
+	private static int countTagged(TestServerContext server, String tag) {
+		return server.computeOnServer(s -> {
+			int n = 0;
+			for (Entity e : s.overworld().getAllEntities()) {
+				if (e.entityTags().contains(tag)) {
+					n++;
+				}
+			}
+			return n;
+		});
+	}
+
+	private void expectNone(TestServerContext server, String tag, String what) {
+		int left = countTagged(server, tag);
+		if (left != 0) {
+			findings.add("after " + what + ", " + left + " of its props or figures were still there");
+		}
+	}
+
+	private void expectMode(TestServerContext server, Actor who, String mode, String when) {
+		String actual = server.computeOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayer(who.id());
+			return p == null ? "offline" : p.gameMode.getGameModeForPlayer().getName();
+		});
+		if (!mode.equals(actual)) {
+			findings.add(who.name() + " should be in " + mode + " mode " + when + ", but is in " + actual);
+		}
 	}
 
 	private static void shot(ClientGameTestContext context, String name) {

@@ -57,6 +57,16 @@ loom {
 			vmArg "-Dclocktower.worldcheck.pack=file/clocktower-animations"
 			runDir "run/worldcheck-pack"
 		}
+		// The same check with the Carpet mod: its fake players stand in for six real players, so seating, the shows
+		// and game modes are checked on players who are really in the world.
+		// Put fabric-carpet-<version>.jar in run/worldcheck-players/mods first. Run "gradlew runWorldCheckPlayers".
+		worldCheckPlayers {
+			client()
+			name "World check with Carpet's fake players"
+			vmArg "-Dfabric.client.gametest"
+			vmArg "-Dfabric.client.gametest.modid=clocktower"
+			runDir "run/worldcheck-players"
+		}
 		// The same check with Simple Voice Chat running: home groups, follow and the town square.
 		// Put voicechat-fabric-<version>.jar in run/worldcheck-voice/mods first. Run "gradlew runWorldCheckVoice".
 		worldCheckVoice {

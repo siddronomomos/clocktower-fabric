@@ -51,6 +51,14 @@ class AnimationPackTest {
 		// The figures of the deaths in the night, by the names the mod gives them.
 		assertEquals(CircleStage.REAPER_NAME, model.getProperty("name.2"));
 		assertEquals("3", model.getProperty("models.2"));
+		// The angel of the revivals.
+		assertEquals(CircleStage.ANGEL_NAME, model.getProperty("name.3"));
+		assertEquals("4", model.getProperty("models.3"));
+		assertEquals(CircleStage.ANGEL_NAME, texture.getProperty("name.4"));
+		assertEquals("5", texture.getProperty("textures.4"));
+		assertTrue(Files.exists(CEM.resolve("armor_stand4.jem")));
+		assertTrue(Files.exists(random.resolve("armorstand5.png")));
+		assertTrue(Files.exists(random.resolve("armorstand5_e.png")));
 		// Crows are small armor stands, which have their own model.
 		Properties small = properties(CEM.resolve("armor_stand_small.properties"));
 		assertEquals(CircleStage.CROW_NAME, small.getProperty("name.1"));
@@ -72,6 +80,7 @@ class AnimationPackTest {
 	void theModelsUseTheArmorStandsPartsAndStayInsideTheirTextures() throws IOException {
 		checkModel("armor_stand2.jem", 6); // the executioner: hood, hood tip, torso, robe and two sleeves
 		checkModel("armor_stand3.jem", 7); // the reaper: hood, hood tip, torso, robe, cape and two sleeves
+		checkModel("armor_stand4.jem", 6); // the angel: head, halo, torso, robe and two sleeves
 		checkModel("armor_stand_small2.jem", 8); // the crow: head, beak, body, tail, two feet and two wings
 	}
 

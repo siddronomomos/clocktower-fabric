@@ -16,7 +16,10 @@ next games. Press it again to move the circle.
   (pictures in its assets). When someone is nominated, the short hand points at the nominator and the long hand at
   the nominee. Players need the client mod or the animation pack to see the drawn clock; with `"clock": {"drawn":
   false}` it's made of gold and netherite blocks instead, which everyone sees. A text above shows the day, the
-  timer, the nominee or the vote count.
+  timer, the nominee or the vote count. While an execution plays at the centre, the clock and its text are out of
+  sight; they come back when it's over.
+- A player a show is about (their execution, their death in the night, their revival) is left out of *Seat everyone*
+  and of being kept seated until it ends: they are watching it as a spectator. See [ANIMATIONS.md](ANIMATIONS.md).
 - When the game ends, the circle is removed.
 
 ## Any map: seats and homes where you want them
@@ -115,7 +118,7 @@ cushion, now grey if they died. The style (or *Random*) is a setting, changed wi
 | `pauseSeconds` | How long it stops at each player (0–10). Older files with `secondsPerPlayer` still work. |
 | `countdownSeconds` | Countdown before the hand moves (0–10). |
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
-| `execution.animation` | `false` to skip the execution animation. |
+| `execution.animation` | `false` to skip the shows of executions and revivals (see [ANIMATIONS.md](ANIMATIONS.md)). |
 | `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil` or `judgement`: the default for new games. |
 | `nightDeaths.automatic` | `true`: deaths in the night are shown at dawn (or at the town square). `false`: only with *Show night deaths*. |
 | `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `candle`. See [ANIMATIONS.md](ANIMATIONS.md). |
