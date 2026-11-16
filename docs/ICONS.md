@@ -11,11 +11,11 @@ server and you can change any of them.
 |---|---|---|
 | `<id>_g.png` | 16×16 | Good (blue): a good player, in the Storyteller's grimoire and your own seat |
 | `<id>_e.png` | 16×16 | Evil (red): an evil player, the same way |
-| `<id>_n.png` | 16×16 | Neutral (silver, or the emblem's own colours): your guesses about others, Fabled and Loric |
+| `<id>_n.png` | 16×16 | Neutral (a dark outline): your guesses about others, Fabled and Loric |
 
 `<id>` is the character's id: lower case, letters and digits only (`fortuneteller`). There are icons for every official
-character. A character without icons of its own uses its type's
-(`_townsfolk_g.png`, `_minion_e.png` ...), then `_custom_n.png`.
+character. The Fabled and the Loric take no side, so they have only the `_n` file. A character without icons of its own uses its type's (`_townsfolk_g.png`, `_minion_e.png` ...), then
+`_custom_n.png`.
 
 Every icon is **16×16 pixel art, and only that**: there are no larger versions. Where a screen shows an icon bigger
 (on a seat token, in a tooltip), the same 16×16 pixels are drawn larger, at a size where they all stay square.
@@ -50,7 +50,7 @@ table.
 
 ## The hand-designed icons
 
-The icons are being redrawn by hand, a script at a time, as original pixel art in the spirit of a pixel-art role sheet:
+Every official character's icon is drawn by hand, as original pixel art in the spirit of a pixel-art role sheet:
 **one object per character, in its natural colours, with a crisp one-pixel outline** (a pink heart for the Empath, a
 flask of green poison for the Poisoner, a gold cross for the Monk).
 
@@ -67,13 +67,17 @@ flask of green poison for the Poisoner, a gold cross for the Monk).
   dark shade would itself vanish against a darker part of the object, the plain colour stays.)
 - **Thin lines are ink:** a line in the outline's own colour, with no outline of its own, for the few things an
   outlined shape would draw far too thick: the big wheel of the Savant's chair, the steam over the
-  Barista's cup, the wire of the Moonchild's earring, the chains of the Devil's Advocate's scales.
-- So far: **87 characters**, all in the mod: Trouble Brewing, Sects & Violets and Bad Moon Rising (22 + 25 + 25) and
-  the five Travellers of each. Every other character keeps the redrawn emblem described below.
+  Barista's cup, the wire of the Moonchild's earring, the chains of the Devil's Advocate's scales, the legs of the
+  Widow's spider, the Marionette's strings.
+- **181 characters**, which is all of them: Trouble Brewing, Sects & Violets and Bad Moon Rising (22 + 25 + 25) with
+  the five Travellers of each, the 71 characters of the Carousel, the 12 Fabled and the 11 Loric. Only the ten icons
+  of a *type* (`_townsfolk`, `_minion`, `_fabled` ...), used by characters that have no icon of their own, are still
+  the redrawn emblems described below.
 
-## The other icons
+## The type icons
 
-The official characters' icons are redrawn from The Pandemonium Institute's emblems, published for community tools in
+The type icons (and, before they were drawn by hand, every character's icon) are redrawn from The Pandemonium
+Institute's emblems, published for community tools in
 the `resources/characters` folder of the [botc-release](https://github.com/ThePandemoniumInstitute/botc-release)
 repository, under TPI's [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy).
 
