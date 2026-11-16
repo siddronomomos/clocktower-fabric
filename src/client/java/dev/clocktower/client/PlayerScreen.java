@@ -99,7 +99,7 @@ final class PlayerScreen extends GrimoireScreen {
 	private void pickGuess(int seat) {
 		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
 			.filter(c -> !java.util.Set.of("fabled", "loric").contains(ClientState.str(c, "type", "")))
-			.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""), ClientState.str(c, "ability", ""), c))
+			.map(c -> PickerScreen.Option.character(c, ClientState.str(c, "ability", "")))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "What is " + seatName(seat) + "?", options,
 			o -> ClientState.act("guess", "seat", seat, "character", o.id())));

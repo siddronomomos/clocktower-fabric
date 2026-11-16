@@ -17,7 +17,8 @@ import net.minecraft.client.gui.screens.TitleScreen;
  * (the {@code runUiScreenshots} Gradle task), opens the grimoire with each sample state
  * in that folder at a few window sizes, saves a screenshot of each, and quits. A sample whose
  * file name contains "-selected" is shown with the third seat selected, and one with "-picker"
- * shows the character picker, "-tokens" the reminder token picker, "-settings" the settings screen,
+ * shows the character picker ("-picker-travellers" its Travellers tab, "-picker-fabled" the picker of the Fabled and
+ * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen,
  * "-menu" the right-click menu of the third seat, and "-closed" the grimoire with its drawer folded away.
  * The sample states are written by the {@code UiSamples} test. Never active otherwise.
  */
@@ -107,11 +108,16 @@ final class UiScreenshots {
 			storyteller.pickToken(3);
 		} else if (sample.getFileName().toString().contains("-tokens") && screen instanceof PlayerScreen player) {
 			player.pickToken(3);
-		} else if (sample.getFileName().toString().contains("-picker")) {
-			List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
-				.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""), ClientState.str(c, "ability", ""), c))
-				.toList();
-			client.setScreenAndShow(new PickerScreen(screen, "Character for Papa", options, o -> { }));
+		} else if (file.contains("-picker") && screen instanceof StorytellerScreen storyteller) {
+			// The pickers as the Storyteller opens them: a seat's character, or a Fabled or Loric to add.
+			if (file.contains("-fabled") || file.contains("-loric")) {
+				storyteller.pickFabled();
+			} else {
+				storyteller.pickCharacter("Character for Papa", id -> { });
+			}
+			if (client.gui.screen() instanceof PickerScreen picker) {
+				picker.openTab(file.contains("-travellers") ? PickerScreen.TRAVELLERS : file.contains("-loric") ? PickerScreen.LORIC : picker.tab());
+			}
 		}
 		dev.clocktower.ClocktowerMod.LOGGER.info("Clocktower UI screenshot {}: {} at {}x{} scale {}", step, sample.getFileName(),
 			size[0], size[1], size[2]);

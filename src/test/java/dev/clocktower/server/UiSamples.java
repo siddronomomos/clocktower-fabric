@@ -94,6 +94,9 @@ class UiSamples {
 		write("9c-player-12-official.json", chat, jeb.id());
 		write("9f-player-12-official-tokens.json", chat, jeb.id());
 		write("9d-storyteller-12-official-picker.json", chat, host.id());
+		write("9d2-storyteller-12-official-picker-travellers.json", chat, host.id());
+		write("9d3-storyteller-12-official-picker-fabled.json", chat, host.id());
+		write("9d4-storyteller-12-official-picker-loric.json", chat, host.id());
 		write("9e-storyteller-12-official-tokens.json", chat, host.id());
 		write("9g-storyteller-12-official-settings.json", chat, host.id());
 		write("9h-storyteller-12-official-menu.json", chat, host.id());

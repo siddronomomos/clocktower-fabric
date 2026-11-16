@@ -515,16 +515,19 @@ final class StorytellerScreen extends GrimoireScreen {
 
 	private static final Set<String> ADDED_TO_GAME = Set.of("fabled", "loric");
 
-	/** Characters a player can have: everything except Fabled and Loric. */
-	private void pickCharacter(String title, java.util.function.Consumer<String> onPick) {
+	/**
+	 * Characters a player can have: everything except Fabled and Loric. The Travellers are in a tab of their own,
+	 * apart from the characters that are dealt.
+	 */
+	void pickCharacter(String title, java.util.function.Consumer<String> onPick) {
 		pickCharacter(title, false, onPick);
 	}
 
+	/** {@code fabled}: the characters that are added to the game instead, the Fabled in one tab and the Loric in another. */
 	private void pickCharacter(String title, boolean fabled, java.util.function.Consumer<String> onPick) {
 		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
 			.filter(c -> ADDED_TO_GAME.contains(ClientState.str(c, "type", "")) == fabled)
-			.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""),
-				capital(ClientState.str(c, "type", "")) + ": " + ClientState.str(c, "ability", ""), c))
+			.map(c -> PickerScreen.Option.character(c, capital(ClientState.str(c, "type", "")) + ": " + ClientState.str(c, "ability", "")))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, o -> onPick.accept(o.id())));
 	}
@@ -533,7 +536,7 @@ final class StorytellerScreen extends GrimoireScreen {
 		return String.join(", ", characters.stream().map(c -> ClientState.str(c, "name", "?")).toList());
 	}
 
-	private void pickFabled() {
+	void pickFabled() {
 		pickCharacter("Add a Fabled or Loric", true, c -> ClientState.act("fabled", "character", c));
 	}
 

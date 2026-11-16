@@ -48,6 +48,7 @@ the icons.
 **The menu** has, depending on the phase:
 
 - *Change character…*, *Believes they are…*, *Make good/evil*, *Add reminder token…*
+  (the list of characters has tabs: the characters that are dealt in one, the Travellers in another)
 - at night: *Wake* / *Put to sleep*, *Their ability tonight*, *Show card…*
 - by day: *Day ability…*, *Nominates themselves*, *Calls for an exile…* (then click the Traveller)
 - *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, *Give back ghost vote*
@@ -77,6 +78,7 @@ then *Other…* for the rest of the script, then *Custom…*.
   [ANIMATIONS.md](ANIMATIONS.md)).
 - **Places:** *Everyone home*, *Town square*, *Build circle here*, *Seats on circle* (see [CIRCLE.md](CIRCLE.md)).
 - *Announce…*, *Add Traveller…*, *Add Fabled…*, *End the game*. The Demon's bluffs and the Fabled in play are listed.
+  *Add Fabled…* lists the Fabled in one tab and the Loric in another.
 
 **Night sheet:** at night it's listed top-left. Click a character's line to select that player and open their ability
 prompt. Players who won't wake tonight are greyed, with the reason; **TP** at the start of a line teleports you to that
@@ -92,7 +94,7 @@ apply at once, also to a clock that is counting.
 
 - **Your token** shows the character you've been told, in your alignment's colour. Your ability is in the drawer.
 - **Other tokens** show *your* guesses, or a faint "?" when you haven't guessed.
-  - **Left-click** a player to guess their character.
+  - **Left-click** a player to guess their character (the Travellers are in a tab of their own).
   - **Right-click** for a menu: *Add reminder token…*, *Guess their character…*, *Clear guess*.
 - **Your reminder tokens** show their character's icon; custom ones are text. Drag one to another player; right-click
   or shift-click one to remove it. Only you see your guesses and tokens, not even the Storyteller. They're kept on the
