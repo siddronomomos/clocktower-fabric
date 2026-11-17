@@ -37,6 +37,62 @@ class AnimationPackTest {
 		return p;
 	}
 
+	/** The pack's clips in the order of its rules: the name a figure is given, and the number of the model it plays. */
+	private static Map<String, Integer> clips(String kind) throws IOException {
+		Properties rules = properties(CEM.resolve(kind + ".properties"));
+		Map<String, Integer> clips = new LinkedHashMap<>();
+		for (int rule = 1; rules.containsKey("name." + rule); rule++) {
+			clips.put(rules.getProperty("name." + rule), Integer.valueOf(rules.getProperty("models." + rule)));
+		}
+		assertEquals(clips.size() * 2, rules.size(), kind + ": a name and a model for each clip, and no other rules");
+		return clips;
+	}
+
+	/** A stand-in's clip (the player's own body model), not one of the figures in the mod's skins. */
+	private static boolean isStandIn(String clip) {
+		return clip.startsWith("ct.body.");
+	}
+
+	@Test
+	void everyFigureHasAClipForTheNameTheModGivesItWithItsModelAndAnAnimation() throws IOException {
+		Map<String, Integer> all = clips("player");
+		assertEquals(all, clips("player_slim"), "slim skins have their own model, with every clip");
+		assertTrue(all.keySet().containsAll(List.of(CircleStage.REAPER_NAME, CircleStage.ANGEL_NAME, CircleStage.SOUL_NAME)), all.keySet().toString());
+		assertEquals(8, all.keySet().stream().filter(name -> name.startsWith(CircleStage.EXECUTIONER_NAME + ".")).count(),
+			"the executioner at each of its jobs");
+		assertEquals(8 + 3, all.keySet().stream().filter(name -> !isStandIn(name)).count(), "and the reaper, the angel and the soul");
+		try (var files = Files.walk(PACK)) {
+			List<String> stands = files.map(Path::toString).filter(f -> f.contains("armor_stand") || f.contains("armorstand")).toList();
+			assertEquals(List.of(), stands, "no figure is an armor stand any more: the pack leaves them alone");
+		}
+
+		// The numbers run on from 2 without a gap: Entity Texture Features warns about one.
+		List<Integer> numbers = new ArrayList<>();
+		for (int i = 2; i < 2 + all.size(); i++) {
+			numbers.add(i);
+		}
+		assertEquals(numbers, List.copyOf(all.values()));
+		for (String kind : List.of("player", "player_slim")) {
+			for (var clip : all.entrySet()) {
+				// These are player models: a player called "Reaper" must not be made to swing a scythe.
+				assertFalse(clip.getKey().matches("[A-Za-z0-9_]{1,16}"), clip.getKey() + " can't be a player's name");
+				JsonObject animation = animation(CEM.resolve(kind + clip.getValue() + ".jem"));
+				if (isStandIn(clip.getKey())) {
+					// The clips that behead: the stand-in's head and hat stop being drawn at the stroke.
+					boolean beheads = clip.getKey().equals(Shows.BODY_AXE_DIES) || clip.getKey().equals(Shows.BODY_GUILLOTINE_DIES);
+					assertEquals(beheads, animation.has("head.visible") && animation.has("headwear.visible"), clip.getKey());
+				} else {
+					assertTrue(animation.has("right_arm.rx") && animation.has("right_leg.rx"), clip.getKey() + " moves its limbs");
+				}
+			}
+			assertFalse(Files.exists(CEM.resolve(kind + ".jem")), "players and other mannequins keep their normal model");
+		}
+		JsonObject axe = animation(CEM.resolve("player" + all.get(Shows.BODY_AXE_DIES) + ".jem"));
+		assertEquals("age < " + Shows.AXE_CHOP, axe.get("head.visible").getAsString(), "the head goes when the server's head item appears");
+		JsonObject blade = animation(CEM.resolve("player" + all.get(Shows.BODY_GUILLOTINE_DIES) + ".jem"));
+		assertEquals("age < " + Shows.BLADE_CHOP, blade.get("head.visible").getAsString());
+	}
+
 	@Test
 	void theFiguresSkinsAreInTheModAndGlow() throws IOException {
 		for (String figure : List.of("executioner", "reaper", "angel")) {
@@ -57,9 +113,62 @@ class AnimationPackTest {
 		}
 		// The charred bones of the pyre and the lightning: a skin only, with no part in the pack.
 		assertTrue(Files.exists(MOD.resolve("textures/entity/figure/bones.png")));
+		assertFalse(clips("player").containsKey(Shows.BONES_NAME));
 		// The reaper's scythe is an item of the mod.
 		for (String file : List.of("items/show_scythe.json", "models/item/show_scythe.json", "textures/item/show_scythe.png")) {
 			assertTrue(Files.exists(MOD.resolve(file)), file);
+		}
+	}
+
+	@Test
+	void theAngelCarriesItsHaloAndWings() throws IOException {
+		for (String kind : List.of("player", "player_slim")) {
+			int angel = clips(kind).get(CircleStage.ANGEL_NAME);
+			JsonObject jem = JsonParser.parseString(Files.readString(CEM.resolve(kind + angel + ".jem"))).getAsJsonObject();
+			List<JsonObject> pieces = new ArrayList<>();
+			for (JsonElement m : jem.getAsJsonArray("models")) {
+				JsonObject part = m.getAsJsonObject();
+				// The angel's own body is the player model as it is: the pieces are hung on it.
+				assertTrue(part.get("attach").getAsBoolean(), part.get("part").getAsString());
+				assertEquals(0, part.getAsJsonArray("boxes").size());
+				collect(part, pieces);
+			}
+			List<String> ids = pieces.stream().map(p -> p.get("id").getAsString()).sorted().toList();
+			assertEquals(List.of("halo", "wing_left", "wing_left_tip", "wing_right", "wing_right_tip"), ids);
+			for (JsonObject piece : pieces) {
+				// Each piece has its own picture, in the pack, and stays inside it.
+				String texture = piece.get("texture").getAsString();
+				Path file = PACK.resolve("assets/minecraft").resolve(texture);
+				assertTrue(Files.exists(file), texture);
+				assertTrue(Files.exists(file.resolveSibling(file.getFileName().toString().replace(".png", "_e.png"))), "its glowing layer");
+				BufferedImage image = ImageIO.read(file.toFile());
+				JsonArray size = piece.getAsJsonArray("textureSize");
+				assertEquals(image.getWidth(), size.get(0).getAsInt());
+				assertEquals(image.getHeight(), size.get(1).getAsInt());
+				JsonObject box = piece.getAsJsonArray("boxes").get(0).getAsJsonObject();
+				JsonArray c = box.getAsJsonArray("coordinates");
+				int w = (int) c.get(3).getAsDouble();
+				int h = (int) c.get(4).getAsDouble();
+				int d = (int) c.get(5).getAsDouble();
+				int u = box.getAsJsonArray("textureOffset").get(0).getAsInt();
+				int v = box.getAsJsonArray("textureOffset").get(1).getAsInt();
+				assertTrue(u + 2 * (w + d) <= image.getWidth() && v + d + h <= image.getHeight(), piece.get("id") + " leaves the texture");
+				int painted = 0;
+				for (int y = v; y < v + d + h; y++) {
+					for (int x = u; x < u + 2 * (w + d); x++) {
+						painted += (image.getRGB(x, y) >>> 24) != 0 ? 1 : 0;
+					}
+				}
+				assertTrue(painted > 20, piece.get("id") + " has something painted");
+			}
+			// The left wing is the right one turned over.
+			for (JsonObject piece : pieces) {
+				assertEquals(piece.get("id").getAsString().startsWith("wing_left"), piece.has("mirrorTexture"), piece.get("id").getAsString());
+			}
+			JsonObject animation = animation(CEM.resolve(kind + angel + ".jem"));
+			for (String wing : List.of("wing_right.ry", "wing_left.ry", "wing_right_tip.ry", "wing_left_tip.ry")) {
+				assertTrue(animation.has(wing), wing + " beats");
+			}
 		}
 	}
 
