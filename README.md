@@ -1,5 +1,7 @@
 # Clocktower
 
+<img src="src/main/resources/assets/clocktower/icon.png" width="96" alt="The Clocktower logo: a clock tower at night under a red moon">
+
 A social deduction game mode for Minecraft (Fabric), run by a human Storyteller: hidden characters, night actions,
 nominations and votes.
 
@@ -25,8 +27,8 @@ nominations and votes.
 6. Players connect to your PC's address (`localhost` on this PC; friends need your local or public IP, and possibly
    port 25565 forwarded on your router).
 
-To play the official characters and the Trouble Brewing, Sects & Violets and Bad Moon Rising scripts, copy TPI's
-toolmaker data files into `config/clocktower/botc/`. They aren't part of the mod. See
+The official characters and the Trouble Brewing, Sects & Violets and Bad Moon Rising scripts come with the mod (a copy
+of TPI's toolmaker data files): pick one with *Choose script…*. Newer files can be put in `config/clocktower/botc/`. See
 [docs/SCRIPTS.md](docs/SCRIPTS.md#the-official-characters-and-base-scripts).
 
 The grimoire shows a pixel-art icon for every character; reminder tokens show their character's icon. The icons are in
@@ -41,11 +43,15 @@ and scripts in `config/clocktower/scripts/`. Then run `/clocktower reload` or re
 Everything is done from the grimoire: press **G**. See **[docs/GRIMOIRE.md](docs/GRIMOIRE.md)** and
 **[docs/CIRCLE.md](docs/CIRCLE.md)**. The short version, for the Storyteller:
 
-1. Press **G** and *Start a new game*. Then *Choose script…*, *Add everyone*, *Deal characters* and *Start the game*.
-2. Stand where the circle should be and press *Build circle here* (once; it's remembered).
-3. At night, click through the night sheet on the left, then *Dawn*.
-4. By day, players talk until the timer ends, then nominations open. Record each nomination (*Nominates…*) and press
-   *Start the clock* for the vote. *Dusk* executes the player marked for execution.
+1. Press **G** and *Start a new game*. Then choose the edition (**2**), the seats (**1**), the characters (**5**), the
+   Demon's bluffs (BLUFFS tab: never chosen for you), and *Send characters*.
+2. Once per world, press **3** for the **Town** screen: stand in the middle and press *Build circle here*, and set
+   each seat's home and door, and the public places. They are kept with the world and belong to the seat numbers.
+3. At night, the night order comes in your chat: each line has **[TP]** to go to that player and **[Card]** to open
+   their night card. Then *Dawn*.
+4. By day, players talk, then *Start nominations*. Pick up the nominator (click them), click the nominee, and press
+   *Countdown* (or *Start*) for the vote. *Dusk* executes the player marked for execution.
+5. *End the game…* asks who won. Then click each player to show everyone who they were.
 
 Players press **G** to see their character, vote and keep notes.
 
@@ -62,15 +68,15 @@ Players press **G** to see their character, vote and keep notes.
   those two mods make every figure act its part (the axe falls, the condemned kneels and loses their head), and give
   the angel its wings and halo. Without them the shows still run, with stiff figures. See
   [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
-- **Game modes:** a player is in spectator mode while a show plays about them (their execution, their death in the
-  night, their revival), and gets the game mode they had back when it ends.
+- **Game modes:** everyone in the circle is in spectator mode while a show plays (an execution, a death in the night,
+  a revival, the end of the game), with a stand-in in their chair, and gets the game mode they had back when it ends.
 - **Saving:** a game in progress isn't saved across server restarts yet.
 
 ## Not official
 
 Clocktower is a community-made project. It isn't made, endorsed or supported by The Pandemonium Institute, the makers
-of *Blood on the Clocktower*. The mod's art is original. Official game data is only used
-when a server owner supplies it, subject to TPI's
+of *Blood on the Clocktower*. The mod's art is original. The official characters' data
+that comes with it is TPI's, published for community tools, and used subject to TPI's
 [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy), which
 among other things requires community content to be free and non-commercial.
 

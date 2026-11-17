@@ -68,7 +68,11 @@ public final class Snapshots {
 			root.add("game", g);
 			// Who sits where is public: people watching can follow a player from here.
 			JsonArray seats = new JsonArray();
-			game.seats().forEach(seat -> seats.add(publicSeat(seat)));
+			game.seats().forEach(seat -> {
+				JsonObject o = publicSeat(seat);
+				addRevealed(o, session, seat);
+				seats.add(o);
+			});
 			root.add("seats", seats);
 			root.addProperty("following", following);
 		}
@@ -79,6 +83,15 @@ public final class Snapshots {
 	                              Settings settings) {
 		Game game = session.game;
 		JsonObject root = common("storyteller", game, pool);
+		root.addProperty("table", session.table);
+		JsonArray tables = new JsonArray();
+		Controller.TABLES.forEach(tables::add);
+		root.add("tables", tables);
+		// The public places with a door of their own (a graveyard, a church...).
+		JsonArray places = new JsonArray();
+		settings.town().places().forEach(place -> places.add(place.name()));
+		root.add("places", places);
+		root.add("town", town(settings));
 		JsonArray scriptList = new JsonArray();
 		scripts.forEach((key, name) -> {
 			JsonObject o = new JsonObject();
@@ -89,21 +102,36 @@ public final class Snapshots {
 		root.add("scripts", scriptList);
 		JsonArray seats = new JsonArray();
 		for (Seat seat : game.seats()) {
-			JsonObject s = publicSeat(seat);
-			s.add("char", seat.hasRole() ? character(seat.trueRole()) : JsonNull.INSTANCE);
-			boolean misled = seat.hasRole() && !seat.shownRole().id().equals(seat.trueRole().id());
-			s.add("believes", misled ? character(seat.shownRole()) : JsonNull.INSTANCE);
-			s.addProperty("team", seat.team() == null ? null : seat.team().name().toLowerCase(Locale.ROOT));
+			JsonObject s = grimoireSeat(session, seat);
 			s.addProperty("awake", session.awake.contains(seat.id()));
-			JsonArray tokens = new JsonArray();
-			game.remindersOn(seat.id()).forEach(t -> tokens.add(token(t)));
-			s.add("tokens", tokens);
+			s.add("exchange", nightCards(session, seat.id()));
+			// After the game: whether the Storyteller has shown everyone this player's character yet.
+			s.addProperty("shownToAll", session.revealedSeats.contains(seat.id()));
+			// A character whose ability has them look at the Grimoire (the Spy, the Widow) can be shown it.
+			s.addProperty("seesGrimoire", Controller.seesGrimoire(seat));
+			s.addProperty("grimoireShown", session.grimoireShownTo.contains(seat.id()));
+			// Their home: the spot they are sent to, and its door (walking through it at night is its private voice group).
+			int index = game.seats().indexOf(seat);
+			s.addProperty("home", settings.circle().home(index) != null);
+			s.addProperty("door", settings.town().door(index) != null);
+			String inside = Controller.playerUuid(seat).map(session.insideOf::get).orElse(null);
+			s.addProperty("inside", inside);
 			seats.add(s);
 		}
 		root.add("seats", seats);
 		root.add("bluffs", characters(game.demonBluffs()));
-		root.add("fabled", characters(game.fabled()));
-		root.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
+		// How many of each type a game of this size has, for choosing the characters to deal.
+		JsonObject needed = new JsonObject();
+		try {
+			dev.clocktower.core.Distribution d = dev.clocktower.core.Distribution.forPlayerCount(game.nonTravellerCount());
+			needed.addProperty("townsfolk", d.townsfolk());
+			needed.addProperty("outsider", d.outsiders());
+			needed.addProperty("minion", d.minions());
+			needed.addProperty("demon", d.demons());
+		} catch (dev.clocktower.core.GameRuleException e) {
+			// Too few or too many players for the table of numbers: nothing to suggest.
+		}
+		root.add("distribution", needed);
 		root.add("vote", vote(session, null));
 
 		addSettings(root, settings);
@@ -197,10 +225,113 @@ public final class Snapshots {
 		return root;
 	}
 
+	/**
+	 * What is placed in the world, for the Town screen: the circle, each seat's own place, home spot and door (by the
+	 * seat's number), and the public places.
+	 */
+	private static JsonObject town(Settings settings) {
+		Settings.Circle circle = settings.circle();
+		Settings.Town town = settings.town();
+		JsonObject o = new JsonObject();
+		o.addProperty("placed", circle.placed());
+		o.addProperty("dimension", circle.dimension());
+		o.add("centre", spot(circle.x(), circle.y(), circle.z()));
+		JsonArray seats = new JsonArray();
+		int rows = Math.max(circle.seats().size(), Math.max(circle.homes().size(), town.doors().size()));
+		for (int i = 0; i < rows; i++) {
+			JsonObject row = new JsonObject();
+			Settings.Pos seat = circle.seat(i);
+			Settings.Pos home = circle.home(i);
+			Settings.Door door = town.door(i);
+			row.add("seat", seat == null ? JsonNull.INSTANCE : spot(seat.x(), seat.y(), seat.z()));
+			row.add("home", home == null ? JsonNull.INSTANCE : spot(home.x(), home.y(), home.z()));
+			row.add("door", door == null ? JsonNull.INSTANCE : door(door));
+			seats.add(row);
+		}
+		o.add("seats", seats);
+		JsonArray places = new JsonArray();
+		for (Settings.Place place : town.places()) {
+			JsonObject p = door(place.door());
+			p.addProperty("name", place.name());
+			places.add(p);
+		}
+		o.add("places", places);
+		return o;
+	}
+
+	private static JsonObject spot(double x, double y, double z) {
+		JsonObject o = new JsonObject();
+		o.addProperty("at", (int) Math.floor(x) + " " + (int) Math.floor(y) + " " + (int) Math.floor(z));
+		return o;
+	}
+
+	private static JsonObject door(Settings.Door door) {
+		JsonObject o = spot(door.x(), door.y(), door.z());
+		o.addProperty("inside", door.inside());
+		o.addProperty("width", door.width());
+		return o;
+	}
+
+	/**
+	 * After the game, a seat whose character the Storyteller has shown to everyone carries it: the character, the
+	 * alignment, and (for the Drunk) the character whose reminder token made them it.
+	 */
+	private static void addRevealed(JsonObject o, Controller.Session session, Seat seat) {
+		if (!session.revealedSeats.contains(seat.id()) || !seat.hasRole()) {
+			return;
+		}
+		JsonObject revealed = new JsonObject();
+		revealed.add("char", character(seat.trueRole()));
+		revealed.addProperty("team", seat.team() == null ? null : seat.team().name().toLowerCase(Locale.ROOT));
+		JsonArray tokens = new JsonArray();
+		session.game.remindersOn(seat.id()).forEach(t -> tokens.add(t.label()));
+		revealed.add("tokens", tokens);
+		o.add("revealed", revealed);
+	}
+
+	/** A seat as the Grimoire has it: who sits there, their character and alignment, and the reminder tokens beside them. */
+	private static JsonObject grimoireSeat(Controller.Session session, Seat seat) {
+		JsonObject s = publicSeat(seat);
+		s.add("char", seat.hasRole() ? character(seat.trueRole()) : JsonNull.INSTANCE);
+		boolean misled = seat.hasRole() && !seat.shownRole().id().equals(seat.trueRole().id());
+		s.add("believes", misled ? character(seat.shownRole()) : JsonNull.INSTANCE);
+		s.addProperty("team", seat.team() == null ? null : seat.team().name().toLowerCase(Locale.ROOT));
+		// What the player thinks their alignment is: it lags behind when the Storyteller changed it and hasn't told them.
+		s.addProperty("thinksTeam", !seat.hasRole() || seat.knownTeam() == null ? null : seat.knownTeam().name().toLowerCase(Locale.ROOT));
+		s.addProperty("hand", session.wantsToSpeak.contains(seat.id()));
+		JsonArray tokens = new JsonArray();
+		session.game.remindersOn(seat.id()).forEach(t -> tokens.add(token(t)));
+		s.add("tokens", tokens);
+		return s;
+	}
+
+	/**
+	 * The Grimoire as the Storyteller shows it to a player whose character looks at it (the Spy, the Widow): every
+	 * seat with its character, alignment and reminder tokens. The Demon's bluffs aren't part of the Grimoire, and
+	 * nothing of the Storyteller's own work (prompts, suggestions, cards) is in it. The list of characters and the
+	 * night order are left out: the player's own state has them.
+	 */
+	static JsonObject shownGrimoire(Controller.Session session) {
+		JsonObject root = common("storyteller", session.game, List.of());
+		root.remove("characters");
+		root.remove("nightOrder");
+		root.addProperty("shown", true);
+		root.addProperty("table", session.table);
+		JsonArray seats = new JsonArray();
+		session.game.seats().forEach(seat -> seats.add(grimoireSeat(session, seat)));
+		root.add("seats", seats);
+		root.add("bluffs", new JsonArray());
+		root.add("vote", vote(session, null));
+		root.add("voteCounts", voteCounts(session));
+		root.add("dayTimer", dayTimer(session));
+		return root;
+	}
+
 	static JsonObject player(Controller.Session session, Seat seat, PlayerNotes notes, List<RoleDefinition> pool) {
 		Game game = session.game;
 		PlayerView view = game.viewFor(seat.id());
 		JsonObject root = common("player", game, pool);
+		root.addProperty("table", session.table);
 		root.addProperty("seatId", view.seatId());
 		JsonObject me = new JsonObject();
 		me.add("char", view.character() == null || game.phase() == Phase.SETUP ? JsonNull.INSTANCE : character(view.character()));
@@ -217,6 +348,8 @@ public final class Snapshots {
 			o.addProperty("connected", s.connected());
 			o.addProperty("traveller", s.travellerCharacter());
 			o.addProperty("uuid", game.seat(s.seatId()).playerId());
+			o.addProperty("empty", game.seat(s.seatId()).isEmpty());
+			addRevealed(o, session, game.seat(s.seatId()));
 			seats.add(o);
 		}
 		root.add("seats", seats);
@@ -240,9 +373,19 @@ public final class Snapshots {
 			noteArray.add(o);
 		}
 		root.add("notes", noteArray);
+		// Their own three bluff places (character ids; an empty place is null). Nobody else sees them.
+		JsonArray bluffs = new JsonArray();
+		notes.bluffs().forEach(id -> bluffs.add(id == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(id)));
+		root.add("myBluffs", bluffs);
 		root.add("vote", vote(session, seat));
 		root.add("voteCounts", voteCounts(session));
 		root.add("dayTimer", dayTimer(session));
+		// Tonight's cards from the Storyteller, and what this player answered.
+		root.add("nightCards", nightCards(session, seat.id()));
+		if (session.grimoireShownTo.contains(seat.id())) {
+			// The Storyteller is showing them the Grimoire (a Spy, a Widow).
+			root.add("grimoire", shownGrimoire(session));
+		}
 
 		JsonArray inbox = new JsonArray();
 		List<Message> messages = view.inbox();
@@ -261,6 +404,90 @@ public final class Snapshots {
 
 	// ------------------------------------------------------------ parts
 
+	/**
+	 * The order the script's characters wake in on the first night, or on the others: every character of the script
+	 * that wakes (in play or not) with what the night sheet says to do, between dusk and dawn. Who is in play is not
+	 * said here: the Storyteller's grimoire marks that itself from its seats.
+	 */
+	private static JsonArray nightOrder(Game game, List<RoleDefinition> pool, boolean first) {
+		dev.clocktower.core.NightOrderSheet sheet = game.nightOrderSheet();
+		List<String> order = sheet.forNight(first);
+		int dawn = order.indexOf(dev.clocktower.core.NightOrderSheet.DAWN);
+		record Entry(double slot, double tie, JsonObject json) {
+		}
+		List<Entry> entries = new java.util.ArrayList<>();
+		for (int slot = 0; slot < order.size(); slot++) {
+			String[] marker = switch (order.get(slot)) {
+				case dev.clocktower.core.NightOrderSheet.DUSK -> new String[] {"dusk", "Dusk", "Everyone closes their eyes."};
+				case dev.clocktower.core.NightOrderSheet.DAWN -> new String[] {"dawn", "Dawn", "Wait a few seconds, then call for eyes open."};
+				case dev.clocktower.core.NightOrderSheet.MINION_INFO -> first ? new String[] {"minion_info", "Minion info",
+					"With 7 or more players, wake the Minions together. Show them who the Demon is and each other."} : null;
+				case dev.clocktower.core.NightOrderSheet.DEMON_INFO -> first ? new String[] {"demon_info", "Demon info",
+					"With 7 or more players, wake the Demon. Show them their Minions and three good characters not in play."} : null;
+				default -> null;
+			};
+			if (marker != null) {
+				JsonObject o = new JsonObject();
+				o.addProperty("kind", marker[0]);
+				o.addProperty("name", marker[1]);
+				o.addProperty("reminder", marker[2]);
+				entries.add(new Entry(slot, 0, o));
+			}
+		}
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		List<RoleDefinition> waking = new java.util.ArrayList<>(game.fabled());
+		// Travellers come and go: only the ones at the table are on the list.
+		java.util.Set<String> seated = new java.util.HashSet<>();
+		game.seats().stream().filter(Seat::hasRole).forEach(seat -> seated.add(seat.trueRole().id()));
+		pool.stream().filter(r -> r.type() != dev.clocktower.core.CharacterType.FABLED && r.type() != dev.clocktower.core.CharacterType.LORIC)
+			.filter(r -> r.type() != dev.clocktower.core.CharacterType.TRAVELLER || seated.contains(r.id()))
+			.forEach(waking::add);
+		for (RoleDefinition role : waking) {
+			if (!seen.add(role.id())) {
+				continue;
+			}
+			int slot = sheet.indexOf(role.id(), first);
+			double fallback = first ? role.firstNight() : role.otherNight();
+			if (slot < 0 && fallback <= 0) {
+				continue;
+			}
+			JsonObject o = new JsonObject();
+			o.addProperty("kind", "character");
+			o.addProperty("id", role.id());
+			o.addProperty("name", role.name());
+			o.addProperty("type", role.type().name().toLowerCase(Locale.ROOT));
+			o.addProperty("reminder", first ? role.firstNightReminder() : role.otherNightReminder());
+			// A character the sheet doesn't list wakes just before dawn, in the order of its own night number.
+			entries.add(slot >= 0 ? new Entry(slot, 0, o) : new Entry(dawn - 0.5, fallback, o));
+		}
+		entries.sort(java.util.Comparator.comparingDouble(Entry::slot).thenComparingDouble(Entry::tie));
+		JsonArray out = new JsonArray();
+		entries.forEach(e -> out.add(e.json()));
+		return out;
+	}
+
+	/** Tonight's cards and answers for a seat, oldest first: who it is from, the card, and what is on it in order. */
+	private static JsonArray nightCards(Controller.Session session, int seatId) {
+		JsonArray out = new JsonArray();
+		for (Controller.NightCard card : session.nightCards.getOrDefault(seatId, List.of())) {
+			JsonObject o = new JsonObject();
+			o.addProperty("from", card.fromPlayer() ? "player" : "storyteller");
+			o.addProperty("card", card.card());
+			o.addProperty("title", card.title());
+			JsonArray items = new JsonArray();
+			for (Controller.Shown shown : card.items()) {
+				JsonObject item = new JsonObject();
+				item.addProperty("k", shown.kind());
+				item.addProperty("v", shown.value());
+				item.addProperty("label", shown.label());
+				items.add(item);
+			}
+			o.add("items", items);
+			out.add(o);
+		}
+		return out;
+	}
+
 	private static JsonObject common(String role, Game game, List<RoleDefinition> pool) {
 		JsonObject root = new JsonObject();
 		root.addProperty("role", role);
@@ -269,6 +496,14 @@ public final class Snapshots {
 		root.addProperty("night", game.night());
 		root.addProperty("threshold", game.voteThreshold());
 		root.add("characters", characters(pool));
+		// Public to everyone: the script's name, the Fabled and Loric in play, and the order the script's characters
+		// wake in (the night tabs of the grimoire).
+		root.addProperty("script", game.script().map(sc -> sc.name()).orElse(null));
+		root.add("fabled", characters(game.fabled()));
+		JsonObject order = new JsonObject();
+		order.add("first", nightOrder(game, pool, true));
+		order.add("other", nightOrder(game, pool, false));
+		root.add("nightOrder", order);
 		root.add("aboutToDie", game.aboutToDie().map(s -> (com.google.gson.JsonElement) new com.google.gson.JsonPrimitive(s.id()))
 			.orElse(JsonNull.INSTANCE));
 		return root;
@@ -284,6 +519,8 @@ public final class Snapshots {
 		o.addProperty("traveller", seat.isTraveller() ? seat.trueRole().name() : null);
 		// The player's Minecraft UUID, for their face in the grimoire. Public: everyone sees who's playing.
 		o.addProperty("uuid", seat.playerId());
+		// A seat nobody sits in yet: anyone may take it.
+		o.addProperty("empty", seat.isEmpty());
 		return o;
 	}
 
@@ -415,6 +652,10 @@ public final class Snapshots {
 		role.reminders().forEach(reminders::add);
 		role.globalReminders().forEach(reminders::add);
 		o.add("reminders", reminders);
+		if (role.neverDealt()) {
+			// The Drunk: chosen for a game, but never dealt. It is a reminder token beside a Townsfolk.
+			o.addProperty("notDealt", true);
+		}
 		return o;
 	}
 

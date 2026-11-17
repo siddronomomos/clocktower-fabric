@@ -38,14 +38,6 @@ class AnimationPackTest {
 	}
 
 	@Test
-	void noFigureIsAnArmorStandAnyMore() throws IOException {
-		try (var files = Files.walk(PACK)) {
-			List<String> stands = files.map(Path::toString).filter(f -> f.contains("armor_stand") || f.contains("armorstand")).toList();
-			assertEquals(List.of(), stands, "the pack leaves armor stands alone");
-		}
-	}
-
-	@Test
 	void theFiguresSkinsAreInTheModAndGlow() throws IOException {
 		for (String figure : List.of("executioner", "reaper", "angel")) {
 			Path skin = MOD.resolve("textures/entity/figure/" + figure + ".png");
@@ -63,6 +55,8 @@ class AnimationPackTest {
 			}
 			assertTrue(glowing > 10 && glowing < 600, figure + " glows in " + glowing + " pixels");
 		}
+		// The charred bones of the pyre and the lightning: a skin only, with no part in the pack.
+		assertTrue(Files.exists(MOD.resolve("textures/entity/figure/bones.png")));
 		// The reaper's scythe is an item of the mod.
 		for (String file : List.of("items/show_scythe.json", "models/item/show_scythe.json", "textures/item/show_scythe.png")) {
 			assertTrue(Files.exists(MOD.resolve(file)), file);
@@ -103,6 +97,23 @@ class AnimationPackTest {
 			}
 		}
 		throw new AssertionError(file + " has no animation");
+	}
+
+	@Test
+	void theModHasItsOwnLogo() throws IOException {
+		// The icon in the list of mods: the mod's own drawing (not the template's placeholder), square, in colour,
+		// and drawn as pixel art (each of its 32 by 32 pixels a square).
+		BufferedImage logo = ImageIO.read(MOD.resolve("icon.png").toFile());
+		assertEquals(256, logo.getWidth());
+		assertEquals(256, logo.getHeight());
+		java.util.Set<Integer> colours = new java.util.HashSet<>();
+		for (int y = 0; y < 256; y++) {
+			for (int x = 0; x < 256; x++) {
+				colours.add(logo.getRGB(x, y));
+				assertEquals(logo.getRGB(x / 8 * 8, y / 8 * 8), logo.getRGB(x, y), "pixel " + x + "," + y);
+			}
+		}
+		assertTrue(colours.size() > 12, "a picture, not a placeholder: " + colours.size() + " colours");
 	}
 
 	@Test

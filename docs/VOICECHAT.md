@@ -3,25 +3,100 @@
 Clocktower works with [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) when it is installed on the
 server (and by the players who want to talk). It's optional: without it, nothing changes.
 
-With it, the Storyteller's buttons move people between **voice groups**:
+With it, places in the town are **private**: whoever is inside one talks only with the others inside it.
 
-| Button | What happens in voice chat |
+## Doors
+
+A place is entered through its **door**. Walk in through the door and you are in that place's private voice group;
+walk back out and you are in the open again. A house is taken to have no other way in or out.
+
+| | A home's door | A public place's door (a graveyard, a church...) |
+|---|---|---|
+| **At night** | Walking in puts you in "Seat *N*'s home"; walking out takes you out | Nothing: public places are for the day |
+| **By day** | Nothing: you can walk in, but a home is only a house by day | Walking in puts you in "*Graveyard*"; walking out takes you out |
+
+- **Anyone** who walks into a home at night is in its group: its owner, a visitor, the Storyteller. So a visit at night
+  is two players walking into the same house.
+- When **night falls**, whoever is already inside a home is put in its group, and whoever is inside a public place is
+  taken out of that one. When **day breaks**, the other way round. Nobody has to walk out and back in.
+- A short line over your hotbar says when you walk into a private place ("Seat 3's home (Papa): only those inside hear you")
+  and when you are out of it ("You are back in the open").
+- Before the game starts and after it ends, doors do nothing.
+
+**A home belongs to a seat**, by the seat's number, not to a player: seat 3's home is the home of whoever sits in
+seat 3. Move a player to another seat (or substitute them) and they have that seat's home. Each seat's home has **two
+positions**, set apart from each other:
+
+- its **home spot**: where the player is sent by *Everyone home*, and where the Storyteller lands when they
+  *Teleport to* a player who is at home;
+- its **door**: the doorway people walk through.
+
+## Setting them
+
+In the Storyteller's grimoire, the **Town** screen (key **3**, or the cog) has them all: a row for each seat with its
+**Home spot** and its **Door**, and the **places** under them.
+
+| In the Town screen | How |
 |---|---|
-| *Everyone home* | Each player goes into their own group, "*Name*'s home". Nobody hears anyone, as at night. |
-| *Town square*, *Seat everyone*, and nominations opening | Everyone (players, the Storyteller, people following) leaves their group and talks normally again in the circle. |
-| *Join their voice group* (a player's menu) | The Storyteller joins that player's group, to talk to them alone. |
-| *Let someone into their group…* (a player's menu) | Puts another player into that player's group: a visit, two players talking at night. |
-| *Leave my voice group* (drawer) | The Storyteller leaves the group they are in. |
-| *Follow* (middle-click, or the menu) | Whoever follows a player goes into every group that player joins, and leaves it with them. People watching can follow from the lobby too. |
-| The game ends | Clocktower's groups are removed. |
+| **Home spot** of a seat | Stand where its player should be sent |
+| **Door** of a seat | Stand in its home's doorway and **look into the house** |
+| the **×** beside a spot | Clears it |
+| **Add a place here…** | Stand in the place's doorway, look in, and give it a name |
+| **Door here** (a place) | Moves its door to where you stand, looking in |
+| **Remove** (a place) | |
+| **Show the doors** | For ten seconds every door is marked in the world: its name over the doorway, and "inside" on the side that is in |
 
-Clocktower's groups are **isolated** (their members hear only each other, not the players standing near them),
-**hidden** from voice chat's group list, and have a random password, so only the Storyteller's buttons put people in
-them. Nothing moves on its own: groups change only when the Storyteller presses a button, or when nominations open
-and everyone sits down.
+The INFO panel of a selected player says whether their home and door are set, and what they are inside right now.
 
-Players can still make their own groups from voice chat's screen during the day; *Town square* takes them out of
-those too.
+**They are kept with the world**, in its save folder (`clocktower-town.json`), not with the Storyteller: set them once,
+and every Storyteller who runs a game in that world has the same town. You can also write the file by hand (then
+*Reload config files*, or `/clocktower reload`):
+
+```json
+"circle": {
+  "homes": [{"x": 40.5, "y": 70, "z": 12.5}],
+  "doors": [{"x": 40.5, "y": 70, "z": 9.5, "inside": "south", "width": 1}, null]
+},
+"places": [
+  {"name": "Graveyard", "door": {"x": -12.5, "y": 64, "z": 30.5, "inside": "east", "width": 2}}
+]
+```
+
+- `homes` and `doors` are by seat: the first is seat 1's. `null` (or leaving it out) means that seat has none.
+- A door is the middle of the doorway's floor (`x`, `y`, `z`), the side the house is on (`inside`: `north`, `east`,
+  `south` or `west`) and how many blocks wide the doorway is (`width`, 1 to 5; set in-game it is 1, so a double door
+  needs `"width": 2` written here, with `x` or `z` between the two blocks).
+- Up to 20 places, each with a name of its own (up to 24 letters).
+
+## The Storyteller's buttons
+
+| Button | What happens |
+|---|---|
+| *Everyone home* (cog) | Each player is sent to the home spot of the seat they sit in and counts as inside their home: at night, alone in its group. Sent home by day, they are in no group until night falls. A player with no home spot stays where they stand but is at home all the same |
+| *Town square*, *Seats on circle*, and nominations opening | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
+| *Teleport to them* (a player's menu, **[TP]** in the chat) | A player who is at home: you land on their home spot, inside their home and in its group. Anyone else: you land where they stand, inside whatever they are inside |
+| *Join their voice group* (a player's menu) | You join the group that player is in, without walking there |
+| *Let someone into their group…* (a player's menu) | Puts another player into that player's group, without their walking there |
+| *Leave my voice group* (cog) | You leave the group you are in |
+| *Follow* (middle-click, or the menu) | Whoever follows a player goes into every group that player joins, and leaves it with them. People watching can follow from the lobby too |
+| The game ends | Clocktower's groups are removed |
+
+A group you put someone in by hand (*Join*, *Let someone into*) is left alone by the doors: it lasts until you take
+them out, or the town square.
+
+## What to know
+
+- Clocktower's groups are **isolated** (their members hear only each other, not the players standing near them),
+  **hidden** from voice chat's group list, and have a random password, so only doors and the Storyteller's buttons
+  put people in them.
+- **Teleports.** Sent somewhere by the mod (home, the town square, a show), a player is where the mod says. Any
+  other jump of more than six blocks (a command, another mod, respawning) takes them out of whatever they were
+  inside: walk in again.
+- **Other dimensions:** doors are in the circle's dimension.
+- Players can still make their own groups from voice chat's screen during the day; *Town square* takes them out of
+  those too.
+- Without Simple Voice Chat on the server, doors and places can still be set, and the grimoire still shows who is
+  inside what, but nothing is said or heard differently.
 
 ## For server owners
 
@@ -29,15 +104,18 @@ those too.
   Simple Voice Chat's own instructions). Players install it on their clients to talk.
 - Clocktower finds it by itself; the server log says "Simple Voice Chat found; homes get their own voice groups."
 - Players without voice chat stay where they are in voice terms; the Storyteller is told who isn't using it.
-- While a show plays about a player (their execution, death in the night or revival) they are in spectator mode for a
-  few seconds. With Simple Voice Chat's own default (`spectator_interaction=false` in `voicechat-server.properties`),
-  the players near them don't hear them until the show ends. Set it to `true` if the condemned should be heard.
+- While a show plays (an execution, a death in the night, a revival, the end of the game) **everyone** in the circle
+  watches it in spectator mode. With Simple Voice Chat's own default (`spectator_interaction=false` in
+  `voicechat-server.properties`), spectators are heard only by other spectators: everyone watching still hears each
+  other, but a Storyteller or visitor who isn't a spectator doesn't hear them until the show ends. Set it to `true` if
+  they should be.
 
 ## For developers
 
-- The game logic is in `server/Controller` behind `server/VoiceGroups`, and is tested with a fake
-  (`VoiceTest`). The Simple Voice Chat code is only in `mc/VoiceChat`, the `"voicechat"` entrypoint in
-  `fabric.mod.json`; voice chat loads it, so the class is never touched without voice chat.
+- The game logic is in `server/Controller` (who is inside what, and their group) and `server/Doors` (whether a step
+  went through a doorway), behind `server/VoiceGroups`, and is tested with a fake (`DoorsTest`, `VoiceTest`). The
+  Simple Voice Chat code is only in `mc/VoiceChat`, the `"voicechat"` entrypoint in `fabric.mod.json`; voice chat
+  loads it, so the class is never touched without voice chat.
 - The API (`de.maxhenkel.voicechat:voicechat-api`) is compile-only, from `maven.maxhenkel.de`.
-- `gradlew runWorldCheckVoice` plays the world check with voice chat running. Put
-  `voicechat-fabric-<version>.jar` in `run/worldcheck-voice/mods` first.
+- `gradlew runWorldCheckVoice` plays the world check with voice chat running, and walks the player out of and into
+  their home's door. Put `voicechat-fabric-<version>.jar` in `run/worldcheck-voice/mods` first.

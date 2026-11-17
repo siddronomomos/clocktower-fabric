@@ -35,6 +35,8 @@ loom {
 			client()
 			name "UI screenshots"
 			vmArg "-Dclocktower.uitest=${file('build/uitest').absolutePath}"
+			// "-Ponly=town,reveal" shoots only the samples whose names have one of those in them.
+			vmArg "-Dclocktower.uitest.only=${project.findProperty('only') ?: ''}"
 			runDir "run/uitest"
 		}
 		// Development only: plays a short game in a real single-player world and checks the
@@ -111,6 +113,7 @@ tasks.register('zipResourcePack', Zip) {
 	from('src/main/resources/assets/clocktower') {
 		include 'items/clock_*', 'models/item/clock_*', 'textures/item/clock_*'
 		include 'items/show_*', 'models/item/show_*', 'textures/item/show_*', 'textures/entity/figure/**'
+		include 'items/ui_*', 'models/item/ui_*', 'textures/item/ui_*'
 		into 'assets/clocktower'
 	}
 	archiveBaseName = 'clocktower-animations'

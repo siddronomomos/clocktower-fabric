@@ -113,8 +113,8 @@ final class SettingsScreen extends Screen {
 			() -> deathStyle = next(deathStyles, deathStyle));
 		y = heading("Circle", right, y + sectionGap);
 		y = number(changes, "circle", "radius", "Radius (0 = fit)", right, y, columnW);
-		y = text(changes, "circle", "cushion", "Cushion", right, y, columnW);
-		y = text(changes, "circle", "deadCushion", "Dead cushion", right, y, columnW);
+		y = text(changes, "circle", "cushion", "Cushion colour", right, y, columnW);
+		y = text(changes, "circle", "deadCushion", "Dead cushion colour", right, y, columnW);
 
 		buttonsY = Math.min(height - 16 - fieldH, Math.max(leftEnd, y) + sectionGap + 2);
 		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {

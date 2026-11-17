@@ -25,7 +25,13 @@ public interface Players {
 	record Person(UUID id, String name) {
 	}
 
-	record Location(String dimension, double x, double y, double z) {
+	/**
+	 * Where someone stands, and the way they look ({@code yaw}: Minecraft's, 0 south, 90 west, 180 north, 270 east).
+	 */
+	record Location(String dimension, double x, double y, double z, float yaw) {
+		public Location(String dimension, double x, double y, double z) {
+			this(dimension, x, y, z, 0f);
+		}
 	}
 
 	/** Everyone online right now. */

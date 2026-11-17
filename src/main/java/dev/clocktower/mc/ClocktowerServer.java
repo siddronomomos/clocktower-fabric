@@ -65,9 +65,43 @@ public final class ClocktowerServer {
 				controller.playerLeft(handler.getPlayer().getUUID());
 			}
 		});
+		// The shortcut items in everyone's hotbar: using one raises a hand, opens the grimoire or the list of players to ping.
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
+			if (level.isClientSide() || controller == null || !(player instanceof ServerPlayer user)) {
+				return net.minecraft.world.InteractionResult.PASS;
+			}
+			net.minecraft.world.item.component.CustomData data = player.getItemInHand(hand).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+			String item = data == null ? "" : data.copyTag().getStringOr(CircleStage.ITEM_DATA, "");
+			if (item.isEmpty()) {
+				return net.minecraft.world.InteractionResult.PASS;
+			}
+			controller.useItem(ClocktowerNetwork.actor(user), item);
+			return net.minecraft.world.InteractionResult.SUCCESS;
+		});
 	}
 
 	/** The controller, or null before the server has started. */
+	/**
+	 * Why this whisper isn't allowed during the game, or null if it is (see {@link Controller#whisperRefusal}). A
+	 * player counts as seated while they ride their cushion.
+	 */
+	public static String whisperRefusal(ServerPlayer sender, java.util.Collection<ServerPlayer> targets) {
+		if (controller == null) {
+			return null;
+		}
+		java.util.function.Predicate<UUID> seated = id -> {
+			ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
+			return player != null && player.getVehicle() != null && player.getVehicle().entityTags().contains("ct_seat");
+		};
+		for (ServerPlayer target : targets) {
+			String refusal = controller.whisperRefusal(sender.getUUID(), target.getUUID(), seated);
+			if (refusal != null) {
+				return refusal;
+			}
+		}
+		return null;
+	}
+
 	public static Controller controller() {
 		return controller;
 	}
@@ -79,6 +113,11 @@ public final class ClocktowerServer {
 
 	public static MinecraftServer server() {
 		return server;
+	}
+
+	/** The world's own Clocktower file, in its save folder: what is placed in this world. */
+	public static Path worldFile() {
+		return server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve(Settings.WORLD_FILE_NAME).normalize();
 	}
 
 	public static Path configDir() {
@@ -105,6 +144,14 @@ public final class ClocktowerServer {
 			}
 
 			@Override
+			public void open(UUID player, String screen, int seat) {
+				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
+				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
+					ServerPlayNetworking.send(online, new ClocktowerNetwork.OpenPayload(screen, seat));
+				}
+			}
+
+			@Override
 			public void icons(UUID player, byte[] packed) {
 				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
 				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
@@ -122,6 +169,8 @@ public final class ClocktowerServer {
 		}, new SecureRandom(), (message, error) -> ClocktowerMod.LOGGER.error(message, error));
 		controller.attachStage(new CircleStage(controller.settings(), ClocktowerServer::runCommand),
 			configDir().resolve(Settings.FILE_NAME));
+		// What is placed in the world (the circle, seats, homes, doors, places) is kept with the world.
+		controller.attachWorld(worldFile());
 		controller.attachServer(new dev.clocktower.server.Players() {
 			@Override
 			public List<Person> online() {
@@ -133,7 +182,7 @@ public final class ClocktowerServer {
 			public java.util.Optional<Location> locationOf(UUID id) {
 				ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
 				return player == null ? java.util.Optional.empty() : java.util.Optional.of(new Location(
-					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ()));
+					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot()));
 			}
 		}, ClocktowerServer::loadData);
 		controller.attachVoice(voice);
@@ -224,6 +273,8 @@ public final class ClocktowerServer {
 	static boolean isExpectedFailure(String command, String why) {
 		return why.startsWith("Nothing changed")
 			|| command.startsWith("kill @e[") && why.startsWith("No entity was found")
+			|| command.startsWith("team add ") && why.contains("already exists")
+			|| command.contains(" run clear @s ") && why.contains("No items were found")
 			|| command.endsWith(" dismount") && why.contains("is not riding")
 			|| command.startsWith("tag ") && command.contains(" remove ") && why.contains("does not have this tag");
 	}

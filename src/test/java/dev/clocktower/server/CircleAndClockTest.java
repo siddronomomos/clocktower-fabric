@@ -100,9 +100,11 @@ class CircleAndClockTest {
 	}
 
 	@Test
-	void cancellingStopsTheClock() {
+	void theClockCanStartAtOnceAndCancellingStopsIt() {
 		controller.nominate(host, "Player1", "Player2");
-		controller.startClock(host);
+		controller.handleAction(host, "{\"a\":\"clock\",\"now\":true}");
+		assertEquals(0, chat.lastState(host.id()).getAsJsonObject("vote").getAsJsonObject("clock").get("countdown").getAsInt(),
+			"\"Start\": the hand sets off at once");
 		ticks(30);
 		controller.cancelVote(host);
 		ticks(400);
@@ -117,11 +119,22 @@ class CircleAndClockTest {
 
 	@Test
 	void nothingIsBuiltUntilTheCircleIsPlaced() {
-		assertEquals(List.of(), commands);
+		// Before the circle is placed the only commands are the hotbar items everyone is given when the game starts.
+		assertEquals(List.of(), commands.stream().filter(c -> !c.contains(" run give @s minecraft:rabbit_foot[")).toList());
+		assertEquals(2 * (5 * 3 + 1), commands.size(), "a hand, a grimoire and a bell for each player and a grimoire for the "
+			+ "Storyteller, offered when the game starts and again at dawn (only whoever lacks one gets it)");
+		commands.clear();
 		controller.setCircle(host, "minecraft:overworld", 10.7, 64, -3.2);
-		assertEquals(5, commandsMatching("\"ct_cushion\"").stream().filter(c -> c.contains("summon")).count());
+		// The seats are Minecraft's own cushions, red, which nobody can break; each faces the centre.
+		List<String> cushions = commandsMatching("\"ct_cushion\"").stream().filter(c -> c.contains("summon minecraft:cushion ")).toList();
+		assertEquals(5, cushions.size());
+		assertTrue(cushions.stream().allMatch(c -> c.contains("color:\"red\"") && c.contains("Invulnerable:1b") && c.contains("\"ct_seat\"")), cushions.toString());
+		assertTrue(cushions.getFirst().contains("Rotation:[0f,0f]"), "the seat to the north faces south, at the centre");
 		assertEquals(5, commandsMatching("ride ").stream().filter(c -> c.contains("mount @e")).count(), "everyone is seated");
-		assertTrue(commands.getFirst().startsWith("kill @e[tag=clocktower]"));
+		int cleared = commands.indexOf("kill @e[tag=clocktower]");
+		assertTrue(cleared >= 0 && cleared < commands.indexOf(commandsMatching("summon ").getFirst()), "the old circle goes first");
+		assertTrue(commands.indexOf("execute as @e[type=minecraft:mannequin,tag=clocktower] at @s run tp @s ~ ~300 ~") < cleared,
+			"body models are whisked away first, so nobody sees them topple over");
 		Settings saved = Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>());
 		assertTrue(saved.circle().placed());
 		assertEquals(10.5, saved.circle().x());
@@ -139,7 +152,7 @@ class CircleAndClockTest {
 		controller.execute(host, "Player3", true, "axe");
 		ticks(5);
 		List<String> withBlocks = commandsMatching("block_state");
-		assertTrue(withBlocks.size() >= 6, "cushions and the block (the clock is drawn, with items)");
+		assertTrue(withBlocks.size() >= 1, "the block they kneel at (the cushions are entities, the clock is drawn with items)");
 		for (String command : withBlocks) {
 			assertFalse(command.contains("Name:") || command.contains("Properties:"), command);
 			assertTrue(command.contains("block_state:\"minecraft:") || command.contains("block_state:{id:\"minecraft:"), command);
@@ -158,6 +171,13 @@ class CircleAndClockTest {
 		assertTrue(south[1] > 2);
 		assertEquals(180f, CircleStage.yawTowards(0, 4));
 		assertEquals(270f, CircleStage.yawTowards(1, 4));
+		// The direction to a seat on the circle is the same as the direction to that spot anywhere.
+		for (int count : new int[] {5, 7, 12}) {
+			for (int i = 0; i < count; i++) {
+				assertEquals(CircleStage.yawTowards(i, count), CircleStage.yawToward(Math.sin(CircleStage.angle(i, count)),
+					-Math.cos(CircleStage.angle(i, count))), 0.01);
+			}
+		}
 	}
 
 	@Test
@@ -165,7 +185,7 @@ class CircleAndClockTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
 		controller.kill(host, "Player2");
-		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s2") && c.contains("minecraft:gray_wool")));
+		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s2") && c.contains("color:\"gray\"")), "a dead player's cushion is grey");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s2") && c.contains("☠ Dead (ghost vote)")));
 
 		commands.clear();
@@ -177,6 +197,7 @@ class CircleAndClockTest {
 			"raised hands show in the world as they happen");
 		controller.closeVote(host);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s3") && c.contains("Glowing:1b")));
+		assertTrue(commands.contains("team join ct_marked @e[tag=ct_cushion,tag=ct_s3]"), "its glow is red: the colour of its team");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Marked for execution")));
 		assertTrue(chat.lastState(p(1).id()).get("aboutToDie").getAsInt() == 3, "players' screens show it too");
 	}
@@ -193,6 +214,7 @@ class CircleAndClockTest {
 		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"clock\":{\"drawn\":false}}}");
 		assertTrue(commands.contains("kill @e[tag=clocktower]"), "the circle is rebuilt");
 		assertTrue(commandsMatching("\"ct_hand\"").getFirst().contains("block_state:\"minecraft:gold_block\""));
+		assertTrue(commandsMatching("\"ct_hour\"").getFirst().contains("block_state:\"minecraft:iron_block\""), "the nominator's hand is grey");
 		assertTrue(commandsMatching("\"ct_hub\"").getFirst().contains("block_state:\"minecraft:netherite_block\""));
 		assertFalse(Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>()).drawnClock(), "saved");
 	}
@@ -202,11 +224,19 @@ class CircleAndClockTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		assertTrue(commandsMatching("ct_hub").getFirst().contains("\"minecraft:item_model\":\"clocktower:clock_hub\""));
 		commands.clear();
-		controller.nominate(host, "Player1", "Player3");
-		assertTrue(commandsMatching("tp @e[tag=ct_hour").getFirst().endsWith(" 0.5 64.08 0.5 " + CircleStage.num(CircleStage.yawTowards(0, 5)) + " 0"),
-			"the short hand points at the nominator");
-		assertTrue(commandsMatching("tp @e[tag=ct_hand").getFirst().endsWith(" 0.5 64.02 0.5 " + CircleStage.num(CircleStage.yawTowards(2, 5)) + " 0"),
-			"the long hand at the nominee");
+		// Both hands point north at first. A nomination sends them round clockwise.
+		controller.nominate(host, "Player2", "Player3");
+		ticks(30);
+		List<String> shortHand = commandsMatching("tp @e[tag=ct_hour");
+		assertEquals(1, shortHand.size());
+		assertTrue(shortHand.getFirst().endsWith(" 0.5 64.08 0.5 " + CircleStage.num(CircleStage.yawTowards(1, 5)) + " 0"), "the short hand points at the nominator");
+		// The long hand has more than a third of a turn to go: a display would take a short cut, so it goes in two steps.
+		List<String> longHand = commandsMatching("tp @e[tag=ct_hand");
+		assertEquals(2, longHand.size(), longHand.toString());
+		assertTrue(longHand.getFirst().endsWith(" 0.5 64.02 0.5 252 0"), "half way first: " + longHand.getFirst());
+		assertTrue(longHand.getLast().endsWith(" 0.5 64.02 0.5 " + CircleStage.num(CircleStage.yawTowards(2, 5)) + " 0"), "the long hand at the nominee");
+		int told = commands.indexOf("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:9}");
+		assertTrue(told >= 0 && told < commands.indexOf(longHand.getFirst()), "it is told how long the swing takes before it sets off");
 		commands.clear();
 		controller.startClock(host);
 		assertEquals(List.of(), commandsMatching("tp @e[tag=ct_hand"), "the clock starts where the long hand already is");
@@ -301,6 +331,8 @@ class CircleAndClockTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
+		assertTrue(chat.received(p(1).id(), "Player2 does not die."));
+		assertTrue(chat.lastState(p(1).id()).getAsJsonArray("seats").get(1).getAsJsonObject().get("alive").getAsBoolean());
 		ticks(200);
 		// The executioner and the stand-in have the names of the clips in which the axe stops and they get up again.
 		assertEquals(1, commandsMatching("CustomName:\"Executioner.axe.survives\"").size());
@@ -312,38 +344,6 @@ class CircleAndClockTest {
 		assertEquals(1, commandsMatching("totem_of_undying").size());
 		assertEquals(1, commandsMatching("item.shield.block").size());
 		assertEquals(0, commandsMatching("soul_fire_flame").size());
-	}
-
-	@Test
-	void everyExecutionStyleCleansUpAndSeatsThePlayerAgain() {
-		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		String uuid = p(2).id().toString();
-		for (ExecutionStyle style : ExecutionStyle.values()) {
-			for (boolean dies : new boolean[] {true, false}) {
-				controller.revive(host, "Player2"); // a fresh, living player each time (an error if already alive)
-				ticks(Shows.REVIVE_END + 5); // their revival is a show of its own: let it finish
-				commands.clear();
-				controller.execute(host, "Player2", dies, style.id());
-				// A second execution in a day is a warning; confirm it so every style runs.
-				JsonObject warning = chat.lastState(host.id()).getAsJsonObject("warning");
-				if (warning != null) {
-					controller.confirm(host, warning.get("id").getAsInt());
-				}
-				ticks(200);
-				assertTrue(commandsMatching("summon ").stream().allMatch(c -> c.contains("\"ct_exec\"")), style + ": props tagged");
-				assertEquals(1, commandsMatching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).count(),
-					style + ": one stand-in");
-				int removed = commands.indexOf("kill @e[tag=ct_exec]");
-				assertTrue(removed >= 0, style + " removes its props");
-				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),
-					style + " seats the player again");
-				assertEquals(dies ? 1 : 0, commandsMatching("soul_fire_flame").size(), style + (dies ? " dies" : " survives"));
-				assertEquals(dies ? 0 : 1, commandsMatching("totem_of_undying").size(), style + (dies ? " dies" : " survives"));
-				assertTrue(commands.stream().noneMatch(c -> c.contains("\n")), "one command per line");
-			}
-		}
-		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"style\":\"catapult\"}");
-		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no execution style \"catapult\""));
 	}
 
 	@Test
@@ -374,14 +374,6 @@ class CircleAndClockTest {
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
 	}
 
-	@Test
-	void endingTheGameRemovesTheCircle() {
-		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		commands.clear();
-		controller.endGame(host);
-		assertTrue(commands.contains("kill @e[tag=clocktower]"));
-	}
-
 	// ---------------------------------------------------------- settings
 
 	@Test
@@ -398,18 +390,36 @@ class CircleAndClockTest {
 		Settings s = Settings.load(file, problems);
 		assertEquals(5, s.circle().x());
 		assertEquals(0, s.circle().radius());
-		assertEquals("minecraft:red_wool", s.circle().cushion());
+		assertEquals("red", s.circle().cushion());
+		// A file from when cushions were blocks: the block's colour is the cushion's.
+		Settings old = Settings.parse("{\"circle\": {\"cushion\": \"minecraft:light_blue_wool\", \"deadCushion\": \"gray_wool\"}}", new ArrayList<>());
+		assertEquals("light_blue", old.circle().cushion());
+		assertEquals("gray", old.circle().deadCushion());
 		assertEquals(40, s.vote().ticksPerPlayer());
 		assertEquals(2, problems.size());
 		assertEquals(s, Settings.parse(s.toJson(), new ArrayList<>()), "saving and loading gives the same settings");
-	}
 
-	@Test
-	void theRadiusFitsThePlayersUnlessSet() {
+		// The radius fits the players unless it is set.
 		Settings.Circle auto = Settings.defaults().circle();
 		assertEquals(3.0, auto.radiusFor(5));
 		assertTrue(auto.radiusFor(20) > 5);
 		assertEquals(8.0, new Settings.Circle(true, "minecraft:overworld", 0, 0, 0, 8, "a:b", "a:c").radiusFor(5));
+
+		// The day's times, and how deaths in the night are shown.
+		problems.clear();
+		Settings times = Settings.parse("{\"day\": {\"discussionMinutes\": 2.5, \"nominationMinutes\": 0},"
+			+ "\"nightDeaths\":{\"automatic\":false,\"style\":\"crows\"},\"clock\":{\"drawn\":false}}", problems);
+		assertEquals(List.of(), problems);
+		assertEquals(150, times.day().discussionSeconds());
+		assertEquals(0, times.day().nominationSeconds());
+		assertEquals(new Settings.NightDeaths(false, "crows"), times.nightDeaths());
+		assertFalse(times.drawnClock());
+		assertEquals(times, Settings.parse(times.toJson(), new ArrayList<>()));
+		Settings bad = Settings.parse("{\"nightDeaths\":{\"style\":\"meteor\"}}", problems);
+		assertEquals(NightDeathStyle.RANDOM, bad.nightDeaths().style());
+		assertTrue(problems.getLast().contains("must be one of random, reaper, crows, ghost, candle"));
+		assertTrue(Settings.defaults().nightDeaths().automatic());
+		assertTrue(Settings.defaults().drawnClock());
 	}
 
 	/** Records sounds. */

@@ -68,6 +68,15 @@ public final class CtMenu {
 		return this;
 	}
 
+	/** How wide and tall the menu is, once it has been opened somewhere. */
+	public int width() {
+		return width(columns());
+	}
+
+	public int height() {
+		return height(columns());
+	}
+
 	private int columns() {
 		return Math.max(1, (entries.size() + rowsPerColumn - 1) / rowsPerColumn);
 	}

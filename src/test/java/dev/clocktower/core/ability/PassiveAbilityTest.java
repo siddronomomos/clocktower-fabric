@@ -23,13 +23,10 @@ class PassiveAbilityTest {
 		assertTrue(t.runner().nightPrompt(1).isPresent(), "woken as the Empath");
 		assertFalse(t.night(1).worked());
 		assertTrue(t.seat(1).inbox().getFirst().text().startsWith("You are the Empath."));
-	}
 
-	@Test
-	void storytellerIsRemindedToGiveTheDrunkATownsfolk() {
-		Table t = Table.of("drunk", "poisoner", "washerwoman", "imp", "investigator").start();
-		assertTrue(t.game().log().stream().anyMatch(m -> m.audience().equals(Audience.storyteller())
-			&& m.text().contains("should believe they are a Townsfolk")));
+		Table unset = Table.of("drunk", "poisoner", "washerwoman", "imp", "investigator").start();
+		assertTrue(unset.game().log().stream().anyMatch(m -> m.audience().equals(Audience.storyteller())
+			&& m.text().contains("should believe they are a Townsfolk")), "the Storyteller is reminded to give them one");
 	}
 
 	@Test
@@ -44,19 +41,16 @@ class PassiveAbilityTest {
 	}
 
 	@Test
-	void poisonedSaintCanBeExecutedSafely() {
+	void aPoisonedSaintCanBeExecutedSafelyAndAMartyrKilledAtNightIsNoExecution() {
 		Table t = Table.of("saint", "poisoner", "washerwoman", "imp", "empath").start();
 		t.nightApplied(2, 1);
 		t.next();
 		t.game().execute(1, true);
 		assertTrue(t.runner().pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.DeclareWin));
-	}
 
-	@Test
-	void saintKilledAtNightIsNotAnExecution() {
-		Table t = Table.of("saint", "poisoner", "washerwoman", "imp", "empath").toNightTwo();
-		t.nightApplied(4, 1);
-		assertTrue(t.runner().pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.DeclareWin));
+		Table night = Table.of("saint", "poisoner", "washerwoman", "imp", "empath").toNightTwo();
+		night.nightApplied(4, 1);
+		assertTrue(night.runner().pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.DeclareWin));
 	}
 
 	@Test
@@ -78,7 +72,11 @@ class PassiveAbilityTest {
 		t.runner().apply(takeover.id());
 		assertTrue(t.game().pendingWin().isEmpty());
 		assertEquals(CharacterType.DEMON, t.seat(6).trueRole().type());
-		assertEquals("You are now the Imp. Each night*, choose a player: they die.", t.seat(6).inbox().getLast().text());
+		// Only the grimoire changes: the player still believes they are the Scarlet Woman until the Storyteller tells them.
+		assertEquals("scarletwoman", t.seat(6).shownRole().id());
+		assertFalse(t.seat(6).inbox().getLast().text().contains("Imp"), "nothing was said to them");
+		t.game().tellCharacter(6, t.seat(6).trueRole());
+		assertEquals("imp", t.game().viewFor(6).character().id(), "once told, their own screen shows it");
 		t.next();
 		assertTrue(t.runner().nightPrompt(6).isPresent(), "the new Demon kills tonight");
 	}

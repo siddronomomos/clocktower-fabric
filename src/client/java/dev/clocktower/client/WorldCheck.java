@@ -68,6 +68,8 @@ public final class WorldCheck implements FabricClientGameTest {
 			server.runCommand("fill " + (x - 9) + " " + (y - 1) + " " + (z - 9) + " " + (x + 9) + " " + (y - 1) + " " + (z + 9) + " minecraft:smooth_stone");
 			server.runCommand("time set noon");
 			server.runCommand("weather clear");
+			// Peaceful, as many play it: a show that summons a monster fails there.
+			server.runCommand("difficulty peaceful");
 			server.runCommand("gamemode adventure @a");
 			server.runCommand("tp @a " + x + " " + y + " " + z);
 			context.waitTicks(20);
@@ -314,8 +316,8 @@ public final class WorldCheck implements FabricClientGameTest {
 				deathShot++;
 			}
 
-			// Two deaths in one night are shown one after the other: Bot1's (seat 2) first, then Bot6's (seat 7). The
-			// second waits in their seat, as they were, until their own show begins.
+			// Two deaths in one night are shown one after the other: Bot1's (seat 2) first, then Bot6's (seat 7). Everyone
+			// watches as a spectator, with a stand-in in their chair, until the last show is over.
 			onController(server, c -> {
 				c.kill(STORYTELLER, "Bot1");
 				c.kill(STORYTELLER, "Bot6");
@@ -325,8 +327,11 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.waitTicks(70);
 			if (fakePlayers) {
 				expectMode(server, bots.get(0), "spectator", "during their death in the night, the first of two");
-				expectMode(server, bots.get(5), "adventure", "while the first of two deaths in the night plays");
-				expectSeated(server, bots.get(5), true, "still in their seat while the first of two deaths in the night plays");
+				expectMode(server, bots.get(5), "spectator", "watching the first of two deaths in the night");
+				expectSeated(server, bots.get(5), false, "out of their seat while they watch the first of two deaths in the night");
+				if (countTagged(server, "ct_standin_s7") != 1) {
+					findings.add("while Bot6 watched the first of two deaths in the night, no stand-in sat in their seat");
+				}
 			}
 			filmFrom(context, "27b-two-night-deaths", 70, 250, 90, 190);
 			expectNone(server, "ct_night", "two deaths in one night");
@@ -372,8 +377,12 @@ public final class WorldCheck implements FabricClientGameTest {
 					.withSeat(2, new dev.clocktower.server.Settings.Pos(x - 4.5, y, z + 6.5))
 					.withSeat(4, new dev.clocktower.server.Settings.Pos(x + 0.5, y, z - 7.5))
 					.withHome(0, new dev.clocktower.server.Settings.Pos(x - 8.5, y, z - 8.5));
+				// The home has a door two blocks south of its spot, with the house to the north of it.
+				dev.clocktower.server.Settings.Town town = c.settings().town()
+					.withDoor(0, new dev.clocktower.server.Settings.Door(x - 8.5, y, z - 6.5, "north", 1));
+				// They are the world's: written to the world's own file, by hand, as a server owner would.
 				try {
-					c.settings().withCircle(circle).save(ClocktowerServer.configDir().resolve(dev.clocktower.server.Settings.FILE_NAME));
+					Files.writeString(ClocktowerServer.worldFile(), c.settings().withCircle(circle).withTown(town).worldJson());
 				} catch (java.io.IOException e) {
 					throw new IllegalStateException(e);
 				}
@@ -402,6 +411,26 @@ public final class WorldCheck implements FabricClientGameTest {
 					findings.add("after \"Everyone home\", the player wasn't in a voice group");
 				}
 				shot(context, "32-voice-home-group");
+				// Walking out of the home's door takes them out of its group; walking back in puts them in again.
+				for (double step : new double[] {7.5, 6.5, 5.5, 4.5}) {
+					// (Looking back north at the door, for the picture of it marked.)
+					command(server, "tp " + me.id() + " " + (x - 8.5) + " " + y + " " + (z - step) + " 180 0");
+					context.waitTicks(3);
+				}
+				if (server.computeOnServer(s -> ClocktowerServer.voiceGroupOf(me.id())).isPresent()) {
+					findings.add("after walking out of their home's door, the player was still in its voice group");
+				}
+				onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"doors.show\"}"));
+				context.waitTicks(5);
+				shot(context, "33-voice-doors-shown");
+				for (double step : new double[] {5.5, 6.5, 7.5, 8.5}) {
+					command(server, "tp " + me.id() + " " + (x - 8.5) + " " + y + " " + (z - step));
+					context.waitTicks(3);
+				}
+				if (server.computeOnServer(s -> ClocktowerServer.voiceGroupOf(me.id())).isEmpty()) {
+					findings.add("after walking back in through their home's door at night, the player wasn't in its voice group");
+				}
+				context.waitTicks(dev.clocktower.server.CircleStage.DOOR_SHOWN_TICKS);
 			}
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}"));
 			context.waitTicks(10);
@@ -468,7 +497,30 @@ public final class WorldCheck implements FabricClientGameTest {
 				findings.add("command failed: " + failure);
 			}
 		}
+		readLog();
 		report();
+	}
+
+	/**
+	 * Trouble that Minecraft only writes to its log: a sound the game doesn't have (nothing plays, nobody notices),
+	 * or an entity summoned with data it complains about.
+	 */
+	private void readLog() {
+		Path log = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("logs").resolve("latest.log");
+		java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+		try {
+			for (String line : Files.readAllLines(log)) {
+				for (String trouble : List.of("Unable to play unknown soundEvent", "Block-attached entity at invalid position")) {
+					int at = line.indexOf(trouble);
+					if (at >= 0) {
+						seen.add(line.substring(at));
+					}
+				}
+			}
+		} catch (IOException e) {
+			findings.add("couldn't read the game's log: " + e);
+		}
+		seen.forEach(line -> findings.add("in the log: " + line));
 	}
 
 	/** Switches on a resource pack from the resourcepacks folder and waits for it to load. */
@@ -551,7 +603,9 @@ public final class WorldCheck implements FabricClientGameTest {
 	private void expect(TestServerContext server, String when, int seats) {
 		int found = server.computeOnServer(s -> count(s.overworld().getAllEntities()));
 		// Per seat: cushion, seat, label and vote count. In the middle: two hands, the hub and the text.
-		int wanted = seats * 4 + 4;
+		// For each seat a cushion (which is the seat), a label and a vote number; then the clock's two hands, its hub and
+		// the text over it.
+		int wanted = seats * (3 + dev.clocktower.server.CircleStage.CHAIR_PARTS) + 4;
 		if (found != wanted) {
 			findings.add(when + ": expected " + wanted + " circle entities, found " + found);
 		}

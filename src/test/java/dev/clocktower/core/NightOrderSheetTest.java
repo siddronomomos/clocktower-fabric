@@ -22,13 +22,10 @@ class NightOrderSheetTest {
 		assertEquals(4, sheet.indexOf("empath", true));
 		assertEquals(4, sheet.indexOf("Lamp Lighter", true), "ids are compared ignoring case, spaces and underscores");
 		assertEquals(-1, sheet.indexOf("empath", false));
-	}
 
-	@Test
-	void missingListFallsBackToTheStandardOne() {
-		NightOrderSheet sheet = NightOrderSheet.parse("""
+		NightOrderSheet half = NightOrderSheet.parse("""
 			{"firstNight": ["dusk", "minioninfo", "demoninfo", "dawn"]}""");
-		assertEquals(NightOrderSheet.standard().otherNight(), sheet.otherNight());
+		assertEquals(NightOrderSheet.standard().otherNight(), half.otherNight(), "a missing list falls back to the standard one");
 	}
 
 	@Test

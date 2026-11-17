@@ -1,0 +1,515 @@
+package dev.clocktower.client;
+
+import com.google.gson.JsonObject;
+import dev.clocktower.client.ui.CtMenu;
+import dev.clocktower.client.ui.Ui;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * The tabs down both edges of a grimoire, and the panel the open one shows.
+ *
+ * <ul>
+ *   <li>Left: <b>TEXT</b> (what was said to you), <b>NPCS</b> (the Fabled and Loric in play; hover one to read it),
+ *       <b>BLUFFS</b> (three character tokens that only the one looking sees).</li>
+ *   <li>Right: <b>INFO</b> (what needs doing now, and the selected player: only there when it has something),
+ *       <b>CHARACTERS</b> (the script), <b>FIRST NIGHT</b> and <b>OTHER NIGHTS</b> (the order characters wake in:
+ *       one click shows the order, a second also what to do at each step, a third closes it).</li>
+ * </ul>
+ * At most one panel is open on each side, and the circle keeps to the room between them. Which tabs are open is
+ * remembered while the grimoire is closed and reopened.
+ */
+final class EdgeTabs {
+	static final int TAB_W = 12;
+	static final String INFO = "info";
+	private static final String[][] LEFT = {{"text", "TEXT"}, {"npcs", "NPCS"}, {"bluffs", "BLUFFS"}};
+	private static final String[][] RIGHT = {{INFO, "INFO"}, {"characters", "CHARACTERS"}, {"first", "FIRST NIGHT"}, {"other", "OTHER NIGHTS"}};
+	private static final String[][] TYPES = {{"townsfolk", "Townsfolk"}, {"outsider", "Outsiders"}, {"minion", "Minions"}, {"demon", "Demons"},
+		{"traveller", "Travellers"}};
+	private static final int IN_PLAY = 0xFFB070F0;
+
+	private static String left = "";
+	private static String right = "";
+	private static boolean nightWide;
+	private static int scrollLeft;
+	private static int scrollRight;
+
+	private record Tab(String id, boolean leftSide, int x, int y, int h) {
+	}
+
+	/** Something in a panel that can be hovered or clicked. */
+	record Hit(int x, int y, int w, int h, Runnable onClick, Runnable onRightClick, List<String> tip, JsonObject tipCharacter) {
+		boolean over(double mx, double my) {
+			return mx >= x && mx < x + w && my >= y && my < y + h;
+		}
+	}
+
+	private final GrimoireScreen host;
+	private final List<Tab> tabs = new ArrayList<>();
+	private final List<Hit> hits = new ArrayList<>();
+
+	EdgeTabs(GrimoireScreen host) {
+		this.host = host;
+	}
+
+	// ------------------------------------------------------------ which is open
+
+	static boolean infoOpen() {
+		return right.equals(INFO);
+	}
+
+	static void openRight(String id) {
+		right = id;
+		nightWide = false;
+		scrollRight = 0;
+	}
+
+	static void closeRight() {
+		right = "";
+		nightWide = false;
+	}
+
+	static void openLeft(String id) {
+		left = id;
+		scrollLeft = 0;
+	}
+
+	static String leftOpen() {
+		return left;
+	}
+
+	static String rightOpen() {
+		return right;
+	}
+
+	/** For the screenshots: the night tabs opened wide. */
+	static void openNight(String id, boolean wide) {
+		right = id;
+		nightWide = wide;
+		scrollRight = 0;
+	}
+
+	/** How much of the left edge the open panel takes (without the tabs). */
+	int leftPanelWidth() {
+		return left.isEmpty() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
+	}
+
+	/** How much of the right edge the open panel takes (without the tabs). */
+	int rightPanelWidth() {
+		return switch (right) {
+			case "" -> 0;
+			case INFO -> host.hasInfo() ? host.panelW() : 0;
+			case "characters" -> Math.clamp(host.width * 26 / 100, 110, 170);
+			default -> nightWide ? Math.clamp(host.width * 6 / 10, 220, 430) : Math.clamp(host.width * 24 / 100, 104, 150);
+		};
+	}
+
+	/** Where the circle's room begins and ends. */
+	int leftEdge() {
+		return leftPanelWidth() + TAB_W;
+	}
+
+	int rightEdge() {
+		// Opened wide, a night's order lies over the table (as a sheet laid on it) instead of pushing it aside.
+		int panel = nightWide && (right.equals("first") || right.equals("other")) ? Math.clamp(host.width * 24 / 100, 104, 150) : rightPanelWidth();
+		return host.width - panel - TAB_W;
+	}
+
+	// ------------------------------------------------------------ drawing
+
+	void draw(GuiGraphicsExtractor g, int mx, int my) {
+		tabs.clear();
+		hits.clear();
+		Font font = Ui.font();
+		int lw = leftPanelWidth();
+		if (lw > 0) {
+			g.fill(0, 0, lw, host.height, 0xFF120E0C);
+			Ui.panel(g, 0, 0, lw, host.height);
+			g.enableScissor(3, 3, lw - 3, host.height - 3);
+			int end = switch (left) {
+				case "text" -> drawText(g, 6, 6 - scrollLeft, lw - 12);
+				case "npcs" -> drawNpcs(g, 6, 6 - scrollLeft, lw - 12);
+				default -> drawBluffs(g, 6, 6 - scrollLeft, lw - 12);
+			};
+			g.disableScissor();
+			scrollLeft = Math.clamp(scrollLeft, 0, Math.max(0, end + scrollLeft - (host.height - 8)));
+		}
+		int rw = rightPanelWidth();
+		if (rw > 0 && !right.equals(INFO)) {
+			int x0 = host.width - rw;
+			// Solid, so a sheet laid over the table hides what is under it.
+			g.fill(x0, 0, host.width, host.height, 0xFF120E0C);
+			Ui.panel(g, x0, 0, rw, host.height);
+			g.enableScissor(x0 + 3, 3, host.width - 3, host.height - 3);
+			int end = right.equals("characters") ? drawCharacters(g, x0 + 6, 6 - scrollRight, rw - 12)
+				: drawNight(g, x0 + 6, 6 - scrollRight, rw - 12, right.equals("first"));
+			g.disableScissor();
+			scrollRight = Math.clamp(scrollRight, 0, Math.max(0, end + scrollRight - (host.height - 8)));
+		}
+		// The tabs: down the inner edge of each side's panel, or down the screen's edge with it closed.
+		int y = 30;
+		for (String[] tab : LEFT) {
+			y = tab(g, font, tab, true, lw, y, mx, my);
+		}
+		y = 30;
+		for (String[] tab : RIGHT) {
+			if (tab[0].equals(INFO) && !host.hasInfo()) {
+				continue;
+			}
+			y = tab(g, font, tab, false, host.width - rw - TAB_W, y, mx, my);
+		}
+	}
+
+	private int tab(GuiGraphicsExtractor g, Font font, String[] tab, boolean leftSide, int x, int y, int mx, int my) {
+		String label = tab[1];
+		// Full-size letters where the screen is tall enough for all the tabs; smaller ones otherwise.
+		float scale = host.height >= 300 ? 1f : 0.75f;
+		int h = (int) (font.width(label) * scale) + 10;
+		boolean open = (leftSide ? left : right).equals(tab[0]);
+		boolean hover = Ui.inside(mx, my, x, y, TAB_W, h);
+		Ui.sprite(g, "tab", x, y, TAB_W, h, open ? 0xFFFFFFFF : 0xFFD0D0D0);
+		// The label reads down the tab.
+		g.pose().pushMatrix();
+		g.pose().translate(x + TAB_W / 2f + 4 * scale, y + h / 2f);
+		g.pose().rotate((float) (Math.PI / 2));
+		g.pose().scale(scale, scale);
+		g.text(font, label, -font.width(label) / 2, 0, open ? Ui.GOLD : hover ? Ui.WHITE : 0xFFC0B090, false);
+		g.pose().popMatrix();
+		if (tab[0].equals(INFO) && !open && host.needsAttention()) {
+			g.fill(x + 2, y + 2, x + TAB_W - 2, y + 10, 0xFFB03020);
+			g.centeredText(font, "!", x + TAB_W / 2 + 1, y + 2, Ui.WHITE);
+		}
+		tabs.add(new Tab(tab[0], leftSide, x, y, h));
+		return y + h + 2;
+	}
+
+	private static int heading(GuiGraphicsExtractor g, String text, int x, int y, int colour) {
+		g.text(Ui.font(), text, x, y, colour, false);
+		return y + 12;
+	}
+
+	/** Small text that wraps; returns where the next line goes. */
+	private static int small(GuiGraphicsExtractor g, String text, int x, int y, int w, int colour) {
+		Font font = Ui.font();
+		for (FormattedCharSequence line : font.split(Component.literal(text), (int) (w / 0.75f))) {
+			g.pose().pushMatrix();
+			g.pose().translate(x, y);
+			g.pose().scale(0.75f, 0.75f);
+			g.text(font, line, 0, 0, colour, false);
+			g.pose().popMatrix();
+			y += 8;
+		}
+		return y;
+	}
+
+	private int drawText(GuiGraphicsExtractor g, int x, int y, int w) {
+		y = heading(g, "Text", x, y, Ui.GOLD);
+		List<ClientState.LogLine> lines = ClientState.log();
+		if (lines.isEmpty()) {
+			return small(g, "Nothing has been said to you yet.", x, y, w, Ui.TEXT_DIM);
+		}
+		for (ClientState.LogLine line : lines) {
+			y = small(g, line.text(), x, y, w, GrimoireScreen.logColour(line.kind())) + 3;
+		}
+		return y;
+	}
+
+	private int drawNpcs(GuiGraphicsExtractor g, int x, int y, int w) {
+		y = heading(g, "Fabled and Loric", x, y, Ui.GOLD);
+		List<JsonObject> npcs = ClientState.objects(ClientState.state(), "fabled");
+		int tile = 30;
+		int columns = Math.max(1, (w + 4) / (tile + 4));
+		int shown = npcs.size() + (host.canAddNpc() ? 1 : 0);
+		if (shown == 0) {
+			return small(g, "None in play.", x, y, w, Ui.TEXT_DIM);
+		}
+		for (int i = 0; i < shown; i++) {
+			int tx = x + (i % columns) * (tile + 4);
+			int ty = y + (i / columns) * (tile + 12);
+			if (i == npcs.size()) {
+				// The Storyteller's way to add one.
+				Ui.sprite(g, "seat", tx, ty, tile, tile, 0xFF808080);
+				g.centeredText(Ui.font(), "+", tx + tile / 2, ty + tile / 2 - 4, Ui.WHITE);
+				hits.add(new Hit(tx, ty, tile, tile, host::addNpc, null, List.of("Add a Fabled or Loric"), null));
+				continue;
+			}
+			JsonObject npc = npcs.get(i);
+			token(g, npc, null, tx, ty, tile);
+			Ui.centred(g, Ui.fit(ClientState.str(npc, "name", "?"), (int) ((tile + 2) / 0.5f)), tx + tile / 2, ty + tile + 2, 0.5f, Ui.TEXT, false);
+			List<String> tip = new ArrayList<>(List.of(ClientState.str(npc, "name", "?"), ClientState.str(npc, "ability", "")));
+			if (host.canAddNpc()) {
+				tip.add("Click to take it out of the game");
+			}
+			hits.add(new Hit(tx, ty, tile, tile + 8, host.canAddNpc() ? () -> host.npcClicked(npc) : null, null, tip, npc));
+		}
+		return y + ((shown - 1) / columns + 1) * (tile + 12);
+	}
+
+	private int drawBluffs(GuiGraphicsExtractor g, int x, int y, int w) {
+		y = heading(g, host.bluffsTitle(), x, y, Ui.GOLD);
+		int tile = Math.min(36, (w - 8) / 3);
+		for (int i = 0; i < 3; i++) {
+			int slot = i;
+			int tx = x + i * (tile + 4);
+			JsonObject character = host.bluffAt(i);
+			if (character == null) {
+				Ui.sprite(g, "seat", tx, y, tile, tile, 0xFF8A8A8A);
+				g.centeredText(Ui.font(), "?", tx + tile / 2, y + tile / 2 - 4, 0xFF4A3A2A);
+			} else {
+				token(g, character, Icons.usualTeam(character), tx, y, tile);
+				Ui.centred(g, Ui.fit(ClientState.str(character, "name", "?"), (int) ((tile + 2) / 0.5f)), tx + tile / 2, y + tile + 2, 0.5f, Ui.TEXT, false);
+			}
+			List<String> tip = character == null ? List.of("Click to choose a character")
+				: List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", ""), "Click to change it; right-click to empty it");
+			hits.add(new Hit(tx, y, tile, tile + 8, () -> host.bluffClicked(slot, false), () -> host.bluffClicked(slot, true), tip, character));
+		}
+		y += tile + 12;
+		return small(g, host.bluffsNote(), x, y, w, Ui.TEXT_DIM);
+	}
+
+	/** A character token: the square tile with the character's icon on it. */
+	private static void token(GuiGraphicsExtractor g, JsonObject character, String team, int x, int y, int size) {
+		Ui.sprite(g, "seat", x, y, size, size);
+		int icon = Icons.crispSize((int) (size * 0.6));
+		Icons.draw(g, character, team, x + (size - icon) / 2, y + (size - icon) / 2, icon, Ui.WHITE);
+	}
+
+	private int drawCharacters(GuiGraphicsExtractor g, int x, int y, int w) {
+		String script = ClientState.str(ClientState.state(), "script", null);
+		y = heading(g, Ui.fit(script == null ? "Characters" : script, w), x, y, Ui.GOLD);
+		List<JsonObject> all = ClientState.objects(ClientState.state(), "characters");
+		for (String[] type : TYPES) {
+			List<JsonObject> ofType = all.stream().filter(c -> type[0].equals(ClientState.str(c, "type", ""))).toList();
+			if (ofType.isEmpty()) {
+				continue;
+			}
+			y = heading(g, type[1], x, y + 2, GrimoireScreen.typeColor(type[0]) | 0xFF404040);
+			for (JsonObject character : ofType) {
+				Icons.draw(g, character, Icons.usualTeam(character), x, y, 12, Ui.WHITE);
+				g.text(Ui.font(), Ui.fit(ClientState.str(character, "name", "?"), w - 16), x + 15, y + 2, Ui.TEXT, false);
+				hits.add(new Hit(x, y, w, 13, null, null,
+					List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", "")), character));
+				y += 14;
+			}
+		}
+		return y;
+	}
+
+	/**
+	 * A night's order. Every character of the script that wakes is listed; for the Storyteller, the ones in play
+	 * are marked in purple with their players' names, and on the night itself the steps that are done are ticked
+	 * and the players who won't wake are greyed (the night helper).
+	 */
+	private int drawNight(GuiGraphicsExtractor g, int x, int y, int w, boolean first) {
+		Font font = Ui.font();
+		JsonObject state = ClientState.state();
+		y = heading(g, first ? "First night" : "Other nights", x, y, Ui.GOLD);
+		Map<String, List<JsonObject>> inPlay = host.marksInPlay() ? inPlay(state) : Map.of();
+		String phase = ClientState.str(state, "phase", "");
+		boolean tonight = host.marksInPlay() && (first ? phase.equals("first_night") : phase.equals("night"));
+		List<JsonObject> steps = tonight ? ClientState.objects(state, "nightSheet") : List.of();
+		int nameW = nightWide ? Math.min(96, w / 3) : w - 20;
+		for (JsonObject entry : ClientState.objects(ClientState.obj(state, "nightOrder"), first ? "first" : "other")) {
+			String kind = ClientState.str(entry, "kind", "character");
+			String id = ClientState.str(entry, "id", "");
+			String name = ClientState.str(entry, "name", "?");
+			String reminder = reminderText(ClientState.str(entry, "reminder", ""));
+			List<JsonObject> players = kind.equals("character") ? inPlay.getOrDefault(id, List.of()) : List.of();
+			// Tonight's steps for this line: a marker's own, or one for each player with the character.
+			List<JsonObject> mine = new ArrayList<>();
+			for (JsonObject step : steps) {
+				String stepKind = ClientState.str(step, "kind", "");
+				if (kind.equals("character") ? stepKind.equals("character") && players.stream().anyMatch(p ->
+					ClientState.integer(p, "id", -1) == ClientState.integer(step, "seat", -2)) : stepKind.equals(kind)) {
+					mine.add(step);
+				}
+			}
+			boolean done = !mine.isEmpty() && mine.stream().allMatch(s -> ClientState.bool(s, "done"));
+			boolean sleeps = !mine.isEmpty() && mine.stream().noneMatch(s -> ClientState.bool(s, "wakes"));
+			boolean marked = !players.isEmpty();
+			List<FormattedCharSequence> text = nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 24) / 0.75f)) : List.of();
+			List<String> who = players.stream().map(p -> ClientState.str(p, "name", "?")).toList();
+			int rowH = Math.max(14 + (nightWide && marked ? 6 : 0), text.size() * 8 + 4);
+
+			int top = y;
+			if (marked) {
+				g.fill(x, y + 4, x + 3, y + 9, IN_PLAY);
+			}
+			int colour = done || sleeps ? Ui.TEXT_DIM : kind.equals("character") ? GrimoireScreen.typeColor(ClientState.str(entry, "type", "")) | 0xFF505050 : Ui.WHITE;
+			if (kind.equals("character")) {
+				JsonObject character = Icons.characterById(id);
+				Icons.draw(g, character, Icons.usualTeam(character), x + 5, y + 1, 12, done || sleeps ? 0xFF808080 : Ui.WHITE);
+			} else {
+				g.centeredText(font, switch (kind) {
+					case "dusk" -> "☾";
+					case "dawn" -> "☀";
+					case "minion_info" -> "M";
+					default -> "D";
+				}, x + 11, y + 3, colour);
+			}
+			g.text(font, Ui.fit((done ? "✔ " : "") + name, nameW), x + 20, y + 3, colour, false);
+			if (nightWide && marked) {
+				small(g, Ui.fit(String.join(", ", who), (int) (nameW / 0.75f)), x + 20, y + 13, nameW, IN_PLAY);
+			}
+			int ty = y + 3;
+			for (FormattedCharSequence line : text) {
+				g.pose().pushMatrix();
+				g.pose().translate(x + 24 + nameW, ty);
+				g.pose().scale(0.75f, 0.75f);
+				g.text(font, line, 0, 0, done || sleeps ? Ui.TEXT_DIM : Ui.TEXT, false);
+				g.pose().popMatrix();
+				ty += 8;
+			}
+			y += rowH;
+
+			List<String> tip = new ArrayList<>();
+			tip.add(name + (who.isEmpty() ? "" : " (" + String.join(", ", who) + ")"));
+			if (!reminder.isEmpty()) {
+				tip.add(reminder);
+			}
+			for (JsonObject step : mine) {
+				if (!ClientState.bool(step, "wakes") && !ClientState.str(step, "why", "").isEmpty()) {
+					tip.add("Won't wake: " + ClientState.str(step, "why", ""));
+				}
+			}
+			Runnable click = null;
+			if (!mine.isEmpty()) {
+				tip.add("Click for what to do");
+				click = () -> {
+					CtMenu menu = new CtMenu(name);
+					host.nightRowMenu(mine, menu);
+					host.openMenu(menu);
+				};
+			}
+			hits.add(new Hit(x, top, w, rowH, click, null, tip, kind.equals("character") ? Icons.characterById(id) : null));
+		}
+		return y;
+	}
+
+	/**
+	 * A night sheet's line as plain words: its stars (round the words to point at, which are capitals already) taken
+	 * out, and its "place a reminder token" mark shown as a dot.
+	 */
+	static String reminderText(String raw) {
+		return raw.replace("*", "").replace(":reminder:", "●").replaceAll("\\s+", " ").trim();
+	}
+
+	/** Which players have which character (the one they truly are, and the one they believe they are). */
+	private static Map<String, List<JsonObject>> inPlay(JsonObject state) {
+		Map<String, List<JsonObject>> out = new LinkedHashMap<>();
+		for (JsonObject seat : ClientState.objects(state, "seats")) {
+			for (String key : List.of("char", "believes")) {
+				JsonObject character = ClientState.obj(seat, key);
+				if (character != null) {
+					List<JsonObject> seats = out.computeIfAbsent(ClientState.str(character, "id", ""), k -> new ArrayList<>());
+					if (!seats.contains(seat)) {
+						seats.add(seat);
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	// ------------------------------------------------------------ input
+
+	/** What the mouse is over in a panel, if anything. */
+	Hit hovered(double mx, double my) {
+		if (!overPanel(mx, my)) {
+			return null;
+		}
+		for (Hit hit : hits) {
+			if (hit.over(mx, my)) {
+				return hit;
+			}
+		}
+		return null;
+	}
+
+	/** Whether the mouse is over an open panel or a tab (so the circle under it isn't clicked). */
+	boolean overPanel(double mx, double my) {
+		int rw = rightPanelWidth();
+		return mx < leftPanelWidth() || (rw > 0 && !right.equals(INFO) && mx >= host.width - rw);
+	}
+
+	private Tab tabAt(double mx, double my) {
+		for (Tab tab : tabs) {
+			if (Ui.inside(mx, my, tab.x(), tab.y(), TAB_W, tab.h())) {
+				return tab;
+			}
+		}
+		return null;
+	}
+
+	/** A tooltip for a tab under the mouse, or null. */
+	String tabTip(double mx, double my) {
+		Tab tab = tabAt(mx, my);
+		if (tab == null) {
+			return null;
+		}
+		return switch (tab.id()) {
+			case "text" -> "What has been said to you";
+			case "npcs" -> "The Fabled and Loric in play";
+			case "bluffs" -> "Three bluffs that only you see";
+			case INFO -> "What needs doing, and the selected player";
+			case "characters" -> "The script's characters";
+			case "first" -> "The first night's order (click again for what to do)";
+			default -> "The other nights' order (click again for what to do)";
+		};
+	}
+
+	/** True if the click was on a tab or in a panel. */
+	boolean click(double mx, double my, int button) {
+		Tab tab = tabAt(mx, my);
+		if (tab != null) {
+			if (tab.leftSide()) {
+				openLeft(left.equals(tab.id()) ? "" : tab.id());
+			} else if (tab.id().equals("first") || tab.id().equals("other")) {
+				// Closed, then the order, then the order with what to do, then closed again.
+				if (!right.equals(tab.id())) {
+					openRight(tab.id());
+				} else if (!nightWide) {
+					nightWide = true;
+				} else {
+					closeRight();
+				}
+			} else if (right.equals(tab.id())) {
+				closeRight();
+			} else {
+				openRight(tab.id());
+			}
+			host.relayout();
+			return true;
+		}
+		if (!overPanel(mx, my)) {
+			return false;
+		}
+		Hit hit = hovered(mx, my);
+		if (hit != null) {
+			Runnable action = button == 1 ? hit.onRightClick() : hit.onClick();
+			if (action != null) {
+				action.run();
+			}
+		}
+		return true;
+	}
+
+	boolean scroll(double mx, double my, double amount) {
+		if (mx < leftPanelWidth()) {
+			scrollLeft = Math.max(0, scrollLeft - (int) (amount * 20));
+			return true;
+		}
+		int rw = rightPanelWidth();
+		if (rw > 0 && !right.equals(INFO) && mx >= host.width - rw) {
+			scrollRight = Math.max(0, scrollRight - (int) (amount * 20));
+			return true;
+		}
+		return false;
+	}
+}

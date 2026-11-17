@@ -25,7 +25,11 @@ public final class PlayerNotes {
 	public static final int MAX_NOTES = 200;
 	public static final int MAX_LABEL = 40;
 
+	/** How many bluff tokens a player's grimoire has room for, like the Demon's three. */
+	public static final int BLUFFS = 3;
+
 	private final Map<Integer, String> guesses = new LinkedHashMap<>();
+	private final String[] bluffs = new String[BLUFFS];
 	private final List<Note> notes = new ArrayList<>();
 	private int nextId = 1;
 
@@ -71,6 +75,22 @@ public final class PlayerNotes {
 		if (!notes.removeIf(n -> n.id() == noteId)) {
 			throw new GameRuleException("There is no note " + noteId + ".");
 		}
+	}
+
+	/**
+	 * Puts a character in one of the player's three bluff places (or empties it with null): characters they were
+	 * shown as not in play, or mean to claim. Only they see them.
+	 */
+	public void bluff(int slot, String characterId) {
+		if (slot < 0 || slot >= BLUFFS) {
+			throw new GameRuleException("There are " + BLUFFS + " bluff places.");
+		}
+		bluffs[slot] = characterId == null || characterId.isBlank() ? null : characterId;
+	}
+
+	/** The three bluff places, in order; an empty one is null. */
+	public List<String> bluffs() {
+		return Collections.unmodifiableList(java.util.Arrays.asList(bluffs));
 	}
 
 	public Map<Integer, String> guesses() {

@@ -38,7 +38,10 @@ public final class VoiceChat implements VoicechatPlugin, VoiceGroups {
 	public void registerEvents(EventRegistration events) {
 		events.registerEvent(VoicechatServerStartedEvent.class, e -> {
 			api = e.getVoicechat();
-			ClocktowerServer.onServerThread(() -> ClocktowerServer.useVoice(this));
+			// Told straight away, not through the server's queue: voice chat starts a moment before Minecraft says the
+			// server has started, and until then the mod has no server to queue anything on (it would be dropped, and
+			// voice chat never connected).
+			ClocktowerServer.useVoice(this);
 			ClocktowerMod.LOGGER.info("Clocktower: Simple Voice Chat found; homes get their own voice groups.");
 		});
 		events.registerEvent(VoicechatServerStoppedEvent.class, e -> {

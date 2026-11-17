@@ -1,8 +1,11 @@
 package dev.clocktower.mc;
 
+import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.clocktower.ClocktowerMod;
@@ -25,6 +28,8 @@ import net.minecraft.server.permissions.PermissionLevel;
  *   <li>{@code /clocktower}: opens the grimoire (or, without the client mod, says what's going on)</li>
  *   <li>{@code /clocktower me | circle | watch | vote yes|no}: for players without the client mod</li>
  *   <li>{@code /clocktower reload}: rereads the config folder; also works from the server console</li>
+ *   <li>{@code /clocktower st ...}: what the buttons in the Storyteller's chat run (go to a player, open their night
+ *       card, tick a night step off)</li>
  * </ul>
  *
  * <p>Only the single top-level {@code /clocktower} command is registered, so it
@@ -57,16 +62,39 @@ public final class ClocktowerCommands {
 			.then(literal("vote")
 				.then(literal("yes").executes(c -> act(c, (ctl, a) -> ctl.vote(a, true))))
 				.then(literal("no").executes(c -> act(c, (ctl, a) -> ctl.vote(a, false)))))
+			// The buttons of the Storyteller's chat lines (the night order, a raised hand, a ping) run these. The controller
+			// refuses them from anyone who isn't the Storyteller.
+			.then(literal("st")
+				.then(literal("tp").then(seat().executes(c -> action(c, "{\"a\":\"tp\",\"seat\":" + seatOf(c) + "}"))))
+				.then(literal("card").then(seat().executes(c -> action(c, "{\"a\":\"card.open\",\"seat\":" + seatOf(c) + "}"))))
+				.then(literal("lower").then(seat().executes(c -> action(c, "{\"a\":\"hand.lower\",\"seat\":" + seatOf(c) + "}"))))
+				.then(literal("done").then(argument("kind", StringArgumentType.word()).then(seat().executes(c -> action(c,
+					"{\"a\":\"night.done\",\"key\":\"" + StringArgumentType.getString(c, "kind") + ":" + seatOf(c) + "\",\"done\":true}")))))
+				.then(literal("minioninfo").executes(c -> action(c, "{\"a\":\"minioninfo\"}")))
+				.then(literal("demoninfo").executes(c -> action(c, "{\"a\":\"demoninfo\"}"))))
 			.then(literal("reload")
 				.requires(PermissionPredicates.require(STORYTELLER, PermissionLevel.GAMEMASTERS))
 				.executes(ClocktowerCommands::reload)));
+	}
+
+	private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, Integer> seat() {
+		return argument("seat", IntegerArgumentType.integer(-1));
+	}
+
+	private static int seatOf(CommandContext<CommandSourceStack> c) {
+		return IntegerArgumentType.getInteger(c, "seat");
+	}
+
+	/** Runs a grimoire action for whoever typed (or clicked) the command. */
+	private static int action(CommandContext<CommandSourceStack> c, String json) throws CommandSyntaxException {
+		return act(c, (controller, actor) -> controller.handleAction(actor, json));
 	}
 
 	/** Opens the grimoire for players with the client mod; others get a summary in chat. */
 	private static int open(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
 		ServerPlayer player = c.getSource().getPlayerOrException();
 		if (ClocktowerNetwork.hasClientMod(player)) {
-			ServerPlayNetworking.send(player, new ClocktowerNetwork.OpenPayload());
+			ServerPlayNetworking.send(player, new ClocktowerNetwork.OpenPayload("", -1));
 			return 1;
 		}
 		return act(c, Controller::info);

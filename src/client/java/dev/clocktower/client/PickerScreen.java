@@ -104,10 +104,19 @@ final class PickerScreen extends Screen {
 		return tab == null ? options : options.stream().filter(o -> o.tab() == null || tab.equals(o.tab())).toList();
 	}
 
+	/** A list of nothing but characters is laid out as tokens to pick from, with the tabs along the bottom. */
+	private boolean tokens() {
+		return !options.isEmpty() && options.stream().allMatch(o -> o.character() != null && o.tokenSource() == null);
+	}
+
 	@Override
 	protected void init() {
 		icons.clear();
 		Icons.refresh();
+		if (tokens()) {
+			initTokens();
+			return;
+		}
 		int columns = Math.max(1, Math.min(4, (width - 40) / 124));
 		int buttonW = 120;
 		int left = (width - columns * (buttonW + 4)) / 2;
@@ -141,7 +150,7 @@ final class PickerScreen extends Screen {
 			String tip = fits ? option.tooltip() : option.tooltip() == null || option.tooltip().isEmpty() ? option.label()
 				: option.label() + ": " + option.tooltip();
 			CtButton b = new CtButton(x, y, buttonW, 20, shown, () -> {
-				minecraft.setScreenAndShow(parent);
+				back();
 				onPick.accept(option);
 			}).tooltip(tip);
 			b.visible = y > listTop - 10 && y < height - 30;
@@ -150,7 +159,79 @@ final class PickerScreen extends Screen {
 				icons.add(new PlacedIcon(option, x + 2, y + 2));
 			}
 		}
-		addRenderableWidget(new CtButton(width / 2 - 50, height - 26, 100, 20, "Back", () -> minecraft.setScreenAndShow(parent)));
+		addRenderableWidget(new CtButton(width / 2 - 50, height - 26, 100, 20, "Back", this::back));
+	}
+
+	private static final int TOKEN = 36;
+	private static final int CELL_W = 50;
+	private static final int CELL_H = 48;
+
+	/** The characters as tokens in a grid; the tabs (if there are any) in a row under them, then Back. */
+	private void initTokens() {
+		int listTop = 26;
+		int bottom = height - (tabs.isEmpty() ? 30 : 52);
+		List<Option> options = shown();
+		int columns = Math.max(1, Math.min((width - 16) / CELL_W, 10));
+		int rows = (options.size() + columns - 1) / columns;
+		maxScroll = Math.max(0, rows * CELL_H - (bottom - listTop));
+		scroll = Math.min(scroll, maxScroll);
+		int left = (width - Math.min(columns, Math.max(1, options.size())) * CELL_W) / 2;
+		for (int i = 0; i < options.size(); i++) {
+			Option option = options.get(i);
+			int x = left + (i % columns) * CELL_W;
+			int y = listTop - scroll + (i / columns) * CELL_H;
+			TokenButton b = new TokenButton(x, y, option);
+			b.visible = y >= listTop - 4 && y + CELL_H <= bottom + 6;
+			addRenderableWidget(b);
+		}
+		if (!tabs.isEmpty()) {
+			int tabW = Math.min(150, (width - 20) / tabs.size() - 4);
+			int tabsLeft = (width - tabs.size() * (tabW + 4) + 4) / 2;
+			for (int i = 0; i < tabs.size(); i++) {
+				String name = tabs.get(i);
+				long count = this.options.stream().filter(o -> name.equals(o.tab())).count();
+				CtButton button = new CtButton(tabsLeft + i * (tabW + 4), height - 48, tabW, 18, name + " (" + count + ")", () -> openTab(name));
+				addRenderableWidget(name.equals(tab) ? button.style(CtButton.Style.PRIMARY) : button);
+			}
+		}
+		addRenderableWidget(new CtButton(width / 2 - 50, height - 26, 100, 20, "Back", this::back));
+	}
+
+	/** A character to pick, as its token: the square tile with its icon, and its name under it. */
+	private final class TokenButton extends net.minecraft.client.gui.components.AbstractButton {
+		private final Option option;
+
+		TokenButton(int x, int y, Option option) {
+			super(x, y, CELL_W - 2, CELL_H - 2, Component.literal(option.label()));
+			this.option = option;
+			String tip = option.tooltip() == null || option.tooltip().isEmpty() ? option.label() : option.label() + ": " + option.tooltip();
+			setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tip)));
+		}
+
+		@Override
+		public void onPress(net.minecraft.client.input.InputWithModifiers input) {
+			back();
+			onPick.accept(option);
+		}
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
+			int x = getX() + (getWidth() - TOKEN) / 2;
+			int y = getY();
+			Ui.sprite(g, "seat", x, y, TOKEN, TOKEN);
+			if (isHoveredOrFocused()) {
+				Ui.sprite(g, "seat_rim", x, y, TOKEN, TOKEN, Ui.GOLD);
+			}
+			int icon = Icons.crispSize((int) (TOKEN * 0.66));
+			Icons.draw(g, option.character(), Icons.usualTeam(option.character()), x + (TOKEN - icon) / 2, y + (TOKEN - icon) / 2, icon, 0xFFFFFFFF);
+			Ui.centred(g, Ui.fit(option.label(), (int) ((getWidth() + 2) / 0.75f)), getX() + getWidth() / 2, y + TOKEN + 2, 0.75f,
+				isHoveredOrFocused() ? Ui.WHITE : Ui.TEXT, false);
+		}
+
+		@Override
+		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput output) {
+			defaultButtonNarrationText(output);
+		}
 	}
 
 	@Override
@@ -182,6 +263,15 @@ final class PickerScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		minecraft.setScreenAndShow(parent);
+		back();
+	}
+
+	/** Back to the screen this list was opened from; with none (opened from the world), it just closes. */
+	private void back() {
+		if (parent == null) {
+			super.onClose();
+		} else {
+			minecraft.setScreenAndShow(parent);
+		}
 	}
 }

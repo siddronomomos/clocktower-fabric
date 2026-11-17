@@ -19,7 +19,8 @@ import net.minecraft.server.permissions.PermissionLevel;
  *   <li>{@link StatePayload} (server to client): the player's grimoire state as JSON.</li>
  *   <li>{@link CardPayload} (server to client): an info card to show on screen.</li>
  *   <li>{@link LinePayload} (server to client): a feedback line, shown inside open screens.</li>
- *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower}).</li>
+ *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower} and the grimoire item),
+ *       the night card for a seat, or the list of players to ping.</li>
  *   <li>{@link IconsPayload} (server to client): the server's character icons, once per player.</li>
  *   <li>{@link ActionPayload} (client to server): something done in a screen.</li>
  * </ul>
@@ -74,9 +75,14 @@ public final class ClocktowerNetwork {
 		}
 	}
 
-	public record OpenPayload() implements CustomPacketPayload {
+	/**
+	 * Opens one of the mod's screens: {@code screen} "" is the grimoire, "card" the night card for {@code seat} (the
+	 * Storyteller's), "ping" the list of players to ping.
+	 */
+	public record OpenPayload(String screen, int seat) implements CustomPacketPayload {
 		public static final Type<OpenPayload> TYPE = new Type<>(ClocktowerMod.id("open"));
-		public static final StreamCodec<RegistryFriendlyByteBuf, OpenPayload> CODEC = StreamCodec.unit(new OpenPayload());
+		public static final StreamCodec<RegistryFriendlyByteBuf, OpenPayload> CODEC = StreamCodec.composite(
+			ByteBufCodecs.stringUtf8(32), OpenPayload::screen, ByteBufCodecs.VAR_INT, OpenPayload::seat, OpenPayload::new);
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {

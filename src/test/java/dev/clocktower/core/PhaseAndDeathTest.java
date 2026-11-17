@@ -32,23 +32,10 @@ class PhaseAndDeathTest {
 	}
 
 	@Test
-	void quietNightIsAnnounced() {
-		Game game = startedGame(7);
-		game.advancePhase();
-		assertTrue(publicTexts(game).contains("Nobody died last night."));
-	}
-
-	@Test
-	void dayDeathsAreAnnouncedImmediately() {
+	void aDayDeathIsAnnouncedAtOnceAndTheDeadGetAGhostVoteAndCantDieTwice() {
 		Game game = dayOne(7);
 		game.kill(2, DeathCause.DAY_KILL);
 		assertTrue(publicTexts(game).contains("P2 has died."));
-	}
-
-	@Test
-	void deadPlayerGetsGhostVoteAndCannotDieTwice() {
-		Game game = dayOne(7);
-		game.kill(2, DeathCause.DAY_KILL);
 		Seat seat = game.seat(2);
 		assertFalse(seat.isAlive());
 		assertTrue(seat.hasGhostVote());
@@ -56,7 +43,7 @@ class PhaseAndDeathTest {
 	}
 
 	@Test
-	void revivedPlayerIsRemovedFromTonightsDeaths() {
+	void revivedPlayerIsRemovedFromTonightsDeathsAndAQuietNightIsAnnounced() {
 		Game game = startedGame(7);
 		game.kill(1, DeathCause.NIGHT_KILL);
 		game.revive(1);

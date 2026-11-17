@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class ActionAbilityTest {
 	@Test
-	void nothingChangesUntilTheStorytellerAppliesASuggestion() {
+	void nothingChangesUntilTheStorytellerAppliesASuggestionAndADismissedOneIsGone() {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").toNightTwo();
 		AbilityResult kill = t.night(4, 3);
 		assertTrue(t.seat(3).isAlive(), "the mod only suggests");
@@ -21,15 +21,12 @@ class ActionAbilityTest {
 		t.runner().apply(kill.suggestions().getFirst().id());
 		assertFalse(t.seat(3).isAlive());
 		assertTrue(t.runner().pendingSuggestions().isEmpty());
-	}
 
-	@Test
-	void storytellerCanDismissASuggestion() {
-		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").toNightTwo();
-		AbilityResult kill = t.night(4, 3);
-		t.runner().dismiss(kill.suggestions().getFirst().id());
-		assertTrue(t.seat(3).isAlive());
-		assertThrows(GameRuleException.class, () -> t.runner().apply(kill.suggestions().getFirst().id()));
+		Table other = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").toNightTwo();
+		AbilityResult dismissed = other.night(4, 3);
+		other.runner().dismiss(dismissed.suggestions().getFirst().id());
+		assertTrue(other.seat(3).isAlive());
+		assertThrows(GameRuleException.class, () -> other.runner().apply(dismissed.suggestions().getFirst().id()));
 	}
 
 	@Test
@@ -123,22 +120,17 @@ class ActionAbilityTest {
 	}
 
 	@Test
-	void assassinSuggestsAKillThroughProtectionOnce() {
+	void assassinCanWaitThenSuggestsAKillThroughProtectionOnce() {
 		Table t = Table.of("monk", "assassin", "washerwoman", "imp", "empath").toNightTwo();
+		t.night(2);
+		t.next().next();
+		assertTrue(t.runner().nightPrompt(2).isPresent(), "declining doesn't use it up");
 		t.nightApplied(1, 3);
 		AbilityResult kill = t.nightApplied(2, 3);
 		assertEquals("Kill P3 (even if protected)", kill.suggestions().getFirst().text());
 		assertFalse(t.seat(3).isAlive());
 		t.next().next();
 		assertTrue(t.runner().nightPrompt(2).isEmpty(), "once per game");
-	}
-
-	@Test
-	void assassinCanWait() {
-		Table t = Table.of("monk", "assassin", "washerwoman", "imp", "empath").toNightTwo();
-		t.night(2);
-		t.next().next();
-		assertTrue(t.runner().nightPrompt(2).isPresent(), "declining doesn't use it up");
 	}
 
 	@Test

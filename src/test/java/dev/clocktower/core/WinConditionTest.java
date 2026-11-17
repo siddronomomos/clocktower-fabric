@@ -10,29 +10,22 @@ class WinConditionTest {
 	// In a 7-player test game, seats 1-5 are Townsfolk, 6 is the Minion, 7 is the Demon.
 
 	@Test
-	void demonExecutedProposesAGoodWinThatTheStorytellerConfirms() {
+	void demonExecutedProposesAGoodWinToTheStorytellerOnlyUntilTheyConfirmIt() {
 		Game game = dayOne(7);
 		game.execute(7, true);
 		assertEquals(Phase.DAY, game.phase(), "the game doesn't end until the Storyteller confirms");
 		assertTrue(game.result().isEmpty());
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
+		List<Message> sent = game.drainOutbox();
+		assertTrue(sent.stream().anyMatch(m -> m.audience().equals(Audience.storyteller()) && m.text().startsWith("Win condition met")));
+		assertTrue(sent.stream().filter(m -> !m.audience().equals(Audience.storyteller()))
+			.noneMatch(m -> m.text().contains("wins")), "players must not learn of a win before it's confirmed");
 
 		GameResult result = game.confirmWin();
 		assertEquals(Team.GOOD, result.winner());
 		assertEquals(Phase.ENDED, game.phase());
 		assertEquals(result, game.result().orElseThrow());
 		assertTrue(game.pendingWin().isEmpty());
-	}
-
-	@Test
-	void proposedWinIsToldOnlyToTheStoryteller() {
-		Game game = dayOne(7);
-		game.execute(7, true);
-		List<Message> sent = game.drainOutbox();
-		assertTrue(sent.stream().anyMatch(m -> m.audience().equals(Audience.storyteller()) && m.text().startsWith("Win condition met")));
-		assertTrue(sent.stream().filter(m -> !m.audience().equals(Audience.storyteller()))
-			.noneMatch(m -> m.text().contains("wins")), "players must not learn of a win before it's confirmed");
-		game.confirmWin();
 		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("Good wins! The Demon is dead."));
 	}
 
@@ -149,10 +142,11 @@ class WinConditionTest {
 	}
 
 	@Test
-	void confirmAndDismissNeedAWaitingWin() {
+	void confirmAndDismissNeedAWaitingWinAndThereIsNoneDuringSetup() {
 		Game game = dayOne(7);
 		assertThrows(GameRuleException.class, game::confirmWin);
 		assertThrows(GameRuleException.class, game::dismissWin);
+		assertTrue(seatedGame(5).checkWin().isEmpty());
 	}
 
 	@Test
@@ -168,10 +162,5 @@ class WinConditionTest {
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
 		assertTrue(game.log().stream().anyMatch(m -> m.audience().equals(Audience.storyteller())
 			&& m.text().contains("bug in an ability")));
-	}
-
-	@Test
-	void noWinnerDuringSetup() {
-		assertTrue(seatedGame(5).checkWin().isEmpty());
 	}
 }

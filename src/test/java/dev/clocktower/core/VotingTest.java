@@ -8,22 +8,19 @@ import org.junit.jupiter.api.Test;
 
 class VotingTest {
 	@Test
-	void thresholdIsHalfTheLivingPlayersRoundedUp() {
+	void thresholdIsHalfTheLivingPlayersRoundedUpTravellersIncluded() {
 		Game game = dayOne(7);
 		assertEquals(4, game.voteThreshold());
 		game.kill(1, DeathCause.DAY_KILL);
 		assertEquals(3, game.voteThreshold());
 		Game eight = dayOne(8);
 		assertEquals(4, eight.voteThreshold());
-	}
 
-	@Test
-	void livingTravellersCountTowardTheThreshold() {
-		Game game = dayOne(7);
-		game.addTraveller("t", "Tess", SCAPEGOAT, Team.GOOD);
-		assertEquals(4, game.voteThreshold()); // 8 living -> 4
-		game.addTraveller("u", "Uma", SCAPEGOAT, Team.GOOD);
-		assertEquals(5, game.voteThreshold()); // 9 living -> 5
+		Game travellers = dayOne(7);
+		travellers.addTraveller("t", "Tess", SCAPEGOAT, Team.GOOD);
+		assertEquals(4, travellers.voteThreshold()); // 8 living -> 4
+		travellers.addTraveller("u", "Uma", SCAPEGOAT, Team.GOOD);
+		assertEquals(5, travellers.voteThreshold()); // 9 living -> 5
 	}
 
 	@Test
@@ -69,56 +66,35 @@ class VotingTest {
 	}
 
 	@Test
-	void eachPlayerNominatesAndIsNominatedOncePerDay() {
+	void eachPlayerNominatesAndIsNominatedOncePerDayAndTheLimitsResetEachDay() {
 		Game game = dayOne(7);
 		vote(game, 1, 2);
 		assertThrows(GameRuleException.class, () -> game.nominate(1, 3), "nominator already used");
 		assertThrows(GameRuleException.class, () -> game.nominate(3, 2), "nominee already used");
 		game.nominate(3, 1);
-	}
-
-	@Test
-	void nominationLimitsResetEachDay() {
-		Game game = dayOne(7);
-		vote(game, 1, 2);
+		game.closeVote();
 		game.advancePhase();
 		game.advancePhase();
 		game.nominate(1, 2);
 	}
 
 	@Test
-	void deadPlayersCannotNominateButCanBeNominated() {
+	void whoMayNominateWhomAndWhen() {
+		assertThrows(GameRuleException.class, () -> startedGame(7).nominate(1, 2), "only by day");
 		Game game = dayOne(7);
 		game.kill(1, DeathCause.DAY_KILL);
-		assertThrows(GameRuleException.class, () -> game.nominate(1, 2));
+		assertThrows(GameRuleException.class, () -> game.nominate(1, 2), "the dead can't nominate");
 		game.nominate(2, 1);
+		assertThrows(GameRuleException.class, () -> game.nominate(3, 4), "one vote at a time");
+		game.closeVote();
+		assertEquals(3, game.nominate(3, 3).nomineeSeatId(), "a player may nominate themselves");
+		game.closeVote();
+		Seat traveller = game.addTraveller("t", "Tess", SCAPEGOAT, Team.GOOD);
+		assertEquals(traveller.id(), game.nominate(4, traveller.id()).nomineeSeatId(), "Travellers can be nominated for execution too");
 	}
 
 	@Test
-	void selfNominationIsAllowed() {
-		Game game = dayOne(7);
-		assertEquals(3, game.nominate(3, 3).nomineeSeatId());
-	}
-
-	@Test
-	void onlyOneVoteAtATime() {
-		Game game = dayOne(7);
-		game.nominate(1, 2);
-		assertThrows(GameRuleException.class, () -> game.nominate(3, 4));
-	}
-
-	@Test
-	void deadVoterSpendsGhostVoteAndCannotVoteAgain() {
-		Game game = dayOne(7);
-		game.kill(1, DeathCause.DAY_KILL);
-		vote(game, 2, 3, 1);
-		assertFalse(game.seat(1).hasGhostVote());
-		game.nominate(3, 4);
-		assertThrows(GameRuleException.class, () -> game.setHand(1, true));
-	}
-
-	@Test
-	void deadPlayerWhoLowersHandKeepsGhostVote() {
+	void aDeadVoterSpendsTheirGhostVoteButOneWhoLowersTheirHandKeepsIt() {
 		Game game = dayOne(7);
 		game.kill(1, DeathCause.DAY_KILL);
 		game.nominate(2, 3);
@@ -126,6 +102,10 @@ class VotingTest {
 		game.setHand(1, false);
 		game.closeVote();
 		assertTrue(game.seat(1).hasGhostVote());
+		vote(game, 4, 5, 1);
+		assertFalse(game.seat(1).hasGhostVote());
+		game.nominate(5, 6);
+		assertThrows(GameRuleException.class, () -> game.setHand(1, true));
 	}
 
 	@Test
@@ -144,12 +124,6 @@ class VotingTest {
 		assertTrue(game.aboutToDie().isEmpty());
 		assertTrue(game.currentVote().isEmpty());
 		assertThrows(GameRuleException.class, () -> game.nominate(1, 4));
-	}
-
-	@Test
-	void nominationsOnlyDuringTheDay() {
-		Game game = startedGame(7);
-		assertThrows(GameRuleException.class, () -> game.nominate(1, 2));
 	}
 
 	@Test
@@ -192,13 +166,6 @@ class VotingTest {
 		}
 		game.closeVote();
 		assertEquals(2, game.aboutToDie().orElseThrow().id());
-	}
-
-	@Test
-	void travellersCanBeNominatedForExecutionToo() {
-		Game game = dayOne(7);
-		Seat traveller = game.addTraveller("t", "Tess", SCAPEGOAT, Team.GOOD);
-		assertEquals(traveller.id(), game.nominate(1, traveller.id()).nomineeSeatId());
 	}
 
 	/** Nominates and closes a vote with the given hands raised. */

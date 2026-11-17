@@ -11,14 +11,15 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * The circle in the world, built from vanilla display entities with commands:
+ * The circle in the world, built from vanilla entities with commands:
  * <ul>
- *   <li>a cushion per seat (grey when dead, glowing red when marked for execution),</li>
- *   <li>an invisible seat on each cushion that the player rides,</li>
+ *   <li>a cushion per seat, which the player sits on: Minecraft's own cushion (grey when dead, glowing red when
+ *       marked for execution),</li>
  *   <li>a label above each seat (☠, ⚖ marked for execution, ✋ hand raised),</li>
  *   <li>a big number over each voter's head once the clock has counted them (1, 2, 3 ...),</li>
- *   <li>a clock in the middle: a short hand for the nominator, a long hand for the nominee that
- *       goes round while votes are counted, and a netherite hub,</li>
+ *   <li>a clock in the middle. While nobody is nominated it ticks like any clock. A nomination sends its hands
+ *       round clockwise: the short one to the nominator, the long one to the nominee; then the long hand goes
+ *       round while votes are counted,</li>
  *   <li>a text in the middle.</li>
  * </ul>
  * Seats go clockwise (seen from above) starting north of the centre, the same
@@ -30,13 +31,29 @@ import java.util.function.Consumer;
  */
 public final class CircleStage implements Stage {
 	static final String TAG = "clocktower";
-	static final double CUSHION_HEIGHT = 0.25;
+	/** How high a cushion's top is over the floor (about: the player is sat on it, wherever that puts them). */
+	static final double CUSHION_HEIGHT = 0.125;
+	/** The team a marked cushion is in, which makes its glow red. */
+	private static final String MARKED_TEAM = "ct_marked";
 	/** The hands lie on the floor like a clock face, so the centre stays free for executions. */
 	private static final double HAND_HEIGHT = 0.02;
 	/** The short hand lies on top of the long one. */
 	private static final double HOUR_HEIGHT = 0.08;
-	/** How long a hand takes to swing to a new nominator or nominee. */
+	/** How long a hand takes to swing to a new nominator or nominee: at least this, and this long for a whole turn. */
 	private static final int SWING_TICKS = 12;
+	private static final int FULL_TURN_TICKS = 44;
+	/** A display turns the short way round: a clockwise swing longer than this is made in steps. */
+	private static final double SWING_STEP = 120;
+	/** The idle clock: each hand moves once in this many ticks, quickly, like a hand that ticks. */
+	private static final int TICK_EVERY = 20;
+	private static final int TICK_MOVE = 3;
+	/** How far each hand goes with a tick, in degrees: the long one all the way round in a minute. */
+	private static final double LONG_TICK = 6;
+	private static final double SHORT_TICK = 0.5;
+	/** The short hand is this much of the long one. */
+	static final double SHORT_HAND = 0.9;
+	/** The hub is this much of the long hand across. */
+	private static final double HUB = 0.2;
 	/** The count above a voter's head: just over a seated player's head, below the label. */
 	private static final double COUNT_HEIGHT = 1.62;
 	/** Just above a seated player's head, so everyone in the circle can read it without looking up. */
@@ -44,16 +61,19 @@ public final class CircleStage implements Stage {
 	private static final int MAX_TELEPORT_TICKS = 59;
 	/** The resource pack recognises the executioner by how its name starts ("Executioner.axe.dies" ...). */
 	static final String EXECUTIONER_NAME = "Executioner";
-	private static final int MARKED_GLOW = 0xFF3030;
 
 	private final Consumer<String> commands;
 	private Settings settings;
 	private boolean built;
 	private List<Integer> builtSeats = List.of();
 	private final Map<Integer, SeatView> shown = new HashMap<>();
-	/** The seats the clock's hands point at (-1: straight up, north). */
+	/** The seats the clock's hands point at (-1: nobody; the hands tick). */
 	private int shownHourSeat = -1;
 	private int shownMinuteSeat = -1;
+	/** Which way each hand points (a yaw: 180 is north, and it grows clockwise), and how long its moves take. */
+	private double longYaw = 180;
+	private double shortYaw = 180;
+	private final Map<String, Integer> handTicks = new HashMap<>();
 	private final Map<Integer, Integer> shownNumbers = new HashMap<>();
 	private String shownCentre = "";
 	private View lastView;
@@ -119,6 +139,47 @@ public final class CircleStage implements Stage {
 		return (float) ((180 + Math.toDegrees(angle(index, count))) % 360);
 	}
 
+	/**
+	 * The parts of the chair round a seat's cushion: block, then how wide, how high and how deep it is, where its
+	 * middle is (to the player's right, and in front of them: the back is behind, so negative), and how high its
+	 * underside is. The player sits on the cushion on the floor, so it is a low wooden chair: a back with a darker
+	 * rail and two posts, and an armrest on each side.
+	 */
+	private static final Object[][] CHAIR = {
+		// The back: a panel between two posts, with a rail across the top. (A cushion is a block wide: the chair goes round it.)
+		{"minecraft:spruce_planks", 1.04, 0.80, 0.10, 0.0, -0.57, 0.0},
+		{"minecraft:dark_oak_planks", 1.28, 0.10, 0.14, 0.0, -0.57, 0.80},
+		{"minecraft:dark_oak_planks", 0.12, 1.02, 0.14, -0.58, -0.57, 0.0},
+		{"minecraft:dark_oak_planks", 0.12, 1.02, 0.14, 0.58, -0.57, 0.0},
+		// An armrest on each side: a low wall, a darker top, and a short post at its front.
+		{"minecraft:spruce_planks", 0.10, 0.36, 0.86, -0.58, -0.10, 0.0},
+		{"minecraft:spruce_planks", 0.10, 0.36, 0.86, 0.58, -0.10, 0.0},
+		{"minecraft:dark_oak_planks", 0.16, 0.06, 0.94, -0.58, -0.08, 0.36},
+		{"minecraft:dark_oak_planks", 0.16, 0.06, 0.94, 0.58, -0.08, 0.36},
+		{"minecraft:dark_oak_planks", 0.12, 0.36, 0.12, -0.58, 0.36, 0.0},
+		{"minecraft:dark_oak_planks", 0.12, 0.36, 0.12, 0.58, 0.36, 0.0},
+	};
+	/** How many entities a chair is (the world check counts them). */
+	public static final int CHAIR_PARTS = CHAIR.length;
+
+	/**
+	 * Builds the chair round a cushion: block displays, which nobody can bump into, sit on or break. They are turned
+	 * the way the seat faces, so the back is always on the far side from the centre.
+	 */
+	private void chair(String tags, double x, double floor, double z, double yaw) {
+		for (Object[] part : CHAIR) {
+			double w = (double) part[1];
+			double h = (double) part[2];
+			double d = (double) part[3];
+			// A block display's own corner is its origin: the part is moved so its middle is where it should be.
+			run(in() + "summon minecraft:block_display " + num(x) + " " + num(floor) + " " + num(z) + " {" + tags + "\"ct_chair\"],"
+				+ "Rotation:[" + num(yaw) + "f,0f],block_state:\"" + part[0] + "\","
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+				+ "translation:[" + num((double) part[4] - w / 2) + "f," + num((double) part[6]) + "f," + num((double) part[5] - d / 2) + "f],"
+				+ "scale:[" + num(w) + "f," + num(h) + "f," + num(d) + "f]}}");
+		}
+	}
+
 	// ----------------------------------------------------------------- view
 
 	@Override
@@ -130,6 +191,8 @@ public final class CircleStage implements Stage {
 		List<Integer> ids = view.seats().stream().map(SeatView::seatId).toList();
 		if (!built || !ids.equals(builtSeats)) {
 			build(view);
+			// The circle was built again while a show is being watched: the stand-ins sit down again.
+			List.copyOf(watching.keySet()).forEach(this::putStandIn);
 		}
 		int count = view.seats().size();
 		for (int i = 0; i < count; i++) {
@@ -137,6 +200,9 @@ public final class CircleStage implements Stage {
 			SeatView before = shown.get(seat.seatId());
 			if (before == null || before.alive() != seat.alive() || before.marked() != seat.marked()) {
 				run(entity("ct_cushion", seat.seatId()) + " " + cushionData(seat));
+				if (before != null && before.marked() != seat.marked()) {
+					run("team " + (seat.marked() ? "join " + MARKED_TEAM : "leave") + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
+				}
 			}
 			if (before == null || !label(before).equals(label(seat))) {
 				run(entity("ct_label", seat.seatId()) + " {text:" + label(seat) + "}");
@@ -156,20 +222,25 @@ public final class CircleStage implements Stage {
 		}
 
 	/**
-	 * The clock has two hands. When someone is nominated, the short hand swings to the nominator
-	 * and the long hand to the nominee. While the votes are counted, the long hand goes round
-	 * from player to player, stopping at each.
+	 * The clock has two hands. While nobody is nominated they tick (see {@link #tick}). When someone is nominated,
+	 * the short hand swings clockwise to the nominator and the long hand to the nominee. While the votes are
+	 * counted, the long hand goes round from player to player, stopping at each.
 	 */
 	private void moveHands(View view) {
 		int count = view.seats().size();
+		ClockView clock = view.clock();
+		if (ticking(view)) {
+			shownHourSeat = -1;
+			shownMinuteSeat = -1;
+			return;
+		}
 		if (view.nominator() >= 0 && view.nominator() != shownHourSeat) {
 			int index = indexOf(view, view.nominator());
 			if (index >= 0) {
-				turn("ct_hour", HOUR_HEIGHT, index, count, SWING_TICKS);
+				shortYaw = swing("ct_hour", HOUR_HEIGHT, shortYaw, yawToSeat(index, count));
 				shownHourSeat = view.nominator();
 			}
 		}
-		ClockView clock = view.clock();
 		int target = clock != null ? clock.toSeat() : view.nominee();
 		if (target < 0 || target == shownMinuteSeat) {
 			return;
@@ -178,17 +249,64 @@ public final class CircleStage implements Stage {
 		if (index < 0) {
 			return;
 		}
-		boolean counting = clock != null && clock.countdown() == 0;
-		turn("ct_hand", HAND_HEIGHT, index, count, counting ? Math.min(MAX_TELEPORT_TICKS, clock.moveTicks()) : SWING_TICKS);
+		if (clock != null && clock.countdown() == 0) {
+			// Counting: on to the next player, in the time the settings give it.
+			longYaw = yawToSeat(index, count);
+			point("ct_hand", HAND_HEIGHT, longYaw, Math.min(MAX_TELEPORT_TICKS, clock.moveTicks()), 0, false);
+		} else {
+			longYaw = swing("ct_hand", HAND_HEIGHT, longYaw, yawToSeat(index, count));
+		}
 		shownMinuteSeat = target;
 	}
 
-	/** Turns a hand to point at a seat, smoothly over {@code ticks}. */
-	private void turn(String hand, double height, int index, int count, int ticks) {
+	/** Nobody is nominated and no votes are being counted: the clock just ticks. */
+	private static boolean ticking(View view) {
+		return view.nominator() < 0 && view.nominee() < 0 && view.clock() == null;
+	}
+
+	/**
+	 * Sends a hand round <em>clockwise</em> from where it points to {@code to}, however far that is. A display
+	 * turns the short way round, so a long swing is made in steps of at most a third of a turn, one after another.
+	 *
+	 * @return where the hand points afterwards
+	 */
+	private double swing(String hand, double height, double from, double to) {
+		double turn = ((to - from) % 360 + 360) % 360;
+		if (turn < 0.5) {
+			return to;
+		}
+		int steps = (int) Math.ceil(turn / SWING_STEP);
+		int each = Math.max(2, (int) Math.round(Math.max(SWING_TICKS, turn / 360 * FULL_TURN_TICKS) / steps));
+		for (int i = 1; i <= steps; i++) {
+			point(hand, height, from + turn * i / steps, each, (i - 1) * each, true);
+		}
+		return to;
+	}
+
+	/**
+	 * Turns a hand to point along a yaw, smoothly over {@code ticks}, starting {@code delay} ticks from now. With
+	 * {@code early}, a change in how long a turn takes is told to the hand a tick before the turn itself: a player's
+	 * game only uses it for moves it hears of afterwards. (The count keeps one speed, and its timing, without that.)
+	 */
+	private void point(String hand, double height, double yaw, int ticks, int delay, boolean early) {
 		Settings.Circle c = settings.circle();
-		run("data merge entity @e[tag=" + hand + ",limit=1] {teleport_duration:" + ticks + "}");
-		run(in() + "tp @e[tag=" + hand + ",limit=1] " + num(c.x()) + " " + num(c.y() + height) + " " + num(c.z()) + " "
-			+ num(yawToSeat(index, count)) + " 0");
+		String turn = in() + "tp @e[tag=" + hand + ",limit=1] " + num(c.x()) + " " + num(c.y() + height) + " " + num(c.z()) + " "
+			+ num(((yaw % 360) + 360) % 360) + " 0";
+		if (handTicks.getOrDefault(hand, -1) != ticks) {
+			handTicks.put(hand, ticks);
+			String set = "data merge entity @e[tag=" + hand + ",limit=1] {teleport_duration:" + ticks + "}";
+			if (delay == 0) {
+				run(set);
+			} else {
+				schedule(delay, List.of(set));
+			}
+			delay += early ? 1 : 0;
+		}
+		if (delay == 0) {
+			run(turn);
+		} else {
+			schedule(delay, List.of(turn));
+		}
 	}
 
 	private static int indexOf(View view, int seatId) {
@@ -205,18 +323,26 @@ public final class CircleStage implements Stage {
 		removeAll();
 		Settings.Circle c = settings.circle();
 		int count = view.seats().size();
+		// A marked cushion glows red: a cushion's glow takes the colour of its team.
+		run("team add " + MARKED_TEAM);
+		run("team modify " + MARKED_TEAM + " color red");
 		for (int i = 0; i < count; i++) {
 			SeatView seat = view.seats().get(i);
 			double[] place = seatPlace(i, count);
 			double[] p = {place[0], place[2]};
 			double floor = place[1];
 			String tags = "Tags:[\"" + TAG + "\",\"ct_s" + seat.seatId() + "\",";
-			run(in() + "summon minecraft:block_display " + num(p[0]) + " " + num(floor) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\"],"
-				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.4f,0f,-0.4f],"
-				+ "scale:[0.8f," + num(CUSHION_HEIGHT) + "f,0.8f]}," + cushionData(seat).substring(1));
-			float facing = (yawToSeat(i, count) + 180) % 360;
-			run(in() + "summon minecraft:item_display " + num(p[0]) + " " + num(floor + CUSHION_HEIGHT) + " " + num(p[1])
-				+ " {" + tags + "\"ct_seat\"],Rotation:[" + num(facing) + "f,0f]}");
+			// The cushion is the seat: Minecraft's own, which a player sits on. Nobody can break it or carry it off.
+			// (It is told where it is and which block that is in its own data too: Minecraft checks the one against the
+			// other as it reads them, before the command has put it in place, and logs an error for each cushion otherwise.)
+			run(in() + "summon minecraft:cushion " + num(p[0]) + " " + num(floor) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\",\"ct_seat\"],"
+				+ "Pos:[" + num(p[0]) + "d," + num(floor) + "d," + num(p[1]) + "d],"
+				+ "block_pos:[I;" + (int) Math.floor(p[0]) + "," + (int) Math.floor(floor) + "," + (int) Math.floor(p[1]) + "],"
+				+ "Invulnerable:1b,Rotation:[" + num(facingCentre(i, count)) + "f,0f]," + cushionData(seat).substring(1));
+			if (seat.marked()) {
+				run("team join " + MARKED_TEAM + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
+			}
+			chair(tags, p[0], floor, p[1], facingCentre(i, count));
 			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + LABEL_HEIGHT) + " " + num(p[1])
 				+ " {" + tags + "\"ct_label\"],billboard:\"center\",background:0,shadow:1b,text:" + label(seat) + "}");
 			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + COUNT_HEIGHT) + " " + num(p[1])
@@ -226,14 +352,15 @@ public final class CircleStage implements Stage {
 			shownNumbers.put(seat.seatId(), seat.voteNumber());
 			shown.put(seat.seatId(), seat);
 		}
-		// The long hand (minute hand) reaches almost to the nearest cushion; the short one (hour hand) half way.
+		// The long hand reaches almost to the nearest cushion; the short one is nearly as long. Everything about the
+		// clock is in proportion to that length: how broad the hands are, and how big the hub.
 		double nearest = Double.MAX_VALUE;
 		for (int i = 0; i < count; i++) {
 			double[] place = seatPlace(i, count);
 			nearest = Math.min(nearest, Math.hypot(place[0] - c.x(), place[2] - c.z()));
 		}
 		double handLength = Math.max(1.0, (count == 0 ? c.radiusFor(count) : nearest) - 1.0);
-		double hourLength = Math.max(0.7, handLength * 0.55);
+		double hourLength = handLength * SHORT_HAND;
 		if (settings.drawnClock()) {
 			drawnClock(handLength, hourLength);
 		} else {
@@ -244,25 +371,33 @@ public final class CircleStage implements Stage {
 			+ " {Tags:[\"" + TAG + "\",\"ct_centre\"],billboard:\"center\",text:" + shownCentre + "}");
 		shownHourSeat = -1;
 		shownMinuteSeat = -1;
+		longYaw = 180;
+		shortYaw = 180;
+		handTicks.clear();
 		built = true;
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
 	}
 
-	/** The clock made of blocks: gold hands and a netherite hub, which every player sees. */
+	/** The yaw that looks from a seat at the centre: the way its cushion, its player and their stand-in face. */
+	private float facingCentre(int index, int count) {
+		return (yawToSeat(index, count) + 180) % 360;
+	}
+
+	/** The clock made of blocks: a gold long hand, a grey short hand and a netherite hub, which every player sees. */
 	private void blockClock(double handLength, double hourLength) {
 		Settings.Circle c = settings.circle();
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.07f,0f,0f],"
-			+ "scale:[0.14f,0.06f," + num(handLength) + "f]}}");
+			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-handLength * 0.015) + "f,0f,0f],"
+			+ "scale:[" + num(handLength * 0.03) + "f,0.06f," + num(handLength) + "f]}}");
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.12f,0f,0f],"
-			+ "scale:[0.24f,0.06f," + num(hourLength) + "f]}}");
+			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f],block_state:\"minecraft:iron_block\","
+			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-hourLength * 0.015) + "f,0f,0f],"
+			+ "scale:[" + num(hourLength * 0.03) + "f,0.06f," + num(hourLength) + "f]}}");
 		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y()) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:\"minecraft:netherite_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.18f,0f,-0.18f],"
-			+ "scale:[0.36f,0.16f,0.36f]}}");
+			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-handLength * HUB * 0.2) + "f,0f,"
+			+ num(-handLength * HUB * 0.2) + "f],scale:[" + num(handLength * HUB * 0.4) + "f,0.16f," + num(handLength * HUB * 0.4) + "f]}}");
 	}
 
 	/**
@@ -282,15 +417,15 @@ public final class CircleStage implements Stage {
 		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f]," + clockItem("clock_hand_long")
 			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(handLength / 2) + "f],"
-			+ "scale:[" + num(handLength) + "f,1f,1f]}}");
+			+ "scale:[" + num(handLength) + "f," + num(handLength) + "f,1f]}}");
 		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f]," + clockItem("clock_hand_short")
 			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(hourLength / 2) + "f],"
-			+ "scale:[" + num(hourLength) + "f,1f,1f]}}");
+			+ "scale:[" + num(hourLength) + "f," + num(hourLength) + "f,1f]}}");
 		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + 0.12) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"]," + clockItem("clock_hub")
 			+ ",transformation:{left_rotation:" + LIE_FLAT + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],"
-			+ "scale:[0.9f,0.9f,2f]}}");
+			+ "scale:[" + num(handLength * HUB) + "f," + num(handLength * HUB) + "f,2f]}}");
 	}
 
 	/** An item display's item, shown with one of the mod's item models. */
@@ -299,11 +434,24 @@ public final class CircleStage implements Stage {
 	}
 
 	private void removeAll() {
+		// Body models (stand-ins, the shows' figures) and crows go without a death scene: they are whisked far overhead,
+		// out of the circle's tag, and die there a tick later. Killed where they are, each would topple over, red.
+		run("kill @e[tag=" + GONE + "]");
+		for (String type : new String[] {"minecraft:mannequin", "minecraft:parrot"}) {
+			String living = "@e[type=" + type + ",tag=" + TAG + "]";
+			run("execute as " + living + " run ride @s dismount");
+			run("execute as " + living + " run tag @s add " + GONE);
+			run("execute as " + living + " at @s run tp @s ~ ~300 ~");
+		}
+		run("execute as @e[tag=" + GONE + "] run tag @s remove " + TAG);
 		run("kill @e[tag=" + TAG + "]");
+		schedule(1, List.of("execute as @e[tag=" + GONE + "] run data merge entity @s {DeathTime:19s}", "kill @e[tag=" + GONE + "]"));
+		standIns.clear();
 		shown.clear();
 		shownNumbers.clear();
 		shownHourSeat = -1;
 		shownMinuteSeat = -1;
+		handTicks.clear();
 		shownCentre = "";
 		built = false;
 		builtSeats = List.of();
@@ -311,8 +459,7 @@ public final class CircleStage implements Stage {
 
 	private String cushionData(SeatView seat) {
 		Settings.Circle c = settings.circle();
-		return "{block_state:\"" + (seat.alive() ? c.cushion() : c.deadCushion()) + "\",Glowing:"
-			+ (seat.marked() ? "1b" : "0b") + ",glow_color_override:" + (seat.marked() ? MARKED_GLOW : -1) + "}";
+		return "{color:\"" + (seat.alive() ? c.cushion() : c.deadCushion()) + "\",Glowing:" + (seat.marked() ? "1b" : "0b") + "}";
 	}
 
 	/** The text above a seat, as an SNBT text component. Shows only public things. */
@@ -410,13 +557,13 @@ public final class CircleStage implements Stage {
 			double[] place = seatPlace(index, builtSeats.size());
 			double[] p = {place[0], place[2]};
 			String player = seat.player().toString();
-			String seatEntity = "@e[type=minecraft:item_display,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
+			String seatEntity = "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
 			String standing = "execute as " + player + " unless entity @s[tag=ct_seated] ";
 			run("tag " + player + " remove ct_seated");
 			run("execute as " + seatEntity + " on passengers run tag @s add ct_seated");
 			run(standing + "run ride @s dismount");
 			run(standing + "in " + settings.circle().dimension() + " run tp @s " + num(p[0]) + " "
-				+ num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]));
+				+ num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]) + " " + num(facingCentre(index, builtSeats.size())) + " 0");
 			run(standing + "run ride @s mount " + seatEntity);
 		}
 	}
@@ -433,8 +580,10 @@ public final class CircleStage implements Stage {
 		// Someone who left during a show comes back as a spectator: they get their game mode back before they sit.
 		Shows.fromSpectator(seat.player()).forEach(this::run);
 		run("ride " + player + " dismount");
-		run(in() + "tp " + player + " " + num(p[0]) + " " + num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]));
-		run("ride " + player + " mount @e[type=minecraft:item_display,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]");
+		// They face the centre, as their cushion does (and as their stand-in did, if a show has just ended).
+		run(in() + "tp " + player + " " + num(p[0]) + " " + num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]) + " "
+			+ num(facingCentre(index, count)) + " 0");
+		run("ride " + player + " mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]");
 	}
 
 	// ------------------------------------------------------------ shows
@@ -466,6 +615,112 @@ public final class CircleStage implements Stage {
 		shows.revive(seat);
 	}
 
+	@Override
+	public void gameOver(boolean goodWon) {
+		shows.gameOver(goodWon);
+	}
+
+	@Override
+	public void reveal(SeatView seat, String character, String type, boolean good, int delayTicks) {
+		shows.reveal(seat, character, type, good, delayTicks);
+	}
+
+	@Override
+	public void title(UUID who, String title, String subtitle, String colour) {
+		String as = "execute as " + who + " run title @s ";
+		run(as + "times 10 70 20");
+		run(as + "subtitle {text:\"" + escape(subtitle) + "\",color:\"white\"}");
+		run(as + "title {text:\"" + escape(title) + "\",color:\"" + colour + "\",bold:true}");
+	}
+
+	private static String escape(String text) {
+		return text == null ? "" : text.replace("\\", "\\\\").replace("\"", "\\\"");
+	}
+
+	// ------------------------------------------------- the audience of a show
+
+	/**
+	 * How many shows each seat's player is watching, now or soon. While it is any, they are a spectator (free to
+	 * fly round and look), and a stand-in with their skin sits in their seat, so the circle never looks empty.
+	 */
+	private final Map<Integer, Integer> watching = new HashMap<>();
+	/** The seats a stand-in sits in at this moment. */
+	private final java.util.Set<Integer> standIns = new java.util.HashSet<>();
+	/** The seats a show is about at this moment: the show's own figure of the player is there instead. */
+	private final Map<Integer, Integer> subjects = new HashMap<>();
+
+	/**
+	 * Everyone watches a show as a spectator: from {@code from} ticks from now until {@code until}, every seat but
+	 * the show's own ({@code subject}, or -1) has a stand-in sitting in it, and its player is in spectator mode,
+	 * lifted up behind their own seat and looking at {@code lookAt}. When the last show they are watching is over
+	 * they get their game mode back and sit down again.
+	 *
+	 * <p>Not while everyone is at home: what happens in the square then is nobody's to see.
+	 *
+	 * @param until ticks from now, or a negative number for "until the game is closed" (the end of the game)
+	 */
+	void audience(int from, int until, int subject, String lookAt) {
+		if (lastView == null || !built || atHome) {
+			return;
+		}
+		for (SeatView seat : lastView.seats()) {
+			int id = seat.seatId();
+			if (!builtSeats.contains(id)) {
+				continue;
+			}
+			if (id == subject) {
+				schedule(from, List.of("__subject " + id));
+				if (until >= 0) {
+					schedule(until, List.of("__unsubject " + id));
+				}
+				continue;
+			}
+			watching.merge(id, 1, Integer::sum);
+			schedule(from, List.of("__standin " + id));
+			if (seat.player() != null) {
+				schedule(from, shows.toAudience(seat, lookAt));
+				if (until >= 0) {
+					seatAfter(until + 1, seat);
+				} else {
+					// Until the game is closed: nothing seats them, and closing it gives their game mode back.
+					pendingSeats.put(id, seat);
+					pendingShows.merge(id, 1, Integer::sum);
+				}
+			}
+			if (until >= 0) {
+				schedule(until, List.of("__unwatch " + id));
+			}
+		}
+	}
+
+	/** Sits a stand-in in a seat whose player is watching a show, unless one is there or the show is about them. */
+	private void putStandIn(int seatId) {
+		SeatView seat = shown.get(seatId);
+		if (seat == null || !built || watching.getOrDefault(seatId, 0) <= 0 || subjects.containsKey(seatId) || !standIns.add(seatId)) {
+			return;
+		}
+		shows.standInFor(seat).forEach(this::run);
+	}
+
+	/** Takes a seat's stand-in away without a death scene: whisked overhead, where it is gone at once. */
+	private void takeStandIn(int seatId) {
+		if (!standIns.remove(seatId)) {
+			return;
+		}
+		String who = "@e[tag=" + standInTag(seatId) + "]";
+		run("execute as " + who + " run ride @s dismount");
+		run("execute as " + who + " at @s run tp @s ~ ~300 ~");
+		schedule(1, List.of("execute as " + who + " run data merge entity @s {DeathTime:19s}", "kill " + who));
+	}
+
+	/** Figures on their way out of the world (see {@link #removeAll}). */
+	private static final String GONE = "ct_gone";
+
+	/** The tag of the stand-in that sits in a seat while its player watches a show. */
+	static String standInTag(int seatId) {
+		return "ct_standin_s" + seatId;
+	}
+
 	Settings settings() {
 		return settings;
 	}
@@ -495,6 +750,34 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
+	public void actionBar(UUID who, String text) {
+		// ("title" takes players only, and won't take a bare id for one: so it is run as them, on themselves.)
+		run("execute as " + who + " run title @s actionbar {text:\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\",color:\"gold\"}");
+	}
+
+	/** How long a door stays marked after "Show the doors", in ticks. */
+	public static final int DOOR_SHOWN_TICKS = 200;
+
+	@Override
+	public void showDoor(String dimension, Settings.Door door, String name) {
+		double[] in = Doors.towards(door.inside());
+		String label = name.replace("\\", "\\\\").replace("\"", "\\\"");
+		String where = "execute in " + dimension + " run ";
+		// Its name over the doorway, and "inside" a block and a half into the house; both go again by themselves.
+		run(where + "summon minecraft:text_display " + num(door.x()) + " " + num(door.y() + 2.2) + " " + num(door.z())
+			+ " {Tags:[\"" + TAG + "\",\"ct_door_mark\"],billboard:\"center\",shadow:1b,see_through:1b,text:{text:\"" + label + "\",color:\"gold\"}}");
+		run(where + "summon minecraft:text_display " + num(door.x() + in[0] * 1.5) + " " + num(door.y() + 1.4) + " " + num(door.z() + in[1] * 1.5)
+			+ " {Tags:[\"" + TAG + "\",\"ct_door_mark\"],billboard:\"center\",shadow:1b,see_through:1b,text:{text:\"inside\",color:\"green\"}}");
+		// The doorway itself: a line of sparks across its width.
+		for (int tick = 0; tick < DOOR_SHOWN_TICKS; tick += 10) {
+			double half = door.width() / 2.0;
+			schedule(tick, List.of(where + "particle minecraft:end_rod " + num(door.x()) + " " + num(door.y() + 1) + " " + num(door.z()) + " "
+				+ num(Math.abs(in[1]) * half * 0.6 + 0.02) + " 0.6 " + num(Math.abs(in[0]) * half * 0.6 + 0.02) + " 0 12 force"));
+		}
+		schedule(DOOR_SHOWN_TICKS, List.of("kill @e[tag=ct_door_mark]"));
+	}
+
+	@Override
 	public void teleport(UUID who, String dimension, double x, double y, double z) {
 		run("execute in " + dimension + " run tp " + who + " " + num(x) + " " + num(y) + " " + num(z));
 	}
@@ -513,16 +796,54 @@ public final class CircleStage implements Stage {
 		teleport(who, settings.circle().dimension(), p[0] + dx / length * 1.2, p[1], p[2] + dz / length * 1.2);
 	}
 
+	/** The key in an item's custom data that says which of the mod's shortcut items it is. */
+	public static final String ITEM_DATA = "clocktower_ui";
+	private static final String ITEM_BASE = "minecraft:rabbit_foot";
+	/** The shortcut items: what each is called in its data, its picture, its name, and what it says underneath. */
+	private static final String[][] ITEMS = {
+		{"hand", "ui_hand", "Raise or lower your hand", "To speak, or to vote while a vote is open"},
+		{"grimoire", "ui_grimoire", "Grimoire", "Opens your grimoire"},
+		{"ping", "ui_ping", "Ping a player", "Tells someone you want to talk to them"}};
+
+	@Override
+	public void giveItems(UUID player, boolean storyteller) {
+		for (String[] item : ITEMS) {
+			if (storyteller && !item[0].equals("grimoire")) {
+				continue;
+			}
+			// Only if they don't carry one already, and into a free slot: nothing of theirs is replaced. (Underneath it is
+			// a rabbit's foot: an item that does nothing when used and unlocks no recipes, so no toast pops up.)
+			run("execute as " + player + " unless items entity @s container.* " + itemTest(item[0]) + " run give @s " + ITEM_BASE + "["
+				+ "minecraft:item_model=\"clocktower:" + item[1] + "\",minecraft:custom_name={text:\"" + item[2] + "\",italic:0b,color:\"gold\"},"
+				+ "minecraft:lore=[{text:\"" + item[3] + "\",italic:0b,color:\"gray\"}],minecraft:custom_data={" + ITEM_DATA + ":\"" + item[0]
+				+ "\"},minecraft:max_stack_size=1]");
+		}
+	}
+
+	@Override
+	public void takeItems(UUID player) {
+		for (String[] item : ITEMS) {
+			run("execute as " + player + " run clear @s " + itemTest(item[0]));
+		}
+	}
+
+	/** Any item that is one of the mod's shortcut items of this kind. */
+	private static String itemTest(String kind) {
+		return "*[minecraft:custom_data~{" + ITEM_DATA + ":\"" + kind + "\"}]";
+	}
+
 	@Override
 	public void clear() {
 		// A show cut short by the end of the game: whoever was watching their own gets their game mode back.
 		for (SeatView seat : pendingSeats.values()) {
 			Shows.fromSpectator(seat.player()).forEach(this::run);
 		}
-		removeAll();
 		scheduled.clear();
+		removeAll();
 		pendingSeats.clear();
 		pendingShows.clear();
+		watching.clear();
+		subjects.clear();
 		atHome = false;
 		lastView = null;
 	}
@@ -546,9 +867,35 @@ public final class CircleStage implements Stage {
 	@Override
 	public void tick() {
 		now++;
+		if (built && lastView != null && ticking(lastView) && now % TICK_EVERY == 0) {
+			// Nobody is nominated: the clock ticks, a step a second, like any clock.
+			longYaw = (longYaw + LONG_TICK) % 360;
+			shortYaw = (shortYaw + SHORT_TICK) % 360;
+			point("ct_hand", HAND_HEIGHT, longYaw, TICK_MOVE, 0, true);
+			point("ct_hour", HOUR_HEIGHT, shortYaw, TICK_MOVE, 0, true);
+		}
 		while (!scheduled.isEmpty() && scheduled.firstKey() <= now) {
 			for (String command : scheduled.pollFirstEntry().getValue()) {
-				if (command.startsWith("__seat ")) {
+				if (command.startsWith("__standin ")) {
+					putStandIn(Integer.parseInt(command.substring(10)));
+				} else if (command.startsWith("__unwatch ")) {
+					int id = Integer.parseInt(command.substring(10));
+					if (watching.merge(id, -1, Integer::sum) <= 0) {
+						watching.remove(id);
+						takeStandIn(id);
+					}
+				} else if (command.startsWith("__subject ")) {
+					// The show is about this seat: its own figure sits there, so the stand-in makes room.
+					int id = Integer.parseInt(command.substring(10));
+					subjects.merge(id, 1, Integer::sum);
+					takeStandIn(id);
+				} else if (command.startsWith("__unsubject ")) {
+					int id = Integer.parseInt(command.substring(12));
+					if (subjects.merge(id, -1, Integer::sum) <= 0) {
+						subjects.remove(id);
+						putStandIn(id);
+					}
+				} else if (command.startsWith("__seat ")) {
 					int id = Integer.parseInt(command.substring(7));
 					if (pendingShows.merge(id, -1, Integer::sum) > 0) {
 						continue; // another show about them is still running

@@ -14,14 +14,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The night helper in the grimoire: the true answer and what may change it, who won't wake, and teleporting. */
+/** The night helper in the grimoire: the true answer and what may change it, and who won't wake. */
 class NightHelperTest {
 	private FakeMessenger chat;
 	private Controller controller;
 	private final List<String> commands = new ArrayList<>();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
-	private Players.Location player2At;
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
 	@TempDir
@@ -47,10 +46,7 @@ class NightHelperTest {
 
 			@Override
 			public Optional<Location> locationOf(UUID id) {
-				if (id.equals(host.id())) {
-					return Optional.of(new Location("minecraft:overworld", 40, 70, 40));
-				}
-				return id.equals(players.get(1).id()) ? Optional.ofNullable(player2At) : Optional.empty();
+				return id.equals(host.id()) ? Optional.of(new Location("minecraft:overworld", 40, 70, 40)) : Optional.empty();
 			}
 		}, null);
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
@@ -96,26 +92,6 @@ class NightHelperTest {
 				assertTrue(step.get("wakes").getAsBoolean(), "the Demon wakes");
 			}
 		}
-	}
-
-	@Test
-	void theStorytellerTeleportsToAPlayerTheirHomeOrTheirSeat() {
-		player2At = new Players.Location("minecraft:overworld", 12.5, 65, -3.5);
-		commands.clear();
-		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":2}");
-		assertTrue(commands.contains("execute in minecraft:overworld run tp " + host.id() + " 12.5 65 -3.5"), commands.toString());
-
-		player2At = null; // offline
-		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":2}"); // the Storyteller stands at (40, 70, 40)
-		commands.clear();
-		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":2}");
-		assertTrue(commands.contains("execute in minecraft:overworld run tp " + host.id() + " 40.5 70 40.5"), commands.toString());
-
-		commands.clear();
-		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
-		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run tp " + host.id() + " ")),
-			"no home: by their seat");
-		assertTrue(chat.received(host.id(), "Player3 is offline: you're at their seat."));
 	}
 
 	@Test

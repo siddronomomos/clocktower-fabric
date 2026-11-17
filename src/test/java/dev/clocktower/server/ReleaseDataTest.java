@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Loading the toolmaker files (roles.json, jinxes.json, nightsheet.json) from config/clocktower/botc.
- * The made-up characters here only mimic the files' shape; the official data is never part of the mod.
+ * Loading the toolmaker files (roles.json, jinxes.json, nightsheet.json): the copies that come with the mod, or
+ * newer ones in config/clocktower/botc. The made-up characters here only mimic the files' shape.
  */
 class ReleaseDataTest {
 	private static final String ROLES = """
@@ -59,7 +59,37 @@ class ReleaseDataTest {
 	}
 
 	@Test
-	void rolesLoadAndTheBaseEditionsBecomeScripts() throws IOException {
+	void theThreeBaseScriptsComeWithTheMod() {
+		// Nothing in the config folder: the mod's own copies of the files are used.
+		ServerData data = ServerData.load(config);
+		assertEquals(List.of(), data.problems());
+		assertEquals("Trouble Brewing", data.script("tb").orElseThrow().name());
+		assertEquals("Sects & Violets", data.script("snv").orElseThrow().name());
+		assertEquals("Bad Moon Rising", data.script("bmr").orElseThrow().name());
+		for (String key : List.of("tb", "snv", "bmr")) {
+			List<RoleDefinition> characters = data.script(key).orElseThrow().characters();
+			assertEquals(key.equals("tb") ? 22 : 25, characters.stream().filter(c -> c.type() != CharacterType.TRAVELLER).count(), key);
+			assertTrue(characters.stream().noneMatch(c -> c.type() == CharacterType.FABLED || c.type() == CharacterType.LORIC), key);
+		}
+		assertTrue(data.registry().find("imp").isPresent());
+		assertFalse(data.nightOrder().firstNight().isEmpty(), "and the night order that comes with them");
+		// The mod's own content alone (as the tests of the engine use it) has none of this.
+		assertTrue(ServerData.builtInOnly().script("tb").isEmpty());
+	}
+
+	@Test
+	void filesInTheConfigFolderReplaceTheModsCopiesButAnEarlierPackWinsAnIdClash() throws IOException {
+		ServerData data = loadWith(ROLES, null, null);
+		assertEquals(List.of(), data.problems());
+		assertTrue(data.registry().find("bellwether").isPresent());
+		assertTrue(data.registry().find("imp").isEmpty(), "only the folder's characters, not the mod's copies as well");
+		assertEquals(CharacterType.TOWNSFOLK, data.registry().find("seamstress").orElseThrow().type());
+		assertTrue(data.notes().stream().anyMatch(n -> n.contains("\"seamstress\" was left out")));
+		assertTrue(data.registry().find("oracle").isPresent(), "the rest of the file still loads");
+	}
+
+	@Test
+	void rolesLoadTheBaseEditionsBecomeScriptsAndTheJinxesAndNightSheetAreUsed() throws IOException {
 		ServerData data = loadWith(ROLES, JINXES, NIGHT_SHEET);
 		assertEquals(List.of(), data.problems());
 		assertTrue(data.registry().find("bellwether").isPresent());
@@ -71,24 +101,11 @@ class ReleaseDataTest {
 			tb.characters().stream().map(RoleDefinition::id).toList(), "its edition only, without Fabled");
 		assertEquals("Sects & Violets", data.script("snv").orElseThrow().name());
 		assertTrue(data.script("bmr").isEmpty(), "an edition with no characters gets no script");
-	}
 
-	@Test
-	void jinxesAndTheNightSheetAreUsed() throws IOException {
-		ServerData data = loadWith(ROLES, JINXES, NIGHT_SHEET);
 		assertTrue(data.registry().jinxes().stream()
 			.anyMatch(j -> j.reason().equals("They don't mix.")));
 		assertEquals(3, data.nightOrder().indexOf("bellwether", true));
 		assertEquals(1, data.nightOrder().indexOf("warlock", false));
-	}
-
-	@Test
-	void anEarlierPackWinsAnIdClash() throws IOException {
-		ServerData data = loadWith(ROLES, null, null);
-		assertEquals(List.of(), data.problems());
-		assertEquals(CharacterType.TOWNSFOLK, data.registry().find("seamstress").orElseThrow().type());
-		assertTrue(data.notes().stream().anyMatch(n -> n.contains("\"seamstress\" was left out")));
-		assertTrue(data.registry().find("oracle").isPresent(), "the rest of the file still loads");
 	}
 
 	@Test
@@ -97,6 +114,7 @@ class ReleaseDataTest {
 			{"firstNight": ["dusk", "minioninfo", "demoninfo", "candlemaker", "bellwether", "dawn"], "otherNight": ["dusk", "dawn"]}""");
 		ServerData data = loadWith(ROLES, null, NIGHT_SHEET);
 		assertEquals(4, data.nightOrder().indexOf("bellwether", true));
+		assertTrue(Files.isDirectory(config.resolve("packs")), "the folders are made");
 	}
 
 	@Test

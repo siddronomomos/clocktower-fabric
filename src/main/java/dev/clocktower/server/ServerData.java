@@ -37,17 +37,20 @@ import java.util.stream.Stream;
  *   night_order.json   default night order (optional)
  *   packs/*.json       extra role packs (optional)
  *   scripts/*.json     scripts; the file name (without .json) is the script's key
- *   botc/              the official toolmaker files, copied in by the server owner (optional):
+ *   botc/              the official toolmaker files, to use newer ones than the mod's own copies (optional):
  *     roles.json         every released character, loaded as a role pack
  *     jinxes.json        their jinxes
  *     nightsheet.json    the night order, used when there is no night_order.json
  * </pre>
  *
- * <p>When {@code botc/roles.json} is present, the base editions become scripts too (see {@link ReleaseData}).
+ * <p>The mod comes with a copy of those three files (in {@code clocktower/botc} in its jar), used when the folder has
+ * no {@code roles.json}. Either way the base editions become scripts too (see {@link ReleaseData}).
  */
 public final class ServerData {
 	/** Files bigger than this are refused, so a huge file can't stall the server. */
 	public static final long MAX_FILE_BYTES = 1024 * 1024;
+	/** The official characters, their jinxes and the night order that come with the mod (The Pandemonium Institute's). */
+	private static final String BUNDLED = "/clocktower/botc/";
 
 	private final CharacterRegistry registry;
 	private final NightOrderSheet nightOrder;
@@ -104,10 +107,15 @@ public final class ServerData {
 					}
 				});
 			}
+			// The official characters: the files in config/clocktower/botc if they are there, else the copies that come
+			// with the mod.
 			Path botc = configDir.resolve("botc");
-			Optional<String> roles = Files.exists(botc.resolve("roles.json")) ? readFile(botc.resolve("roles.json"), problems) : Optional.empty();
+			boolean own = Files.exists(botc.resolve("roles.json"));
+			Optional<String> roles = own ? readFile(botc.resolve("roles.json"), problems) : optionalResource(BUNDLED + "roles.json");
 			if (roles.isPresent()) {
-				String jinxes = Files.exists(botc.resolve("jinxes.json")) ? readFile(botc.resolve("jinxes.json"), problems).orElse(null) : null;
+				String jinxes = own
+					? Files.exists(botc.resolve("jinxes.json")) ? readFile(botc.resolve("jinxes.json"), problems).orElse(null) : null
+					: optionalResource(BUNDLED + "jinxes.json").orElse(null);
 				JsonArray merged = ReleaseData.rolesWithJinxes(roles.get(), jinxes, problems);
 				if (merged != null) {
 					Set<String> before = registry.all().stream().map(RoleDefinition::id).collect(Collectors.toSet());
@@ -125,16 +133,15 @@ public final class ServerData {
 			if (!Files.exists(nightOrderFile) && Files.exists(botc.resolve("nightsheet.json"))) {
 				nightOrderFile = botc.resolve("nightsheet.json");
 			}
-			if (Files.exists(nightOrderFile)) {
-				Optional<String> json = readFile(nightOrderFile, problems);
-				if (json.isPresent()) {
-					try {
-						nightOrder = NightOrderSheet.parse(json.get());
-					} catch (DataValidationException e) {
-						problems.add(e.getMessage() + "\n(Using each character's own night number instead.)");
-					}
+			Optional<String> sheet = Files.exists(nightOrderFile) ? readFile(nightOrderFile, problems)
+				: own ? Optional.empty() : optionalResource(BUNDLED + "nightsheet.json");
+			if (sheet.isPresent()) {
+				try {
+					nightOrder = NightOrderSheet.parse(sheet.get());
+				} catch (DataValidationException e) {
+					problems.add(e.getMessage() + "\n(Using each character's own night number instead.)");
 				}
-			} else {
+			} else if (!Files.exists(nightOrderFile)) {
 				notes.add("No night_order.json or botc/nightsheet.json; characters wake in the order of their own night numbers.");
 			}
 		}
@@ -245,6 +252,15 @@ public final class ServerData {
 			return Optional.of(Files.readString(file, StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			problems.add("Couldn't read " + file.getFileName() + ": " + e.getMessage());
+			return Optional.empty();
+		}
+	}
+
+	/** A file that comes with the mod, if it is there. */
+	private static Optional<String> optionalResource(String path) {
+		try (InputStream in = ServerData.class.getResourceAsStream(path)) {
+			return in == null ? Optional.empty() : Optional.of(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+		} catch (IOException e) {
 			return Optional.empty();
 		}
 	}

@@ -43,13 +43,12 @@ class UiSamples {
 	}
 
 	/**
-	 * A game on an official script, if this PC has the toolmaker files in run/config/clocktower/botc
-	 * (they are never part of the repository).
+	 * A game on an official script (Trouble Brewing, from the data that comes with the mod, or from newer files in
+	 * run/config/clocktower/botc if this PC has them).
 	 */
 	@Test
 	void writeOfficialScriptSamples() throws IOException {
 		Path local = Path.of("run", "config", "clocktower");
-		org.junit.jupiter.api.Assumptions.assumeTrue(Files.exists(local.resolve("botc").resolve("roles.json")), "no local botc files");
 		FakeMessenger chat = new FakeMessenger();
 		Controller c = new Controller(ServerData.load(local), chat, new Random(5), (m, e) -> fail(m, e));
 		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
@@ -100,6 +99,33 @@ class UiSamples {
 		write("9e-storyteller-12-official-tokens.json", chat, host.id());
 		write("9g-storyteller-12-official-settings.json", chat, host.id());
 		write("9h-storyteller-12-official-menu.json", chat, host.id());
+		// The frame of the grimoire: the table alone, the edge tabs and the cog.
+		c.addFabled(host, "angel");
+		c.addFabled(host, "doomsayer");
+		write("9m-storyteller-12-official-closed.json", chat, host.id());
+		write("9n-storyteller-12-official-npcs-closed.json", chat, host.id());
+		write("9o-storyteller-12-official-bluffs-scriptsheet.json", chat, host.id());
+		write("9p-storyteller-12-official-text-closed-cog.json", chat, host.id());
+		c.handleAction(jeb, "{\"a\":\"mybluff\",\"slot\":0,\"character\":\"washerwoman\"}");
+		c.handleAction(jeb, "{\"a\":\"mybluff\",\"slot\":2,\"character\":\"soldier\"}");
+		write("9q-player-12-official-bluffs-firstnightwide.json", chat, jeb.id());
+		write("9r-player-12-official-closed.json", chat, jeb.id());
+
+		// Setting up, as in the app: seats (two of them still empty), the edition, the characters to deal.
+		FakeMessenger setupChat = new FakeMessenger();
+		Controller setup = new Controller(ServerData.load(local), setupChat, new Random(7), (m, e) -> fail(m, e));
+		setup.newGame(host, "tb");
+		for (int i = 0; i < 7; i++) {
+			setup.addPlayer(host, UUID.randomUUID(), NAMES[i]);
+		}
+		setup.handleAction(host, "{\"a\":\"seat.add\"}");
+		setup.handleAction(host, "{\"a\":\"seat.add\"}");
+		write("9u-storyteller-setup-seatsmode-closed.json", setupChat, host.id());
+		write("9v-storyteller-setup-charpick.json", setupChat, host.id());
+		write("9w-storyteller-setup-edition.json", setupChat, host.id());
+		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
+		setup.requestState(passerby);
+		write("9x-lobby-setup-claim.json", setupChat, passerby.id());
 
 		// The night helper on night 2: the dead and those with nothing to do greyed, and an Empath (or Fortune
 		// Teller) who is poisoned, so the true answer comes with what may change it.
@@ -127,6 +153,29 @@ class UiSamples {
 			}
 		}
 		write("9i-storyteller-12-official-night-helper.json", nightChat, host.id());
+		write("9j-storyteller-12-official-nightcard.json", nightChat, host.id());
+		write("9s-storyteller-12-official-night-othernights.json", nightChat, host.id());
+		write("9t-storyteller-12-official-night-othernightswide.json", nightChat, host.id());
+
+		// Cards go back and forth with that player: what the Storyteller sees of it, and what the player sees.
+		com.google.gson.JsonObject woken = null;
+		for (var e : nightChat.lastState(host.id()).getAsJsonArray("seats")) {
+			String id = e.getAsJsonObject().has("char") && e.getAsJsonObject().get("char").isJsonObject()
+				? e.getAsJsonObject().getAsJsonObject("char").get("id").getAsString() : "";
+			if ((id.equals("empath") || id.equals("fortuneteller")) && e.getAsJsonObject().get("alive").getAsBoolean() && woken == null) {
+				woken = e.getAsJsonObject();
+			}
+		}
+		if (woken != null) {
+			int seat = woken.get("id").getAsInt();
+			Actor player = new Actor(UUID.fromString(woken.get("uuid").getAsString()), woken.get("name").getAsString(), false);
+			n.handleAction(host, "{\"a\":\"card\",\"seat\":" + seat + ",\"card\":\"use_your_ability\",\"items\":[]}");
+			n.handleAction(player, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"},{\"k\":\"player\",\"v\":1},{\"k\":\"player\",\"v\":2}]}");
+			n.handleAction(host, "{\"a\":\"card\",\"seat\":" + seat + ",\"card\":\"this_player_is\",\"items\":["
+				+ "{\"k\":\"player\",\"v\":1},{\"k\":\"character\",\"v\":\"imp\"},{\"k\":\"word\",\"v\":\"Evil\"}]}");
+			write("9k-storyteller-12-official-nightcard-exchange.json", nightChat, host.id());
+			write("9l-player-12-official-mycards.json", nightChat, player.id());
+		}
 	}
 
 	@Test
@@ -193,6 +242,114 @@ class UiSamples {
 		write("5-player-5-day.json", small.chat(), small.players().get(0).id());
 		small.controller().nominate(small.host(), "Notch", "Papa");
 		write("8-storyteller-5-day-selected.json", small.chat(), small.host().id());
+
+		// A day with two hands up to speak, one of them a player whose alignment changed without their being told.
+		Table talk = table(5);
+		talk.controller().deal(talk.host());
+		talk.controller().start(talk.host());
+		talk.controller().next(talk.host());
+		talk.controller().toggleHand(talk.players().get(2));
+		talk.controller().toggleHand(talk.players().get(4));
+		String papaIs = "good";
+		for (var e : talk.chat().lastState(talk.host().id()).getAsJsonArray("seats")) {
+			if (e.getAsJsonObject().get("name").getAsString().equals("Papa")) {
+				papaIs = e.getAsJsonObject().get("team").getAsString();
+			}
+		}
+		talk.controller().setTeam(talk.host(), "Papa", papaIs.equals("good") ? "evil" : "good");
+		write("8b-storyteller-5-day-hands-selected.json", talk.chat(), talk.host().id());
+		write("8e-storyteller-5-day-shortmenu-closed.json", talk.chat(), talk.host().id());
+		write("8c-player-5-day-hands.json", talk.chat(), talk.players().get(0).id());
+		write("8d-player-5-day-ping.json", talk.chat(), talk.players().get(0).id());
 		assertTrue(Files.exists(OUT.resolve("5-player-5-day.json")));
+	}
+
+	/**
+	 * The third play-test's screens: the Town (seats, homes, doors and places), the Grimoire shown to a Spy, the
+	 * chooser with the Drunk in it, and the end of a game with some characters revealed.
+	 */
+	@Test
+	void writeThirdRoundSamples() throws IOException {
+		Path local = Path.of("run", "config", "clocktower");
+		FakeMessenger chat = new FakeMessenger();
+		Controller c = new Controller(ServerData.load(local), chat, new Random(11), (m, e) -> fail(m, e));
+		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
+		double[] at = {0.5, 64, 0.5};
+		float[] yaw = {0};
+		c.attachServer(new Players() {
+			@Override
+			public List<Person> online() {
+				return List.of();
+			}
+
+			@Override
+			public java.util.Optional<Location> locationOf(UUID id) {
+				return java.util.Optional.of(new Location("minecraft:overworld", at[0], at[1], at[2], yaw[0]));
+			}
+		}, null);
+		c.newGame(host, "tb");
+		List<Actor> players = new ArrayList<>();
+		for (int i = 0; i < 8; i++) {
+			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+			players.add(p);
+			c.addPlayer(host, p.id(), p.name());
+		}
+		// The town: a circle, a few homes with their doors, one seat of its own, two public places.
+		c.setCircle(host, "minecraft:overworld", 120, 71, -44);
+		for (int i = 0; i < 6; i++) {
+			at[0] = 100 + i * 9.0;
+			at[2] = -70;
+			yaw[0] = 180;
+			if (i != 3) {
+				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":" + i + "}");
+			}
+			at[2] = -66;
+			if (i != 3 && i != 4) {
+				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":" + i + "}");
+			}
+		}
+		at[0] = 126;
+		at[2] = -40;
+		c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"seat\",\"index\":2}");
+		at[0] = 88;
+		at[2] = -20;
+		yaw[0] = 90;
+		c.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Graveyard\"}");
+		at[0] = 140;
+		yaw[0] = 270;
+		c.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Church\"}");
+		write("9y-storyteller-setup-town.json", chat, host.id());
+
+		// The chooser with the Drunk chosen: it is an Outsider of the town, and one more Townsfolk is dealt.
+		c.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[\"washerwoman\",\"librarian\",\"chef\",\"empath\",\"monk\",\"slayer\","
+			+ "\"spy\",\"imp\",\"drunk\"]}");
+		write("9y2-storyteller-setup-charpick-drunk.json", chat, host.id());
+		write("9y3-storyteller-setup-drunk-token-closed.json", chat, host.id());
+
+		// A night: the Storyteller shows the Spy the Grimoire.
+		c.handleAction(host, "{\"a\":\"bluffs\",\"characters\":[\"soldier\",\"mayor\",\"ravenkeeper\"]}");
+		c.start(host);
+		c.addToken(host, "Papa", "Poisoned", "poisoned", "poisoner");
+		Actor spy = null;
+		for (var e : chat.lastState(host.id()).getAsJsonArray("seats")) {
+			if (e.getAsJsonObject().getAsJsonObject("char").get("id").getAsString().equals("spy")) {
+				String name = e.getAsJsonObject().get("name").getAsString();
+				spy = players.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();
+				c.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+			}
+		}
+		assertNotNull(spy);
+		write("9z-player-night-showngrimoire.json", chat, spy.id());
+
+		// The game is over: evil won, and the Storyteller has revealed three players so far.
+		c.next(host);
+		c.declareWinner(host, "evil", "The last good player gave up.");
+		for (int seat : new int[] {2, 5, 7}) {
+			c.handleAction(host, "{\"a\":\"show.character\",\"seat\":" + seat + "}");
+		}
+		write("9za-storyteller-ended-reveal.json", chat, host.id());
+		write("9zb-storyteller-ended-reveal-closed.json", chat, host.id());
+		write("9zc-player-ended-reveal-closed.json", chat, players.get(0).id());
+		assertTrue(Files.exists(OUT.resolve("9zc-player-ended-reveal-closed.json")));
 	}
 }

@@ -14,7 +14,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
    setup. A game with no Demon is refused. (`Game.start`)
 3. **The same character held twice** produces a warning, not an error. (`Game.start`)
 4. **Demon bluffs** are normally up to 3 different good characters (Townsfolk or Outsiders) that nobody holds. Anything
-   else is a warning the Storyteller can confirm (#46). (`Game.setDemonBluffs`)
+   else is a warning the Storyteller can confirm (#46). **The mod never chooses them**: dealing, at random or the
+   chosen characters, leaves them to the Storyteller. (`Game.setDemonBluffs`, `Dealer`)
 
 ## Information
 
@@ -215,8 +216,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 62. **A substitute gets the seat as it is:** character, alignment, alive or dead, votes and the private messages the seat
     has received. The person who left keeps nothing. The Storyteller can't be a substitute. Private guesses and notes
     belong to a person, so the substitute starts with none. (`Controller.substitute`)
-63. **"Show grimoire" is a private message the Storyteller can edit first.** It starts as the true grimoire (characters,
-    believed characters, deaths and tokens). (`StorytellerScreen.showGrimoire`)
+63. **The Grimoire is shown on screen, and only to a character that looks at it** (its ability says "Grimoire": the
+    Spy, the Widow). The player sees the Storyteller's grimoire, read-only: every seat's character, alignment, deaths
+    and reminder tokens, as they are, following the Storyteller's changes. Not the Demon's bluffs, nor the
+    Storyteller's own work (prompts, suggestions, cards). It goes when the Storyteller takes it away or day comes.
+    (`Controller.showGrimoire`, `Snapshots.shownGrimoire`, `ShownGrimoireScreen`)
 
 ## Art
 
@@ -293,3 +297,22 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     The object inside keeps its own colours. This is the mod's choice, and #65 still holds: a player sees their own
     icon in their own alignment and every guess in the neutral version. The few thin lines drawn as *ink* (a wheel's
     spokes, steam, a pair of scales' chains) take the outline's colour too. (The icons in `textures/character`.)
+83. **The Drunk is never dealt.** A character that only believes it is a Townsfolk (`believesTownsfolk`: the Drunk)
+    is chosen like an Outsider, but nobody is handed its token: one more Townsfolk is dealt,
+    and one of the Townsfolk gets its reminder token. That player holds the Townsfolk, is told they are it, and their
+    ability is broken (the token is drunk). The setup counts them as the Outsider, and true information (an
+    Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk. Choosing the Drunk for a player who holds
+    a Townsfolk puts the token beside them; there is one such token at a time. (`Dealer`, `Game.characterOf`,
+    `Controller.assign`)
+84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens. (`Game.removeFabled`)
+85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home
+    spot and door, and the public places are kept in the world's save folder (`clocktower-town.json`), the same for
+    every Storyteller there. Seat 3's home is the home of whoever sits in seat 3: moving or substituting a player
+    gives them that seat's home, and its voice group is "Seat 3's home". (`Controller.attachWorld`, `Settings.worldJson`,
+    `Controller.homeGroup`)
+86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched. The
+    player a show is about has the show's own figure instead. (`CircleStage.audience`)
+87. **The end of the game is the Storyteller's to tell.** A win (noticed by the mod and confirmed, or declared) plays the
+    ending and reveals nobody. The Storyteller reveals each player with a click (or the rest at once); closing the
+    game tells everyone about whoever wasn't revealed, once. (`Controller.gameOver`, `Controller.reveal`,
+    `Controller.revealGrimoire`)

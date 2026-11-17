@@ -18,6 +18,8 @@ public final class Seat {
 	private RoleDefinition trueRole;
 	private RoleDefinition shownRole;
 	private Team team;
+	/** The alignment the player has been told in so many words (null: none; their character implies it). */
+	private Team toldTeam;
 	private boolean alive = true;
 	private boolean ghostVote = true;
 	private boolean connected = true;
@@ -34,9 +36,17 @@ public final class Seat {
 		return id;
 	}
 
+	/** What the "player id" of a seat nobody sits in begins with. */
+	static final String EMPTY_PREFIX = "empty:";
+
 	/** The id of the person sitting here (for Minecraft, the player's UUID as text). */
 	public String playerId() {
 		return playerId;
+	}
+
+	/** True for a seat that is waiting for someone to take it. */
+	public boolean isEmpty() {
+		return playerId.startsWith(EMPTY_PREFIX);
 	}
 
 	public String name() {
@@ -54,6 +64,19 @@ public final class Seat {
 	 */
 	public RoleDefinition shownRole() {
 		return shownRole;
+	}
+
+	/**
+	 * The alignment the player has been told, or null if they have only their character to go by. It lags behind
+	 * {@link #team()} when the Storyteller has changed their alignment and not told them yet.
+	 */
+	public Team toldTeam() {
+		return toldTeam;
+	}
+
+	/** The alignment the player thinks they have: what they were told, else what the character they think they are implies. */
+	public Team knownTeam() {
+		return toldTeam != null ? toldTeam : shownRole == null ? team : shownRole.type().defaultTeam();
 	}
 
 	public Team team() {
@@ -111,6 +134,10 @@ public final class Seat {
 
 	void setTeam(Team team) {
 		this.team = team;
+	}
+
+	void setToldTeam(Team toldTeam) {
+		this.toldTeam = toldTeam;
 	}
 
 	void setAlive(boolean alive) {

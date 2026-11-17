@@ -82,6 +82,75 @@ public final class Game {
 		return seat;
 	}
 
+	/** Adds a seat with nobody in it yet, at the end of the circle: someone takes it later. Setup only. */
+	public Seat addEmptySeat() {
+		requirePhase(Phase.SETUP);
+		int id = nextSeatId++;
+		Seat seat = new Seat(id, Seat.EMPTY_PREFIX + id, "Seat " + id);
+		seat.setConnected(false);
+		seats.add(seat);
+		return seat;
+	}
+
+	/** Someone takes an empty seat (and whatever character is waiting on it). */
+	public void claimSeat(int seatId, String playerId, String name) {
+		Seat seat = seat(seatId);
+		if (!seat.isEmpty()) {
+			throw new GameRuleException(seat.name() + " already sits there.");
+		}
+		checkNewPerson(playerId, name);
+		seat.rebind(playerId, name);
+		seat.setConnected(true);
+		if (phase != Phase.SETUP) {
+			announce(name + " takes an empty seat.");
+		}
+	}
+
+	/** Empties a seat: the player leaves it, the seat (and its character) stays for someone else to take. */
+	public void vacateSeat(int seatId) {
+		Seat seat = seat(seatId);
+		if (seat.isEmpty()) {
+			throw new GameRuleException(seat.name() + " is empty already.");
+		}
+		String who = seat.name();
+		seat.rebind(Seat.EMPTY_PREFIX + seat.id(), "Seat " + seat.id());
+		seat.setConnected(false);
+		if (phase != Phase.SETUP) {
+			announce(who + " leaves their seat.");
+		}
+	}
+
+	/** Moves a seat to another place in the circle (0 is the first). Setup only. */
+	public void moveSeat(int seatId, int toIndex) {
+		requirePhase(Phase.SETUP);
+		Seat seat = seat(seatId);
+		seats.remove(seat);
+		seats.add(Math.clamp(toIndex, 0, seats.size()), seat);
+	}
+
+	/** Seats everyone in a new, random order. Setup only. */
+	public void shuffleSeats(java.util.Random random) {
+		requirePhase(Phase.SETUP);
+		java.util.Collections.shuffle(seats, random);
+	}
+
+	/** Takes away the seats nobody sits in. Setup only. */
+	public void removeEmptySeats() {
+		requirePhase(Phase.SETUP);
+		for (Seat seat : List.copyOf(seats)) {
+			if (seat.isEmpty()) {
+				removePlayer(seat.id());
+			}
+		}
+	}
+
+	/** Takes away every seat. Setup only. */
+	public void removeAllSeats() {
+		requirePhase(Phase.SETUP);
+		seats.clear();
+		tokens.clear();
+	}
+
 	/** Removes a player before the game starts. */
 	public void removePlayer(int seatId) {
 		requirePhase(Phase.SETUP);
@@ -97,6 +166,7 @@ public final class Game {
 		requireSeatable(role);
 		seat.setRoles(role, role);
 		seat.setTeam(role.type().defaultTeam());
+		tellTeamIfUnusual(seat);
 	}
 
 	/**
@@ -111,15 +181,37 @@ public final class Game {
 		seat.setShownRole(shown);
 	}
 
-	/** Changes a player's alignment. During a game, optionally tells them. */
+	/**
+	 * Changes a player's alignment. During a game, {@code tellPlayer} says whether they hear of it at once. If not,
+	 * only the Storyteller's grimoire changes: the player goes on thinking what they did until they are told
+	 * ({@link #tellAlignment}).
+	 */
 	public void setTeam(int seatId, Team team, boolean tellPlayer) {
 		requireNotEnded();
 		Objects.requireNonNull(team, "team");
 		Seat seat = seat(seatId);
 		seat.setTeam(team);
+		if (phase == Phase.SETUP || tellPlayer) {
+			tellTeamIfUnusual(seat);
+		}
 		if (tellPlayer && phase != Phase.SETUP) {
 			sendPrivate(seatId, "You are now " + team.displayName() + ".");
 		}
+	}
+
+	/** The Storyteller has told a player an alignment (truly or not): it is what their own screen shows from now on. */
+	public void tellAlignment(int seatId, Team said) {
+		requireNotEnded();
+		seat(seatId).setToldTeam(Objects.requireNonNull(said, "said"));
+	}
+
+	/** The Storyteller has told a player which character they are (truly or not): it is what their own screen shows. */
+	public void tellCharacter(int seatId, RoleDefinition said) {
+		requireNotEnded();
+		Seat seat = seat(seatId);
+		requireRole(seat);
+		requireSeatable(said);
+		seat.setShownRole(said);
 	}
 
 	/** The three good characters shown to the Demon as safe bluffs. */
@@ -175,7 +267,13 @@ public final class Game {
 	 */
 	public void useScript(Script script) {
 		requirePhase(Phase.SETUP);
-		this.script = Objects.requireNonNull(script, "script");
+		Objects.requireNonNull(script, "script");
+		if (this.script != null) {
+			// The Fabled and Loric the earlier script brought go with it.
+			Script earlier = this.script;
+			fabled.removeIf(f -> earlier.contains(f.id()));
+		}
+		this.script = script;
 		for (RoleDefinition role : script.characters()) {
 			boolean storytellerSide = role.type() == CharacterType.FABLED || role.type() == CharacterType.LORIC;
 			if (storytellerSide && fabled.stream().noneMatch(f -> f.id().equals(role.id()))) {
@@ -203,6 +301,18 @@ public final class Game {
 		}
 	}
 
+	/** Takes a Fabled or Loric character out of the game. */
+	public void removeFabled(String roleId) {
+		requireNotEnded();
+		RoleDefinition role = fabled.stream().filter(f -> f.id().equals(roleId)).findFirst()
+			.orElseThrow(() -> new GameRuleException("That character isn't in play."));
+		fabled.remove(role);
+		tokens.removeIf(t -> t.sourceRoleId().equals(role.id()));
+		if (phase != Phase.SETUP) {
+			announce("The Storyteller removes the " + role.name() + ".");
+		}
+	}
+
 	/**
 	 * Checks the setup and starts the first night. Every player learns the
 	 * character they believe they have.
@@ -213,6 +323,9 @@ public final class Game {
 	public List<String> start() {
 		requirePhase(Phase.SETUP);
 		for (Seat seat : seats) {
+			if (seat.isEmpty()) {
+				throw new GameRuleException(seat.name() + " is empty: wait for someone to take it, or remove it.");
+			}
 			if (!seat.hasRole()) {
 				throw new GameRuleException(seat.name() + " has not been given a character.");
 			}
@@ -236,7 +349,7 @@ public final class Game {
 		List<String> warnings = new ArrayList<>();
 		Map<CharacterType, Integer> actual = new EnumMap<>(CharacterType.class);
 		seats.stream().filter(s -> !s.isTraveller())
-			.forEach(s -> actual.merge(s.trueRole().type(), 1, Integer::sum));
+			.forEach(s -> actual.merge(countedAs(s).type(), 1, Integer::sum));
 		for (CharacterType type : List.of(CharacterType.TOWNSFOLK, CharacterType.OUTSIDER, CharacterType.MINION, CharacterType.DEMON)) {
 			int have = actual.getOrDefault(type, 0);
 			int want = expected.countOf(type);
@@ -274,6 +387,7 @@ public final class Game {
 		night = 1;
 		announce("The game begins. Night 1 falls.");
 		for (Seat seat : seats) {
+			tellTeamIfUnusual(seat);
 			tellCharacter(seat, "You are the ");
 		}
 		warnings.forEach(this::tellStoryteller);
@@ -295,6 +409,7 @@ public final class Game {
 		Seat seat = new Seat(nextSeatId++, playerId, name);
 		seat.setRoles(role, role);
 		seat.setTeam(team);
+		tellTeamIfUnusual(seat);
 		seats.add(seat);
 		if (phase != Phase.SETUP) {
 			announce(name + " joins as the " + role.name() + " (a Traveller).");
@@ -364,11 +479,16 @@ public final class Game {
 		requireInProgress();
 		Seat seat = seat(seatId);
 		requireSeatable(role);
-		seat.setRoles(role, role);
 		if (tellPlayer) {
+			seat.setRoles(role, role);
+			tellTeamIfUnusual(seat);
 			tellCharacter(seat, "You are now the ");
+			tellStoryteller(seat.name() + " is now the " + role.name() + ".");
+		} else {
+			// Only the grimoire changes: the player goes on believing what they did, until the Storyteller tells them.
+			seat.setRoles(role, seat.shownRole() == null ? role : seat.shownRole());
+			tellStoryteller(seat.name() + " is now the " + role.name() + ". They haven't been told.");
 		}
-		tellStoryteller(seat.name() + " is now the " + role.name() + ".");
 	}
 
 	/** First night, 7+ players: each Minion learns the Demon and the other Minions. */
@@ -410,6 +530,29 @@ public final class Game {
 	}
 
 	// -------------------------------------------------------- reminders
+
+	/**
+	 * The character a seat truly is, for the setup's numbers and for true information (an Undertaker, a Ravenkeeper):
+	 * its own, or the one that is never dealt (the Drunk) whose reminder token sits beside it. The Drunk's player holds
+	 * a Townsfolk, but they are the Drunk, an Outsider.
+	 */
+	public RoleDefinition characterOf(Seat seat) {
+		return countedAs(seat);
+	}
+
+	private RoleDefinition countedAs(Seat seat) {
+		if (script != null) {
+			for (ReminderToken token : tokens) {
+				if (token.seatId() == seat.id() && !token.sourceRoleId().isEmpty()) {
+					RoleDefinition source = script.find(token.sourceRoleId()).orElse(null);
+					if (source != null && source.neverDealt()) {
+						return source;
+					}
+				}
+			}
+		}
+		return seat.trueRole();
+	}
 
 	/** Places a private reminder token (only the Storyteller sees it). */
 	public ReminderToken placeReminder(String sourceRoleId, String label, int seatId, TokenEffect effect) {
@@ -536,16 +679,29 @@ public final class Game {
 
 	/** Kills a living player. At night the death is announced at dawn; by day, at once. */
 	public void kill(int seatId, DeathCause cause) {
+		kill(seatId, cause, false);
+	}
+
+	/**
+	 * Kills a living player. {@code quiet}: the Storyteller is putting the grimoire right, so the town is told
+	 * nothing, now or at dawn.
+	 */
+	public void kill(int seatId, DeathCause cause, boolean quiet) {
 		requireInProgress();
 		Seat seat = seat(seatId);
 		if (!seat.isAlive()) {
 			throw new GameRuleException(seat.name() + " is already dead.");
 		}
-		die(seat, Objects.requireNonNull(cause, "cause"), phase.isNight() ? null : seat.name() + " has died.");
+		die(seat, Objects.requireNonNull(cause, "cause"), phase.isNight() ? null : seat.name() + " has died.", quiet);
 	}
 
 	/** Brings a dead player back to life. They regain their ghost vote for when they next die. */
 	public void revive(int seatId) {
+		revive(seatId, false);
+	}
+
+	/** Brings a dead player back to life; {@code quiet} tells the town nothing. */
+	public void revive(int seatId, boolean quiet) {
 		requireInProgress();
 		Seat seat = seat(seatId);
 		if (seat.isAlive()) {
@@ -554,16 +710,48 @@ public final class Game {
 		seat.setAlive(true);
 		seat.setGhostVote(true);
 		diedTonight.remove(Integer.valueOf(seatId));
-		if (!phase.isNight()) {
+		if (!phase.isNight() && !quiet) {
 			announce(seat.name() + " has come back to life.");
 		}
-		tellStoryteller(seat.name() + " was revived.");
+		tellStoryteller(seat.name() + " was revived" + (quiet ? " (quietly)." : "."));
+	}
+
+	/**
+	 * The Storyteller marks a player for execution themself, or (with null) clears the mark: the count of a vote
+	 * marks by the rules, and this is for when the Storyteller decides otherwise.
+	 */
+	public void markForExecution(Integer seatId) {
+		requireInProgress();
+		if (seatId == null) {
+			if (aboutToDieSeatId != null) {
+				aboutToDieSeatId = null;
+				announce("Nobody is marked for execution now.");
+			}
+			return;
+		}
+		Seat seat = seat(seatId);
+		aboutToDieSeatId = seat.id();
+		announce(seat.name() + " is marked for execution.");
 	}
 
 	/** Takes away a dead player's ghost vote (for abilities that remove it). */
 	public void removeGhostVote(int seatId) {
 		requireInProgress();
 		seat(seatId).setGhostVote(false);
+	}
+
+	/** The Storyteller takes a dead player's vote token: their ghost vote is spent. Public. */
+	public void takeGhostVote(int seatId) {
+		requireInProgress();
+		Seat seat = seat(seatId);
+		if (seat.isAlive()) {
+			throw new GameRuleException(seat.name() + " is alive; only dead players have a ghost vote.");
+		}
+		if (!seat.hasGhostVote()) {
+			throw new GameRuleException(seat.name() + " has no ghost vote left.");
+		}
+		seat.setGhostVote(false);
+		announce(seat.name() + " has no ghost vote any more.");
 	}
 
 	/** The Storyteller gives a dead player back the ghost vote they spent. Public. */
@@ -636,22 +824,24 @@ public final class Game {
 		if (!seat.isAlive()) {
 			tellStoryteller(seat.name() + " was already dead.");
 		} else if (dies) {
-			die(seat, DeathCause.EXECUTION, seat.name() + " dies.");
+			die(seat, DeathCause.EXECUTION, seat.name() + " dies.", false);
 		} else {
 			announce(seat.name() + " does not die.");
 		}
 		checkWin();
 	}
 
-	private void die(Seat seat, DeathCause cause, String publicNotice) {
+	private void die(Seat seat, DeathCause cause, String publicNotice, boolean quiet) {
 		seat.setAlive(false);
 		seat.setGhostVote(true);
-		if (publicNotice == null) {
+		if (quiet) {
+			// Nothing for the town: no notice now, and not among those who "died last night" at dawn.
+		} else if (publicNotice == null) {
 			diedTonight.add(seat.id());
 		} else {
 			announce(publicNotice);
 		}
-		tellStoryteller(seat.name() + " died (" + cause.name().toLowerCase().replace('_', ' ') + ").");
+		tellStoryteller(seat.name() + " died (" + cause.name().toLowerCase().replace('_', ' ') + (quiet ? ", quietly)." : ")."));
 		notifyListeners(l -> l.onDeath(this, seat, cause));
 		checkWin();
 	}
@@ -802,7 +992,7 @@ public final class Game {
 				nominee.setExiled(true);
 				announce(nominee.name() + " received " + votes + " votes (" + threshold + " needed) and is exiled.");
 				if (nominee.isAlive()) {
-					die(nominee, DeathCause.EXILE, nominee.name() + " dies.");
+					die(nominee, DeathCause.EXILE, nominee.name() + " dies.", false);
 				}
 			} else {
 				outcome = VoteResult.Outcome.NOT_ENOUGH;
@@ -1107,13 +1297,16 @@ public final class Game {
 	 * only when it differs from what their true character normally is.
 	 */
 	private static Team toldTeam(Seat seat) {
-		if (!seat.hasRole()) {
-			return null;
-		}
-		if (seat.isTraveller() || seat.team() != seat.trueRole().type().defaultTeam()) {
-			return seat.team();
-		}
-		return null;
+		return seat.hasRole() ? seat.toldTeam() : null;
+	}
+
+	/**
+	 * A player hears their alignment in so many words when it isn't the one their character normally has, and always
+	 * when they are a Traveller. Called whenever they are told who they are.
+	 */
+	private static void tellTeamIfUnusual(Seat seat) {
+		boolean unusual = seat.hasRole() && (seat.isTraveller() || seat.team() != seat.trueRole().type().defaultTeam());
+		seat.setToldTeam(unusual ? seat.team() : null);
 	}
 
 	private List<Seat> seatsOfType(CharacterType type) {

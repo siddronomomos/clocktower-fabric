@@ -31,13 +31,10 @@ class ScriptImporterTest {
 		assertTrue(script.warnings().isEmpty(), script.warnings()::toString);
 		assertEquals(1, script.jinxes().size(), "the pack's Empath/Poisoner jinx applies");
 		assertNull(script.firstNightOrder());
-	}
 
-	@Test
-	void scriptWithoutMetaIsUntitled() {
-		Script script = importer.importScript("[\"empath\", \"beekeeper\", \"chef\", \"poisoner\", \"imp\"]");
-		assertEquals("Untitled script", script.name());
-		assertEquals("", script.author());
+		Script untitled = importer.importScript("[\"empath\", \"beekeeper\", \"chef\", \"poisoner\", \"imp\"]");
+		assertEquals("Untitled script", untitled.name(), "without a _meta entry");
+		assertEquals("", untitled.author());
 	}
 
 	@Test

@@ -56,6 +56,10 @@ public interface Stage {
 		NOMINATION("minecraft:block.bell.use", 0.7f, 1.4f),
 		NOMINATIONS_OPEN("minecraft:block.bell.use", 1.0f, 1.2f),
 		TIMER_WARNING("minecraft:block.note_block.pling", 0.8f, 1.0f),
+		/** Someone wants to talk to you. */
+		PING("minecraft:block.note_block.bell", 1.0f, 1.6f),
+		/** A hand went up (the Storyteller hears it). */
+		HAND_UP("minecraft:block.note_block.chime", 0.6f, 1.0f),
 		TIME_UP("minecraft:block.bell.use", 1.0f, 0.7f);
 
 		public final String id;
@@ -77,7 +81,7 @@ public interface Stage {
 	default void seatEveryone(List<SeatView> seats) {
 	}
 
-	/** Send every player to their home (settings.json "homes"); players without one stay where they are. */
+	/** Send every player to the home spot of the seat they sit in (by seat number); a seat without one: its player stays. */
 	default void sendHome(List<SeatView> seats) {
 	}
 
@@ -103,12 +107,53 @@ public interface Stage {
 	default void revive(SeatView seat) {
 	}
 
+	/**
+	 * The game is over: everyone watches what follows as a spectator, with a stand-in in each seat, and the winning
+	 * side is shown over the middle of the circle. It lasts until the game is closed ({@link #clear}).
+	 */
+	default void gameOver(boolean goodWon) {
+	}
+
+	/**
+	 * After the game: shows everyone a player's character at their seat, {@code delayTicks} from now.
+	 *
+	 * @param type "townsfolk", "outsider", "minion", "demon" or "traveller"
+	 */
+	default void reveal(SeatView seat, String character, String type, boolean good, int delayTicks) {
+	}
+
+	/** Large words in the middle of someone's screen, with a smaller line under them. */
+	default void title(UUID who, String title, String subtitle, String colour) {
+	}
+
+	/** A short line over someone's hotbar (they walked into a private place, or out of it). */
+	default void actionBar(UUID who, String text) {
+	}
+
+	/**
+	 * Marks a door in the world for a few seconds, so the Storyteller can check it: its name over the doorway, and
+	 * a mark on the side that is inside.
+	 */
+	default void showDoor(String dimension, Settings.Door door, String name) {
+	}
+
 	/** Teleports someone (the Storyteller) to a place. */
 	default void teleport(UUID who, String dimension, double x, double y, double z) {
 	}
 
 	/** Teleports someone (the Storyteller) to a seat's cushion, wherever it is. */
 	default void teleportToSeat(UUID who, SeatView seat) {
+	}
+
+	/**
+	 * Gives someone in the game the items that are shortcuts for the mod's screens, if they don't have them: a hand to
+	 * raise, the grimoire and a bell to ping someone (the Storyteller: the grimoire only). Nothing they carry is replaced.
+	 */
+	default void giveItems(UUID player, boolean storyteller) {
+	}
+
+	/** Takes those items back (the game ended, or they left it). */
+	default void takeItems(UUID player) {
 	}
 
 	/** The game ended: remove the circle's labels and the clock. */

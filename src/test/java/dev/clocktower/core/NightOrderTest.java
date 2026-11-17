@@ -20,6 +20,10 @@ class NightOrderTest {
 		game.addFabled(ALMANAC);
 		assertEquals(List.of("Dusk", "Almanac", "Beekeeper (P2)", "Minion info", "Poisoner (P6)", "Demon info",
 			"Empath (P1)", "Dawn", "Bellfounder (P4)"), labels(game));
+		List<NightStep> steps = NightOrder.tonight(game);
+		for (int i = 0; i < steps.size(); i++) {
+			assertEquals(i, steps.get(i).position(), "the positions number the list");
+		}
 	}
 
 	@Test
@@ -48,15 +52,6 @@ class NightOrderTest {
 			List.of("dusk", "dawn")));
 		List<String> labels = labels(game);
 		assertTrue(labels.indexOf("Empath (P1)") < labels.indexOf("Beekeeper (P2)"), labels::toString);
-	}
-
-	@Test
-	void stepPositionsNumberTheList() {
-		Game game = startedGame(7);
-		List<NightStep> steps = NightOrder.tonight(game);
-		for (int i = 0; i < steps.size(); i++) {
-			assertEquals(i, steps.get(i).position());
-		}
 	}
 
 	@Test

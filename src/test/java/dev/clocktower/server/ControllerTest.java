@@ -48,45 +48,49 @@ class ControllerTest {
 	// ----------------------------------------------------- permissions
 
 	@Test
-	void hostingNeedsPermission() {
+	void hostingNeedsPermissionThereIsOneGameAtATimeAndTheStorytellerDoesntPlay() {
 		controller.newGame(p(1), null);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getFirst().contains("clocktower:storyteller"));
 		controller.newGame(host, null);
 		assertTrue(chat.received(host.id(), "You are the Storyteller of a new game"));
+		controller.newGame(otherHost, null);
+		assertTrue(chat.texts(otherHost.id(), Line.Kind.ERROR).getFirst().startsWith("Host is already running a game"));
+		controller.addPlayer(host, host.id(), host.name());
+		assertEquals("The Storyteller can't also play.", chat.texts(host.id(), Line.Kind.ERROR).getFirst());
 	}
 
 	@Test
-	void onlyTheStorytellerRunsStorytellerCommands() {
-		controller.newGame(host, "tb");
-		controller.addPlayer(host, p(1).id(), p(1).name());
+	void onlyTheStorytellerRunsTheGameAndOnlyPlayersVote() {
+		fixedFivePlayerGame();
 		controller.deal(p(1));
-		controller.addPlayer(otherHost, p(2).id(), p(2).name());
+		controller.addPlayer(otherHost, p(6).id(), p(6).name());
 		assertEquals("Only the Storyteller (Host) can do that.", chat.texts(p(1).id(), Line.Kind.ERROR).getFirst());
 		assertEquals("Only the Storyteller (Host) can do that.", chat.texts(otherHost.id(), Line.Kind.ERROR).getFirst(),
 			"having permission isn't enough: you must be this game's Storyteller");
-	}
-
-	@Test
-	void onlyOneGameAtATime() {
-		controller.newGame(host, null);
-		controller.newGame(otherHost, null);
-		assertTrue(chat.texts(otherHost.id(), Line.Kind.ERROR).getFirst().startsWith("Host is already running a game"));
-	}
-
-	@Test
-	void storytellerCannotAlsoPlay() {
-		controller.newGame(host, null);
-		controller.addPlayer(host, host.id(), host.name());
-		assertEquals("The Storyteller can't also play.", chat.texts(host.id(), Line.Kind.ERROR).getFirst());
+		controller.next(host);
+		controller.nominate(p(1), "Player1", "Player2");
+		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("Only the Storyteller"));
+		controller.nominate(host, "Player1", "Player2");
+		controller.vote(outsider, true);
+		assertEquals("You aren't playing in this game.", chat.texts(outsider.id(), Line.Kind.ERROR).getFirst());
 	}
 
 	// ------------------------------------------------- information
 
 	@Test
-	void eachPlayerPrivatelyLearnsOnlyTheirOwnCharacter() {
-		fixedFivePlayerGame();
-		controller.me(p(1));
-		controller.me(p(2));
+	void eachPlayerPrivatelyLearnsOnlyTheirOwnCharacterAndTheStorytellerGetsACopy() {
+		controller.newGame(host, "tb");
+		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
+		for (int i = 1; i <= 5; i++) {
+			controller.addPlayer(host, p(i).id(), p(i).name());
+			controller.assign(host, p(i).name(), characters[i - 1]);
+		}
+		chat.clear();
+		controller.start(host);
+		for (int i = 1; i <= 5; i++) {
+			assertEquals(1, chat.texts(p(i).id(), Line.Kind.PRIVATE).size(), p(i).name());
+		}
+		assertEquals(5, chat.texts(host.id(), Line.Kind.STORYTELLER).stream().filter(t -> t.startsWith("[to ")).count());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).getFirst().startsWith("You are the Empath."));
 		assertTrue(chat.texts(p(2).id(), Line.Kind.PRIVATE).getFirst().startsWith("You are the Poisoner."));
 		for (int i = 1; i <= 5; i++) {
@@ -101,33 +105,7 @@ class ControllerTest {
 	}
 
 	@Test
-	void privateMessagesAreCopiedToTheStorytellerOnly() {
-		controller.newGame(host, "tb");
-		for (int i = 1; i <= 5; i++) {
-			controller.addPlayer(host, p(i).id(), p(i).name());
-		}
-		controller.deal(host);
-		chat.clear();
-		controller.start(host);
-		for (int i = 1; i <= 5; i++) {
-			assertEquals(1, chat.texts(p(i).id(), Line.Kind.PRIVATE).size(), p(i).name());
-		}
-		assertEquals(5, chat.texts(host.id(), Line.Kind.STORYTELLER).stream().filter(t -> t.startsWith("[to ")).count());
-	}
-
-	@Test
-	void publicMessagesReachPlayersStorytellerAndWatchersButNotOthers() {
-		fixedFivePlayerGame();
-		controller.watch(p(6));
-		controller.announce(host, "Hello town");
-		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Hello town"));
-		assertTrue(chat.texts(host.id(), Line.Kind.PUBLIC).contains("Hello town"));
-		assertTrue(chat.texts(p(6).id(), Line.Kind.PUBLIC).contains("Hello town"));
-		assertTrue(chat.texts(outsider.id()).isEmpty());
-	}
-
-	@Test
-	void storytellerResolvesAnAbilityAndSendsTheSuggestedInformation() {
+	void storytellerResolvesAnAbilityAndSendsTheSuggestedInformationOrTheirOwn() {
 		fixedFivePlayerGame();
 		controller.act(host, "Player1", List.of());
 		assertEquals("1 of your living neighbours is evil.", chat.lastState(host.id()).getAsJsonArray("pendingInfo")
@@ -137,16 +115,16 @@ class ControllerTest {
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).contains("1 of your living neighbours is evil."));
 		controller.sendInfo(host, "Player1");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no suggested information"));
-	}
 
-	@Test
-	void storytellerCanSendDifferentInformation() {
-		fixedFivePlayerGame();
+		// Something else told instead replaces the suggestion.
+		controller.next(host);
+		controller.next(host); // night 2
 		controller.act(host, "Player1", List.of());
 		controller.tell(host, "Player1", "2 of your living neighbours are evil.");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).contains("2 of your living neighbours are evil."));
+		int errors = chat.texts(host.id(), Line.Kind.ERROR).size();
 		controller.sendInfo(host, "Player1");
-		assertFalse(chat.texts(host.id(), Line.Kind.ERROR).isEmpty(), "the suggestion was replaced by the custom text");
+		assertEquals(errors + 1, chat.texts(host.id(), Line.Kind.ERROR).size(), "the suggestion was replaced by the custom text");
 	}
 
 	@Test
@@ -171,7 +149,7 @@ class ControllerTest {
 	// ---------------------------------------------------------- voting
 
 	@Test
-	void storytellerRecordsANominationPlayersVoteAndTheStorytellerCounts() {
+	void theStorytellerRecordsANominationPlayersVoteAndTheStorytellerCounts() {
 		fixedFivePlayerGame();
 		controller.next(host); // day 1
 		controller.nominate(host, "Player1", "Player2");
@@ -182,17 +160,6 @@ class ControllerTest {
 		assertTrue(chat.texts(p(5).id(), Line.Kind.PUBLIC).contains("Player3 raises their hand."), "hands are public");
 		controller.closeVote(host);
 		assertTrue(chat.texts(p(5).id(), Line.Kind.PUBLIC).stream().anyMatch(t -> t.startsWith("Player2 received 3 votes")));
-	}
-
-	@Test
-	void onlyTheStorytellerRecordsNominationsAndOnlyPlayersVote() {
-		fixedFivePlayerGame();
-		controller.next(host);
-		controller.nominate(p(1), "Player1", "Player2");
-		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getFirst().startsWith("Only the Storyteller"));
-		controller.nominate(host, "Player1", "Player2");
-		controller.vote(outsider, true);
-		assertEquals("You aren't playing in this game.", chat.texts(outsider.id(), Line.Kind.ERROR).getFirst());
 	}
 
 	@Test
@@ -250,30 +217,15 @@ class ControllerTest {
 		controller.me(p(2));
 		assertTrue(chat.texts(p(2).id(), Line.Kind.PRIVATE).stream().anyMatch(t -> t.contains("This is the Demon: Player4")),
 			"cards are kept in the player's notes");
-	}
-
-	@Test
-	void customCardsTakeTheirTitleFromTheText() {
-		fixedFivePlayerGame();
-		controller.wake(host, "Player1");
-		controller.showCardFromWords(host, "Player1", "custom", List.of("You", "feel", "uneasy"));
-		assertTrue(chat.lines(p(1).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You feel uneasy")));
-	}
-
-	@Test
-	void publicTokensAppearInEveryPlayersViewOnlyWhenTheStorytellerSaysSo() {
-		fixedFivePlayerGame();
-		controller.addToken(host, "Player3", "Safe", null);
-		controller.setTokenPublic(host, 1, true);
-		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The Storyteller places a \"Safe\" token by Player3."));
-		controller.setTokenPublic(host, 1, false);
-		assertTrue(chat.received(host.id(), "\"Safe\" is now private."));
+		// A custom card takes its title from its text.
+		controller.showCardFromWords(host, "Player2", "custom", List.of("You", "feel", "uneasy"));
+		assertTrue(chat.lines(p(2).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You feel uneasy")));
 	}
 
 	// --------------------------------------------------- winning
 
 	@Test
-	void storytellerConfirmsAWinAndTheGrimoireIsRevealedToEveryone() {
+	void storytellerConfirmsAWinAndRevealsWhoWasWhoOneClickAtATime() {
 		fixedFivePlayerGame();
 		controller.next(host);
 		controller.execute(host, "Player4", true); // the Imp
@@ -281,10 +233,52 @@ class ControllerTest {
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before it's confirmed");
 		controller.confirmWin(host);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Good wins! The Demon is dead."));
+		assertTrue(chat.texts(p(1).id()).stream().noneMatch(t -> t.contains(" was the ")), "nobody is revealed until the Storyteller does it");
+		assertFalse(seatOf(chat.lastState(p(1).id()), 4).has("revealed"));
+
+		// A click on a player in the Storyteller's grimoire: everyone is told, and sees it in their own grimoire.
+		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player4 was the Imp (evil)"));
+		com.google.gson.JsonObject revealed = seatOf(chat.lastState(p(1).id()), 4).getAsJsonObject("revealed");
+		assertEquals("imp", revealed.getAsJsonObject("char").get("id").getAsString());
+		assertEquals("evil", revealed.get("team").getAsString());
+		assertFalse(seatOf(chat.lastState(p(1).id()), 1).has("revealed"), "only the one who was clicked");
+		assertTrue(seatOf(chat.lastState(host.id()), 4).get("shownToAll").getAsBoolean());
+		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
+
+		// Closing the game tells everyone about whoever was left, and nobody twice.
 		controller.endGame(host);
-		assertEquals(1, chat.texts(p(1).id()).stream().filter(t -> t.equals("Player4 was the Imp (evil)")).count(),
-			"revealed once");
+		assertEquals(1, chat.texts(p(1).id()).stream().filter(t -> t.equals("Player4 was the Imp (evil)")).count(), "revealed once");
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player1 was the Empath (good)"));
+	}
+
+	@Test
+	void theStorytellerDeclaresAWinnerByHandAndRevealsEveryoneAtOnceEachPlayerOnce() {
+		fixedFivePlayerGame();
+		controller.next(host);
+		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("when the game is over"), "not while it is being played");
+		controller.handleAction(host, "{\"a\":\"win.declare\",\"team\":\"evil\"}");
+		assertEquals("evil", chat.lastState(p(1).id()).getAsJsonObject("result").get("team").getAsString());
+		assertTrue(chat.received(p(1).id(), "Evil wins! Declared by the Storyteller."));
+		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
+		controller.handleAction(host, "{\"a\":\"show.characters\"}");
+		List<String> told = chat.texts(p(2).id(), Line.Kind.PUBLIC).stream().filter(t -> t.contains(" was the ")).toList();
+		assertEquals(5, told.size(), told.toString());
+		assertEquals(5, told.stream().distinct().count());
+		chat.lastState(p(2).id()).getAsJsonArray("seats").forEach(seat -> assertTrue(seat.getAsJsonObject().has("revealed")));
+		controller.handleAction(host, "{\"a\":\"show.characters\"}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
+	}
+
+	private static com.google.gson.JsonObject seatOf(com.google.gson.JsonObject state, int seatId) {
+		for (com.google.gson.JsonElement seat : state.getAsJsonArray("seats")) {
+			if (seat.getAsJsonObject().get("id").getAsInt() == seatId) {
+				return seat.getAsJsonObject();
+			}
+		}
+		throw new AssertionError("no seat " + seatId);
 	}
 
 	// ----------------------------------------------- connections
@@ -298,19 +292,6 @@ class ControllerTest {
 		controller.playerJoined(p(1).id(), p(1).name());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).getFirst().startsWith("You are the Empath."));
 		assertTrue(chat.received(host.id(), "Player1 reconnected."));
-	}
-
-	@Test
-	void anotherHostCanTakeOverOnlyWhenTheStorytellerIsOffline() {
-		fixedFivePlayerGame();
-		controller.takeOver(otherHost);
-		assertTrue(chat.texts(otherHost.id(), Line.Kind.ERROR).getFirst().startsWith("Host is online"));
-		controller.playerLeft(host.id());
-		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().anyMatch(t -> t.startsWith("The Storyteller has disconnected")));
-		controller.takeOver(otherHost);
-		assertTrue(controller.isStoryteller(otherHost.id()));
-		controller.next(otherHost);
-		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Day 1 begins."));
 	}
 
 	@Test
@@ -345,19 +326,13 @@ class ControllerTest {
 	}
 
 	@Test
-	void unknownScriptsAndCharactersAreReportedClearly() {
+	void charactersAreNamedByIdOrNameAndUnknownScriptsAndCharactersAreReportedClearly() {
 		controller.newGame(host, "nonexistent");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getFirst().startsWith("There is no script called \"nonexistent\". Available: base"));
 		controller.newGame(host, "tb");
 		controller.addPlayer(host, p(1).id(), p(1).name());
 		controller.assign(host, "Player1", "Wizard");
 		assertEquals("Unknown character \"Wizard\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-	}
-
-	@Test
-	void charactersCanBeNamedByIdOrName() {
-		controller.newGame(host, "tb");
-		controller.addPlayer(host, p(1).id(), p(1).name());
 		controller.assign(host, "Player1", "No Dashii");
 		assertTrue(chat.received(host.id(), "Player1 is the No Dashii."));
 	}

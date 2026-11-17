@@ -1,6 +1,5 @@
 package dev.clocktower.server;
 
-import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
@@ -17,16 +16,28 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Deals a random setup from a script: the standard numbers for the player count,
- * adjusted by setup-changing characters, plus believed characters for drunk
- * characters and three Demon bluffs. The Storyteller can change anything afterwards.
+ * Deals a setup from a script: at random (the standard numbers for the player count, adjusted by setup-changing
+ * characters), or the characters the Storyteller chose. The Storyteller can change anything afterwards.
+ *
+ * <p>A character that only believes it is a Townsfolk (the Drunk) is never dealt: nobody is handed that token. One
+ * more Townsfolk is dealt in its place, and one of the Townsfolk gets its reminder token: they are the Drunk.
+ *
+ * <p>The Demon's bluffs are never chosen here: they are the Storyteller's to pick.
  */
 final class Dealer {
-	record Deal(Map<Integer, RoleDefinition> characters, Map<Integer, RoleDefinition> believed,
-	            List<RoleDefinition> bluffs, List<String> notes) {
+	/**
+	 * @param characters the character each seat is dealt
+	 * @param drunks     for each seat that is secretly a character that isn't dealt (the Drunk): that character
+	 */
+	record Deal(Map<Integer, RoleDefinition> characters, Map<Integer, RoleDefinition> drunks, List<String> notes) {
 	}
 
 	private Dealer() {
+	}
+
+	/** True for a character that isn't dealt as a token: it believes it is a Townsfolk, and is a reminder token on one. */
+	static boolean notDealt(RoleDefinition role) {
+		return role.neverDealt();
 	}
 
 	static Deal deal(Game game, Script script, Random random) {
@@ -57,33 +68,64 @@ final class Dealer {
 		int townsfolkCount = players.size() - picked.size() - outsiderCount;
 		picked.addAll(take(outsiders, outsiderCount, "Outsiders"));
 		picked.addAll(take(townsfolk, townsfolkCount, "Townsfolk"));
+		return assign(players, picked, townsfolk, random, notes);
+	}
 
+	/**
+	 * Deals the characters the Storyteller chose, one to each player at random. A character that isn't dealt (the
+	 * Drunk) is chosen on top of one for each player.
+	 */
+	static Deal dealChosen(Game game, Script script, Random random, List<RoleDefinition> chosen) {
+		List<Seat> players = game.seats().stream().filter(s -> !s.isTraveller()).toList();
+		long dealt = chosen.stream().filter(role -> !notDealt(role)).count();
+		if (dealt != players.size()) {
+			String drunk = chosen.stream().filter(Dealer::notDealt).map(RoleDefinition::name).findFirst().orElse(null);
+			throw new GameRuleException(dealt + " characters were chosen to deal to " + players.size() + " players."
+				+ (drunk == null ? "" : " (The " + drunk + " isn't dealt: one more Townsfolk is, and one of the Townsfolk gets its token.)"));
+		}
+		java.util.Set<String> used = new java.util.HashSet<>();
+		chosen.forEach(role -> used.add(role.id()));
+		List<RoleDefinition> spare = shuffled(script.charactersOfType(CharacterType.TOWNSFOLK), random);
+		spare.removeIf(role -> used.contains(role.id()));
+		return assign(players, new ArrayList<>(chosen), spare, random, new ArrayList<>());
+	}
+
+	/**
+	 * Hands the picked characters out at random. Each one that isn't dealt (the Drunk) is taken out first: a spare
+	 * Townsfolk goes in for it (when the Storyteller chose the set, they chose that Townsfolk already), and one of the
+	 * Townsfolk dealt becomes it.
+	 */
+	private static Deal assign(List<Seat> players, List<RoleDefinition> picked, List<RoleDefinition> spareTownsfolk, Random random,
+	                           List<String> notes) {
+		List<RoleDefinition> hidden = picked.stream().filter(Dealer::notDealt).toList();
+		picked.removeIf(Dealer::notDealt);
+		while (picked.size() < players.size()) {
+			if (spareTownsfolk.isEmpty()) {
+				throw new GameRuleException("The script has no spare Townsfolk to deal in place of the " + hidden.getFirst().name() + ".");
+			}
+			picked.add(spareTownsfolk.removeFirst());
+		}
 		Collections.shuffle(picked, random);
 		Map<Integer, RoleDefinition> characters = new LinkedHashMap<>();
 		for (int i = 0; i < players.size(); i++) {
 			characters.put(players.get(i).id(), picked.get(i));
 		}
-
-		// Characters that believe they are a Townsfolk get one that isn't in play.
-		Map<Integer, RoleDefinition> believed = new LinkedHashMap<>();
+		List<Integer> townsfolkSeats = new ArrayList<>();
 		characters.forEach((seatId, role) -> {
-			if (role.behaviour() != null && role.behaviour().kind().equals(CharacterIds.normalize("believesTownsfolk"))) {
-				if (townsfolk.isEmpty()) {
-					notes.add("No spare Townsfolk for the " + role.name() + " to believe in; choose one by hand.");
-				} else {
-					believed.put(seatId, townsfolk.removeFirst());
-				}
+			if (role.type() == CharacterType.TOWNSFOLK) {
+				townsfolkSeats.add(seatId);
 			}
 		});
-
-		List<RoleDefinition> goodSpares = new ArrayList<>(townsfolk);
-		goodSpares.addAll(outsiders);
-		Collections.shuffle(goodSpares, random);
-		List<RoleDefinition> bluffs = List.copyOf(goodSpares.subList(0, Math.min(3, goodSpares.size())));
-		if (bluffs.size() < 3) {
-			notes.add("Only " + bluffs.size() + " good characters are left over for Demon bluffs.");
+		Collections.shuffle(townsfolkSeats, random);
+		Map<Integer, RoleDefinition> drunks = new LinkedHashMap<>();
+		for (RoleDefinition role : hidden) {
+			if (townsfolkSeats.isEmpty()) {
+				notes.add("No Townsfolk is left to be the " + role.name() + "; put its token on someone by hand.");
+			} else {
+				drunks.put(townsfolkSeats.removeFirst(), role);
+			}
 		}
-		return new Deal(characters, believed, bluffs, notes);
+		return new Deal(characters, drunks, notes);
 	}
 
 	private static List<RoleDefinition> shuffled(List<RoleDefinition> roles, Random random) {

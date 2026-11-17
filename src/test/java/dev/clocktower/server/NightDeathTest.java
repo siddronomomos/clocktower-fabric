@@ -197,9 +197,10 @@ class NightDeathTest {
 			controller.next(host); // dawn
 			ticks(45 + Controller.NIGHT_DEATH_TICKS);
 			// (Reviving the player for the next round plays its own show; only this death's props are looked at.)
-			List<String> summons = matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"")).toList();
+			// (So are the stand-ins that sit in the others' seats while they watch.)
+			List<String> summons = matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"") && !c.contains("\"ct_standin\"")).toList();
 			assertFalse(summons.isEmpty(), style + " shows something");
-			assertTrue(commands.contains("ride @e[tag=ct_night_2_body,limit=1] mount @e[type=minecraft:item_display,tag=ct_seat,tag=ct_s2,limit=1]"),
+			assertTrue(commands.contains("ride @e[tag=ct_night_2_body,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"),
 				style + ": their stand-in sits in their seat");
 			for (String summon : summons) {
 				assertTrue(summon.contains("\"ct_night_2\""), style + ": every prop is tagged for this death: " + summon);
@@ -208,19 +209,5 @@ class NightDeathTest {
 			assertTrue(commands.contains("kill @e[tag=ct_night_2]"), style + " clears away");
 			controller.revive(host, "Player2");
 		}
-	}
-
-	@Test
-	void theSettingsKeepTheStyleAndRefuseUnknownOnes() {
-		List<String> problems = new ArrayList<>();
-		Settings s = Settings.parse("{\"nightDeaths\":{\"automatic\":false,\"style\":\"crows\"},\"clock\":{\"drawn\":false}}", problems);
-		assertEquals(new Settings.NightDeaths(false, "crows"), s.nightDeaths());
-		assertFalse(s.drawnClock());
-		assertEquals(s, Settings.parse(s.toJson(), new ArrayList<>()));
-		Settings bad = Settings.parse("{\"nightDeaths\":{\"style\":\"meteor\"}}", problems);
-		assertEquals(NightDeathStyle.RANDOM, bad.nightDeaths().style());
-		assertTrue(problems.getLast().contains("must be one of random, reaper, crows, ghost, candle"));
-		assertTrue(Settings.defaults().nightDeaths().automatic());
-		assertTrue(Settings.defaults().drawnClock());
 	}
 }

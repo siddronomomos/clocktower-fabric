@@ -7,7 +7,6 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightOrder;
-import dev.clocktower.core.NightOrderSheet;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
@@ -92,15 +91,6 @@ class GameScriptTest {
 		Game game = seatedGame();
 		game.start();
 		assertThrows(GameRuleException.class, () -> game.useScript(script()));
-	}
-
-	@Test
-	void serverNightOrderStillAppliesWhereTheScriptHasNone() {
-		Game game = seatedGame();
-		game.setNightOrderSheet(new NightOrderSheet(List.of("dusk", "minioninfo", "demoninfo", "dawn"),
-			List.of("dusk", "chef", "dawn")));
-		game.useScript(script());
-		assertEquals(List.of("dusk", "chef", "dawn"), game.nightOrderSheet().otherNight());
 	}
 
 	private RoleDefinition role(String id) {

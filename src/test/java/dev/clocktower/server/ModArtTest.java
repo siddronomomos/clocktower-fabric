@@ -44,6 +44,7 @@ class ModArtTest {
 			assertEquals(16, image.getWidth(), name);
 			assertEquals(16, image.getHeight(), name);
 		}
+		assertFalse(Files.exists(ASSETS.resolve("token")), "no token pictures: reminder tokens use their character's icon");
 	}
 
 	@Test
@@ -56,11 +57,6 @@ class ModArtTest {
 		for (String type : List.of("fabled", "loric", "custom")) {
 			assertTrue(Files.exists(CHARACTER.resolve("_" + type + "_n.png")), "_" + type + "_n");
 		}
-	}
-
-	@Test
-	void thereAreNoTokenPicturesOnlyCharacterIcons() {
-		assertFalse(Files.exists(ASSETS.resolve("token")), "reminder tokens use their character's icon");
 	}
 
 	@Test

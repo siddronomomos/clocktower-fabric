@@ -40,6 +40,15 @@ final class ChatFormat {
 				return line.hover() == null ? styled : styled.withHoverEvent(new HoverEvent.ShowText(Component.literal(line.hover())));
 			});
 		}
-		return prefix.append(body);
+		MutableComponent out = prefix.append(body);
+		// Buttons after the text, each with a command of its own: "[TP] [Card]".
+		for (Line.Button button : line.buttons()) {
+			out.append(Component.literal(" "));
+			out.append(Component.literal(button.label()).withStyle(style -> {
+				var styled = style.withClickEvent(new ClickEvent.RunCommand(button.command())).withColor(ChatFormatting.AQUA);
+				return button.hover() == null ? styled : styled.withHoverEvent(new HoverEvent.ShowText(Component.literal(button.hover())));
+			}));
+		}
+		return out;
 	}
 }

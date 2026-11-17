@@ -48,6 +48,15 @@ their skin. It is the stand-in that is beheaded, hanged, drowned, burnt or flatt
 - Other players can't hurt the stand-in or push it about, so nobody ends a show early with their fists.
 - An offline player's stand-in still plays its part. A name Minecraft can't look a skin up for gets the default skin.
 
+## Everyone watches
+
+Every show (an execution, a death in the night, a revival, and the end of the game) is watched by **everyone in the
+circle as a spectator**: each player is lifted up behind their own chair, looking at what happens, and can fly round
+for a better look. A **stand-in** with their skin sits in each of their chairs meanwhile, so the circle never looks
+empty; the chair of the player the show is about is left to the show's own figure of them. When the show is over the
+stand-ins go and everyone sits down again, in the game mode they had. Shows that overlap are watched as one. Nobody
+who is at home (after *Everyone home*) is fetched to watch what happens in the square.
+
 ## The execution styles
 
 Every execution brings the stand-in to the middle of the circle (their name floats over it), tolls the bell three
@@ -77,7 +86,7 @@ The style is a setting: one style, or *Random* (a different one each time). The 
 
 The executioner (in every style but the anvil and judgement) is a body model with an axe, rope, torch, bucket or
 hammer in its hand; at the cross it walks from nail to nail. The severed head is the player's own head as an item; the
-charred bones are a small wither skeleton that does nothing and drops nothing. Everything is tagged `clocktower` and
+charred bones are a body model in a scorched-bones skin (not a skeleton, so they also work on Peaceful). Everything is tagged `clocktower` and
 `ct_exec`.
 
 ## Deaths in the night
@@ -124,6 +133,20 @@ The player watches as a spectator, like the other shows, and is back in their se
 model named `ct.angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in the settings
 gear); with it off, a revived player is simply alive again.
 
+## The end of the game
+
+When the Storyteller says who won (*End the game…*, or *Confirm win*):
+
+- everyone becomes a spectator, with a stand-in in each chair, until the game is closed;
+- the clock goes, and **"Good wins"** or **"Evil wins"** grows over the middle of the circle and across everyone's
+  screen: for good with fireworks and a burst of light, for evil with soul fire, smoke and thunder;
+- then the Storyteller **reveals the players one at a time** by clicking them in the grimoire (or all the rest with
+  *Reveal everyone*, one after another round the circle). Each reveal sends a beam of the player's side's colour
+  (light blue for good, red for evil) down onto their chair; their stand-in glows in that colour, sparks fly (flames
+  and smoke for evil, and a dragon's growl for the Demon), and the character's name rises over the chair, where it
+  stays. Their token shows the character in everyone's grimoire too;
+- *Close the game* clears it all away and gives everyone their game mode back.
+
 ## The Clocktower Animations resource pack
 
 The pack is the acting half of every show. It needs two client mods, [Entity Model Features](https://modrinth.com/mod/entity-model-features)
@@ -166,6 +189,10 @@ client mod (see [CIRCLE.md](CIRCLE.md)).
 1. Install Entity Model Features and Entity Texture Features for Minecraft 26.3 (Fabric) on your client.
 2. Get `clocktower-animations-<version>.zip` from `build/libs` (made by `gradlew build`).
 3. Put it in your `resourcepacks` folder and switch it on in *Options → Resource Packs*.
+
+**If something is missing, the mod says so.** The first time you are in a game after joining a world, it checks for
+the two mods and the pack, and tells you in chat which of them it didn't find. Without them the shows still play, but
+stiffly: the angel has no wings and a beheaded head stays on.
 
 A server owner can offer it as the server's resource pack (`resource-pack=` in `server.properties`), so every player
 is asked to take it when they join. They still need the two mods themselves.

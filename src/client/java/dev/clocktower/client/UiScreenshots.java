@@ -19,7 +19,9 @@ import net.minecraft.client.gui.screens.TitleScreen;
  * file name contains "-selected" is shown with the third seat selected, and one with "-picker"
  * shows the character picker ("-picker-travellers" its Travellers tab, "-picker-fabled" the picker of the Fabled and
  * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen,
- * "-menu" the right-click menu of the third seat, and "-closed" the grimoire with its drawer folded away.
+ * "-menu" the right-click menu of the third seat, "-nightcard" the night card of the player being woken, "-mycards"
+ * a player's own night cards, "-ping" the
+ * list the ping item opens, and "-closed" the grimoire with its drawer folded away.
  * The sample states are written by the {@code UiSamples} test. Never active otherwise.
  */
 final class UiScreenshots {
@@ -45,7 +47,12 @@ final class UiScreenshots {
 		}
 		List<Path> samples = new ArrayList<>();
 		try (Stream<Path> files = Files.list(Path.of(folder))) {
-			files.filter(p -> p.toString().endsWith(".json")).sorted().forEach(samples::add);
+			// -Dclocktower.uitest.only=town,reveal takes only the samples whose names have one of those in them.
+			List<String> only = Stream.of(System.getProperty("clocktower.uitest.only", "").split(",")).map(String::strip)
+				.filter(word -> !word.isEmpty()).toList();
+			files.filter(p -> p.toString().endsWith(".json"))
+				.filter(p -> only.isEmpty() || only.stream().anyMatch(p.getFileName().toString()::contains))
+				.sorted().forEach(samples::add);
 		} catch (IOException e) {
 			dev.clocktower.ClocktowerMod.LOGGER.error("Clocktower UI screenshots: can't read {}", folder, e);
 			return;
@@ -94,15 +101,55 @@ final class UiScreenshots {
 		client.resizeGui();
 		String file = sample.getFileName().toString();
 		GrimoireScreen.setDrawerOpen(!file.contains("-closed"));
+		StorytellerScreen.setSeatsMode(file.contains("-seatsmode"));
 		net.minecraft.client.gui.screens.Screen screen = GrimoireScreen.forRole();
 		if (screen instanceof GrimoireScreen grimoire && sample.getFileName().toString().contains("-selected")) {
 			grimoire.selectedSeat = 3; // shows the buttons for a selected player
 		}
 		client.setScreenAndShow(screen);
+		// The edge tabs: "-text", "-npcs", "-bluffs" on the left; "-scriptsheet", "-firstnight", "-othernights" (with
+		// "wide" for what to do at each step) on the right.
+		EdgeTabs.openLeft(file.contains("-text") ? "text" : file.contains("-npcs") ? "npcs" : file.contains("-bluffs") ? "bluffs" : "");
+		if (file.contains("-closed")) {
+			EdgeTabs.closeRight();
+		}
+		if (file.contains("-scriptsheet")) {
+			EdgeTabs.openRight("characters");
+		} else if (file.contains("-firstnight")) {
+			EdgeTabs.openNight("first", file.contains("-firstnightwide"));
+		} else if (file.contains("-othernights")) {
+			EdgeTabs.openNight("other", file.contains("-othernightswide"));
+		}
+		if (screen instanceof GrimoireScreen grimoire) {
+			grimoire.relayout();
+		}
+		if (file.contains("-cog") && screen instanceof GrimoireScreen grimoire) {
+			grimoire.openCogMenu();
+		}
+		if (file.contains("-shortmenu") && screen instanceof StorytellerScreen storyteller) {
+			storyteller.pickUp(3);
+		}
+		if (file.contains("-town")) {
+			client.setScreenAndShow(new TownScreen(screen));
+		} else if (file.contains("-showngrimoire")) {
+			client.setScreenAndShow(new ShownGrimoireScreen(screen));
+		} else if (file.contains("-charpick")) {
+			client.setScreenAndShow(new CharactersScreen(screen));
+		} else if (file.contains("-edition")) {
+			client.setScreenAndShow(new EditionScreen(screen));
+		}
 		if (file.contains("-menu") && screen instanceof GrimoireScreen grimoire) {
 			grimoire.openSeatMenu(3);
 		}
-		if (sample.getFileName().toString().contains("-settings")) {
+		if (file.contains("-nightcard") && screen instanceof StorytellerScreen storyteller) {
+			// The night card of the player the night helper is on (the Empath, in the sample).
+			List<com.google.gson.JsonObject> waiting = ClientState.objects(ClientState.state(), "pendingInfo");
+			storyteller.openCard(waiting.isEmpty() ? 3 : ClientState.integer(waiting.getFirst(), "seat", 3));
+		} else if (file.contains("-mycards")) {
+			client.setScreenAndShow(NightCardScreen.forPlayer(screen));
+		} else if (file.contains("-ping")) {
+			PingScreen.open(client);
+		} else if (sample.getFileName().toString().contains("-settings")) {
 			SettingsScreen.open(screen);
 		} else if (sample.getFileName().toString().contains("-tokens") && screen instanceof StorytellerScreen storyteller) {
 			storyteller.pickToken(3);

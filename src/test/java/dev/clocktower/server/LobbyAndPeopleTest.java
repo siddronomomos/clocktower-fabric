@@ -104,7 +104,7 @@ class LobbyAndPeopleTest {
 		}
 		// Who sits where is public (everyone sees the players in the world), so people watching can follow them.
 		for (com.google.gson.JsonElement seat : lobby.getAsJsonArray("seats")) {
-			assertEquals(java.util.Set.of("id", "name", "alive", "ghost", "connected", "traveller", "uuid"), seat.getAsJsonObject().keySet());
+			assertEquals(java.util.Set.of("id", "name", "alive", "ghost", "connected", "traveller", "uuid", "empty"), seat.getAsJsonObject().keySet());
 		}
 	}
 
@@ -115,10 +115,14 @@ class LobbyAndPeopleTest {
 		controller.next(host);
 		assertEquals("day", state(passerby).getAsJsonObject("game").get("phase").getAsString(), "kept up to date");
 		assertFalse(state(passerby).get("watching").getAsBoolean());
+		controller.announce(host, "Before watching");
+		assertFalse(chat.received(passerby.id(), "Before watching"), "the town's news is for the people in the game");
 		act(passerby, "{\"a\":\"watch\"}");
 		assertTrue(state(passerby).get("watching").getAsBoolean());
 		controller.announce(host, "Hello town");
-		assertTrue(chat.texts(passerby.id(), Line.Kind.PUBLIC).contains("Hello town"));
+		assertTrue(chat.texts(passerby.id(), Line.Kind.PUBLIC).contains("Hello town"), "and for whoever watches");
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Hello town"));
+		assertTrue(chat.texts(host.id(), Line.Kind.PUBLIC).contains("Hello town"));
 		act(passerby, "{\"a\":\"watch\"}");
 		assertFalse(state(passerby).get("watching").getAsBoolean());
 		controller.endGame(host);
@@ -136,11 +140,14 @@ class LobbyAndPeopleTest {
 		assertTrue(chat.texts(backup.id(), Line.Kind.ERROR).getLast().startsWith("Host is online"));
 
 		controller.playerLeft(host.id());
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().anyMatch(t -> t.startsWith("The Storyteller has disconnected")));
 		assertFalse(state(backup).getAsJsonObject("game").get("storytellerOnline").getAsBoolean());
 		act(passerby, "{\"a\":\"takeover\"}");
 		assertTrue(chat.texts(passerby.id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
 		act(backup, "{\"a\":\"takeover\"}");
 		assertEquals("storyteller", state(backup).get("role").getAsString());
+		controller.next(backup);
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Day 1 begins."), "and runs the game from now on");
 
 		controller.playerJoined(host.id(), host.name());
 		controller.requestState(host);
@@ -191,24 +198,7 @@ class LobbyAndPeopleTest {
 		assertEquals("Player3 is already in the game.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
-	// ----------------------------------------------- winner, reload, circle
-
-	@Test
-	void theStorytellerDeclaresAWinnerByHand() {
-		startedGame();
-		act(host, "{\"a\":\"win.declare\",\"team\":\"evil\"}");
-		assertEquals("evil", state(p(1)).getAsJsonObject("result").get("team").getAsString());
-		assertTrue(chat.received(p(1).id(), "Evil wins! Declared by the Storyteller."));
-	}
-
-	@Test
-	void anExecutionCanBeMarkedAsSurvived() {
-		startedGame();
-		controller.next(host);
-		act(host, "{\"a\":\"execute\",\"seat\":1,\"survives\":true}");
-		assertTrue(chat.received(p(2).id(), "Player1 does not die."));
-		assertTrue(state(p(2)).getAsJsonArray("seats").get(0).getAsJsonObject().get("alive").getAsBoolean());
-	}
+	// ------------------------------------------------------ reload, circle
 
 	@Test
 	void hostsReloadFromTheGrimoireAndOthersCant() {

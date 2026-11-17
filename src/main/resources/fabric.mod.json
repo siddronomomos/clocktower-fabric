@@ -25,6 +25,7 @@
 		]
 	},
 	"mixins": [
+		"clocktower.mixins.json",
 		{
 			"config": "clocktower.client.mixins.json",
 			"environment": "client"

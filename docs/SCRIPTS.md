@@ -8,7 +8,7 @@ loaded. A broken file is refused as a whole and every problem in it is listed, s
 | **Role pack** | Full definitions of characters the server knows about | `config/clocktower/packs/*.json` |
 | **Night order** | The default order characters wake in | `config/clocktower/night_order.json` |
 | **Script** | The characters (and optional rules) for one game | `config/clocktower/scripts/*.json` |
-| **Official data** | The published character list, jinxes and night sheet | `config/clocktower/botc/` |
+| **Official data** | The published character list, jinxes and night sheet | In the mod; newer copies go in `config/clocktower/botc/` |
 
 Files are read when the server starts and on `/clocktower reload` (or *Reload config files* in the grimoire). A
 script's key is its file name without `.json`, keeping only letters and digits: `scripts/My-Town.json` has the key
@@ -98,16 +98,18 @@ Unlike a script's night order, this file must already contain its markers: it mu
 
 ## The official characters and base scripts
 
-The mod doesn't include the official Blood on the Clocktower characters. The Pandemonium Institute publishes data files
-for community toolmakers at <https://release.botc.app/resources> (the
+The mod comes with the official Blood on the Clocktower characters: a copy of the data files The Pandemonium
+Institute publishes for community toolmakers at <https://release.botc.app/resources> (the
 [botc-release](https://github.com/ThePandemoniumInstitute/botc-release) repository, under `resources/data/`). Their use
-is subject to TPI's [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy).
-To play with them on your own server:
+is subject to TPI's [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy):
+free, non-commercial, clearly community-made. So there is nothing to set up.
+
+To use **newer files** than the mod's copies (a new character has been released, say):
 
 1. Copy `roles.json`, `jinxes.json` and `nightsheet.json` into `config/clocktower/botc/`.
 2. Restart the server, or run `/clocktower reload`.
 
-The server then has:
+Files in that folder replace the mod's copies as a whole. Either way, the server has:
 
 - **Every released character**, with ability text, reminders and jinxes. They have no automatic behaviour: wake the
   player, show cards and place tokens yourself, as with any custom character.

@@ -21,6 +21,14 @@ class FakeMessenger implements Messenger {
 		states.computeIfAbsent(player, k -> new ArrayList<>()).add(json);
 	}
 
+	/** The screens the server asked each player's game to open: "card 3", "ping -1", " -1" for the grimoire. */
+	final List<String> opened = new ArrayList<>();
+
+	@Override
+	public void open(UUID player, String screen, int seat) {
+		opened.add(player + " " + screen + " " + seat);
+	}
+
 	/** The latest grimoire state sent to this player, parsed. */
 	com.google.gson.JsonObject lastState(UUID player) {
 		List<String> sent = states.get(player);

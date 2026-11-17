@@ -9,14 +9,15 @@ import java.util.Optional;
  * Each card has a title; the Storyteller adds players, characters or text.
  */
 public enum InfoCard {
-	YOU_ARE("You are"),
+	USE_YOUR_ABILITY("Use your ability?"),
+	MAKE_A_CHOICE("Make a choice"),
+	NOT_IN_PLAY("These characters are not in play"),
 	THIS_IS_THE_DEMON("This is the Demon"),
 	THESE_ARE_YOUR_MINIONS("These are your Minions"),
-	NOT_IN_PLAY("These characters are not in play"),
+	YOU_ARE("You are"),
 	THIS_PLAYER_IS("This player is"),
 	THIS_CHARACTER_SELECTED_YOU("This character selected you"),
 	YOU_LEARN("You learn"),
-	USE_YOUR_ABILITY("Do you want to use your ability?"),
 	CHOOSE_A_PLAYER("Choose a player"),
 	CHOOSE_A_CHARACTER("Choose a character"),
 	YOUR_ALIGNMENT("Your alignment is"),

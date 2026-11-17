@@ -80,7 +80,7 @@ final class InfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				List<Seat> others = ctx.game().seats().stream().filter(seat -> seat.id() != ctx.owner().id()).toList();
-				List<Seat> matching = others.stream().filter(seat -> seat.trueRole().type() == type).toList();
+				List<Seat> matching = others.stream().filter(seat -> ctx.game().characterOf(seat).type() == type).toList();
 				if (matching.isEmpty()) {
 					return ctx.info("There are no " + typeName(type) + (type == CharacterType.TOWNSFOLK ? "" : "s")
 						+ " in play (other than you).");
@@ -88,7 +88,7 @@ final class InfoAbilities {
 				Seat match = matching.get(ctx.random().nextInt(matching.size()));
 				List<Seat> decoys = others.stream().filter(seat -> seat.id() != match.id()).toList();
 				if (decoys.isEmpty()) {
-					return ctx.info(match.name() + " is the " + match.trueRole().name() + ".");
+					return ctx.info(match.name() + " is the " + ctx.game().characterOf(match).name() + ".");
 				}
 				Seat decoy = decoys.get(ctx.random().nextInt(decoys.size()));
 				List<Seat> pair = new ArrayList<>(List.of(match, decoy));
@@ -96,7 +96,7 @@ final class InfoAbilities {
 					pair = List.of(decoy, match);
 				}
 				return ctx.info("One of " + pair.get(0).name() + " and " + pair.get(1).name() + " is the "
-					+ match.trueRole().name() + ".");
+					+ ctx.game().characterOf(match).name() + ".");
 			}
 		};
 	}
@@ -148,7 +148,7 @@ final class InfoAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat executed = ctx.executedToday().orElseThrow();
 				return ctx.info("The player executed today, " + executed.name() + ", is a "
-					+ typeName(executed.trueRole().type()) + ".");
+					+ typeName(ctx.game().characterOf(executed).type()) + ".");
 			}
 		};
 	}
@@ -172,7 +172,7 @@ final class InfoAbilities {
 				}
 				ctx.markUsed();
 				Seat target = targets.getFirst();
-				return ctx.info(target.name() + " is the " + target.trueRole().name() + ".");
+				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".");
 			}
 		};
 	}

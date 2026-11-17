@@ -18,6 +18,19 @@ final class LobbyScreen extends GrimoireScreen {
 		return "none";
 	}
 
+	/** There is only the INFO panel to read here, so it opens by itself. */
+	@Override
+	protected String attention(JsonObject state) {
+		return "lobby" + (ClientState.obj(state, "game") == null ? "" : ":game");
+	}
+
+	@Override
+	protected void cogMenu(dev.clocktower.client.ui.CtMenu m) {
+		if (ClientState.bool(ClientState.state(), "canHost")) {
+			m.add("Settings…", () -> SettingsScreen.open(this));
+		}
+	}
+
 	@Override
 	protected void buildPanel(JsonObject state) {
 		heading("Clocktower");
@@ -45,7 +58,7 @@ final class LobbyScreen extends GrimoireScreen {
 		int count = ClientState.integer(game, "players", 0);
 		text(storyteller + " is running a game" + (script == null ? "" : " of " + script) + ": " + when + ", "
 			+ count + " player" + (count == 1 ? "" : "s") + ".", WHITE);
-		text("You aren't in it. The Storyteller can add you from their grimoire.", GREY);
+		text("You aren't in it. Click an empty seat to take it, or ask the Storyteller to add you.", GREY);
 		boolean watching = ClientState.bool(state, "watching");
 		button(watching ? "Stop watching" : "Watch this game", () -> ClientState.act("watch"));
 		text(watching ? "You hear the public announcements, here and in chat."
@@ -79,12 +92,25 @@ final class LobbyScreen extends GrimoireScreen {
 
 	@Override
 	protected int seatColor(JsonObject seat) {
-		return NEUTRAL;
+		JsonObject revealed = ClientState.obj(seat, "revealed");
+		return revealed == null ? NEUTRAL : "evil".equals(ClientState.str(revealed, "team", "")) ? EVIL : GOOD;
 	}
 
 	@Override
 	protected String seatLabel(JsonObject seat) {
-		return "";
+		JsonObject revealed = ClientState.obj(seat, "revealed");
+		return revealed == null ? "" : PlayerScreen.revealedText(revealed);
+	}
+
+	/** After the game, people watching see who was who too, as the Storyteller reveals them. */
+	@Override
+	protected JsonObject seatCharacter(JsonObject seat) {
+		return ClientState.obj(ClientState.obj(seat, "revealed"), "char");
+	}
+
+	@Override
+	protected String seatTeam(JsonObject seat) {
+		return ClientState.str(ClientState.obj(seat, "revealed"), "team", null);
 	}
 
 	@Override
@@ -94,6 +120,11 @@ final class LobbyScreen extends GrimoireScreen {
 
 	@Override
 	protected void seatClicked(JsonObject seat, boolean onTop) {
+		if (ClientState.bool(seat, "empty")) {
+			// An empty seat is anyone's to take.
+			ClientState.act("seat.claim", "seat", ClientState.integer(seat, "id", -1));
+			return;
+		}
 		ClientState.act("follow", "seat", ClientState.integer(seat, "id", -1));
 	}
 

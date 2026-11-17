@@ -71,7 +71,7 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat executed = ctx.executedToday().orElseThrow();
-				return ctx.info("The player executed today, " + executed.name() + ", is the " + executed.trueRole().name() + ".");
+				return ctx.info("The player executed today, " + executed.name() + ", is the " + ctx.game().characterOf(executed).name() + ".");
 			}
 		};
 	}
@@ -95,7 +95,7 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
-				return ctx.info(target.name() + " is the " + target.trueRole().name() + ".");
+				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".");
 			}
 		};
 	}
@@ -148,7 +148,7 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
-				RoleDefinition truth = target.trueRole();
+				RoleDefinition truth = ctx.game().characterOf(target);
 				boolean good = truth.type() == CharacterType.TOWNSFOLK || truth.type() == CharacterType.OUTSIDER;
 				List<RoleDefinition> other = ctx.game().script().map(sc -> sc.characters()).orElse(List.of()).stream()
 					.filter(r -> good ? r.type() == CharacterType.MINION || r.type() == CharacterType.DEMON
@@ -317,7 +317,7 @@ final class NightInfoAbilities {
 					return ctx.info("There is no other good player.");
 				}
 				Seat grandchild = good.get(ctx.random().nextInt(good.size()));
-				return ctx.info(grandchild.name() + " is the " + grandchild.trueRole().name() + ".");
+				return ctx.info(grandchild.name() + " is the " + ctx.game().characterOf(grandchild).name() + ".");
 			}
 		};
 	}
@@ -359,8 +359,8 @@ final class NightInfoAbilities {
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
-				List<String> names = ctx.game().seats().stream().filter(seat -> seat.hasRole() && seat.trueRole().type() == type)
-					.map(seat -> seat.trueRole().name()).distinct().toList();
+				List<String> names = ctx.game().seats().stream().filter(seat -> seat.hasRole() && ctx.game().characterOf(seat).type() == type)
+					.map(seat -> ctx.game().characterOf(seat).name()).distinct().toList();
 				return ctx.info(names.isEmpty() ? "No " + InfoAbilities.typeName(type) + " characters are in play."
 					: InfoAbilities.typeName(type) + " characters in play: " + String.join(", ", names) + ".");
 			}

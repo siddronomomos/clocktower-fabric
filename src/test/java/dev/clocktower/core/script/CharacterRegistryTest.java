@@ -24,12 +24,16 @@ class CharacterRegistryTest {
 	}
 
 	@Test
-	void packEntriesMustBeFullDefinitions() {
+	void aPackIsAListOfFullDefinitions() {
 		DataValidationException e = assertThrows(DataValidationException.class,
 			() -> new CharacterRegistry().loadPack("[\"empath\", {\"id\": \"beekeeper\"}]", "bad"));
 		assertEquals(List.of(
 			"Entry 1 must be a full character definition (with id, name and team).",
 			"Entry 2 must be a full character definition (with id, name and team)."), e.problems());
+		assertTrue(assertThrows(DataValidationException.class, () -> new CharacterRegistry().loadPack("{}", "obj"))
+			.problems().getFirst().startsWith("It must be a JSON list"));
+		assertTrue(assertThrows(DataValidationException.class, () -> new CharacterRegistry().loadPack("[{", "broken"))
+			.problems().getFirst().startsWith("It is not valid JSON"));
 	}
 
 	@Test
@@ -54,14 +58,6 @@ class CharacterRegistryTest {
 			 {"id": "bad", "name": "Bad", "team": "nobody"}]""", "mixed"));
 		assertEquals(0, registry.size());
 		assertTrue(registry.find("good").isEmpty());
-	}
-
-	@Test
-	void rejectsFilesThatAreNotAList() {
-		assertTrue(assertThrows(DataValidationException.class, () -> new CharacterRegistry().loadPack("{}", "obj"))
-			.problems().getFirst().startsWith("It must be a JSON list"));
-		assertTrue(assertThrows(DataValidationException.class, () -> new CharacterRegistry().loadPack("[{", "broken"))
-			.problems().getFirst().startsWith("It is not valid JSON"));
 	}
 
 	@Test

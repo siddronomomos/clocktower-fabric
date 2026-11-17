@@ -127,23 +127,9 @@ class VoiceTest {
 	}
 
 	@Test
-	void everyoneHomePutsEachPlayerAloneInTheirOwnGroup() {
-		everyoneHome();
-		assertEquals("Player1's home", voice.groupName(p(1).id()));
-		assertEquals("Player2's home", voice.groupName(p(2).id()));
-		assertNotEquals(voice.groupOf(p(1).id()), voice.groupOf(p(2).id()), "nobody hears anyone");
-		assertTrue(chat.received(host.id(), "Each player is in their own voice group. Not using voice chat: Player5."));
-		assertEquals(Optional.empty(), voice.groupOf(host.id()), "the Storyteller stays out");
-
-		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
-		for (Actor p : players) {
-			assertEquals(Optional.empty(), voice.groupOf(p.id()), "the town square takes everyone out of their groups");
-		}
-	}
-
-	@Test
 	void theStorytellerListensInAndLetsPlayersVisitEachOther() {
 		everyoneHome();
+		assertTrue(chat.received(host.id(), "Each player is in their own home's voice group. Not using voice chat: Player5."));
 		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
 		assertEquals(voice.groupOf(p(2).id()), voice.groupOf(host.id()));
 		assertTrue(chat.received(host.id(), "You're in Player2's voice group."));
@@ -192,12 +178,21 @@ class VoiceTest {
 	}
 
 	@Test
-	void nominationsBringEveryoneBackToTheSquare() {
-		controller.next(host); // day
-		everyoneHome();
+	void dayBreakingAndNominationsBringEveryoneOutOfTheirGroups() {
+		everyoneHome(); // the first night
 		assertTrue(voice.groupOf(p(1).id()).isPresent());
+		controller.next(host); // day
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "by day a home is only a house: nobody is private in it");
+
+		// Sent home by day, they are in no group until night falls.
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()));
+		assertTrue(chat.received(host.id(), "It is day: homes become private voice groups when night falls."));
+
+		// Whatever group someone is in by day (one of voice chat's own, say), nominations bring them back to the square.
+		voice.join(p(2).id(), "their own", "A chat of their own");
 		controller.startNominations(host);
-		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "seated for nominations, they hear each other again");
+		assertEquals(Optional.empty(), voice.groupOf(p(2).id()), "seated for nominations, they hear each other again");
 	}
 
 	@Test

@@ -5,7 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Draws the info card the Storyteller is showing this player, in the middle of the screen. */
+/**
+ * What the Storyteller shows this player, over the world: a short notice for a few seconds ("Close your eyes"), and a
+ * line while a night card is waiting to be opened (the card itself is a screen: see {@link NightCardScreen}).
+ */
 final class CardOverlay {
 	private static final long SHOW_MILLIS = 8000;
 
@@ -13,6 +16,14 @@ final class CardOverlay {
 	}
 
 	static void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
+		Font hintFont = Minecraft.getInstance().font;
+		if (ClientState.unreadCards() && Minecraft.getInstance().gui.screen() == null) {
+			// A night card is waiting: one line, until they open it.
+			String hint = "✉ The Storyteller sent you a night card: open your grimoire";
+			int hintW = hintFont.width(hint) + 12;
+			g.fill((g.guiWidth() - hintW) / 2, 30, (g.guiWidth() + hintW) / 2, 44, 0xE0281A30);
+			g.centeredText(hintFont, hint, g.guiWidth() / 2, 33, 0xFFF0E0FF);
+		}
 		ClientState.Card card = ClientState.card();
 		if (card == null) {
 			return;

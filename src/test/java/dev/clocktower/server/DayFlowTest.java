@@ -95,16 +95,28 @@ class DayFlowTest {
 	}
 
 	@Test
-	void theDayStartsWithATimedDiscussionAndPlayersCanWalkAround() {
+	void theDayStartsWithADiscussionThatHasNoTimerUntilTheStorytellerSetsOne() {
 		JsonObject day = day(p(1));
 		assertEquals("discussion", day.get("part").getAsString());
-		assertEquals(300, day.get("seconds").getAsInt(), "5 minutes by default (settings.json)");
-		assertEquals(1, chat.lastState(p(1).id()).get("day").getAsInt(), "the day number is still there next to the timer");
-		assertTrue(chat.received(p(1).id(), "Talk to anyone, privately or publicly (5 minutes)."));
+		assertEquals(-1, day.get("seconds").getAsInt(), "no timer by itself: the Storyteller starts one when they want one");
+		assertEquals(1, chat.lastState(p(1).id()).get("day").getAsInt(), "the day number is still there");
+		assertTrue(chat.received(p(1).id(), "Talk to anyone, privately or publicly."));
 		ticks(100);
 		assertEquals(0, keepSeatedChecks(), "nobody is kept seated during the discussion");
+
+		controller.handleAction(host, "{\"a\":\"timer\",\"seconds\":300}");
+		assertEquals(300, day(p(1)).get("seconds").getAsInt());
+		ticks(100);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_centre") && c.contains("Discussion 4:55")),
 			"the time left shows in the middle of the circle");
+
+		// Set to nothing, there is no time limit again; more than an hour is refused.
+		controller.setDayTimer(host, 0);
+		assertEquals(-1, day(p(1)).get("seconds").getAsInt());
+		ticks(20 * 60 * 6);
+		assertEquals("discussion", day(p(1)).get("part").getAsString());
+		controller.setDayTimer(host, 4000);
+		assertEquals("Choose a time from 0 to 60 minutes.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
 	@Test
@@ -121,7 +133,7 @@ class DayFlowTest {
 		commands.clear();
 		ticks(20);
 		assertEquals(5, keepSeatedChecks(), "each second, anyone standing is sat down again");
-		assertTrue(commands.contains("execute as @e[type=minecraft:item_display,tag=ct_seat,tag=ct_s1,limit=1] on passengers run tag @s add ct_seated"));
+		assertTrue(commands.contains("execute as @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s1,limit=1] on passengers run tag @s add ct_seated"));
 	}
 
 	@Test
@@ -153,16 +165,6 @@ class DayFlowTest {
 	}
 
 	@Test
-	void noTimeLimitWhenSetToZero() {
-		controller.setDayTimer(host, 0);
-		assertEquals(-1, day(p(1)).get("seconds").getAsInt());
-		ticks(20 * 60 * 6);
-		assertEquals("discussion", day(p(1)).get("part").getAsString());
-		controller.setDayTimer(host, 4000);
-		assertEquals("Choose a time from 0 to 60 minutes.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-	}
-
-	@Test
 	void atDuskTheMarkedPlayerIsExecutedWithTheAnimationAndNightStarts() {
 		controller.nominate(host, "Player1", "Player2");
 		for (int i = 1; i <= 5; i++) {
@@ -178,14 +180,5 @@ class DayFlowTest {
 		commands.clear();
 		ticks(40);
 		assertEquals(0, keepSeatedChecks(), "nothing to keep seated at night");
-	}
-
-	@Test
-	void dayTimesComeFromSettings() {
-		List<String> problems = new ArrayList<>();
-		Settings s = Settings.parse("{\"day\": {\"discussionMinutes\": 2.5, \"nominationMinutes\": 0}}", problems);
-		assertEquals(150, s.day().discussionSeconds());
-		assertEquals(0, s.day().nominationSeconds());
-		assertEquals(List.of(), problems);
 	}
 }

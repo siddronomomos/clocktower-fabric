@@ -28,11 +28,70 @@ final class PlayerScreen extends GrimoireScreen {
 		return ClientState.integer(ClientState.state(), "seatId", -1);
 	}
 
+	/** Whether the bluffs tab has been opened for this player as the Demon (it opens by itself once). */
+	private static boolean bluffsShownToDemon;
+
+	@Override
+	protected String selfTitle() {
+		JsonObject character = ClientState.obj(ClientState.obj(ClientState.state(), "me"), "char");
+		return character == null ? "" : ClientState.str(character, "name", "");
+	}
+
+	/** The cog: the things the hotbar items do, for a player who would rather click. */
+	@Override
+	protected void cogMenu(dev.clocktower.client.ui.CtMenu m) {
+		m.add("Raise or lower my hand", () -> ClientState.act("hand"));
+		m.add("Ping a player…", () -> PingScreen.open(minecraft));
+		if (!ClientState.objects(ClientState.state(), "nightCards").isEmpty()) {
+			m.add("Night cards", () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
+		}
+	}
+
+	// A player's three bluff places are their own notes: nobody else sees them, the Storyteller included.
+
+	@Override
+	JsonObject bluffAt(int slot) {
+		List<String> mine = bluffIds();
+		return slot < mine.size() && mine.get(slot) != null ? Icons.characterById(mine.get(slot)) : null;
+	}
+
+	private static List<String> bluffIds() {
+		List<String> ids = new java.util.ArrayList<>();
+		com.google.gson.JsonElement array = ClientState.state().get("myBluffs");
+		if (array != null && array.isJsonArray()) {
+			array.getAsJsonArray().forEach(e -> ids.add(e.isJsonNull() ? null : e.getAsString()));
+		}
+		return ids;
+	}
+
+	@Override
+	void bluffClicked(int slot, boolean clear) {
+		if (clear) {
+			ClientState.act("mybluff", "slot", slot, "character", null);
+			return;
+		}
+		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
+			.map(c -> PickerScreen.Option.character(c, ClientState.str(c, "ability", ""))).toList();
+		minecraft.setScreenAndShow(new PickerScreen(this, "Bluff " + (slot + 1) + " of 3", options,
+			o -> ClientState.act("mybluff", "slot", slot, "character", o.id())));
+	}
+
+	@Override
+	String bluffsNote() {
+		return "Only you see these: characters you were shown as not in play, or mean to claim.";
+	}
+
 	@Override
 	protected void buildPanel(JsonObject s) {
 		text(centerText(), GOLD);
 		JsonObject me = ClientState.obj(s, "me");
 		JsonObject character = ClientState.obj(me, "char");
+		// The Demon is shown three bluffs: their bluffs tab opens by itself, once, so they have somewhere to put them.
+		boolean demon = character != null && "demon".equals(ClientState.str(character, "type", ""));
+		if (demon && !bluffsShownToDemon) {
+			EdgeTabs.openLeft("bluffs");
+		}
+		bluffsShownToDemon = demon;
 		heading("You");
 		if (character == null) {
 			text("You haven't been given a character yet.", GREY);
@@ -57,6 +116,17 @@ final class PlayerScreen extends GrimoireScreen {
 			text(ClientState.str(result, "team", "") + " won. " + ClientState.str(result, "reason", ""), WHITE);
 		}
 
+		if (ClientState.obj(s, "grimoire") != null) {
+			// The Storyteller is showing them the Grimoire (a Spy, a Widow): it can be opened again while they do.
+			quick("See the Grimoire", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(new ShownGrimoireScreen(this)));
+		}
+
+		// Tonight's cards from the Storyteller (and the answers sent back) can be looked at again until day comes.
+		int nightCards = ClientState.objects(s, "nightCards").size();
+		if (nightCards > 0) {
+			quick("Night cards (" + nightCards + ")", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
+		}
+
 		JsonObject vote = ClientState.obj(s, "vote");
 		if (vote != null) {
 			boolean exile = "exile".equals(ClientState.str(vote, "kind", ""));
@@ -73,12 +143,11 @@ final class PlayerScreen extends GrimoireScreen {
 			if (ClientState.bool(vote, "myVoteLocked")) {
 				text(ClientState.bool(vote, "myHand") ? "Your vote counted." : "The clock has passed you: you didn't vote.", GREY);
 			} else if (ClientState.bool(vote, "canVote")) {
-				if (ClientState.bool(vote, "myHand")) {
-					quick("Lower my hand", CtButton.Style.NORMAL, () -> ClientState.act("vote", "raised", false));
-				} else {
-					quick("Raise my hand", CtButton.Style.PRIMARY, () -> ClientState.act("vote", "raised", true));
-				}
-				text("Raise or lower your hand with the button under the circle.", GREY);
+				// The two hands in the middle of the table, as in the app: the one that is yours now stands out.
+				boolean up = ClientState.bool(vote, "myHand");
+				centre("✋ Down", up ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("vote", "raised", false));
+				centre("✋ Up", up ? CtButton.Style.PRIMARY : CtButton.Style.NORMAL, () -> ClientState.act("vote", "raised", true));
+				text("Raise or lower your hand with the two buttons in the middle of the table (or your hand item).", GREY);
 			} else {
 				text("You have no vote left.", GREY);
 			}
@@ -122,12 +191,21 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	protected JsonObject seatCharacter(JsonObject seat) {
 		int id = ClientState.integer(seat, "id", -1);
+		JsonObject revealed = ClientState.obj(seat, "revealed");
+		if (revealed != null) {
+			// After the game: the Storyteller has shown everyone who this player was.
+			return ClientState.obj(revealed, "char");
+		}
 		return id == mySeat() ? ClientState.obj(ClientState.obj(ClientState.state(), "me"), "char") : guessCharacter(id);
 	}
 
 	/** Your own icon is in your alignment's colour; guesses are neutral, since a guess says nothing about alignment. */
 	@Override
 	protected String seatTeam(JsonObject seat) {
+		JsonObject revealed = ClientState.obj(seat, "revealed");
+		if (revealed != null) {
+			return ClientState.str(revealed, "team", null);
+		}
 		if (ClientState.integer(seat, "id", -1) != mySeat()) {
 			return null;
 		}
@@ -177,6 +255,10 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	protected int seatColor(JsonObject seat) {
 		int id = ClientState.integer(seat, "id", -1);
+		JsonObject revealed = ClientState.obj(seat, "revealed");
+		if (revealed != null) {
+			return "evil".equals(ClientState.str(revealed, "team", "")) ? EVIL : GOOD;
+		}
 		if (id == mySeat()) {
 			String team = ClientState.str(ClientState.obj(ClientState.state(), "me"), "team", null);
 			return "evil".equals(team) ? EVIL : GOOD;
@@ -187,12 +269,23 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	protected String seatLabel(JsonObject seat) {
 		int id = ClientState.integer(seat, "id", -1);
+		JsonObject revealed = ClientState.obj(seat, "revealed");
+		if (revealed != null) {
+			return revealedText(revealed);
+		}
 		if (id == mySeat()) {
 			JsonObject c = ClientState.obj(ClientState.obj(ClientState.state(), "me"), "char");
 			return c == null ? "You" : ClientState.str(c, "name", "You");
 		}
 		String guess = guessName(id);
 		return guess == null ? "" : guess + "?";
+	}
+
+	/** Who a revealed player was: their character, their alignment, and the reminder tokens that were beside them. */
+	static String revealedText(JsonObject revealed) {
+		String text = ClientState.str(ClientState.obj(revealed, "char"), "name", "?") + " (" + ClientState.str(revealed, "team", "?") + ")";
+		List<String> tokens = ClientState.strings(revealed, "tokens");
+		return tokens.isEmpty() ? text : text + " [" + String.join(", ", tokens) + "]";
 	}
 
 	@Override
@@ -227,7 +320,6 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	protected void seatMenu(JsonObject seat, CtMenu m) {
 		int id = ClientState.integer(seat, "id", -1);
-		m.add("Add reminder token…", () -> pickToken(id));
 		if (id != mySeat()) {
 			m.add("Guess their character…", () -> pickGuess(id));
 			if (guessName(id) != null) {
@@ -236,10 +328,24 @@ final class PlayerScreen extends GrimoireScreen {
 		}
 	}
 
+	/** A player's own reminder tokens are added from the faint purple token on the inner side of a player's token. */
+	@Override
+	protected boolean canAddTokens(JsonObject seat) {
+		return true;
+	}
+
+	@Override
+	protected void addTokenClicked(JsonObject seat) {
+		pickToken(ClientState.integer(seat, "id", -1));
+	}
+
 	@Override
 	protected List<String> seatHints(JsonObject seat, boolean onTop) {
-		return ClientState.integer(seat, "id", -1) == mySeat() ? List.of("Right-click: add a reminder token")
-			: List.of("Click: guess their character", "Right-click: reminder tokens");
+		if (ClientState.obj(seat, "revealed") != null) {
+			return List.of("Revealed by the Storyteller");
+		}
+		return ClientState.integer(seat, "id", -1) == mySeat() ? List.of("The purple token beside it: add a reminder token")
+			: List.of("Click: guess their character", "The purple token beside it: add a reminder token");
 	}
 
 	@Override

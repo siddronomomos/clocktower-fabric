@@ -61,7 +61,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `killOnce` | nights = other | Once per game, you may choose a player: they die, even if protected. |
 | `dayShot` | | Once per game, by day, publicly choose a player: if they're the Demon, they die. |
 | `nominationTrap` | | The first time you're nominated, if the nominator is evil, they die. |
-| `believesTownsfolk` | | You're drunk and believe you're a Townsfolk. The Storyteller sets which one. |
+| `believesTownsfolk` | | You're drunk and believe you're a Townsfolk. Never dealt: a Townsfolk is dealt in its place, with this character's reminder token beside them (see RULES-NOTES #83). |
 | `executionLoses` | | If you're executed and die, your team loses (proposed to the Storyteller). |
 | `noGhostVote` | | You don't get a ghost vote when you die. |
 | `inheritDemon` | minAlive = 5 | If the Demon dies with at least that many players alive (counting the Demon), you become the Demon. |
@@ -87,9 +87,9 @@ the Storyteller by hand, as before: their prompt shows the official reminder.
 
 **The night helper** works with them. It never decides; the Storyteller still chooses what each player learns:
 
-- **Who wakes.** The night sheet (and the night row at the top of the screen) greys out the players who won't wake
-  tonight, with the reason: *dead*, *nothing for them tonight* (an Undertaker when nobody was executed, a
-  Ravenkeeper who didn't die tonight, a first-night character), *their ability is used up*. They stay clickable.
+- **Who wakes.** The night order in the Storyteller's chat (and the night row at the top of the screen) greys out
+  the players who won't wake tonight, with the reason: *dead*, *nothing for them tonight* (an Undertaker when nobody was executed, a
+  Ravenkeeper who didn't die tonight, a first-night character), *their ability is used up*. Their buttons still work.
 - **The true answer.** *Work it out* gives the true information. If nothing may change it, the grimoire says
   **"you should say: …"**. Otherwise it gives **the true answer** and **things that may change this**:
   - the player is poisoned or drunk (a Poisoned or Drunk token on them, whoever placed it);
@@ -100,5 +100,5 @@ the Storyteller by hand, as before: their prompt shows the official reminder.
 
   The same reminders show on the ability's prompt before it's worked out. Information is only ever sent with *Send
   this* or *Tell other…*.
-- **TP.** Each line of the night sheet has a **TP** button, and every player's menu *Teleport to them*: the Storyteller
-  goes to where the player is, or to their home if they're offline, or to their seat.
+- **TP.** Each line of the night order in the chat has a **[TP]** button, and every player's menu *Teleport to them*:
+  the Storyteller goes to where the player is, or to their home if they're offline, or to their seat.

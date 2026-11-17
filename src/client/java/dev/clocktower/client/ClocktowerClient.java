@@ -24,7 +24,11 @@ public final class ClocktowerClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.StatePayload.TYPE,
-			(payload, context) -> context.client().execute(() -> ClientState.update(payload.json())));
+			(payload, context) -> context.client().execute(() -> {
+				ClientState.update(payload.json());
+				PackCheck.afterState(context.client());
+			}));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> PackCheck.reset());
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.CardPayload.TYPE,
 			(payload, context) -> context.client().execute(() -> ClientState.showCard(payload.title(), payload.detail())));
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.LinePayload.TYPE,
@@ -36,7 +40,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 				ClientState.changed();
 			}));
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.OpenPayload.TYPE,
-			(payload, context) -> context.client().execute(() -> openGrimoire(context.client())));
+			(payload, context) -> context.client().execute(() -> open(context.client(), payload.screen(), payload.seat())));
 
 		KeyMapping.Category category = KeyMapping.Category.register(ClocktowerMod.id("clocktower"));
 		openGrimoire = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.grimoire", InputConstants.KEY_G, category));
@@ -64,6 +68,36 @@ public final class ClocktowerClient implements ClientModInitializer {
 	private static void toggleHud(String part) {
 		if (ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
 			ClientState.act("hud.toggle", "part", part);
+		}
+	}
+
+	/**
+	 * Opens the screen the server asks for: the grimoire, the night card for a seat (the Storyteller clicked [Card] in
+	 * the chat), a player's own night cards (one has just come), or the list of players to ping (the ping item).
+	 */
+	private static void open(Minecraft client, String screen, int seat) {
+		switch (screen) {
+			case "card" -> client.setScreenAndShow(NightCardScreen.forStoryteller(GrimoireScreen.forRole(), seat));
+			case "cards" -> {
+				// A night card has come. It is shown at once, unless the player is in the middle of something else:
+				// then a line on the screen says it is waiting.
+				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				if (current == null || current instanceof GrimoireScreen) {
+					ClientState.clearCard();
+					client.setScreenAndShow(NightCardScreen.forPlayer(current));
+				} else if (!(current instanceof NightCardScreen)) {
+					ClientState.cardArrived();
+				}
+			}
+			case "grimoire" -> {
+				// The Storyteller is showing this player the Grimoire (a Spy, a Widow).
+				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				if (current == null || current instanceof GrimoireScreen && !(current instanceof ShownGrimoireScreen)) {
+					client.setScreenAndShow(new ShownGrimoireScreen(current));
+				}
+			}
+			case "ping" -> PingScreen.open(client);
+			default -> openGrimoire(client);
 		}
 	}
 

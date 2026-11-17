@@ -10,8 +10,21 @@ package dev.clocktower.server;
  * @param suggest      true to put the command in the chat box instead of running it
  * @param hover        hover text, or null
  * @param detail       for a card, the line under the title (players, characters, ...); otherwise null
+ * @param buttons      buttons after the text ("[TP] [Card]"), each running a command of its own; usually none
  */
-public record Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail) {
+public record Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail, java.util.List<Button> buttons) {
+	/** A button at the end of a chat line: clicking it runs a command. */
+	public record Button(String label, String command, String hover) {
+	}
+
+	public Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail) {
+		this(kind, text, clickCommand, suggest, hover, detail, java.util.List.of());
+	}
+
+	public Line {
+		buttons = java.util.List.copyOf(buttons);
+	}
+
 	public enum Kind {
 		/** Something everyone in the game hears. */
 		PUBLIC,
@@ -41,7 +54,14 @@ public record Line(Kind kind, String text, String clickCommand, boolean suggest,
 
 	/** Clicking runs the command. */
 	public Line runs(String command, String hoverText) {
-		return new Line(kind, text, command, false, hoverText, detail);
+		return new Line(kind, text, command, false, hoverText, detail, buttons);
+	}
+
+	/** The same line with one more button after its text. */
+	public Line button(String label, String command, String hoverText) {
+		java.util.List<Button> all = new java.util.ArrayList<>(buttons);
+		all.add(new Button(label, command, hoverText));
+		return new Line(kind, text, clickCommand, suggest, hover, detail, all);
 	}
 
 	/** Clicking puts the command in the chat box to finish typing. */

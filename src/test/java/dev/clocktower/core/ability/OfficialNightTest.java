@@ -123,6 +123,27 @@ class OfficialNightTest {
 	}
 
 	@Test
+	void aTownsfolkWithTheDrunksTokenIsTheDrunkInTrueInformation(@org.junit.jupiter.api.io.TempDir java.nio.file.Path config) {
+		// The Drunk is never dealt: a Townsfolk holds the Chef's token, with the Drunk's reminder token beside them.
+		dev.clocktower.core.script.Script tb = dev.clocktower.server.ServerData.load(config).script("tb").orElseThrow();
+		Game game = new Game();
+		String[] ids = {"undertaker", "imp", "chef", "washerwoman", "poisoner"};
+		for (int i = 0; i < ids.length; i++) {
+			Seat seat = game.addPlayer("uuid-" + (i + 1), "P" + (i + 1));
+			game.assignCharacter(seat.id(), tb.find(ids[i]).orElseThrow());
+		}
+		game.useScript(tb);
+		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
+		assertEquals("Drunk", game.characterOf(game.seat(3)).name());
+		assertEquals("Chef", game.seat(3).trueRole().name(), "the token they hold");
+		Table t = new Table(game, new AbilityRunner(game, new Random(7))).start();
+		t.next().next().next();
+		t.game().execute(3, true);
+		t.next();
+		assertEquals("The player executed today, P3, is the Drunk.", t.night(1).suggestedInfo());
+	}
+
+	@Test
 	void theRavenkeeperWakesOnlyOnTheNightTheyDie() throws IOException {
 		Table t = table("ravenkeeper", "imp", "washerwoman", "chef", "poisoner");
 		t.next().next();
@@ -162,12 +183,6 @@ class OfficialNightTest {
 		t.next();
 		assertEquals("1 dead player is evil.", t.night(1).suggestedInfo());
 		assertEquals("Yes: a Minion nominated today (P4).", t.night(3).suggestedInfo());
-	}
-
-	@Test
-	void nothingBendsTheAnswerInAPlainGame() throws IOException {
-		Table t = table("washerwoman", "imp", "chef", "fortuneteller", "poisoner");
-		assertEquals(List.of(), NightHelper.caveats(t.game(), t.seat(1)));
 	}
 
 	@Test

@@ -79,6 +79,10 @@ class GrimoireSyncTest {
 		assertEquals("Poisoned", token.get("label").getAsString());
 		assertEquals(3, token.get("seat").getAsInt());
 		assertEquals("poisoner", token.get("source").getAsString());
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The Storyteller places a \"Poisoned\" token by Player3."));
+		controller.handleAction(host, "{\"a\":\"token.public\",\"id\":" + tokenId + ",\"public\":false}");
+		assertEquals(0, stateOf(p(1)).getAsJsonArray("publicTokens").size(), "only while the Storyteller says so");
+		assertTrue(chat.received(host.id(), "\"Poisoned\" is now private."));
 	}
 
 	@Test
@@ -112,48 +116,37 @@ class GrimoireSyncTest {
 		assertFalse(stateOf(host).has("warning"));
 	}
 
+	/** A player's guesses and reminder tokens (from a character, or their own words) are theirs alone, and kept. */
 	@Test
-	void playerNotesAreTheirsAlone() {
+	void playersNotesAndTokensAreTheirsAloneAndSurviveAReconnect() {
 		controller.start(host);
 		controller.handleAction(p(1), "{\"a\":\"guess\",\"seat\":2,\"character\":\"Poisoner\"}");
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"claims Ravenkeeper\"}");
-		JsonObject mine = stateOf(p(1));
-		assertEquals("poisoner", mine.getAsJsonObject("guesses").get("2").getAsString());
-		assertEquals("claims Ravenkeeper", mine.getAsJsonArray("notes").get(0).getAsJsonObject().get("label").getAsString());
-		assertEquals(0, stateOf(p(3)).getAsJsonArray("notes").size());
-		assertFalse(chat.lastState(host.id()).toString().contains("claims Ravenkeeper"), "not even the Storyteller sees them");
-
-		int noteId = mine.getAsJsonArray("notes").get(0).getAsJsonObject().get("id").getAsInt();
-		controller.handleAction(p(1), "{\"a\":\"note.move\",\"id\":" + noteId + ",\"seat\":4}");
-		assertEquals(4, stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject().get("seat").getAsInt());
-		controller.handleAction(p(1), "{\"a\":\"note.remove\",\"id\":" + noteId + "}");
-		assertEquals(0, stateOf(p(1)).getAsJsonArray("notes").size());
-	}
-
-	@Test
-	void playersPlaceReminderTokensFromACharacterOrCustomInTheirOwnGrimoire() {
-		controller.start(host);
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"Poisoned\",\"source\":\"Poisoner\"}");
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":3,\"label\":\"claims Ravenkeeper\",\"source\":\"\"}");
-		var notes = stateOf(p(1)).getAsJsonArray("notes");
+		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":5,\"label\":\"trust\"}");
+		JsonObject mine = stateOf(p(1));
+		assertEquals("poisoner", mine.getAsJsonObject("guesses").get("2").getAsString());
+		var notes = mine.getAsJsonArray("notes");
+		assertEquals(3, notes.size());
 		assertEquals("poisoner", notes.get(0).getAsJsonObject().get("source").getAsString(), "a character's token shows its icon");
 		assertEquals("", notes.get(1).getAsJsonObject().get("source").getAsString(), "a custom token is text");
+		assertEquals("claims Ravenkeeper", notes.get(1).getAsJsonObject().get("label").getAsString());
+		assertEquals(0, stateOf(p(3)).getAsJsonArray("notes").size());
+		assertFalse(stateOf(host).toString().contains("claims Ravenkeeper"), "not even the Storyteller sees them");
+
 		int id = notes.get(0).getAsJsonObject().get("id").getAsInt();
 		controller.handleAction(p(1), "{\"a\":\"note.move\",\"id\":" + id + ",\"seat\":4}");
-		assertEquals("poisoner", stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject().get("source").getAsString(),
-			"moving keeps its character");
-		assertFalse(stateOf(host).toString().contains("claims Ravenkeeper"), "the Storyteller doesn't see them");
+		JsonObject moved = stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject();
+		assertEquals(4, moved.get("seat").getAsInt());
+		assertEquals("poisoner", moved.get("source").getAsString(), "moving keeps its character");
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"X\",\"source\":\"nobody\"}");
 		assertEquals("Unknown character \"nobody\".", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
-	}
 
-	@Test
-	void notesSurviveAReconnect() {
-		controller.start(host);
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":3,\"label\":\"trust\"}");
 		controller.playerLeft(p(1).id());
 		controller.playerJoined(p(1).id(), p(1).name());
-		assertEquals("trust", stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject().get("label").getAsString());
+		assertEquals("trust", stateOf(p(1)).getAsJsonArray("notes").get(2).getAsJsonObject().get("label").getAsString(), "kept through a reconnect");
+		controller.handleAction(p(1), "{\"a\":\"note.remove\",\"id\":" + id + "}");
+		assertEquals(2, stateOf(p(1)).getAsJsonArray("notes").size());
 	}
 
 	@Test

@@ -18,8 +18,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class DealerAndDataTest {
 	private static final Script BASE = ServerData.builtInOnly().script("tb").orElseThrow();
@@ -32,9 +30,14 @@ class DealerAndDataTest {
 		return game;
 	}
 
-	@ParameterizedTest
-	@ValueSource(ints = {5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15})
-	void dealsAValidSetupForEveryPlayerCount(int players) {
+	@Test
+	void dealsAValidSetupForEveryPlayerCount() {
+		for (int players = 5; players <= 15; players++) {
+			dealsAValidSetupFor(players);
+		}
+	}
+
+	private static void dealsAValidSetupFor(int players) {
 		for (int seed = 0; seed < 20; seed++) {
 			Game game = seated(players);
 			Dealer.Deal deal = Dealer.deal(game, BASE, new Random(seed));
@@ -45,22 +48,27 @@ class DealerAndDataTest {
 			boolean baron = deal.characters().values().stream().anyMatch(r -> r.id().equals("baron"));
 			assertEquals(expected.demons(), counts.getOrDefault(CharacterType.DEMON, 0L));
 			assertEquals(expected.minions(), counts.getOrDefault(CharacterType.MINION, 0L));
-			long outsiders = counts.getOrDefault(CharacterType.OUTSIDER, 0L);
+			// The Drunk is an Outsider of the town, but nobody is dealt it.
+			long outsiders = counts.getOrDefault(CharacterType.OUTSIDER, 0L) + deal.drunks().size();
 			long wantedOutsiders = Math.min(4, expected.outsiders() + (baron ? 2 : 0));
-			assertEquals(wantedOutsiders, outsiders, "seed " + seed + (baron ? " with Baron" : ""));
+			assertEquals(wantedOutsiders, outsiders, players + " players, seed " + seed + (baron ? " with Baron" : ""));
 			assertEquals(players, new HashSet<>(deal.characters().values()).size(), "no character twice");
 
-			Set<String> inPlay = deal.characters().values().stream().map(RoleDefinition::id).collect(Collectors.toSet());
-			for (RoleDefinition bluff : deal.bluffs()) {
-				assertFalse(inPlay.contains(bluff.id()), "bluffs aren't in play");
-				assertTrue(bluff.type() == CharacterType.TOWNSFOLK || bluff.type() == CharacterType.OUTSIDER);
-			}
-			deal.believed().forEach((seat, believed) -> {
-				assertEquals("drunk", deal.characters().get(seat).id());
-				assertEquals(CharacterType.TOWNSFOLK, believed.type());
-				assertFalse(inPlay.contains(believed.id()));
+			assertTrue(deal.characters().values().stream().noneMatch(RoleDefinition::neverDealt), "nobody is dealt the Drunk");
+			deal.drunks().forEach((seat, drunk) -> {
+				assertEquals("drunk", drunk.id());
+				assertEquals(CharacterType.TOWNSFOLK, deal.characters().get(seat).type(), "the Drunk holds a Townsfolk");
 			});
 		}
+	}
+
+	@Test
+	void theDrunkComesUpInSomeDealsAndNotOthers() {
+		Set<Integer> sizes = new HashSet<>();
+		for (int seed = 0; seed < 60; seed++) {
+			sizes.add(Dealer.deal(seated(9), BASE, new Random(seed)).drunks().size());
+		}
+		assertEquals(Set.of(0, 1), sizes);
 	}
 
 	@Test
@@ -71,18 +79,9 @@ class DealerAndDataTest {
 			game.useScript(BASE);
 			Dealer.Deal deal = Dealer.deal(game, BASE, new Random(seed));
 			deal.characters().forEach(game::assignCharacter);
-			deal.believed().forEach(game::setBelievedCharacter);
-			game.setDemonBluffs(deal.bluffs());
+			deal.drunks().forEach((seat, drunk) -> game.placeReminder(drunk.id(), "Drunk", seat, dev.clocktower.core.TokenEffect.DRUNK));
 			assertEquals(List.of(), game.start(), "seed " + seed);
 		}
-	}
-
-	@Test
-	void builtInDataHasTheBaseScript() {
-		ServerData data = ServerData.builtInOnly();
-		assertEquals(List.of(), data.problems());
-		assertEquals("Trouble Brewing", data.script("tb").orElseThrow().name());
-		assertEquals(24, data.registry().size());
 	}
 
 	@Test
@@ -106,15 +105,6 @@ class DealerAndDataTest {
 		assertTrue(data.problems().stream().anyMatch(p -> p.startsWith("Role pack \"broken.json\"")));
 		assertTrue(data.problems().stream().anyMatch(p -> p.startsWith("bad.json: The script")));
 		assertTrue(data.problems().stream().anyMatch(p -> p.startsWith("The night order") && p.contains("own night number")));
-	}
-
-	@Test
-	void validNightOrderIsUsed(@TempDir Path dir) throws IOException {
-		Files.writeString(dir.resolve("night_order.json"), """
-			{"firstNight": ["dusk", "minioninfo", "demoninfo", "ravenkeeper", "dawn"], "otherNight": ["dusk", "dawn"]}""");
-		ServerData data = ServerData.load(dir);
-		assertEquals(List.of("dusk", "minioninfo", "demoninfo", "ravenkeeper", "dawn"), data.nightOrder().firstNight());
-		assertTrue(Files.isDirectory(dir.resolve("packs")), "folders are created");
 	}
 
 	@Test

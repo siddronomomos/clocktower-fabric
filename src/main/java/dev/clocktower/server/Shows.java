@@ -117,6 +117,8 @@ final class Shows {
 		if (!c.placed() || !stage.settings().executionAnimation()) {
 			return;
 		}
+		// Everyone else watches as a spectator too, a stand-in in each of their seats.
+		stage.audience(0, END, seat.seatId(), centre(1.0));
 		List<String> start = new ArrayList<>(toSpectator(seat, xyz(c.x() + 3.4, c.y() + 2.4, c.z() + 3.4), centre(1.0)));
 		start.add(in() + "playsound minecraft:block.bell.resonate master @a " + centre(0) + " 2 0.6");
 		// The voting clock lies at the centre, where this happens: it is out of sight until the show is over.
@@ -492,7 +494,7 @@ final class Shows {
 			glide(HANG_DROP + BODY_LAG, "ct_rope", -drop, 3);
 			glide(HANG_DROP + BODY_LAG, "ct_noose", -drop, 3);
 			at(HANG_DROP + 3, hurt(CONDEMNED),
-				in() + "playsound minecraft:entity.leash_knot.place master @a " + centre(2) + " 2 0.5",
+				in() + "playsound minecraft:item.lead.tied master @a " + centre(2) + " 2 0.5",
 				in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 2 0.7");
 			at(HANG_DROP + 10, hurt(CONDEMNED), in() + "playsound minecraft:entity.player.hurt master @a " + centre(1) + " 1.5 0.6");
 			for (int t = HANG_DROP + 6; t < LEAVE; t += 14) {
@@ -505,7 +507,7 @@ final class Shows {
 				prop(c.x(), c.y() + 3.0, c.z(), rope, -0.03, 0, -0.3, 0.06, 0.6, 0.06, 20, "", EXEC, "ct_gallows"),
 				prop(c.x(), c.y() + stool + 1.42, c.z(), rope, -0.03, 0, -0.3, 0.06, 0.45, 0.06, 4, "", EXEC, "ct_gallows", "ct_noose"),
 				in() + "particle minecraft:block{block_state:\"minecraft:brown_wool\"} " + centre(2.7) + " 0.05 0.3 0.05 0.05 20 force",
-				in() + "playsound minecraft:entity.leash_knot.break master @a " + centre(2) + " 2 0.7",
+				in() + "playsound minecraft:item.lead.break master @a " + centre(2) + " 2 0.7",
 				in() + "playsound minecraft:item.shield.block master @a " + centre(2) + " 1.5 1.2");
 			for (int i = 0; i < 4; i++) {
 				at(HANG_DROP + i, nudge(CONDEMNED, -stool / 4));
@@ -747,7 +749,7 @@ final class Shows {
 	}
 
 	private static String seatOf(SeatView seat) {
-		return "@e[type=minecraft:item_display,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
+		return "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
 	}
 
 	/**
@@ -761,6 +763,7 @@ final class Shows {
 		}
 		String tag = NIGHT + "_" + seat.seatId();
 		String body = tag + "_body";
+		stage.audience(delay, delay + NIGHT_END, seat.seatId(), s.at(0, 0, 1.0));
 		List<String> start = new ArrayList<>(toSpectator(seat, s.at(-3.2, 1.8, 2.0), s.at(0, 0, 1.0)));
 		start.add(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), s.facingIn(), seat, null, NIGHT, tag, body));
 		start.add("ride @e[tag=" + body + ",limit=1] mount " + seatOf(seat));
@@ -968,6 +971,7 @@ final class Shows {
 		double[] foot = s.point(0, 0, 0);
 		double[] beside = s.point(0.5, 1.3, 6.5);
 		float in = s.facingIn();
+		stage.audience(0, REVIVE_END, seat.seatId(), s.at(0, 0, 1.0));
 		List<String> start = new ArrayList<>(toSpectator(seat, s.at(-3.9, -1.6, 2.4), s.at(0.2, 0.5, 1.4)));
 		start.add(prop(foot[0], foot[1] + 12, foot[2], "\"minecraft:yellow_stained_glass\"", -0.45, 0, -0.45, 0.9, 12, 0.9, 10, LIT, REVIVE, tag, light));
 		start.add(in() + "playsound minecraft:block.beacon.activate master @a " + s.at(0, 0, 1) + " 2 1.2");
@@ -1064,20 +1068,27 @@ final class Shows {
 		return name != null && PLAYER_NAME.matcher(name).matches();
 	}
 
-	/** Charred bones (a small wither skeleton that does nothing), burning or not. Nothing drops when they crumble. */
+	/** What the charred bones are called. The animation pack has no part for them: they only stand there. */
+	static final String BONES_NAME = "ct.bones";
+
+	/**
+	 * Charred bones, burning or not: a body model in the mod's "bones" skin. (Not a skeleton: monsters can't be
+	 * summoned on Peaceful.)
+	 */
 	private String bones(String pos, float yaw, boolean burning) {
-		return in() + "summon minecraft:wither_skeleton " + pos + " {Tags:[" + tags(EXEC, "ct_bones") + "],NoAI:1b,Silent:1b,Invulnerable:1b,"
-			+ "PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\",attributes:[{id:\"minecraft:scale\",base:0.75d}],"
+		return in() + "summon minecraft:mannequin " + pos + " {Tags:[" + tags(EXEC, "ct_bones") + "],profile:{texture:\"clocktower:entity/figure/bones\","
+			+ "model:\"wide\"},CustomName:\"" + BONES_NAME + "\",hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,"
 			+ (burning ? "HasVisualFire:1b," : "") + "Rotation:[" + num(yaw) + "f,0f]}";
 	}
 
 	/**
 	 * The charred bones crumble where they stand, into a heap of ash: gone in a puff of dust. They get no death
-	 * scene of their own (a dying skeleton turns red and topples over, which doesn't suit bones).
+	 * scene of their own (a dying figure turns red and topples over, which doesn't suit bones).
 	 */
 	private void crumble(int tick) {
 		Settings.Circle c = circle();
-		at(tick, "execute as @e[tag=ct_bones] run data merge entity @s {DeathTime:19s}", "kill @e[tag=ct_bones]",
+		vanish(tick, "ct_bones");
+		at(tick,
 			in() + "particle minecraft:block{block_state:\"minecraft:coal_block\"} " + centre(0.8) + " 0.2 0.5 0.2 0.1 50 force",
 			in() + "particle minecraft:ash " + centre(0.6) + " 0.4 0.5 0.4 0.01 60 force",
 			in() + "playsound minecraft:entity.skeleton.death master @a " + centre(0) + " 1.5 0.6");
@@ -1106,6 +1117,150 @@ final class Shows {
 		out.add(player + "unless entity @s[gamemode=spectator] run gamemode spectator @s");
 		out.add(player + "in " + circle().dimension() + " run tp @s " + eye + " facing " + lookAt);
 		return out;
+	}
+
+	/**
+	 * For someone in a show's audience: spectator mode, lifted up behind their own seat and looking at
+	 * {@code lookAt}, so they don't sit inside their own stand-in. Someone who is watching already (a spectator from
+	 * the show before) is left where they have flown to.
+	 */
+	List<String> toAudience(SeatView seat, String lookAt) {
+		Spot s = spot(seat);
+		if (s == null || seat.player() == null) {
+			return List.of();
+		}
+		String player = "execute as " + seat.player() + " ";
+		List<String> out = new ArrayList<>();
+		out.add(player + "unless entity @s[gamemode=spectator] run ride @s dismount");
+		for (String mode : GAME_MODES) {
+			out.add(player + "if entity @s[gamemode=" + mode + ",tag=!ct_gm_" + mode + "] run tag @s add ct_gm_" + mode);
+		}
+		out.add(player + "unless entity @s[gamemode=spectator] in " + circle().dimension() + " run tp @s " + s.at(1.8, 0, 1.0) + " facing " + lookAt);
+		out.add(player + "unless entity @s[gamemode=spectator] run gamemode spectator @s");
+		return out;
+	}
+
+	/** The stand-in that sits in a seat while its player watches a show: their own body model, on their cushion. */
+	List<String> standInFor(SeatView seat) {
+		Spot s = spot(seat);
+		if (s == null) {
+			return List.of();
+		}
+		String tag = CircleStage.standInTag(seat.seatId());
+		return List.of(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), s.facingIn(), seat, null, STAND_IN, tag),
+			"ride @e[tag=" + tag + ",limit=1] mount " + seatOf(seat));
+	}
+
+	// ================================================================ the end of the game
+
+	/** Every stand-in of an audience carries this tag. */
+	static final String STAND_IN = "ct_standin";
+	/** What the end of the game puts in the world: the winner over the centre, and what each reveal adds. */
+	static final String ENDING = "ct_ending";
+	/** How high over the floor "Good wins" / "Evil wins" floats. */
+	static final double BANNER_HEIGHT = 5.2;
+	/** A reveal's light and sparks last this long; the character's name stays over the seat. */
+	static final int REVEAL_TICKS = 50;
+	/** The stand-ins of the revealed glow in their side's colour: a glow takes the colour of its team. */
+	private static final String GOOD_TEAM = "ct_good";
+	private static final String EVIL_TEAM = "ct_evil";
+
+	/**
+	 * The game is over. Everyone becomes a spectator, with a stand-in in each seat, until the game is closed; the
+	 * clock goes; the winner's name grows over the middle of the circle: for good with bells and fireworks, for
+	 * evil with smoke, soul fire and thunder.
+	 */
+	void gameOver(boolean goodWon) {
+		Settings.Circle c = circle();
+		if (!c.placed() || !stage.built()) {
+			return;
+		}
+		stage.audience(0, -1, -1, centre(2.5));
+		String banner = ENDING + "_banner";
+		List<String> start = new ArrayList<>(clock(false));
+		start.add("team add " + GOOD_TEAM);
+		start.add("team modify " + GOOD_TEAM + " color blue");
+		start.add("team add " + EVIL_TEAM);
+		start.add("team modify " + EVIL_TEAM + " color red");
+		// High over the circle, so it never hides a chair or a reveal from anyone sitting or flying round.
+		start.add(in() + "summon minecraft:text_display " + centre(BANNER_HEIGHT) + " {Tags:[" + tags(ENDING, banner) + "],billboard:\"center\",shadow:1b,"
+			+ "background:0,brightness:{sky:15,block:15},transformation:" + transform(0, 0, 0, NO_ROTATION, 0.2, 0.2, 0.2)
+			+ ",text:{text:\"" + (goodWon ? "Good wins" : "Evil wins") + "\",color:\"" + (goodWon ? "aqua" : "red") + "\",bold:true}}");
+		start.add(in() + "playsound minecraft:" + (goodWon ? "ui.toast.challenge_complete" : "entity.wither.spawn") + " master @a " + centre(0) + " 3 "
+			+ (goodWon ? "1" : "0.7"));
+		at(0, start);
+		at(2, reshape(banner, 16, transform(0, 0, 0, NO_ROTATION, 2.6, 2.6, 2.6)));
+		for (int i = 0; i < 9; i++) {
+			int t = 6 + i * 11;
+			// Bursts round the centre, a different place each time.
+			double angle = i * 2.4;
+			String where = xyz(c.x() + Math.cos(angle) * 2.6, c.y() + 3.5 + (i % 3) * 0.9, c.z() + Math.sin(angle) * 2.6);
+			if (goodWon) {
+				at(t, in() + "playsound minecraft:entity.firework_rocket.launch master @a " + where + " 2 1");
+				at(t + 5, in() + "particle minecraft:firework " + where + " 0.1 0.1 0.1 0.22 70 force",
+					in() + "particle minecraft:end_rod " + where + " 0.2 0.2 0.2 0.12 25 force",
+					in() + "playsound minecraft:entity.firework_rocket." + (i % 2 == 0 ? "large_blast" : "twinkle") + " master @a " + where + " 3 1");
+			} else {
+				at(t, in() + "particle minecraft:soul_fire_flame " + where + " 0.5 0.6 0.5 0.04 50 force",
+					in() + "particle minecraft:large_smoke " + where + " 0.6 0.6 0.6 0.02 30 force");
+				if (i % 3 == 0) {
+					at(t, in() + "playsound minecraft:entity.lightning_bolt.thunder master @a " + where + " 2 0.7");
+				}
+			}
+		}
+		at(20, goodWon ? totem().getFirst() : in() + "particle minecraft:smoke " + centre(0.3) + " 2.5 0.2 2.5 0.01 200 force");
+	}
+
+	/**
+	 * After the game: a player's character is shown to everyone at their seat. A beam of their side's colour comes
+	 * down on them, their stand-in glows in it, sparks fly, and the character's name rises over the seat, where it
+	 * stays. The Demon gets the loudest entrance.
+	 */
+	void reveal(SeatView seat, String character, String type, boolean good, int delay) {
+		Spot s = spot(seat);
+		if (s == null) {
+			return;
+		}
+		String tag = ENDING + "_s" + seat.seatId();
+		String beam = tag + "_beam";
+		String name = tag + "_name";
+		double[] foot = s.point(0, 0, 0);
+		boolean demon = "demon".equals(type);
+		String text = character == null ? "" : character.replace("\\", "\\\\").replace("\"", "\\\"");
+		List<String> start = new ArrayList<>();
+		start.add(prop(foot[0], foot[1] + 12, foot[2], good ? "\"minecraft:light_blue_stained_glass\"" : "\"minecraft:red_stained_glass\"",
+			-0.45, 0, -0.45, 0.9, 12, 0.9, 8, LIT, ENDING, tag, beam));
+		start.add(in() + "playsound minecraft:block.beacon.activate master @a " + s.at(0, 0, 1) + " 2 " + (good ? "1.4" : "0.7"));
+		at(delay, start);
+		glide(delay + 2, beam, -12, 8);
+		// The light lands: their stand-in glows in their side's colour, and the name of their character rises over them.
+		String standIn = "@e[tag=" + CircleStage.standInTag(seat.seatId()) + "]";
+		List<String> landed = new ArrayList<>();
+		landed.add("team join " + (good ? GOOD_TEAM : EVIL_TEAM) + " " + standIn);
+		landed.add("execute as " + standIn + " run data merge entity @s {Glowing:1b}");
+		landed.add(in() + "summon minecraft:text_display " + s.at(0, 0, 1.9) + " {Tags:[" + tags(ENDING, tag, name) + "],billboard:\"center\",shadow:1b,"
+			+ "background:0,brightness:{sky:15,block:15},teleport_duration:10,transformation:" + transform(0, 0, 0, NO_ROTATION, 0.2, 0.2, 0.2)
+			+ ",text:{text:\"" + text + "\",color:\"" + (good ? "aqua" : "red") + "\",bold:true}}");
+		if (good) {
+			landed.add(in() + "particle minecraft:end_rod " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.1 40 force");
+			landed.add(in() + "particle minecraft:happy_villager " + s.at(0, 0, 1) + " 0.5 0.6 0.5 0 16 force");
+			landed.add(in() + "playsound minecraft:entity.player.levelup master @a " + s.at(0, 0, 1) + " 1.5 1.2");
+		} else {
+			landed.add(in() + "particle minecraft:flame " + s.at(0, 0, 0.8) + " 0.3 0.5 0.3 0.05 " + (demon ? 90 : 40) + " force");
+			landed.add(in() + "particle minecraft:large_smoke " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.02 " + (demon ? 40 : 15) + " force");
+			landed.add(in() + "playsound minecraft:" + (demon ? "entity.ender_dragon.growl" : "entity.evoker.prepare_summon") + " master @a "
+				+ s.at(0, 0, 1) + " " + (demon ? "2 0.8" : "1.5 0.9"));
+		}
+		at(delay + 10, landed);
+		at(delay + 12, reshape(name, 8, transform(0, 0, 0, NO_ROTATION, 1.6, 1.6, 1.6)));
+		at(delay + 12, "execute as @e[tag=" + name + "] at @s run tp @s ~ ~0.6 ~");
+		if (demon) {
+			at(delay + 16, in() + "particle minecraft:soul_fire_flame " + s.at(0, 0, 1.2) + " 0.5 0.9 0.5 0.06 80 force",
+				in() + "playsound minecraft:entity.wither.ambient master @a " + s.at(0, 0, 1) + " 2 0.6");
+		}
+		// The beam goes back up; the glow and the name stay until the game is closed.
+		glide(delay + REVEAL_TICKS - 12, beam, 12, 10);
+		at(delay + REVEAL_TICKS, "kill @e[tag=" + beam + "]");
 	}
 
 	/** Gives a player back the game mode they had before the show. Does nothing for anyone who wasn't in one. */

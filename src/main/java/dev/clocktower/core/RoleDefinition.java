@@ -37,6 +37,14 @@ public record RoleDefinition(
 	boolean setup,
 	BehaviourSpec behaviour
 ) {
+	/**
+	 * True for a character that is never handed out as a token (the Drunk): it believes it is a Townsfolk, so a
+	 * Townsfolk is dealt in its place and its reminder token sits beside whoever is secretly it.
+	 */
+	public boolean neverDealt() {
+		return behaviour != null && behaviour.kind().equals(CharacterIds.normalize("believesTownsfolk"));
+	}
+
 	public RoleDefinition {
 		String rawId = id;
 		id = CharacterIds.normalize(id);

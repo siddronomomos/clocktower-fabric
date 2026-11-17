@@ -19,8 +19,10 @@ import java.util.regex.Pattern;
  *
  * <pre>{
  *   "circle": {"placed": true, "dimension": "minecraft:overworld", "x": 0.5, "y": 64, "z": 0.5,
-  *              "radius": 0, "cushion": "minecraft:red_wool", "deadCushion": "minecraft:gray_wool",
-  *              "seats": [{"x": 3.5, "y": 64, "z": 0.5}, null], "homes": [{"x": 40.5, "y": 70, "z": 12.5}]},
+  *              "radius": 0, "cushion": "red", "deadCushion": "gray",
+  *              "seats": [{"x": 3.5, "y": 64, "z": 0.5}, null], "homes": [{"x": 40.5, "y": 70, "z": 12.5}],
+  *              "doors": [{"x": 40.5, "y": 70, "z": 9.5, "inside": "south", "width": 1}]},
+  *   "places": [{"name": "Graveyard", "door": {"x": -12.5, "y": 64, "z": 30.5, "inside": "east", "width": 2}}],
  *   "vote": {"moveSeconds": 0.6, "pauseSeconds": 0.4, "countdownSeconds": 3},
  *   "day": {"discussionMinutes": 5, "nominationMinutes": 5},
  *   "execution": {"animation": true, "style": "random"},
@@ -31,7 +33,9 @@ import java.util.regex.Pattern;
   * <p>Seats go round a circle around the centre unless a seat has its own place in
   * {@code seats} (index 0 is seat 1; {@code null} means "on the circle"), so any map
   * works: benches, a hall, a table. {@code homes} are where each seat's player goes at
-  * night when the Storyteller sends everyone home.
+  * night when the Storyteller sends everyone home. {@code doors} are the doors of those homes (by seat, like the
+  * homes), and {@code places} the public places with a door of their own: walking through a door puts a player in
+  * that place's private voice group (homes at night, places by day; see docs/VOICECHAT.md).
   *
   * <p>{@code nightDeaths}: how the night's deaths are shown at dawn ({@link NightDeathStyle}); with
   * {@code automatic} false, only when the Storyteller presses "Show night deaths".
@@ -42,7 +46,7 @@ import java.util.regex.Pattern;
  * the cushions sit on. Day times are in minutes; 0 means no time limit. Wrong values are replaced by the defaults and reported.
  */
 public record Settings(Circle circle, Vote vote, Day day, boolean executionAnimation, String executionStyle,
-                       NightDeaths nightDeaths, boolean drawnClock) {
+                       NightDeaths nightDeaths, boolean drawnClock, Town town) {
 	public static final String FILE_NAME = "settings.json";
 	private static final Pattern BLOCK_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -57,6 +61,77 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 
 	/** The most seats or homes kept (more than any game has). */
 	public static final int MAX_PLACES = 30;
+	/** The most public places (a graveyard, a church...) kept. */
+	public static final int MAX_NAMED_PLACES = 20;
+	public static final int MAX_PLACE_NAME = 24;
+	/** The sides of a doorway a house can be on. */
+	public static final List<String> SIDES = List.of("north", "east", "south", "west");
+
+	/**
+	 * A doorway: the middle of its floor, the side of it the house is on ("north", "east", "south" or "west"), and
+	 * how many blocks wide it is. Whoever walks through it towards {@code inside} goes in; the other way, comes out
+	 * (see {@link Doors}).
+	 */
+	public record Door(double x, double y, double z, String inside, int width) {
+	}
+
+	/** A public place where people can talk privately by day (a graveyard, a church...): its name and its door. */
+	public record Place(String name, Door door) {
+	}
+
+	/**
+	 * The doors of the town: each seat's home door (by seat index, like the homes; a missing or null entry means the
+	 * home has none), and the public places.
+	 */
+	public record Town(List<Door> doors, List<Place> places) {
+		public Town {
+			doors = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(doors == null ? List.of() : doors));
+			places = List.copyOf(places == null ? List.of() : places);
+		}
+
+		/** The door of the home of the player in this seat, or null if it has none. */
+		public Door door(int index) {
+			return index >= 0 && index < doors.size() ? doors.get(index) : null;
+		}
+
+		public boolean isEmpty() {
+			return places.isEmpty() && doors.stream().noneMatch(java.util.Objects::nonNull);
+		}
+
+		/** Sets a seat's home door, or removes it with null. */
+		public Town withDoor(int index, Door door) {
+			if (index < 0 || index >= MAX_PLACES) {
+				throw new IllegalArgumentException("seat index " + index);
+			}
+			List<Door> copy = new java.util.ArrayList<>(doors);
+			while (copy.size() <= index) {
+				copy.add(null);
+			}
+			copy.set(index, door);
+			while (!copy.isEmpty() && copy.getLast() == null) {
+				copy.removeLast();
+			}
+			return new Town(copy, places);
+		}
+
+		public java.util.Optional<Place> place(String name) {
+			return places.stream().filter(p -> p.name().equalsIgnoreCase(name == null ? "" : name.strip())).findFirst();
+		}
+
+		/** Adds a place, or moves the door of the one that has this name already. */
+		public Town withPlace(Place place) {
+			List<Place> copy = new java.util.ArrayList<>(places);
+			copy.removeIf(p -> p.name().equalsIgnoreCase(place.name()));
+			copy.add(place);
+			return new Town(doors, copy);
+		}
+
+		public Town withoutPlace(String name) {
+			List<Place> copy = new java.util.ArrayList<>(places);
+			copy.removeIf(p -> p.name().equalsIgnoreCase(name));
+			return new Town(doors, copy);
+		}
+	}
 
 	/**
 	 * Where the circle is. Not placed until the Storyteller builds it. {@code seats} and
@@ -164,12 +239,17 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	}
 
 	public static Settings defaults() {
-		return new Settings(new Circle(false, "minecraft:overworld", 0.5, 64, 0.5, 0, "minecraft:red_wool", "minecraft:gray_wool"),
-			new Vote(0.6, 0.4, 3), new Day(5, 5), true, ExecutionStyle.RANDOM, new NightDeaths(true, NightDeathStyle.RANDOM), true);
+		return new Settings(new Circle(false, "minecraft:overworld", 0.5, 64, 0.5, 0, "red", "gray"),
+			new Vote(0.6, 0.4, 3), new Day(5, 5), true, ExecutionStyle.RANDOM, new NightDeaths(true, NightDeathStyle.RANDOM), true,
+			new Town(List.of(), List.of()));
 	}
 
 	public Settings withCircle(Circle newCircle) {
-		return new Settings(newCircle, vote, day, executionAnimation, executionStyle, nightDeaths, drawnClock);
+		return new Settings(newCircle, vote, day, executionAnimation, executionStyle, nightDeaths, drawnClock, town);
+	}
+
+	public Settings withTown(Town newTown) {
+		return new Settings(circle, vote, day, executionAnimation, executionStyle, nightDeaths, drawnClock, newTown);
 	}
 
 	/** Reads settings, falling back to the default for anything missing or wrong (listed in {@code problems}). */
@@ -196,8 +276,8 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			number(c, "y", dc.y(), -2048, 2048, problems),
 			number(c, "z", dc.z(), -3.0e7, 3.0e7, problems),
 			number(c, "radius", dc.radius(), 0, 64, problems),
-			block(c, "cushion", dc.cushion(), problems),
-				block(c, "deadCushion", dc.deadCushion(), problems),
+			colour(c, "cushion", dc.cushion(), problems),
+				colour(c, "deadCushion", dc.deadCushion(), problems),
 				places(c, "seats", problems),
 				places(c, "homes", problems));
 		// Older files have one "secondsPerPlayer": 60% of it moving, the rest stopped.
@@ -221,8 +301,68 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 				+ "; using random.");
 			deathStyle = NightDeathStyle.RANDOM;
 		}
+		// The doors: each home's (in the circle, next to the homes) and the public places'.
+		List<Door> doors = new java.util.ArrayList<>();
+		if (c.get("doors") instanceof com.google.gson.JsonArray array) {
+			for (int i = 0; i < array.size() && i < MAX_PLACES; i++) {
+				doors.add(array.get(i) == null || array.get(i).isJsonNull() ? null
+					: door(array.get(i), "doors entry " + (i + 1), problems));
+			}
+		}
+		List<Place> places = new java.util.ArrayList<>();
+		if (root.get("places") instanceof com.google.gson.JsonArray array) {
+			for (int i = 0; i < array.size(); i++) {
+				String what = "places entry " + (i + 1);
+				if (!(array.get(i) instanceof JsonObject o)) {
+					problems.add(FILE_NAME + ": " + what + " must be {\"name\": .., \"door\": {..}}; it was left out.");
+					continue;
+				}
+				String name;
+				try {
+					name = o.get("name").getAsString().strip();
+				} catch (RuntimeException ex) {
+					name = "";
+				}
+				String wanted = name;
+				if (name.isEmpty() || name.length() > MAX_PLACE_NAME || places.stream().anyMatch(p -> p.name().equalsIgnoreCase(wanted))) {
+					problems.add(FILE_NAME + ": " + what + " needs a name of its own, up to " + MAX_PLACE_NAME + " letters; it was left out.");
+					continue;
+				}
+				if (places.size() >= MAX_NAMED_PLACES) {
+					problems.add(FILE_NAME + ": only " + MAX_NAMED_PLACES + " places are kept; " + name + " was left out.");
+					continue;
+				}
+				Door placeDoor = o.has("door") ? door(o.get("door"), "the door of " + name, problems) : null;
+				if (placeDoor == null) {
+					if (!o.has("door")) {
+						problems.add(FILE_NAME + ": " + name + " has no door; it was left out.");
+					}
+					continue;
+				}
+				places.add(new Place(name, placeDoor));
+			}
+		}
 		return new Settings(circle, vote, day, bool(e, "animation", d.executionAnimation()), style,
-			new NightDeaths(bool(nd, "automatic", d.nightDeaths().automatic()), deathStyle), bool(ck, "drawn", d.drawnClock()));
+			new NightDeaths(bool(nd, "automatic", d.nightDeaths().automatic()), deathStyle), bool(ck, "drawn", d.drawnClock()),
+			new Town(doors, places));
+	}
+
+	/** Reads a door; anything wrong with it is reported and the door left out (null). */
+	private static Door door(com.google.gson.JsonElement e, String what, List<String> problems) {
+		if (e instanceof JsonObject o && o.has("x") && o.has("y") && o.has("z")) {
+			List<String> found = new java.util.ArrayList<>();
+			double x = number(o, "x", 0, -3.0e7, 3.0e7, found);
+			double y = number(o, "y", 0, -2048, 2048, found);
+			double z = number(o, "z", 0, -3.0e7, 3.0e7, found);
+			int width = (int) Math.round(number(o, "width", 1, 1, 5, found));
+			String inside = o.has("inside") ? text(o, "inside") : "";
+			if (found.isEmpty() && SIDES.contains(inside)) {
+				return new Door(x, y, z, inside, width);
+			}
+		}
+		problems.add(FILE_NAME + ": " + what + " must be {\"x\": .., \"y\": .., \"z\": .., \"inside\": \"north\", \"east\", \"south\" or \"west\", "
+			+ "\"width\": 1 to 5}; it was left out.");
+		return null;
 	}
 
 	/** The settings that can be changed from the grimoire: everything except where the circle is. */
@@ -279,6 +419,74 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		Files.writeString(file, toJson(), StandardCharsets.UTF_8);
 	}
 
+	// ------------------------------------------------- the world's part
+
+	/**
+	 * The file in a world's save folder that holds what belongs to that world: where the circle is, each seat, each
+	 * home and its door, and the public places. It is the same for every Storyteller who runs a game in that world.
+	 * Everything else (timings, styles, the circle's look) is in the config folder's {@link #FILE_NAME}.
+	 */
+	public static final String WORLD_FILE_NAME = "clocktower-town.json";
+	/** What of "circle" belongs to the world, not to the config. */
+	private static final List<String> WORLD_CIRCLE_KEYS = List.of("placed", "dimension", "x", "y", "z", "seats", "homes", "doors");
+
+	/** True if anything is placed in the world: the circle, a seat, a home, a door or a public place. */
+	public boolean hasWorldPart() {
+		return circle.placed() || circle.hasCustomSeats() || circle.homes().stream().anyMatch(java.util.Objects::nonNull) || !town.isEmpty();
+	}
+
+	/** These settings with nothing placed in the world. */
+	public Settings withoutWorld() {
+		Circle d = defaults().circle();
+		return new Settings(new Circle(false, d.dimension(), d.x(), d.y(), d.z(), circle.radius(), circle.cushion(), circle.deadCushion()),
+			vote, day, executionAnimation, executionStyle, nightDeaths, drawnClock, new Town(List.of(), List.of()));
+	}
+
+	/** The world's part, as the world's file has it. */
+	public String worldJson() {
+		JsonObject all = JsonParser.parseString(toJson()).getAsJsonObject();
+		JsonObject root = new JsonObject();
+		JsonObject c = new JsonObject();
+		WORLD_CIRCLE_KEYS.forEach(key -> c.add(key, all.getAsJsonObject("circle").get(key)));
+		root.add("circle", c);
+		root.add("places", all.get("places"));
+		return GSON.toJson(root);
+	}
+
+	/** Everything but the world's part, as the config folder's file has it once the world has its own. */
+	public String configJson() {
+		JsonObject root = JsonParser.parseString(toJson()).getAsJsonObject();
+		WORLD_CIRCLE_KEYS.forEach(root.getAsJsonObject("circle")::remove);
+		root.remove("places");
+		return GSON.toJson(root);
+	}
+
+	/** These settings with the world's part read from a world's file. What is wrong in it is reported and left out. */
+	public Settings withWorldJson(String json, List<String> problems) {
+		JsonObject world;
+		try {
+			world = JsonParser.parseString(json).getAsJsonObject();
+		} catch (JsonParseException | IllegalStateException e) {
+			problems.add(WORLD_FILE_NAME + " couldn't be read (" + e.getMessage() + "); nothing is placed in this world.");
+			return withoutWorld();
+		}
+		JsonObject root = JsonParser.parseString(withoutWorld().configJson()).getAsJsonObject();
+		JsonObject c = root.getAsJsonObject("circle");
+		JsonObject given = object(world, "circle");
+		WORLD_CIRCLE_KEYS.forEach(key -> {
+			if (given.has(key)) {
+				c.add(key, given.get(key));
+			}
+		});
+		if (world.has("places")) {
+			root.add("places", world.get("places"));
+		}
+		List<String> found = new java.util.ArrayList<>();
+		Settings read = parse(root.toString(), found);
+		found.forEach(problem -> problems.add(problem.replace(FILE_NAME, WORLD_FILE_NAME)));
+		return read;
+	}
+
 	public String toJson() {
 		JsonObject root = new JsonObject();
 		JsonObject c = new JsonObject();
@@ -292,7 +500,18 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		c.addProperty("deadCushion", circle.deadCushion());
 		c.add("seats", placesJson(circle.seats()));
 		c.add("homes", placesJson(circle.homes()));
+		com.google.gson.JsonArray doors = new com.google.gson.JsonArray();
+		town.doors().forEach(d -> doors.add(d == null ? com.google.gson.JsonNull.INSTANCE : doorJson(d)));
+		c.add("doors", doors);
 		root.add("circle", c);
+		com.google.gson.JsonArray places = new com.google.gson.JsonArray();
+		for (Place place : town.places()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("name", place.name());
+			o.add("door", doorJson(place.door()));
+			places.add(o);
+		}
+		root.add("places", places);
 		JsonObject v = new JsonObject();
 		v.addProperty("moveSeconds", vote.moveSeconds());
 		v.addProperty("pauseSeconds", vote.pauseSeconds());
@@ -344,6 +563,16 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			list.add(null);
 		}
 		return list;
+	}
+
+	private static JsonObject doorJson(Door door) {
+		JsonObject o = new JsonObject();
+		o.addProperty("x", door.x());
+		o.addProperty("y", door.y());
+		o.addProperty("z", door.z());
+		o.addProperty("inside", door.inside());
+		o.addProperty("width", door.width());
+		return o;
 	}
 
 	private static com.google.gson.JsonArray placesJson(List<Pos> list) {
@@ -411,6 +640,33 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			// reported below
 		}
 		problems.add(FILE_NAME + ": \"" + key + "\" must be an id like \"" + fallback + "\"; using that.");
+		return fallback;
+	}
+
+	/** The sixteen colours a cushion comes in; the longer names first, so "light_blue" isn't read as "blue". */
+	static final List<String> CUSHION_COLOURS = List.of("light_blue", "light_gray", "white", "orange", "magenta", "yellow", "lime",
+		"pink", "gray", "cyan", "purple", "blue", "brown", "green", "red", "black");
+
+	/**
+	 * A cushion's colour. Older files name a block ("minecraft:red_wool", from when cushions were made of blocks):
+	 * its colour is taken.
+	 */
+	private static String colour(JsonObject o, String key, String fallback, List<String> problems) {
+		if (!o.has(key)) {
+			return fallback;
+		}
+		try {
+			String value = o.get(key).getAsString().toLowerCase(java.util.Locale.ROOT).strip();
+			value = value.substring(value.indexOf(':') + 1);
+			for (String colour : CUSHION_COLOURS) {
+				if (value.equals(colour) || value.startsWith(colour + "_")) {
+					return colour;
+				}
+			}
+		} catch (RuntimeException ignored) {
+			// reported below
+		}
+		problems.add(FILE_NAME + ": \"" + key + "\" must be a colour (" + String.join(", ", CUSHION_COLOURS) + "); using " + fallback + ".");
 		return fallback;
 	}
 

@@ -264,7 +264,8 @@ public final class AbilityRunner implements GameListener {
 			}
 			case Suggestion.RemoveGhostVote g -> game.removeGhostVote(g.seatId());
 			case Suggestion.ChangeCharacter c -> {
-				game.changeCharacter(c.seatId(), c.role(), true);
+				// The grimoire changes; the player isn't told until the Storyteller shows them who they are now.
+				game.changeCharacter(c.seatId(), c.role(), false);
 				boolean demonAlive = game.seats().stream().anyMatch(s -> s.isAlive() && s.trueRole().type() == CharacterType.DEMON);
 				if (c.replacesDeadDemon() && demonAlive && game.pendingWin().map(w -> w.reason().equals("The Demon is dead.")).orElse(false)) {
 					game.dismissWin();

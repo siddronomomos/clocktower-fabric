@@ -89,8 +89,30 @@ public final class ClientState {
 		return Math.max(0, seconds - (int) ((System.currentTimeMillis() - dayTimerChangedAt) / 1000));
 	}
 
+	/**
+	 * The state the screens draw: this client's own, or, while a screen is looking through another one (the Grimoire
+	 * the Storyteller is showing a Spy), that one.
+	 */
 	public static JsonObject state() {
+		return lens != null ? lens : state;
+	}
+
+	/** This client's own state, whatever is being looked through. */
+	static JsonObject ownState() {
 		return state;
+	}
+
+	private static JsonObject lens;
+
+	/** Runs {@code body} with every read of the state going to {@code other} instead of this client's own. */
+	static <T> T through(JsonObject other, java.util.function.Supplier<T> body) {
+		JsonObject before = lens;
+		lens = other;
+		try {
+			return body.get();
+		} finally {
+			lens = before;
+		}
 	}
 
 	private static int followedVersion = -1;
@@ -132,8 +154,28 @@ public final class ClientState {
 		card = null;
 	}
 
+	private static boolean unreadCards;
+
+	/** A night card came while the player was busy with another screen: it waits for them. */
+	static void cardArrived() {
+		unreadCards = true;
+	}
+
+	/** The player has their night cards open. */
+	static void readCards() {
+		unreadCards = false;
+	}
+
+	/** True while a night card the player hasn't looked at is waiting (and the night it came in isn't over). */
+	public static boolean unreadCards() {
+		if (unreadCards && objects(state, "nightCards").isEmpty()) {
+			unreadCards = false;
+		}
+		return unreadCards;
+	}
+
 	public static String role() {
-		return str(state, "role", "none");
+		return str(state(), "role", "none");
 	}
 
 	/** Sends an action to the server. */

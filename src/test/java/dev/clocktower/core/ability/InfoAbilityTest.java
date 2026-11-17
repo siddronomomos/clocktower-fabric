@@ -45,20 +45,15 @@ class InfoAbilityTest {
 	}
 
 	@Test
-	void seamstressLearnsWhetherTwoPlayersShareATeam() {
-		Table t = Table.of("seamstress", "poisoner", "washerwoman", "imp", "empath").start();
-		assertEquals("P2 and P4 are on the same team.", t.night(1, 2, 4).suggestedInfo());
-		t.next().next();
-		assertEquals("P2 and P3 are not on the same team.", t.night(1, 2, 3).suggestedInfo());
-	}
-
-	@Test
-	void seamstressMustChooseExactlyTwoDifferentPlayers() {
+	void seamstressChoosesTwoDifferentPlayersAndLearnsWhetherTheyShareATeam() {
 		Table t = Table.of("seamstress", "poisoner", "washerwoman", "imp", "empath").start();
 		GameRuleException one = assertThrows(GameRuleException.class, () -> t.night(1, 2));
 		assertEquals("Seamstress (P1) must choose 2 players, not 1.", one.getMessage());
 		assertThrows(GameRuleException.class, () -> t.night(1, 2, 2));
-		t.night(1, 2, 3); // the refused attempts didn't use up the night
+		// The refused attempts didn't use up the night.
+		assertEquals("P2 and P4 are on the same team.", t.night(1, 2, 4).suggestedInfo());
+		t.next().next();
+		assertEquals("P2 and P3 are not on the same team.", t.night(1, 2, 3).suggestedInfo());
 	}
 
 	@Test
@@ -74,19 +69,14 @@ class InfoAbilityTest {
 	}
 
 	@Test
-	void ravenkeeperLearnsACharacterOncePerGame() {
-		Table t = Table.of("ravenkeeper", "poisoner", "washerwoman", "imp", "empath").start();
-		assertEquals("P4 is the Imp.", t.night(1, 4).suggestedInfo());
-		t.next().next();
-		assertTrue(t.runner().nightPrompt(1).isEmpty());
-	}
-
-	@Test
-	void ravenkeeperCanWaitWithoutUsingTheAbility() {
+	void ravenkeeperCanWaitThenLearnsACharacterOncePerGame() {
 		Table t = Table.of("ravenkeeper", "poisoner", "washerwoman", "imp", "empath").start();
 		assertNull(t.night(1).suggestedInfo());
 		t.next().next();
-		assertTrue(t.runner().nightPrompt(1).isPresent());
+		assertTrue(t.runner().nightPrompt(1).isPresent(), "waiting doesn't use it up");
+		assertEquals("P4 is the Imp.", t.night(1, 4).suggestedInfo());
+		t.next().next();
+		assertTrue(t.runner().nightPrompt(1).isEmpty());
 	}
 
 	@Test
