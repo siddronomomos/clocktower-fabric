@@ -42,9 +42,25 @@ final class EditionScreen extends Screen {
 		this.parent = parent;
 	}
 
+	/** The box, over the grimoire as in the app: x, y, w, h. */
+	private int[] box() {
+		int w = Math.min(width - 16, 560);
+		int rows = Math.max(1, ClientState.objects(ClientState.state(), "scripts").size());
+		int h = Math.min(height - 12, 21 + rows * ROW + 26);
+		return new int[] {(width - w) / 2, (height - h) / 2, w, h};
+	}
+
 	@Override
 	protected void init() {
-		addRenderableWidget(new CtButton(width / 2 - 50, height - 24, 100, 20, "Back", this::onClose));
+		int[] b = box();
+		addRenderableWidget(new CtButton(b[0] + b[2] / 2 - 50, b[1] + b[3] - 22, 100, 18, "Back", this::onClose));
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (!Ui.backdrop(g, parent, width, height, delta)) {
+			super.extractBackground(g, mx, my, delta);
+		}
 	}
 
 	private static String about(String name) {
@@ -59,33 +75,34 @@ final class EditionScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		g.fill(0, 0, width, height, 0xD0080810);
-		g.centeredText(font, "Select an edition", width / 2, 8, Ui.GOLD);
+		int[] b = box();
+		Ui.box(g, b[0], b[1], b[2], b[3], "Select an edition:");
 		swatches.clear();
 		lines.clear();
 		JsonObject state = ClientState.state();
 		String current = ClientState.str(state, "script", "");
 		String table = GrimoireScreen.tableBlock(ClientState.str(state, "table", null), current);
 		List<String> tables = ClientState.strings(state, "tables");
-		int w = Math.min(width - 16, 620);
-		int left = (width - w) / 2;
-		int top = 24;
+		int w = b[2] - 12;
+		int left = b[0] + 6;
+		int top = listTop();
+		int bottom = listBottom();
 		List<JsonObject> scripts = ClientState.objects(state, "scripts");
-		scroll = Math.clamp(scroll, 0, Math.max(0, scripts.size() * ROW - (height - top - 30)));
-		g.enableScissor(0, top, width, height - 28);
+		scroll = Math.clamp(scroll, 0, Math.max(0, scripts.size() * ROW - (bottom - top)));
+		g.enableScissor(left, top, left + w, bottom);
 		int y = top - scroll;
 		for (JsonObject script : scripts) {
 			String key = ClientState.str(script, "key", "");
 			String name = ClientState.str(script, "name", key);
 			boolean playing = name.equals(current);
-			boolean hover = my >= top && my < height - 28 && Ui.inside(mx, my, left, y, w, ROW - 4);
+			boolean hover = my >= top && my < bottom && Ui.inside(mx, my, left, y, w, ROW - 4);
 			g.fill(left, y, left + w, y + ROW - 4, playing ? 0x60806020 : hover ? 0x40FFFFFF : 0x30000000);
 			if (playing) {
 				g.outline(left, y, w, ROW - 4, Ui.GOLD);
 			}
 			// Its own table, as a picture of the edition.
 			tile(g, GrimoireScreen.tableBlock(null, name), left + 4, y + 4, 34, 34);
-			g.text(font, Ui.fit(name + (playing ? "  (now playing)" : ""), w - 50), left + 44, y + 4, playing ? Ui.GOLD : Ui.WHITE, false);
+			g.text(font, Ui.fit(name + (playing ? "  (now playing)" : ""), w - 50), left + 44, y + 4, playing ? Ui.GOLD : colour(name), false);
 			int ty = y + 15;
 			List<FormattedCharSequence> words = font.split(Component.literal(about(name)), (int) ((w - 50) / 0.75f));
 			for (FormattedCharSequence line : words.subList(0, Math.min(2, words.size()))) {
@@ -96,9 +113,10 @@ final class EditionScreen extends Screen {
 				g.pose().popMatrix();
 				ty += 8;
 			}
-			// The tables it can be played on.
+			// The tables it can be played on: its themes, as the app calls them.
 			int sx = left + w - 4 - tables.size() * 20;
 			int sy = y + ROW - 4 - 13;
+			Ui.centred(g, "Theme:", sx - 18, sy + 2, 0.75f, Ui.TEXT, false);
 			for (String block : tables) {
 				tile(g, block, sx, sy, 18, 10);
 				boolean chosen = playing && block.equals(table);
@@ -115,6 +133,23 @@ final class EditionScreen extends Screen {
 		super.extractRenderState(g, mx, my, delta);
 	}
 
+	/** Each edition's name in its own colour, as in the app: red, orange, purple; any other script white. */
+	private static int colour(String name) {
+		String lower = name.toLowerCase(java.util.Locale.ROOT);
+		return lower.contains("trouble brewing") ? 0xFFE0503C : lower.contains("bad moon rising") ? 0xFFE8962C
+			: lower.contains("sects") ? 0xFFB878E8 : Ui.WHITE;
+	}
+
+	/** Where the list of scripts begins and ends inside the box. */
+	private int listTop() {
+		return box()[1] + 21;
+	}
+
+	private int listBottom() {
+		int[] b = box();
+		return b[1] + b[3] - 26;
+	}
+
 	/** A piece of a table: the block it is laid with, darkened as it is behind the tokens. */
 	private static void tile(GuiGraphicsExtractor g, String block, int x, int y, int w, int h) {
 		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF14100C);
@@ -128,7 +163,13 @@ final class EditionScreen extends Screen {
 		}
 		double x = event.x();
 		double y = event.y();
-		if (y < 24 || y >= height - 28) {
+		int[] b = box();
+		if (!Ui.inside(x, y, b[0], b[1], b[2], b[3])) {
+			// A click beside the box closes it, as in the app.
+			onClose();
+			return true;
+		}
+		if (y < listTop() || y >= listBottom()) {
 			return false;
 		}
 		for (Swatch swatch : swatches) {
@@ -139,8 +180,8 @@ final class EditionScreen extends Screen {
 				return true;
 			}
 		}
-		int w = Math.min(width - 16, 620);
-		int left = (width - w) / 2;
+		int w = b[2] - 12;
+		int left = b[0] + 6;
 		for (Line line : lines) {
 			if (Ui.inside(x, y, left, line.y(), w, ROW - 4)) {
 				// Its own table comes with it.

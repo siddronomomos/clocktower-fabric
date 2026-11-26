@@ -54,8 +54,8 @@ class PassiveAbilityTest {
 	}
 
 	@Test
-	void recluseGhostVoteRemovalIsSuggested() {
-		Table t = Table.of("recluse", "poisoner", "washerwoman", "imp", "empath").start().next();
+	void noGhostVoteRemovalIsSuggested() {
+		Table t = Table.of("recluse=noGhostVote", "poisoner", "washerwoman", "imp", "empath").start().next();
 		t.game().kill(1, DeathCause.DAY_KILL);
 		assertTrue(t.seat(1).hasGhostVote(), "not until applied");
 		t.applyAll();

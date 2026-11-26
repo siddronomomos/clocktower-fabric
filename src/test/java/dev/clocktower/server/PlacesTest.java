@@ -73,9 +73,9 @@ class PlacesTest {
 		assertTrue(chat.received(host.id(), "Seat 2 is here now (Player2 sits in it)."));
 		assertEquals(new Settings.Pos(10.5, 70, -4.5), saved().circle().seat(1), "saved to settings.json");
 		assertNull(saved().circle().seat(0), "the other seats stay on the circle");
-		assertTrue(commands.stream().anyMatch(c -> c.contains("summon minecraft:cushion 10.5 70 -4.5") && c.contains("\"ct_s2\"")),
-			"the cushion is where the Storyteller stood");
-		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run tp " + p(2).id() + " 10.5 70.125 -4.5 ")),
+		assertTrue(commands.stream().anyMatch(c -> c.contains("summon minecraft:cushion 10.5 70.28 -4.5") && c.contains("\"ct_s2\"")),
+			"the cushion is where the Storyteller stood, on the seat of its chair");
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run tp " + p(2).id() + " 10.5 70.53 -4.5 ")),
 			"and the player sits there");
 		// The long hand turns towards that seat: from the centre (0.5, 0.5) towards (10.5, -4.5).
 		controller.next(host); // nominations happen by day

@@ -13,12 +13,12 @@ class CharacterRegistryTest {
 	void loadsAPackOfDefinitions() {
 		CharacterRegistry registry = TestPack.registry();
 		assertEquals(8, registry.size());
-		RoleDefinition empath = registry.find("Lamp_Lighter").orElseThrow();
+		RoleDefinition empath = registry.find("Em_Path").orElseThrow();
 		assertEquals("Empath", empath.name());
 		assertEquals(CharacterType.TOWNSFOLK, empath.type());
 		assertEquals(30, empath.firstNight());
-		assertEquals(List.of("Lit"), empath.reminders());
-		assertEquals(CharacterType.FABLED, registry.find("almanac").orElseThrow().type());
+		assertEquals(List.of("Felt"), empath.reminders());
+		assertEquals(CharacterType.FABLED, registry.find("doomsayer").orElseThrow().type());
 		assertEquals(List.of(new Jinx("empath", "poisoner",
 			"The Poisoner can't target the Empath on the first night.")), registry.jinxes());
 	}
@@ -26,7 +26,7 @@ class CharacterRegistryTest {
 	@Test
 	void aPackIsAListOfFullDefinitions() {
 		DataValidationException e = assertThrows(DataValidationException.class,
-			() -> new CharacterRegistry().loadPack("[\"empath\", {\"id\": \"beekeeper\"}]", "bad"));
+			() -> new CharacterRegistry().loadPack("[\"empath\", {\"id\": \"washerwoman\"}]", "bad"));
 		assertEquals(List.of(
 			"Entry 1 must be a full character definition (with id, name and team).",
 			"Entry 2 must be a full character definition (with id, name and team)."), e.problems());

@@ -1,0 +1,18 @@
+{
+  "credit": "Clocktower mod: a player's stand-in in a show (ct.body.watch). Original work, MIT licence.",
+  "textureSize": [64, 64],
+  "models": [
+    { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
+      "animations": [
+        {
+          "head.rx": "0.1+sin(age/29)*0.06+sin(age/7.3)*0.015",
+          "head.ry": "sin(age/37)*0.3+sin(age/11)*0.05",
+          "body.rx": "0.06+sin(age/23)*0.015",
+          "right_arm.rx": "-0.63+sin(age/17)*0.05",
+          "left_arm.rx": "-0.63+sin(age/19+1)*0.05",
+          "right_arm.rz": "-0.08+sin(age/13)*0.03",
+          "left_arm.rz": "0.08-sin(age/14)*0.03"
+        }
+      ] }
+  ]
+}

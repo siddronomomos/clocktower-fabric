@@ -212,6 +212,8 @@ public final class Snapshots {
 			JsonObject o = new JsonObject();
 			o.addProperty("team", result.winner().name().toLowerCase(Locale.ROOT));
 			o.addProperty("reason", result.reason());
+			// Whether everyone has been told: until the Storyteller shows the result, only they know it.
+			o.addProperty("announced", game.resultAnnounced());
 			root.add("result", o);
 		});
 		JsonArray cards = new JsonArray();
@@ -393,7 +395,8 @@ public final class Snapshots {
 			inbox.add(message.text());
 		}
 		root.add("inbox", inbox);
-		game.result().ifPresent(result -> {
+		// Who won is the Storyteller's to show: a player's screen has it once they have.
+		game.result().filter(result -> game.resultAnnounced()).ifPresent(result -> {
 			JsonObject o = new JsonObject();
 			o.addProperty("team", result.winner().name().toLowerCase(Locale.ROOT));
 			o.addProperty("reason", result.reason());

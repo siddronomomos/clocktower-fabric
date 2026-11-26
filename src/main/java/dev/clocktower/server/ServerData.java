@@ -44,7 +44,8 @@ import java.util.stream.Stream;
  * </pre>
  *
  * <p>The mod comes with a copy of those three files (in {@code clocktower/botc} in its jar), used when the folder has
- * no {@code roles.json}. Either way the base editions become scripts too (see {@link ReleaseData}).
+ * no {@code roles.json}. Either way the base editions become scripts (see {@link ReleaseData}): they are the scripts
+ * a server has before it adds its own.
  */
 public final class ServerData {
 	/** Files bigger than this are refused, so a huge file can't stall the server. */
@@ -71,7 +72,7 @@ public final class ServerData {
 		this.notes = List.copyOf(notes);
 	}
 
-	/** Only what comes with the mod, without reading any config. */
+	/** Only what comes with the mod (the official characters and the base editions), without reading any config. */
 	public static ServerData builtInOnly() {
 		return load(null);
 	}
@@ -85,7 +86,6 @@ public final class ServerData {
 		List<String> notes = new ArrayList<>();
 
 		CharacterRegistry registry = new CharacterRegistry();
-
 		NightOrderSheet nightOrder = NightOrderSheet.standard();
 		Map<String, Script> scripts = new LinkedHashMap<>();
 		Map<String, String> releaseScripts = new LinkedHashMap<>();
@@ -107,43 +107,43 @@ public final class ServerData {
 					}
 				});
 			}
-			// The official characters: the files in config/clocktower/botc if they are there, else the copies that come
-			// with the mod.
-			Path botc = configDir.resolve("botc");
-			boolean own = Files.exists(botc.resolve("roles.json"));
-			Optional<String> roles = own ? readFile(botc.resolve("roles.json"), problems) : optionalResource(BUNDLED + "roles.json");
-			if (roles.isPresent()) {
-				String jinxes = own
-					? Files.exists(botc.resolve("jinxes.json")) ? readFile(botc.resolve("jinxes.json"), problems).orElse(null) : null
-					: optionalResource(BUNDLED + "jinxes.json").orElse(null);
-				JsonArray merged = ReleaseData.rolesWithJinxes(roles.get(), jinxes, problems);
-				if (merged != null) {
-					Set<String> before = registry.all().stream().map(RoleDefinition::id).collect(Collectors.toSet());
-					try {
-						registry.loadPack(merged.toString(), "botc/roles.json", true).forEach(w -> notes.add("botc/roles.json: " + w));
-						Set<String> loaded = registry.all().stream().map(RoleDefinition::id)
-							.filter(id -> !before.contains(id)).collect(Collectors.toSet());
-						releaseScripts.putAll(ReleaseData.editionScripts(merged, loaded));
-					} catch (DataValidationException e) {
-						problems.add(e.getMessage());
-					}
-				}
-			}
-			Path nightOrderFile = configDir.resolve("night_order.json");
-			if (!Files.exists(nightOrderFile) && Files.exists(botc.resolve("nightsheet.json"))) {
-				nightOrderFile = botc.resolve("nightsheet.json");
-			}
-			Optional<String> sheet = Files.exists(nightOrderFile) ? readFile(nightOrderFile, problems)
-				: own ? Optional.empty() : optionalResource(BUNDLED + "nightsheet.json");
-			if (sheet.isPresent()) {
+		}
+		// The official characters: the files in config/clocktower/botc if they are there, else the copies that come
+		// with the mod.
+		Path botc = configDir == null ? null : configDir.resolve("botc");
+		boolean own = botc != null && Files.exists(botc.resolve("roles.json"));
+		Optional<String> roles = own ? readFile(botc.resolve("roles.json"), problems) : optionalResource(BUNDLED + "roles.json");
+		if (roles.isPresent()) {
+			String jinxes = own
+				? Files.exists(botc.resolve("jinxes.json")) ? readFile(botc.resolve("jinxes.json"), problems).orElse(null) : null
+				: optionalResource(BUNDLED + "jinxes.json").orElse(null);
+			JsonArray merged = ReleaseData.rolesWithJinxes(roles.get(), jinxes, problems);
+			if (merged != null) {
+				Set<String> before = registry.all().stream().map(RoleDefinition::id).collect(Collectors.toSet());
 				try {
-					nightOrder = NightOrderSheet.parse(sheet.get());
+					registry.loadPack(merged.toString(), "botc/roles.json", true).forEach(w -> notes.add("botc/roles.json: " + w));
+					Set<String> loaded = registry.all().stream().map(RoleDefinition::id)
+						.filter(id -> !before.contains(id)).collect(Collectors.toSet());
+					releaseScripts.putAll(ReleaseData.editionScripts(merged, loaded));
 				} catch (DataValidationException e) {
-					problems.add(e.getMessage() + "\n(Using each character's own night number instead.)");
+					problems.add(e.getMessage());
 				}
-			} else if (!Files.exists(nightOrderFile)) {
-				notes.add("No night_order.json or botc/nightsheet.json; characters wake in the order of their own night numbers.");
 			}
+		}
+		Path nightOrderFile = configDir == null ? null : configDir.resolve("night_order.json");
+		if (nightOrderFile != null && !Files.exists(nightOrderFile) && Files.exists(botc.resolve("nightsheet.json"))) {
+			nightOrderFile = botc.resolve("nightsheet.json");
+		}
+		Optional<String> sheet = nightOrderFile != null && Files.exists(nightOrderFile) ? readFile(nightOrderFile, problems)
+			: own ? Optional.empty() : optionalResource(BUNDLED + "nightsheet.json");
+		if (sheet.isPresent()) {
+			try {
+				nightOrder = NightOrderSheet.parse(sheet.get());
+			} catch (DataValidationException e) {
+				problems.add(e.getMessage() + "\n(Using each character's own night number instead.)");
+			}
+		} else if (nightOrderFile == null || !Files.exists(nightOrderFile)) {
+			notes.add("No night_order.json or botc/nightsheet.json; characters wake in the order of their own night numbers.");
 		}
 
 		ScriptImporter importer = new ScriptImporter(registry);
@@ -262,17 +262,6 @@ public final class ServerData {
 			return in == null ? Optional.empty() : Optional.of(new String(in.readAllBytes(), StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			return Optional.empty();
-		}
-	}
-
-	private static String readResource(String path) {
-		try (InputStream in = ServerData.class.getResourceAsStream(path)) {
-			if (in == null) {
-				throw new IllegalStateException("missing resource " + path);
-			}
-			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-		} catch (IOException e) {
-			throw new IllegalStateException(e);
 		}
 	}
 }

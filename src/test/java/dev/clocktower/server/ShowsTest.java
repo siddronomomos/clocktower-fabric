@@ -78,8 +78,9 @@ class ShowsTest {
 		}
 		int spectator = commands.indexOf("execute as " + uuid + " unless entity @s[gamemode=spectator] run gamemode spectator @s");
 		assertTrue(spectator > commands.indexOf("execute as " + uuid + " if entity @s[gamemode=adventure,tag=!ct_gm_adventure] run tag @s add ct_gm_adventure"));
-		// ...and they are put where they can see it.
-		assertEquals("execute as " + uuid + " in minecraft:overworld run tp @s 3.9 66.4 3.9 facing 0.5 65 0.5", commands.get(spectator + 1));
+		// ...and they are put where they can see it, looking at it from their eyes (a "facing" from their feet would aim
+		// them 1.62 blocks over it).
+		assertEquals("execute as " + uuid + " in minecraft:overworld anchored eyes run tp @s 3.9 66.4 3.9 facing 0.5 65 0.5", commands.get(spectator + 1));
 
 		ticks(Shows.END + 5);
 		int cleared = commands.indexOf("kill @e[tag=ct_exec]");
@@ -93,6 +94,29 @@ class ShowsTest {
 		for (String part : clock) {
 			assertTrue(after.contains("execute as @e[tag=" + part + "] run data merge entity @s {view_range:1f}"), part + " is back");
 		}
+	}
+
+	@Test
+	void judgementSwapsTheBodyAndItsBonesBySizeAndMovesNeither() {
+		controller.execute(host, "Player2", true, "judgement");
+		if (chat.lastState(host.id()).has("warning")) {
+			controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+		}
+		ticks(Shows.END + 5);
+		// The bones wait inside the body, too small to see; each flash swaps their sizes. Nothing is whisked off and
+		// back: a body moved far away and back streaks through the light, its cape flying out as if it fell.
+		String bones = matching("\"ct_bones\"").getFirst();
+		assertTrue(bones.contains("attributes:[{id:\"minecraft:scale\",base:0.07d}]"), bones);
+		List<String> sizes = matching("minecraft:scale base set");
+		assertEquals(List.of("attribute @e[tag=ct_condemned,limit=1] minecraft:scale base set 0.07",
+			"attribute @e[tag=ct_bones,limit=1] minecraft:scale base set 1",
+			"attribute @e[tag=ct_condemned,limit=1] minecraft:scale base set 1",
+			"attribute @e[tag=ct_bones,limit=1] minecraft:scale base set 0.07"), sizes.subList(0, 4));
+		assertEquals(10, sizes.size(), "five flashes");
+		assertTrue(commands.stream().noneMatch(c -> c.contains("tp @e[tag=ct_condemned,limit=1] ")), "the body isn't moved away and back");
+		// Then it is whisked off out of sight and gone, with no death scene in the light.
+		int whisked = commands.indexOf("execute as @e[tag=ct_condemned] at @s run tp @s ~ ~300 ~");
+		assertTrue(whisked > commands.lastIndexOf(sizes.getLast()) && commands.indexOf("kill @e[tag=ct_condemned]") > whisked);
 	}
 
 	@Test
@@ -112,6 +136,9 @@ class ShowsTest {
 		ticks(Shows.END + 5);
 		String standIn = matching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).findFirst().orElseThrow();
 		assertTrue(standIn.contains("pose:\"swimming\""), "laid on the plank: " + standIn);
+		// Their neck is held in the lunette: a board round it, their head through it (not in a barrel).
+		assertEquals(0, matching("minecraft:barrel").size());
+		assertEquals(1, matching("\"ct_lunette\"").stream().filter(c -> c.contains("summon minecraft:block_display")).count(), "its top bar");
 		// Its name is the clip in which it loses its head; the name isn't shown (the player's own is, on a label).
 		assertTrue(standIn.contains("CustomName:\"" + Shows.BODY_GUILLOTINE_DIES + "\"") && !standIn.contains("CustomNameVisible"), standIn);
 		String label = matching("summon minecraft:text_display").stream().filter(c -> c.contains("\"ct_name\"")).findFirst().orElseThrow();
@@ -128,7 +155,33 @@ class ShowsTest {
 		controller.revive(host, "Player2");
 		controller.execute(host, "Player2", false, "guillotine");
 		controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
-		ticks(Shows.END + 5);
+		// They get up only once slid out of the lunette, and aren't moved while they get up: a mannequin takes a while to
+		// stand up from lying down, and moved meanwhile it would fly out of the guillotine half lying.
+		int up = -1;
+		List<Integer> moved = new ArrayList<>();
+		java.util.Map<Integer, Double> lifted = new java.util.TreeMap<>();
+		String lift = "execute as @e[tag=ct_condemned,limit=1] at @s run tp @s ~ ~";
+		for (int tick = 0; tick <= Shows.END + 5; tick++) {
+			int before = commands.size();
+			controller.tick();
+			for (String command : commands.subList(before, commands.size())) {
+				if (command.contains("@e[tag=ct_condemned,limit=1]") && command.contains("{pose:\"standing\"}")) {
+					up = tick;
+				} else if (command.contains("run tp @e[tag=ct_condemned,limit=1] ")) {
+					moved.add(tick);
+				} else if (command.startsWith(lift)) {
+					lifted.merge(tick, Double.parseDouble(command.substring(lift.length(), command.length() - 2)), Double::sum);
+				}
+			}
+		}
+		int gotUp = up;
+		assertTrue(gotUp > 0, "they get up");
+		assertTrue(moved.stream().anyMatch(t -> t < gotUp), "slid out first: " + moved);
+		assertTrue(moved.stream().noneMatch(t -> t >= gotUp && t < gotUp + 11), "not moved sideways while they get up (from " + gotUp + "): " + moved);
+		assertTrue(commands.contains("execute as @e[tag=ct_lunette] at @s run tp @s ~ ~0.4 ~"), "the lunette lets them out");
+		// As they get up they rise from lying on the plank to standing on it, a little at a time.
+		double rose = lifted.entrySet().stream().filter(e -> e.getKey() >= gotUp - 2 && e.getKey() < gotUp + 11).mapToDouble(java.util.Map.Entry::getValue).sum();
+		assertEquals(0.175, rose, 1e-9, "onto the plank: " + lifted);
 		assertEquals(0, matching("\"ct_head\"").size(), "the blade jams: they keep their head");
 		assertEquals(1, matching("CustomName:\"" + Shows.BODY_GUILLOTINE_SURVIVES + "\"").size());
 	}
@@ -235,10 +288,12 @@ class ShowsTest {
 
 		ticks(Shows.REVIVE_END + 5);
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands in a revival");
-		// Their soul comes down first: their own body model, named as a soul; then they sit in their seat again.
+		// Their soul comes down first: their own body model, named as a soul coming back (drawn see-through, as every name
+		// that begins as a soul's is); then they sit in their seat again, and act being alive again.
 		String soul = matching("\"ct_revive_2_soul\"").getFirst();
 		assertTrue(soul.contains("summon minecraft:mannequin") && soul.contains("profile:{name:\"Player2\"}")
-			&& soul.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), soul);
+			&& soul.contains("CustomName:\"" + CircleStage.SOUL_RETURN_NAME + "\"") && CircleStage.SOUL_RETURN_NAME.startsWith(CircleStage.SOUL_NAME), soul);
+		assertEquals(1, matching("CustomName:\"" + Shows.BODY_REVIVED + "\"").size(), "the revived player's clip");
 		int body = commands.indexOf(matching("\"ct_revive_2_body\"").getFirst());
 		assertTrue(body > commands.indexOf(soul));
 		assertEquals("ride @e[tag=ct_revive_2_body,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]", commands.get(body + 1));
@@ -266,6 +321,18 @@ class ShowsTest {
 			.filter(dy -> up == dy > 0).sum();
 	}
 
+	/** A display's block, from its summon: x, y and z (its corner, from where the display is), then width, height and depth. */
+	private static double[] box(String summon) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("translation:\\[(\\S+?)f,(\\S+?)f,(\\S+?)f],scale:\\[(\\S+?)f,(\\S+?)f,(\\S+?)f]")
+			.matcher(summon);
+		assertTrue(m.find(), summon);
+		double[] box = new double[6];
+		for (int i = 0; i < 6; i++) {
+			box[i] = Double.parseDouble(m.group(i + 1));
+		}
+		return box;
+	}
+
 	// ---------------------------------------------------------------- the new executions
 
 	private void execute(String style, boolean dies) {
@@ -286,38 +353,84 @@ class ShowsTest {
 	void theGallowsDropsThemOrItsRopeSnaps() {
 		execute("hanging", true);
 		assertEquals(1, matching("CustomName:\"" + Shows.BODY_HANG_DIES + "\"").size());
-		assertEquals(1, matching("CustomName:\"Executioner.kick\"").size());
-		assertFalse(matching("CustomName:\"Executioner.kick\"").getFirst().contains("mainhand"), "its hands are empty");
+		assertEquals(1, matching("CustomName:\"Executioner.kick.dies\"").size());
+		assertFalse(matching("CustomName:\"Executioner.kick.dies\"").getFirst().contains("mainhand"), "its hands are empty");
 		assertEquals(1, matching("\"ct_stool\"").stream().filter(c -> c.contains("summon")).count());
 		assertEquals(1, matching("execute as @e[tag=ct_stool] run data merge entity @s {start_interpolation:0").size(), "the stool is kicked away");
 		assertTrue(commands.contains("execute as @e[tag=ct_rope] at @s run tp @s ~ ~-0.25 ~"), "the rope goes taut with them");
 		assertTrue(commands.contains("execute as @e[tag=ct_noose] at @s run tp @s ~ ~-0.25 ~"));
 		assertFalse(commands.contains("kill @e[tag=ct_rope]"));
+		// The noose: a loop round their neck under their chin, and a knot behind their head that the rope comes down to
+		// (not a flat slab, which read as a gag over their mouth when they looked down). Both are in the middle, side to
+		// side, and the rope comes down behind their head, clear of it.
+		List<String> noose = matching("\"ct_noose\"").stream().filter(c -> c.contains("summon")).toList();
+		assertEquals(3, noose.size(), "the loop's front and back, and the knot");
+		List<String> rope = matching("\"ct_rope\"").stream().filter(c -> c.contains("summon")).toList();
+		assertEquals(1, rope.size());
+		for (String piece : commands.stream().filter(c -> c.contains("summon") && (c.contains("\"ct_noose\"") || c.contains("\"ct_rope\""))).toList()) {
+			double[] box = box(piece);
+			assertEquals(0, box[0] + box[3] / 2, 0.001, "in the middle: " + piece);
+		}
+		double[] hanging = box(rope.getFirst());
+		assertEquals(-Shows.NOOSE_KNOT, hanging[2] + hanging[5] / 2, 0.001);
+		assertTrue(hanging[2] + hanging[5] < -Shows.HEAD_HALF - 0.03, "behind their head");
+		assertTrue(noose.stream().map(ShowsTest::box).anyMatch(knot -> knot[2] < -Shows.HEAD_HALF - 0.1 && knot[1] + knot[4] > hanging[1]),
+			"the knot is behind their head, and the rope goes up from it");
+		// Hanging still, they turn slowly on the rope, and the noose with them: about the rope, which hangs behind their
+		// head, so that it stays where it is and the knot stays on it.
+		assertTrue(matching("execute as @e[tag=ct_rope] at @s run tp @s ~ ~ ~ ").isEmpty(), "the rope doesn't swing round");
+		java.util.regex.Pattern turn = java.util.regex.Pattern.compile("execute as @e\\[tag=ct_noose] at @s run tp @s (\\S+) ~ (\\S+) (\\S+) 0");
+		List<double[]> knots = new ArrayList<>();
+		for (String c : commands) {
+			java.util.regex.Matcher m = turn.matcher(c);
+			if (m.matches()) {
+				double yaw = Math.toRadians(Double.parseDouble(m.group(3)));
+				knots.add(new double[] {Double.parseDouble(m.group(1)) + Shows.NOOSE_KNOT * Math.sin(yaw), Double.parseDouble(m.group(2))
+					- Shows.NOOSE_KNOT * Math.cos(yaw), yaw});
+				assertTrue(commands.contains(c.replace("@e[tag=ct_noose]", "@e[tag=ct_condemned,limit=1]")), "the body turns with it: " + c);
+			}
+		}
+		assertTrue(knots.size() > 5);
+		assertTrue(knots.stream().anyMatch(k -> Math.abs(k[2]) > 0.3), "they turn");
+		for (double[] knot : knots) {
+			assertEquals(knots.getFirst()[0], knot[0], 0.002, "the knot stays on the rope");
+			assertEquals(knots.getFirst()[1], knot[1], 0.002, "the knot stays on the rope");
+		}
 
 		bringBack();
 		execute("hanging", false);
 		assertEquals(1, matching("CustomName:\"" + Shows.BODY_HANG_SURVIVES + "\"").size());
 		assertTrue(commands.contains("kill @e[tag=ct_rope]"), "the rope snaps");
 		assertTrue(commands.contains("execute as @e[tag=ct_noose] at @s run tp @s ~ ~-0.6 ~"), "and they come down to the floor");
-		assertEquals(1, matching("totem_of_undying").size());
+		assertTrue(commands.contains("kill @e[tag=ct_noose]"), "they pull the noose off before they throw their head back");
+		assertEquals(1, matching("item.lead.untied").size());
+		assertEquals(1, matching("CustomName:\"Executioner.kick.survives\"").size());
+		assertEquals(1, matching("summon minecraft:item_display").stream().filter(c -> c.contains("totem_of_undying")).count(), "spared");
 	}
 
 	@Test
 	void theTankFillsWithEachTollAndDrownsThemOrBursts() {
 		execute("drowning", true);
 		assertEquals(1, matching("CustomName:\"" + Shows.BODY_DROWN_DIES + "\"").size());
-		assertEquals(1, matching("CustomName:\"Executioner.pump\"").size());
+		assertEquals(1, matching("CustomName:\"Executioner.pump.dies\"").size());
 		assertEquals(1, matching("\"ct_water\"").stream().filter(c -> c.contains("summon")).count());
 		assertEquals(3, matching("execute as @e[tag=ct_water] run data merge entity @s {start_interpolation:0").size(), "higher with each toll");
 		assertEquals(3, matching("entity.player.hurt_drown").size());
 		assertFalse(commands.contains("kill @e[tag=ct_glass]"));
+		// The executioner works a pump beside the tank (not a bucket in the air): its handle goes up and down with each
+		// toll, and the water gushes out of the pipe's spout over the tank.
+		assertFalse(matching("CustomName:\"Executioner.pump.dies\"").getFirst().contains("mainhand"), "its hands are on the pump's handle");
+		assertEquals(1, matching("\"ct_pump\"").stream().filter(c -> c.contains("summon")).count(), "the handle");
+		assertEquals(6, matching("execute as @e[tag=ct_pump] run data merge entity @s {start_interpolation:0").size(), "three strokes, up and down");
+		assertFalse(matching("particle minecraft:falling_water").isEmpty());
 
 		bringBack();
 		execute("drowning", false);
 		assertEquals(1, matching("CustomName:\"" + Shows.BODY_DROWN_SURVIVES + "\"").size());
 		assertTrue(commands.contains("kill @e[tag=ct_glass]"), "the glass bursts");
 		assertEquals(4, matching("execute as @e[tag=ct_water] run data merge entity @s {start_interpolation:0").size(), "and the water runs away");
-		assertEquals(1, matching("totem_of_undying").size());
+		assertEquals(1, matching("CustomName:\"Executioner.pump.survives\"").size(), "the glass bursts in the executioner's face");
+		assertEquals(1, matching("summon minecraft:item_display").stream().filter(c -> c.contains("totem_of_undying")).count(), "spared");
 	}
 
 	@Test
@@ -328,6 +441,8 @@ class ShowsTest {
 		assertTrue(executioner.contains("mainhand:{id:\"minecraft:mace\",count:1}"), executioner);
 		assertEquals(3, matching("\"ct_cross\"").stream().filter(c -> c.contains("summon")).count(), "upright, bar and foot rest");
 		assertEquals(3, matching("block.anvil.place").size(), "three nails");
+		assertEquals(3, matching("\"ct_nail\"").stream().filter(c -> c.contains("summon")).count(), "and they stay in");
+		assertFalse(commands.contains("kill @e[tag=ct_nail]"), "they go down with the cross");
 		assertEquals(2 * Shows.NAIL_WALK, matching("execute as @e[tag=ct_executioner,limit=1] at @s run tp @s ~").size(), "it walks from nail to nail");
 		assertEquals(1, matching("block.bone_block.break").size());
 
@@ -338,6 +453,56 @@ class ShowsTest {
 		assertEquals(0, matching("block.bone_block.break").size());
 		assertEquals(1, matching("item.shield.block").size(), "the last blow is stopped");
 		assertEquals(0, matching("\"ct_pool\"").size());
+		assertTrue(commands.contains("kill @e[tag=ct_nail]"), "the nails are drawn out before they are let down");
+	}
+
+	@Test
+	void propsThatComeUpOutOfTheFloorAreNotDrawnBlack() {
+		// Minecraft draws a display in the light of the block it is in: one still under the floor would be drawn black.
+		// While they come up (and go down), the props are drawn in the open sky's light; once up, in their own.
+		for (String style : List.of("axe", "guillotine", "pyre", "hanging", "drowning", "crucifixion")) {
+			commands.clear();
+			controller.execute(host, "Player3", false, style);
+			if (chat.lastState(host.id()).has("warning")) {
+				controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+			}
+			ticks(Shows.END + 5);
+			List<String> lit = matching("run data merge entity @s {brightness:{sky:15,block:0}}");
+			List<String> unlit = matching("run data remove entity @s brightness");
+			assertFalse(lit.isEmpty(), style);
+			assertFalse(unlit.isEmpty(), style);
+			// Only props that don't glow of themselves.
+			assertTrue(matching("unless data entity @s brightness run tag @s add " + Shows.SKY_LIT).size() >= lit.size(), style);
+			// Lit as they come up, their own light once up, and lit again before they go down.
+			assertTrue(commands.indexOf(lit.getFirst()) < commands.indexOf(unlit.getFirst()) && commands.lastIndexOf(lit.getLast()) > commands.indexOf(unlit.getFirst()),
+				style);
+		}
+	}
+
+	@Test
+	void theAnvilHangsOnAChainAndTheGuillotinesRopeIsPulled() {
+		execute("anvil", false);
+		List<String> anvil = matching("\"ct_anvil\"").stream().filter(c -> c.contains("summon")).toList();
+		assertEquals(1, anvil.stream().filter(c -> c.contains("minecraft:anvil")).count());
+		assertTrue(anvil.stream().filter(c -> c.contains("minecraft:iron_chain")).count() >= 10, "on a chain going up out of sight");
+		assertFalse(matching("block.chain.hit").isEmpty(), "the chain catches it");
+
+		bringBack();
+		execute("guillotine", true);
+		String executioner = matching("CustomName:\"Executioner.rope.dies\"").getFirst();
+		assertFalse(executioner.contains("mainhand"), "it pulls the guillotine's rope, not a lead of its own");
+		assertEquals(1, matching("\"ct_pull\"").stream().filter(c -> c.contains("summon")).count());
+		assertEquals(1, matching("execute as @e[tag=ct_pull] run data merge entity @s {start_interpolation:0").size(), "pulled down");
+	}
+
+	@Test
+	void thePyresCondemnedIsTiedToTheStake() {
+		execute("pyre", true);
+		assertEquals(8, matching("\"ct_bound\"").stream().filter(c -> c.contains("summon")).count(), "two ropes, round them and the stake");
+		assertTrue(commands.contains("kill @e[tag=ct_bound]"), "and they burn with them");
+		bringBack();
+		execute("pyre", false);
+		assertTrue(commands.contains("kill @e[tag=ct_bound]"), "spared, they are untied");
 	}
 
 	@Test
@@ -361,7 +526,11 @@ class ShowsTest {
 				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),
 					style + " seats the player again");
 				assertEquals(dies ? 1 : 0, matching("soul_fire_flame").size(), style + (dies ? " dies" : " survives"));
-				assertEquals(dies ? 0 : 1, matching("totem_of_undying").size(), style + (dies ? " dies" : " survives"));
+				// Spared: a totem pops out of them and bursts, and their name turns gold, with "spared!" over it.
+				assertEquals(dies, matching("totem_of_undying").isEmpty(), style + (dies ? " dies" : " survives"));
+				assertEquals(dies ? 0 : 1, matching("summon minecraft:item_display").stream().filter(c -> c.contains("totem_of_undying")).count(),
+					style + ": one totem");
+				assertEquals(dies ? 0 : 1, matching("spared!").size(), style + ": spared");
 				assertTrue(commands.stream().noneMatch(c -> c.contains("\n")), "one command per line");
 				for (String command : commands) {
 					java.util.regex.Matcher m = named.matcher(command);
@@ -394,7 +563,8 @@ class ShowsTest {
 			}
 		}
 		assertTrue(names.contains("Executioner.axe.dies") && names.contains(Shows.BODY_AXE_DIES), names.toString());
-		assertEquals(8 + 10, names.size(), "eight parts for the executioner, ten for the stand-in: " + names);
+		assertEquals(12 + 16 + 1, names.size(), "twelve parts for the executioner, sixteen for the stand-in, and the watchers' in the other seats: "
+			+ names);
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":3,\"style\":\"catapult\"}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no execution style \"catapult\""));
 	}
@@ -439,7 +609,8 @@ class ShowsTest {
 		// Everyone but the condemned: spectator mode, lifted up behind their own seat, and their game mode remembered.
 		assertTrue(commands.contains("execute as " + watcher + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
 		assertTrue(commands.contains("execute as " + watcher + " if entity @s[gamemode=adventure,tag=!ct_gm_adventure] run tag @s add ct_gm_adventure"));
-		assertEquals(1, matching("execute as " + watcher + " unless entity @s[gamemode=spectator] in minecraft:overworld run tp @s ").size());
+		assertEquals(1, matching("execute as " + watcher + " unless entity @s[gamemode=spectator] in minecraft:overworld anchored eyes run tp @s ").size(),
+			"turned to the show from their eyes, not their feet");
 		// A stand-in with their skin sits in each of their seats; the condemned's seat is empty (their figure is at the centre).
 		for (int seat : new int[] {1, 3, 4, 5}) {
 			String summon = matching("\"ct_standin_s" + seat + "\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
@@ -460,13 +631,58 @@ class ShowsTest {
 	}
 
 	@Test
-	void theEndOfTheGameIsAShowAndEachRevealIsOne() {
+	void theEndOfTheGameOpensTheGrimoireAsTheAppDoes() {
 		controller.declareWinner(host, "good", null);
 		ticks(3);
-		// Everyone is a spectator with a stand-in in their seat, the winner is written over the circle and on screens.
+		// Everyone is a spectator with a stand-in in their seat, and is told the game is over. Not who won: that is the
+		// Storyteller's to show, as in the app.
 		for (int seat = 1; seat <= 5; seat++) {
 			assertFalse(matching("\"ct_standin_s" + seat + "\"").isEmpty(), "seat " + seat);
 			assertTrue(commands.contains("execute as " + p(seat).id() + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
+			assertTrue(commands.contains("execute as " + p(seat).id() + " run title @s title {text:\"The game is over\",color:\"gold\",bold:true}"));
+		}
+		assertTrue(commands.contains("execute as " + host.id() + " run title @s title {text:\"The game is over\",color:\"gold\",bold:true}"));
+		assertTrue(matching("Good wins").isEmpty(), "who won isn't shown yet");
+
+		// A token drops into place over every seat, face down, with its player's name under it (the stand-in in the
+		// seat shows no name): its face, the mark on its back, and the name.
+		ticks(Shows.TOKENS_FROM + 5 * 3 + 8);
+		for (int seat = 1; seat <= 5; seat++) {
+			List<String> token = matching("\"ct_ending_s" + seat + "_token\"").stream().filter(c -> c.contains("summon minecraft:text_display")).toList();
+			assertEquals(2, token.size(), "seat " + seat);
+			assertTrue(token.stream().allMatch(c -> c.contains("font:\"" + Tokens.FONT + "\"")), token.toString());
+			int at = seat;
+			assertTrue(token.stream().anyMatch(c -> c.contains("\"ct_ending_s" + at + "_face\"") && c.contains("text:\"" + Tokens.face().text() + "\"")),
+				"a token's face");
+			assertTrue(token.stream().anyMatch(c -> c.contains("\"ct_ending_s" + at + "_icon\"") && c.contains("text:\"" + Tokens.mark().text() + "\"")),
+				"the mark of a token's back");
+			String name = matching("\"ct_ending_s" + seat + "_name\"").getFirst();
+			assertTrue(name.contains("text:{text:\"Player" + seat + "\",color:\"white\"}"), name);
+		}
+		assertTrue(matching("\"ct_ending_banner\"").isEmpty());
+		assertTrue(matching("ride " + p(1).id() + " mount").isEmpty(), "they stay spectators for the reveals");
+
+		// Every picture of a token is moved by what was measured of it, times the token's size: its drawing is dead
+		// centre on the token's spot at any size. So a token swells about its own middle, and what is on it stays in
+		// the middle of it.
+		double[] face = box(commands.stream().filter(c -> c.startsWith("execute as @e[tag=ct_ending_s1_face] run data merge entity @s "
+			+ "{start_interpolation:0,interpolation_duration:5,")).findFirst().orElseThrow());
+		assertEquals(Shows.TOKEN_SIZE, face[3], 1e-9);
+		assertEquals(Shows.TOKEN_SIZE, face[4], 1e-9);
+		assertEquals(Tokens.face().x() * Shows.TOKEN_SIZE, face[0], 1e-4);
+		assertEquals(Tokens.face().y() * Shows.TOKEN_SIZE, face[1], 1e-4);
+		assertEquals(0, face[2], 1e-9);
+		double[] mark = box(commands.stream().filter(c -> c.startsWith("execute as @e[tag=ct_ending_s1_icon] run data merge entity @s "
+			+ "{start_interpolation:0,interpolation_duration:5,")).findFirst().orElseThrow());
+		assertEquals(Tokens.mark().x() * Shows.TOKEN_SIZE, mark[0], 1e-4);
+		assertEquals(Tokens.mark().y() * Shows.TOKEN_SIZE, mark[1], 1e-4);
+		assertTrue(mark[2] > 0, "what is on a token's face is drawn just in front of it, never in it");
+
+		// The Storyteller shows the result: across everyone's screen, and over the circle.
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"show.result\"}");
+		ticks(3);
+		for (int seat = 1; seat <= 5; seat++) {
 			assertTrue(commands.contains("execute as " + p(seat).id() + " run title @s title {text:\"Good wins\",color:\"aqua\",bold:true}"));
 		}
 		assertTrue(commands.contains("execute as " + host.id() + " run title @s title {text:\"Good wins\",color:\"aqua\",bold:true}"));
@@ -474,26 +690,67 @@ class ShowsTest {
 		assertTrue(banner.contains("summon minecraft:text_display") && banner.contains("text:{text:\"Good wins\",color:\"aqua\",bold:true}"), banner);
 		ticks(120);
 		assertFalse(matching("particle minecraft:firework ").isEmpty(), "good wins with fireworks");
-		assertTrue(matching("ride " + p(1).id() + " mount").isEmpty(), "they stay spectators for the reveals");
 
-		// A reveal: a beam of the side's colour, the stand-in glowing in it, the character's name over the seat.
+		// A reveal: Player4 is the Imp, the Demon. A white light comes down on the seat; the token turns over; the
+		// stand-in makes room for the player's figure, on its feet in front of the seat. The animation pack picks the
+		// figure's emote by its name (the character's), and its side's flourish by its health (an evil figure has less).
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
 		ticks(Shows.REVEAL_TICKS + 2);
+		assertEquals(1, matching("minecraft:white_stained_glass").size());
+		String figure = matching("\"ct_ending_s4_figure\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
+		assertTrue(figure.contains("CustomName:\"ct.body.reveal.imp\""), figure);
+		assertTrue(figure.contains("profile:{name:\"Player4\"}"), figure);
+		assertTrue(figure.contains("Health:" + Shows.EVIL_HEALTH + "f"), figure);
+		assertTrue(commands.contains("execute as @e[tag=ct_standin_s4] at @s run tp @s ~ ~300 ~"), "the stand-in makes room for it");
+		String turned = "execute as @e[tag=ct_ending_s4_icon] run data merge entity @s {text:{text:\"";
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith(turned + Tokens.icon("imp", "demon", "n").text() + "\"")), "face up: the character's icon");
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as @e[tag=ct_ending_s4_face] run data merge entity @s {text:{text:\""
+			+ Tokens.face().text() + "\",font:\"" + Tokens.FONT + "\",color:\"white\"}")), "and its face its own colour again");
+		// The character's own sounds, on the emote's beats; then its side: a red light, the icon and the name in red,
+		// the figure glowing red; and the Demon gets the loudest entrance.
+		assertFalse(matching("playsound minecraft:entity.witch.celebrate").isEmpty(), "the Imp's own sound");
+		assertTrue(figure.contains("equipment:{mainhand:{id:\"minecraft:trident\",count:1}}"), "and what it holds: " + figure);
 		assertEquals(1, matching("minecraft:red_stained_glass").size(), "Player4 is the Imp: evil");
-		assertTrue(commands.contains("team join ct_evil @e[tag=ct_standin_s4]"));
-		assertTrue(commands.contains("execute as @e[tag=ct_standin_s4] run data merge entity @s {Glowing:1b}"));
-		String name = matching("\"ct_ending_s4_name\"").getFirst();
-		assertTrue(name.contains("text:{text:\"Imp\",color:\"red\",bold:true}"), name);
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith(turned + Tokens.icon("imp", "demon", "e").text() + "\"")), "the icon in its side's colours");
+		assertTrue(commands.contains("execute as @e[tag=ct_ending_s4_name] run data merge entity @s {text:{text:\"\",extra:[{text:\"Imp\",color:\"red\"},"
+			+ "{text:\"\\n\"},{text:\"Player4\",color:\"white\"}]}}"), "the character's name over the player's");
+		assertTrue(commands.contains("team join ct_evil @e[tag=ct_ending_s4_figure]"));
+		assertTrue(commands.contains("execute as @e[tag=ct_ending_s4_figure] run data merge entity @s {Glowing:1b}"));
 		assertFalse(matching("entity.ender_dragon.growl").isEmpty(), "the Demon gets the loudest entrance");
+		// Both lights have gone back up: the white one as the figure starts to act, so that it is seen plainly.
+		int lifts = commands.indexOf(matching("execute as @e[tag=ct_ending_s4_beam] at @s run tp @s ~ ~12").getFirst());
+		int acts = commands.indexOf(matching("playsound minecraft:entity.blaze.ambient").getFirst());
+		assertTrue(lifts < acts, "the white light lifts before the emote's first beat");
 		assertTrue(commands.contains("kill @e[tag=ct_ending_s4_beam]"));
+		assertTrue(commands.contains("kill @e[tag=ct_ending_s4_side]"));
+
+		// A good one: Player1 is the Empath.
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
 		ticks(Shows.REVEAL_TICKS + 2);
+		String good = matching("\"ct_ending_s1_figure\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
+		assertTrue(good.contains("CustomName:\"ct.body.reveal.empath\"") && !good.contains("Health:"), good);
 		assertEquals(1, matching("minecraft:light_blue_stained_glass").size(), "Player1 is the Empath: good");
-		assertTrue(matching("\"ct_ending_s1_name\"").getFirst().contains("text:{text:\"Empath\",color:\"aqua\",bold:true}"));
+		assertTrue(commands.contains("team join ct_good @e[tag=ct_ending_s1_figure]"));
+		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_ending_s1_name") && c.contains("{text:\"Empath\",color:\"aqua\"}")));
+		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
 
-		// Closing the game: everything goes (the stand-ins without toppling over), and everyone has their game mode back.
+		// The remaining players, one after another round the circle: each one's light comes down as the one before
+		// finishes acting, so every emote has its moment.
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"show.characters\"}");
+		ticks(2 * Controller.REVEAL_GAP_TICKS + Shows.REVEAL_TICKS + 2);
+		List<String> lights = matching("minecraft:white_stained_glass");
+		assertEquals(3, lights.size(), "seats 2, 3 and 5");
+		assertTrue(lights.get(0).contains("ct_ending_s2_beam") && lights.get(1).contains("ct_ending_s3_beam") && lights.get(2).contains("ct_ending_s5_beam"),
+			lights.toString());
+		assertTrue(Controller.REVEAL_GAP_TICKS + Shows.EMOTE_FROM >= Shows.EMOTE_TO, "the next figure starts to act when this one's emote has ended");
+		controller.handleAction(host, "{\"a\":\"show.characters\"}");
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
+
+		// Closing the game: everything goes (the figures without toppling over), and everyone has their game mode back.
 		commands.clear();
 		controller.endGame(host);
 		assertTrue(commands.contains("kill @e[tag=clocktower]"));
@@ -501,6 +758,22 @@ class ShowsTest {
 		controller.tick();
 		assertTrue(commands.contains("kill @e[tag=ct_gone]"), "they die out of sight, a tick later");
 		assertTrue(commands.contains("execute as " + p(1).id() + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
+	}
+
+	@Test
+	void aRevealedCharactersNameAndClip() {
+		// A long name is written on two lines under its token, broken at the space nearest its middle.
+		assertEquals("Washerwoman", Shows.twoLines("Washerwoman"));
+		assertEquals("Drunk (Chef)", Shows.twoLines("Drunk (Chef)"));
+		assertEquals("Fortune\\nTeller", Shows.twoLines("Fortune Teller"));
+		assertEquals("Lord of\\nTyphon", Shows.twoLines("Lord of Typhon"));
+		assertEquals("Drunk (Fortune\\nTeller)", Shows.twoLines("Drunk (Fortune Teller)"));
+		assertEquals("Mathematicians", Shows.twoLines("Mathematicians"), "one word stays whole");
+		// A character acts itself out; one the mod has no emote for (a homebrew script's) acts as its type does.
+		assertEquals("ct.body.reveal.imp", Shows.revealClip("imp", "demon"));
+		assertEquals("ct.body.reveal._minion", Shows.revealClip("somebodys_homebrew", "minion"));
+		assertEquals("ct.body.reveal._townsfolk", Shows.revealClip("somebodys_homebrew", "fabled"));
+		assertTrue(Shows.EVIL_HEALTH < Shows.EVIL_BELOW_HEALTH && Shows.EVIL_BELOW_HEALTH < 20, "a figure's full health is 20");
 	}
 
 	@Test

@@ -23,13 +23,47 @@ turns.
 | Figure | What it is |
 |---|---|
 | The player's stand-in | A mannequin with their skin |
-| A player's soul or ghost | The same again, afloat. The mod draws it **see-through** and pale blue on each player's computer (players without the mod see it solid) |
+| A player's soul or ghost | The same again, afloat. The mod draws it **see-through** and pale blue on each player's computer, cape and all (players without the mod see it solid) |
 | The executioner | A mannequin in the executioner's skin: a black hood with burning eyes, bare arms, leather bracers and boots. It holds an ordinary item: an axe, a lead, a torch, a bucket, a mace |
 | The reaper | A mannequin in the reaper's skin: a skull in a ragged hood and robe with soul-blue trim. Its scythe is an item of the mod's own |
 | The angel | A mannequin in the angel's skin: golden hair and a white robe with gold hems. The pack hangs a halo and two feathered wings on it |
+| The shadow | A mannequin in the shadow's skin: a deep hood with nothing in it but darkness and two narrow red eyes, a ragged cloak, long pale hands. It pushes a player off the clock tower |
 | The crows | Grey parrots that do nothing by themselves: the show flies them, and they beat their wings as birds in the air do. The pack paints them black |
 
 The skins and the scythe are in the mod, so every player who has the mod sees them, with or without the pack.
+
+Each figure's name is the part the pack makes it act (`ct.body.axe.dies`, `Executioner.rope.survives`, `ct.reaper`),
+and Minecraft would show a named figure's name to anyone who looks straight at it from close by. The mod never draws
+those names, so a spectator who flies up to a show doesn't read them (players without the mod still do). Nor the
+crows' "Crow": a pet parrot someone names Crow keeps its name, since it goes about by itself.
+
+**Coming up out of the floor.** Minecraft draws a prop in the light of the block it is in, so a gallows or a pyre
+coming up out of the floor would be black until it was all the way up, and turn black again going back down. The
+shows draw their props in the open sky's light while they come up and go down (as the floor around them is), and in
+their own light once they are up. Props that glow keep their own.
+
+**Lying down and getting up.** The shows lay a figure face down with Minecraft's own lying pose (the one for crawling
+and swimming). Minecraft tips a body into it, or out of it, hinged at the feet at an even pace, and shifts it a block
+along itself only while the pose lasts. So it jumps: a figure getting up leaps off the spot and swings up stiffly, as
+if it floated up, and one lying down sinks into the floor first. The mod draws the shows' figures smoothly instead:
+lying down, they fall forward over their feet, faster and faster; getting up, they rise, easing in and out, drawing
+their feet in under them. They lie exactly where Minecraft lays them. (Players without the mod see Minecraft's own.)
+The guillotine's survivor rises onto the plank as they get up, and pushes themselves up off it with both hands (the
+pack's doing). A body that slumps out of its seat pitches forward out of the front of the chair, its legs unfolding
+from sitting. A kneeling stand-in is lowered, and raised again, just as fast as the pack folds and unfolds its legs,
+so its legs rest on the floor all the way.
+
+## Every figure feels it
+
+With the pack, nobody in a show stands there waiting for it. **The player's stand-in acts its fear**: it trembles,
+flinches at each toll of the bell, stares up at the raised axe or the anvil overhead, looks at each nail before it goes
+in, strains at the ropes, bangs on the glass as the water climbs, shakes its head, pleads; and then it dies its own way,
+kicking, thrashing, fighting for air, or going limp. In a death in the night it wakes in its seat and sees what has come
+for it. **Spared**, it sags with relief and throws both arms up. **The executioner** raises its bloody axe after the
+stroke, or staggers back from the stroke that stopped, yanks the jammed rope, jabs its torch at logs that won't light,
+throws its arms up as the tank bursts in its face. **The reaper** beckons; **the angel** guides the soul down; **a soul**
+looks back at its body as it leaves. And the stand-ins in everyone else's chairs **watch uneasily**, leaning forward,
+their heads turning, their hands restless in their laps.
 
 ## The player's stand-in
 
@@ -65,14 +99,19 @@ about eight seconds. The voting clock, which lies at the centre, is out of sight
 
 | Style | What happens | If they die | If they survive |
 |---|---|---|---|
-| **Axe** | A block rises from the floor and they kneel at it, their neck across it; the executioner raises an axe with the first toll and holds it up | The axe falls: **their head comes off**, drops beyond the block and rolls away; the body sinks forward in a pool of blood | The axe is stopped half way with a clang, trembling; they flinch, and get up again |
-| **Guillotine** | A dark-oak guillotine rises from the floor with them on its plank, face down, their head through the lunette; the executioner reaches up for the rope and pulls | The blade falls: **their head drops out of the lunette and rolls away**; the headless body sinks away with the guillotine | The blade jams half way |
-| **Pyre** | Logs and a stake rise around them; the executioner raises a torch, and lowers it to the logs | They burn, until only charred bones stand at the stake, still burning; the bones crumble to a heap of ash | The fire won't take: steam, and it goes out |
-| **Anvil** | An anvil appears high above and creeps down with each toll, then falls | They are flattened. The anvil lifts again to show what is left: a pancake with their face on it, in a wide pool of blood | It stops just above their head while they duck, and floats away |
-| **Judgement** | A column of light comes down around them and lifts them off the ground; thunder | Their bones show through the flash, twice; then only charred bones hang there, fall, and crumble to ash | The light sets them down again, unharmed |
-| **Hanging** | A gallows rises from the floor with them standing on a stool, hands tied behind their back, the noose round their neck; the executioner kicks the stool away | They drop until the rope is taut, kick, less and less, and hang still, their head to one side | The rope snaps: they land on their feet and shake their head clear |
-| **Drowning** | Glass walls rise around them; the executioner pumps, and water climbs with each toll: to their knees, their chest, over their head | They float up, thrash for air in a cloud of bubbles, and go limp, arms drifting | The glass bursts and the water runs away over the floor; they stand there coughing |
-| **Crucifixion** | A cross rises behind them and lifts them, arms spread along its bar; the executioner drives a nail with each toll (a hand, the other hand, the feet), standing at each in turn | The hammer comes down on their legs: their head drops, and they hang there, bleeding | The last blow is stopped half way; they are let down |
+| **Axe** | A block rises from the floor and they kneel at it, trembling, their neck across it; the executioner raises an axe with the first toll and holds it up, and they stare up at it, then look back down, praying | The axe falls: **their head comes off**, drops beyond the block and rolls away; the body sinks forward in a pool of blood; the executioner raises the bloody axe | The axe is stopped half way with a clang, trembling; they look up at it, unable to believe it, and get up again; the executioner staggers back, shaking its head |
+| **Guillotine** | A dark-oak guillotine rises from the floor with them on its plank, face down, their neck held in the lunette (a board between the posts, its top bar down over their neck) and their head through it, kicking more and more wildly with each toll; the executioner reaches up for the rope that hangs from the top beam, and pulls it down | The blade falls: **their head drops out of the lunette and rolls away**; the legs jerk, and are still; the headless body sinks away with the guillotine | The blade jams half way: they shudder and go limp; the executioner yanks the rope twice more, and shrugs; the lunette's top bar lifts, they are slid back out of it, get up on the plank, and step down off it |
+| **Pyre** | Logs and a stake rise around them, and they are tied to it, a rope round their chest and arms and one round their legs, straining at the ropes; the executioner raises a torch, which they stare at, shaking their head, and lowers it to the logs | They thrash in the flames, head thrown back, until only charred bones stand at the stake, still burning; the bones crumble to a heap of ash | The fire won't take: steam, and it goes out, though the executioner jabs the torch at the logs again; their head sags with relief, and they are untied |
+| **Anvil** | An anvil hangs high above on a chain that goes up out of sight, and is let down a little with each toll; they stare up at it, trembling, their arms coming up and then over their head; then the chain runs out and it drops | They are flattened. The anvil is hauled up again to show what is left: a pancake with their face on it, in a wide pool of blood | The chain catches it with a jerk just above their head while they duck under it, bent double, and it is hauled away; they peek up at it, and straighten up |
+| **Judgement** | A column of light comes down around them and lifts them off the ground, arms spread, head back; thunder, and they convulse | Their bones show through the flash, twice; then only charred bones hang there, fall, and crumble to ash | The light calms them and sets them down again, unharmed, head bowed |
+| **Hanging** | A gallows rises from the floor with them standing on a stool, hands tied behind their back, the noose round their neck (its loop under their chin, its knot behind their head, the rope going straight up from it to the beam), trembling, looking down at the drop; the executioner kicks the stool away | They drop until the rope is taut, kick and writhe, less and less, and hang still, their head bowed, the body slowly turning on the rope (about it: the rope stays where it hangs) | The rope snaps, its end falling down their back: they land on their feet, gasp, cough, and, untied, put a hand to their neck and pull the noose off |
+| **Drowning** | Glass walls rise around them, with an iron pump beside them whose copper pipe goes up and over the rim; the executioner works the pump's handle, water gushes from the spout, and it climbs with each toll: to their knees, their chest, over their head, while they press their hands to the glass and bang on it | They float up, thrash for air in a cloud of bubbles, and go limp, arms drifting | The glass bursts and the water runs away over the floor, the executioner letting go of the pump and throwing its arms up; they stand there coughing |
+| **Crucifixion** | A cross rises behind them and lifts them, arms spread along its bar; the executioner drives a nail with each toll (a hand, the other hand, the feet), standing at each in turn, and the nail's head stays in, and they look at each before it goes in, and writhe | The hammer comes down on their legs: their head drops, and they hang there, bleeding | The last blow is stopped half way; they look up at it; the nails are drawn out, and they are let down |
+
+**Spared.** When the condemned survives, they are shown to be spared the way a player is saved by a **totem of
+undying**: as the danger passes, a glowing totem pops out of them, rocks from side to side as it rises, and bursts in
+golden sparks with a chime; their name over the show turns gold, with *spared!* over it. They sag with relief, and as
+they stand free they throw both arms up.
 
 The style is a setting: one style, or *Random* (a different one each time). The Storyteller changes it with the
 **settings gear** in the bottom-left corner of the grimoire. It's saved in `settings.json`:
@@ -96,10 +135,14 @@ Their stand-in sits on their cushion; the player watches from a few steps inside
 
 | Style | What happens |
 |---|---|
-| **Reaper** | A hooded reaper rises out of the ground behind the seat, its scythe upright before it like a staff; it swings the scythe up over its head and down through them. They die in their seat, and their soul (their own body again, see-through) rises out of it |
-| **Crows** | Three crows circle down over the seat, beating their wings, dive, and peck: once, twice, and the third time they die |
+| **Reaper** | A hooded reaper rises out of the ground behind the seat, its scythe upright before it like a staff; it swings the scythe up over its head and down through them. They die in their seat, slumping there, their head dropping to one side, and their soul (their own body again, see-through) rises out of it |
+| **Crows** | Three crows circle down over the seat, beating their wings, dive, and peck: once, twice, and the third time they die, slumping in their seat |
 | **Rising ghost** | They slump out of their seat, dead, and their ghost rises from it in a column of light and fades away |
-| **Candle snuffed** | A tall candle burns in front of the seat, gutters and goes out; as it does, they slump out of their seat, dead, and its smoke drifts up |
+| **Clock tower** | A small clock tower of dark stone rises out of the ground behind the seat with them standing on top, its minute hand ticking towards twelve. They look down at the drop, trembling; a **shadow** rises behind them, and they turn and plead. As the clock strikes twelve it **pushes them off**; as they fall past the clock, its golden minute hand swings out of the face and **runs them through**. They hang on it, bleeding, their soul leaves them, and the tower sinks back into the ground |
+
+In each, they feel it coming: dozing as the day breaks, they wake, turn and see the reaper rising behind them, cover
+their face and cower as the scythe comes down; they follow the circling crows with their eyes, then shield their head
+and swat at them; their failing heart pounds faster and faster (the ghost) while they clutch their chest, gasping.
 
 When it plays is a setting, *Shown* in the settings gear:
 
@@ -114,8 +157,9 @@ Only deaths in the night count: a player killed by day, or executed, isn't shown
 "nightDeaths": { "automatic": true, "style": "random" }
 ```
 
-`style` is `random`, `reaper`, `crows`, `ghost` or `candle`. The reaper is a body model named `ct.reaper`; the crows
-are parrots named `Crow`; a soul is named `ct.soul`. Everything is tagged `clocktower` and `ct_night`, and removed when
+`style` is `random`, `reaper`, `crows`, `ghost` or `clock`. The reaper is a body model named `ct.reaper`, and
+the shadow on the clock tower one named `ct.shadow`; the crows are parrots named `Crow`; a soul is named `ct.soul`. The
+clock tower is made of displays of blocks (deepslate, blackstone, a quartz face in a gold frame, gold and iron hands). Everything is tagged `clocktower` and `ct_night`, and removed when
 the show ends (without a death scene: no figure falls over and puffs into smoke).
 
 ## Revivals
@@ -126,26 +170,77 @@ When the Storyteller revives a player, they come back to life **at their seat**,
 2. An **angel** comes down beside it, beating its wings: a figure in white with golden hair, a halo, and two great
    feathered wings that fold as they beat.
 3. The player's soul (their own body, see-through) floats down the light into the seat.
-4. A burst of light: they sit in their seat again, alive. The angel spreads its wings wide, raises both arms over
+4. A burst of light: they sit in their seat again, alive. They gasp, look down at their hands, and up at the angel,
+   raising their arms to it, and put their hands to their heart. The angel spreads its wings wide, raises both arms over
    them, and rises away.
+
+The soul coming back is named `ct.soul.return`: it opens its arms to the light, and reaches down to its body as it
+nears it.
 
 The player watches as a spectator, like the other shows, and is back in their seat when it ends. The angel is a body
 model named `ct.angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in the settings
 gear); with it off, a revived player is simply alive again.
 
-## The end of the game
+## The end of the game: the grimoire's reveal
 
-When the Storyteller says who won (*End the game…*, or *Confirm win*):
+The end works as it does in the app, in the world. When the Storyteller says who won (*End the game…*, or *Confirm
+win*):
 
-- everyone becomes a spectator, with a stand-in in each chair, until the game is closed;
-- the clock goes, and **"Good wins"** or **"Evil wins"** grows over the middle of the circle and across everyone's
-  screen: for good with fireworks and a burst of light, for evil with soul fire, smoke and thunder;
-- then the Storyteller **reveals the players one at a time** by clicking them in the grimoire (or all the rest with
-  *Reveal everyone*, one after another round the circle). Each reveal sends a beam of the player's side's colour
-  (light blue for good, red for evil) down onto their chair; their stand-in glows in that colour, sparks fly (flames
-  and smoke for evil, and a dragon's growl for the Demon), and the character's name rises over the chair, where it
-  stays. Their token shows the character in everyone's grimoire too;
+- everyone becomes a spectator, free to fly round, with a stand-in in each chair, until the game is closed. Their
+  screens say **"The game is over"**: not who won, yet;
+- the clock goes, and **a token drops into place over every chair**, face down, one after another round the circle,
+  each to a note a step higher than the last, with its player's name under it. A glint then runs round them twice;
+- **Game result** shows who won: **"Good wins"** or **"Evil wins"** grows over the middle of the circle and across
+  everyone's screen, for good with fireworks and a burst of light, for evil with soul fire, smoke and thunder;
+- **a click on a player** in the grimoire reveals them (in any order, before the result or after it), and
+  **Remaining players** reveals all the rest, one after another round the circle;
 - *Close the game* clears it all away and gives everyone their game mode back.
+
+**A reveal** happens at the player's seat, and takes five and a half seconds:
+
+1. A white light comes down on the chair, and the token over it turns on its edge.
+2. The light lands in a burst of sparks. The token is **face up**: it swells large, showing the character's icon, and
+   settles a little higher, with the **character's name** written under it, over the player's. (A Drunk who believed
+   they were the Chef is shown as *Drunk (Chef)*.)
+3. In the light, **the player's stand-in is on its feet** in front of its chair, holding what its character carries.
+   The light lifts, and it **acts its character out**: its *emote*, a little over two seconds long, with the
+   character's own sounds and sparks on its three beats.
+4. **Its side shows.** A light of its side's colour comes down on it (light blue for good, red for evil); the token's
+   icon, the character's name and the figure's glow take that colour; and the figure shows it too. The good open their
+   arms to the light, look up, and stand with a hand on their heart. The evil hunch, rub their hands, and fold their
+   arms with a slow look round. The Demon gets flames, a dragon's growl and soul fire on top.
+5. The light lifts. The figure stays on its feet in front of its chair, glowing, under its token, until the game is
+   closed.
+
+With *Remaining players*, each reveal starts two and a half seconds after the one before: a figure's light lands just
+as the one before finishes its emote and shows its side. So every emote has its moment, and the eye is led round the
+circle.
+
+**Every character has an emote of its own**: all 156 official ones that can sit in a chair. It
+is what the character does, acted out. A few of them:
+
+| Character | Holds | Its emote |
+|---|---|---|
+| Washerwoman | A cloth | Bent over the washboard, scrubbing with both hands, water splashing |
+| Fortune Teller | A crystal | One hand holds the crystal out, the other circles over it; she starts at what she sees |
+| Slayer | A loaded crossbow | Brings it up in both hands, steadies, and looses; the shot kicks |
+| Drunk | A bottle | Sways on their feet, takes a swig, hiccups, and takes another |
+| Spy | The grimoire | Crouched behind the open book, peeping over the top of it to one side and then the other |
+| Imp | A trident | Thrusts it up, head thrown back, laughing, in flames |
+| Tinker | A hammer and a pot | Taps at the pot three times; it blows up in their face; they cough |
+| Marionette | Nothing | Hangs limp; an arm is jerked up, the other, the head, a knee: a puppet's dance; then the strings are cut |
+| Boomdandy | A bomb and a flint | Lights the fuse, holds the bomb out at arm's length, nodding the seconds away; it goes off |
+| Beggar | A bowl | On their knees, the bowl held out in both hands |
+
+A character the mod has no emote for (one from a script of your own) gets its type's: a Townsfolk waves and bows, an
+Outsider shrugs, a Minion makes a sweeping bow, a Demon throws its arms up, a Traveller looks round and waves.
+
+How it is made: the tokens are the mod's own pictures, written in a font of its own (`clocktower:token`: the square
+token's face, the mark on its back, and every character's icon). Each picture is placed by its own measure, so that
+its drawing is exactly in the middle of the token at any size. What a figure holds, and its sounds, are the mod's
+(`RevealEmotes.java`). Its acting is a clip of the animation pack, named after the character
+(`ct.body.reveal.washerwoman`), and its side's flourish is in the same clip: the mod gives an evil figure less health,
+which nothing shows, and the clip reads it.
 
 ## The Clocktower Animations resource pack
 
@@ -159,9 +254,18 @@ entity its own model, a texture that glows, and an animation.
   `Executioner.rope`, `ct.reaper`, `ct.angel`, `ct.soul` ...). The pack has a **clip** for each name: an animation of
   the player model that runs from the moment the figure appears, timed to the tolls of the bell. The executioner leans
   into its stroke from the hips; the reaper winds up and reaps; a soul floats with its arms adrift.
-- **The stand-in's acting.** The stand-in of an execution has a clip too (`ct.body.axe.dies` ...): it kneels, lies on
-  the plank with its arms at its sides, kicks on the rope, thrashes under water, spreads its arms on the cross, and
-  **stops drawing its head** at the very tick the server puts the severed head in the world.
+- **The stand-in's acting**, in every show (`ct.body.axe.dies`, `ct.body.pyre.survives`, `ct.body.night.clock`,
+  `ct.body.revived`, `ct.body.watch` ...): it kneels, lies on the plank with its arms at its sides, kicks on the rope,
+  thrashes under water, spreads its arms on the cross, and **stops drawing its head** at the very tick the server puts
+  the severed head in the world; and through all of it, it shows its fear, its relief, and its joy (see
+  [Every figure feels it](#every-figure-feels-it)).
+- **The reveal's emotes** (`ct.body.reveal.washerwoman`, `ct.body.reveal.imp` ...): at the end of the game each
+  revealed player's stand-in acts its character out, and then shows its side (see
+  [The end of the game](#the-end-of-the-game-the-grimoires-reveal)). A clip for each of the 156 characters, and one
+  for each type of character.
+- **Capes.** Minecraft draws a player's cape as a model of its own, so when a clip bows, hunches or leans the
+  stand-in, the pack moves the cape's model the same way: the cape stays on their back instead of standing upright
+  where they were.
 - **The angel's wings and halo.** Each wing is a feathered wing drawn flat, in two pieces: the outer half is hinged
   on the inner, and beats a little after it, so the wing folds as it goes. The gold of its leading edge glows.
 - **The crows' feathers**, and the glow of every figure: the executioner's eyes and red trim, the reaper's soul blue,
@@ -175,8 +279,8 @@ model. (Every name has a dot in it, which a player's name can never have.) Only 
 | A player has | What they see |
 |---|---|
 | The mod + the pack + Entity Model Features + Entity Texture Features | The shows as described above |
-| The mod only | The same events with the same figures in their skins, standing stiff: no wings or halo, grey crows, and bodies that keep their heads |
-| Neither the mod nor the pack | As above, but the executioner, reaper and angel have no skin to wear, and souls are solid |
+| The mod only | The same events with the same figures in their skins, standing stiff: no wings or halo, grey crows, and bodies that keep their heads. At the reveal: the tokens, the lights and the names, and each figure holding its character's things, with its sounds, but standing still |
+| Neither the mod nor the pack | As above, but the executioner, reaper and angel have no skin to wear, souls are solid, and the tokens over the chairs are empty boxes (their pictures are the mod's; the pack's zip has them too) |
 
 Players with and without it can play together: the events, sounds and timing are the server's, and the same for
 everyone.
@@ -202,14 +306,17 @@ is asked to take it when they join. They still need the two mods themselves.
 | File | What it does |
 |---|---|
 | `assets/minecraft/optifine/cem/player.properties` | Which clip a mannequin plays, by its name. Slim skins have their own model in Minecraft, so there is a `player_slim.properties` with the same rules |
-| `cem/player2.jem` to `player11.jem` | The stand-in's clips. They change no shape: each only moves, or hides, the parts of the normal player model |
-| `cem/player12.jem` to `player19.jem` | The executioner's clips (axe, stopped axe, rope, torch, kick, pump, hammer, stopped hammer) |
-| `cem/player20.jem` | The reaper's stroke |
-| `cem/player21.jem`, `textures/entity/clocktower/angel_wings.png`, `angel_wings_e.png` | The angel: its halo and wings hung on the player model, and how they beat |
-| `cem/player22.jem` | A soul, afloat |
-| `cem/player_slim2.jem` to `player_slim22.jem` | The same clips again, for slim skins |
+| `cem/player2.jem` to `player23.jem` | The stand-in's clips: each execution style dying and surviving, each death in the night, a revived player, and the watchers in the other seats. They change no shape: each only moves, or hides, the parts of the normal player model |
+| `cem/player24.jem` to `player35.jem` | The executioner's clips: the axe, the rope, the torch, the kick, the pump and the hammer, each when the condemned dies and when they are spared |
+| `cem/player36.jem` | The reaper's stroke |
+| `cem/player37.jem`, `textures/entity/clocktower/angel_wings.png`, `angel_wings_e.png` | The angel: its halo and wings hung on the player model, and how they beat |
+| `cem/player38.jem`, `player39.jem` | A soul, leaving its body and coming back to it |
+| `cem/player40.jem` | The shadow on the clock tower |
+| `cem/player41.jem` to `player224.jem` | The reveal's emotes: one for each type of character, then one for each character, each ending in its side's flourish |
+| `cem/player_slim2.jem` to `player_slim224.jem` | The same clips again, for slim skins |
+| `cem/player_cape.properties`, `player_cape2.jem` to `player_cape202.jem` | The capes of the stand-ins whose clips move the body: each moves the cape's model as its clip moves the body. Players and other mannequins keep the normal cape |
 | `optifine/random/entity/parrot/parrot_grey.properties`, `parrot_grey2.png` | The crows: grey parrots named `Crow` are painted black |
-| `assets/clocktower/...` (added when zipping) | From the mod: the figures' skins (`textures/entity/figure`), the scythe, and the clock's drawn hands and hub |
+| `assets/clocktower/...` (added when zipping) | From the mod: the figures' skins (`textures/entity/figure`), the scythe, the clock's drawn hands and hub, and the reveal's tokens (their font, `font/token.json`, and its pictures) |
 
 The clips use the same times as the server's `Shows.java`; the mod's tests fail if the server gives a figure a name
 the pack has no clip for.
@@ -217,8 +324,9 @@ the pack has no clip for.
 ## How it was checked
 
 - `gradlew runWorldCheckPack` plays a short game in a real single-player world with the pack on, and films every
-  show: each execution style dying and surviving, each death in the night, two deaths in one night, a revival, and
-  the player's own execution and revival through their own eyes. It checks that Minecraft accepts every command, that
+  show: each execution style dying (with a moment of the condemned's fear before it) and surviving (with the totem
+  popping out of them, and their joy after), each death in the night (the clock tower from further off, higher up),
+  two deaths in one night, a revival, and the player's own execution and revival through their own eyes. It checks that Minecraft accepts every command, that
   nothing of a show is left behind, and that the player is a spectator during their show and back in their game mode
   and their seat after it. It needs the two mods' jars in `run/worldcheck-pack/mods`; screenshots go to
   `run/worldcheck-pack/screenshots`. The pack was seen working with Entity Model Features 3.3.12 and Entity Texture

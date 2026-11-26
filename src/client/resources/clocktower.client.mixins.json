@@ -3,7 +3,12 @@
 	"package": "dev.clocktower.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CushionAngleMixin",
+		"CushionRenderStateMixin",
+		"FigureNameMixin",
 		"FollowGlowMixin",
+		"LyingDownMixin",
+		"SoulCapeMixin",
 		"SoulTintMixin"
 	],
 	"injectors": {

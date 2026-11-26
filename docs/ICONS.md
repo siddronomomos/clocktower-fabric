@@ -14,7 +14,8 @@ server and you can change any of them.
 | `<id>_n.png` | 16×16 | Neutral (a dark outline): your guesses about others, Fabled and Loric |
 
 `<id>` is the character's id: lower case, letters and digits only (`fortuneteller`). There are icons for every official
-character. The Fabled and the Loric take no side, so they have only the `_n` file. A character without icons of its own uses its type's (`_townsfolk_g.png`, `_minion_e.png` ...), then
+character. The Fabled and the Loric take no side, so they have only the `_n` file. A character without icons of
+its own (one from a server's own pack or script) uses its type's (`_townsfolk_g.png`, `_minion_e.png` ...), then
 `_custom_n.png`.
 
 Every icon is **16×16 pixel art, and only that**: there are no larger versions. Where a screen shows an icon bigger

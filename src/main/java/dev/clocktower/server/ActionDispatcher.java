@@ -152,6 +152,7 @@ final class ActionDispatcher {
 			case "token.public" -> c.setTokenPublic(actor, a.integer("id"), a.bool("public"));
 			case "show.character" -> c.reveal(actor, a.seat("seat"));
 			case "show.characters" -> c.revealAll(actor);
+			case "show.result" -> c.showResult(actor);
 			case "win.confirm" -> c.confirmWin(actor);
 			case "win.dismiss" -> c.dismissWin(actor);
 			case "win.declare" -> c.declareWinner(actor, a.str("team"), a.optStr("reason"));

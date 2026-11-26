@@ -21,14 +21,14 @@ class GameScriptTest {
 		return new ScriptImporter(registry).importScript("""
 			[
 			  {"id": "_meta", "name": "Lamps", "firstNight": ["dusk", "minioninfo", "demoninfo", "empath", "poisoner", "dawn"]},
-			  "empath", "chef", "drunk", "poisoner", "imp", "almanac"
+			  "empath", "monk", "drunk", "poisoner", "imp", "doomsayer"
 			]""");
 	}
 
-	/** Five players: Empath, Beekeeper (not on the script), Chef, Poisoner, Imp. */
+	/** Five players: Empath, Washerwoman (not on the script), Monk, Poisoner, Imp. */
 	private Game seatedGame() {
 		Game game = new Game();
-		List<String> ids = List.of("empath", "beekeeper", "chef", "poisoner", "imp");
+		List<String> ids = List.of("empath", "washerwoman", "monk", "poisoner", "imp");
 		for (int i = 0; i < ids.size(); i++) {
 			Seat seat = game.addPlayer("uuid-" + (i + 1), "P" + (i + 1));
 			game.assignCharacter(seat.id(), role(ids.get(i)));
@@ -41,7 +41,7 @@ class GameScriptTest {
 		Game game = seatedGame();
 		game.useScript(script());
 		assertEquals("Lamps", game.script().orElseThrow().name());
-		assertEquals(List.of("almanac"), game.fabled().stream().map(RoleDefinition::id).toList());
+		assertEquals(List.of("doomsayer"), game.fabled().stream().map(RoleDefinition::id).toList());
 		assertEquals(List.of("dusk", "minioninfo", "demoninfo", "empath", "poisoner", "dawn"),
 			game.nightOrderSheet().firstNight());
 		game.start();
@@ -57,7 +57,7 @@ class GameScriptTest {
 		RoleDefinition offScript = RoleDefinition.builder("tinkerer", "Tinkerer", CharacterType.TOWNSFOLK).build();
 		game.setDemonBluffs(List.of(role("drunk"), offScript));
 		List<String> warnings = game.start();
-		assertTrue(warnings.contains("P2's character Beekeeper is not on the script \"Lamps\"."), warnings::toString);
+		assertTrue(warnings.contains("P2's character Washerwoman is not on the script \"Lamps\"."), warnings::toString);
 		assertTrue(warnings.contains("The bluff Tinkerer is not on the script \"Lamps\"."), warnings::toString);
 		assertTrue(warnings.stream().noneMatch(w -> w.contains("Drunk")), "the Drunk bluff is on the script");
 	}
@@ -67,9 +67,9 @@ class GameScriptTest {
 		Game game = seatedGame();
 		game.useScript(script());
 		game.assignCharacter(2, role("drunk"));
-		game.setBelievedCharacter(2, role("beekeeper"));
+		game.setBelievedCharacter(2, role("washerwoman"));
 		List<String> warnings = game.start();
-		assertTrue(warnings.contains("P2 believes they are the Beekeeper, which is not on the script \"Lamps\"."),
+		assertTrue(warnings.contains("P2 believes they are the Washerwoman, which is not on the script \"Lamps\"."),
 			warnings::toString);
 	}
 

@@ -167,8 +167,8 @@ class ActionAbilityTest {
 	}
 
 	@Test
-	void virginSuggestsKillingAnEvilNominator() {
-		Table t = Table.of("virgin", "poisoner", "washerwoman", "imp", "empath").start().next();
+	void aNominationTrapSuggestsKillingAnEvilNominator() {
+		Table t = Table.of("virgin=nominationTrap", "poisoner", "washerwoman", "imp", "empath").start().next();
 		t.game().nominate(2, 1);
 		assertEquals("Kill P2 (evil player nominated the Virgin)", t.runner().pendingSuggestions().getFirst().text());
 		t.applyAll();
@@ -176,8 +176,8 @@ class ActionAbilityTest {
 	}
 
 	@Test
-	void virginIsSpentByAGoodNominator() {
-		Table t = Table.of("virgin", "poisoner", "washerwoman", "imp", "empath").start().next();
+	void aNominationTrapIsSpentByAGoodNominator() {
+		Table t = Table.of("virgin=nominationTrap", "poisoner", "washerwoman", "imp", "empath").start().next();
 		t.game().nominate(3, 1);
 		t.game().closeVote();
 		t.next().next();

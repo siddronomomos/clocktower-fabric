@@ -7,19 +7,19 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class NightOrderTest {
-	// 7-player test game: 1 Empath, 2 Beekeeper, 3 Chef, 4 Bellfounder, 5 Candlemaker, 6 Poisoner, 7 Imp.
+	// 7-player test game: 1 Empath, 2 Washerwoman, 3 Monk, 4 Librarian, 5 Investigator, 6 Poisoner, 7 Imp.
 
 	private static final NightOrderSheet SHEET = new NightOrderSheet(
-		List.of("dusk", "almanac", "beekeeper", "minioninfo", "poisoner", "demoninfo", "empath", "dawn", "bellfounder"),
-		List.of("dusk", "poisoner", "scapegoat", "imp", "chef", "empath", "dawn", "bellfounder"));
+		List.of("dusk", "doomsayer", "washerwoman", "minioninfo", "poisoner", "demoninfo", "empath", "dawn", "librarian"),
+		List.of("dusk", "poisoner", "scapegoat", "imp", "monk", "empath", "dawn", "librarian"));
 
 	@Test
 	void firstNightFollowsTheSheetIncludingStepsAfterDawn() {
 		Game game = startedGame(7);
 		game.setNightOrderSheet(SHEET);
-		game.addFabled(ALMANAC);
-		assertEquals(List.of("Dusk", "Almanac", "Beekeeper (P2)", "Minion info", "Poisoner (P6)", "Demon info",
-			"Empath (P1)", "Dawn", "Bellfounder (P4)"), labels(game));
+		game.addFabled(DOOMSAYER);
+		assertEquals(List.of("Dusk", "Doomsayer", "Washerwoman (P2)", "Minion info", "Poisoner (P6)", "Demon info",
+			"Empath (P1)", "Dawn", "Librarian (P4)"), labels(game));
 		List<NightStep> steps = NightOrder.tonight(game);
 		for (int i = 0; i < steps.size(); i++) {
 			assertEquals(i, steps.get(i).position(), "the positions number the list");
@@ -32,26 +32,26 @@ class NightOrderTest {
 		game.setNightOrderSheet(SHEET);
 		game.advancePhase();
 		game.advancePhase();
-		assertEquals(List.of("Dusk", "Poisoner (P6)", "Imp (P7)", "Chef (P3)", "Empath (P1)", "Dawn",
-			"Bellfounder (P4)"), labels(game));
+		assertEquals(List.of("Dusk", "Poisoner (P6)", "Imp (P7)", "Monk (P3)", "Empath (P1)", "Dawn",
+			"Librarian (P4)"), labels(game));
 	}
 
 	@Test
 	void charactersNotOnTheSheetWakeBeforeDawnByTheirOwnNumber() {
 		Game game = startedGame(7); // standard sheet: only markers
-		game.addFabled(ALMANAC); // own first-night number 1
-		assertEquals(List.of("Dusk", "Minion info", "Demon info", "Almanac", "Poisoner (P6)", "Beekeeper (P2)",
+		game.addFabled(DOOMSAYER); // own first-night number 1
+		assertEquals(List.of("Dusk", "Minion info", "Demon info", "Doomsayer", "Poisoner (P6)", "Washerwoman (P2)",
 			"Empath (P1)", "Dawn"), labels(game));
 	}
 
 	@Test
 	void sheetBeatsTheCharactersOwnNumber() {
 		Game game = startedGame(7);
-		// Empath's own number (30) is after Beekeeper's (20), but the sheet says otherwise.
-		game.setNightOrderSheet(new NightOrderSheet(List.of("dusk", "minioninfo", "demoninfo", "empath", "beekeeper", "dawn"),
+		// Empath's own number (30) is after Washerwoman's (20), but the sheet says otherwise.
+		game.setNightOrderSheet(new NightOrderSheet(List.of("dusk", "minioninfo", "demoninfo", "empath", "washerwoman", "dawn"),
 			List.of("dusk", "dawn")));
 		List<String> labels = labels(game);
-		assertTrue(labels.indexOf("Empath (P1)") < labels.indexOf("Beekeeper (P2)"), labels::toString);
+		assertTrue(labels.indexOf("Empath (P1)") < labels.indexOf("Washerwoman (P2)"), labels::toString);
 	}
 
 	@Test
@@ -69,8 +69,8 @@ class NightOrderTest {
 		game.advancePhase();
 		game.kill(3, DeathCause.DAY_KILL);
 		game.advancePhase();
-		NightStep chef = NightOrder.tonight(game).stream().filter(s -> s.seatId() == 3).findFirst().orElseThrow();
-		assertTrue(chef.seatDead());
+		NightStep monk = NightOrder.tonight(game).stream().filter(s -> s.seatId() == 3).findFirst().orElseThrow();
+		assertTrue(monk.seatDead());
 	}
 
 	@Test
@@ -84,7 +84,7 @@ class NightOrderTest {
 	@Test
 	void trueCharacterThatAlsoWakesGetsItsOwnStep() {
 		Game game = seatedGame(7);
-		game.setBelievedCharacter(6, TANNER); // the Poisoner believes they are the Tanner
+		game.setBelievedCharacter(6, SOLDIER); // the Poisoner believes they are the Soldier
 		game.start();
 		assertTrue(labels(game).contains("Poisoner (P6, true character)"));
 	}

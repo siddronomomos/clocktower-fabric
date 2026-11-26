@@ -65,13 +65,16 @@ class StorytellerScreen extends GrimoireScreen {
 		JsonObject result = ClientState.obj(s, "result");
 		if (result != null) {
 			heading("Game over");
-			text(capital(ClientState.str(result, "team", "")) + " won. " + ClientState.str(result, "reason", ""), WHITE);
-			// Who was who is the Storyteller's to reveal: a click on a player shows everyone their character.
+			// The grimoire's reveal, as in the app: who won and who was who are the Storyteller's to show, in any order.
+			boolean announced = ClientState.bool(result, "announced");
+			text(capital(ClientState.str(result, "team", "")) + " won. " + ClientState.str(result, "reason", "")
+				+ (announced ? "" : " Only you know yet: \"Game result\" shows everyone."), announced ? WHITE : GOLD);
 			long hidden = unrevealed(s);
 			if (hidden > 0) {
-				text("Click a player to show everyone their character: in their grimoires, and at their seat. " + hidden + " still hidden.", GOLD);
+				text("Click a player to show everyone their character: their token turns over at their seat, and in everyone's grimoire. "
+					+ hidden + " still hidden.", GOLD);
 			} else {
-				text("Every character has been shown. Close the game from the cog when you are done.", GREY);
+				text("Every character has been shown. Close the game when you are done.", GREY);
 			}
 		}
 
@@ -125,8 +128,12 @@ class StorytellerScreen extends GrimoireScreen {
 				quick(marked >= 0 ? "Dusk: execute " + seatName(marked) : "Dusk", CtButton.Style.PRIMARY, () -> ClientState.act("next"));
 			}
 			case "ended" -> {
+				// The app's three buttons: the result, the players nobody has clicked yet, and close.
+				if (!ClientState.bool(ClientState.obj(s, "result"), "announced")) {
+					quick("Game result", CtButton.Style.PRIMARY, () -> ClientState.act("show.result"));
+				}
 				if (unrevealed(s) > 0) {
-					quick("Reveal everyone", CtButton.Style.PRIMARY, () -> ClientState.act("show.characters"));
+					quick("Remaining players", CtButton.Style.PRIMARY, () -> ClientState.act("show.characters"));
 				}
 				quick("Close the game", CtButton.Style.DANGER, () -> ClientState.act("end"));
 			}
@@ -485,78 +492,103 @@ class StorytellerScreen extends GrimoireScreen {
 	protected void cogMenu(CtMenu m) {
 		JsonObject s = ClientState.state();
 		String phase = ClientState.str(s, "phase", "setup");
-		switch (phase) {
-			case "setup" -> {
-				m.heading("Setup");
-				m.add("Choose script…", () -> {
-					List<PickerScreen.Option> options = ClientState.objects(s, "scripts").stream()
-						.map(o -> new PickerScreen.Option(ClientState.str(o, "key", ""), ClientState.str(o, "name", ""), null)).toList();
-					minecraft.setScreenAndShow(new PickerScreen(this, "Script", options, o -> ClientState.act("script", "script", o.id())));
-				});
-				m.add("Add everyone online", () -> ClientState.act("addall"));
-				m.add("Add player…", () -> minecraft.setScreenAndShow(
-					new TextScreen(this, "Add a player", "Their Minecraft name", "", n -> ClientState.act("add", "player", n))));
-				m.add("Deal characters", () -> ClientState.act("deal"));
-				m.add("Demon bluffs…", this::pickBluffs);
-				m.add("Add Fabled or Loric…", this::pickFabled);
-				m.add("Add Traveller…", this::addTraveller);
-				m.add("Reload config files", () -> ClientState.act("reload"));
-			}
-			case "first_night", "night" -> {
-				m.heading("Night");
-				if (phase.equals("first_night")) {
-					m.add("Give Minion info", () -> ClientState.act("minioninfo"));
-					m.add("Give Demon info", () -> ClientState.act("demoninfo"));
-					m.add("Demon bluffs…", this::pickBluffs);
-				}
-				m.add("Night order to chat", () -> ClientState.act("night.chat"));
-			}
-			case "day" -> {
-				m.heading("Day");
-				m.add("Set time…", this::setTime);
-				m.add("Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
-					"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
-					name -> ClientState.act("timer.name", "name", name))));
-				if (!ClientState.strings(s, "nightDeaths").isEmpty()) {
-					m.add("Show night deaths again", () -> ClientState.act("nightdeaths.show"));
-				}
-			}
-			default -> {
+		boolean setup = phase.equals("setup");
+		boolean playing = !setup && !phase.equals("ended");
+		// Three pages, as the app's menu: a new game, during the game, and the app (here, the server's settings).
+		m.page("New game", "+");
+		if (setup) {
+			m.add("Gather your players", "1", this::toggleSeatsMode);
+			m.add("Select edition", "2", () -> minecraft.setScreenAndShow(new EditionScreen(this)));
+		}
+		// The circle, each seat's place, home spot and door, and the public places: all in one screen, kept with the world.
+		m.add("The town: seats, homes, doors…", "3", () -> minecraft.setScreenAndShow(new TownScreen(this)));
+		if (!phase.equals("ended")) {
+			m.add("Add Fabled or Loric", "4", this::pickFabled);
+		}
+		if (setup) {
+			m.add("Select characters", "5", () -> minecraft.setScreenAndShow(new CharactersScreen(this)));
+			m.add("Choose script…", () -> {
+				List<PickerScreen.Option> options = ClientState.objects(s, "scripts").stream()
+					.map(o -> new PickerScreen.Option(ClientState.str(o, "key", ""), ClientState.str(o, "name", ""), null)).toList();
+				minecraft.setScreenAndShow(new PickerScreen(this, "Script", options, o -> ClientState.act("script", "script", o.id())));
+			});
+			m.add("Add everyone online", () -> ClientState.act("addall"));
+			m.add("Add player…", () -> minecraft.setScreenAndShow(
+				new TextScreen(this, "Add a player", "Their Minecraft name", "", n -> ClientState.act("add", "player", n))));
+			m.add("Deal characters", () -> ClientState.act("deal"));
+			m.add("Demon bluffs…", this::pickBluffs);
+		}
+		if (setup || playing) {
+			m.add("Add Traveller…", this::addTraveller);
+		}
+		m.danger(phase.equals("ended") ? "Close the game" : "End the game…", phase.equals("ended") || setup
+			? () -> ClientState.act("end") : this::endGame);
+
+		m.page("During game", "☾");
+		if (phase.equals("day") || phase.equals("night") || phase.equals("first_night")) {
+			m.add(phase.equals("day") ? "Go to the night" : "Go to the day", "N", () -> ClientState.act("next"));
+		}
+		m.add("Character sheet", "C", () -> openSheet("characters"));
+		m.add("Night order sheet", "O", () -> openSheet(phase.equals("first_night") || setup ? "first" : "other"));
+		if (phase.equals("first_night")) {
+			m.add("Give Minion info", () -> ClientState.act("minioninfo"));
+			m.add("Give Demon info", () -> ClientState.act("demoninfo"));
+			m.add("Demon bluffs…", this::pickBluffs);
+		}
+		if (phase.equals("first_night") || phase.equals("night")) {
+			m.add("Night order to chat", () -> ClientState.act("night.chat"));
+		}
+		if (phase.equals("day")) {
+			m.add("Set timer…", "Z", this::setTime);
+			m.add("Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
+				"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
+				name -> ClientState.act("timer.name", "name", name))));
+			if (!ClientState.strings(s, "nightDeaths").isEmpty()) {
+				m.add("Show night deaths again", () -> ClientState.act("nightdeaths.show"));
 			}
 		}
-		m.heading("Game");
-		if (!phase.equals("setup")) {
+		if (!setup) {
 			m.add("Announce…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Announce to everyone", "Announcement", "",
 				t -> ClientState.act("announce", "text", t))));
 		}
-		if (!phase.equals("setup") && !phase.equals("ended")) {
-			m.add("Add Traveller…", this::addTraveller);
-			m.add("Add Fabled or Loric…", this::pickFabled);
+		m.add("Recall to the town square", "R", () -> ClientState.act("everyone.square"));
+		m.add("Everyone home", () -> ClientState.act("everyone.home"));
+		m.add("Seats on circle", () -> ClientState.act("place.auto"));
+		if (playing) {
 			m.add("Declare a winner…", this::declareWinner);
 		}
-		m.heading("Places");
-		m.add("Everyone home", () -> ClientState.act("everyone.home"));
-		m.add("Town square", () -> ClientState.act("everyone.square"));
+
+		m.page("Server", "⚙");
+		m.add("Settings", "Q", () -> SettingsScreen.open(this));
+		m.add("Reload config files", () -> ClientState.act("reload"));
 		if (ClientState.bool(s, "voice")) {
 			m.add("Leave my voice group", () -> ClientState.act("voice.leave"));
 		}
-		// The circle, each seat's place, home spot and door, and the public places: all in one screen, kept with the world.
-		m.add("The town: seats, homes, doors… (3)", () -> minecraft.setScreenAndShow(new TownScreen(this)));
-		m.add("Seats on circle", () -> ClientState.act("place.auto"));
-		m.heading("Server");
-		m.add("Settings…", () -> SettingsScreen.open(this));
-		m.danger(phase.equals("ended") ? "Close the game" : "End the game…", phase.equals("ended") || phase.equals("setup")
-			? () -> ClientState.act("end") : this::endGame);
+	}
+
+	@Override
+	protected int cogDefaultPage() {
+		return inSetup() ? 0 : 1;
+	}
+
+	/** Opens a sheet of the right edge: "characters", "first" or "other" (the night orders). */
+	private void openSheet(String id) {
+		if (id.equals("characters")) {
+			EdgeTabs.openRight(id);
+		} else {
+			EdgeTabs.openNight(id, false);
+		}
+		rebuildWidgets();
 	}
 
 	/**
-	 * Ending a game that is being played asks who won. A winner ends it with the ending in the square, and then
-	 * the characters are revealed a click at a time; "nobody" just closes it.
+	 * Ending a game that is being played asks who won, as the app does. A winner ends it and opens the grimoire's
+	 * reveal: the result and the characters are shown a click at a time; "nobody" just closes it.
 	 */
 	private void endGame() {
 		List<PickerScreen.Option> ways = List.of(
-			new PickerScreen.Option("good", "Good won", "The ending plays; then you reveal each player's character with a click"),
-			new PickerScreen.Option("evil", "Evil won", "The ending plays; then you reveal each player's character with a click"),
+			new PickerScreen.Option("good", "Good won", "The game ends; then you show the result and each player's character with a click"),
+			new PickerScreen.Option("evil", "Evil won", "The game ends; then you show the result and each player's character with a click"),
 			new PickerScreen.Option("none", "Nobody: close the game", "No ending. Everyone is told who was who, and the game is closed"));
 		minecraft.setScreenAndShow(new PickerScreen(this, "The game ends: who won?", ways, way -> {
 			if (way.id().equals("none")) {
@@ -623,12 +655,44 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/**
 	 * The keys of the app: 1 the seats, 2 the edition, 4 the Fabled and Loric, 5 the characters (those before the
-	 * game); N for night and day once it has begun.
+	 * game); N for night and day once it has begun; C the character sheet, O the night order, Q the settings,
+	 * R everyone back to the town square, Z the day's timer. (3 is the town here, where the app has its rules.)
 	 */
 	@Override
 	protected boolean hotkey(int key) {
 		String phase = ClientState.str(ClientState.state(), "phase", "setup");
 		boolean setup = phase.equals("setup");
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_C) {
+			if (EdgeTabs.rightOpen().equals("characters")) {
+				EdgeTabs.closeRight();
+				rebuildWidgets();
+			} else {
+				openSheet("characters");
+			}
+			return true;
+		}
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_O) {
+			String night = phase.equals("night") ? "other" : "first";
+			if (EdgeTabs.rightOpen().equals(night)) {
+				EdgeTabs.closeRight();
+				rebuildWidgets();
+			} else {
+				openSheet(night);
+			}
+			return true;
+		}
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_Q) {
+			SettingsScreen.open(this);
+			return true;
+		}
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_R) {
+			ClientState.act("everyone.square");
+			return true;
+		}
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_Z && phase.equals("day")) {
+			setTime();
+			return true;
+		}
 		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_4 && !phase.equals("ended")) {
 			pickFabled();
 			return true;

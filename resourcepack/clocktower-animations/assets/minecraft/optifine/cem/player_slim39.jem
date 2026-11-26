@@ -1,0 +1,20 @@
+{
+  "credit": "Clocktower mod: a figure of the shows (ct.soul.return). Original work, MIT licence.",
+  "textureSize": [64, 64],
+  "models": [
+    { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
+      "animations": [
+        {
+          "var.near": "(clamp((age-16.0)/14.0,0,1)*clamp((age-16.0)/14.0,0,1)*(3-2*clamp((age-16.0)/14.0,0,1)))",
+          "head.rx": "-0.5+1.05*var.near+sin(age/15)*0.05",
+          "head.ry": "0",
+          "right_arm.rx": "-0.35-0.4*var.near+sin(age/12)*0.05",
+          "left_arm.rx": "-0.35-0.4*var.near-sin(age/12)*0.05",
+          "right_arm.rz": "0.8-0.6*var.near+sin(age/12)*0.06",
+          "left_arm.rz": "-0.8+0.6*var.near-sin(age/12)*0.06",
+          "right_leg.rx": "0.15+sin(age/10)*0.06",
+          "left_leg.rx": "0.15-sin(age/10)*0.06"
+        }
+      ] }
+  ]
+}

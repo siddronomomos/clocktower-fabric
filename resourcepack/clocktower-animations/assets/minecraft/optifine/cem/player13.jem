@@ -1,26 +1,29 @@
 {
-  "credit": "Clocktower mod: a figure of the shows (Executioner.axe.survives). Original work, MIT licence.",
+  "credit": "Clocktower mod: a player's stand-in in a show (ct.body.pyre.survives). Original work, MIT licence.",
   "textureSize": [64, 64],
   "models": [
     { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
       "animations": [
         {
-          "var.t": "0.0-0.12*(clamp((age-32.0)/18.0,0,1)*clamp((age-32.0)/18.0,0,1)*(3-2*clamp((age-32.0)/18.0,0,1)))+0.2*(clamp((age-90.0)/3.0,0,1)*clamp((age-90.0)/3.0,0,1)*(3-2*clamp((age-90.0)/3.0,0,1)))-0.08*(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1)))",
-          "body.rx": "var.t",
-          "body.ty": "body.ty+12*(1-cos(var.t))",
-          "body.tz": "body.tz-12*sin(var.t)",
-          "head.rx": "0.1+var.t*0.7",
-          "head.ry": "sin(age/34)*0.2",
-          "head.ty": "head.ty+12*(1-cos(var.t))",
-          "head.tz": "head.tz-12*sin(var.t)",
-          "left_arm.ty": "left_arm.ty+10*(1-cos(var.t))",
-          "left_arm.tz": "left_arm.tz-10*sin(var.t)",
-          "right_arm.ty": "right_arm.ty+10*(1-cos(var.t))",
-          "right_arm.tz": "right_arm.tz-10*sin(var.t)",
-          "left_arm.rx": "var.t*0.5+sin(age/20)*0.06",
-          "right_arm.rx": "-0.35-2.55*(clamp((age-32.0)/18.0,0,1)*clamp((age-32.0)/18.0,0,1)*(3-2*clamp((age-32.0)/18.0,0,1)))+1.2*(clamp((age-90.0)/3.0,0,1)*clamp((age-90.0)/3.0,0,1)*(3-2*clamp((age-90.0)/3.0,0,1)))+1.35*(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1)))+sin(age*2.2)*0.05*(clamp((age-93.0)/2.0,0,1)-clamp((age-108.0)/2.0,0,1))",
-          "left_leg.rx": "0",
-          "right_leg.rx": "0"
+          "var.fear": "(clamp((age-4.0)/2.0,0,1)-clamp((age-93.0)/2.0,0,1))",
+          "var.torch": "((clamp((age-32.0)/8.0,0,1)*clamp((age-32.0)/8.0,0,1)*(3-2*clamp((age-32.0)/8.0,0,1)))-(clamp((age-95.0)/4.0,0,1)*clamp((age-95.0)/4.0,0,1)*(3-2*clamp((age-95.0)/4.0,0,1))))",
+          "var.no": "(clamp((age-58.0)/2.0,0,1)-clamp((age-91.0)/2.0,0,1))",
+          "var.burn": "0",
+          "var.flinch": "(((clamp((age-32.0)/2.0,0,1)*clamp((age-32.0)/2.0,0,1)*(3-2*clamp((age-32.0)/2.0,0,1)))-(clamp((age-34.0)/6.0,0,1)*clamp((age-34.0)/6.0,0,1)*(3-2*clamp((age-34.0)/6.0,0,1))))+((clamp((age-52.0)/2.0,0,1)*clamp((age-52.0)/2.0,0,1)*(3-2*clamp((age-52.0)/2.0,0,1)))-(clamp((age-54.0)/6.0,0,1)*clamp((age-54.0)/6.0,0,1)*(3-2*clamp((age-54.0)/6.0,0,1))))+((clamp((age-72.0)/2.0,0,1)*clamp((age-72.0)/2.0,0,1)*(3-2*clamp((age-72.0)/2.0,0,1)))-(clamp((age-74.0)/6.0,0,1)*clamp((age-74.0)/6.0,0,1)*(3-2*clamp((age-74.0)/6.0,0,1)))))",
+          "var.relief": "((clamp((age-99.0)/6.0,0,1)*clamp((age-99.0)/6.0,0,1)*(3-2*clamp((age-99.0)/6.0,0,1)))-(clamp((age-112.0)/4.0,0,1)*clamp((age-112.0)/4.0,0,1)*(3-2*clamp((age-112.0)/4.0,0,1))))",
+          "var.joy": "((clamp((age-124.0)/6.0,0,1)*clamp((age-124.0)/6.0,0,1)*(3-2*clamp((age-124.0)/6.0,0,1)))-(clamp((age-140.0)/8.0,0,1)*clamp((age-140.0)/8.0,0,1)*(3-2*clamp((age-140.0)/8.0,0,1))))",
+          "head.rx": "(0.5*((clamp((age-4.0)/6.0,0,1)*clamp((age-4.0)/6.0,0,1)*(3-2*clamp((age-4.0)/6.0,0,1)))-(clamp((age-26.0)/6.0,0,1)*clamp((age-26.0)/6.0,0,1)*(3-2*clamp((age-26.0)/6.0,0,1))))+0.15*var.flinch-0.6*var.burn+sin(age*2.3)*0.25*var.burn+0.55*var.relief+0.35*((clamp((age-94.0)/3.0,0,1)*clamp((age-94.0)/3.0,0,1)*(3-2*clamp((age-94.0)/3.0,0,1)))-(clamp((age-99.0)/4.0,0,1)*clamp((age-99.0)/4.0,0,1)*(3-2*clamp((age-99.0)/4.0,0,1)))))*(1-var.joy)-0.45*var.joy",
+          "head.ry": "0.85*var.torch+sin(age*1.5)*0.3*var.no+sin(age*0.4)*0.4*(clamp((age-10.0)/2.0,0,1)-clamp((age-26.0)/2.0,0,1))+sin(age*2.9)*0.35*var.burn",
+          "right_arm.rx": "(0.42*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))+sin(age*1.7+0)*0.12*var.fear+0.12*var.flinch)*(1-var.joy)-2.75*var.joy+sin(age*0.9)*0.08*var.joy",
+          "right_arm.ry": "0",
+          "right_arm.rz": "(-0.3*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))+(0.3+sin(age*2.1)*0.3)*var.burn+sin(age*1.3)*0.06*var.fear)*(1-var.joy)-0.45*var.joy",
+          "right_leg.rx": "(sin(age*1.9+5.1)+0.6*sin(age*2.8+8.7))*0.015*var.fear+sin(age*2.2)*0.4*var.burn",
+          "left_arm.rx": "(0.42*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))+sin(age*1.7+1)*0.12*var.fear+0.12*var.flinch)*(1-var.joy)-2.75*var.joy-sin(age*0.9)*0.08*var.joy",
+          "left_arm.ry": "0",
+          "left_arm.rz": "(0.3*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))-(0.3+sin(age*2.1)*0.3)*var.burn-sin(age*1.3)*0.06*var.fear)*(1-var.joy)+0.45*var.joy",
+          "left_leg.rx": "(sin(age*1.9+6.8)+0.6*sin(age*2.8+11.6))*0.015*var.fear-sin(age*2.2)*0.4*var.burn",
+          "body.rx": "-0.25*var.burn+sin(age*1.9)*0.1*var.burn",
+          "body.rz": "sin(age*0.7)*0.06*var.fear"
         }
       ] }
   ]

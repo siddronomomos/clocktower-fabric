@@ -2,41 +2,44 @@ package dev.clocktower.core;
 
 import java.util.List;
 
-/** Made-up characters for tests. Their abilities are irrelevant; only type and night order matter. */
+/**
+ * Stand-ins for tests, with the ids and names of official characters. Their abilities are irrelevant here: only type
+ * and night order matter, and the night numbers are the tests' own.
+ */
 final class TestRoles {
 	static final RoleDefinition EMPATH = RoleDefinition.builder("empath", "Empath", CharacterType.TOWNSFOLK)
 		.ability("Each night, learn something.").firstNight(30, "Show a number.").otherNight(40, "Show a number.").build();
-	static final RoleDefinition BEEKEEPER = RoleDefinition.builder("beekeeper", "Beekeeper", CharacterType.TOWNSFOLK)
+	static final RoleDefinition WASHERWOMAN = RoleDefinition.builder("washerwoman", "Washerwoman", CharacterType.TOWNSFOLK)
 		.firstNight(20, "Show a player.").build();
-	static final RoleDefinition CHEF = RoleDefinition.builder("chef", "Chef", CharacterType.TOWNSFOLK)
+	static final RoleDefinition MONK = RoleDefinition.builder("monk", "Monk", CharacterType.TOWNSFOLK)
 		.otherNight(10, "Choose a player.").build();
-	static final RoleDefinition BELLFOUNDER = RoleDefinition.builder("bellfounder", "Bellfounder", CharacterType.TOWNSFOLK).build();
-	static final RoleDefinition CANDLEMAKER = RoleDefinition.builder("candlemaker", "Candlemaker", CharacterType.TOWNSFOLK).build();
-	static final RoleDefinition ROPEMAKER = RoleDefinition.builder("ropemaker", "Ropemaker", CharacterType.TOWNSFOLK).build();
-	static final RoleDefinition GLASSBLOWER = RoleDefinition.builder("glassblower", "Glassblower", CharacterType.TOWNSFOLK).build();
-	static final RoleDefinition TANNER = RoleDefinition.builder("tanner", "Tanner", CharacterType.TOWNSFOLK).build();
-	static final RoleDefinition WEAVER = RoleDefinition.builder("weaver", "Weaver", CharacterType.TOWNSFOLK).build();
+	static final RoleDefinition LIBRARIAN = RoleDefinition.builder("librarian", "Librarian", CharacterType.TOWNSFOLK).build();
+	static final RoleDefinition INVESTIGATOR = RoleDefinition.builder("investigator", "Investigator", CharacterType.TOWNSFOLK).build();
+	static final RoleDefinition CHEF = RoleDefinition.builder("chef", "Chef", CharacterType.TOWNSFOLK).build();
+	static final RoleDefinition SLAYER = RoleDefinition.builder("slayer", "Slayer", CharacterType.TOWNSFOLK).build();
+	static final RoleDefinition SOLDIER = RoleDefinition.builder("soldier", "Soldier", CharacterType.TOWNSFOLK).build();
+	static final RoleDefinition MAYOR = RoleDefinition.builder("mayor", "Mayor", CharacterType.TOWNSFOLK).build();
 
 	static final RoleDefinition DRUNK = RoleDefinition.builder("drunk", "Drunk", CharacterType.OUTSIDER).build();
-	static final RoleDefinition BUTLER = RoleDefinition.builder("butler", "Butler", CharacterType.OUTSIDER).build();
+	static final RoleDefinition RECLUSE = RoleDefinition.builder("recluse", "Recluse", CharacterType.OUTSIDER).build();
 
 	static final RoleDefinition POISONER = RoleDefinition.builder("poisoner", "Poisoner", CharacterType.MINION)
 		.firstNight(15, "Choose a player to poison.").otherNight(15, "Choose a player to poison.").reminders("Poisoned").build();
-	static final RoleDefinition FORGER = RoleDefinition.builder("forger", "Forger", CharacterType.MINION).build();
-	static final RoleDefinition SCHEMER = RoleDefinition.builder("schemer", "Schemer", CharacterType.MINION).build();
+	static final RoleDefinition SPY = RoleDefinition.builder("spy", "Spy", CharacterType.MINION).build();
+	static final RoleDefinition BARON = RoleDefinition.builder("baron", "Baron", CharacterType.MINION).build();
 
 	static final RoleDefinition IMP = RoleDefinition.builder("imp", "Imp", CharacterType.DEMON)
 		.otherNight(25, "Choose a player to kill.").reminders("Dead").build();
 
 	static final RoleDefinition SCAPEGOAT = RoleDefinition.builder("scapegoat", "Scapegoat", CharacterType.TRAVELLER)
 		.otherNight(12, "Choose a player.").build();
-	static final RoleDefinition ALMANAC = RoleDefinition.builder("almanac", "Almanac", CharacterType.FABLED)
-		.firstNight(1, "Check the weather.").build();
+	static final RoleDefinition DOOMSAYER = RoleDefinition.builder("doomsayer", "Doomsayer", CharacterType.FABLED)
+		.firstNight(1, "Remind everyone.").build();
 
 	private static final List<RoleDefinition> TOWNSFOLK =
-		List.of(EMPATH, BEEKEEPER, CHEF, BELLFOUNDER, CANDLEMAKER, ROPEMAKER, GLASSBLOWER, TANNER, WEAVER);
-	private static final List<RoleDefinition> OUTSIDERS = List.of(DRUNK, BUTLER);
-	private static final List<RoleDefinition> MINIONS = List.of(POISONER, FORGER, SCHEMER);
+		List.of(EMPATH, WASHERWOMAN, MONK, LIBRARIAN, INVESTIGATOR, CHEF, SLAYER, SOLDIER, MAYOR);
+	private static final List<RoleDefinition> OUTSIDERS = List.of(DRUNK, RECLUSE);
+	private static final List<RoleDefinition> MINIONS = List.of(POISONER, SPY, BARON);
 
 	private TestRoles() {
 	}

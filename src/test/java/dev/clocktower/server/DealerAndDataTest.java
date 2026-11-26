@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class DealerAndDataTest {
-	private static final Script BASE = ServerData.builtInOnly().script("tb").orElseThrow();
+	private static final Script TB = ServerData.builtInOnly().script("tb").orElseThrow();
 
 	private static Game seated(int players) {
 		Game game = new Game();
@@ -40,7 +40,7 @@ class DealerAndDataTest {
 	private static void dealsAValidSetupFor(int players) {
 		for (int seed = 0; seed < 20; seed++) {
 			Game game = seated(players);
-			Dealer.Deal deal = Dealer.deal(game, BASE, new Random(seed));
+			Dealer.Deal deal = Dealer.deal(game, TB, new Random(seed));
 			assertEquals(players, deal.characters().size());
 			Map<CharacterType, Long> counts = deal.characters().values().stream()
 				.collect(Collectors.groupingBy(RoleDefinition::type, Collectors.counting()));
@@ -66,7 +66,7 @@ class DealerAndDataTest {
 	void theDrunkComesUpInSomeDealsAndNotOthers() {
 		Set<Integer> sizes = new HashSet<>();
 		for (int seed = 0; seed < 60; seed++) {
-			sizes.add(Dealer.deal(seated(9), BASE, new Random(seed)).drunks().size());
+			sizes.add(Dealer.deal(seated(9), TB, new Random(seed)).drunks().size());
 		}
 		assertEquals(Set.of(0, 1), sizes);
 	}
@@ -76,8 +76,8 @@ class DealerAndDataTest {
 		for (int seed = 0; seed < 20; seed++) {
 			Game game = seated(9);
 			new dev.clocktower.core.ability.AbilityRunner(game, new Random(seed));
-			game.useScript(BASE);
-			Dealer.Deal deal = Dealer.deal(game, BASE, new Random(seed));
+			game.useScript(TB);
+			Dealer.Deal deal = Dealer.deal(game, TB, new Random(seed));
 			deal.characters().forEach(game::assignCharacter);
 			deal.drunks().forEach((seat, drunk) -> game.placeReminder(drunk.id(), "Drunk", seat, dev.clocktower.core.TokenEffect.DRUNK));
 			assertEquals(List.of(), game.start(), "seed " + seed);

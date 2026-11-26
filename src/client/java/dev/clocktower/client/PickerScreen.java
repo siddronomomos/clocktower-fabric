@@ -109,33 +109,72 @@ final class PickerScreen extends Screen {
 		return !options.isEmpty() && options.stream().allMatch(o -> o.character() != null && o.tokenSource() == null);
 	}
 
+	/** The box the list is in, over the grimoire as in the app: x, y, w, h. */
+	private int[] box;
+
+	private int[] box() {
+		if (tokens()) {
+			int columns = Math.max(1, Math.min(Math.min((width - 28) / CELL_W, 10), Math.max(1, longestTab())));
+			int rows = (longestTab() + columns - 1) / columns;
+			int w = Math.max(columns * CELL_W + 16, Math.min(width - 16, 220));
+			int h = Math.min(height - 12, 21 + rows * CELL_H + (tabs.isEmpty() ? 0 : 22) + 28);
+			return new int[] {(width - w) / 2, (height - h) / 2, w, h};
+		}
+		int columns = Math.max(1, Math.min(Math.min(4, (width - 40) / 124), Math.max(1, longestTab())));
+		int rows = (longestTab() + columns - 1) / columns;
+		int w = Math.max(columns * 124 + 12, Math.min(width - 16, 220));
+		int h = Math.min(height - 12, 21 + (tabs.isEmpty() ? 0 : 22) + rows * 22 + 28);
+		return new int[] {(width - w) / 2, (height - h) / 2, w, h};
+	}
+
+	/** The most options any tab holds (all of them, without tabs), so the box keeps its size from tab to tab. */
+	private int longestTab() {
+		if (tabs.isEmpty()) {
+			return options.size();
+		}
+		int most = 0;
+		for (String name : tabs) {
+			most = Math.max(most, (int) options.stream().filter(o -> o.tab() == null || name.equals(o.tab())).count());
+		}
+		return most;
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (!Ui.backdrop(g, parent, width, height, delta)) {
+			super.extractBackground(g, mx, my, delta);
+		}
+	}
+
 	@Override
 	protected void init() {
 		icons.clear();
 		Icons.refresh();
+		box = box();
 		if (tokens()) {
 			initTokens();
 			return;
 		}
-		int columns = Math.max(1, Math.min(4, (width - 40) / 124));
+		int columns = Math.max(1, Math.min(4, (box[2] - 12) / 124));
 		int buttonW = 120;
-		int left = (width - columns * (buttonW + 4)) / 2;
+		int left = box[0] + (box[2] - columns * (buttonW + 4) + 4) / 2;
 		// The tabs, in a row under the title: the open one stands out, and each says how many it holds.
-		int listTop = 30;
+		int listTop = box[1] + 21;
 		if (!tabs.isEmpty()) {
-			int tabW = Math.min(110, (width - 20) / tabs.size() - 4);
-			int tabsLeft = (width - tabs.size() * (tabW + 4) + 4) / 2;
+			int tabW = Math.min(110, (box[2] - 12) / tabs.size() - 4);
+			int tabsLeft = box[0] + (box[2] - tabs.size() * (tabW + 4) + 4) / 2;
 			for (int i = 0; i < tabs.size(); i++) {
 				String name = tabs.get(i);
 				long count = options.stream().filter(o -> name.equals(o.tab())).count();
-				CtButton button = new CtButton(tabsLeft + i * (tabW + 4), 26, tabW, 18, name + " (" + count + ")", () -> openTab(name));
+				CtButton button = new CtButton(tabsLeft + i * (tabW + 4), listTop, tabW, 18, name + " (" + count + ")", () -> openTab(name));
 				addRenderableWidget(name.equals(tab) ? button.style(CtButton.Style.PRIMARY) : button);
 			}
-			listTop = 50;
+			listTop += 22;
 		}
+		int listBottom = box[1] + box[3] - 28;
 		List<Option> options = shown();
 		int rows = (options.size() + columns - 1) / columns;
-		maxScroll = Math.max(0, rows * 22 - (height - 32 - listTop));
+		maxScroll = Math.max(0, rows * 22 - (listBottom - listTop));
 		scroll = Math.min(scroll, maxScroll);
 		int top = listTop - scroll;
 		for (int i = 0; i < options.size(); i++) {
@@ -153,13 +192,13 @@ final class PickerScreen extends Screen {
 				back();
 				onPick.accept(option);
 			}).tooltip(tip);
-			b.visible = y > listTop - 10 && y < height - 30;
+			b.visible = y > listTop - 10 && y + 20 <= listBottom + 2;
 			addRenderableWidget(b);
 			if (hasIcon && b.visible) {
 				icons.add(new PlacedIcon(option, x + 2, y + 2));
 			}
 		}
-		addRenderableWidget(new CtButton(width / 2 - 50, height - 26, 100, 20, "Back", this::back));
+		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::back));
 	}
 
 	private static final int TOKEN = 36;
@@ -168,14 +207,14 @@ final class PickerScreen extends Screen {
 
 	/** The characters as tokens in a grid; the tabs (if there are any) in a row under them, then Back. */
 	private void initTokens() {
-		int listTop = 26;
-		int bottom = height - (tabs.isEmpty() ? 30 : 52);
+		int listTop = box[1] + 21;
+		int bottom = box[1] + box[3] - (tabs.isEmpty() ? 28 : 50);
 		List<Option> options = shown();
-		int columns = Math.max(1, Math.min((width - 16) / CELL_W, 10));
+		int columns = Math.max(1, Math.min((box[2] - 16) / CELL_W, 10));
 		int rows = (options.size() + columns - 1) / columns;
 		maxScroll = Math.max(0, rows * CELL_H - (bottom - listTop));
 		scroll = Math.min(scroll, maxScroll);
-		int left = (width - Math.min(columns, Math.max(1, options.size())) * CELL_W) / 2;
+		int left = box[0] + (box[2] - Math.min(columns, Math.max(1, options.size())) * CELL_W) / 2;
 		for (int i = 0; i < options.size(); i++) {
 			Option option = options.get(i);
 			int x = left + (i % columns) * CELL_W;
@@ -185,16 +224,16 @@ final class PickerScreen extends Screen {
 			addRenderableWidget(b);
 		}
 		if (!tabs.isEmpty()) {
-			int tabW = Math.min(150, (width - 20) / tabs.size() - 4);
-			int tabsLeft = (width - tabs.size() * (tabW + 4) + 4) / 2;
+			int tabW = Math.min(150, (box[2] - 12) / tabs.size() - 4);
+			int tabsLeft = box[0] + (box[2] - tabs.size() * (tabW + 4) + 4) / 2;
 			for (int i = 0; i < tabs.size(); i++) {
 				String name = tabs.get(i);
 				long count = this.options.stream().filter(o -> name.equals(o.tab())).count();
-				CtButton button = new CtButton(tabsLeft + i * (tabW + 4), height - 48, tabW, 18, name + " (" + count + ")", () -> openTab(name));
+				CtButton button = new CtButton(tabsLeft + i * (tabW + 4), box[1] + box[3] - 46, tabW, 18, name + " (" + count + ")", () -> openTab(name));
 				addRenderableWidget(name.equals(tab) ? button.style(CtButton.Style.PRIMARY) : button);
 			}
 		}
-		addRenderableWidget(new CtButton(width / 2 - 50, height - 26, 100, 20, "Back", this::back));
+		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::back));
 	}
 
 	/** A character to pick, as its token: the square tile with its icon, and its name under it. */
@@ -243,8 +282,8 @@ final class PickerScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		g.fill(0, 0, width, height, 0xC0080810);
-		g.centeredText(font, Ui.fit(title.getString(), width - 20), width / 2, 12, Ui.GOLD);
+		int[] b = box == null ? box() : box;
+		Ui.box(g, b[0], b[1], b[2], b[3], title.getString());
 		super.extractRenderState(g, mx, my, delta);
 		for (PlacedIcon icon : icons) {
 			Option o = icon.option();

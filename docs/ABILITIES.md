@@ -4,7 +4,7 @@ Characters get working abilities from **behaviours**: built-in mechanics a role 
 attaches with a `behaviour` field.
 
 ```json
-{ "id": "investigator", "name": "Investigator", "team": "townsfolk", "ability": "...",
+{ "id": "beekeeper", "name": "Beekeeper", "team": "townsfolk", "ability": "...",
   "firstNight": 43, "firstNightReminder": "...",
   "behaviour": { "kind": "oneOfTwo", "type": "minion" } }
 ```
@@ -28,7 +28,7 @@ A character without a `behaviour` still works. The Storyteller runs it by hand u
   the true answer, flagged as "not working", and may show something else.
 - Normally each player acts **once per night** and dead players don't act; the Storyteller can override both.
 - Information uses each player's true character and alignment. A character that "might register as" something else
-  (like the Butler) is the Storyteller's call.
+  (like the Recluse) is the Storyteller's call.
 
 ## Behaviour kinds
 
@@ -73,7 +73,7 @@ message saying which.
 
 ## The official characters and the night helper
 
-When `config/clocktower/botc/roles.json` is loaded, the mod gives the official characters of Trouble Brewing, Sects &
+The mod gives the official characters of Trouble Brewing, Sects &
 Violets and Bad Moon Rising the behaviour that runs their ability, from its own file
 `clocktower/official-behaviours.json` (inside the mod; the mod's own data, not the official text). A `behaviour` written
 in `roles.json` wins. Characters that aren't mapped (the Mathematician, the Butler, the Pit-Hag, the Po...) are run by

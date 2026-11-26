@@ -304,7 +304,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk. Choosing the Drunk for a player who holds
     a Townsfolk puts the token beside them; there is one such token at a time. (`Dealer`, `Game.characterOf`,
     `Controller.assign`)
-84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens. (`Game.removeFabled`)
+84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens.
+    (`Game.removeFabled`)
 85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home
     spot and door, and the public places are kept in the world's save folder (`clocktower-town.json`), the same for
     every Storyteller there. Seat 3's home is the home of whoever sits in seat 3: moving or substituting a player
@@ -312,7 +313,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `Controller.homeGroup`)
 86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched. The
     player a show is about has the show's own figure instead. (`CircleStage.audience`)
-87. **The end of the game is the Storyteller's to tell.** A win (noticed by the mod and confirmed, or declared) plays the
-    ending and reveals nobody. The Storyteller reveals each player with a click (or the rest at once); closing the
-    game tells everyone about whoever wasn't revealed, once. (`Controller.gameOver`, `Controller.reveal`,
-    `Controller.revealGrimoire`)
+87. **The end of the game is the Storyteller's to tell**, as in the app. A win (noticed by the mod and confirmed, or
+    declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
+    The Storyteller shows the result, and reveals each player with a click (or the rest, one after another), in any
+    order; closing the game tells everyone whatever wasn't shown, once. (`Controller.gameOver`,
+    `Controller.showResult`, `Controller.reveal`, `Controller.revealGrimoire`; `Game.announceResult`)

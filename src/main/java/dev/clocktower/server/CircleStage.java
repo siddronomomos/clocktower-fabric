@@ -31,8 +31,16 @@ import java.util.function.Consumer;
  */
 public final class CircleStage implements Stage {
 	static final String TAG = "clocktower";
-	/** How high a cushion's top is over the floor (about: the player is sat on it, wherever that puts them). */
-	static final double CUSHION_HEIGHT = 0.125;
+	/**
+	 * How high a cushion lies over the floor: on the seat of its chair, so whoever sits on it sits at a chair's height
+	 * and not on the ground. (A cushion is a quarter of a block deep. Minecraft drops a cushion with no block under it;
+	 * the mod's mixin keeps the circle's up, on chairs that are drawn, not built.)
+	 */
+	static final double SEAT_HEIGHT = 0.28;
+	/** How high a cushion's top is over the floor: where a player or a stand-in is put before they sit down on it. */
+	static final double CUSHION_HEIGHT = SEAT_HEIGHT + 0.25;
+	/** The tag of the circle's cushions; the mod keeps these on their chairs (see the seat cushion mixin). */
+	public static final String SEAT_TAG = "ct_seat";
 	/** The team a marked cushion is in, which makes its glow red. */
 	private static final String MARKED_TEAM = "ct_marked";
 	/** The hands lie on the floor like a clock face, so the centre stays free for executions. */
@@ -54,10 +62,10 @@ public final class CircleStage implements Stage {
 	static final double SHORT_HAND = 0.9;
 	/** The hub is this much of the long hand across. */
 	private static final double HUB = 0.2;
-	/** The count above a voter's head: just over a seated player's head, below the label. */
-	private static final double COUNT_HEIGHT = 1.62;
-	/** Just above a seated player's head, so everyone in the circle can read it without looking up. */
-	private static final double LABEL_HEIGHT = 2.1;
+	/** The count above a voter's head: just over a seated player's head and the top of their chair, below the label. */
+	private static final double COUNT_HEIGHT = 2.38;
+	/** Just above the count, so everyone in the circle can read it without looking up far. */
+	private static final double LABEL_HEIGHT = 2.78;
 	private static final int MAX_TELEPORT_TICKS = 59;
 	/** The resource pack recognises the executioner by how its name starts ("Executioner.axe.dies" ...). */
 	static final String EXECUTIONER_NAME = "Executioner";
@@ -139,45 +147,70 @@ public final class CircleStage implements Stage {
 		return (float) ((180 + Math.toDegrees(angle(index, count))) % 360);
 	}
 
+	/** How high a chair's arms are, and its back posts (their brass knobs sit on top). */
+	private static final double ARM_HEIGHT = 0.95;
+	private static final double BACK_HEIGHT = 1.98;
+	/** How far behind the middle of the seat the back stands (its posts), and how far to each side the posts are. */
+	private static final double BACK_AT = -0.575;
+	private static final double SIDE_AT = 0.575;
+
 	/**
-	 * The parts of the chair round a seat's cushion: block, then how wide, how high and how deep it is, where its
-	 * middle is (to the player's right, and in front of them: the back is behind, so negative), and how high its
-	 * underside is. The player sits on the cushion on the floor, so it is a low wooden chair: a back with a darker
-	 * rail and two posts, and an armrest on each side.
+	 * The parts of a seat's chair: block, then how wide, how high and how deep it is, where its middle is (to one side,
+	 * and in front: the back is behind, so negative), and how high its underside is. A high-backed wooden armchair the
+	 * size a player sits in: the cushion (a block across) lies on its seat, between its arms, at a chair's height; the
+	 * back stands over a seated player's head, with a padded panel to lean on (see {@link #PAD}).
 	 */
 	private static final Object[][] CHAIR = {
-		// The back: a panel between two posts, with a rail across the top. (A cushion is a block wide: the chair goes round it.)
-		{"minecraft:spruce_planks", 1.04, 0.80, 0.10, 0.0, -0.57, 0.0},
-		{"minecraft:dark_oak_planks", 1.28, 0.10, 0.14, 0.0, -0.57, 0.80},
-		{"minecraft:dark_oak_planks", 0.12, 1.02, 0.14, -0.58, -0.57, 0.0},
-		{"minecraft:dark_oak_planks", 0.12, 1.02, 0.14, 0.58, -0.57, 0.0},
-		// An armrest on each side: a low wall, a darker top, and a short post at its front.
-		{"minecraft:spruce_planks", 0.10, 0.36, 0.86, -0.58, -0.10, 0.0},
-		{"minecraft:spruce_planks", 0.10, 0.36, 0.86, 0.58, -0.10, 0.0},
-		{"minecraft:dark_oak_planks", 0.16, 0.06, 0.94, -0.58, -0.08, 0.36},
-		{"minecraft:dark_oak_planks", 0.16, 0.06, 0.94, 0.58, -0.08, 0.36},
-		{"minecraft:dark_oak_planks", 0.12, 0.36, 0.12, -0.58, 0.36, 0.0},
-		{"minecraft:dark_oak_planks", 0.12, 0.36, 0.12, 0.58, 0.36, 0.0},
+		// Four legs: the back two go on up as the posts of the back, the front two up to the arms.
+		{"minecraft:dark_oak_planks", 0.12, BACK_HEIGHT, 0.12, -SIDE_AT, BACK_AT, 0.0},
+		{"minecraft:dark_oak_planks", 0.12, BACK_HEIGHT, 0.12, SIDE_AT, BACK_AT, 0.0},
+		{"minecraft:dark_oak_planks", 0.11, ARM_HEIGHT, 0.11, -0.57, 0.47, 0.0},
+		{"minecraft:dark_oak_planks", 0.11, ARM_HEIGHT, 0.11, 0.57, 0.47, 0.0},
+		// The seat the cushion lies on (its edge shows round the cushion), and a rail under its front edge.
+		{"minecraft:spruce_planks", 1.06, 0.08, 1.04, 0.0, 0.0, SEAT_HEIGHT - 0.08},
+		{"minecraft:dark_oak_planks", 1.03, 0.10, 0.06, 0.0, 0.5, SEAT_HEIGHT - 0.18},
+		// The sides, closed from the seat up to the arms, and an arm along the top of each.
+		{"minecraft:spruce_planks", 0.06, ARM_HEIGHT - 0.07 - (SEAT_HEIGHT - 0.08), 0.98, -0.57, -0.03, SEAT_HEIGHT - 0.08},
+		{"minecraft:spruce_planks", 0.06, ARM_HEIGHT - 0.07 - (SEAT_HEIGHT - 0.08), 0.98, 0.57, -0.03, SEAT_HEIGHT - 0.08},
+		{"minecraft:dark_oak_planks", 0.17, 0.07, 1.16, -0.57, -0.02, ARM_HEIGHT - 0.07},
+		{"minecraft:dark_oak_planks", 0.17, 0.07, 1.16, 0.57, -0.02, ARM_HEIGHT - 0.07},
+		// The back: a panel between the posts from the seat up, a rail along its top with a raised middle, and a brass
+		// knob on each post.
+		{"minecraft:spruce_planks", 1.03, 1.80 - SEAT_HEIGHT, 0.07, 0.0, BACK_AT, SEAT_HEIGHT},
+		{"minecraft:dark_oak_planks", 1.30, 0.14, 0.15, 0.0, BACK_AT, 1.80},
+		{"minecraft:dark_oak_planks", 0.62, 0.10, 0.13, 0.0, BACK_AT, 1.94},
+		{"minecraft:gold_block", 0.12, 0.12, 0.12, -SIDE_AT, BACK_AT, BACK_HEIGHT},
+		{"minecraft:gold_block", 0.12, 0.12, 0.12, SIDE_AT, BACK_AT, BACK_HEIGHT},
 	};
-	/** How many entities a chair is (the world check counts them). */
-	public static final int CHAIR_PARTS = CHAIR.length;
+	/**
+	 * The padded panel on the back that the seated player leans on: wool the colour of the cushion (grey when they are
+	 * dead, glowing red with it when they are marked). Same layout as a part of {@link #CHAIR}, without the block.
+	 */
+	private static final double[] PAD = {0.86, 1.0, 0.06, 0.0, -0.505, 0.62};
+	/** How many entities a chair is, with its pad (the world check counts them). */
+	public static final int CHAIR_PARTS = CHAIR.length + 1;
 
 	/**
 	 * Builds the chair round a cushion: block displays, which nobody can bump into, sit on or break. They are turned
-	 * the way the seat faces, so the back is always on the far side from the centre.
+	 * the way the seat faces, so the back is always on the far side from the centre (the mod draws the cushion turned
+	 * the same way: Minecraft would square it to north, south, east or west).
 	 */
-	private void chair(String tags, double x, double floor, double z, double yaw) {
+	private void chair(String tags, double x, double floor, double z, double yaw, SeatView seat) {
 		for (Object[] part : CHAIR) {
-			double w = (double) part[1];
-			double h = (double) part[2];
-			double d = (double) part[3];
-			// A block display's own corner is its origin: the part is moved so its middle is where it should be.
 			run(in() + "summon minecraft:block_display " + num(x) + " " + num(floor) + " " + num(z) + " {" + tags + "\"ct_chair\"],"
-				+ "Rotation:[" + num(yaw) + "f,0f],block_state:\"" + part[0] + "\","
-				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
-				+ "translation:[" + num((double) part[4] - w / 2) + "f," + num((double) part[6]) + "f," + num((double) part[5] - d / 2) + "f],"
-				+ "scale:[" + num(w) + "f," + num(h) + "f," + num(d) + "f]}}");
+				+ "Rotation:[" + num(yaw) + "f,0f],block_state:\"" + part[0] + "\"," + chairPart((double) part[1], (double) part[2],
+				(double) part[3], (double) part[4], (double) part[5], (double) part[6]) + "}");
 		}
+		run(in() + "summon minecraft:block_display " + num(x) + " " + num(floor) + " " + num(z) + " {" + tags + "\"ct_chair\",\"ct_pad\"],"
+			+ "Rotation:[" + num(yaw) + "f,0f]," + padData(seat).substring(1, padData(seat).length() - 1) + ","
+			+ chairPart(PAD[0], PAD[1], PAD[2], PAD[3], PAD[4], PAD[5]) + "}");
+	}
+
+	/** A part's shape: a block display's own corner is its origin, so the part is moved to have its middle where it goes. */
+	private static String chairPart(double w, double h, double d, double side, double front, double bottom) {
+		return "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+			+ "translation:[" + num(side - w / 2) + "f," + num(bottom) + "f," + num(front - d / 2) + "f],"
+			+ "scale:[" + num(w) + "f," + num(h) + "f," + num(d) + "f]}";
 	}
 
 	// ----------------------------------------------------------------- view
@@ -200,8 +233,10 @@ public final class CircleStage implements Stage {
 			SeatView before = shown.get(seat.seatId());
 			if (before == null || before.alive() != seat.alive() || before.marked() != seat.marked()) {
 				run(entity("ct_cushion", seat.seatId()) + " " + cushionData(seat));
+				run(entity("ct_pad", seat.seatId()) + " " + padData(seat));
 				if (before != null && before.marked() != seat.marked()) {
 					run("team " + (seat.marked() ? "join " + MARKED_TEAM : "leave") + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
+					run("team " + (seat.marked() ? "join " + MARKED_TEAM : "leave") + " @e[tag=ct_pad,tag=ct_s" + seat.seatId() + "]");
 				}
 			}
 			if (before == null || !label(before).equals(label(seat))) {
@@ -332,17 +367,20 @@ public final class CircleStage implements Stage {
 			double[] p = {place[0], place[2]};
 			double floor = place[1];
 			String tags = "Tags:[\"" + TAG + "\",\"ct_s" + seat.seatId() + "\",";
-			// The cushion is the seat: Minecraft's own, which a player sits on. Nobody can break it or carry it off.
-			// (It is told where it is and which block that is in its own data too: Minecraft checks the one against the
-			// other as it reads them, before the command has put it in place, and logs an error for each cushion otherwise.)
-			run(in() + "summon minecraft:cushion " + num(p[0]) + " " + num(floor) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\",\"ct_seat\"],"
-				+ "Pos:[" + num(p[0]) + "d," + num(floor) + "d," + num(p[1]) + "d],"
-				+ "block_pos:[I;" + (int) Math.floor(p[0]) + "," + (int) Math.floor(floor) + "," + (int) Math.floor(p[1]) + "],"
+			// The cushion is the seat: Minecraft's own, which a player sits on, lying on the seat of its chair. Nobody can
+			// break it or carry it off. (It is told where it is and which block that is in its own data too: Minecraft
+			// checks the one against the other as it reads them, before the command has put it in place, and logs an error
+			// for each cushion otherwise.)
+			double seatY = floor + SEAT_HEIGHT;
+			run(in() + "summon minecraft:cushion " + num(p[0]) + " " + num(seatY) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\",\"" + SEAT_TAG + "\"],"
+				+ "Pos:[" + num(p[0]) + "d," + num(seatY) + "d," + num(p[1]) + "d],"
+				+ "block_pos:[I;" + (int) Math.floor(p[0]) + "," + (int) Math.floor(seatY) + "," + (int) Math.floor(p[1]) + "],"
 				+ "Invulnerable:1b,Rotation:[" + num(facingCentre(i, count)) + "f,0f]," + cushionData(seat).substring(1));
+			chair(tags, p[0], floor, p[1], facingCentre(i, count), seat);
 			if (seat.marked()) {
 				run("team join " + MARKED_TEAM + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
+				run("team join " + MARKED_TEAM + " @e[tag=ct_pad,tag=ct_s" + seat.seatId() + "]");
 			}
-			chair(tags, p[0], floor, p[1], facingCentre(i, count));
 			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + LABEL_HEIGHT) + " " + num(p[1])
 				+ " {" + tags + "\"ct_label\"],billboard:\"center\",background:0,shadow:1b,text:" + label(seat) + "}");
 			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + COUNT_HEIGHT) + " " + num(p[1])
@@ -460,6 +498,12 @@ public final class CircleStage implements Stage {
 	private String cushionData(SeatView seat) {
 		Settings.Circle c = settings.circle();
 		return "{color:\"" + (seat.alive() ? c.cushion() : c.deadCushion()) + "\",Glowing:" + (seat.marked() ? "1b" : "0b") + "}";
+	}
+
+	/** The chair's padded back: wool the colour of its cushion, glowing with it. */
+	private String padData(SeatView seat) {
+		Settings.Circle c = settings.circle();
+		return "{block_state:\"minecraft:" + (seat.alive() ? c.cushion() : c.deadCushion()) + "_wool\",Glowing:" + (seat.marked() ? "1b" : "0b") + "}";
 	}
 
 	/** The text above a seat, as an SNBT text component. Shows only public things. */
@@ -589,12 +633,16 @@ public final class CircleStage implements Stage {
 	// ------------------------------------------------------------ shows
 
 	/**
-	 * The resource pack recognises the figures of the shows by these names. The reaper, the angel and a soul are
-	 * drawn with the player model, so their names have a dot in them: no player can be called that. A crow is a parrot.
+	 * The resource pack recognises the figures of the shows by these names. The reaper, the angel, the shadow and a
+	 * soul are drawn with the player model, so their names have a dot in them: no player can be called that. A crow is
+	 * a parrot. A soul leaving its body and one coming back act differently; the mod draws both see-through (every name
+	 * that begins with {@link #SOUL_NAME}).
 	 */
 	static final String REAPER_NAME = "ct.reaper";
 	static final String ANGEL_NAME = "ct.angel";
+	static final String SHADOW_NAME = "ct.shadow";
 	static final String SOUL_NAME = "ct.soul";
+	static final String SOUL_RETURN_NAME = "ct.soul.return";
 	static final String CROW_NAME = "Crow";
 
 	/** Executions, deaths in the night and revivals: see {@link Shows}. */
@@ -616,13 +664,18 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
+	public void revealBegins(List<SeatView> seats) {
+		shows.revealBegins(seats);
+	}
+
+	@Override
 	public void gameOver(boolean goodWon) {
 		shows.gameOver(goodWon);
 	}
 
 	@Override
-	public void reveal(SeatView seat, String character, String type, boolean good, int delayTicks) {
-		shows.reveal(seat, character, type, good, delayTicks);
+	public void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delayTicks) {
+		shows.reveal(seat, roleId, character, type, good, delayTicks);
 	}
 
 	@Override
@@ -757,6 +810,14 @@ public final class CircleStage implements Stage {
 
 	/** How long a door stays marked after "Show the doors", in ticks. */
 	public static final int DOOR_SHOWN_TICKS = 200;
+
+	/** How long a reveal at the end of the game lasts, from its light coming down to its last light going back up. */
+	public static final int REVEAL_TICKS = Shows.REVEAL_TICKS;
+
+	/** When the game is over: how long until the tokens have dropped into place over a circle of this many seats. */
+	public static int tokensSettled(int seats) {
+		return Shows.TOKENS_FROM + seats * 3 + 8;
+	}
 
 	@Override
 	public void showDoor(String dimension, Settings.Door door, String name) {

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,21 +26,23 @@ import net.minecraft.world.entity.player.PlayerSkin;
  * Shared layout for both grimoires, laid out like the table of the game and the online app for it:
  * <ul>
  *   <li>the table fills the screen, on a block of the game for each edition. Round it, clockwise from the top, each
- *       player has a name plate (their face and name) on the outside and, inside it, a square token: the character's
- *       icon, its name along the bottom, a frame in the alignment's colour, and a shroud over its top when the
- *       player is dead;</li>
+ *       player has their picture (their face; a cushion while the seat is empty) with a name plate across its outer
+ *       edge, and further in, over the picture's inner side, a square token: the character's icon, its name along the
+ *       bottom, a frame in the alignment's colour, and a shroud over its top when the player is dead. Reminder tokens
+ *       and notes go further in still;</li>
  *   <li>the voting clock's two hands, the script and the phase in the middle;</li>
  *   <li>tabs down both edges ({@link EdgeTabs}): TEXT, NPCS and BLUFFS on the left; INFO (what needs doing now and
  *       the selected player: it opens by itself when something needs attention), CHARACTERS and the two nights'
  *       orders on the right;</li>
- *   <li>along the top who the grimoire belongs to, the latest message, and the cog with the game's menu;</li>
+ *   <li>in the top left corner whose grimoire this is (their picture and plate); in the top right the cog with the
+ *       game's menu, and the latest message;</li>
  *   <li>a bar of the most-used buttons under the table (Dawn, Dusk, Start the clock...).</li>
  * </ul>
  * Mouse: left click, right click (a menu) and middle click on a token do what each grimoire says. Tokens can be
  * dragged between players. Text never runs outside its box: long words are shortened with "…" and the full text
  * shows on hover.
  */
-abstract class GrimoireScreen extends Screen {
+abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected static final int WHITE = 0xFFFFFFFF;
 	protected static final int GREY = 0xFFA0A0A0;
 	protected static final int GOLD = 0xFFFFD060;
@@ -96,14 +99,23 @@ abstract class GrimoireScreen extends Screen {
 	private record Quick(String label, CtButton.Style style, Runnable onPress) {
 	}
 
-	/** Where a seat's token was drawn this frame: its centre, its size, and its name banner. */
-	private record SeatSpot(int cx, int cy, int size, int bannerX, int bannerY, int bannerW) {
+	/** Where a seat was drawn this frame: its token's centre and size, its name plate, and its picture (x, y, size). */
+	private record SeatSpot(int cx, int cy, int size, int bannerX, int bannerY, int bannerW, int ax, int ay, int avatar) {
 		boolean onToken(double mx, double my) {
 			return Math.abs(mx - cx) <= size / 2.0 && Math.abs(my - cy) <= size / 2.0;
 		}
 
 		boolean onBanner(double mx, double my) {
 			return mx >= bannerX && mx < bannerX + bannerW && my >= bannerY && my < bannerY + BANNER_H;
+		}
+
+		boolean onAvatar(double mx, double my) {
+			return mx >= ax && mx < ax + avatar && my >= ay && my < ay + avatar;
+		}
+
+		/** Anywhere on the seat: its picture, its plate or its token. */
+		boolean on(double mx, double my) {
+			return onToken(mx, my) || onBanner(mx, my) || onAvatar(mx, my);
 		}
 
 		/** The top quarter of the token, where the shroud goes. */
@@ -114,12 +126,17 @@ abstract class GrimoireScreen extends Screen {
 
 	/**
 	 * Where the circle is drawn this frame: an oval like a table, wider than tall when the screen is, so the
-	 * seats use the room at the sides.
+	 * seats use the room at the sides. As in the app, each seat is two rings deep: the player's picture on the outer
+	 * ring, with their name plate across its outer edge, and their character token on the inner ring, over the
+	 * picture's inner side. {@code rx} and {@code ry} are the tokens' ring; the pictures are {@code pull} further out.
 	 *
 	 * @param token the tokens' size
-	 * @param chord the distance between neighbouring seats (the closest pair)
+	 * @param chord the distance between neighbouring tokens (the closest pair)
+	 * @param avatar the pictures' size
+	 * @param pull how much further out than its token a seat's picture is
+	 * @param ring the distance between neighbouring pictures (the closest pair)
 	 */
-	private record Layout(int cx, int cy, int rx, int ry, int token, int chord) {
+	private record Layout(int cx, int cy, int rx, int ry, int token, int chord, int avatar, int pull, int ring) {
 		/** The smaller radius, for sizing things in the middle. */
 		int radius() {
 			return Math.min(rx, ry);
@@ -151,8 +168,6 @@ abstract class GrimoireScreen extends Screen {
 	private boolean infoContent;
 	/** The strip along the top: who you are, the latest message, the cog. */
 	private static final int TOP_BAR = 14;
-	/** Room kept at the sides for the name plates of the players at the ends of the table. */
-	private static final int PLATE_ROOM = 52;
 	/** What needed attention when the screen was last built ("" for nothing); with the news, when the drawer last opened. */
 	private static String seenAttention = "";
 	private static String seenNews = "";
@@ -697,31 +712,50 @@ abstract class GrimoireScreen extends Screen {
 	private Layout layout(int seats) {
 		int left = circleLeft();
 		int right = circleRight();
-		int top = TOP_BAR;
+		// The table reaches the top of the screen, as in the app: the corners keep the Storyteller's picture and the cog.
+		int top = 2;
 		int bottom = height - (quick.isEmpty() ? 4 : QUICK_H + 8);
 		int areaW = right - left;
 		int areaH = bottom - top;
 		int cx = left + areaW / 2;
 		int cy = top + areaH / 2;
-		int token = 56;
-		int rx = 40;
-		int ry = 40;
-		int chord = 200;
-		for (int pass = 0; pass < 3; pass++) {
-			// Each player's name plate is on the outside of their token: over it at the top of the table, under it at
-			// the bottom, beside it at the ends. So the table keeps a plate's room clear all the way round.
-			ry = Math.max(30, areaH / 2 - token / 2 - BANNER_H - 4);
-			// Wider than tall, but not so flat that the seats at the ends crowd together.
-			rx = Math.max(30, Math.min(areaW / 2 - token / 2 - PLATE_ROOM, (int) (ry * 1.5)));
-			chord = 200;
-			for (int i = 0; seats > 1 && i < seats; i++) {
-				double a1 = angle(i, seats);
-				double a2 = angle(i + 1, seats);
-				chord = Math.min(chord, (int) Math.hypot(rx * (Math.cos(a1) - Math.cos(a2)), ry * (Math.sin(a1) - Math.sin(a2))));
+		int avatar = 56;
+		for (int pass = 0; pass <= 4; pass++) {
+			Layout l = ring(cx, cy, areaW, areaH, avatar, seats);
+			// The pictures may not touch, and the tokens (four fifths of a picture) may not either.
+			int next = Math.clamp(Math.min(l.ring() - 3, (int) ((l.chord() - 2) / 0.8)), 16, 64);
+			if (next == avatar || pass == 4) {
+				return l;
 			}
-			token = Math.clamp(chord - 6, 20, 60);
+			avatar = next;
 		}
-		return new Layout(cx, cy, rx, ry, token, chord);
+		return ring(cx, cy, areaW, areaH, avatar, seats);
+	}
+
+	/** The table for pictures of a size: each name plate lies across the outer edge of its picture, half off it. */
+	private static Layout ring(int cx, int cy, int areaW, int areaH, int avatar, int seats) {
+		int pull = (int) Math.round(avatar * 0.72);
+		int ary = Math.max(30, areaH / 2 - avatar / 2 - BANNER_H / 2 - 1);
+		// Wider than tall, but not so flat that the seats at the ends crowd together.
+		int arx = Math.max(30, Math.min(areaW / 2 - avatar / 2 - 2, (int) (ary * 1.5)));
+		int ry = Math.max(16, ary - pull);
+		int rx = Math.max(16, arx - pull);
+		return new Layout(cx, cy, rx, ry, Math.max(14, (int) Math.round(avatar * 0.8)), closest(rx, ry, seats), avatar, pull,
+			closest(arx, ary, seats));
+	}
+
+	/**
+	 * How far apart the closest two neighbours of {@code seats} round an oval are, for squares: across or down,
+	 * whichever is more (two squares that far apart just don't overlap).
+	 */
+	private static int closest(int rx, int ry, int seats) {
+		int chord = 200;
+		for (int i = 0; seats > 1 && i < seats; i++) {
+			double a1 = angle(i, seats);
+			double a2 = angle(i + 1, seats);
+			chord = Math.min(chord, (int) Math.max(Math.abs(rx * (Math.cos(a1) - Math.cos(a2))), Math.abs(ry * (Math.sin(a1) - Math.sin(a2)))));
+		}
+		return chord;
 	}
 
 	private void drawCircle(GuiGraphicsExtractor g, int mx, int my) {
@@ -761,20 +795,24 @@ abstract class GrimoireScreen extends Screen {
 			int y = cy - size / 2;
 			boolean alive = ClientState.bool(seat, "alive");
 
-			// The name plate: the player's face and name, on the outside of their token (the outer ring of the table).
+			// The player's picture, on the outer ring: their face (or, for an empty seat, a cushion), in a frame.
+			int av = l.avatar();
+			int acx = l.x(angle, -l.pull());
+			int acy = l.y(angle, -l.pull());
+			int ax = acx - av / 2;
+			int ay = acy - av / 2;
+			// The name plate lies across the picture's outer edge: over it at the top of the table, under it below.
 			String name = ClientState.str(seat, "name", "?");
-			int faceSize = BANNER_H - 3;
 			double direction = l.direction(angle);
-			boolean beside = Math.abs(Math.sin(direction)) < 0.38;
-			boolean above = !beside && Math.sin(direction) < 0;
+			boolean above = Math.sin(direction) < -0.05;
 			// In seats mode each plate also carries the cross that removes the seat.
 			int cross = canMoveSeats() ? 9 : 0;
-			int bannerW = beside ? Math.clamp(font.width(name) + faceSize + 10 + cross, 30, PLATE_ROOM - 4)
-				: Math.clamp(font.width(name) + faceSize + 10 + cross, size, Math.max(size, Math.min(l.chord() - 4, size + 36)));
-			int bannerX = beside ? (Math.cos(direction) > 0 ? x + size + 1 : x - bannerW - 1) : cx - bannerW / 2;
-			int bannerY = beside ? cy - BANNER_H / 2 : above ? y - BANNER_H - 1 : y + size + 1;
-			SeatSpot spot = new SeatSpot(cx, cy, size, bannerX, bannerY, bannerW);
+			int bannerW = Math.clamp(font.width(name) + 8 + cross, av - 4, Math.max(av - 4, Math.min(l.ring() - 4, av + 24)));
+			int bannerX = acx - bannerW / 2;
+			int bannerY = above ? ay - BANNER_H / 2 - 1 : ay + av - BANNER_H / 2 + 1;
+			SeatSpot spot = new SeatSpot(cx, cy, size, bannerX, bannerY, bannerW, ax, ay, av);
 			spots.put(id, spot);
+			drawAvatar(g, seat, ax, ay, av, alive, menu == null && spot.on(mx, my));
 
 			if (id == marked) {
 				Ui.sprite(g, "seat_rim", x - 4, y - 4, size + 8, size + 8, MARKED);
@@ -787,7 +825,7 @@ abstract class GrimoireScreen extends Screen {
 			if (ring == 0) {
 				ring = seatColor(seat);
 			}
-			boolean hover = menu == null && (spot.onToken(mx, my) || spot.onBanner(mx, my));
+			boolean hover = menu == null && spot.on(mx, my);
 			if (ring == 0 && hover) {
 				ring = 0xFFC8B890;
 			}
@@ -806,9 +844,7 @@ abstract class GrimoireScreen extends Screen {
 			boolean drawn = character != null && Icons.draw(g, character, seatTeam(seat), cx - iconSize / 2, iconY, iconSize,
 				alive ? WHITE : 0xFF9A9A9A);
 			if (!drawn && ClientState.bool(seat, "empty")) {
-				// Nobody sits here yet.
-				List<String> lines = wrap(emptySeatText(), (int) ((size - 6) / 0.5f), 3);
-				drawLines(g, lines, cx, cy - lines.size() * 3, 0.5f, 0xFF5A4630, false);
+				// Nobody sits here yet: a blank token (the picture says so).
 			} else if (!drawn && (seatLabel(seat) == null || seatLabel(seat).isBlank())) {
 				// Nothing known about this player: a faint question mark, as on a blank token.
 				float scale = Math.max(1f, size / 20f);
@@ -842,18 +878,20 @@ abstract class GrimoireScreen extends Screen {
 
 			Ui.sprite(g, "banner", bannerX, bannerY, bannerW, BANNER_H, alive ? WHITE : 0xFFA0A0A0);
 			int textX = bannerX + 3;
-			if (drawFace(g, seat, bannerX + 2, bannerY + 2, faceSize)) {
-				textX += faceSize + 2;
-			}
 			int nameRoom = bannerX + bannerW - 3 - textX - cross;
-			float nameScale = font.width(name) <= nameRoom ? 1f : 0.75f;
+			// An empty seat's plate says so under its name, small, as the app's says "Click to claim".
+			boolean empty = ClientState.bool(seat, "empty");
+			float nameScale = !empty && font.width(name) <= nameRoom ? 1f : 0.75f;
 			String shownName = fit(name, (int) (nameRoom / nameScale));
-			int nameColour = !ClientState.bool(seat, "connected") ? 0xFF7A6A5A : alive ? 0xFF2A1C10 : 0xFF4A4038;
+			int nameColour = empty ? 0xFF5A4630 : !ClientState.bool(seat, "connected") ? 0xFF7A6A5A : alive ? 0xFF2A1C10 : 0xFF4A4038;
 			g.pose().pushMatrix();
-			g.pose().translate(textX + (nameRoom - font.width(shownName) * nameScale) / 2f, bannerY + (nameScale < 1 ? 3 : 2));
+			g.pose().translate(textX + (nameRoom - font.width(shownName) * nameScale) / 2f, bannerY + (empty ? 1 : nameScale < 1 ? 3 : 2));
 			g.pose().scale(nameScale, nameScale);
 			g.text(font, shownName, 0, 0, nameColour, false);
 			g.pose().popMatrix();
+			if (empty) {
+				drawLines(g, List.of(fit(emptySeatText(), (int) (nameRoom / 0.5f))), textX + nameRoom / 2, bannerY + 7, 0.5f, 0xFF7A6448, false);
+			}
 
 			if (character != null && size >= 24) {
 				String characterId = ClientState.str(character, "id", "");
@@ -873,6 +911,7 @@ abstract class GrimoireScreen extends Screen {
 				drawLines(g, List.of("×"), bannerX + bannerW - 5, bannerY + 2, 1f, WHITE, false);
 			}
 			if (movingSeat != null && movingSeat == id) {
+				g.outline(ax - 2, ay - 2, av + 4, av + 4, GOLD);
 				g.outline(x - 2, y - 2, size + 4, size + 4, GOLD);
 			}
 			if (id == following) {
@@ -901,7 +940,7 @@ abstract class GrimoireScreen extends Screen {
 			}
 			String traveller = ClientState.str(seat, "traveller", null);
 			if (traveller != null && !roleName().equals("storyteller")) {
-				drawLines(g, List.of(fit(traveller, (int) ((size + 20) / 0.75f))), cx, above ? bannerY - 8 : y - 8, 0.75f, 0xFFE0C080, true);
+				drawLines(g, List.of(fit(traveller, (int) ((av + 20) / 0.75f))), acx, above ? bannerY - 8 : bannerY + BANNER_H + 1, 0.75f, 0xFFE0C080, true);
 			}
 
 			// Reminder tokens: their character's icon, on the inner side of the seat towards the middle of the
@@ -913,36 +952,117 @@ abstract class GrimoireScreen extends Screen {
 				// token shows while the mouse is by that player. Clicking it adds a reminder token.
 				int addSize = Icons.SIZE;
 				int addInset = (int) (l.token() / 2.0 + addSize / 2.0 + 4) + arcs * (addSize + 2);
-				int ax = l.x(angle, addInset) - addSize / 2;
-				int ay = l.y(angle, addInset) - addSize / 2;
-				addSpots.put(id, new int[] {ax, ay, addSize});
-				boolean onSpot = Ui.inside(mx, my, ax, ay, addSize, addSize);
-				boolean near = onSpot || spot.onToken(mx, my) || spot.onBanner(mx, my)
+				int px = l.x(angle, addInset) - addSize / 2;
+				int py = l.y(angle, addInset) - addSize / 2;
+				addSpots.put(id, new int[] {px, py, addSize});
+				boolean onSpot = Ui.inside(mx, my, px, py, addSize, addSize);
+				boolean near = onSpot || spot.on(mx, my)
 					|| placedChips.stream().anyMatch(p -> p.chip().seatId() == id && Ui.inside(mx, my, p.x(), p.y(), p.w(), p.h()));
 				if (near && menu == null && dragging == null) {
-					g.fill(ax, ay, ax + addSize, ay + addSize, onSpot ? 0xFF7A4AC8 : 0xA05A3A98);
-					g.outline(ax, ay, addSize, addSize, onSpot ? WHITE : 0xFF2A1A48);
-					g.centeredText(font, "+", ax + addSize / 2 + 1, ay + addSize / 2 - 4, onSpot ? WHITE : 0xFFD8C8F0);
+					g.fill(px, py, px + addSize, py + addSize, onSpot ? 0xFF7A4AC8 : 0xA05A3A98);
+					g.outline(px, py, addSize, addSize, onSpot ? WHITE : 0xFF2A1A48);
+					g.centeredText(font, "+", px + addSize / 2 + 1, py + addSize / 2 - 4, onSpot ? WHITE : 0xFFD8C8F0);
 				}
 			}
-			drawNotes(g, chips.stream().filter(ch -> !ch.hasIcon()).toList(), bannerX + bannerW / 2, above ? bannerY - 9 : bannerY + BANNER_H + 1,
-				above ? -9 : 9, bannerW, l);
+			// Custom tokens and notes (text): further in still, past the reminder tokens, going towards the middle.
+			List<Chip> notes = chips.stream().filter(ch -> !ch.hasIcon()).toList();
+			if (!notes.isEmpty()) {
+				int noteInset = (int) (l.token() / 2.0 + 4) + arcs * (Icons.SIZE + 2) + (canAddTokens(seat) ? Icons.SIZE + 2 : 0) + 4;
+				int room = (int) Math.max(9, l.reach(angle) - noteInset - Math.max(30, l.radius() * 0.42));
+				boolean down = Math.sin(direction) < 0.3;
+				int ny = l.y(angle, noteInset) - (down ? 0 : 8);
+				drawNotes(g, notes, l.x(angle, noteInset), ny, down ? 9 : -9, Math.max(40, av), Math.clamp(room / 9, 1, 4));
+			}
+		}
+	}
+
+	/** An empty seat's picture: Minecraft's cushion, like the ones of the circle in the world. */
+	private static net.minecraft.world.item.ItemStack cushion;
+
+	/** The cushion item, or null while there is none to draw (no world is loaded yet: the item isn't made then). */
+	private static net.minecraft.world.item.ItemStack cushion() {
+		if (cushion == null && Minecraft.getInstance().level != null) {
+			cushion = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CUSHION.red());
+		}
+		return cushion;
+	}
+
+	/** A cushion as rows of pixels, for when the item can't be drawn: '#' red, '+' its light top, '-' its shadow, 'o' the button. */
+	private static final String[] CUSHION_PIXELS = {
+		"..++++++++..",
+		".++++++++++.",
+		"############",
+		"#####oo#####",
+		"############",
+		"------------",
+		".----------.",
+	};
+
+	private static void drawCushionPixels(GuiGraphicsExtractor g, int cx, int cy, int scale) {
+		int x0 = cx - CUSHION_PIXELS[0].length() * scale / 2;
+		int y0 = cy - CUSHION_PIXELS.length * scale / 2;
+		for (int row = 0; row < CUSHION_PIXELS.length; row++) {
+			for (int col = 0; col < CUSHION_PIXELS[row].length(); col++) {
+				int colour = switch (CUSHION_PIXELS[row].charAt(col)) {
+					case '#' -> 0xFFA82A22;
+					case '+' -> 0xFFCC4A3C;
+					case '-' -> 0xFF6E1812;
+					case 'o' -> 0xFF4A0E0A;
+					default -> 0;
+				};
+				if (colour != 0) {
+					g.fill(x0 + col * scale, y0 + row * scale, x0 + (col + 1) * scale, y0 + (row + 1) * scale, colour);
+				}
+			}
+		}
+	}
+
+	/**
+	 * A seat's picture, where the app shows each player's camera or avatar: the player's face in a dark frame, greyed
+	 * when they are dead and dim while they are away. An empty seat shows a cushion, waiting to be sat on.
+	 */
+	private void drawAvatar(GuiGraphicsExtractor g, JsonObject seat, int x, int y, int size, boolean alive, boolean hover) {
+		g.fill(x, y, x + size, y + size, 0xC0140E18);
+		g.outline(x - 1, y - 1, size + 2, size + 2, 0xC0000000);
+		g.outline(x, y, size, size, hover ? 0xFFD0B4F4 : 0xFF8A62C0);
+		if (ClientState.bool(seat, "empty")) {
+			net.minecraft.world.item.ItemStack item = cushion();
+			if (item == null) {
+				drawCushionPixels(g, x + size / 2, y + size / 2, Math.max(1, (size - 8) / 12));
+				return;
+			}
+			float scale = Math.max(1f, (size - 8) / 16f);
+			g.pose().pushMatrix();
+			g.pose().translate(x + size / 2f - 8 * scale, y + size / 2f - 8 * scale);
+			g.pose().scale(scale, scale);
+			g.fakeItem(item, 0, 0);
+			g.pose().popMatrix();
+			return;
+		}
+		// Whole pixels of the skin: the face is 8 pixels wide.
+		int face = Math.max(8, (size - 4) / 8 * 8);
+		int fx = x + (size - face) / 2;
+		int fy = y + (size - face) / 2;
+		int tint = !alive ? 0xFF6E6E6E : !ClientState.bool(seat, "connected") ? 0xFF9A9A9A : WHITE;
+		if (!drawFace(g, seat, fx, fy, face, tint)) {
+			g.fill(fx, fy, fx + face, fy + face, 0xFF3A3040);
+			drawLines(g, List.of("?"), x + size / 2, y + size / 2 - 4, 1f, 0xFF8A7AA0, false);
 		}
 	}
 
 	/** The player's face from their skin, if the seat has a real Minecraft player; false if there's none. */
-	private boolean drawFace(GuiGraphicsExtractor g, JsonObject seat, int x, int y, int size) {
+	private boolean drawFace(GuiGraphicsExtractor g, JsonObject seat, int x, int y, int size, int tint) {
 		UUID uuid;
 		try {
 			uuid = UUID.fromString(ClientState.str(seat, "uuid", ""));
 		} catch (IllegalArgumentException e) {
 			return false;
 		}
-		drawFace(g, uuid, x, y, size);
+		drawFace(g, uuid, x, y, size, tint);
 		return true;
 	}
 
-	private void drawFace(GuiGraphicsExtractor g, UUID uuid, int x, int y, int size) {
+	private void drawFace(GuiGraphicsExtractor g, UUID uuid, int x, int y, int size, int tint) {
 		PlayerSkin skin = null;
 		if (minecraft.getConnection() != null) {
 			PlayerInfo info = minecraft.getConnection().getPlayerInfo(uuid);
@@ -950,7 +1070,7 @@ abstract class GrimoireScreen extends Screen {
 				skin = info.getSkin();
 			}
 		}
-		PlayerFaceExtractor.extractRenderState(g, skin != null ? skin : DefaultPlayerSkin.get(uuid), x, y, size);
+		PlayerFaceExtractor.extractRenderState(g, skin != null ? skin : DefaultPlayerSkin.get(uuid), x, y, size, tint);
 	}
 
 	// ------------------------------------------------------------ the table, the top bar, the corner
@@ -991,29 +1111,43 @@ abstract class GrimoireScreen extends Screen {
 		g.fillGradient(0, 0, width, height, 0x30000000, 0x80000000);
 	}
 
-	/** Along the top: whose grimoire this is, the latest thing said to them, and the cog. */
+	/** The picture of whose grimoire this is, in the top left corner (the tabs down the left edge begin under it). */
+	static final int SELF = 28;
+
+	/**
+	 * The corners along the top, as in the app: in the left one whose grimoire this is (their picture, and a plate with
+	 * their name and what they are); in the right one the cog, and beside it the latest thing said to them.
+	 */
 	private void drawTopBar(GuiGraphicsExtractor g, int mx, int my) {
-		int left = circleLeft();
-		int right = circleRight();
-		g.fill(left, 0, right, TOP_BAR, 0x90000000);
-		int x = left + 3;
-		String who = minecraft.getUser().getName();
+		int x = 3;
+		int y = 2;
+		g.fill(x, y, x + SELF, y + SELF, 0xC0140E18);
+		g.outline(x - 1, y - 1, SELF + 2, SELF + 2, 0xC0000000);
+		g.outline(x, y, SELF, SELF, 0xFF8A62C0);
 		if (minecraft.player != null) {
-			drawFace(g, minecraft.player.getUUID(), x, 2, 10);
-			x += 13;
+			drawFace(g, minecraft.player.getUUID(), x + 2, y + 2, SELF - 4, WHITE);
 		}
+		String who = minecraft.getUser().getName();
 		String title = selfTitle();
-		String shown = fit(title.isEmpty() ? who : who + " · " + title, Math.max(40, (right - left) / 3));
-		g.text(font, shown, x, 3, 0xFFF2E6CC, false);
-		int used = x + font.width(shown) + 8;
+		int plateW = Math.clamp((int) Math.max(font.width(who) * 0.75f, font.width(title) * 0.5f) + 8, SELF + 8, 84);
+		int px = Math.max(1, x + SELF / 2 - plateW / 2);
+		int py = y + SELF - 3;
+		Ui.sprite(g, "banner", px, py, plateW, BANNER_H);
+		drawLines(g, List.of(fit(who, (int) ((plateW - 6) / 0.75f))), px + plateW / 2, py + 1, 0.75f, 0xFF2A1C10, false);
+		if (!title.isEmpty()) {
+			drawLines(g, List.of(fit(title, (int) ((plateW - 6) / 0.5f))), px + plateW / 2, py + 7, 0.5f, 0xFF8E1E1E, false);
+		}
 		boolean cog = !cog().isEmpty();
-		int end = right - (cog ? GEAR_SIZE + 8 : 4);
+		int end = circleRight() - (cog ? GEAR_SIZE + 6 : 2);
+		int start = Math.max(px + plateW + 8, (int) (width * 0.62));
 		List<ClientState.LogLine> lines = ClientState.log();
-		if (!lines.isEmpty() && end - used > 40) {
+		if (!lines.isEmpty() && end - start > 40) {
 			ClientState.LogLine last = lines.getLast();
-			String text = fit(last.text(), (int) ((end - used) / 0.75f));
+			String text = fit(last.text(), (int) ((end - start) / 0.75f));
+			int w = (int) Math.ceil(font.width(text) * 0.75f);
+			g.fill(end - w - 3, 1, end + 1, 11, 0xA0000000);
 			g.pose().pushMatrix();
-			g.pose().translate(end - font.width(text) * 0.75f, 4);
+			g.pose().translate(end - w - 1, 3);
 			g.pose().scale(0.75f, 0.75f);
 			g.text(font, text, 0, 0, logColour(last.kind()), false);
 			g.pose().popMatrix();
@@ -1044,11 +1178,8 @@ abstract class GrimoireScreen extends Screen {
 		}
 	}
 
-	/** Custom tokens and notes: short text chips beyond the name plate, going away from the table ({@code step} up or down). */
-	private void drawNotes(GuiGraphicsExtractor g, List<Chip> notes, int cx, int top, int step, int bannerW, Layout l) {
-		int chipW = Math.max(bannerW, 40);
-		int room = Math.max(9, Math.min(40, l.chord() - l.token() - BANNER_H));
-		int fits = Math.max(1, room / 9);
+	/** Custom tokens and notes: short text chips inside a seat's tokens, going towards the middle ({@code step} up or down). */
+	private void drawNotes(GuiGraphicsExtractor g, List<Chip> notes, int cx, int top, int step, int chipW, int fits) {
 		int y = top;
 		for (int c = 0; c < notes.size(); c++) {
 			Chip chip = notes.get(c);
@@ -1149,11 +1280,31 @@ abstract class GrimoireScreen extends Screen {
 		return 0;
 	}
 
-	/** The cog's menu for this grimoire; empty if it has none. */
+	/** The cog's menu for this grimoire; empty if it has none. It opens on the page it was last left on this phase. */
 	private CtMenu cog() {
 		CtMenu m = new CtMenu("Game");
 		cogMenu(m);
-		return m;
+		String phase = ClientState.str(ClientState.state(), "phase", "");
+		if (!phase.equals(cogPhase)) {
+			cogPhase = phase;
+			cogPage = -1;
+		}
+		return m.show(cogPage >= 0 ? cogPage : cogDefaultPage());
+	}
+
+	/** The cog's menu as it was last opened (so a click on one of its tabs is remembered), and the page it was left on. */
+	private CtMenu cogMenuOpen;
+	private static int cogPage = -1;
+	private static String cogPhase = "";
+
+	/** The page of the cog's menu it opens on when none was chosen this phase. */
+	protected int cogDefaultPage() {
+		return 0;
+	}
+
+	private void openCog() {
+		cogMenuOpen = cog();
+		openMenu(cogMenuOpen);
 	}
 
 	private boolean overGear(double mx, double my) {
@@ -1621,7 +1772,8 @@ abstract class GrimoireScreen extends Screen {
 				int half = spot.size() / 2;
 				if (place[0] < spot.cx() + half && place[0] + w > spot.cx() - half && place[1] < spot.cy() + half && place[1] + h > spot.cy() - half
 					|| place[0] < spot.bannerX() + spot.bannerW() && place[0] + w > spot.bannerX() && place[1] < spot.bannerY() + BANNER_H
-					&& place[1] + h > spot.bannerY()) {
+					&& place[1] + h > spot.bannerY()
+					|| place[0] < spot.ax() + spot.avatar() && place[0] + w > spot.ax() && place[1] < spot.ay() + spot.avatar() && place[1] + h > spot.ay()) {
 					covered++;
 				}
 			}
@@ -1657,7 +1809,7 @@ abstract class GrimoireScreen extends Screen {
 	void openCogMenu() {
 		mouseX = gearX();
 		mouseY = gearY() + GEAR_SIZE;
-		openMenu(cog());
+		openCog();
 	}
 
 	/** For the screenshots: opens a seat's menu as if it had been right-clicked. */
@@ -1687,7 +1839,13 @@ abstract class GrimoireScreen extends Screen {
 			// someone can always be nominated.
 			boolean onAPlayer = through && seatAt(x, y) != null && !edge.overPanel(x, y);
 			if (open.contains(x, y) && !onAPlayer) {
-				open.click(x, y);
+				if (open.click(x, y)) {
+					// A tab of the menu: it stays open on that page.
+					menu = open;
+					menuLetsClicksThrough = through;
+					cogPage = open == cogMenuOpen ? open.shownPage() : cogPage;
+					return true;
+				}
 				rebuildWidgets();
 				return true;
 			}
@@ -1700,7 +1858,7 @@ abstract class GrimoireScreen extends Screen {
 			return true;
 		}
 		if (overGear(x, y)) {
-			openMenu(cog());
+			openCog();
 			return true;
 		}
 		if (super.mouseClicked(event, doubleClick)) {
@@ -1853,7 +2011,7 @@ abstract class GrimoireScreen extends Screen {
 
 	private Integer seatAt(double x, double y) {
 		for (Map.Entry<Integer, SeatSpot> e : spots.entrySet()) {
-			if (e.getValue().onToken(x, y) || e.getValue().onBanner(x, y)) {
+			if (e.getValue().on(x, y)) {
 				return e.getKey();
 			}
 		}

@@ -26,7 +26,16 @@ class WinConditionTest {
 		assertEquals(Phase.ENDED, game.phase());
 		assertEquals(result, game.result().orElseThrow());
 		assertTrue(game.pendingWin().isEmpty());
+		// Everyone is told the game is over. Who won is the Storyteller's to tell them, once.
+		List<String> told = PhaseAndDeathTest.publicTexts(game);
+		assertTrue(told.contains("The game is over."), told.toString());
+		assertTrue(told.stream().noneMatch(t -> t.contains("wins")), told.toString());
+		assertFalse(game.resultAnnounced());
+		assertTrue(game.announceResult());
+		assertTrue(game.resultAnnounced());
 		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("Good wins! The Demon is dead."));
+		assertFalse(game.announceResult(), "only once");
+		assertTrue(PhaseAndDeathTest.publicTexts(game).isEmpty());
 	}
 
 	@Test

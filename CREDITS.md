@@ -8,7 +8,7 @@
 
 | Asset | Source | License |
 |---|---|---|
-| `resourcepack/clocktower-animations` (models, animations, textures, pack icon), and the shows' figures in the mod's assets (the executioner's, reaper's and angel's skins; the scythe) | Made for this mod | MIT, like the mod |
+| `resourcepack/clocktower-animations` (models, animations, textures, pack icon), and the shows' figures in the mod's assets (the executioner's, reaper's, angel's and shadow's skins; the scythe) | Made for this mod | MIT, like the mod |
 | The mod's logo (`assets/clocktower/icon.png`: a clock tower at night under a red moon); the grimoire's buttons, panels, seat tokens and shroud; the voting clock's hands and hub; the hotbar items | Made for this mod | MIT, like the mod |
 | The hand-designed character icons | Drawn for this mod, pixel by pixel. Each pictures a Blood on the Clocktower character, usually by the object on its official emblem (drawn afresh, not redrawn from the emblem), so the policy in the next section applies to them too. The idea of one object per character in its natural colours comes from the Yogscast's pixel-art role sheet for the game; none of that art is copied | The pixels are the mod's own; the characters are TPI's |
 

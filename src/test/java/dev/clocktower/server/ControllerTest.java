@@ -232,7 +232,17 @@ class ControllerTest {
 		assertEquals("good", chat.lastState(host.id()).getAsJsonObject("pendingWin").get("team").getAsString());
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before it's confirmed");
 		controller.confirmWin(host);
+		// The game is over for everyone. Who won is the Storyteller's to show, as in the app: until then only they know.
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The game is over."));
+		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before the Storyteller shows the result");
+		assertFalse(chat.lastState(p(1).id()).has("result"));
+		assertFalse(chat.lastState(host.id()).getAsJsonObject("result").get("announced").getAsBoolean());
+		controller.showResult(host);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Good wins! The Demon is dead."));
+		assertEquals("good", chat.lastState(p(1).id()).getAsJsonObject("result").get("team").getAsString());
+		assertTrue(chat.lastState(host.id()).getAsJsonObject("result").get("announced").getAsBoolean());
+		controller.showResult(host);
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("told who won already"));
 		assertTrue(chat.texts(p(1).id()).stream().noneMatch(t -> t.contains(" was the ")), "nobody is revealed until the Storyteller does it");
 		assertFalse(seatOf(chat.lastState(p(1).id()), 4).has("revealed"));
 
@@ -260,6 +270,9 @@ class ControllerTest {
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("when the game is over"), "not while it is being played");
 		controller.handleAction(host, "{\"a\":\"win.declare\",\"team\":\"evil\"}");
+		assertEquals("evil", chat.lastState(host.id()).getAsJsonObject("result").get("team").getAsString());
+		assertFalse(chat.lastState(p(1).id()).has("result"), "the players aren't told who won until the Storyteller shows it");
+		controller.handleAction(host, "{\"a\":\"show.result\"}");
 		assertEquals("evil", chat.lastState(p(1).id()).getAsJsonObject("result").get("team").getAsString());
 		assertTrue(chat.received(p(1).id(), "Evil wins! Declared by the Storyteller."));
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
@@ -328,12 +341,12 @@ class ControllerTest {
 	@Test
 	void charactersAreNamedByIdOrNameAndUnknownScriptsAndCharactersAreReportedClearly() {
 		controller.newGame(host, "nonexistent");
-		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getFirst().startsWith("There is no script called \"nonexistent\". Available: base"));
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getFirst().startsWith("There is no script called \"nonexistent\". Available: tb"));
 		controller.newGame(host, "tb");
 		controller.addPlayer(host, p(1).id(), p(1).name());
-		controller.assign(host, "Player1", "Wizard");
-		assertEquals("Unknown character \"Wizard\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-		controller.assign(host, "Player1", "No Dashii");
-		assertTrue(chat.received(host.id(), "Player1 is the No Dashii."));
+		controller.assign(host, "Player1", "Mapmaker");
+		assertEquals("Unknown character \"Mapmaker\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		controller.assign(host, "Player1", "Scarlet Woman");
+		assertTrue(chat.received(host.id(), "Player1 is the Scarlet Woman."));
 	}
 }

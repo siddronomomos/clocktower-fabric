@@ -28,7 +28,7 @@ import net.minecraft.world.entity.Entity;
  * <p>It checks that every command the circle runs is accepted by the game, that the cushions,
  * labels and clock hand exist, that the player is seated and put back when they stand up during
  * nominations, that every show (executions, deaths in the night, revivals) leaves nothing behind and
- * gives its player their game mode and seat back, and it saves screenshots of each stage to
+ * gives its player their game mode and seat back, that a show turns its player to look at it, and it saves screenshots of each stage to
  * {@code run/worldcheck/screenshots}.
  *
  * <p>The other six players are names who aren't online. With the Carpet mod installed
@@ -231,15 +231,17 @@ public final class WorldCheck implements FabricClientGameTest {
 			shot(context, "9-from-above");
 
 			// Every other style, each on a new day. Bot5 is executed, and quietly revived after.
+			// Each dies, with a moment of their fear before it; and each is spared: the totem popping out of them, with their
+			// name in gold, and their joy after.
 			Object[][] styles = {
-				{"guillotine", true, new int[] {60, 97, 116}}, {"guillotine", false, new int[] {100}},
-				{"pyre", true, new int[] {100, 119, 132, 142}}, {"pyre", false, new int[] {100}},
-				{"anvil", true, new int[] {88, 99, 120, 130}}, {"anvil", false, new int[] {99}},
-				{"judgement", true, new int[] {86, 93, 100, 120, 128}}, {"judgement", false, new int[] {100}},
-				{"hanging", true, new int[] {60, 97, 112}}, {"hanging", false, new int[] {100}},
-				{"drowning", true, new int[] {60, 86, 112}}, {"drowning", false, new int[] {98}},
-				{"crucifixion", true, new int[] {34, 74, 104}}, {"crucifixion", false, new int[] {120}},
-				{"axe", false, new int[] {100}}};
+				{"guillotine", true, new int[] {60, 97, 116}}, {"guillotine", false, new int[] {60, 100, 104, 132}},
+				{"pyre", true, new int[] {60, 100, 119, 132, 142}}, {"pyre", false, new int[] {60, 100, 104, 132}},
+				{"anvil", true, new int[] {60, 88, 99, 120, 130}}, {"anvil", false, new int[] {60, 99, 104, 132}},
+				{"judgement", true, new int[] {66, 86, 93, 100, 120, 128}}, {"judgement", false, new int[] {66, 100, 104, 134}},
+				{"hanging", true, new int[] {60, 97, 112}}, {"hanging", false, new int[] {60, 100, 104, 134}},
+				{"drowning", true, new int[] {60, 86, 112}}, {"drowning", false, new int[] {60, 98, 104, 132}},
+				{"crucifixion", true, new int[] {34, 74, 104}}, {"crucifixion", false, new int[] {60, 104, 120, 132}},
+				{"axe", false, new int[] {60, 100, 104, 132}}};
 			int number = 10;
 			for (Object[] style : styles) {
 				boolean dies = (boolean) style[1];
@@ -276,8 +278,13 @@ public final class WorldCheck implements FabricClientGameTest {
 			// Watched from across the circle, a little above the seats.
 			String seatCamera = "tp " + me.id() + " " + (x + 0.5 - (seat7x - x - 0.5) * 0.75) + " " + (y + 2.4) + " " + (z + 0.5 - (seat7z - z - 0.5) * 0.75)
 				+ " facing " + seat7x + " " + (y + 1.3) + " " + seat7z;
-			Object[][] deaths = {{"reaper", new int[] {46, 52, 68}}, {"crows", new int[] {40, 57, 66}}, {"ghost", new int[] {22, 50}},
-				{"candle", new int[] {30, 70}}};
+			// The clock tower is up behind the seat: watched from further across the circle, and higher.
+			double outX = (seat7x - x - 0.5) / r7;
+			double outZ = (seat7z - z - 0.5) / r7;
+			String towerCamera = "tp " + me.id() + " " + (x + 0.5 - outX * r7 * 0.55) + " " + (y + 3.4) + " " + (z + 0.5 - outZ * r7 * 0.55)
+				+ " facing " + (seat7x + outX * 1.3) + " " + (y + 2.9) + " " + (seat7z + outZ * 1.3);
+			Object[][] deaths = {{"reaper", new int[] {20, 46, 52, 68}}, {"crows", new int[] {40, 52, 57, 66}}, {"ghost", new int[] {14, 30, 60}},
+				{"clock", new int[] {12, 30, 44, 55, 62, 70}}};
 			int deathShot = 24;
 			for (Object[] death : deaths) {
 				onController(server, c -> {
@@ -285,7 +292,7 @@ public final class WorldCheck implements FabricClientGameTest {
 					c.kill(STORYTELLER, "Bot6");
 					c.next(STORYTELLER); // dawn
 				});
-				command(server, seatCamera);
+				command(server, death[0].equals("clock") ? towerCamera : seatCamera);
 				// The show starts 40 ticks after dawn.
 				context.waitTicks(48);
 				if (fakePlayers) {
@@ -299,11 +306,14 @@ public final class WorldCheck implements FabricClientGameTest {
 				}
 				if (deathShot == 24) {
 					onController(server, c -> c.revive(STORYTELLER, "Bot6"));
+					// The last show sat this player down again: the camera goes back across the circle, out of their seat.
+					command(server, "ride " + me.name() + " dismount");
+					command(server, seatCamera);
 					context.waitTicks(12);
 					if (fakePlayers) {
 						expectMode(server, bots.get(5), "spectator", "during their revival");
 					}
-					filmFrom(context, "28-revive", 12, 112, 20, 46, 63, 86);
+					filmFrom(context, "28-revive", 12, 112, 20, 46, 63, 70, 80, 90);
 					expectNone(server, "ct_revive", "the revival");
 					if (fakePlayers) {
 						expectMode(server, bots.get(5), "adventure", "after their revival");
@@ -357,6 +367,8 @@ public final class WorldCheck implements FabricClientGameTest {
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":1,\"style\":\"guillotine\"}"));
 			context.waitTicks(20);
 			expectMode(server, me, "spectator", "during their own execution");
+			// The show turned them to look at it: at the middle of the circle, a block up, from their eyes.
+			expectLookingAt(server, me, x + 0.5, y + 1.0, z + 0.5, "as their own execution begins");
 			film(context, "29-my-own-execution", 150, 40, 78);
 			expectMode(server, me, "adventure", "after their execution");
 			expectSeated(server, me, true, "back in their seat after their execution");
@@ -486,6 +498,46 @@ public final class WorldCheck implements FabricClientGameTest {
 				               {"kind":"dawn","seat":-1,"label":"Dawn","done":false}]}"""));
 			context.waitTicks(3);
 			context.takeScreenshot("31-hud-night-row");
+
+			// The end of the game, as in the app: a token lies face down over every seat with its player's name under
+			// it; the Storyteller shows who won; and each player's character with a click, or all the rest one after
+			// another. A revealed player's figure gets up in front of its seat and acts its character out.
+			int seated = bots.size() + 1;
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"win.declare\",\"team\":\"good\"}"));
+			context.waitTicks(dev.clocktower.server.CircleStage.tokensSettled(seated) + 10);
+			// A face, what is on it, and the name under it.
+			if (countTagged(server, "ct_ending") != seated * 3) {
+				findings.add("the game is over: expected " + seated * 3 + " parts of tokens over the seats, found " + countTagged(server, "ct_ending"));
+			}
+			if (countTagged(server, "ct_ending_banner") != 0) {
+				findings.add("who won was written over the circle before the Storyteller showed it");
+			}
+			context.takeScreenshot("32-ending-tokens");
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.result\"}"));
+			context.waitTicks(30);
+			if (countTagged(server, "ct_ending_banner") != 1) {
+				findings.add("the Storyteller showed the result, but who won isn't written over the circle");
+			}
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.character\",\"seat\":1}"));
+			context.waitTicks(dev.clocktower.server.CircleStage.REVEAL_TICKS / 2);
+			if (countTagged(server, "ct_ending_s1_figure") != 1 || countTagged(server, "ct_standin_s1") != 0) {
+				findings.add("the first seat's character was shown, but its figure isn't on its feet in place of its stand-in");
+			}
+			context.takeScreenshot("33-ending-reveal");
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.characters\"}"));
+			context.waitTicks((seated - 1) * Controller.REVEAL_GAP_TICKS + dev.clocktower.server.CircleStage.REVEAL_TICKS + 5);
+			int figures = 0;
+			for (int seat = 1; seat <= seated; seat++) {
+				figures += countTagged(server, "ct_ending_s" + seat + "_figure");
+				// Each reveal's lights have gone back up.
+				if (countTagged(server, "ct_ending_s" + seat + "_beam") + countTagged(server, "ct_ending_s" + seat + "_side") != 0) {
+					findings.add("seat " + seat + "'s reveal is over, but its light is still there");
+				}
+			}
+			if (figures != seated) {
+				findings.add("everyone's character was shown, but only " + figures + " of " + seated + " figures stand in front of their seats");
+			}
+			context.takeScreenshot("34-ending-everyone");
 
 			onController(server, c -> c.endGame(STORYTELLER));
 			context.waitTicks(10);
@@ -689,6 +741,25 @@ public final class WorldCheck implements FabricClientGameTest {
 		int left = countTagged(server, tag);
 		if (left != 0) {
 			findings.add("after " + what + ", " + left + " of its props or figures were still there");
+		}
+	}
+
+	/**
+	 * Whether a show has turned this player to look at a point, from their eyes, give or take two degrees. (A
+	 * "tp ... facing" aims from the feet unless it is anchored at the eyes, and then they look well over the show.)
+	 */
+	private void expectLookingAt(TestServerContext server, Actor who, double x, double y, double z, String when) {
+		String off = server.computeOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayer(who.id());
+			if (p == null) {
+				return "offline";
+			}
+			net.minecraft.world.phys.Vec3 wanted = new net.minecraft.world.phys.Vec3(x, y, z).subtract(p.getEyePosition()).normalize();
+			double degrees = Math.toDegrees(Math.acos(Math.clamp(p.getLookAngle().dot(wanted), -1, 1)));
+			return degrees <= 2 ? null : String.format(java.util.Locale.ROOT, "%.1f degrees away (pitch %.1f)", degrees, p.getXRot());
+		});
+		if (off != null) {
+			findings.add(who.name() + " should look at the show " + when + ", but their view is " + off);
 		}
 	}
 

@@ -12,8 +12,7 @@ loaded. A broken file is refused as a whole and every problem in it is listed, s
 
 Files are read when the server starts and on `/clocktower reload` (or *Reload config files* in the grimoire). A
 script's key is its file name without `.json`, keeping only letters and digits: `scripts/My-Town.json` has the key
-`mytown`. Scripts are chosen in the grimoire with *Choose script…*. Files over 1 MB are
-skipped. Broken files are listed in the server log and in the reply to the reload; the other files still load.
+`mytown`. Scripts are chosen in the grimoire with *Choose script…*. Files over 1 MB are skipped. Broken files are listed in the server log and in the reply to the reload; the other files still load.
 
 ## Scripts
 
@@ -26,14 +25,14 @@ A script is the JSON the script tool exports: a list where each entry is one of 
     "otherNight": ["dusk", "empath", "dawn"],
     "bootlegger": ["An extra rule for this script."] },
   "empath",
-  { "id": "beekeeper" },
+  { "id": "chef" },
   { "id": "wayfarer", "name": "Wayfarer", "team": "traveller", "ability": "...",
     "otherNight": 12, "otherNightReminder": "...", "reminders": ["Visited"],
     "jinxes": [{ "id": "empath", "reason": "..." }] }
 ]
 ```
 
-- **A plain id** (`"empath"`) or **an id object** (`{"id": "beekeeper"}`) names a character from a loaded role
+- **A plain id** (`"empath"`) or **an id object** (`{"id": "chef"}`) names a character from a loaded role
   pack. IDs ignore case, spaces, underscores and hyphens, so `Fortune_Teller` and `fortuneteller` match.
 - **A full definition** (anything with `name`, `team` or `ability`) defines a custom character just for this script.
   If it reuses the id of a role pack character, the script's version replaces it for this script and you get a warning.
@@ -118,6 +117,6 @@ Files in that folder replace the mod's copies as a whole. Either way, the server
   to any game with *Add Fabled…*.
 - **The night order** from `nightsheet.json`, unless you have your own `night_order.json`, which wins.
 
-If a character in `roles.json` has the same id as one already loaded (from the mod or from `packs/`), the earlier one
+If a character in `roles.json` has the same id as one already loaded (from `packs/`), the earlier one
 is kept and the server log says which was left out. Setup changes (such as extra Outsiders) aren't applied
 automatically for these characters: adjust the deal yourself before starting.

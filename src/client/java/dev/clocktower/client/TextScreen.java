@@ -65,8 +65,14 @@ final class TextScreen extends Screen {
 	}
 
 	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (!Ui.backdrop(g, parent, width, height, delta)) {
+			super.extractBackground(g, mx, my, delta);
+		}
+	}
+
+	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		g.fill(0, 0, width, height, 0xC0080810);
 		int boxWidth = maxLength > 256 ? Math.max(300, width - 40) : Math.min(300, width - 20);
 		Ui.panel(g, width / 2 - boxWidth / 2 - 10, height / 2 - 42, boxWidth + 20, 88);
 		g.centeredText(font, Ui.fit(title.getString(), boxWidth), width / 2, height / 2 - 30, Ui.GOLD);

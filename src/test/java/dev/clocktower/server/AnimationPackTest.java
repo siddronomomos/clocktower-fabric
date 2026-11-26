@@ -57,10 +57,16 @@ class AnimationPackTest {
 	void everyFigureHasAClipForTheNameTheModGivesItWithItsModelAndAnAnimation() throws IOException {
 		Map<String, Integer> all = clips("player");
 		assertEquals(all, clips("player_slim"), "slim skins have their own model, with every clip");
-		assertTrue(all.keySet().containsAll(List.of(CircleStage.REAPER_NAME, CircleStage.ANGEL_NAME, CircleStage.SOUL_NAME)), all.keySet().toString());
-		assertEquals(8, all.keySet().stream().filter(name -> name.startsWith(CircleStage.EXECUTIONER_NAME + ".")).count(),
-			"the executioner at each of its jobs");
-		assertEquals(8 + 3, all.keySet().stream().filter(name -> !isStandIn(name)).count(), "and the reaper, the angel and the soul");
+		assertTrue(all.keySet().containsAll(List.of(CircleStage.REAPER_NAME, CircleStage.ANGEL_NAME, CircleStage.SHADOW_NAME, CircleStage.SOUL_NAME,
+			CircleStage.SOUL_RETURN_NAME)), all.keySet().toString());
+		assertEquals(12, all.keySet().stream().filter(name -> name.startsWith(CircleStage.EXECUTIONER_NAME + ".")).count(),
+			"the executioner at each of its six jobs, when the condemned dies and when they are spared");
+		assertEquals(12 + 5, all.keySet().stream().filter(name -> !isStandIn(name)).count(),
+			"and the reaper, the angel, the shadow, and a soul leaving and coming back");
+		// Every stand-in acts: in each execution either way, in each death in the night, brought back, and watching.
+		// (And at the grimoire's reveal, as its character: RevealTest looks at those clips.)
+		assertEquals(2 * ExecutionStyle.values().length + NightDeathStyle.values().length + 2,
+			all.keySet().stream().filter(AnimationPackTest::isStandIn).filter(name -> !name.startsWith(Shows.REVEAL_CLIP)).count());
 		try (var files = Files.walk(PACK)) {
 			List<String> stands = files.map(Path::toString).filter(f -> f.contains("armor_stand") || f.contains("armorstand")).toList();
 			assertEquals(List.of(), stands, "no figure is an armor stand any more: the pack leaves them alone");
@@ -95,7 +101,7 @@ class AnimationPackTest {
 
 	@Test
 	void theFiguresSkinsAreInTheModAndGlow() throws IOException {
-		for (String figure : List.of("executioner", "reaper", "angel")) {
+		for (String figure : List.of("executioner", "reaper", "angel", "shadow")) {
 			Path skin = MOD.resolve("textures/entity/figure/" + figure + ".png");
 			assertTrue(Files.exists(skin), skin.toString());
 			BufferedImage image = ImageIO.read(skin.toFile());
@@ -196,7 +202,59 @@ class AnimationPackTest {
 		assertFalse(Files.exists(parrots.resolve("parrot_grey.png")), "other grey parrots keep their colours");
 	}
 
-	/** The one animation of a model file (they are all on its head part). */
+	@Test
+	void aPlayersCapeMovesWithTheBodyItHangsFrom() throws IOException {
+		// Minecraft draws a cape as a model of its own (player_cape), with a body of its own that the clips don't move:
+		// a stand-in bowing over the block would leave its cape standing upright behind it. So every clip worn in a
+		// player's own skin (a stand-in's, a soul's) that moves the body carries the cape with it. Entity Model
+		// Features knows only "root" and "cape" in that model, and doesn't move its root: the cape itself is moved.
+		Map<String, Integer> all = clips("player");
+		Map<String, Integer> capes = clips("player_cape");
+		List<Integer> numbers = new ArrayList<>();
+		for (int i = 2; i < 2 + capes.size(); i++) {
+			numbers.add(i);
+		}
+		assertEquals(numbers, List.copyOf(capes.values()), "the numbers run on from 2 without a gap");
+		assertFalse(Files.exists(CEM.resolve("player_cape.jem")), "players and other mannequins keep their normal cape");
+		for (var clip : all.entrySet()) {
+			boolean playersSkin = isStandIn(clip.getKey()) || clip.getKey().startsWith(CircleStage.SOUL_NAME);
+			JsonObject animation = animation(CEM.resolve("player" + clip.getValue() + ".jem"));
+			Map<String, String> body = new LinkedHashMap<>();
+			animation.entrySet().stream().filter(e -> e.getKey().startsWith("body.")).forEach(e -> body.put(e.getKey(), e.getValue().getAsString()));
+			if (!playersSkin || body.isEmpty()) {
+				// The figures in the mod's skins wear no cape, and a clip that leaves the body alone leaves the cape too.
+				assertFalse(capes.containsKey(clip.getKey()), clip.getKey());
+				continue;
+			}
+			assertTrue(capes.containsKey(clip.getKey()), clip.getKey() + " moves the body, so its cape goes with it");
+			JsonObject cape = animation(CEM.resolve("player_cape" + capes.get(clip.getKey()) + ".jem"));
+			// Each of the body's moves, as the clip has it (from a body Minecraft leaves where it is: 0)...
+			for (String move : List.of("rx", "rz", "tx", "ty", "tz")) {
+				String variable = "var.cape" + Character.toUpperCase(move.charAt(0)) + move.substring(1);
+				String expected = body.containsKey("body." + move) ? body.get("body." + move).replaceAll("\\bbody\\." + move + "\\b", "0") : "0";
+				assertEquals(expected, cape.has(variable) ? cape.get(variable).getAsString() : null, clip.getKey() + " " + variable);
+			}
+			// ...carries the cape round with it: Minecraft hangs it 2 pixels behind the top of the body, where the body
+			// turns, turned round to face back (so the body's turn forward is its own turn back).
+			assertEquals("cape.rx-var.capeRx", cape.get("cape.rx").getAsString(), clip.getKey());
+			assertEquals("cape.rz+var.capeRz", cape.get("cape.rz").getAsString(), clip.getKey());
+			assertEquals("cape.tx+var.capeTx+2.0*sin(var.capeRx)*sin(var.capeRz)", cape.get("cape.tx").getAsString(), clip.getKey());
+			assertEquals("cape.ty+var.capeTy-2.0*sin(var.capeRx)*cos(var.capeRz)", cape.get("cape.ty").getAsString(), clip.getKey());
+			assertEquals("cape.tz+var.capeTz+2.0*cos(var.capeRx)-2.0", cape.get("cape.tz").getAsString(), clip.getKey());
+			for (var move : cape.entrySet()) {
+				// Nothing else: the clip's own variables as it has them, and nothing reads a body (the model has none).
+				String key = move.getKey();
+				assertTrue(key.startsWith("var.") || key.startsWith("cape."), clip.getKey() + " " + key);
+				if (key.startsWith("var.") && !key.startsWith("var.cape")) {
+					assertEquals(animation.get(key).getAsString(), move.getValue().getAsString(), clip.getKey() + " " + key);
+				}
+				assertFalse(move.getValue().getAsString().matches(".*\\bbody\\..*"), clip.getKey() + " " + key);
+			}
+		}
+		assertTrue(capes.containsKey(Shows.BODY_AXE_DIES) && capes.containsKey(Shows.BODY_WATCH), capes.keySet().toString());
+	}
+
+	/** The one animation of a model file (they are all on one part). */
 	private static JsonObject animation(Path file) throws IOException {
 		JsonObject jem = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
 		for (JsonElement m : jem.getAsJsonArray("models")) {

@@ -20,8 +20,8 @@ import java.util.Optional;
  * that only name a character (e.g. {@code "empath"}) are resolved here.
  *
  * <p>A role pack is a JSON list of full character definitions (the format
- * {@link CharacterParser} reads). Server owners can add their
- * own.
+ * {@link CharacterParser} reads). The official characters are loaded as one; server
+ * owners can add more.
  */
 public final class CharacterRegistry {
 	private final Map<String, RoleDefinition> characters = new LinkedHashMap<>();

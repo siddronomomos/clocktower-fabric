@@ -224,8 +224,14 @@ final class SettingsScreen extends Screen {
 	}
 
 	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (!Ui.backdrop(g, parent, width, height, delta)) {
+			super.extractBackground(g, mx, my, delta);
+		}
+	}
+
+	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		g.fill(0, 0, width, height, 0xD0080810);
 		int columnW = Math.min(200, (width - 30) / 2);
 		Ui.panel(g, width / 2 - columnW - 15, top - 20, 2 * columnW + 30, buttonsY + fieldH + 8 - (top - 20));
 		g.centeredText(font, title, width / 2, top - 14, GOLD);

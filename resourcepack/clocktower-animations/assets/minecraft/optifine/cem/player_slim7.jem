@@ -5,14 +5,21 @@
     { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
       "animations": [
         {
-          "right_arm.rx": "0.42*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))",
-          "left_arm.rx": "0.42*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))",
+          "var.fear": "(clamp((age-4.0)/2.0,0,1)-clamp((age-94.0)/2.0,0,1))",
+          "var.flinch": "(((clamp((age-32.0)/2.0,0,1)*clamp((age-32.0)/2.0,0,1)*(3-2*clamp((age-32.0)/2.0,0,1)))-(clamp((age-34.0)/6.0,0,1)*clamp((age-34.0)/6.0,0,1)*(3-2*clamp((age-34.0)/6.0,0,1))))+((clamp((age-52.0)/2.0,0,1)*clamp((age-52.0)/2.0,0,1)*(3-2*clamp((age-52.0)/2.0,0,1)))-(clamp((age-54.0)/6.0,0,1)*clamp((age-54.0)/6.0,0,1)*(3-2*clamp((age-54.0)/6.0,0,1))))+((clamp((age-72.0)/2.0,0,1)*clamp((age-72.0)/2.0,0,1)*(3-2*clamp((age-72.0)/2.0,0,1)))-(clamp((age-74.0)/6.0,0,1)*clamp((age-74.0)/6.0,0,1)*(3-2*clamp((age-74.0)/6.0,0,1)))))",
+          "var.kicks": "0",
+          "var.neck": "((clamp((age-114.0)/6.0,0,1)*clamp((age-114.0)/6.0,0,1)*(3-2*clamp((age-114.0)/6.0,0,1)))-(clamp((age-124.0)/4.0,0,1)*clamp((age-124.0)/4.0,0,1)*(3-2*clamp((age-124.0)/4.0,0,1))))",
+          "var.joy": "((clamp((age-126.0)/6.0,0,1)*clamp((age-126.0)/6.0,0,1)*(3-2*clamp((age-126.0)/6.0,0,1)))-(clamp((age-142.0)/8.0,0,1)*clamp((age-142.0)/8.0,0,1)*(3-2*clamp((age-142.0)/8.0,0,1))))",
+          "right_arm.rx": "(0.42*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))+(sin(age*1.9+1.7)+0.6*sin(age*2.8+2.9))*0.02*var.fear-2.3*var.neck)*(1-var.joy)-2.75*var.joy+sin(age*0.9)*0.08*var.joy",
           "right_arm.ry": "0",
+          "right_arm.rz": "(-0.3*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))+0.7*var.neck)*(1-var.joy)-0.45*var.joy",
+          "left_arm.rx": "(0.42*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))+(sin(age*1.9+3.4)+0.6*sin(age*2.8+5.8))*0.02*var.fear)*(1-var.joy)-2.75*var.joy-sin(age*0.9)*0.08*var.joy",
           "left_arm.ry": "0",
-          "right_arm.rz": "-0.3*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))",
-          "left_arm.rz": "0.3*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))",
-          "head.rx": "0.35*(clamp((age-97.0)/2.0,0,1)-clamp((age-101.0)/2.0,0,1))",
-          "head.ry": "sin(age*1.4)*0.3*(clamp((age-102.0)/2.0,0,1)-clamp((age-114.0)/2.0,0,1))"
+          "left_arm.rz": "(0.3*(1-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1)))))*(1-var.joy)+0.45*var.joy",
+          "right_leg.rx": "(sin(age*1.9+5.1)+0.6*sin(age*2.8+8.7))*0.015*var.fear",
+          "left_leg.rx": "(sin(age*1.9+6.8)+0.6*sin(age*2.8+11.6))*0.015*var.fear",
+          "head.rx": "(0.4*((clamp((age-24.0)/6.0,0,1)*clamp((age-24.0)/6.0,0,1)*(3-2*clamp((age-24.0)/6.0,0,1)))-(clamp((age-44.0)/6.0,0,1)*clamp((age-44.0)/6.0,0,1)*(3-2*clamp((age-44.0)/6.0,0,1))))+0.25*((clamp((age-60.0)/4.0,0,1)*clamp((age-60.0)/4.0,0,1)*(3-2*clamp((age-60.0)/4.0,0,1)))-(clamp((age-80.0)/6.0,0,1)*clamp((age-80.0)/6.0,0,1)*(3-2*clamp((age-80.0)/6.0,0,1))))+0.18*var.flinch+sin(age*0.6)*0.05*var.fear-0.3*(clamp((age-97.0)/2.0,0,1)-clamp((age-102.0)/2.0,0,1))+0.3*(((clamp((age-103.0)/1.0,0,1)*clamp((age-103.0)/1.0,0,1)*(3-2*clamp((age-103.0)/1.0,0,1)))-(clamp((age-104.0)/3.0,0,1)*clamp((age-104.0)/3.0,0,1)*(3-2*clamp((age-104.0)/3.0,0,1))))+((clamp((age-107.0)/1.0,0,1)*clamp((age-107.0)/1.0,0,1)*(3-2*clamp((age-107.0)/1.0,0,1)))-(clamp((age-108.0)/3.0,0,1)*clamp((age-108.0)/3.0,0,1)*(3-2*clamp((age-108.0)/3.0,0,1))))+((clamp((age-111.0)/1.0,0,1)*clamp((age-111.0)/1.0,0,1)*(3-2*clamp((age-111.0)/1.0,0,1)))-(clamp((age-112.0)/3.0,0,1)*clamp((age-112.0)/3.0,0,1)*(3-2*clamp((age-112.0)/3.0,0,1))))+((clamp((age-115.0)/1.0,0,1)*clamp((age-115.0)/1.0,0,1)*(3-2*clamp((age-115.0)/1.0,0,1)))-(clamp((age-116.0)/3.0,0,1)*clamp((age-116.0)/3.0,0,1)*(3-2*clamp((age-116.0)/3.0,0,1)))))+0.35*var.neck)*(1-var.joy)-0.45*var.joy",
+          "head.ry": "sin(age*0.33)*0.45*(clamp((age-8.0)/2.0,0,1)-clamp((age-24.0)/2.0,0,1))+sin(age*1.4)*0.3*(clamp((age-116.0)/2.0,0,1)-clamp((age-112.0)/2.0,0,1))"
         }
       ] }
   ]

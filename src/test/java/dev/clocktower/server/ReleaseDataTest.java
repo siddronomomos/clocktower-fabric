@@ -32,7 +32,7 @@ class ReleaseDataTest {
 		   "otherNightReminder": "They choose a player.", "reminders": ["Dead"], "setup": false},
 		  {"id": "pedlar", "name": "Pedlar", "team": "traveller", "edition": "tb", "ability": "E.", "reminders": [], "setup": false},
 		  {"id": "oracle", "name": "Oracle", "team": "fabled", "edition": "fabled", "ability": "F.", "reminders": [], "setup": false},
-		  {"id": "seamstress", "name": "Seamstress", "team": "fabled", "edition": "fabled", "ability": "G.", "reminders": [], "setup": false},
+		  {"id": "gardener", "name": "Gardener", "team": "fabled", "edition": "fabled", "ability": "G.", "reminders": [], "setup": false},
 		  {"id": "jester", "name": "Jester", "team": "minion", "edition": "carousel", "ability": "H.", "reminders": [], "setup": false}
 		]""";
 	private static final String JINXES = """
@@ -71,20 +71,26 @@ class ReleaseDataTest {
 			assertEquals(key.equals("tb") ? 22 : 25, characters.stream().filter(c -> c.type() != CharacterType.TRAVELLER).count(), key);
 			assertTrue(characters.stream().noneMatch(c -> c.type() == CharacterType.FABLED || c.type() == CharacterType.LORIC), key);
 		}
+		assertEquals(List.of("tb", "snv", "bmr"), List.copyOf(data.scripts().keySet()), "they are all the scripts a server has at first");
 		assertTrue(data.registry().find("imp").isPresent());
 		assertFalse(data.nightOrder().firstNight().isEmpty(), "and the night order that comes with them");
-		// The mod's own content alone (as the tests of the engine use it) has none of this.
-		assertTrue(ServerData.builtInOnly().script("tb").isEmpty());
+		// Without a config folder at all (as the tests of the engine use it) it is the same.
+		ServerData alone = ServerData.builtInOnly();
+		assertEquals(data.scripts().keySet(), alone.scripts().keySet());
+		assertEquals(data.registry().size(), alone.registry().size());
+		assertEquals(data.nightOrder().firstNight(), alone.nightOrder().firstNight());
 	}
 
 	@Test
-	void filesInTheConfigFolderReplaceTheModsCopiesButAnEarlierPackWinsAnIdClash() throws IOException {
+	void filesInTheConfigFolderReplaceTheModsCopiesButAServersOwnPackWinsAnIdClash() throws IOException {
+		Files.writeString(Files.createDirectories(config.resolve("packs")).resolve("own.json"), """
+			[{"id": "gardener", "name": "Gardener", "team": "townsfolk", "ability": "Tend."}]""");
 		ServerData data = loadWith(ROLES, null, null);
 		assertEquals(List.of(), data.problems());
 		assertTrue(data.registry().find("bellwether").isPresent());
 		assertTrue(data.registry().find("imp").isEmpty(), "only the folder's characters, not the mod's copies as well");
-		assertEquals(CharacterType.TOWNSFOLK, data.registry().find("seamstress").orElseThrow().type());
-		assertTrue(data.notes().stream().anyMatch(n -> n.contains("\"seamstress\" was left out")));
+		assertEquals(CharacterType.TOWNSFOLK, data.registry().find("gardener").orElseThrow().type());
+		assertTrue(data.notes().stream().anyMatch(n -> n.contains("\"gardener\" was left out")));
 		assertTrue(data.registry().find("oracle").isPresent(), "the rest of the file still loads");
 	}
 
@@ -122,6 +128,7 @@ class ReleaseDataTest {
 		ServerData data = loadWith("{not json", "[1]", null);
 		assertTrue(data.problems().stream().anyMatch(p -> p.contains("botc/roles.json is not valid JSON")));
 		assertTrue(data.script("tb").isEmpty());
+		assertTrue(data.scripts().isEmpty(), "nor are the mod's copies used instead of a broken file");
 	}
 
 	/** Checks the real files when they've been copied into run/config/clocktower/botc on this PC; skipped otherwise. */

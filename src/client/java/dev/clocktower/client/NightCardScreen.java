@@ -507,7 +507,7 @@ final class NightCardScreen extends Screen {
 		super.extractRenderState(g, mx, my, delta);
 	}
 
-	/** A card or an answer in words: "You are: Good, Investigator". */
+	/** A card or an answer in words: "You are: Good, Empath". */
 	private static String words(JsonObject entry) {
 		List<String> parts = new ArrayList<>();
 		for (JsonObject item : ClientState.objects(entry, "items")) {

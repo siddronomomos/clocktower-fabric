@@ -26,12 +26,12 @@ class InformationTest {
 	@Test
 	void misledPlayerIsToldTheCharacterTheyBelieveTheyAre() {
 		Game game = seatedGame(8);
-		game.setBelievedCharacter(6, TANNER); // Drunk thinks they're the Tanner
+		game.setBelievedCharacter(6, SOLDIER); // Drunk thinks they're the Soldier
 		game.start();
 		String told = game.seat(6).inbox().getFirst().text();
-		assertTrue(told.startsWith("You are the Tanner."), told);
+		assertTrue(told.startsWith("You are the Soldier."), told);
 		assertFalse(told.contains("Drunk"));
-		assertEquals(TANNER, game.viewFor(6).character());
+		assertEquals(SOLDIER, game.viewFor(6).character());
 	}
 
 	@Test
@@ -76,14 +76,14 @@ class InformationTest {
 	@Test
 	void demonInfoGoesOnlyToTheDemonWithBluffs() {
 		Game game = seatedGame(10);
-		game.setDemonBluffs(List.of(TANNER, WEAVER, DRUNK));
+		game.setDemonBluffs(List.of(SOLDIER, MAYOR, DRUNK));
 		game.start();
 		game.drainOutbox();
 		game.giveDemonInfo();
 		List<Message> sent = game.drainOutbox().stream().filter(m -> m.audience().kind() != Audience.Kind.STORYTELLER).toList();
 		assertEquals(1, sent.size());
 		assertEquals(Audience.player(10), sent.getFirst().audience());
-		assertEquals("Your Minions are: P8, P9. These characters are not in play: Tanner, Weaver, Drunk.",
+		assertEquals("Your Minions are: P8, P9. These characters are not in play: Soldier, Mayor, Drunk.",
 			sent.getFirst().text());
 	}
 

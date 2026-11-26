@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * Reads one full character definition, in the same shape scripts use for
  * custom characters:
- * <pre>{"id": "empath", "name": "Empath", "team": "townsfolk",
+ * <pre>{"id": "beekeeper", "name": "Beekeeper", "team": "townsfolk",
  *  "ability": "...", "firstNight": 30, "otherNight": 40,
  *  "firstNightReminder": "...", "otherNightReminder": "...",
  *  "reminders": ["..."], "remindersGlobal": ["..."], "setup": false,

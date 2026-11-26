@@ -117,7 +117,7 @@ class ThirdPlayTestTest {
 		game("tb", 8);
 		// Eight players: 5 Townsfolk, 1 Outsider, 1 Minion, 1 Demon. The Drunk is the Outsider:
 		// it isn't dealt, so six Townsfolk are, and one of them gets its token.
-		String six = "\"empath\",\"chef\",\"washerwoman\",\"investigator\",\"librarian\",\"seamstress\"";
+		String six = "\"empath\",\"chef\",\"washerwoman\",\"investigator\",\"librarian\",\"fortuneteller\"";
 		controller.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[\"empath\",\"chef\",\"washerwoman\",\"investigator\","
 			+ "\"librarian\",\"poisoner\",\"imp\",\"drunk\"]}");
 		assertTrue(lastError().contains("7 characters were chosen to deal to 8 players") && lastError().contains("isn't dealt"), lastError());
@@ -132,7 +132,7 @@ class ThirdPlayTestTest {
 				JsonObject token = t.getAsJsonObject();
 				if (token.get("source").getAsString().equals("drunk")) {
 					drunks++;
-					assertEquals("Drunk", token.get("label").getAsString());
+					assertEquals("Is The Drunk", token.get("label").getAsString());
 					assertEquals("townsfolk", s.getAsJsonObject("char").get("type").getAsString(), "the Drunk is one of the Townsfolk");
 				}
 			}

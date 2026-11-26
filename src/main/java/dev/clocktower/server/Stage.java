@@ -108,18 +108,27 @@ public interface Stage {
 	}
 
 	/**
-	 * The game is over: everyone watches what follows as a spectator, with a stand-in in each seat, and the winning
-	 * side is shown over the middle of the circle. It lasts until the game is closed ({@link #clear}).
+	 * The game is over, and the grimoire is about to be opened: everyone watches what follows as a spectator, with a
+	 * stand-in in each seat, and a token lies face down over each of these seats. It lasts until the game is closed
+	 * ({@link #clear}). Who won, and who was who, are shown when the Storyteller says ({@link #gameOver},
+	 * {@link #reveal}).
 	 */
+	default void revealBegins(List<SeatView> seats) {
+	}
+
+	/** After the game: the winning side is shown over the middle of the circle. */
 	default void gameOver(boolean goodWon) {
 	}
 
 	/**
-	 * After the game: shows everyone a player's character at their seat, {@code delayTicks} from now.
+	 * After the game: shows everyone a player's character at their seat, {@code delayTicks} from now. Their token
+	 * turns face up, and their stand-in gets up and acts the character out, and then shows its side.
 	 *
-	 * @param type "townsfolk", "outsider", "minion", "demon" or "traveller"
+	 * @param roleId    the character's id
+	 * @param character the character's name, as it is written over the seat
+	 * @param type      "townsfolk", "outsider", "minion", "demon" or "traveller"
 	 */
-	default void reveal(SeatView seat, String character, String type, boolean good, int delayTicks) {
+	default void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delayTicks) {
 	}
 
 	/** Large words in the middle of someone's screen, with a smaller line under them. */

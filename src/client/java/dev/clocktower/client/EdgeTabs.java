@@ -22,7 +22,9 @@ import net.minecraft.util.FormattedCharSequence;
  *       <b>CHARACTERS</b> (the script), <b>FIRST NIGHT</b> and <b>OTHER NIGHTS</b> (the order characters wake in:
  *       one click shows the order, a second also what to do at each step, a third closes it).</li>
  * </ul>
- * At most one panel is open on each side, and the circle keeps to the room between them. Which tabs are open is
+ * At most one panel is open on each side. As in the app they lie over the table: a left panel is a box beside its
+ * tab, as tall as what is in it; the right ones are parchment sheets with a red strip down their left side (the
+ * types' names, or a dot for each character in play). Only INFO keeps its own room. Which tabs are open is
  * remembered while the grimoire is closed and reopened.
  */
 final class EdgeTabs {
@@ -32,7 +34,8 @@ final class EdgeTabs {
 	private static final String[][] RIGHT = {{INFO, "INFO"}, {"characters", "CHARACTERS"}, {"first", "FIRST NIGHT"}, {"other", "OTHER NIGHTS"}};
 	private static final String[][] TYPES = {{"townsfolk", "Townsfolk"}, {"outsider", "Outsiders"}, {"minion", "Minions"}, {"demon", "Demons"},
 		{"traveller", "Travellers"}};
-	private static final int IN_PLAY = 0xFFB070F0;
+	/** The players who have a character, under its name on a night sheet: purple ink. */
+	private static final int IN_PLAY = 0xFF6A2AA0;
 
 	private static String left = "";
 	private static String right = "";
@@ -110,15 +113,39 @@ final class EdgeTabs {
 		};
 	}
 
-	/** Where the circle's room begins and ends. */
+	/**
+	 * Where the circle's room begins and ends. As in the app, the panels lie over the table instead of pushing it
+	 * aside; only INFO, with the Storyteller's buttons, keeps its own room.
+	 */
 	int leftEdge() {
-		return leftPanelWidth() + TAB_W;
+		return TAB_W;
 	}
 
 	int rightEdge() {
-		// Opened wide, a night's order lies over the table (as a sheet laid on it) instead of pushing it aside.
-		int panel = nightWide && (right.equals("first") || right.equals("other")) ? Math.clamp(host.width * 24 / 100, 104, 150) : rightPanelWidth();
-		return host.width - panel - TAB_W;
+		return host.width - (infoOpen() ? rightPanelWidth() : 0) - TAB_W;
+	}
+
+	/** Where the left tabs begin: under the picture in the top left corner. */
+	private static final int LEFT_TABS = GrimoireScreen.SELF + 16;
+	/** Where the right tabs and the sheets begin: under the cog. */
+	private static final int RIGHT_TOP = 16;
+	/** The red strip down the left of a parchment sheet. */
+	private static final int STRIP = 11;
+	private static final int STRIP_RED = 0xFF7A1A1A;
+	/** Ink on parchment, faded (a step that is done, a player who sleeps). */
+	private static final int FADED = 0xFF9A8A70;
+
+	/** The open left panel's box, as drawn last: x, y, w, h. The box is as tall as what is in it (last frame's). */
+	private int[] leftBox = {0, 0, 0, 0};
+	private static int leftContent = 60;
+
+	private static float tabScale(int screenHeight) {
+		// Full-size letters where the screen is tall enough for all the tabs; smaller ones otherwise.
+		return screenHeight >= 300 ? 1f : 0.75f;
+	}
+
+	private static int tabH(Font font, String label, float scale) {
+		return (int) (font.width(label) * scale) + 10;
 	}
 
 	// ------------------------------------------------------------ drawing
@@ -127,37 +154,57 @@ final class EdgeTabs {
 		tabs.clear();
 		hits.clear();
 		Font font = Ui.font();
+		float scale = tabScale(host.height);
+		// Where each left tab is: the open panel is a box beside its own tab, as tall as what is in it.
+		int openTabY = LEFT_TABS;
+		int ty = LEFT_TABS;
+		for (String[] tab : LEFT) {
+			if (tab[0].equals(left)) {
+				openTabY = ty;
+			}
+			ty += tabH(font, tab[1], scale) + 2;
+		}
 		int lw = leftPanelWidth();
+		leftBox = new int[] {0, 0, 0, 0};
 		if (lw > 0) {
-			g.fill(0, 0, lw, host.height, 0xFF120E0C);
-			Ui.panel(g, 0, 0, lw, host.height);
-			g.enableScissor(3, 3, lw - 3, host.height - 3);
+			int boxH = Math.clamp(leftContent + 12, 40, host.height - LEFT_TABS);
+			int top = Math.clamp(openTabY - 8, LEFT_TABS - 4, Math.max(LEFT_TABS - 4, host.height - boxH - 2));
+			leftBox = new int[] {0, top, lw, boxH};
+			g.fill(0, top, lw, top + boxH, 0xF0120E0C);
+			Ui.panel(g, 0, top, lw, boxH);
+			g.enableScissor(3, top + 3, lw - 3, top + boxH - 3);
+			int start = top + 6 - scrollLeft;
 			int end = switch (left) {
-				case "text" -> drawText(g, 6, 6 - scrollLeft, lw - 12);
-				case "npcs" -> drawNpcs(g, 6, 6 - scrollLeft, lw - 12);
-				default -> drawBluffs(g, 6, 6 - scrollLeft, lw - 12);
+				case "text" -> drawText(g, 6, start, lw - 12);
+				case "npcs" -> drawNpcs(g, 6, start, lw - 12);
+				default -> drawBluffs(g, 6, start, lw - 12);
 			};
 			g.disableScissor();
-			scrollLeft = Math.clamp(scrollLeft, 0, Math.max(0, end + scrollLeft - (host.height - 8)));
+			leftContent = end - start;
+			scrollLeft = Math.clamp(scrollLeft, 0, Math.max(0, leftContent - (boxH - 12)));
 		}
 		int rw = rightPanelWidth();
 		if (rw > 0 && !right.equals(INFO)) {
+			// A sheet of parchment laid over the table, as the app's character and night sheets are.
 			int x0 = host.width - rw;
-			// Solid, so a sheet laid over the table hides what is under it.
-			g.fill(x0, 0, host.width, host.height, 0xFF120E0C);
-			Ui.panel(g, x0, 0, rw, host.height);
-			g.enableScissor(x0 + 3, 3, host.width - 3, host.height - 3);
-			int end = right.equals("characters") ? drawCharacters(g, x0 + 6, 6 - scrollRight, rw - 12)
-				: drawNight(g, x0 + 6, 6 - scrollRight, rw - 12, right.equals("first"));
+			int bottom = host.height - 2;
+			Ui.sprite(g, "banner", x0, RIGHT_TOP, rw, bottom - RIGHT_TOP);
+			g.fill(x0 + 3, RIGHT_TOP + 3, x0 + 3 + STRIP, bottom - 3, STRIP_RED);
+			g.fill(x0 + 3 + STRIP, RIGHT_TOP + 3, x0 + 4 + STRIP, bottom - 3, 0xFF4A0E0E);
+			g.enableScissor(x0 + 3, RIGHT_TOP + 3, host.width - 3, bottom - 3);
+			int x = x0 + 6 + STRIP;
+			int start = RIGHT_TOP + 6 - scrollRight;
+			int end = right.equals("characters") ? drawCharacters(g, x, start, rw - 12 - STRIP)
+				: drawNight(g, x, start, rw - 12 - STRIP, right.equals("first"));
 			g.disableScissor();
-			scrollRight = Math.clamp(scrollRight, 0, Math.max(0, end + scrollRight - (host.height - 8)));
+			scrollRight = Math.clamp(scrollRight, 0, Math.max(0, end - start - (bottom - RIGHT_TOP - 12)));
 		}
-		// The tabs: down the inner edge of each side's panel, or down the screen's edge with it closed.
-		int y = 30;
+		// The tabs: down the screen's edges; the open one sticks out of its panel's inner side.
+		int y = LEFT_TABS;
 		for (String[] tab : LEFT) {
-			y = tab(g, font, tab, true, lw, y, mx, my);
+			y = tab(g, font, tab, true, tab[0].equals(left) ? lw : 0, y, mx, my);
 		}
-		y = 30;
+		y = RIGHT_TOP + 4;
 		for (String[] tab : RIGHT) {
 			if (tab[0].equals(INFO) && !host.hasInfo()) {
 				continue;
@@ -168,9 +215,8 @@ final class EdgeTabs {
 
 	private int tab(GuiGraphicsExtractor g, Font font, String[] tab, boolean leftSide, int x, int y, int mx, int my) {
 		String label = tab[1];
-		// Full-size letters where the screen is tall enough for all the tabs; smaller ones otherwise.
-		float scale = host.height >= 300 ? 1f : 0.75f;
-		int h = (int) (font.width(label) * scale) + 10;
+		float scale = tabScale(host.height);
+		int h = tabH(font, label, scale);
 		boolean open = (leftSide ? left : right).equals(tab[0]);
 		boolean hover = Ui.inside(mx, my, x, y, TAB_W, h);
 		Ui.sprite(g, "tab", x, y, TAB_W, h, open ? 0xFFFFFFFF : 0xFFD0D0D0);
@@ -280,25 +326,46 @@ final class EdgeTabs {
 		Icons.draw(g, character, team, x + (size - icon) / 2, y + (size - icon) / 2, icon, Ui.WHITE);
 	}
 
+	/**
+	 * The script's characters on a parchment sheet, as the app's: a group for each type, its name down the red strip
+	 * beside it, and each character's icon and name in its team's colour.
+	 */
 	private int drawCharacters(GuiGraphicsExtractor g, int x, int y, int w) {
 		String script = ClientState.str(ClientState.state(), "script", null);
-		y = heading(g, Ui.fit(script == null ? "Characters" : script, w), x, y, Ui.GOLD);
+		y = heading(g, Ui.fit(script == null ? "Characters" : script, w), x, y, 0xFF8E1E1E);
 		List<JsonObject> all = ClientState.objects(ClientState.state(), "characters");
+		int stripX = x - 3 - STRIP;
 		for (String[] type : TYPES) {
 			List<JsonObject> ofType = all.stream().filter(c -> type[0].equals(ClientState.str(c, "type", ""))).toList();
 			if (ofType.isEmpty()) {
 				continue;
 			}
-			y = heading(g, type[1], x, y + 2, GrimoireScreen.typeColor(type[0]) | 0xFF404040);
+			int groupTop = y;
 			for (JsonObject character : ofType) {
 				Icons.draw(g, character, Icons.usualTeam(character), x, y, 12, Ui.WHITE);
-				g.text(Ui.font(), Ui.fit(ClientState.str(character, "name", "?"), w - 16), x + 15, y + 2, Ui.TEXT, false);
+				g.text(Ui.font(), Ui.fit(ClientState.str(character, "name", "?"), w - 16), x + 15, y + 2, GrimoireScreen.typeColor(type[0]), false);
 				hits.add(new Hit(x, y, w, 13, null, null,
 					List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", "")), character));
 				y += 14;
 			}
+			upward(g, type[1].toUpperCase(java.util.Locale.ROOT), stripX, groupTop, y - groupTop);
+			g.fill(stripX, y + 1, stripX + STRIP, y + 2, 0xFF4A0E0E);
+			y += 4;
 		}
 		return y;
+	}
+
+	/** A team's name reading up the red strip, in the middle of the stretch of the sheet it names. */
+	private static void upward(GuiGraphicsExtractor g, String label, int stripX, int top, int h) {
+		Font font = Ui.font();
+		float scale = font.width(label) * 0.75f <= h - 2 ? 0.75f : 0.5f;
+		String shown = Ui.fit(label, (int) ((h - 2) / scale));
+		g.pose().pushMatrix();
+		g.pose().translate(stripX + (STRIP - 8 * scale) / 2f + 0.5f, top + h / 2f);
+		g.pose().rotate((float) (-Math.PI / 2));
+		g.pose().scale(scale, scale);
+		g.text(font, shown, -font.width(shown) / 2, 0, 0xFFF2E6CC, false);
+		g.pose().popMatrix();
 	}
 
 	/**
@@ -309,12 +376,13 @@ final class EdgeTabs {
 	private int drawNight(GuiGraphicsExtractor g, int x, int y, int w, boolean first) {
 		Font font = Ui.font();
 		JsonObject state = ClientState.state();
-		y = heading(g, first ? "First night" : "Other nights", x, y, Ui.GOLD);
+		y = heading(g, first ? "First night" : "Other nights", x, y, 0xFF8E1E1E);
+		int stripX = x - 3 - STRIP;
 		Map<String, List<JsonObject>> inPlay = host.marksInPlay() ? inPlay(state) : Map.of();
 		String phase = ClientState.str(state, "phase", "");
 		boolean tonight = host.marksInPlay() && (first ? phase.equals("first_night") : phase.equals("night"));
 		List<JsonObject> steps = tonight ? ClientState.objects(state, "nightSheet") : List.of();
-		int nameW = nightWide ? Math.min(96, w / 3) : w - 20;
+		int nameW = nightWide ? Math.min(96, w / 3) : w - 16;
 		for (JsonObject entry : ClientState.objects(ClientState.obj(state, "nightOrder"), first ? "first" : "other")) {
 			String kind = ClientState.str(entry, "kind", "character");
 			String id = ClientState.str(entry, "id", "");
@@ -333,36 +401,38 @@ final class EdgeTabs {
 			boolean done = !mine.isEmpty() && mine.stream().allMatch(s -> ClientState.bool(s, "done"));
 			boolean sleeps = !mine.isEmpty() && mine.stream().noneMatch(s -> ClientState.bool(s, "wakes"));
 			boolean marked = !players.isEmpty();
-			List<FormattedCharSequence> text = nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 24) / 0.75f)) : List.of();
+			List<FormattedCharSequence> text = nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
 			List<String> who = players.stream().map(p -> ClientState.str(p, "name", "?")).toList();
 			int rowH = Math.max(14 + (nightWide && marked ? 6 : 0), text.size() * 8 + 4);
 
 			int top = y;
 			if (marked) {
-				g.fill(x, y + 4, x + 3, y + 9, IN_PLAY);
+				// In play: a pale dot on the red strip, as the app marks it.
+				g.fill(stripX + 3, y + 4, stripX + STRIP - 3, y + 9, 0xFFF2E6CC);
+				g.fill(stripX + 4, y + 3, stripX + STRIP - 4, y + 10, 0xFFF2E6CC);
 			}
-			int colour = done || sleeps ? Ui.TEXT_DIM : kind.equals("character") ? GrimoireScreen.typeColor(ClientState.str(entry, "type", "")) | 0xFF505050 : Ui.WHITE;
+			int colour = done || sleeps ? FADED : kind.equals("character") ? GrimoireScreen.typeColor(ClientState.str(entry, "type", "")) : Ui.INK;
 			if (kind.equals("character")) {
 				JsonObject character = Icons.characterById(id);
-				Icons.draw(g, character, Icons.usualTeam(character), x + 5, y + 1, 12, done || sleeps ? 0xFF808080 : Ui.WHITE);
+				Icons.draw(g, character, Icons.usualTeam(character), x + 1, y + 1, 12, done || sleeps ? 0xFFA09888 : Ui.WHITE);
 			} else {
 				g.centeredText(font, switch (kind) {
 					case "dusk" -> "☾";
 					case "dawn" -> "☀";
 					case "minion_info" -> "M";
 					default -> "D";
-				}, x + 11, y + 3, colour);
+				}, x + 7, y + 3, colour);
 			}
-			g.text(font, Ui.fit((done ? "✔ " : "") + name, nameW), x + 20, y + 3, colour, false);
+			g.text(font, Ui.fit((done ? "✔ " : "") + name, nameW), x + 16, y + 3, colour, false);
 			if (nightWide && marked) {
-				small(g, Ui.fit(String.join(", ", who), (int) (nameW / 0.75f)), x + 20, y + 13, nameW, IN_PLAY);
+				small(g, Ui.fit(String.join(", ", who), (int) (nameW / 0.75f)), x + 16, y + 13, nameW, IN_PLAY);
 			}
 			int ty = y + 3;
 			for (FormattedCharSequence line : text) {
 				g.pose().pushMatrix();
-				g.pose().translate(x + 24 + nameW, ty);
+				g.pose().translate(x + 20 + nameW, ty);
 				g.pose().scale(0.75f, 0.75f);
-				g.text(font, line, 0, 0, done || sleeps ? Ui.TEXT_DIM : Ui.TEXT, false);
+				g.text(font, line, 0, 0, done || sleeps ? FADED : Ui.INK, false);
 				g.pose().popMatrix();
 				ty += 8;
 			}
@@ -432,10 +502,11 @@ final class EdgeTabs {
 		return null;
 	}
 
-	/** Whether the mouse is over an open panel or a tab (so the circle under it isn't clicked). */
+	/** Whether the mouse is over an open panel (so the circle under it isn't clicked). */
 	boolean overPanel(double mx, double my) {
 		int rw = rightPanelWidth();
-		return mx < leftPanelWidth() || (rw > 0 && !right.equals(INFO) && mx >= host.width - rw);
+		return Ui.inside(mx, my, leftBox[0], leftBox[1], leftBox[2], leftBox[3])
+			|| (rw > 0 && !right.equals(INFO) && mx >= host.width - rw && my >= RIGHT_TOP);
 	}
 
 	private Tab tabAt(double mx, double my) {
@@ -501,12 +572,12 @@ final class EdgeTabs {
 	}
 
 	boolean scroll(double mx, double my, double amount) {
-		if (mx < leftPanelWidth()) {
+		if (Ui.inside(mx, my, leftBox[0], leftBox[1], leftBox[2], leftBox[3])) {
 			scrollLeft = Math.max(0, scrollLeft - (int) (amount * 20));
 			return true;
 		}
 		int rw = rightPanelWidth();
-		if (rw > 0 && !right.equals(INFO) && mx >= host.width - rw) {
+		if (rw > 0 && !right.equals(INFO) && mx >= host.width - rw && my >= RIGHT_TOP) {
 			scrollRight = Math.max(0, scrollRight - (int) (amount * 20));
 			return true;
 		}

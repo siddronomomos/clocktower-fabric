@@ -6,10 +6,8 @@ import dev.clocktower.client.ui.Ui;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,30 +16,25 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Choosing the characters to deal (key 5 in the Storyteller's grimoire, before the game): the script's characters in
- * a row for each type, with how many are chosen and how many a game of this size has. A row that doesn't fit gets
- * arrows. <i>Assign</i> deals the chosen characters to the players at random (nobody is told yet); <i>Shuffle</i>
- * picks a random set of the right numbers; <i>Sort</i> puts each row in the order of the alphabet, or back in the
- * script's own.
+ * Choosing the characters to deal (key 5 in the Storyteller's grimoire, before the game), in a box over the grimoire
+ * as in the app: the script's characters in rows for each type (wrapping, each row in the middle), with how many are
+ * chosen and how many a game of this size has beside them; a chosen one glows in its team's colour. <i>Pass out</i>
+ * deals the chosen characters to the players at random (nobody is told yet); <i>Shuffle</i> picks a random set of the
+ * right numbers; <i>Sort</i> puts each row in the order of the alphabet, or back in the script's own; <i>Clear</i>
+ * chooses none. A click beside the box closes it.
  *
  * <p>The Drunk is chosen like any Outsider but is never dealt: one more Townsfolk is, and one of the Townsfolk gets
  * the Drunk's reminder token. So with the Drunk chosen, the Townsfolk row asks for one more.
  */
 final class CharactersScreen extends Screen {
 	private static final String[][] TYPES = {{"townsfolk", "Townsfolk"}, {"outsider", "Outsiders"}, {"minion", "Minions"}, {"demon", "Demons"}};
-	private static final int LABEL_W = 62;
 
 	private record Tile(JsonObject character, int x, int y, int size) {
 	}
 
-	private record Arrow(String type, int step, int x, int y) {
-	}
-
 	private final Screen parent;
 	private final Set<String> chosen = new LinkedHashSet<>();
-	private final Map<String, Integer> page = new HashMap<>();
 	private final List<Tile> tiles = new ArrayList<>();
-	private final List<Arrow> arrows = new ArrayList<>();
 	private boolean sorted;
 	private CtButton assign;
 
@@ -98,26 +91,87 @@ final class CharactersScreen extends Screen {
 		return "townsfolk".equals(type) ? usual + notDealtChosen() : usual;
 	}
 
+	/**
+	 * The box, as the app's: the title along its top, the types' counts down its left side, the characters of each type
+	 * in rows that wrap, and the buttons along its bottom.
+	 */
+	private record Box(int x, int y, int w, int h, int tile, int perRow, int gridX, int top) {
+	}
+
+	private static final int COUNTS_W = 50;
+	private static final int FOOTER = 24;
+
+	private Box box() {
+		int w = Math.min(width - 16, 470);
+		int perRowRoom = w - COUNTS_W - 14;
+		int tile = 36;
+		int perRow = 1;
+		int gridH = 0;
+		for (; tile >= 18; tile -= 2) {
+			perRow = Math.max(1, (perRowRoom + 4) / (tile + 4));
+			gridH = 0;
+			for (String[] type : TYPES) {
+				int count = ofType(type[0]).size();
+				gridH += Math.max(1, (count + perRow - 1) / perRow) * (tile + 4) + 4;
+			}
+			if (gridH + 21 + FOOTER + 8 <= height - 12) {
+				break;
+			}
+		}
+		int h = Math.min(height - 8, gridH + 21 + FOOTER + 6);
+		int x = (width - w) / 2;
+		int y = (height - h) / 2;
+		// The rows are in the middle of the room right of the counts.
+		int gridW = Math.min(perRow, maxRow()) * (tile + 4) - 4;
+		int gridX = x + COUNTS_W + 8 + (perRowRoom - gridW) / 2;
+		return new Box(x, y, w, h, tile, perRow, gridX, y + 21);
+	}
+
+	/** The most characters any type has. */
+	private int maxRow() {
+		int most = 1;
+		for (String[] type : TYPES) {
+			most = Math.max(most, ofType(type[0]).size());
+		}
+		return most;
+	}
+
 	@Override
 	protected void init() {
 		Icons.refresh();
-		int by = height - 24;
-		int bw = Math.min(118, (width - 20) / 4 - 4);
-		int x = width / 2 - (4 * bw + 12) / 2;
-		assign = new CtButton(x, by, bw, 20, "", this::assign).style(CtButton.Style.PRIMARY);
+		Box b = box();
+		int by = b.y() + b.h() - FOOTER + 2;
+		int gap = 3;
+		int bw = (b.w() - 12 - 3 * gap) / 4;
+		int x = b.x() + 6;
+		assign = new CtButton(x, by, bw + 30, 18, "", this::assign).style(CtButton.Style.PRIMARY);
 		addRenderableWidget(assign);
-		addRenderableWidget(new CtButton(x + bw + 4, by, bw, 20, "Shuffle", this::shuffle).tooltip("Chooses a random set of the right numbers"));
-		addRenderableWidget(new CtButton(x + 2 * (bw + 4), by, bw, 20, sorted ? "Script order" : "Sort", () -> {
+		int rest = (b.w() - 12 - (bw + 30) - 3 * gap) / 3;
+		x += bw + 30 + gap;
+		addRenderableWidget(new CtButton(x, by, rest, 18, "Shuffle", this::shuffle).tooltip("Chooses a random set of the right numbers"));
+		x += rest + gap;
+		addRenderableWidget(new CtButton(x, by, rest, 18, sorted ? "Script order" : "Sort", () -> {
 			sorted = !sorted;
 			rebuildWidgets();
 		}).tooltip("Each row in the order of the alphabet, or in the script's own"));
-		addRenderableWidget(new CtButton(x + 3 * (bw + 4), by, bw, 20, "Back", this::onClose));
+		x += rest + gap;
+		addRenderableWidget(new CtButton(x, by, rest, 18, "Clear", () -> {
+			chosen.clear();
+			refreshAssign();
+		}).tooltip("Chooses none"));
 		refreshAssign();
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (!Ui.backdrop(g, parent, width, height, delta)) {
+			super.extractBackground(g, mx, my, delta);
+		}
 	}
 
 	private void refreshAssign() {
 		int n = chosen.size() - notDealtChosen();
-		assign.setLabel("Assign " + n + " character" + (n == 1 ? "" : "s"));
+		assign.setLabel("Pass out " + n + " character" + (n == 1 ? "" : "s"));
 		assign.active = n > 0 && n == players();
 	}
 
@@ -149,66 +203,55 @@ final class CharactersScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		g.fill(0, 0, width, height, 0xD0080810);
 		int n = players();
-		g.centeredText(font, "Select the characters for " + n + " player" + (n == 1 ? "" : "s"), width / 2, 8, Ui.GOLD);
+		Box b = box();
+		Ui.box(g, b.x(), b.y(), b.w(), b.h(), "Select the characters for " + n + " player" + (n == 1 ? "" : "s"));
 		tiles.clear();
-		arrows.clear();
-		int top = 24;
-		int rowH = Math.max(30, (height - top - 30) / TYPES.length);
-		int tile = Math.clamp(rowH - 8, 24, 44);
-		int left = Math.max(8, (width - 720) / 2);
-		int room = Math.min(width - 16, 720) - LABEL_W - 28;
-		int perRow = Math.max(1, room / (tile + 4));
-		for (int t = 0; t < TYPES.length; t++) {
-			String type = TYPES[t][0];
+		int tile = b.tile();
+		int y = b.top();
+		for (String[] typeRow : TYPES) {
+			String type = typeRow[0];
 			List<JsonObject> list = ofType(type);
-			int y = top + t * rowH;
+			int rows = Math.max(1, (list.size() + b.perRow() - 1) / b.perRow());
 			int have = chosenOf(type);
 			int want = needed(type);
-			int colour = GrimoireScreen.typeColor(type) | 0xFF404040;
-			g.text(font, TYPES[t][1], left, y + tile / 2 - 9, colour, false);
-			g.text(font, have + " / " + want, left, y + tile / 2 + 2, have == want ? 0xFF9FE0A0 : Ui.TEXT, false);
-			int pages = Math.max(1, (list.size() + perRow - 1) / perRow);
-			int at = Math.clamp(page.getOrDefault(type, 0), 0, pages - 1);
-			page.put(type, at);
-			int x0 = left + LABEL_W + 14;
-			if (pages > 1) {
-				// Only a row that doesn't fit has arrows.
-				arrow(g, type, -1, left + LABEL_W, y + tile / 2 - 6, at > 0, mx, my);
-				arrow(g, type, 1, x0 + perRow * (tile + 4), y + tile / 2 - 6, at < pages - 1, mx, my);
-			}
-			for (int i = at * perRow; i < Math.min(list.size(), (at + 1) * perRow); i++) {
+			// The type's count beside its rows, in its colour: green once there are as many as the game needs.
+			int countsY = y + (rows * (tile + 4) - 4) / 2 - 8;
+			Ui.centred(g, typeRow[1], b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, GrimoireScreen.typeColor(type) | 0xFF404040, false);
+			Ui.centred(g, have + " / " + want, b.x() + 6 + COUNTS_W / 2, countsY + 8, 1f, have == want ? 0xFF9FE0A0 : Ui.TEXT, false);
+			for (int i = 0; i < list.size(); i++) {
 				JsonObject character = list.get(i);
-				int x = x0 + (i - at * perRow) * (tile + 4);
+				int row = i / b.perRow();
+				int inRow = Math.min(b.perRow(), list.size() - row * b.perRow());
+				// Each row in the middle, as the app's.
+				int rowX = b.gridX() + (Math.min(b.perRow(), maxRow()) - inRow) * (tile + 4) / 2;
+				int x = rowX + (i % b.perRow()) * (tile + 4);
+				int ty = y + row * (tile + 4);
 				boolean picked = chosen.contains(ClientState.str(character, "id", ""));
-				boolean hover = Ui.inside(mx, my, x, y, tile, tile);
-				Ui.sprite(g, "seat", x, y, tile, tile, picked ? 0xFFFFFFFF : hover ? 0xFFA0A0A0 : 0xFF6A6A6A);
+				boolean hover = Ui.inside(mx, my, x, ty, tile, tile);
+				int glow = GrimoireScreen.typeColor(type) | 0xFF303030;
 				if (picked) {
-					Ui.sprite(g, "seat_rim", x, y, tile, tile, Ui.GOLD);
+					// A glow in the team's colour round a chosen token.
+					g.fill(x - 2, ty - 2, x + tile + 2, ty + tile + 2, (glow & 0x00FFFFFF) | 0x90000000);
+				}
+				Ui.sprite(g, "seat", x, ty, tile, tile, picked ? 0xFFFFFFFF : hover ? 0xFFC0C0C0 : 0xFF8A8A8A);
+				if (picked) {
+					Ui.sprite(g, "seat_rim", x, ty, tile, tile, glow);
 				}
 				int icon = Icons.crispSize((int) (tile * 0.56));
-				Icons.draw(g, character, Icons.usualTeam(character), x + (tile - icon) / 2, y + (tile - 7 - icon) / 2 + 1, icon, picked ? 0xFFFFFFFF : 0xFF909090);
-				g.fill(x + 2, y + tile - 8, x + tile - 2, y + tile - 2, 0xC0241A10);
-				Ui.centred(g, Ui.fit(ClientState.str(character, "name", "?"), (int) ((tile - 6) / 0.5f)), x + tile / 2, y + tile - 6, 0.5f,
-					picked ? Ui.TEXT : 0xFFA09888, false);
-				tiles.add(new Tile(character, x, y, tile));
+				Icons.draw(g, character, Icons.usualTeam(character), x + (tile - icon) / 2, ty + (tile - 7 - icon) / 2 + 1, icon, picked ? 0xFFFFFFFF : 0xFFB0B0B0);
+				g.fill(x + 2, ty + tile - 8, x + tile - 2, ty + tile - 2, 0xC0241A10);
+				Ui.centred(g, Ui.fit(ClientState.str(character, "name", "?"), (int) ((tile - 6) / 0.5f)), x + tile / 2, ty + tile - 6, 0.5f,
+					picked ? Ui.TEXT : 0xFFB8B0A0, false);
+				tiles.add(new Tile(character, x, ty, tile));
 			}
+			y += rows * (tile + 4) + 4;
 		}
 		super.extractRenderState(g, mx, my, delta);
 		for (Tile tile1 : tiles) {
 			if (Ui.inside(mx, my, tile1.x(), tile1.y(), tile1.size(), tile1.size())) {
 				tooltip(g, tile1.character(), mx, my);
 			}
-		}
-	}
-
-	private void arrow(GuiGraphicsExtractor g, String type, int step, int x, int y, boolean active, int mx, int my) {
-		boolean hover = active && Ui.inside(mx, my, x, y, 12, 12);
-		Ui.sprite(g, !active ? "button_disabled" : hover ? "button_hover" : "button", x, y, 12, 12);
-		g.centeredText(font, step < 0 ? "◀" : "▶", x + 6, y + 2, active ? Ui.WHITE : Ui.TEXT_DIM);
-		if (active) {
-			arrows.add(new Arrow(type, step, x, y));
 		}
 	}
 
@@ -236,11 +279,11 @@ final class CharactersScreen extends Screen {
 		if (super.mouseClicked(event, doubleClick)) {
 			return true;
 		}
-		for (Arrow arrow : arrows) {
-			if (Ui.inside(event.x(), event.y(), arrow.x(), arrow.y(), 12, 12)) {
-				page.merge(arrow.type(), arrow.step(), Integer::sum);
-				return true;
-			}
+		Box b = box();
+		if (!Ui.inside(event.x(), event.y(), b.x(), b.y(), b.w(), b.h())) {
+			// A click beside the box closes it, as in the app.
+			onClose();
+			return true;
 		}
 		for (Tile tile : tiles) {
 			if (Ui.inside(event.x(), event.y(), tile.x(), tile.y(), tile.size(), tile.size())) {

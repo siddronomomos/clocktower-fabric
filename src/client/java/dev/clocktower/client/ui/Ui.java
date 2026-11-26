@@ -68,4 +68,36 @@ public final class Ui {
 	public static boolean inside(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
+
+	/**
+	 * Under a box opened from the grimoire: the grimoire itself, dimmed, as the app shows its boxes over the table.
+	 * False if {@code under} is no grimoire (the box then has the usual background).
+	 */
+	public static boolean backdrop(GuiGraphicsExtractor g, net.minecraft.client.gui.screens.Screen under, int width, int height, float delta) {
+		if (!(under instanceof Backdrop)) {
+			return false;
+		}
+		if (under.width != width || under.height != height) {
+			under.resize(width, height);
+		}
+		under.extractRenderState(g, -1, -1, delta);
+		g.nextStratum();
+		g.fill(0, 0, width, height, 0xA0000000);
+		return true;
+	}
+
+	/** A screen that boxes opened from it are drawn over (the grimoires). */
+	public interface Backdrop {
+	}
+
+	/** A dark box with a title along its top, as the app's boxes: returns where its inside begins. */
+	public static int box(GuiGraphicsExtractor g, int x, int y, int w, int h, String title) {
+		sprite(g, "menu", x, y, w, h);
+		if (title == null || title.isEmpty()) {
+			return y + 6;
+		}
+		centred(g, fit(title, w - 12), x + w / 2, y + 5, 1f, GOLD, false);
+		g.fill(x + 6, y + 16, x + w - 6, y + 17, 0xFF6A5030);
+		return y + 21;
+	}
 }

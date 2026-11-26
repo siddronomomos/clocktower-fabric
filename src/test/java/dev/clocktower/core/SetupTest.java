@@ -45,7 +45,7 @@ class SetupTest {
 		assertEquals("Late has not been given a character.", assertThrows(GameRuleException.class, late::start).getMessage());
 
 		Game noDemon = seatedGame(5);
-		noDemon.assignCharacter(5, FORGER);
+		noDemon.assignCharacter(5, SPY);
 		assertThrows(GameRuleException.class, noDemon::start);
 		assertEquals(Phase.SETUP, noDemon.phase());
 	}
@@ -71,9 +71,9 @@ class SetupTest {
 	@Test
 	void fabledCannotBeGivenToAPlayer() {
 		Game game = seatedGame(5);
-		assertThrows(GameRuleException.class, () -> game.assignCharacter(1, ALMANAC));
-		game.addFabled(ALMANAC);
-		assertEquals(List.of(ALMANAC), game.fabled());
+		assertThrows(GameRuleException.class, () -> game.assignCharacter(1, DOOMSAYER));
+		game.addFabled(DOOMSAYER);
+		assertEquals(List.of(DOOMSAYER), game.fabled());
 	}
 
 	@Test
@@ -101,11 +101,11 @@ class SetupTest {
 	@Test
 	void demonBluffsMustBeGoodAndNotInPlay() {
 		Game game = seatedGame(7);
-		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(FORGER)));
+		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(SPY)));
 		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(EMPATH)));
-		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(TANNER, TANNER)));
-		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(TANNER, WEAVER, DRUNK, BUTLER)));
-		game.setDemonBluffs(List.of(TANNER, WEAVER, DRUNK));
+		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(SOLDIER, SOLDIER)));
+		assertThrows(GameRuleException.class, () -> game.setDemonBluffs(List.of(SOLDIER, MAYOR, DRUNK, RECLUSE)));
+		game.setDemonBluffs(List.of(SOLDIER, MAYOR, DRUNK));
 		assertEquals(3, game.demonBluffs().size());
 	}
 
@@ -113,7 +113,7 @@ class SetupTest {
 	void setupActionsAreRejectedAfterStart() {
 		Game game = startedGame(5);
 		assertThrows(GameRuleException.class, () -> game.addPlayer("x", "X"));
-		assertThrows(GameRuleException.class, () -> game.assignCharacter(1, TANNER));
+		assertThrows(GameRuleException.class, () -> game.assignCharacter(1, SOLDIER));
 		assertThrows(GameRuleException.class, game::start);
 	}
 }

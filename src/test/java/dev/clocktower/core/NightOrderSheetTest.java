@@ -14,13 +14,13 @@ class NightOrderSheetTest {
 	void parsesTheFirstNightOtherNightFormat() {
 		NightOrderSheet sheet = NightOrderSheet.parse("""
 			{
-			  "firstNight": ["dusk", "beekeeper", "minioninfo", "demoninfo", "Lamp_Lighter", "dawn", "bellfounder"],
+			  "firstNight": ["dusk", "washerwoman", "minioninfo", "demoninfo", "Em_Path", "dawn", "librarian"],
 			  "otherNight": ["dusk", "imp", "dawn"]
 			}""");
-		assertEquals(List.of("dusk", "beekeeper", "minioninfo", "demoninfo", "empath", "dawn", "bellfounder"),
+		assertEquals(List.of("dusk", "washerwoman", "minioninfo", "demoninfo", "empath", "dawn", "librarian"),
 			sheet.firstNight());
 		assertEquals(4, sheet.indexOf("empath", true));
-		assertEquals(4, sheet.indexOf("Lamp Lighter", true), "ids are compared ignoring case, spaces and underscores");
+		assertEquals(4, sheet.indexOf("Em Path", true), "ids are compared ignoring case, spaces and underscores");
 		assertEquals(-1, sheet.indexOf("empath", false));
 
 		NightOrderSheet half = NightOrderSheet.parse("""
@@ -32,11 +32,11 @@ class NightOrderSheetTest {
 	void reportsEveryProblemAtOnce() {
 		DataValidationException e = assertThrows(DataValidationException.class, () -> NightOrderSheet.parse("""
 			{
-			  "firstNight": ["beekeeper", "beekeeper", "", "dawn"],
+			  "firstNight": ["washerwoman", "washerwoman", "", "dawn"],
 			  "otherNight": ["dusk", "minioninfo", "imp"]
 			}"""));
 		assertEquals(List.of(
-			"\"firstNight\" lists \"beekeeper\" more than once.",
+			"\"firstNight\" lists \"washerwoman\" more than once.",
 			"\"firstNight\" entry 3 is empty.",
 			"\"firstNight\" must start with \"dusk\".",
 			"\"firstNight\" must contain \"minioninfo\".",

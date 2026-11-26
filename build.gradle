@@ -109,11 +109,12 @@ tasks.register('zipResourcePack', Zip) {
 	description = 'Zips the Clocktower Animations resource pack (for Entity Model Features and Entity Texture Features).'
 	from 'resourcepack/clocktower-animations'
 	// The clock's drawn hands and hub, the figures' skins and the scythe too, so players without the client mod see
-	// them with the pack.
+	// them with the pack; and the tokens of the grimoire's reveal (their font, and its pictures).
 	from('src/main/resources/assets/clocktower') {
 		include 'items/clock_*', 'models/item/clock_*', 'textures/item/clock_*'
 		include 'items/show_*', 'models/item/show_*', 'textures/item/show_*', 'textures/entity/figure/**'
 		include 'items/ui_*', 'models/item/ui_*', 'textures/item/ui_*'
+		include 'font/token.json', 'textures/gui/sprites/seat.png', 'textures/character/**'
 		into 'assets/clocktower'
 	}
 	archiveBaseName = 'clocktower-animations'

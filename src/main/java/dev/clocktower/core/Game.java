@@ -44,6 +44,7 @@ public final class Game {
 	private int day;
 	private int night;
 	private GameResult result;
+	private boolean resultAnnounced;
 	private GameResult pendingWin;
 	private NightOrderSheet defaultNightOrder = NightOrderSheet.standard();
 	private Script script;
@@ -1091,13 +1092,36 @@ public final class Game {
 			+ " Confirm to end the game, or dismiss if an ability changes this.");
 	}
 
+	/**
+	 * The game is over, and everyone is told so. Who won is the Storyteller's to tell them, when they choose
+	 * ({@link #announceResult()}): until then only the Storyteller knows.
+	 */
 	private GameResult end(GameResult win) {
 		result = win;
+		resultAnnounced = false;
 		pendingWin = null;
 		phase = Phase.ENDED;
 		currentVote = null;
-		announce(capitalize(win.winner().displayName()) + " wins! " + win.reason());
+		announce("The game is over.");
 		return result;
+	}
+
+	/** The Storyteller tells everyone who won. False if they have been told already. */
+	public boolean announceResult() {
+		if (result == null) {
+			throw new GameRuleException("The game isn't over.");
+		}
+		if (resultAnnounced) {
+			return false;
+		}
+		resultAnnounced = true;
+		announce(capitalize(result.winner().displayName()) + " wins! " + result.reason());
+		return true;
+	}
+
+	/** Whether everyone has been told who won. */
+	public boolean resultAnnounced() {
+		return resultAnnounced;
 	}
 
 	// -------------------------------------------------------- messages

@@ -10,14 +10,16 @@ The grimoire is laid out like the table of the game, and like the online app for
 - **The table** fills the screen, on a background of its own for each edition (a block of the game, darkened):
   brick red for Trouble Brewing, honey for Bad Moon Rising, purple for Sects & Violets, sea green for anything else;
   the Storyteller can choose another.
-- **Two rings.** Outside, each player's **name plate** (their face from their skin, and their name). Inside it, their
-  **token**: a square tile with the character's icon, the character's name along its bottom, and a frame in the
+- **Two rings**, as in the app. Outside, each player's **picture**: their face from their skin, in a purple frame
+  (greyed when they are dead, dim while they are away; an empty seat shows a cushion), with their **name plate** across
+  its outer edge (an empty seat's says "Click to claim" under its name). Further in, over the picture's inner side,
+  their **token**: a square tile with the character's icon, the character's name along its bottom, and a frame in the
   alignment's colour (white when picked up, yellow when awake, green when chosen for an ability, gold with a hand up).
   A dead player has a black **shroud** hanging over their token and, while they still have their vote, a small vote
   token on it. The Storyteller's tokens also carry their place in each night's order: a gold number on the left for
   the first night, a purple one on the right for the other nights.
 - **Reminder tokens** lie on the inner side of their seat, each showing its character's icon. Custom tokens are text
-  notes beyond the name plate. **To add one**, move the mouse near a player: a faint purple **+** token appears at the
+  notes further in still. **To add one**, move the mouse near a player: a faint purple **+** token appears at the
   end of their row of tokens, towards the middle. Click it and choose the token. (It isn't in any menu.)
 - **The middle** shows the script, the phase, the day's timer, who is marked for execution, and the voting clock, drawn
   with the same slender hands and gear as the clock in the world: the grey hand points at the nominator, the gold hand
@@ -26,7 +28,11 @@ The grimoire is laid out like the table of the game, and like the online app for
 - **A vote is run from a box under the clock**, as in the app: *Majority is N votes*, who nominated whom, and the hands
   so far. The Storyteller's box has **Countdown** (the clock, after a countdown), **Start** (the clock, at once),
   **Count now** (no clock) and **Cancel**. A player's has their two hands: **Down** and **Up**.
-- **Along the top:** who you are, the latest thing said to you, and at the right the **cog**: the game's menu.
+- **In the top left corner:** who you are, as the app shows it: your picture, and a plate with your name and what you
+  are. **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
+- **The tabs' panels lie over the table**, as in the app, instead of pushing it aside: a left panel is a box beside its
+  tab, as tall as what is in it; the right ones are parchment sheets with a red strip down their side. (Only INFO keeps
+  room of its own.)
 - **Down the left edge**, three tabs:
   - **TEXT**: everything that has been said to you.
   - **NPCS**: the Fabled and Loric in play, as tokens. Hover one to read it. The Storyteller's has a **+** to add
@@ -38,10 +44,10 @@ The grimoire is laid out like the table of the game, and like the online app for
   - **INFO**, only when it has something: what needs doing now (warnings, prompts, information to send, suggestions),
     and the selected player. It opens by itself when something needs you; closed, a red **!** says something waits.
     **Tab** opens and closes it.
-  - **CHARACTERS**: the script, by type. Hover a character for its ability.
+  - **CHARACTERS**: the script, by type (each type's name down the red strip). Hover a character for its ability.
   - **FIRST NIGHT** and **OTHER NIGHTS**: the order the script's characters wake in. One click shows the order, a
-    second also what to do at each step (laid over the table), a third closes it. In the Storyteller's grimoire the
-    characters in play are marked in purple with their players' names, and on the night itself this is the **night
+    second also what to do at each step, a third closes it. In the Storyteller's grimoire the characters in play have
+    a dot on the red strip and their players' names under them, and on the night itself this is the **night
     helper**: done steps are ticked, players who won't wake are greyed with the reason, and clicking a line gives
     *Night card…*, *Their ability tonight*, *Teleport to them* and *Done*.
 - **In the bottom right corner:** the phase, how many are alive, and how many votes there are.
@@ -86,9 +92,11 @@ the icons.
 - with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
   [VOICECHAT.md](VOICECHAT.md))
 
-**Keys** (while no text box is being typed in): **N** moves between day and night (dusk and dawn); **Tab** opens or
-closes the INFO panel; **3** opens the **Town** screen; before the game, **1**, **2**, **4** and **5** are the setup
-screens (below; **4** works all game).
+**Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn); **C**
+opens or closes the character sheet, **O** the night order; **Q** opens the settings; **R** calls everyone back to the
+town square; **Z** sets the day's timer; **Tab** opens or closes the INFO panel; **3** opens the **Town** screen (where
+the app has its rules); before the game, **1**, **2**, **4** and **5** are the setup screens (below; **4** works all
+game). The cog's menu shows each row's key.
 
 **Setting up** is done as in the app, from the bar under the table or with the keys:
 
@@ -99,10 +107,11 @@ screens (below; **4** works all game).
 - **2, Edition.** The scripts this server has, each with the tables it can be played on. Click a script to choose it
   with its own table, or a table to choose that script on that table.
 - **4, Fabled and Loric.** Tokens to pick from, the Fabled in one tab and the Loric in another.
-- **5, Characters.** The script's characters in a row for each type, with how many are chosen and how many a game of
-  this size has ("3 / 5"); a row that doesn't fit has arrows. *Assign N characters* deals the chosen ones to the
-  players at random, *Shuffle* chooses a random set of the right numbers, *Sort* puts each row in the order of the
-  alphabet. Nobody is told anything yet.
+- **5, Characters.** A box over the table, as the app's: the script's characters in rows for each type, with how many
+  are chosen and how many a game of this size has ("3 / 5") beside them; a chosen one glows in its team's colour.
+  *Pass out N characters* deals the chosen ones to the players at random, *Shuffle* chooses a random set of the right
+  numbers, *Sort* puts each row in the order of the alphabet, *Clear* chooses none. Nobody is told anything yet.
+  (The other boxes, the edition and the pickers, also open over the table; a click beside a box closes it.)
   - **The Drunk** is chosen like any Outsider, but **nobody is dealt it**: with it chosen, the Townsfolk row asks for
     one more. That Townsfolk is dealt in its place, and one of the Townsfolk gets the Drunk's **reminder token**: they
     are the Drunk, and are told they are the Townsfolk they hold. Drag the token to another Townsfolk if you would
@@ -111,10 +120,13 @@ screens (below; **4** works all game).
 - Change any token by clicking it, as much as you like (that is the Gardener's way: you assign the characters). Then
   **Send characters**: everyone learns their character and the first night begins.
 
-**The cog's menu** has the rest of the game: by day *Set time…* and *Timer name…*; at night *Give Minion info*, *Give
-Demon info*, *Night order to chat*; *Announce…*, *Add Traveller…*, *Add Fabled or Loric…*, *Declare a winner…*; the
-places (*Everyone home*, *Town square*, *Seats on circle*, and **The town: seats, homes, doors…**);
-*Settings…* and *End the game…*.
+**The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with
+their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add
+Traveller…*, *End the game…*), **During game** (*Go to the night* / *Go to the day*, the character and night order
+sheets; at night *Give Minion info*, *Give Demon info*, *Night order to chat*; by day *Set timer…*, *Timer name…*;
+*Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*, *Declare a winner…*) and **Server**
+(*Settings*, *Reload config files*, *Leave my voice group*). It opens on New game before the game and on During game
+after; the page you pick is kept until the phase changes.
 
 **The Town screen** (key **3**, or the cog) is where everything that is placed in the world is set, in one list:
 
@@ -135,17 +147,21 @@ their screen**, to look at: every player's character, alignment and reminder tok
 changes while it is open). Nothing in it can be clicked, and the Demon's bluffs aren't in it. It stays until you choose
 *Take the Grimoire away*, or day comes; while it is shown they can bring it back with *See the Grimoire* in their own.
 
-**The end of the game.** *End the game…* asks **who won**: *Good won*, *Evil won*, or *Nobody: close the game*.
-(A win the mod noticed asks the same with *Confirm win*.) With a winner:
+**The end of the game** works as in the app. *End the game…* asks **who won**: *Good won*, *Evil won*, or *Nobody:
+close the game*. (A win the mod noticed asks the same with *Confirm win*.) With a winner the game is over: everyone
+watches as a spectator, and a token lies face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)). Nothing is
+shown yet. **Who won, and who was who, are yours to show**, in any order, with the three buttons under the circle:
 
-- the ending plays in the square (see [ANIMATIONS.md](ANIMATIONS.md)), and everyone watches as a spectator;
-- **nobody's character is shown yet.** Players still hidden are ringed in gold in your grimoire. **Click a player to
-  show everyone who they were**: a line in the chat, their token in everyone's grimoire, and a show at their seat.
-  *Reveal everyone* shows all the rest, one after another;
-- *Close the game* when you are done. Whoever you didn't reveal is listed in the chat then, so nobody is left
-  wondering.
+- **Game result** shows everyone who won: across their screens, over the circle, and in their grimoires. Until then
+  only you know;
+- players still hidden are ringed in gold in your grimoire. **Click a player to show everyone who they were**: their
+  token turns over at their seat, their figure gets up and acts their character out, and then shows its side. A line
+  in the chat and their token in everyone's grimoire say it too. **Remaining players** shows all the rest, one after
+  another round the circle;
+- **Close the game** when you are done. Whatever you didn't show (who won, whoever you didn't reveal) is said in the
+  chat then, so nobody is left wondering.
 
-**The day has no timer of its own.** Discussion begins untimed; *Set time…* (`5`, `2:30`, `0` = no limit) starts one
+**The day has no timer of its own.** Discussion begins untimed; *Set timer…* (key **Z**; `5`, `2:30`, `0` = no limit) starts one
 when you want one, and *Start nominations* opens nominations.
 
 **Reminder tokens:** drag one to another seat to move it; right-click it to make it public (★, shown in everyone's
@@ -201,7 +217,7 @@ to talk to you"). A hand raised to speak shows over the seat, gets a gold ring i
 chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire item.
 The items are given when the game starts, never replace anything a player carries, and are taken back when it ends.
 
-**Settings:** *Settings…* in the cog's menu opens the server's settings: the clock's speed, the day's
+**Settings:** *Settings* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
 (*Animation*), how and when deaths in the night are shown, and the circle's size and cushions. They're saved to `settings.json` and
 apply at once, also to a clock that is counting.

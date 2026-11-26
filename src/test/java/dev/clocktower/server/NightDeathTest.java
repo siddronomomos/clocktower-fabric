@@ -82,6 +82,8 @@ class NightDeathTest {
 		ticks(Controller.NIGHT_DEATH_TICKS);
 		assertEquals(2, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
 		assertTrue(commands.contains("kill @e[tag=ct_night_2]"), "and the first one's props are gone");
+		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_body]") > commands.indexOf("execute as @e[tag=ct_night_2_body] at @s run tp @s ~ ~300 ~"),
+			"struck, they die slumped in their seat, and are taken away only when it ends");
 		// Their soul left the body: their own body model again, named as a soul.
 		String soul = matching("\"ct_night_2_soul\"").getFirst();
 		assertTrue(soul.contains("summon minecraft:mannequin") && soul.contains("profile:{name:\"Player2\"}")
@@ -110,6 +112,10 @@ class NightDeathTest {
 		assertTrue(matching("tp @e[tag=ct_night_2_crow").isEmpty());
 		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_crows]") > commands.indexOf("execute as @e[tag=ct_night_2_crows] at @s run tp @s ~ ~300 ~"),
 			"gone without a death scene");
+		// The player dies slumped in their seat, and stays there until the show ends: not Minecraft's own death, which
+		// would tip them over through the arm of the chair and puff them into smoke.
+		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_body]") > commands.indexOf("execute as @e[tag=ct_night_2_body] at @s run tp @s ~ ~300 ~"),
+			"their body too");
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 
 		controller.revive(host, "Player2");
@@ -200,8 +206,12 @@ class NightDeathTest {
 			// (So are the stand-ins that sit in the others' seats while they watch.)
 			List<String> summons = matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"") && !c.contains("\"ct_standin\"")).toList();
 			assertFalse(summons.isEmpty(), style + " shows something");
-			assertTrue(commands.contains("ride @e[tag=ct_night_2_body,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"),
+			// Their stand-in sits in their seat; on the clock tower it stands on top of the tower behind it instead.
+			assertEquals(style != NightDeathStyle.CLOCK,
+				commands.contains("ride @e[tag=ct_night_2_body,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"),
 				style + ": their stand-in sits in their seat");
+			assertEquals(1, summons.stream().filter(c -> c.startsWith("execute in minecraft:overworld run summon minecraft:mannequin")
+				&& c.contains("\"ct_night_2_body\"")).count(), style + ": one stand-in");
 			for (String summon : summons) {
 				assertTrue(summon.contains("\"ct_night_2\""), style + ": every prop is tagged for this death: " + summon);
 				assertFalse(summon.matches(".*[{,]Name:.*") || summon.contains("Properties:"), summon);

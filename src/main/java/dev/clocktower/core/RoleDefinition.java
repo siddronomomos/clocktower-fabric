@@ -9,7 +9,7 @@ import java.util.Objects;
  * player holding it. Abilities themselves are implemented in later milestones;
  * this record carries the data a script provides (night order, reminders, text).
  *
- * @param id                 stable identifier, normalised by {@link CharacterIds#normalize}, e.g. {@code "empath"}
+ * @param id                 stable identifier, normalised by {@link CharacterIds#normalize}, e.g. {@code "washerwoman"}
  * @param name               display name
  * @param type               character type
  * @param ability            ability text shown to the player who holds it

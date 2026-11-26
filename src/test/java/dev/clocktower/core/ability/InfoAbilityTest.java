@@ -45,8 +45,8 @@ class InfoAbilityTest {
 	}
 
 	@Test
-	void seamstressChoosesTwoDifferentPlayersAndLearnsWhetherTheyShareATeam() {
-		Table t = Table.of("seamstress", "poisoner", "washerwoman", "imp", "empath").start();
+	void sameTeamChoosesTwoDifferentPlayersAndLearnsWhetherTheyShareATeam() {
+		Table t = Table.of("seamstress=sameTeam", "poisoner", "washerwoman", "imp", "empath").start();
 		GameRuleException one = assertThrows(GameRuleException.class, () -> t.night(1, 2));
 		assertEquals("Seamstress (P1) must choose 2 players, not 1.", one.getMessage());
 		assertThrows(GameRuleException.class, () -> t.night(1, 2, 2));
@@ -57,8 +57,8 @@ class InfoAbilityTest {
 	}
 
 	@Test
-	void undertakerLearnsTheTypeOfTodaysExecutedPlayer() {
-		Table t = Table.of("undertaker", "poisoner", "washerwoman", "imp", "empath").start();
+	void executedTypeLearnsTheTypeOfTodaysExecutedPlayer() {
+		Table t = Table.of("undertaker=executedType", "poisoner", "washerwoman", "imp", "empath").start();
 		assertTrue(t.runner().nightPrompt(1).isEmpty(), "doesn't act on the first night");
 		t.next();
 		t.game().execute(2, true);
@@ -69,8 +69,8 @@ class InfoAbilityTest {
 	}
 
 	@Test
-	void ravenkeeperCanWaitThenLearnsACharacterOncePerGame() {
-		Table t = Table.of("ravenkeeper", "poisoner", "washerwoman", "imp", "empath").start();
+	void learnCharacterCanWaitThenLearnsACharacterOncePerGame() {
+		Table t = Table.of("ravenkeeper=learnCharacter", "poisoner", "washerwoman", "imp", "empath").start();
 		assertNull(t.night(1).suggestedInfo());
 		t.next().next();
 		assertTrue(t.runner().nightPrompt(1).isPresent(), "waiting doesn't use it up");

@@ -7,8 +7,8 @@ import java.util.Random;
 
 /**
  * How a death in the night is shown at dawn, at the dead player's seat. Several deaths play one after another.
- * Only a show: the game itself has already changed. The reaper and the ghost are body models (mannequins) and
- * the crows are parrots; the animation pack makes them act (see docs/ANIMATIONS.md).
+ * Only a show: the game itself has already changed. The reaper, the ghost and the shadow on the clock tower are body
+ * models (mannequins) and the crows are parrots; the animation pack makes them act (see docs/ANIMATIONS.md).
  */
 public enum NightDeathStyle {
 	/** A hooded reaper rises behind their seat and swings a scythe. */
@@ -17,8 +17,8 @@ public enum NightDeathStyle {
 	CROWS("Crows", "Crows circle above their seat, dive, and fly off."),
 	/** Their ghost rises from the seat in a column of pale light. */
 	GHOST("Rising ghost", "Their ghost rises from the seat in a column of pale light."),
-	/** A candle burns in front of their seat, flickers and goes out. */
-	CANDLE("Candle snuffed", "A candle burns in front of their seat, flickers and goes out.");
+	/** A small clock tower rises behind their seat with them on top; someone pushes them off, onto the clock's hand. */
+	CLOCK("Clock tower", "A small clock tower rises behind their seat with them on top; someone pushes them off, onto the clock's hand.");
 
 	private final String label;
 	private final String description;

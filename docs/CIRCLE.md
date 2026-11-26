@@ -1,7 +1,7 @@
 # The circle and the voting clock
 
-The game is played on a circle of cushions in the world. It's built from vanilla entities (Minecraft's own cushions,
-and display entities for the labels and the clock), so players don't need anything extra installed to see it.
+The game is played on a circle of chairs in the world. It's built from vanilla entities (Minecraft's own cushions, on
+chairs, labels and a clock drawn with display entities), so players don't need anything extra installed to see it.
 
 ## Placing the circle
 
@@ -9,10 +9,16 @@ As the Storyteller, stand where the middle of the circle should be, open your gr
 **Town** screen and press **Build circle here**. The position is kept **with the world** (see below), so the circle
 stays there for the next games, whoever runs them. Press it again to move the circle.
 
-- One cushion per player, clockwise seen from above, starting north of the centre (the same order as the grimoire).
-  They are Minecraft's own cushions, facing the centre; nobody can break one or carry it off. Each stands in a low
-  wooden **chair**: a back with a rail and two posts, and an armrest on each side (display entities, which nobody can
-  bump into or break). The back is always on the outside of the circle.
+- One seat per player, clockwise seen from above, starting north of the centre (the same order as the grimoire).
+  Each is a high-backed wooden **armchair** facing the centre, its back on the outside of the circle: four legs, a seat
+  at a chair's height, closed sides with an arm along each, and a tall back with a padded panel, a stepped crest and a
+  brass knob on each post. The chair is drawn (display entities, which nobody can bump into or break); on its seat lies
+  the cushion the player sits on, Minecraft's own, which nobody can break or carry off. The padded back is the colour
+  of the cushion: grey when its player is dead, glowing red with it when they are marked.
+  - Minecraft would drop a cushion with no block under it: the mod holds the circle's up on their chairs, so nothing is
+    built in your world. It also draws a cushion turned exactly the way it faces, where Minecraft squares it to north,
+    south, east or west, so each lies straight in its chair. (Players without the mod see the circle's cushions squared,
+    a little askew in the chairs that face between the four directions; cushions placed by hand look as they always did.)
 - Players are sat on their cushion when the game starts, when nominations open and at dusk. **Seat everyone** does it
   at any time. During nominations they're kept seated: anyone who stands up is sat down again within a second.
 - In the middle lies a clock on the floor: a netherite hub, a long golden hand and a grey one nearly as long, drawn
@@ -45,7 +51,7 @@ beside a spot clears it.
   Chat, whoever walks through it at night is in that home's private voice group (see [VOICECHAT.md](VOICECHAT.md),
   which also covers the public places: a graveyard, a church..., in the same screen).
 - **Everyone home** sends every player with a home to it; the others stay put, and you're told who. Nobody is pulled back
-  to their seat until **Town square**, which seats everyone again. Nothing moves home on its own. With Simple Voice
+  to their seat until **Recall to the town square** (key **R**), which seats everyone again. Nothing moves home on its own. With Simple Voice
   Chat, at night each player is also alone in their home's voice group, until they walk out of its door or the town
   square (see [VOICECHAT.md](VOICECHAT.md)).
 - **Build circle here** moves the town square, which is the centre of the circle and the clock.
@@ -71,7 +77,7 @@ the first world that is opened, once.)
 ## The day
 
 1. **Discussion.** The day starts with no timer: players walk around and talk privately or publicly for as long as
-   the Storyteller lets them. When the Storyteller wants one, **Set time…** (in the cog's menu) starts a timer; it
+   the Storyteller lets them. When the Storyteller wants one, **Set timer…** (in the cog's menu, or key **Z**) starts a timer; it
    offers the settings' discussion time (5 minutes by default). The time left then shows in the middle of the circle,
    in the world and in every grimoire, and a note sounds 10 seconds before the end.
 2. **Nominations.** When the time is up (a bell rings), or when the Storyteller presses **Start nominations**, everyone is
@@ -81,7 +87,7 @@ the first world that is opened, once.)
 3. **Dusk.** The Storyteller presses **Dusk: execute <name>** (or **Dusk (no execution)**). The player marked for
    execution, if any, is executed with the animation, and the night begins.
 
-**Set time…** changes the time left of the current part: minutes like `5` or `2:30`, or `0` for no time limit.
+**Set timer…** changes the time left of the current part: minutes like `5` or `2:30`, or `0` for no time limit.
 
 ## Voting
 
@@ -98,7 +104,7 @@ execution by the rules; *Mark for execution* / *Clear the mark* in a player's ri
 Storyteller decides otherwise.
 
 How long the hand takes to reach each player and how long it stops there are settings (`vote.moveSeconds`,
-`vote.pauseSeconds`, 0.6 s and 0.4 s by default). The Storyteller changes them with **Settings…** in the cog's menu
+`vote.pauseSeconds`, 0.6 s and 0.4 s by default). The Storyteller changes them with **Settings** in the cog's menu (or key **Q**)
 (top right of the grimoire), or by editing `settings.json` and reloading. A clock that is counting takes the new
 speed from the hand's next move.
 
@@ -108,7 +114,7 @@ At dusk the player marked for execution is executed; the Storyteller can also pr
 the day. The player is brought to the middle of the circle, the bell tolls three times, and they die (soul fire) or
 survive (a totem flash) in one of eight styles: axe, guillotine, pyre, anvil, judgement, hanging, drowning or
 crucifixion. Then they go back to their cushion, now grey if they died. The style (or *Random*) is a setting, changed
-with **Settings…** in the cog's menu. See [ANIMATIONS.md](ANIMATIONS.md), which also covers the animation pack that the shows'
+with **Settings** in the cog's menu (or key **Q**). See [ANIMATIONS.md](ANIMATIONS.md), which also covers the animation pack that the shows'
 figures need to act their parts.
 
 ## settings.json and clocktower-town.json
@@ -149,7 +155,7 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 
 | Setting | What it does |
 |---|---|
-| `x`, `y`, `z`, `dimension` (world) | The middle of the circle; `y` is the floor the cushions stand on. Set by *Build circle here*. |
+| `x`, `y`, `z`, `dimension` (world) | The middle of the circle; `y` is the floor the chairs stand on. Set by *Build circle here*. |
 | `seats` (world) | Seats placed by hand, by seat number: `{"x": .., "y": .., "z": ..}` or `null` (on the circle). Set by *Its place* in the Town screen. |
 | `homes` (world) | Each seat's home spot, the same way. Set by *Home spot*. |
 | `doors` (world) | Each seat's home door: `{"x": .., "y": .., "z": .., "inside": "north", "width": 1}`, or `null`. Set by *Door*. See [VOICECHAT.md](VOICECHAT.md). |
@@ -163,10 +169,10 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 | `execution.animation` | `false` to skip the shows of executions and revivals (see [ANIMATIONS.md](ANIMATIONS.md)). |
 | `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning` or `crucifixion`: the default for new games. |
 | `nightDeaths.automatic` | `true`: deaths in the night are shown at dawn (or at the town square). `false`: only with *Show night deaths*. |
-| `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `candle`. See [ANIMATIONS.md](ANIMATIONS.md). |
+| `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `clock`. See [ANIMATIONS.md](ANIMATIONS.md). |
 | `clock.drawn` | `true`: the mod's drawn clock (slender hands, a small gear for a hub). `false`: thin bars of gold and iron and a netherite hub, for servers where players don't have the client mod. |
 
-The Storyteller can change everything in `settings.json` with **Settings…** in the cog's menu, top right of the
+The Storyteller can change everything in `settings.json` with **Settings** in the cog's menu (or key **Q**), top right of the
 grimoire (hosts also have it in the lobby). It checks the values, saves the file and applies them at once. You can
 also edit either file and press *Reload config files*, run `/clocktower reload`, or restart. Wrong values fall back
 to the defaults (or, in the world's file, are left out), and the server log says which.

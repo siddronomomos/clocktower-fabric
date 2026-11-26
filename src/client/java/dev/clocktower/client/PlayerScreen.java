@@ -114,6 +114,10 @@ final class PlayerScreen extends GrimoireScreen {
 		if (result != null) {
 			heading("Game over");
 			text(ClientState.str(result, "team", "") + " won. " + ClientState.str(result, "reason", ""), WHITE);
+		} else if ("ended".equals(ClientState.str(s, "phase", ""))) {
+			// Who won is the Storyteller's to show, as who was who is.
+			heading("Game over");
+			text("The Storyteller is opening the grimoire: who won, and who was who.", GREY);
 		}
 
 		if (ClientState.obj(s, "grimoire") != null) {

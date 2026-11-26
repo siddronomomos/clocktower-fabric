@@ -1,0 +1,42 @@
+{
+  "credit": "Clocktower mod: the cape of a player's stand-in in a show (ct.body.reveal.imp). Original work, MIT licence.",
+  "textureSize": [64, 32],
+  "models": [
+    { "part": "cape", "id": "cape", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
+      "animations": [
+        {
+          "var.e0": "(clamp((age-56.0)/6.0,0,1)*clamp((age-56.0)/6.0,0,1)*(3-2*clamp((age-56.0)/6.0,0,1)))",
+          "var.e1": "(clamp((age-70.0)/8.0,0,1)*clamp((age-70.0)/8.0,0,1)*(3-2*clamp((age-70.0)/8.0,0,1)))",
+          "var.e3": "(clamp((age-74.0)/8.0,0,1)*clamp((age-74.0)/8.0,0,1)*(3-2*clamp((age-74.0)/8.0,0,1)))",
+          "var.e4": "(clamp((age-76.0)/10.0,0,1)*clamp((age-76.0)/10.0,0,1)*(3-2*clamp((age-76.0)/10.0,0,1)))",
+          "var.e5": "(clamp((age-0.0)/5.0,0,1)*clamp((age-0.0)/5.0,0,1)*(3-2*clamp((age-0.0)/5.0,0,1)))",
+          "var.e6": "(clamp((age-6.0)/8.0,0,1)*clamp((age-6.0)/8.0,0,1)*(3-2*clamp((age-6.0)/8.0,0,1)))",
+          "var.e7": "(clamp((age-50.0)/6.0,0,1)*clamp((age-50.0)/6.0,0,1)*(3-2*clamp((age-50.0)/6.0,0,1)))",
+          "var.e8": "(clamp((age-14.0)/2.0,0,1)*clamp((age-14.0)/2.0,0,1)*(3-2*clamp((age-14.0)/2.0,0,1)))",
+          "var.e9": "(clamp((age-42.0)/2.0,0,1)*clamp((age-42.0)/2.0,0,1)*(3-2*clamp((age-42.0)/2.0,0,1)))",
+          "var.e10": "(clamp((age-23.0)/3.0,0,1)*clamp((age-23.0)/3.0,0,1)*(3-2*clamp((age-23.0)/3.0,0,1)))",
+          "var.e11": "(clamp((age-26.0)/3.0,0,1)*clamp((age-26.0)/3.0,0,1)*(3-2*clamp((age-26.0)/3.0,0,1)))",
+          "var.evil": "if(health<15,1,0)",
+          "var.good": "1-var.evil",
+          "var.gu": "var.good*(var.e0-var.e1)",
+          "var.er": "var.evil*(var.e0-var.e3)",
+          "var.ef": "var.evil*var.e4",
+          "var.land": "1-var.e5",
+          "var.t": "(0.0-0.15*var.e6+0.15*var.e7)-0.06*var.gu+0.22*var.er-0.05*var.ef",
+          "var.s": "0",
+          "var.k": "0",
+          "var.y": "sin(age*1.5)*0.7*(var.e8-var.e9)-3.0*(var.e10-var.e11)-2.5*var.land+max(0,12-12*cos(var.k*1.5708)-2*sin(var.k*1.5708))-1.0*var.gu+sin(age*1.6)*0.5*var.er",
+          "var.capeRx": "var.t",
+          "var.capeRz": "var.s",
+          "var.capeTx": "0+12.0*sin(var.s)",
+          "var.capeTy": "0+var.y+12.0*(2-cos(var.t)-cos(var.s))",
+          "var.capeTz": "0-12.0*sin(var.t)",
+          "cape.rx": "cape.rx-var.capeRx",
+          "cape.rz": "cape.rz+var.capeRz",
+          "cape.tx": "cape.tx+var.capeTx+2.0*sin(var.capeRx)*sin(var.capeRz)",
+          "cape.ty": "cape.ty+var.capeTy-2.0*sin(var.capeRx)*cos(var.capeRz)",
+          "cape.tz": "cape.tz+var.capeTz+2.0*cos(var.capeRx)-2.0"
+        }
+      ] }
+  ]
+}

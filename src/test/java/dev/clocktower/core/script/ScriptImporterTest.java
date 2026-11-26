@@ -20,11 +20,11 @@ class ScriptImporterTest {
 		Script script = importer.importScript("""
 			[
 			  {"id": "_meta", "name": "Test Town", "author": "Sam"},
-			  "empath", {"id": "beekeeper"}, "Chef", "poisoner", "imp", "scapegoat", "almanac"
+			  "empath", {"id": "washerwoman"}, "Monk", "poisoner", "imp", "scapegoat", "doomsayer"
 			]""");
 		assertEquals("Test Town", script.name());
 		assertEquals("Sam", script.author());
-		assertEquals(List.of("empath", "beekeeper", "chef", "poisoner", "imp", "scapegoat", "almanac"),
+		assertEquals(List.of("empath", "washerwoman", "monk", "poisoner", "imp", "scapegoat", "doomsayer"),
 			script.characters().stream().map(RoleDefinition::id).toList());
 		assertEquals(3, script.charactersOfType(CharacterType.TOWNSFOLK).size());
 		assertEquals(1, script.charactersOfType(CharacterType.TRAVELLER).size());
@@ -32,7 +32,7 @@ class ScriptImporterTest {
 		assertEquals(1, script.jinxes().size(), "the pack's Empath/Poisoner jinx applies");
 		assertNull(script.firstNightOrder());
 
-		Script untitled = importer.importScript("[\"empath\", \"beekeeper\", \"chef\", \"poisoner\", \"imp\"]");
+		Script untitled = importer.importScript("[\"empath\", \"washerwoman\", \"monk\", \"poisoner\", \"imp\"]");
 		assertEquals("Untitled script", untitled.name(), "without a _meta entry");
 		assertEquals("", untitled.author());
 	}
@@ -41,7 +41,7 @@ class ScriptImporterTest {
 	void importsCustomCharacterDefinitions() {
 		Script script = importer.importScript("""
 			[
-			  "empath", "beekeeper", "chef", "poisoner", "imp",
+			  "empath", "washerwoman", "monk", "poisoner", "imp",
 			  {"id": "wayfarer", "name": "Wayfarer", "team": "traveler", "ability": "Pass through.",
 			   "otherNight": 12.5, "otherNightReminder": "Wake them.", "reminders": ["Visited"],
 			   "remindersGlobal": ["Marked"], "setup": true, "image": "https://example.invalid/w.png"}
@@ -61,7 +61,7 @@ class ScriptImporterTest {
 		Script script = importer.importScript("""
 			[
 			  {"id": "empath", "name": "Empath (variant)", "team": "townsfolk", "ability": "Something else."},
-			  "beekeeper", "chef", "poisoner", "imp"
+			  "washerwoman", "monk", "poisoner", "imp"
 			]""");
 		assertEquals("Empath (variant)", script.find("empath").orElseThrow().name());
 		assertTrue(script.warnings().getFirst().contains("defines its own version of \"empath\""));
@@ -72,7 +72,7 @@ class ScriptImporterTest {
 	void scriptJinxesApplyWhenBothCharactersAreOnTheScript() {
 		Script script = importer.importScript("""
 			[
-			  "empath", "beekeeper", "chef", "poisoner", "imp",
+			  "empath", "washerwoman", "monk", "poisoner", "imp",
 			  {"id": "mirror", "name": "Mirror", "team": "outsider", "ability": "Reflect.",
 			   "jinxes": [{"id": "imp", "reason": "Special rule."}, {"id": "nowhere", "reason": "Off script."}]}
 			]""");
@@ -85,11 +85,11 @@ class ScriptImporterTest {
 	void metaNightOrderGetsMissingMarkersAdded() {
 		Script script = importer.importScript("""
 			[
-			  {"id": "_meta", "name": "Ordered", "firstNight": ["beekeeper", "empath"],
+			  {"id": "_meta", "name": "Ordered", "firstNight": ["washerwoman", "empath"],
 			   "otherNight": ["imp", "dawn", "empath"]},
-			  "empath", "beekeeper", "chef", "poisoner", "imp"
+			  "empath", "washerwoman", "monk", "poisoner", "imp"
 			]""");
-		assertEquals(List.of("dusk", "minioninfo", "demoninfo", "beekeeper", "empath", "dawn"), script.firstNightOrder());
+		assertEquals(List.of("dusk", "minioninfo", "demoninfo", "washerwoman", "empath", "dawn"), script.firstNightOrder());
 		assertEquals(List.of("dusk", "imp", "dawn", "empath"), script.otherNightOrder());
 		assertTrue(script.warnings().stream().anyMatch(w -> w.contains("\"firstNight\" had no dusk")));
 		assertTrue(script.warnings().stream().anyMatch(w -> w.contains("\"otherNight\" had no dusk")));
@@ -98,11 +98,11 @@ class ScriptImporterTest {
 	@Test
 	void scriptNightOrderOverridesTheServerDefaultOnlyWhereGiven() {
 		NightOrderSheet server = new NightOrderSheet(List.of("dusk", "minioninfo", "demoninfo", "dawn"),
-			List.of("dusk", "chef", "dawn"));
+			List.of("dusk", "monk", "dawn"));
 		Script script = importer.importScript("""
 			[
 			  {"id": "_meta", "firstNight": ["dusk", "minioninfo", "demoninfo", "empath", "dawn"]},
-			  "empath", "beekeeper", "chef", "poisoner", "imp"
+			  "empath", "washerwoman", "monk", "poisoner", "imp"
 			]""");
 		NightOrderSheet sheet = script.nightOrderSheet(server);
 		assertEquals(List.of("dusk", "minioninfo", "demoninfo", "empath", "dawn"), sheet.firstNight());
@@ -115,7 +115,7 @@ class ScriptImporterTest {
 		Script script = importer.importScript("""
 			[
 			  {"id": "_meta", "otherNight": ["dusk", "minioninfo", "imp", "dawn"]},
-			  "empath", "beekeeper", "chef", "poisoner", "imp"
+			  "empath", "washerwoman", "monk", "poisoner", "imp"
 			]""");
 		assertEquals(List.of("dusk", "imp", "dawn"), script.otherNightOrder());
 		assertTrue(script.warnings().getFirst().contains("only happens on the first night"));
@@ -126,7 +126,7 @@ class ScriptImporterTest {
 		Script script = importer.importScript("""
 			[
 			  {"id": "_meta", "bootlegger": ["Rule one.", "Rule two."]},
-			  "empath", "beekeeper", "chef", "poisoner", "imp"
+			  "empath", "washerwoman", "monk", "poisoner", "imp"
 			]""");
 		assertEquals(List.of("Rule one.", "Rule two."), script.extraRules());
 	}
@@ -178,7 +178,7 @@ class ScriptImporterTest {
 	@Test
 	void scriptWithoutADemonIsRefused() {
 		DataValidationException e = assertThrows(DataValidationException.class,
-			() -> importer.importScript("[\"empath\", \"beekeeper\", \"chef\", \"poisoner\"]"));
+			() -> importer.importScript("[\"empath\", \"washerwoman\", \"monk\", \"poisoner\"]"));
 		assertEquals(List.of("The script has no Demon, so no game can be set up from it."), e.problems());
 	}
 
@@ -186,10 +186,10 @@ class ScriptImporterTest {
 	void badMetaNightOrderIsAProblem() {
 		DataValidationException e = assertThrows(DataValidationException.class, () -> importer.importScript("""
 			[
-			  {"id": "_meta", "firstNight": ["dusk", "minioninfo", "demoninfo", "beekeeper", "beekeeper", "dawn"]},
-			  "empath", "beekeeper", "chef", "poisoner", "imp"
+			  {"id": "_meta", "firstNight": ["dusk", "minioninfo", "demoninfo", "washerwoman", "washerwoman", "dawn"]},
+			  "empath", "washerwoman", "monk", "poisoner", "imp"
 			]"""));
-		assertEquals(List.of("Entry 1 (\"_meta\") night order: \"firstNight\" lists \"beekeeper\" more than once."),
+		assertEquals(List.of("Entry 1 (\"_meta\") night order: \"firstNight\" lists \"washerwoman\" more than once."),
 			e.problems());
 	}
 

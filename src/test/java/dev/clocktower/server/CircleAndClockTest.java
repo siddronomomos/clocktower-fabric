@@ -56,6 +56,13 @@ class CircleAndClockTest {
 		return commands.stream().filter(c -> c.contains(text)).toList();
 	}
 
+	/** The steps up (positive) and down by which a figure with this tag was moved, in order. */
+	private List<Double> steps(String tag) {
+		String prefix = "execute as @e[tag=" + tag + ",limit=1] at @s run tp @s ~ ~";
+		return commands.stream().filter(c -> c.startsWith(prefix) && c.endsWith(" ~"))
+			.map(c -> Double.parseDouble(c.substring(prefix.length(), c.length() - 2))).toList();
+	}
+
 	// ------------------------------------------------------------ clock
 
 	@Test
@@ -130,6 +137,13 @@ class CircleAndClockTest {
 		assertEquals(5, cushions.size());
 		assertTrue(cushions.stream().allMatch(c -> c.contains("color:\"red\"") && c.contains("Invulnerable:1b") && c.contains("\"ct_seat\"")), cushions.toString());
 		assertTrue(cushions.getFirst().contains("Rotation:[0f,0f]"), "the seat to the north faces south, at the centre");
+		// Each lies on the seat of a chair turned the same way, with a padded back the colour of the cushion.
+		assertTrue(cushions.stream().allMatch(c -> c.contains(" " + (64 + CircleStage.SEAT_HEIGHT) + " ")), "on the seat of its chair");
+		List<String> pads = commandsMatching("\"ct_pad\"").stream().filter(c -> c.contains("summon minecraft:block_display ")).toList();
+		assertEquals(5, pads.size());
+		assertTrue(pads.stream().allMatch(c -> c.contains("block_state:\"minecraft:red_wool\"")), pads.toString());
+		assertEquals(5 * CircleStage.CHAIR_PARTS, commandsMatching("\"ct_chair\"").stream().filter(c -> c.contains("summon minecraft:block_display ")).count());
+		assertTrue(pads.getFirst().contains("Rotation:[0f,0f]"), "turned like its cushion");
 		assertEquals(5, commandsMatching("ride ").stream().filter(c -> c.contains("mount @e")).count(), "everyone is seated");
 		int cleared = commands.indexOf("kill @e[tag=clocktower]");
 		assertTrue(cleared >= 0 && cleared < commands.indexOf(commandsMatching("summon ").getFirst()), "the old circle goes first");
@@ -186,6 +200,8 @@ class CircleAndClockTest {
 		commands.clear();
 		controller.kill(host, "Player2");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s2") && c.contains("color:\"gray\"")), "a dead player's cushion is grey");
+		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_pad,tag=ct_s2") && c.contains("block_state:\"minecraft:gray_wool\"")),
+			"and so is the padded back of their chair");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s2") && c.contains("☠ Dead (ghost vote)")));
 
 		commands.clear();
@@ -198,6 +214,7 @@ class CircleAndClockTest {
 		controller.closeVote(host);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s3") && c.contains("Glowing:1b")));
 		assertTrue(commands.contains("team join ct_marked @e[tag=ct_cushion,tag=ct_s3]"), "its glow is red: the colour of its team");
+		assertTrue(commands.contains("team join ct_marked @e[tag=ct_pad,tag=ct_s3]"), "the back of the chair glows red with it");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Marked for execution")));
 		assertTrue(chat.lastState(p(1).id()).get("aboutToDie").getAsInt() == 3, "players' screens show it too");
 	}
@@ -313,8 +330,14 @@ class CircleAndClockTest {
 			&& summon.contains("mainhand:{id:\"minecraft:iron_axe\",count:1}"), summon);
 		assertEquals(0, commandsMatching("minecraft:armor_stand").size(), "no armor stands");
 		assertEquals(0, commandsMatching("Pose:{").size(), "no arm is posed by the server");
-		// The stand-in kneels (it is lowered a step a tick), is struck (it flashes red), and a pool of blood spreads.
-		assertEquals(Shows.KNEEL_TO - Shows.KNEEL_FROM, commands.stream().filter(c -> c.equals("execute as @e[tag=ct_condemned,limit=1] at @s run tp @s ~ ~-0.045 ~")).count());
+		// The stand-in kneels (it is lowered a step a tick, as the pack folds its legs back: hardly at first, so that its
+		// legs rest on the floor all the way down), is struck (it flashes red), and a pool of blood spreads.
+		List<Double> kneel = steps("ct_condemned");
+		assertEquals(-Shows.KNEEL_DEPTH, kneel.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "down to kneeling: " + kneel);
+		assertEquals(Shows.KNEEL_DEPTH, Shows.kneelDepth(1), 1e-9);
+		assertTrue(kneel.stream().allMatch(step -> step < 0 && step > -0.1), kneel.toString());
+		assertTrue(kneel.size() < Shows.KNEEL_TO - Shows.KNEEL_FROM && -kneel.getFirst() < -kneel.get(kneel.size() / 2) / 3,
+			"not at all until the legs have turned a little, then slowly: " + kneel);
 		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run damage @s 1 minecraft:out_of_world"));
 		assertEquals(1, commandsMatching("\"ct_head\"").stream().filter(c -> c.contains("summon")).count(), "their head comes off");
 		assertEquals(1, commandsMatching("\"ct_pool\"").stream().filter(c -> c.contains("summon")).count());
@@ -337,11 +360,13 @@ class CircleAndClockTest {
 		// The executioner and the stand-in have the names of the clips in which the axe stops and they get up again.
 		assertEquals(1, commandsMatching("CustomName:\"Executioner.axe.survives\"").size());
 		assertEquals(1, commandsMatching("CustomName:\"" + Shows.BODY_AXE_SURVIVES + "\"").size());
-		assertEquals(Shows.RISE_TO - Shows.RISE_FROM, commands.stream().filter(c -> c.equals("execute as @e[tag=ct_condemned,limit=1] at @s run tp @s ~ ~0.052 ~")).count(),
-			"they get up again");
+		List<Double> rise = steps("ct_condemned").stream().filter(step -> step > 0).toList();
+		assertEquals(Shows.KNEEL_DEPTH, rise.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "they get up again: " + rise);
+		assertEquals(0, steps("ct_condemned").stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "back where they stood");
 		assertEquals(0, commandsMatching("\"ct_head\"").size(), "they keep their head");
 		assertEquals(0, commandsMatching("\"ct_pool\"").size(), "no blood");
-		assertEquals(1, commandsMatching("totem_of_undying").size());
+		assertEquals(1, commandsMatching("summon minecraft:item_display").stream().filter(c -> c.contains("totem_of_undying")).count(), "a totem pops out of them");
+		assertEquals(1, commandsMatching("spared!").size(), "they are spared");
 		assertEquals(1, commandsMatching("item.shield.block").size());
 		assertEquals(0, commandsMatching("soul_fire_flame").size());
 	}
@@ -417,7 +442,7 @@ class CircleAndClockTest {
 		assertEquals(times, Settings.parse(times.toJson(), new ArrayList<>()));
 		Settings bad = Settings.parse("{\"nightDeaths\":{\"style\":\"meteor\"}}", problems);
 		assertEquals(NightDeathStyle.RANDOM, bad.nightDeaths().style());
-		assertTrue(problems.getLast().contains("must be one of random, reaper, crows, ghost, candle"));
+		assertTrue(problems.getLast().contains("must be one of random, reaper, crows, ghost, clock"));
 		assertTrue(Settings.defaults().nightDeaths().automatic());
 		assertTrue(Settings.defaults().drawnClock());
 	}

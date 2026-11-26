@@ -738,6 +738,9 @@ public final class Controller {
 			Game game = session.game;
 			if (game.phase() != Phase.ENDED) {
 				game.announce("The Storyteller has ended the game.");
+			} else {
+				// A result the Storyteller never showed is told now, so nobody is left wondering who won.
+				game.announceResult();
 			}
 			revealGrimoire(game);
 			flush();
@@ -2888,23 +2891,39 @@ public final class Controller {
 	}
 
 	/**
-	 * The game is won. The ending plays in the square: everyone becomes a spectator with a stand-in in their seat,
-	 * and the winning side is written over the circle and across everyone's screen. Nobody's character is shown
-	 * yet: the Storyteller reveals them, one click a player (or all the rest at once).
+	 * The game is over, and the grimoire is about to be opened, as in the app: everyone becomes a spectator with a
+	 * stand-in in their seat, and a token lies face down over every seat. Who won isn't shown yet, nor anybody's
+	 * character: the Storyteller shows the result when they choose ({@link #showResult}), and each player with a click
+	 * ({@link #reveal}) or all the rest at once ({@link #revealAll}).
 	 */
 	private void gameOver() {
-		dev.clocktower.core.GameResult result = session.game.result().orElse(null);
-		if (result == null) {
+		if (session.game.result().isEmpty()) {
 			return;
 		}
-		boolean good = result.winner() == Team.GOOD;
 		session.atHome = false;
 		toTownSquare();
-		stage.gameOver(good);
-		String title = (good ? "Good" : "Evil") + " wins";
-		audienceIds().forEach(id -> stage.title(id, title, result.reason(), good ? "aqua" : "red"));
+		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList());
+		audienceIds().forEach(id -> stage.title(id, "The game is over", "The grimoire is about to be opened", "gold"));
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
-			"The game is over. Click a player in your grimoire to show everyone their character, or press \"Reveal everyone\"."));
+			"The game is over. In your grimoire, \"Game result\" shows everyone who won; a click on a player shows everyone their"
+				+ " character, and \"Remaining players\" shows all the rest."));
+	}
+
+	/** After the game: tells everyone who won, with the ending in the square and across their screens. */
+	public void showResult(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			requireEnded();
+			if (!session.game.announceResult()) {
+				throw new GameRuleException("Everyone has been told who won already.");
+			}
+			flush();
+			dev.clocktower.core.GameResult result = session.game.result().orElseThrow();
+			boolean good = result.winner() == Team.GOOD;
+			stage.gameOver(good);
+			String title = (good ? "Good" : "Evil") + " wins";
+			audienceIds().forEach(id -> stage.title(id, title, result.reason(), good ? "aqua" : "red"));
+		});
 	}
 
 	/** After the game: shows everyone a player's character (the Storyteller clicked them in the grimoire). */
@@ -2936,8 +2955,12 @@ public final class Controller {
 		});
 	}
 
-	/** When everyone is revealed at once, each reveal starts this long after the one before. */
-	static final int REVEAL_GAP_TICKS = 14;
+	/**
+	 * When the remaining players are revealed, each reveal starts this long after the one before: one at a time round
+	 * the circle, as in the app, but slower. A figure's light lands, and it starts to act its character out, just as
+	 * the one before finishes and shows its side: every emote has its moment.
+	 */
+	public static final int REVEAL_GAP_TICKS = Shows.EMOTE_TO;
 
 	private void requireEnded() {
 		if (session.game.phase() != Phase.ENDED) {
@@ -2968,7 +2991,9 @@ public final class Controller {
 		String line = whoWas(seat);
 		audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, line)));
 		String shown = secretCharacter(seat).map(role -> role.name() + " (" + seat.trueRole().name() + ")").orElse(seat.trueRole().name());
-		stage.reveal(seatView(seat), shown, seat.trueRole().type().name().toLowerCase(Locale.ROOT), seat.team() == Team.GOOD, delay);
+		// A Drunk who believed they were the Chef is shown, and acted out, as the Drunk.
+		RoleDefinition acted = secretCharacter(seat).orElse(seat.trueRole());
+		stage.reveal(seatView(seat), acted.id(), shown, acted.type().name().toLowerCase(Locale.ROOT), seat.team() == Team.GOOD, delay);
 		return true;
 	}
 
