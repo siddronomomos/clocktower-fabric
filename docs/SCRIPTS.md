@@ -110,13 +110,17 @@ To use **newer files** than the mod's copies (a new character has been released,
 
 Files in that folder replace the mod's copies as a whole. Either way, the server has:
 
-- **Every released character**, with ability text, reminders and jinxes. They have no automatic behaviour: wake the
-  player, show cards and place tokens yourself, as with any custom character.
+- **Every released character**, with ability text, reminders and jinxes. The mod works out the abilities of some of
+  them (see [ABILITIES.md](ABILITIES.md#the-official-characters-and-the-night-helper)); the rest you run by hand: wake
+  the player, show cards and place tokens yourself, as with any custom character.
 - **Three scripts:** Trouble Brewing (`tb`), Sects & Violets (`snv`) and Bad Moon Rising (`bmr`), each with that
   edition's characters and Travellers. Choose them in the grimoire with *Choose script…*. Fabled and Loric can be added
   to any game with *Add Fabled…*.
 - **The night order** from `nightsheet.json`, unless you have your own `night_order.json`, which wins.
 
 If a character in `roles.json` has the same id as one already loaded (from `packs/`), the earlier one
-is kept and the server log says which was left out. Setup changes (such as extra Outsiders) aren't applied
-automatically for these characters: adjust the deal yourself before starting.
+is kept and the server log says which was left out.
+
+A random deal follows the setup changes of the characters the mod runs: the Baron's two extra Outsiders, the Fang Gu's
+one more, the Vigormortis's one fewer. For any other character that changes the setup (the Godfather, the Balloonist...),
+adjust the deal yourself before starting.

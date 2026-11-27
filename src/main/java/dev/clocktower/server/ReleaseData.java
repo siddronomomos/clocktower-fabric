@@ -17,9 +17,9 @@ import java.util.Set;
  * release.botc.app/resources (the {@code botc-release} repository): {@code roles.json},
  * {@code jinxes.json} and {@code nightsheet.json}.
  *
- * <p>These files are not part of the mod. A server owner copies them into
- * {@code config/clocktower/botc/} for their own games, and this class turns them into
- * a role pack plus one script per base edition.
+ * <p>A copy of them comes with the mod; a server owner can put newer ones in
+ * {@code config/clocktower/botc/}. This class turns them into a role pack plus one
+ * script per base edition.
  */
 final class ReleaseData {
 	/** The base editions that become scripts: edition id, script key, script name. */

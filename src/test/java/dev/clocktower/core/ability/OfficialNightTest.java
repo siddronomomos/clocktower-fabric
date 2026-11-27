@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The night helper with the official characters of the base editions: the behaviours the mod gives them
  * ({@code clocktower/official-behaviours.json}), who wakes tonight and why not, and what may change what they learn.
- * The characters are stand-ins with the official ids and the mod's behaviours (the official text isn't in the mod).
+ * The characters are stand-ins with the official ids and the mod's behaviours; their official text plays no part here.
  */
 class OfficialNightTest {
 	/** Official ids, with a name and type, for the stand-ins. */
