@@ -118,3 +118,5 @@ among other things requires community content to be free and non-commercial.
 - [docs/ABILITIES.md](docs/ABILITIES.md): how abilities work, behaviour kinds, the official characters the mod runs, and the night helper
 - [docs/RULES-NOTES.md](docs/RULES-NOTES.md): every rule interpretation the engine makes
 - [CREDITS.md](CREDITS.md): asset licenses
+- [LICENSE](LICENSE): the MIT licence for the mod's code and original art. It doesn't cover the official game data
+  and the art redrawn from the official emblems, which are The Pandemonium Institute's; see [CREDITS.md](CREDITS.md)
