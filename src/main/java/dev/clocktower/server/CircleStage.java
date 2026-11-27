@@ -680,8 +680,13 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void title(UUID who, String title, String subtitle, String colour) {
+		title(who, title, subtitle, colour, 70);
+	}
+
+	@Override
+	public void title(UUID who, String title, String subtitle, String colour, int stayTicks) {
 		String as = "execute as " + who + " run title @s ";
-		run(as + "times 10 70 20");
+		run(as + "times 10 " + stayTicks + " " + (stayTicks < 70 ? 12 : 20));
 		run(as + "subtitle {text:\"" + escape(subtitle) + "\",color:\"white\"}");
 		run(as + "title {text:\"" + escape(title) + "\",color:\"" + colour + "\",bold:true}");
 	}
@@ -815,8 +820,24 @@ public final class CircleStage implements Stage {
 	public static final int REVEAL_TICKS = Shows.REVEAL_TICKS;
 
 	/** When the game is over: how long until the tokens have dropped into place over a circle of this many seats. */
+	/** The stage's own count of ticks: what is scheduled is scheduled by it. */
+	long now() {
+		return now;
+	}
+
+	/** How far the seats are from the middle of the circle, as it is built now. */
+	double radius() {
+		return settings.circle().radiusFor(builtSeats.size());
+	}
+
+	/** How long the words of the end of the game stay on a screen: see {@link Shows#OVER_WORDS}. */
+	public static final int OVER_WORDS = Shows.OVER_WORDS;
+	public static final int RESULT_WORDS = Shows.RESULT_WORDS;
+	/** The curtain call is over, and the book shut, this long after the last reveal began (when everyone knows who won). */
+	public static final int CURTAIN_OVER = Shows.CURTAIN_OVER;
+
 	public static int tokensSettled(int seats) {
-		return Shows.TOKENS_FROM + seats * 3 + 8;
+		return Shows.tokensSettled(seats);
 	}
 
 	@Override
@@ -900,6 +921,7 @@ public final class CircleStage implements Stage {
 			Shows.fromSpectator(seat.player()).forEach(this::run);
 		}
 		scheduled.clear();
+		shows.endingOver();
 		removeAll();
 		pendingSeats.clear();
 		pendingShows.clear();

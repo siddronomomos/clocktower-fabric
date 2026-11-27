@@ -149,15 +149,16 @@ changes while it is open). Nothing in it can be clicked, and the Demon's bluffs 
 
 **The end of the game** works as in the app. *End the game…* asks **who won**: *Good won*, *Evil won*, or *Nobody:
 close the game*. (A win the mod noticed asks the same with *Confirm win*.) With a winner the game is over: everyone
-watches as a spectator, and a token lies face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)). Nothing is
-shown yet. **Who won, and who was who, are yours to show**, in any order, with the three buttons under the circle:
+watches as a spectator, the grimoire comes up in the middle of the circle as a great book and opens, and a token flies
+out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)). Nothing is shown yet. **Who won, and who was who, are yours to show**, in any order, with the three buttons under the circle:
 
-- **Game result** shows everyone who won: across their screens, over the circle, and in their grimoires. Until then
-  only you know;
+- **Game result** shows everyone who won: across their screens, over the circle with rockets, and in their grimoires.
+  Until then only you know. Whoever has been revealed takes it as a winner or a loser does, and so does whoever is
+  revealed afterwards;
 - players still hidden are ringed in gold in your grimoire. **Click a player to show everyone who they were**: their
   token turns over at their seat, their figure gets up and acts their character out, and then shows its side. A line
   in the chat and their token in everyone's grimoire say it too. **Remaining players** shows all the rest, one after
-  another round the circle;
+  another round the circle. When everyone has been shown, and who won, they all take a bow and the book shuts;
 - **Close the game** when you are done. Whatever you didn't show (who won, whoever you didn't reveal) is said in the
   chat then, so nobody is left wondering.
 

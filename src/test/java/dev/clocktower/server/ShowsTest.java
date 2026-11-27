@@ -644,12 +644,31 @@ class ShowsTest {
 		assertTrue(commands.contains("execute as " + host.id() + " run title @s title {text:\"The game is over\",color:\"gold\",bold:true}"));
 		assertTrue(matching("Good wins").isEmpty(), "who won isn't shown yet");
 
-		// A token drops into place over every seat, face down, with its player's name under it (the stand-in in the
-		// seat shows no name): its face, the mark on its back, and the name.
-		ticks(Shows.TOKENS_FROM + 5 * 3 + 8);
+		// The grimoire itself comes up out of the floor in the middle: a book, shut, standing on its spine (each half
+		// its pages, its cover and two gold corners). It falls open, and there is writing in it.
+		ticks(Shows.BOOK_OPENS - 3);
+		List<String> book = matching("\"" + Shows.BOOK + "\"").stream().filter(c -> c.contains("summon minecraft:block_display")).toList();
+		assertEquals(9, book.size(), "two halves of four pieces, and the spine");
+		assertTrue(book.stream().allMatch(c -> c.contains("\"ct_ending\"")), "it goes with the rest when the game is closed");
+		String pages = book.stream().filter(c -> c.contains("\"ct_book_e_pages\"")).findFirst().orElseThrow();
+		assertTrue(pages.contains("left_rotation:[0f,0f,0.70711f,0.70711f]"), "shut: its halves stand upright. " + pages);
+		assertTrue(matching("font:\"minecraft:alt\"").isEmpty(), "nothing can be read in a shut book");
+		ticks(Shows.BOOK_OPEN_TICKS + 2);
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as @e[tag=ct_book_e_pages] run data merge entity @s ")
+			&& c.contains("left_rotation:[0f,0f,0.00000f,1.00000f]")), "open: its east half lies flat");
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as @e[tag=ct_book_w_pages] run data merge entity @s ")
+			&& c.contains("left_rotation:[0f,0f,1.00000f,0.00000f]")), "and its west half, the other way");
+		assertEquals(2, matching("font:\"minecraft:alt\"").size(), "a page of writing on each side");
+
+		// Out of it flies a token for every seat, to its place over the seat, face down, with its player's name under
+		// it when it gets there (the stand-in in the seat shows no name): its face, the mark on its back, and the name.
+		ticks(Shows.tokensSettled(5) - Shows.BOOK_OPENS - Shows.BOOK_OPEN_TICKS);
 		for (int seat = 1; seat <= 5; seat++) {
 			List<String> token = matching("\"ct_ending_s" + seat + "_token\"").stream().filter(c -> c.contains("summon minecraft:text_display")).toList();
 			assertEquals(2, token.size(), "seat " + seat);
+			assertTrue(token.stream().allMatch(c -> c.contains(" " + CircleStage.num(64 + Shows.BOOK_HEIGHT + 0.35) + " ")), "it comes out of the book: " + token);
+			String flies = "execute as @e[tag=ct_ending_s" + seat + "_token] run tp @s ";
+			assertTrue(commands.stream().anyMatch(c -> c.startsWith(flies) && c.contains(" " + CircleStage.num(64 + Shows.TOKEN_HEIGHT) + " ")), "and flies to its seat");
 			assertTrue(token.stream().allMatch(c -> c.contains("font:\"" + Tokens.FONT + "\"")), token.toString());
 			int at = seat;
 			assertTrue(token.stream().anyMatch(c -> c.contains("\"ct_ending_s" + at + "_face\"") && c.contains("text:\"" + Tokens.face().text() + "\"")),
@@ -666,14 +685,14 @@ class ShowsTest {
 		// centre on the token's spot at any size. So a token swells about its own middle, and what is on it stays in
 		// the middle of it.
 		double[] face = box(commands.stream().filter(c -> c.startsWith("execute as @e[tag=ct_ending_s1_face] run data merge entity @s "
-			+ "{start_interpolation:0,interpolation_duration:5,")).findFirst().orElseThrow());
+			+ "{start_interpolation:0,interpolation_duration:" + (Shows.TOKEN_FLIGHT - 1) + ",")).findFirst().orElseThrow());
 		assertEquals(Shows.TOKEN_SIZE, face[3], 1e-9);
 		assertEquals(Shows.TOKEN_SIZE, face[4], 1e-9);
 		assertEquals(Tokens.face().x() * Shows.TOKEN_SIZE, face[0], 1e-4);
 		assertEquals(Tokens.face().y() * Shows.TOKEN_SIZE, face[1], 1e-4);
 		assertEquals(0, face[2], 1e-9);
 		double[] mark = box(commands.stream().filter(c -> c.startsWith("execute as @e[tag=ct_ending_s1_icon] run data merge entity @s "
-			+ "{start_interpolation:0,interpolation_duration:5,")).findFirst().orElseThrow());
+			+ "{start_interpolation:0,interpolation_duration:" + (Shows.TOKEN_FLIGHT - 1) + ",")).findFirst().orElseThrow());
 		assertEquals(Tokens.mark().x() * Shows.TOKEN_SIZE, mark[0], 1e-4);
 		assertEquals(Tokens.mark().y() * Shows.TOKEN_SIZE, mark[1], 1e-4);
 		assertTrue(mark[2] > 0, "what is on a token's face is drawn just in front of it, never in it");
@@ -688,8 +707,14 @@ class ShowsTest {
 		assertTrue(commands.contains("execute as " + host.id() + " run title @s title {text:\"Good wins\",color:\"aqua\",bold:true}"));
 		String banner = matching("\"ct_ending_banner\"").getFirst();
 		assertTrue(banner.contains("summon minecraft:text_display") && banner.contains("text:{text:\"Good wins\",color:\"aqua\",bold:true}"), banner);
-		ticks(120);
-		assertFalse(matching("particle minecraft:firework ").isEmpty(), "good wins with fireworks");
+		assertTrue(banner.contains(" " + CircleStage.num(64 + Shows.BOOK_HEIGHT + 0.4) + " "), "it comes up out of the book: " + banner);
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as @e[tag=ct_ending_banner] run tp @s ")
+			&& c.contains(" " + CircleStage.num(64 + Shows.BANNER_HEIGHT) + " ")), "and rises over the circle");
+		ticks(Shows.RESULT_TICKS);
+		assertEquals(Shows.ROCKETS, matching("playsound minecraft:entity.firework_rocket.launch").size(), "rockets go up all round");
+		assertEquals(Shows.ROCKETS, matching("particle minecraft:scrape ").size(), "and burst in good's colours");
+		assertTrue(matching("smooth_red_sandstone").isEmpty(), "the book's pages only turn red for evil");
+		assertTrue(matching("Health:").isEmpty(), "nobody has been revealed: nobody takes it yet");
 
 		// A reveal: Player4 is the Imp, the Demon. A white light comes down on the seat; the token turns over; the
 		// stand-in makes room for the player's figure, on its feet in front of the seat. The animation pack picks the
@@ -701,7 +726,9 @@ class ShowsTest {
 		String figure = matching("\"ct_ending_s4_figure\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
 		assertTrue(figure.contains("CustomName:\"ct.body.reveal.imp\""), figure);
 		assertTrue(figure.contains("profile:{name:\"Player4\"}"), figure);
-		assertTrue(figure.contains("Health:" + Shows.EVIL_HEALTH + "f"), figure);
+		// Its health says more now that everyone knows who won: evil, and it lost.
+		assertEquals(8, Shows.health(false, false, false));
+		assertTrue(figure.contains("Health:8f"), figure);
 		assertTrue(commands.contains("execute as @e[tag=ct_standin_s4] at @s run tp @s ~ ~300 ~"), "the stand-in makes room for it");
 		String turned = "execute as @e[tag=ct_ending_s4_icon] run data merge entity @s {text:{text:\"";
 		assertTrue(commands.stream().anyMatch(c -> c.startsWith(turned + Tokens.icon("imp", "demon", "n").text() + "\"")), "face up: the character's icon");
@@ -718,6 +745,17 @@ class ShowsTest {
 		assertTrue(commands.contains("team join ct_evil @e[tag=ct_ending_s4_figure]"));
 		assertTrue(commands.contains("execute as @e[tag=ct_ending_s4_figure] run data merge entity @s {Glowing:1b}"));
 		assertFalse(matching("entity.ender_dragon.growl").isEmpty(), "the Demon gets the loudest entrance");
+		// Before all that the book turned a page and sent a spark to the token, to a roll of drums; the Demon arrives in
+		// rings of fire, and every other token shudders; a red plate spreads under it; and its token, a loser's, sinks
+		// and goes dull.
+		assertEquals(1, matching("playsound minecraft:item.book.page_turn").size());
+		assertEquals(5, matching("playsound minecraft:block.note_block.snare").size());
+		assertEquals(16, matching("particle minecraft:soul_fire_flame ").stream().filter(c -> c.contains(" 0.03 0.03 0.03 ")).count());
+		assertTrue(commands.contains("execute as @e[tag=ct_seat_token,tag=!ct_ending_s4] at @s run tp @s ~ ~-0.12 ~"));
+		assertEquals(2, matching("\"ct_ending_s4_plate\"").stream().filter(c -> c.contains("minecraft:red_concrete")).count());
+		assertTrue(commands.contains("execute as @e[tag=ct_ending_s4_token] at @s run tp @s ~ ~" + CircleStage.num(-Shows.TOKEN_LOST_DOWN) + " ~"));
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as @e[tag=ct_ending_s4_face] run data merge entity @s {text:{text:\""
+			+ Tokens.face().text() + "\",font:\"" + Tokens.FONT + "\",color:\"#")), "dull");
 		// Both lights have gone back up: the white one as the figure starts to act, so that it is seen plainly.
 		int lifts = commands.indexOf(matching("execute as @e[tag=ct_ending_s4_beam] at @s run tp @s ~ ~12").getFirst());
 		int acts = commands.indexOf(matching("playsound minecraft:entity.blaze.ambient").getFirst());
@@ -730,7 +768,9 @@ class ShowsTest {
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
 		ticks(Shows.REVEAL_TICKS + 2);
 		String good = matching("\"ct_ending_s1_figure\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
-		assertTrue(good.contains("CustomName:\"ct.body.reveal.empath\"") && !good.contains("Health:"), good);
+		assertTrue(good.contains("CustomName:\"ct.body.reveal.empath\"") && good.contains("Health:19f"), "good, and it won: " + good);
+		assertEquals(2, matching("\"ct_ending_s1_plate\"").stream().filter(c -> c.contains("minecraft:light_blue_concrete")).count());
+		assertTrue(commands.contains("execute as @e[tag=ct_ending_s1_token] at @s run tp @s ~ ~" + CircleStage.num(Shows.TOKEN_WON_UP) + " ~"), "a winner's token rises");
 		assertEquals(1, matching("minecraft:light_blue_stained_glass").size(), "Player1 is the Empath: good");
 		assertTrue(commands.contains("team join ct_good @e[tag=ct_ending_s1_figure]"));
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_ending_s1_name") && c.contains("{text:\"Empath\",color:\"aqua\"}")));
@@ -749,6 +789,28 @@ class ShowsTest {
 		assertTrue(Controller.REVEAL_GAP_TICKS + Shows.EMOTE_FROM >= Shows.EMOTE_TO, "the next figure starts to act when this one's emote has ended");
 		controller.handleAction(host, "{\"a\":\"show.characters\"}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
+
+		// The curtain call: everyone has been shown, and who won, so when the last of them has had its moment they all
+		// bow (their health says so to the pack: three less), rockets burst all round at once, and the book shuts.
+		assertTrue(matching("Health:16f").isEmpty() && matching("Health:5f").isEmpty(), "not before the last one has taken the result");
+		commands.clear();
+		ticks(Shows.CURTAIN_OVER - Shows.REVEAL_TICKS);
+		assertEquals(16, Shows.health(true, true, true));
+		assertEquals(5, Shows.health(false, false, true));
+		for (int seat : new int[] {1, 3, 5}) {
+			assertTrue(commands.contains("execute as @e[tag=ct_ending_s" + seat + "_figure] run data merge entity @s {Health:16f}"), "seat " + seat);
+		}
+		// Player2 is the Minion, Player4 the Demon.
+		for (int seat : new int[] {2, 4}) {
+			assertTrue(commands.contains("execute as @e[tag=ct_ending_s" + seat + "_figure] run data merge entity @s {Health:5f}"), "seat " + seat);
+		}
+		assertEquals(Shows.CURTAIN_ROCKETS, matching("playsound minecraft:entity.firework_rocket.launch").size());
+		assertTrue(commands.contains("kill @e[tag=ct_book_open]"), "what was written goes as it shuts");
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as @e[tag=ct_book_e_pages] run data merge entity @s ")
+			&& c.contains("left_rotation:[0f,0f,0.70711f,0.70711f]")), "the book is shut again");
+		commands.clear();
+		ticks(200);
+		assertTrue(matching("Health:").isEmpty() && matching("firework_rocket").isEmpty(), "once");
 
 		// Closing the game: everything goes (the figures without toppling over), and everyone has their game mode back.
 		commands.clear();

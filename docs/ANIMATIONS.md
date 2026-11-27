@@ -183,38 +183,82 @@ gear); with it off, a revived player is simply alive again.
 
 ## The end of the game: the grimoire's reveal
 
-The end works as it does in the app, in the world. When the Storyteller says who won (*End the game…*, or *Confirm
-win*):
+The end works as it does in the app, in the world, and grander. When the Storyteller says who won (*End the game…*,
+or *Confirm win*):
 
 - everyone becomes a spectator, free to fly round, with a stand-in in each chair, until the game is closed. Their
-  screens say **"The game is over"**: not who won, yet;
-- the clock goes, and **a token drops into place over every chair**, face down, one after another round the circle,
-  each to a note a step higher than the last, with its player's name under it. A glint then runs round them twice;
-- **Game result** shows who won: **"Good wins"** or **"Evil wins"** grows over the middle of the circle and across
-  everyone's screen, for good with fireworks and a burst of light, for evil with soul fire, smoke and thunder;
+  screens say **"The game is over"** for a moment: not who won, yet;
+- the clock goes, and **the grimoire itself comes up out of the floor** in the middle of the circle: a great book,
+  shut, standing on its spine, with gold corners. It **falls open**. Light and letters pour out of it; there is
+  writing on its pages, the mod's mark, and a red ribbon to keep the place;
+- **the tokens fly out of the book**, one after another, each up and over to its place above a chair, face down, each
+  to a note a step higher than the last, with its player's name under it when it gets there. A glint then runs round
+  them twice;
+- **Game result** shows who won (see [the result](#the-result));
 - **a click on a player** in the grimoire reveals them (in any order, before the result or after it), and
   **Remaining players** reveals all the rest, one after another round the circle;
+- when everyone has been revealed and the result shown, they all take their bow (see
+  [the curtain call](#the-curtain-call));
 - *Close the game* clears it all away and gives everyone their game mode back.
 
-**A reveal** happens at the player's seat, and takes five and a half seconds:
+### A reveal
 
-1. A white light comes down on the chair, and the token over it turns on its edge.
+It happens at the player's seat, and takes five and a half seconds:
+
+1. **The book turns a page**, and a spark flies from it to the player's token, to a roll of drums. A white light comes
+   down on the chair, and the token turns on its edge.
 2. The light lands in a burst of sparks. The token is **face up**: it swells large, showing the character's icon, and
    settles a little higher, with the **character's name** written under it, over the player's. (A Drunk who believed
    they were the Chef is shown as *Drunk (Chef)*.)
-3. In the light, **the player's stand-in is on its feet** in front of its chair, holding what its character carries.
-   The light lifts, and it **acts its character out**: its *emote*, a little over two seconds long, with the
+3. In the light, **the player's stand-in is on its feet** in front of its chair, holding what its character carries,
+   in **a ring of sparks of its kind**: white for a Townsfolk, with a bell; sea green for an Outsider, with a chime;
+   cloud for a Traveller; flames for a Minion; and for the Demon two rings of fire, smoke, thunder and a roar, while
+   every other token shudders.
+4. The light lifts, and the figure **acts its character out**: its *emote*, a little over two seconds long, with the
    character's own sounds and sparks on its three beats.
-4. **Its side shows.** A light of its side's colour comes down on it (light blue for good, red for evil); the token's
-   icon, the character's name and the figure's glow take that colour; and the figure shows it too. The good open their
-   arms to the light, look up, and stand with a hand on their heart. The evil hunch, rub their hands, and fold their
-   arms with a slow look round. The Demon gets flames, a dragon's growl and soul fire on top.
-5. The light lifts. The figure stays on its feet in front of its chair, glowing, under its token, until the game is
-   closed.
+5. **Its side shows.** A light of its side's colour comes down on it (light blue for good, red for evil); the token's
+   icon, the character's name and the figure's glow take that colour; **a plate of that colour spreads on the floor
+   under it** (an eight-pointed star, which stays: the circle fills with blue and red); and the figure shows it too.
+   The good open their arms to the light, look up, and stand with a hand on their heart. The evil hunch, rub their
+   hands, and fold their arms with a slow look round. The Demon gets flames, a dragon's growl and soul fire on top.
+6. The light lifts. The figure stays on its feet in front of its chair, glowing, under its token, until the game is
+   closed. If everyone knows who won by then, it takes it as a winner or a loser does (below).
 
 With *Remaining players*, each reveal starts two and a half seconds after the one before: a figure's light lands just
 as the one before finishes its emote and shows its side. So every emote has its moment, and the eye is led round the
 circle.
+
+### The result
+
+When the Storyteller presses **Game result**, light shoots up out of the book, and **"Good wins"** or **"Evil wins"**
+rises out of it with the light and grows over the middle of the circle (and is on everyone's screen for a moment, with
+the reason). **Ten rockets** go up from outside the ring of chairs, one after another, a different place each time,
+and burst overhead in the winner's colours: blue, white and sea green for good, with bells; red, orange and black for
+evil, with thunder, and **the book's pages turn red**.
+
+**Everyone who has been revealed takes it**, and so does everyone revealed afterwards, as soon as their side has
+shown:
+
+| | Their figure | Their token |
+|---|---|---|
+| Good, and good won | Jumps for joy, both arms up and waving; then stands waving a hand | Rises and swells, in sea-green sparks |
+| Evil, and evil won | Throws its head back and laughs, arms spread wide; then folds its arms, chin up, chuckling | Rises and swells, in orange sparks |
+| Good, and evil won | Sinks to its knees with its face in its hands, and stays there | Sinks, shrinks and goes dull |
+| Evil, and good won | Shakes a fist at the sky and stamps; then turns away, arms folded, tapping a foot | Sinks, shrinks and goes dull |
+
+So when the result is shown first, each reveal ends in a cheer or a groan; and when it is shown last, the whole
+circle reacts at once.
+
+### The curtain call
+
+When the last player has been revealed, and the result shown, and the last of it has had its moment: a roll of drums,
+and **every figure bows to the middle**, an arm across its waist (the winners deeper; those on their knees get up for
+it), while every token swells in a wave round the circle. As they are down, **eight rockets burst all round at once**.
+When they are up again **the book shuts** on its spine, in a last breath of light and letters: that is the end.
+Everyone goes back to how they were (the winners waving, the losers on their knees or sulking), and it all stays until
+the game is closed.
+
+### The emotes
 
 **Every character has an emote of its own**: all 156 official ones that can sit in a chair. It
 is what the character does, acted out. A few of them:
@@ -239,8 +283,11 @@ How it is made: the tokens are the mod's own pictures, written in a font of its 
 token's face, the mark on its back, and every character's icon). Each picture is placed by its own measure, so that
 its drawing is exactly in the middle of the token at any size. What a figure holds, and its sounds, are the mod's
 (`RevealEmotes.java`). Its acting is a clip of the animation pack, named after the character
-(`ct.body.reveal.washerwoman`), and its side's flourish is in the same clip: the mod gives an evil figure less health,
-which nothing shows, and the clip reads it.
+(`ct.body.reveal.washerwoman`), and its side's flourish, how it takes the result, and its bow are in the same clip.
+The clip reads them from the figure's health, which nothing shows and the mod sets: 20 for good and 10 for evil; one
+less when its side has won, two less when it has lost; and three less still when it bows. A figure begins each of
+those when the clip first sees it (a figure nobody is looking at begins when it is next looked at). The book, the
+plates, the rockets and the lights are displays and particles: nothing is ever placed in the world.
 
 ## The Clocktower Animations resource pack
 
@@ -260,9 +307,9 @@ entity its own model, a texture that glows, and an animation.
   the severed head in the world; and through all of it, it shows its fear, its relief, and its joy (see
   [Every figure feels it](#every-figure-feels-it)).
 - **The reveal's emotes** (`ct.body.reveal.washerwoman`, `ct.body.reveal.imp` ...): at the end of the game each
-  revealed player's stand-in acts its character out, and then shows its side (see
-  [The end of the game](#the-end-of-the-game-the-grimoires-reveal)). A clip for each of the 156 characters, and one
-  for each type of character.
+  revealed player's stand-in acts its character out, shows its side, takes the result as a winner or a loser does,
+  and bows at the curtain call (see [The end of the game](#the-end-of-the-game-the-grimoires-reveal)). A clip for
+  each of the 156 characters, and one for each type of character.
 - **Capes.** Minecraft draws a player's cape as a model of its own, so when a clip bows, hunches or leans the
   stand-in, the pack moves the cape's model the same way: the cape stays on their back instead of standing upright
   where they were.
@@ -279,7 +326,7 @@ model. (Every name has a dot in it, which a player's name can never have.) Only 
 | A player has | What they see |
 |---|---|
 | The mod + the pack + Entity Model Features + Entity Texture Features | The shows as described above |
-| The mod only | The same events with the same figures in their skins, standing stiff: no wings or halo, grey crows, and bodies that keep their heads. At the reveal: the tokens, the lights and the names, and each figure holding its character's things, with its sounds, but standing still |
+| The mod only | The same events with the same figures in their skins, standing stiff: no wings or halo, grey crows, and bodies that keep their heads. At the reveal: the book, the tokens, the lights, the plates, the rockets and the names, and each figure holding its character's things, with its sounds, but standing still (no emote, no cheer or groan, no bow) |
 | Neither the mod nor the pack | As above, but the executioner, reaper and angel have no skin to wear, souls are solid, and the tokens over the chairs are empty boxes (their pictures are the mod's; the pack's zip has them too) |
 
 Players with and without it can play together: the events, sounds and timing are the server's, and the same for
@@ -312,7 +359,7 @@ is asked to take it when they join. They still need the two mods themselves.
 | `cem/player37.jem`, `textures/entity/clocktower/angel_wings.png`, `angel_wings_e.png` | The angel: its halo and wings hung on the player model, and how they beat |
 | `cem/player38.jem`, `player39.jem` | A soul, leaving its body and coming back to it |
 | `cem/player40.jem` | The shadow on the clock tower |
-| `cem/player41.jem` to `player224.jem` | The reveal's emotes: one for each type of character, then one for each character, each ending in its side's flourish |
+| `cem/player41.jem` to `player224.jem` | The reveal's emotes: one for each type of character, then one for each character, each ending in its side's flourish, how it takes the result, and its bow |
 | `cem/player_slim2.jem` to `player_slim224.jem` | The same clips again, for slim skins |
 | `cem/player_cape.properties`, `player_cape2.jem` to `player_cape202.jem` | The capes of the stand-ins whose clips move the body: each moves the cape's model as its clip moves the body. Players and other mannequins keep the normal cape |
 | `optifine/random/entity/parrot/parrot_grey.properties`, `parrot_grey2.png` | The crows: grey parrots named `Crow` are painted black |

@@ -2,8 +2,10 @@ package dev.clocktower.server;
 
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -1781,8 +1783,21 @@ final class Shows {
 	 * How a clip knows its figure's side: an evil figure is given {@link #EVIL_HEALTH}, and the pack's clips play the
 	 * evil flourish for a figure with less health than {@link #EVIL_BELOW_HEALTH}. Nothing shows a figure's health.
 	 */
-	static final int EVIL_HEALTH = 5;
-	static final int EVIL_BELOW_HEALTH = 15;
+	static final int GOOD_HEALTH = 20;
+	static final int EVIL_HEALTH = 10;
+	static final int EVIL_BELOW_HEALTH = 13;
+	/**
+	 * And what else its health says, once it is so: its side won or lost ({@link #HEALTH_WON} or {@link #HEALTH_LOST}
+	 * less), and it is taking its bow ({@link #HEALTH_BOW} less still). The pack's clips react to the result no sooner
+	 * than {@link #REACT_FROM} after the figure appeared, for {@link #REACT_TICKS} before they settle; a bow takes
+	 * {@link #BOW_TICKS}.
+	 */
+	static final int HEALTH_WON = 1;
+	static final int HEALTH_LOST = 2;
+	static final int HEALTH_BOW = 3;
+	static final int REACT_FROM = ALIGN_TO + 4;
+	static final int REACT_TICKS = 60;
+	static final int BOW_TICKS = 38;
 	/** What the name of every reveal clip starts with; the character's id follows (or its type's, after an underscore). */
 	static final String REVEAL_CLIP = "ct.body.reveal.";
 
@@ -1805,8 +1820,70 @@ final class Shows {
 	static final double NAMES_SIZE = 0.9;
 	/** A character's name longer than this is written on two lines, so that neighbours' names stay apart. */
 	static final int ROLE_NAME_LINE = 12;
-	/** The tokens drop into place from this tick on, when the words on everyone's screen have had their moment. */
-	static final int TOKENS_FROM = 44;
+	/**
+	 * The grimoire itself: a great book in the middle of the circle, its spine {@link #BOOK_HEIGHT} over the floor and
+	 * running north and south. Each half is {@link #BOOK_WIDE} from the spine to its edge and {@link #BOOK_LONG} along
+	 * it: pages on a cover.
+	 */
+	static final String BOOK = "ct_book";
+	static final double BOOK_HEIGHT = 0.95;
+	static final double BOOK_WIDE = 1.1;
+	static final double BOOK_LONG = 1.5;
+	private static final double PAGES_THICK = 0.14;
+	private static final double COVER_THICK = 0.06;
+	/** How much of the cover shows round the pages. */
+	private static final double PAGE_MARGIN = 0.1;
+	private static final String BOOK_PAGES = "\"minecraft:smooth_sandstone\"";
+	private static final String BOOK_PAGES_EVIL = "\"minecraft:smooth_red_sandstone\"";
+	private static final String BOOK_COVER = "\"minecraft:purple_terracotta\"";
+	private static final String BOOK_GOLD = "\"minecraft:gold_block\"";
+	/**
+	 * The book comes up out of the floor as the words on everyone's screen go ({@link #OVER_WORDS}), shut; it has risen
+	 * {@link #BOOK_RISE} later, and falls open at {@link #BOOK_OPENS}, which takes {@link #BOOK_OPEN_TICKS}.
+	 */
+	static final int BOOK_FROM = 48;
+	/** How long "The game is over" stays on everyone's screen, and who won: less than other words, for what they would hide. */
+	static final int OVER_WORDS = 34;
+	static final int RESULT_WORDS = 44;
+	static final int BOOK_RISE = 22;
+	static final int BOOK_OPENS = BOOK_FROM + BOOK_RISE + 8;
+	static final int BOOK_OPEN_TICKS = 14;
+	/** The tokens fly out of the open book from this tick on, one every {@link #TOKEN_EVERY}; each is {@link #TOKEN_FLIGHT} on its way. */
+	static final int TOKENS_FROM = BOOK_OPENS + BOOK_OPEN_TICKS + 8;
+	static final int TOKEN_EVERY = 4;
+	static final int TOKEN_FLIGHT = 10;
+	/** Every display of a seat's token (its two layers, and the names under it) carries this. */
+	static final String SEAT_TOKEN = "ct_seat_token";
+	/**
+	 * Once the result is known, a revealed winner's token is this much higher and larger, and a loser's this much lower
+	 * and smaller, and dull.
+	 */
+	static final double TOKEN_WON_UP = 0.3;
+	static final double TOKEN_LOST_DOWN = 0.15;
+	static final double TOKEN_WON = 1.15;
+	static final double TOKEN_LOST = 0.85;
+	private static final String TOKEN_DULL = "#77778a";
+	/**
+	 * The result: {@link #ROCKETS} rockets, one every {@link #ROCKET_EVERY}, each {@link #ROCKET_RISE} going up; the
+	 * revealed react {@link #RESULT_REACTS} after the winner's name appears; and it is all over by {@link #RESULT_TICKS}.
+	 */
+	static final int ROCKETS = 10;
+	static final int ROCKET_EVERY = 11;
+	static final int ROCKET_RISE = 7;
+	static final int RESULT_REACTS = 24;
+	static final int RESULT_TICKS = 8 + ROCKETS * ROCKET_EVERY + 16;
+	/** The plate under a revealed figure is this wide. */
+	static final double PLATE = 1.05;
+	/**
+	 * The curtain call begins this long after the last thing shown is over. The figures bow {@link #CURTAIN_BOW} into
+	 * it, as this many rockets go up at once, and the book begins to shut at {@link #CURTAIN_SHUT}. When the last
+	 * thing shown is a reveal and everyone knows who won, the book is shut {@link #CURTAIN_OVER} after that reveal began.
+	 */
+	static final int CURTAIN_PAUSE = 14;
+	static final int CURTAIN_ROCKETS = 8;
+	static final int CURTAIN_BOW = 12;
+	static final int CURTAIN_SHUT = CURTAIN_BOW + BOW_TICKS + 6;
+	static final int CURTAIN_OVER = REVEAL_LAND + REACT_FROM + REACT_TICKS + CURTAIN_PAUSE + CURTAIN_SHUT + BOOK_OPEN_TICKS;
 	/** A token's back is its face, darkened; its mark and its icon are drawn this far in front of the face (never in it). */
 	private static final String TOKEN_BACK = "#4a4060";
 	private static final double TOKEN_FRONT = 0.03;
@@ -1874,10 +1951,13 @@ final class Shows {
 		return text.endsWith(".") ? text + "0" : text;
 	}
 
-	/** One of a token's two layers: a letter of the mod's token font, floating over the seat and facing whoever looks. */
-	private String tokenLayer(Spot s, Tokens.Letter picture, String colour, boolean onFace, String... tags) {
-		return in() + "summon minecraft:text_display " + s.at(0, 0, TOKEN_HEIGHT) + " {Tags:[" + tags(tags) + "],billboard:\"center\",background:0,"
-			+ "brightness:{sky:15,block:15},teleport_duration:6,transformation:" + tokenShape(TOKEN_EDGE, TOKEN_EDGE, picture, onFace)
+	/**
+	 * One of a token's two layers: a letter of the mod's token font, floating at {@code where} and facing whoever looks.
+	 * {@code moves} is how many ticks a move of it takes.
+	 */
+	private String tokenLayer(String where, Tokens.Letter picture, String colour, boolean onFace, int moves, String... tags) {
+		return in() + "summon minecraft:text_display " + where + " {Tags:[" + tags(tags) + "],billboard:\"center\",background:0,"
+			+ "brightness:{sky:15,block:15},teleport_duration:" + moves + ",transformation:" + tokenShape(TOKEN_EDGE, TOKEN_EDGE, picture, onFace)
 			+ ",text:" + tokenText(picture, colour) + "}";
 	}
 
@@ -1891,17 +1971,228 @@ final class Shows {
 			reshape(tag + "_icon", ticks, tokenShape(wide, tall, onIt, true)));
 	}
 
+	// ---------------------------------------------------------------- the grimoire itself
+
+	/**
+	 * One piece of one half of the book: a box hinged on the spine, which runs north and south through the middle of
+	 * the circle. {@code x0} is how far from the spine it begins and {@code d0} how far under the open page's surface,
+	 * {@code sx} and {@code sy} how far it goes on from there; {@code z0} and {@code sz} are along the spine.
+	 */
+	private record Leaf(String name, boolean east, String block, double x0, double d0, double sx, double sy, double z0, double sz) {
+		String tag() {
+			return BOOK + "_" + name;
+		}
+
+		/**
+		 * Its shape when its half stands {@code up} degrees from lying open (90: the book is shut, upright on its spine).
+		 * The west half is the east one turned half way round the spine, so every piece's own corner stays by the hinge
+		 * and swings true.
+		 */
+		String shape(double up) {
+			double degrees = east ? up : 180 - up;
+			double turn = Math.toRadians(degrees);
+			double y0 = east ? -(d0 + sy) : d0;
+			return "{left_rotation:" + aboutZ(degrees) + ",right_rotation:[0f,0f,0f,1f],translation:["
+				+ exact(x0 * Math.cos(turn) - y0 * Math.sin(turn)) + "f," + exact(x0 * Math.sin(turn) + y0 * Math.cos(turn)) + "f," + exact(z0)
+				+ "f],scale:[" + exact(sx) + "f," + exact(sy) + "f," + exact(sz) + "f]}";
+		}
+	}
+
+	/** The book's halves: on each side its pages, its cover under them, and a gold corner at each outer corner of the cover. */
+	private static List<Leaf> leaves() {
+		List<Leaf> out = new ArrayList<>();
+		for (boolean east : new boolean[] {true, false}) {
+			String side = east ? "e" : "w";
+			out.add(new Leaf(side + "_pages", east, BOOK_PAGES, 0, 0, BOOK_WIDE - PAGE_MARGIN, PAGES_THICK, -BOOK_LONG / 2 + PAGE_MARGIN, BOOK_LONG - 2 * PAGE_MARGIN));
+			out.add(new Leaf(side + "_cover", east, BOOK_COVER, 0, PAGES_THICK, BOOK_WIDE, COVER_THICK, -BOOK_LONG / 2, BOOK_LONG));
+			out.add(new Leaf(side + "_north", east, BOOK_GOLD, BOOK_WIDE - 0.2, PAGES_THICK - 0.01, 0.215, COVER_THICK + 0.025, -BOOK_LONG / 2 - 0.015, 0.215));
+			out.add(new Leaf(side + "_south", east, BOOK_GOLD, BOOK_WIDE - 0.2, PAGES_THICK - 0.01, 0.215, COVER_THICK + 0.025, BOOK_LONG / 2 - 0.2, 0.215));
+		}
+		return out;
+	}
+
+	/** A piece of the book, where the book is: every piece is placed on the spine and shaped from there. */
+	private String bookPiece(String at, String block, String shape, String... tags) {
+		return in() + "summon minecraft:block_display " + at + " {Tags:[" + tags(tags) + "],teleport_duration:" + BOOK_RISE + ",block_state:" + block
+			+ ",transformation:" + shape + LIT + "}";
+	}
+
+	/**
+	 * The book's halves swing between two angles, starting at {@code tick}: in three steps, because a display's shape
+	 * changes in straight lines, and a corner far from the hinge would cut across its arc.
+	 */
+	private void swing(int tick, double from, double to, int ticks) {
+		int steps = 3;
+		for (int i = 0; i < steps; i++) {
+			double up = from + (to - from) * (i + 1) / steps;
+			int start = tick + ticks * i / steps;
+			int length = tick + ticks * (i + 1) / steps - start;
+			for (Leaf leaf : leaves()) {
+				at(start, reshape(leaf.tag(), length, leaf.shape(up)));
+			}
+		}
+	}
+
+	/** Where the book's light comes from: just over the middle of its open pages. */
+	private double[] overTheBook(double up) {
+		Settings.Circle c = circle();
+		return new double[] {c.x(), c.y() + BOOK_HEIGHT + up, c.z()};
+	}
+
+	/** What is on the book only while it lies open carries this: what is written in it, its gutter, its ribbon. */
+	private static final String BOOK_OPEN = BOOK + "_open";
+	/** Lying flat, face up, its top to the north: read from the south. */
+	private static final String FLAT = "[-0.70711f,0f,0f,0.70711f]";
+
+	/**
+	 * Words on an open page, in the letters of the enchanting table: {@code x} east of the spine and {@code z} south of
+	 * the book's middle is the middle of their {@code lines} lines.
+	 */
+	private String runes(double x, double z, double size, String words, int lines) {
+		Settings.Circle c = circle();
+		double tall = lines * 0.25 * size;
+		return in() + "summon minecraft:text_display " + xyz(c.x() + x, c.y() + BOOK_HEIGHT + 0.006, c.z() + z + tall / 2)
+			+ " {Tags:[" + tags(ENDING, BOOK, BOOK_OPEN) + "],background:0,brightness:{sky:15,block:15},line_width:120,transformation:"
+			+ "{left_rotation:" + FLAT + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + num(size) + "f," + num(size) + "f,"
+			+ num(size) + "f]},text:{text:\"" + words + "\",font:\"minecraft:alt\",color:\"#4a3320\"}}";
+	}
+
+	/** The mod's mark drawn on an open page, as on the back of a token: its middle {@code x} east and {@code z} south. */
+	private String emblem(double x, double z, double size) {
+		Settings.Circle c = circle();
+		Tokens.Letter mark = Tokens.mark();
+		// Where a token's picture is moved to sit on its token's middle, turned flat with it.
+		return in() + "summon minecraft:text_display " + xyz(c.x() + x, c.y() + BOOK_HEIGHT + 0.006, c.z() + z)
+			+ " {Tags:[" + tags(ENDING, BOOK, BOOK_OPEN) + "],background:0,brightness:{sky:15,block:15},transformation:"
+			+ "{left_rotation:" + FLAT + ",right_rotation:[0f,0f,0f,1f],translation:[" + exact(mark.x() * size) + "f,0f," + exact(-mark.y() * size)
+			+ "f],scale:[" + num(size) + "f," + num(size) + "f,1f]},text:" + tokenText(mark, "#6b4a26") + "}";
+	}
+
+	/** A box on the open book, from this corner (east, up and south of the middle of the spine) and this large. */
+	private String onTheBook(String block, double x0, double y0, double z0, double sx, double sy, double sz) {
+		return bookPiece(centre(BOOK_HEIGHT), block, "{left_rotation:" + NO_ROTATION + ",right_rotation:[0f,0f,0f,1f],translation:[" + exact(x0) + "f,"
+			+ exact(y0) + "f," + exact(z0) + "f],scale:[" + exact(sx) + "f," + exact(sy) + "f," + exact(sz) + "f]}", ENDING, BOOK, BOOK_OPEN);
+	}
+
+	/** The book lies open: the dark of its gutter, a red ribbon to keep the place, and what is written on its two pages. */
+	private List<String> written() {
+		double page = (BOOK_WIDE - PAGE_MARGIN) / 2;
+		double pages = BOOK_LONG - 2 * PAGE_MARGIN;
+		return List.of(
+			onTheBook("\"minecraft:dark_oak_planks\"", -0.02, -0.01, -pages / 2, 0.04, 0.013, pages),
+			onTheBook("\"minecraft:red_wool\"", 0.07, -0.004, -0.2, 0.07, 0.008, BOOK_LONG / 2 + 0.2 + 0.02),
+			onTheBook("\"minecraft:red_wool\"", 0.07, -(PAGES_THICK + COVER_THICK + 0.22), BOOK_LONG / 2 + 0.012, 0.07, PAGES_THICK + COVER_THICK + 0.224, 0.008),
+			runes(-page, 0, 0.55, "blood\\non the\\nclock\\ntower", 4),
+			emblem(page + 0.06, -0.16, 1.9),
+			runes(page + 0.06, 0.42, 0.5, "grimoire", 1));
+	}
+
+	/** Sparks along a line, a step a tick: something flying from one place to another. */
+	private void streak(int tick, double[] from, double[] to, int ticks, String particle, int each) {
+		for (int i = 0; i <= ticks; i++) {
+			double part = (double) i / ticks;
+			at(tick + i, in() + "particle minecraft:" + particle + " " + xyz(from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part,
+				from[2] + (to[2] - from[2]) * part) + " 0.04 0.04 0.04 0.01 " + each + " force");
+		}
+	}
+
+	/** Sparks in a ring, flat, round a point. */
+	private List<String> ring(double[] middle, double radius, int points, String particle, String speed, int each) {
+		List<String> out = new ArrayList<>();
+		for (int i = 0; i < points; i++) {
+			double angle = 2 * Math.PI * i / points;
+			out.add(in() + "particle minecraft:" + particle + " " + xyz(middle[0] + Math.cos(angle) * radius, middle[1], middle[2] + Math.sin(angle) * radius)
+				+ " 0.03 0.03 0.03 " + speed + " " + each + " force");
+		}
+		return out;
+	}
+
+	/** The book turns a page, from its east half over to its west one: a leaf of paper, there while it turns. */
+	private void turnPage(int tick) {
+		String tag = BOOK + "_leaf" + (leafNumber++);
+		Leaf page = new Leaf("leaf", true, BOOK_PAGES, 0.02, -0.012, BOOK_WIDE - 0.1, 0.012, -BOOK_LONG / 2 + 0.08, BOOK_LONG - 0.16);
+		at(tick, bookPiece(centre(BOOK_HEIGHT), BOOK_PAGES, page.shape(4), ENDING, BOOK, tag),
+			in() + "playsound minecraft:item.book.page_turn master @a " + centre(BOOK_HEIGHT) + " 2 0.9");
+		at(tick + 1, reshape(tag, 3, page.shape(60)));
+		at(tick + 4, reshape(tag, 3, page.shape(120)));
+		at(tick + 7, reshape(tag, 3, page.shape(176)));
+		at(tick + 11, "kill @e[tag=" + tag + "]");
+	}
+
+	// ---------------------------------------------------------------- what the ending remembers
+
+	/** A player whose character has been shown: their seat, their side, and when their figure is on its feet (in the stage's ticks). */
+	private record Revealed(SeatView seat, boolean good, long landsAt, Tokens.Letter sided) {
+	}
+
+	/** Who has been shown, by seat; how many seats have a token; and who won, once the Storyteller has shown it. */
+	private final Map<Integer, Revealed> revealed = new LinkedHashMap<>();
+	private int tokens;
+	private Boolean goodWon;
+	/** The last of what is being shown is over by then: the curtain call waits for it. */
+	private long busyUntil;
+	private boolean curtainCalled;
+	private int leafNumber;
+
+	/** The game is closed: nothing of its ending is remembered. */
+	void endingOver() {
+		revealed.clear();
+		tokens = 0;
+		goodWon = null;
+		busyUntil = 0;
+		curtainCalled = false;
+	}
+
+	/** What a figure's health says of it: its side, whether that side won (null: not known yet), and whether it bows. */
+	static int health(boolean good, Boolean won, boolean bows) {
+		return (good ? GOOD_HEALTH : EVIL_HEALTH) - (won == null ? 0 : won ? HEALTH_WON : HEALTH_LOST) - (bows ? HEALTH_BOW : 0);
+	}
+
+	private static String setHealth(String figure, int health) {
+		return "execute as @e[tag=" + figure + "] run data merge entity @s {Health:" + health + "f}";
+	}
+
+	/**
+	 * The result has reached a revealed player's token: a winner's rises and swells, with its side's sparks; a loser's
+	 * sinks, shrinks and goes dull.
+	 */
+	private void tokenKnows(int tick, Revealed who) {
+		Spot s = spot(who.seat());
+		if (s == null) {
+			return;
+		}
+		String tag = tokenTag(who.seat());
+		boolean won = who.good() == goodWon;
+		at(tick, "execute as @e[tag=" + tag + "_token] at @s run tp @s ~ ~" + num(won ? TOKEN_WON_UP : -TOKEN_LOST_DOWN) + " ~");
+		double size = TOKEN_SHOWN * (won ? TOKEN_WON : TOKEN_LOST);
+		at(tick, tokenTo(tag, 6, size, size, who.sided()));
+		String top = s.at(0, 0, TOKEN_SHOWN_HEIGHT + (won ? TOKEN_WON_UP : -TOKEN_LOST_DOWN));
+		if (won) {
+			at(tick, in() + "particle minecraft:" + (who.good() ? "scrape" : "wax_on") + " " + top + " 0.35 0.35 0.35 6 18 force",
+				in() + "playsound minecraft:block.amethyst_block.chime master @a " + top + " 1.6 " + (who.good() ? "1.4" : "0.7"));
+		} else {
+			at(tick, "execute as @e[tag=" + tag + "_face] run data merge entity @s {text:" + tokenText(Tokens.face(), TOKEN_DULL) + "}",
+				"execute as @e[tag=" + tag + "_icon] run data merge entity @s {text:" + tokenText(who.sided(), TOKEN_DULL) + "}",
+				in() + "particle minecraft:smoke " + top + " 0.25 0.25 0.25 0.01 10 force");
+		}
+	}
+
+	// ---------------------------------------------------------------- the game is over
+
 	/**
 	 * The game is over, and the grimoire is about to be opened. Everyone becomes a spectator, with a stand-in in each
-	 * seat, until the game is closed; the clock goes; and a token drops into place over every seat, face down, one
-	 * after another round the circle, a glint running round them. Who won isn't shown yet ({@link #gameOver}), and
-	 * nobody's character is ({@link #reveal}): both are the Storyteller's to show.
+	 * seat, until the game is closed; the clock goes; and the grimoire itself comes up out of the floor in the middle
+	 * of the circle: a great book, shut, standing on its spine. It falls open, its pages alight, and out of it fly the
+	 * tokens, one after another, each to its place over a seat, face down, above its player's name; then a glint runs
+	 * round them twice. Who won isn't shown yet ({@link #gameOver}), and nobody's character is ({@link #reveal}): both
+	 * are the Storyteller's to show.
 	 */
 	void revealBegins(List<SeatView> seats) {
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
 			return;
 		}
+		endingOver();
 		// They look a little up, over the middle: at the tokens, their own (just before them) and everyone else's.
 		stage.audience(0, -1, -1, centre(AUDIENCE_LOOKS_AT));
 		List<String> start = new ArrayList<>(clock(false));
@@ -1911,84 +2202,177 @@ final class Shows {
 		start.add("team modify " + EVIL_TEAM + " color red");
 		start.add(in() + "playsound minecraft:block.bell.resonate master @a " + centre(0) + " 3 0.6");
 		at(0, start);
+
+		// The book comes up, shut; dust where it breaks the floor, and a hum as it rises.
+		double under = BOOK_HEIGHT + BOOK_WIDE + 0.4;
+		List<String> book = new ArrayList<>();
+		String below = centre(BOOK_HEIGHT - under);
+		for (Leaf leaf : leaves()) {
+			book.add(bookPiece(below, leaf.block(), leaf.shape(90), ENDING, BOOK, BOOK + "_rises", leaf.tag()));
+		}
+		double spine = PAGES_THICK + COVER_THICK + 0.012;
+		book.add(bookPiece(below, BOOK_COVER, "{left_rotation:" + NO_ROTATION + ",right_rotation:[0f,0f,0f,1f],translation:[" + exact(-spine) + "f,-0.075f,"
+			+ exact(-BOOK_LONG / 2) + "f],scale:[" + exact(2 * spine) + "f,0.07f," + exact(BOOK_LONG) + "f]}", ENDING, BOOK, BOOK + "_rises", BOOK + "_spine"));
+		book.add(in() + "playsound minecraft:block.beacon.activate master @a " + centre(0) + " 3 0.6");
+		at(BOOK_FROM - 2, book);
+		at(BOOK_FROM, "execute as @e[tag=" + BOOK + "_rises] at @s run tp @s ~ ~" + num(under) + " ~",
+			in() + "particle minecraft:poof " + centre(0.1) + " 0.5 0.05 0.5 0.03 30 force",
+			in() + "particle minecraft:block{block_state:\"minecraft:stone\"} " + centre(0.1) + " 0.5 0.05 0.5 0.1 40 force");
+		streak(BOOK_FROM + 2, overTheBook(-BOOK_HEIGHT), overTheBook(BOOK_WIDE), BOOK_RISE - 2, "enchant", 6);
+
+		// It falls open. Light and letters pour out of it, and go on rising from its pages.
+		at(BOOK_OPENS, in() + "playsound minecraft:block.ender_chest.open master @a " + centre(BOOK_HEIGHT) + " 3 0.8",
+			in() + "playsound minecraft:block.enchantment_table.use master @a " + centre(BOOK_HEIGHT) + " 3 0.8");
+		swing(BOOK_OPENS, 90, 0, BOOK_OPEN_TICKS);
+		at(BOOK_OPENS + BOOK_OPEN_TICKS - 4, in() + "particle minecraft:end_rod " + xyz(overTheBook(0.3)) + " 0.5 0.1 0.6 0.12 60 force",
+			in() + "particle minecraft:enchant " + xyz(overTheBook(1.2)) + " 0.6 0.5 0.7 1.2 120 force");
+		at(BOOK_OPENS + BOOK_OPEN_TICKS + 1, written());
+		streak(BOOK_OPENS + BOOK_OPEN_TICKS, overTheBook(0.1), overTheBook(3.2), 10, "end_rod", 3);
+
+		// The tokens fly out of it, up and over to their seats, each a note higher than the one before.
 		List<SeatView> placed = seats.stream().filter(seat -> spot(seat) != null).toList();
 		int count = placed.size();
+		tokens = count;
+		double[] from = overTheBook(0.35);
 		for (int i = 0; i < count; i++) {
 			SeatView seat = placed.get(i);
 			Spot s = spot(seat);
 			String tag = tokenTag(seat);
-			int drop = TOKENS_FROM + i * 3;
-			// Each a note higher than the one before, up the scale.
+			int leave = TOKENS_FROM + i * TOKEN_EVERY;
+			int arrive = leave + TOKEN_FLIGHT;
 			double pitch = 0.6 + 0.9 * i / Math.max(1, count - 1);
-			at(drop, tokenLayer(s, Tokens.face(), TOKEN_BACK, false, ENDING, tag, tag + "_token", tag + "_face"),
-				tokenLayer(s, Tokens.mark(), null, true, ENDING, tag, tag + "_token", tag + "_icon"),
-				in() + "playsound minecraft:block.note_block.chime master @a " + s.at(0, 0, TOKEN_HEIGHT) + " 1.5 " + num(pitch));
-			at(drop + 1, tokenTo(tag, 5, TOKEN_SIZE, TOKEN_SIZE, Tokens.mark()));
-			// Under it, whose it is: the stand-in in the seat shows no name.
-			at(drop, in() + "summon minecraft:text_display " + s.at(0, 0, NAMES_HEIGHT) + " {Tags:[" + tags(ENDING, tag, tag + "_name") + "],"
-				+ "billboard:\"center\",shadow:1b,background:0,brightness:{sky:15,block:15},transformation:" + transform(0, 0, 0, NO_ROTATION, 0.2, 0.2, 0.2)
-				+ ",text:" + namesText(seat, null, null) + "}");
-			at(drop + 1, reshape(tag + "_name", 5, transform(0, 0, 0, NO_ROTATION, NAMES_SIZE, NAMES_SIZE, NAMES_SIZE)));
+			double[] to = s.point(0, 0, TOKEN_HEIGHT);
+			double[] top = {from[0] + (to[0] - from[0]) * 0.4, to[1] + 1.1, from[2] + (to[2] - from[2]) * 0.4};
+			String here = xyz(from);
+			at(leave, tokenLayer(here, Tokens.face(), TOKEN_BACK, false, TOKEN_FLIGHT / 2, ENDING, SEAT_TOKEN, tag, tag + "_token", tag + "_face"),
+				tokenLayer(here, Tokens.mark(), null, true, TOKEN_FLIGHT / 2, ENDING, SEAT_TOKEN, tag, tag + "_token", tag + "_icon"),
+				in() + "playsound minecraft:item.book.page_turn master @a " + here + " 1.5 " + num(0.8 + 0.6 * i / Math.max(1, count - 1)),
+				in() + "particle minecraft:enchant " + xyz(overTheBook(0.9)) + " 0.3 0.3 0.3 0.8 12 force");
+			at(leave + 1, "execute as @e[tag=" + tag + "_token] run tp @s " + xyz(top));
+			at(leave + 1, tokenTo(tag, TOKEN_FLIGHT - 1, TOKEN_SIZE, TOKEN_SIZE, Tokens.mark()));
+			at(leave + 1 + TOKEN_FLIGHT / 2, "execute as @e[tag=" + tag + "_token] run tp @s " + xyz(to));
+			streak(leave + 1, from, top, TOKEN_FLIGHT / 2, "end_rod", 1);
+			streak(leave + 1 + TOKEN_FLIGHT / 2, top, to, TOKEN_FLIGHT / 2, "end_rod", 1);
+			// It is there: a chime, and under it whose it is (the stand-in in the seat shows no name).
+			at(arrive + 1, "execute as @e[tag=" + tag + "_token] run data merge entity @s {teleport_duration:6}",
+				in() + "playsound minecraft:block.note_block.chime master @a " + s.at(0, 0, TOKEN_HEIGHT) + " 1.5 " + num(pitch),
+				in() + "particle minecraft:wax_off " + s.at(0, 0, TOKEN_HEIGHT) + " 0.25 0.25 0.25 4 8 force",
+				in() + "summon minecraft:text_display " + s.at(0, 0, NAMES_HEIGHT) + " {Tags:[" + tags(ENDING, SEAT_TOKEN, tag, tag + "_name") + "],"
+					+ "billboard:\"center\",shadow:1b,background:0,brightness:{sky:15,block:15},transformation:" + transform(0, 0, 0, NO_ROTATION, 0.2, 0.2, 0.2)
+					+ ",text:" + namesText(seat, null, null) + "}");
+			at(arrive + 2, reshape(tag + "_name", 5, transform(0, 0, 0, NO_ROTATION, NAMES_SIZE, NAMES_SIZE, NAMES_SIZE)));
 			// The glint: twice round the circle, each token swelling as it passes.
 			for (int lap = 0; lap < 2; lap++) {
-				int glint = TOKENS_FROM + count * 3 + 12 + lap * (count * 2 + 14) + i * 2;
+				int glint = tokensSettled(count) + 4 + lap * (count * 2 + 14) + i * 2;
 				at(glint, tokenTo(tag, 2, TOKEN_SIZE * 1.3, TOKEN_SIZE * 1.3, Tokens.mark()));
 				at(glint, in() + "particle minecraft:end_rod " + s.at(0, 0, TOKEN_HEIGHT + 0.3) + " 0.2 0.2 0.2 0.02 4 force");
 				at(glint + 2, tokenTo(tag, 4, TOKEN_SIZE, TOKEN_SIZE, Tokens.mark()));
 			}
 		}
+		busyUntil = stage.now() + tokensSettled(count);
+	}
+
+	/** Every token is in its place over its seat, this long after the game is over. */
+	static int tokensSettled(int seats) {
+		return TOKENS_FROM + Math.max(0, seats - 1) * TOKEN_EVERY + TOKEN_FLIGHT + 8;
 	}
 
 	/**
-	 * The Storyteller shows who won: the winner's name grows over the middle of the circle, for good with bells and
-	 * fireworks, for evil with smoke, soul fire and thunder.
+	 * The Storyteller shows who won. Light shoots up out of the book, and the winner's name rises out of it with the
+	 * light and grows over the middle of the circle; rockets go up all round and burst, in the winner's colours (for
+	 * good with bells, for evil with thunder, and the book's pages turn red). Everyone who has been revealed reacts:
+	 * the winners' tokens rise and the losers' go dull, and their figures do as the animation pack has winners and
+	 * losers do. Those revealed later react when their side has shown.
 	 */
 	void gameOver(boolean goodWon) {
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
 			return;
 		}
+		this.goodWon = goodWon;
 		String banner = ENDING + "_banner";
 		List<String> start = new ArrayList<>();
-		// High over the circle, so it never hides a chair, a token or a reveal from anyone sitting or flying round.
-		start.add(in() + "summon minecraft:text_display " + centre(BANNER_HEIGHT) + " {Tags:[" + tags(ENDING, banner) + "],billboard:\"center\",shadow:1b,"
-			+ "background:0,brightness:{sky:15,block:15},transformation:" + transform(0, 0, 0, NO_ROTATION, 0.2, 0.2, 0.2)
+		// It ends high over the circle, so it never hides a chair, a token or a reveal from anyone sitting or flying round.
+		start.add(in() + "summon minecraft:text_display " + xyz(overTheBook(0.4)) + " {Tags:[" + tags(ENDING, banner) + "],billboard:\"center\",shadow:1b,"
+			+ "background:0,brightness:{sky:15,block:15},teleport_duration:14,transformation:" + transform(0, 0, 0, NO_ROTATION, 0.2, 0.2, 0.2)
 			+ ",text:{text:\"" + (goodWon ? "Good wins" : "Evil wins") + "\",color:\"" + (goodWon ? "aqua" : "red") + "\",bold:true}}");
 		start.add(in() + "playsound minecraft:" + (goodWon ? "ui.toast.challenge_complete" : "entity.wither.spawn") + " master @a " + centre(0) + " 3 "
 			+ (goodWon ? "1" : "0.7"));
+		start.add(in() + "particle minecraft:enchant " + xyz(overTheBook(1.2)) + " 0.6 0.5 0.7 1.4 150 force");
+		if (!goodWon) {
+			start.add("execute as @e[tag=" + BOOK + "_e_pages] run data merge entity @s {block_state:" + BOOK_PAGES_EVIL + "}");
+			start.add("execute as @e[tag=" + BOOK + "_w_pages] run data merge entity @s {block_state:" + BOOK_PAGES_EVIL + "}");
+		}
 		at(0, start);
+		at(1, "execute as @e[tag=" + banner + "] run tp @s " + centre(BANNER_HEIGHT));
 		at(2, reshape(banner, 16, transform(0, 0, 0, NO_ROTATION, 2.6, 2.6, 2.6)));
-		for (int i = 0; i < 9; i++) {
-			int t = 6 + i * 11;
-			// Bursts round the centre, a different place each time.
+		streak(0, overTheBook(0.1), overTheBook(BANNER_HEIGHT - BOOK_HEIGHT), 12, goodWon ? "end_rod" : "flame", 4);
+		// Rockets: each goes up from outside the ring of seats, a different place each time, and bursts overhead.
+		double out = stage.radius() + 1.7;
+		for (int i = 0; i < ROCKETS; i++) {
+			int t = 8 + i * ROCKET_EVERY;
 			double angle = i * 2.4;
-			String where = xyz(c.x() + Math.cos(angle) * 2.6, c.y() + 3.5 + (i % 3) * 0.9, c.z() + Math.sin(angle) * 2.6);
-			if (goodWon) {
-				at(t, in() + "playsound minecraft:entity.firework_rocket.launch master @a " + where + " 2 1");
-				at(t + 5, in() + "particle minecraft:firework " + where + " 0.1 0.1 0.1 0.22 70 force",
-					in() + "particle minecraft:end_rod " + where + " 0.2 0.2 0.2 0.12 25 force",
-					in() + "playsound minecraft:entity.firework_rocket." + (i % 2 == 0 ? "large_blast" : "twinkle") + " master @a " + where + " 3 1");
-			} else {
-				at(t, in() + "particle minecraft:soul_fire_flame " + where + " 0.5 0.6 0.5 0.04 50 force",
-					in() + "particle minecraft:large_smoke " + where + " 0.6 0.6 0.6 0.02 30 force");
-				if (i % 3 == 0) {
-					at(t, in() + "playsound minecraft:entity.lightning_bolt.thunder master @a " + where + " 2 0.7");
-				}
-			}
+			double[] foot = {c.x() + Math.cos(angle) * out, c.y() + 0.3, c.z() + Math.sin(angle) * out};
+			double[] top = {c.x() + Math.cos(angle) * (out - 1.2), c.y() + 6.2 + (i % 3) * 1.1, c.z() + Math.sin(angle) * (out - 1.2)};
+			rocket(t, foot, top, goodWon, i);
 		}
 		at(20, goodWon ? totem().getFirst() : in() + "particle minecraft:smoke " + centre(0.3) + " 2.5 0.2 2.5 0.01 200 force");
+		// Whoever has been revealed already hears it: their figure (when it is on its feet) and their token (when its
+		// side has shown).
+		long now = stage.now();
+		for (Revealed who : revealed.values()) {
+			int landed = (int) Math.max(0, who.landsAt() - now);
+			String figure = tokenTag(who.seat()) + "_figure";
+			at(Math.max(RESULT_REACTS, landed + 1), setHealth(figure, health(who.good(), who.good() == goodWon, false)));
+			tokenKnows(Math.max(RESULT_REACTS + 4, landed + REACT_FROM), who);
+			busyUntil = Math.max(busyUntil, now + landed + REACT_FROM + REACT_TICKS);
+		}
+		busyUntil = Math.max(busyUntil, now + RESULT_TICKS);
+		curtainCall();
+	}
+
+	/** A rocket: a trail of sparks from the ground to where it bursts, in the winner's colours. */
+	private void rocket(int tick, double[] foot, double[] top, boolean good, int number) {
+		at(tick, in() + "playsound minecraft:entity.firework_rocket.launch master @a " + xyz(foot) + " 3 " + num(0.9 + (number % 3) * 0.1));
+		streak(tick, foot, top, ROCKET_RISE, "firework", 2);
+		String where = xyz(top);
+		List<String> burst = new ArrayList<>();
+		burst.add(in() + "particle minecraft:firework " + where + " 0.1 0.1 0.1 0.24 80 force");
+		if (good) {
+			burst.add(in() + "particle minecraft:scrape " + where + " 0.5 0.5 0.5 14 60 force");
+			burst.add(in() + "particle minecraft:end_rod " + where + " 0.2 0.2 0.2 0.14 30 force");
+			burst.add(in() + "particle minecraft:dust{color:[0.35,0.75,1.0],scale:2.2} " + where + " 0.9 0.9 0.9 0 40 force");
+		} else {
+			burst.add(in() + "particle minecraft:flame " + where + " 0.2 0.2 0.2 0.16 70 force");
+			burst.add(in() + "particle minecraft:wax_on " + where + " 0.5 0.5 0.5 14 50 force");
+			burst.add(in() + "particle minecraft:dust{color:[0.9,0.08,0.05],scale:2.2} " + where + " 0.9 0.9 0.9 0 40 force");
+			burst.add(in() + "particle minecraft:large_smoke " + where + " 0.6 0.6 0.6 0.03 16 force");
+		}
+		burst.add(in() + "playsound minecraft:entity.firework_rocket." + (number % 2 == 0 ? "large_blast" : "twinkle") + " master @a " + where + " 3 "
+			+ (good ? "1" : "0.7"));
+		if (!good && number % 3 == 0) {
+			burst.add(in() + "playsound minecraft:entity.lightning_bolt.thunder master @a " + where + " 2 0.7");
+		}
+		if (good && number % 3 == 0) {
+			burst.add(in() + "playsound minecraft:block.bell.use master @a " + where + " 3 " + num(0.8 + (number % 4) * 0.15));
+		}
+		at(tick + ROCKET_RISE, burst);
 	}
 
 	/**
 	 * After the game: a player's character is shown to everyone at their seat.
 	 *
-	 * <p>A white light comes down on the seat. When it lands, the token over the seat turns face up, swells, and
-	 * settles over the character's name and the player's; and the player's stand-in is on its feet in front of its
-	 * seat. The light lifts, and the figure acts its character out with what the character carries, to its sounds and
-	 * sparks (the acting is the animation pack's: {@link #revealClip}). Then its side shows: a blue or a red light
-	 * comes down on it, and the token's icon, the character's name and the figure's glow take that colour, while the
-	 * figure opens its arms to the light, or hunches and rubs its hands. The Demon gets the loudest entrance. That
-	 * light lifts too; the rest stays until the game is closed.
+	 * <p>The book turns a page, and a spark flies from it to the player's token, to a roll of drums; a white light comes
+	 * down on the seat. When it lands, the token over the seat turns face up, swells, and settles over the character's
+	 * name and the player's; and the player's stand-in is on its feet in front of its seat, in a ring of sparks of its
+	 * kind (a Demon's is of fire, and every other token shudders at it). The light lifts, and the figure acts its
+	 * character out with what the character carries, to its sounds and sparks (the acting is the animation pack's:
+	 * {@link #revealClip}). Then its side shows: a blue or a red light comes down on it, and the token's icon, the
+	 * character's name and the figure's glow take that colour, and a plate of that colour spreads on the floor under
+	 * it, while the figure opens its arms to the light, or hunches and rubs its hands. That light lifts too; the rest
+	 * stays until the game is closed. If everyone knows who won, the figure then takes it as a winner or a loser does,
+	 * and its token with it ({@link #gameOver}); and when the last player has been shown, and the result, they all
+	 * take their bow ({@link #curtainCall}).
 	 *
 	 * @param roleId    the character's id (the character acted out: a Drunk's is the Drunk)
 	 * @param character the character's name, as it is written over the seat
@@ -2004,6 +2388,7 @@ final class Shows {
 		String name = tag + "_name";
 		String figure = tag + "_figure";
 		double[] foot = s.point(-REVEAL_OUT / 2, 0, 0);
+		double[] feet = s.point(-REVEAL_OUT, 0, 0.1);
 		boolean demon = "demon".equals(type);
 		String text = twoLines(quoted(character));
 		RevealEmotes.Emote emote = RevealEmotes.of(roleId, type);
@@ -2011,6 +2396,15 @@ final class Shows {
 		String at = s.at(-REVEAL_OUT, 0, 1);
 		Tokens.Letter icon = Tokens.icon(roleId, type, "n");
 		Tokens.Letter sided = Tokens.icon(roleId, type, good ? "g" : "e");
+		Revealed who = new Revealed(seat, good, stage.now() + land, sided);
+		revealed.put(seat.seatId(), who);
+
+		// The book names them: a page turns, and a spark flies from it to their token, to a roll of drums.
+		turnPage(delay);
+		streak(delay + 1, overTheBook(0.2), s.point(0, 0, TOKEN_HEIGHT), REVEAL_LAND - 3, "end_rod", 2);
+		for (int i = 0; i < 5; i++) {
+			at(delay + i * 2, in() + "playsound minecraft:block.note_block.snare master @a " + centre(1) + " 2 " + num(0.8 + i * 0.15));
+		}
 
 		// The light comes down, wide enough for the seat and the figure in front of it; the token turns on its edge.
 		at(delay, prop(foot[0], foot[1] + 12, foot[2], "\"minecraft:white_stained_glass\"", -0.7, 0, -0.7, 1.4, 12, 1.4, 8, LIT, ENDING, tag, beam),
@@ -2023,10 +2417,11 @@ final class Shows {
 		at(land + EMOTE_FROM + 9, "kill @e[tag=" + beam + "]");
 
 		// It lands. The stand-in makes room for the figure, on its feet in front of the seat with what its character carries.
+		Boolean won = goodWon == null ? null : good == goodWon;
 		at(land, "__subject " + seat.seatId(),
 			in() + "summon minecraft:mannequin " + s.at(-REVEAL_OUT, 0, 0) + " {Tags:[" + tags(ENDING, tag, figure) + "],"
 				+ (knownName(seat.name()) ? "profile:{name:\"" + seat.name() + "\"}," : "") + "CustomName:\"" + revealClip(roleId, type) + "\","
-				+ "hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b," + (good ? "" : "Health:" + EVIL_HEALTH + "f,")
+				+ "hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,Health:" + health(good, won, false) + "f,"
 				+ "Rotation:[" + num(s.facingIn()) + "f,0f]" + emote.equipment() + "}",
 			in() + "particle minecraft:end_rod " + at + " 0.3 0.7 0.3 0.12 40 force",
 			in() + "particle minecraft:firework " + at + " 0.2 0.5 0.2 0.1 20 force",
@@ -2036,6 +2431,15 @@ final class Shows {
 			"execute as @e[tag=" + tag + "_icon] run data merge entity @s {text:" + tokenText(icon, null) + ",transformation:"
 				+ tokenShape(TOKEN_EDGE, TOKEN_SIZE, icon, true) + "}",
 			"execute as @e[tag=" + tag + "_token] at @s run tp @s ~ ~" + num(TOKEN_SHOWN_HEIGHT - TOKEN_HEIGHT) + " ~");
+		at(land, entrance(type, feet, at));
+		if (demon) {
+			// Every other token shudders.
+			String others = "execute as @e[tag=" + SEAT_TOKEN + ",tag=!" + tag + "] at @s run tp @s ~ ~";
+			at(land + 1, others + "-0.12 ~");
+			at(land + 4, others + "0.24 ~");
+			at(land + 7, others + "-0.24 ~");
+			at(land + 10, others + "0.12 ~");
+		}
 		at(land + 1, tokenTo(tag, 4, TOKEN_POP, TOKEN_POP, icon));
 		// It settles, and the character's name is written under it.
 		at(land + 16, tokenTo(tag, 6, TOKEN_SHOWN, TOKEN_SHOWN, icon));
@@ -2055,10 +2459,10 @@ final class Shows {
 		}
 
 		// Its side: the light takes its colour, and so do the token's icon, the name, and the figure's glow.
-		String who = "@e[tag=" + figure + "]";
+		String whom = "@e[tag=" + figure + "]";
 		List<String> side = new ArrayList<>();
-		side.add("team join " + (good ? GOOD_TEAM : EVIL_TEAM) + " " + who);
-		side.add("execute as " + who + " run data merge entity @s {Glowing:1b}");
+		side.add("team join " + (good ? GOOD_TEAM : EVIL_TEAM) + " " + whom);
+		side.add("execute as " + whom + " run data merge entity @s {Glowing:1b}");
 		side.add("execute as @e[tag=" + tag + "_icon] run data merge entity @s {text:" + tokenText(sided, null) + "}");
 		side.add("execute as @e[tag=" + name + "] run data merge entity @s {text:" + namesText(seat, text, good ? "aqua" : "red") + "}");
 		if (good) {
@@ -2078,14 +2482,126 @@ final class Shows {
 			at(land + ALIGN_PEAK, in() + "particle minecraft:soul_fire_flame " + s.at(-REVEAL_OUT, 0, 1.2) + " 0.5 0.9 0.5 0.06 80 force",
 				in() + "playsound minecraft:entity.wither.ambient master @a " + at + " 2 0.6");
 		}
+		// A plate of its side's colour spreads on the floor under it: two squares, one turned an eighth of a turn. It stays.
+		String plate = tag + "_plate";
+		String block = "\"minecraft:" + (good ? "light_blue" : "red") + "_concrete\"";
+		at(land + ALIGN_FROM, plate(feet, block, 0, 0.05, 0, ENDING, tag, plate, plate + "_a"), plate(feet, block, 45, 0.05, 0.004, ENDING, tag, plate, plate + "_b"));
+		at(land + ALIGN_FROM + 1, reshape(plate + "_a", 7, plateShape(0, PLATE)), reshape(plate + "_b", 7, plateShape(45, PLATE)));
 		// Its side's own light comes down on it for that, blue or red, and goes back up when it is over; the figure, its
-		// glow, the token and the names stay until the game is closed.
+		// glow, the token, the plate and the names stay until the game is closed.
 		String sideLight = tag + "_side";
 		at(land + ALIGN_FROM - 10, prop(foot[0], foot[1] + 12, foot[2], "\"minecraft:" + (good ? "light_blue" : "red") + "_stained_glass\"",
 			-0.7, 0, -0.7, 1.4, 12, 1.4, 8, LIT, ENDING, tag, sideLight));
 		glide(land + ALIGN_FROM - 8, sideLight, -12, 8);
 		glide(delay + REVEAL_TICKS - 12, sideLight, 12, 10);
 		at(delay + REVEAL_TICKS, "kill @e[tag=" + sideLight + "]");
+
+		// If the result is known, its token takes it as soon as its side has shown (the figure does, by the pack).
+		long over = stage.now() + delay + REVEAL_TICKS;
+		if (goodWon != null) {
+			tokenKnows(land + REACT_FROM, who);
+			over = Math.max(over, stage.now() + land + REACT_FROM + REACT_TICKS);
+		}
+		busyUntil = Math.max(busyUntil, over);
+		curtainCall();
+	}
+
+	/** How a figure of each kind arrives: a ring of sparks round its feet, and a sound, of its kind. */
+	private List<String> entrance(String type, double[] feet, String at) {
+		List<String> out = new ArrayList<>();
+		switch (type) {
+			case "outsider" -> {
+				out.addAll(ring(feet, 0.7, 12, "glow", "0.02", 3));
+				out.add(in() + "playsound minecraft:block.amethyst_block.chime master @a " + at + " 2 0.8");
+			}
+			case "minion" -> {
+				out.addAll(ring(feet, 0.7, 12, "flame", "0.02", 3));
+				out.add(in() + "particle minecraft:smoke " + at + " 0.3 0.6 0.3 0.02 20 force");
+				out.add(in() + "playsound minecraft:entity.blaze.shoot master @a " + at + " 1.5 0.7");
+			}
+			case "demon" -> {
+				out.addAll(ring(feet, 0.75, 16, "soul_fire_flame", "0.03", 4));
+				out.addAll(ring(feet, 1.1, 16, "flame", "0.03", 3));
+				out.add(in() + "particle minecraft:large_smoke " + at + " 0.4 0.9 0.4 0.03 50 force");
+				out.add(in() + "particle minecraft:lava " + at + " 0.4 0.3 0.4 0 12 force");
+				out.add(in() + "playsound minecraft:entity.lightning_bolt.thunder master @a " + at + " 3 0.6");
+				out.add(in() + "playsound minecraft:entity.ravager.roar master @a " + at + " 2 0.6");
+			}
+			case "traveller" -> {
+				out.addAll(ring(feet, 0.7, 12, "cloud", "0.02", 2));
+				out.add(in() + "playsound minecraft:entity.wandering_trader.reappeared master @a " + at + " 2 1");
+			}
+			default -> {
+				out.addAll(ring(feet, 0.7, 12, "wax_off", "3", 3));
+				out.add(in() + "playsound minecraft:block.note_block.bell master @a " + at + " 2 1.2");
+			}
+		}
+		return out;
+	}
+
+	/** The shape of one square of the plate under a revealed figure: flat on the floor, this wide, turned this far. */
+	private static String plateShape(double degrees, double wide) {
+		double turn = Math.toRadians(degrees);
+		double half = wide / 2;
+		// Turned about its own middle: where its corner goes to.
+		double x = -half * Math.cos(turn) - half * Math.sin(turn);
+		double z = half * Math.sin(turn) - half * Math.cos(turn);
+		return "{left_rotation:[0f," + String.format(Locale.ROOT, "%.5f", Math.sin(turn / 2)) + "f,0f," + String.format(Locale.ROOT, "%.5f", Math.cos(turn / 2))
+			+ "f],right_rotation:[0f,0f,0f,1f],translation:[" + exact(x) + "f,0f," + exact(z) + "f],scale:[" + exact(wide) + "f,0.012f," + exact(wide) + "f]}";
+	}
+
+	private String plate(double[] feet, String block, double degrees, double wide, double up, String... tags) {
+		return in() + "summon minecraft:block_display " + xyz(feet[0], feet[1] - 0.1 + 0.012 + up, feet[2]) + " {Tags:[" + tags(tags) + "],block_state:" + block
+			+ ",transformation:" + plateShape(degrees, wide) + LIT + "}";
+	}
+
+	/**
+	 * The curtain call: when everyone has been shown, and who won, and the last of it has had its moment. A roll of
+	 * drums; every figure bows to the middle (the pack's doing: the winners deeper), every token swelling in a wave
+	 * round the circle; rockets burst all round at once as they are down; and when they are up again the book shuts
+	 * on its spine, and that is the end. Everything stays as it is until the game is closed.
+	 */
+	private void curtainCall() {
+		Settings.Circle c = circle();
+		if (curtainCalled || goodWon == null || tokens == 0 || revealed.size() < tokens) {
+			return;
+		}
+		curtainCalled = true;
+		boolean good = goodWon;
+		int from = (int) Math.max(0, busyUntil - stage.now()) + CURTAIN_PAUSE;
+		for (int i = 0; i < 6; i++) {
+			at(from + i * 2, in() + "playsound minecraft:block.note_block.snare master @a " + centre(1) + " 3 " + num(0.7 + i * 0.12));
+		}
+		int bow = from + CURTAIN_BOW;
+		int i = 0;
+		for (Revealed who : revealed.values()) {
+			String tag = tokenTag(who.seat());
+			at(bow, setHealth(tag + "_figure", health(who.good(), who.good() == good, true)));
+			boolean won = who.good() == good;
+			double size = TOKEN_SHOWN * (won ? TOKEN_WON : TOKEN_LOST);
+			at(bow + i * 2, tokenTo(tag, 3, size * 1.3, size * 1.3, who.sided()));
+			at(bow + i * 2 + 3, tokenTo(tag, 5, size, size, who.sided()));
+			i++;
+		}
+		at(bow, in() + "playsound minecraft:block.bell.use master @a " + centre(2) + " 3 0.8");
+		// They are down: everything goes up at once.
+		int down = bow + 10;
+		double out = stage.radius() + 1.7;
+		for (int r = 0; r < CURTAIN_ROCKETS; r++) {
+			double angle = 2 * Math.PI * r / CURTAIN_ROCKETS;
+			double[] foot = {c.x() + Math.cos(angle) * out, c.y() + 0.3, c.z() + Math.sin(angle) * out};
+			double[] top = {c.x() + Math.cos(angle) * (out - 1.2), c.y() + 6.4 + (r % 2) * 1.3, c.z() + Math.sin(angle) * (out - 1.2)};
+			rocket(down - ROCKET_RISE + (r % 2) * 3, foot, top, good, r);
+		}
+		at(down, totem().getFirst(), in() + "playsound minecraft:ui.toast.challenge_complete master @a " + centre(0) + " 3 " + (good ? "1.2" : "0.6"));
+		// They are up. The book shuts: its letters go, its halves swing up together, and a last breath of light leaves it.
+		int shut = from + CURTAIN_SHUT;
+		at(shut, "kill @e[tag=" + BOOK_OPEN + "]", in() + "playsound minecraft:block.ender_chest.close master @a " + centre(BOOK_HEIGHT) + " 3 0.7");
+		swing(shut, 0, 90, BOOK_OPEN_TICKS - 4);
+		at(shut + BOOK_OPEN_TICKS - 4, in() + "particle minecraft:enchant " + xyz(overTheBook(1.3)) + " 0.3 0.5 0.6 1 80 force",
+			in() + "particle minecraft:poof " + xyz(overTheBook(0.6)) + " 0.15 0.4 0.5 0.02 14 force",
+			in() + "playsound minecraft:block.note_block.chime master @a " + centre(BOOK_HEIGHT) + " 3 0.5");
+		busyUntil = stage.now() + shut + BOOK_OPEN_TICKS;
 	}
 
 	/** Gives a player back the game mode they had before the show. Does nothing for anyone who wasn't in one. */

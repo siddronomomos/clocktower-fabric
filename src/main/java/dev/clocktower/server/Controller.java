@@ -2903,7 +2903,7 @@ public final class Controller {
 		session.atHome = false;
 		toTownSquare();
 		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList());
-		audienceIds().forEach(id -> stage.title(id, "The game is over", "The grimoire is about to be opened", "gold"));
+		audienceIds().forEach(id -> stage.title(id, "The game is over", "The grimoire is about to be opened", "gold", CircleStage.OVER_WORDS));
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
 			"The game is over. In your grimoire, \"Game result\" shows everyone who won; a click on a player shows everyone their"
 				+ " character, and \"Remaining players\" shows all the rest."));
@@ -2922,7 +2922,7 @@ public final class Controller {
 			boolean good = result.winner() == Team.GOOD;
 			stage.gameOver(good);
 			String title = (good ? "Good" : "Evil") + " wins";
-			audienceIds().forEach(id -> stage.title(id, title, result.reason(), good ? "aqua" : "red"));
+			audienceIds().forEach(id -> stage.title(id, title, result.reason(), good ? "aqua" : "red", CircleStage.RESULT_WORDS));
 		});
 	}
 

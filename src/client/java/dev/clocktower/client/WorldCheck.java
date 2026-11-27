@@ -499,15 +499,22 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("31-hud-night-row");
 
-			// The end of the game, as in the app: a token lies face down over every seat with its player's name under
-			// it; the Storyteller shows who won; and each player's character with a click, or all the rest one after
-			// another. A revealed player's figure gets up in front of its seat and acts its character out.
+			// The end of the game, as in the app but grander: the grimoire comes up in the middle, a great book, and out of
+			// it flies a token for every seat, to lie face down over it with its player's name under it; the Storyteller
+			// shows who won; and each player's character with a click, or all the rest one after another. A revealed
+			// player's figure gets up in front of its seat and acts its character out. When everything has been shown,
+			// they all take a bow, and the book shuts.
 			int seated = bots.size() + 1;
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"win.declare\",\"team\":\"good\"}"));
 			context.waitTicks(dev.clocktower.server.CircleStage.tokensSettled(seated) + 10);
 			// A face, what is on it, and the name under it.
-			if (countTagged(server, "ct_ending") != seated * 3) {
-				findings.add("the game is over: expected " + seated * 3 + " parts of tokens over the seats, found " + countTagged(server, "ct_ending"));
+			if (countTagged(server, "ct_seat_token") != seated * 3) {
+				findings.add("the game is over: expected " + seated * 3 + " parts of tokens over the seats, found " + countTagged(server, "ct_seat_token"));
+			}
+			// The book: two halves of four pieces and its spine, and lying open, what is written in it.
+			if (countTagged(server, "ct_book") < 10 || countTagged(server, "ct_book_open") == 0) {
+				findings.add("the game is over, but the grimoire doesn't lie open in the middle of the circle: " + countTagged(server, "ct_book")
+					+ " pieces, " + countTagged(server, "ct_book_open") + " of them only there while it is open");
 			}
 			if (countTagged(server, "ct_ending_banner") != 0) {
 				findings.add("who won was written over the circle before the Storyteller showed it");
@@ -538,6 +545,20 @@ public final class WorldCheck implements FabricClientGameTest {
 				findings.add("everyone's character was shown, but only " + figures + " of " + seated + " figures stand in front of their seats");
 			}
 			context.takeScreenshot("34-ending-everyone");
+			// The curtain call: everyone bows, and the book shuts on what was written in it.
+			context.waitTicks(dev.clocktower.server.CircleStage.CURTAIN_OVER - dev.clocktower.server.CircleStage.REVEAL_TICKS + 5);
+			if (countTagged(server, "ct_book_open") != 0 || countTagged(server, "ct_book") != 9) {
+				findings.add("everything was shown, but the grimoire hasn't shut: " + countTagged(server, "ct_book") + " pieces, "
+					+ countTagged(server, "ct_book_open") + " of them only there while it is open");
+			}
+			int plates = 0;
+			for (int seat = 1; seat <= seated; seat++) {
+				plates += countTagged(server, "ct_ending_s" + seat + "_plate");
+			}
+			if (plates != seated * 2) {
+				findings.add("expected a plate of its side's colour (two squares) under each of the " + seated + " figures, found " + plates + " squares");
+			}
+			context.takeScreenshot("35-ending-curtain");
 
 			onController(server, c -> c.endGame(STORYTELLER));
 			context.waitTicks(10);

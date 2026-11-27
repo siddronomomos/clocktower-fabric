@@ -131,6 +131,11 @@ public interface Stage {
 	default void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delayTicks) {
 	}
 
+	/** As {@link #title(UUID, String, String, String)}, staying {@code stayTicks} (and a moment to come and go). */
+	default void title(UUID who, String title, String subtitle, String colour, int stayTicks) {
+		title(who, title, subtitle, colour);
+	}
+
 	/** Large words in the middle of someone's screen, with a smaller line under them. */
 	default void title(UUID who, String title, String subtitle, String colour) {
 	}
