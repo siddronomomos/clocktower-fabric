@@ -241,6 +241,12 @@ public final class WorldCheck implements FabricClientGameTest {
 				{"hanging", true, new int[] {60, 97, 112}}, {"hanging", false, new int[] {60, 100, 104, 134}},
 				{"drowning", true, new int[] {60, 86, 112}}, {"drowning", false, new int[] {60, 98, 104, 132}},
 				{"crucifixion", true, new int[] {34, 74, 104}}, {"crucifixion", false, new int[] {60, 104, 120, 132}},
+				{"gas_chamber", true, new int[] {60, 86, 104, 120}}, {"gas_chamber", false, new int[] {60, 96, 118, 134}},
+				{"firing_squad", true, new int[] {60, 93, 100, 120}}, {"firing_squad", false, new int[] {60, 94, 108, 134}},
+				{"electrocution", true, new int[] {44, 80, 96, 102, 128}}, {"electrocution", false, new int[] {60, 94, 104, 134}},
+				{"impalement", true, new int[] {40, 80, 97, 104, 124}}, {"impalement", false, new int[] {60, 96, 104, 140}},
+				{"boiling", true, new int[] {40, 80, 94, 104, 132}}, {"boiling", false, new int[] {60, 96, 110, 132}},
+				{"burial", true, new int[] {28, 60, 80, 96, 126}}, {"burial", false, new int[] {60, 100, 116, 132}},
 				{"axe", false, new int[] {60, 100, 104, 132}}};
 			int number = 10;
 			for (Object[] style : styles) {
@@ -367,8 +373,10 @@ public final class WorldCheck implements FabricClientGameTest {
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":1,\"style\":\"guillotine\"}"));
 			context.waitTicks(20);
 			expectMode(server, me, "spectator", "during their own execution");
-			// The show turned them to look at it: at the middle of the circle, a block up, from their eyes.
-			expectLookingAt(server, me, x + 0.5, y + 1.0, z + 0.5, "as their own execution begins");
+			// The show put them at its camera (over the front of their own seat, which stands empty) and turned them to
+			// look at it from their eyes: at the guillotine, a block and a half up. Its scene is turned to face their seat
+			// (the first: north of the middle), so what the camera looks at is a little west of the middle.
+			expectLookingAt(server, me, x + 0.5 - 0.156, y + 1.55, z + 0.5 + 0.026, "as their own execution begins");
 			film(context, "29-my-own-execution", 150, 40, 78);
 			expectMode(server, me, "adventure", "after their execution");
 			expectSeated(server, me, true, "back in their seat after their execution");
@@ -505,6 +513,24 @@ public final class WorldCheck implements FabricClientGameTest {
 			// player's figure gets up in front of its seat and acts its character out. When everything has been shown,
 			// they all take a bow, and the book shuts.
 			int seated = bots.size() + 1;
+			// A wrong click first, as the app's Cancel undoes: the ending is taken back before anything of it was shown.
+			// Everything of it goes from the square, the game goes on, and the player sits in their seat again.
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"win.declare\",\"team\":\"evil\"}"));
+			context.waitTicks(80);
+			if (countTagged(server, "ct_book") == 0) {
+				findings.add("the game ended, but no grimoire came up in the middle of the circle");
+			}
+			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.cancel\"}"));
+			context.waitTicks(30);
+			if (countTagged(server, "ct_ending") != 0) {
+				findings.add("the ending was taken back, but " + countTagged(server, "ct_ending") + " of its things are still in the square");
+			}
+			String phaseNow = context.computeOnClient(client -> ClientState.str(ClientState.ownState(), "phase", ""));
+			if (phaseNow.isEmpty() || phaseNow.equals("ended")) {
+				findings.add("the ending was taken back, but the game hasn't gone on (the player's grimoire says \"" + phaseNow + "\")");
+			}
+			expectMode(server, me, "adventure", "after the ending was taken back");
+			expectSeated(server, me, true, "in their seat again after the ending was taken back");
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"win.declare\",\"team\":\"good\"}"));
 			context.waitTicks(dev.clocktower.server.CircleStage.tokensSettled(seated) + 10);
 			// A face, what is on it, and the name under it.
@@ -522,17 +548,40 @@ public final class WorldCheck implements FabricClientGameTest {
 			context.takeScreenshot("32-ending-tokens");
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.result\"}"));
 			context.waitTicks(30);
-			if (countTagged(server, "ct_ending_banner") != 1) {
+			// Two lines of it, as the app writes it: the side, and "HAS WON!" under it.
+			if (countTagged(server, "ct_ending_banner") != 2) {
 				findings.add("the Storyteller showed the result, but who won isn't written over the circle");
+			}
+			if (revealedInGrimoire(context, 1)) {
+				findings.add("the player's grimoire shows the first seat's character before the Storyteller clicked it");
 			}
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.character\",\"seat\":1}"));
 			context.waitTicks(dev.clocktower.server.CircleStage.REVEAL_TICKS / 2);
 			if (countTagged(server, "ct_ending_s1_figure") != 1 || countTagged(server, "ct_standin_s1") != 0) {
 				findings.add("the first seat's character was shown, but its figure isn't on its feet in place of its stand-in");
 			}
+			// In the grimoires the token turns over when it does over the seat.
+			if (!revealedInGrimoire(context, 1) || revealedInGrimoire(context, 2)) {
+				findings.add("the first seat's character was shown, and only that: the player's grimoire should show it, and nobody else's (the first: "
+					+ revealedInGrimoire(context, 1) + ", the second: " + revealedInGrimoire(context, 2) + ")");
+			}
 			context.takeScreenshot("33-ending-reveal");
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"show.characters\"}"));
-			context.waitTicks((seated - 1) * Controller.REVEAL_GAP_TICKS + dev.clocktower.server.CircleStage.REVEAL_TICKS + 5);
+			// "Remaining players": one after another, in the grimoires as in the square. (The first of them turns over
+			// when its light lands; a busy computer may take a little longer to say so.)
+			int firstTurned = 0;
+			while (firstTurned < Controller.REVEAL_TURNS + 30 && !revealedInGrimoire(context, 2)) {
+				context.waitTicks(2);
+				firstTurned += 2;
+			}
+			if (!revealedInGrimoire(context, 2) || revealedInGrimoire(context, seated)) {
+				findings.add("\"Remaining players\" should turn the tokens over in the player's grimoire one after another (just after the first of them, the"
+					+ " second seat's: " + revealedInGrimoire(context, 2) + ", the last seat's: " + revealedInGrimoire(context, seated) + ")");
+			}
+			context.waitTicks((seated - 1) * Controller.REVEAL_GAP_TICKS + dev.clocktower.server.CircleStage.REVEAL_TICKS + 5 - firstTurned);
+			if (!revealedInGrimoire(context, seated)) {
+				findings.add("everyone's character was shown, but the player's grimoire hasn't turned the last seat's token over");
+			}
 			int figures = 0;
 			for (int seat = 1; seat <= seated; seat++) {
 				figures += countTagged(server, "ct_ending_s" + seat + "_figure");
@@ -744,6 +793,12 @@ public final class WorldCheck implements FabricClientGameTest {
 			c.revive(STORYTELLER, name);
 			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":true}}}");
 		});
+	}
+
+	/** Whether this player's own grimoire has been shown a seat's character (at the end of the game). */
+	private static boolean revealedInGrimoire(ClientGameTestContext context, int seatId) {
+		return context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "seats").stream()
+			.anyMatch(seat -> ClientState.integer(seat, "id", -1) == seatId && ClientState.obj(seat, "revealed") != null));
 	}
 
 	private static int countTagged(TestServerContext server, String tag) {

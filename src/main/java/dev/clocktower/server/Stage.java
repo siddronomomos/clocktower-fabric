@@ -121,6 +121,13 @@ public interface Stage {
 	}
 
 	/**
+	 * The ending is taken back before anything of it was shown: everything of it goes, everyone gets their game mode
+	 * back, and the circle is as it was while the game was played.
+	 */
+	default void revealCancelled() {
+	}
+
+	/**
 	 * After the game: shows everyone a player's character at their seat, {@code delayTicks} from now. Their token
 	 * turns face up, and their stand-in gets up and acts the character out, and then shows its side.
 	 *
@@ -171,6 +178,19 @@ public interface Stage {
 	}
 
 	/** The game ended: remove the circle's labels and the clock. */
+	/**
+	 * Whether a seat's player is in a show, now or soon: in its audience, or the one it is about. (The mod on their
+	 * computer shows it to them through the show's lens.)
+	 */
+	default boolean inAShow(int seatId) {
+		return false;
+	}
+
+	/** Whether who is in a show has changed since this was last asked: everyone is told again when it has. */
+	default boolean audienceChanged() {
+		return false;
+	}
+
 	default void clear() {
 	}
 

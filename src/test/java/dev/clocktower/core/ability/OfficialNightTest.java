@@ -112,7 +112,7 @@ class OfficialNightTest {
 	@Test
 	void theUndertakerWakesOnlyAfterAnExecutionThatKilled() throws IOException {
 		Table t = table("undertaker", "imp", "washerwoman", "chef", "poisoner");
-		assertEquals(new AbilityRunner.Wake(false, "nothing for them tonight"), t.runner().wakeTonight(1), "not on the first night");
+		assertEquals(new AbilityRunner.Wake(false, "not tonight"), t.runner().wakeTonight(1), "not on the first night");
 		t.next().next();
 		assertFalse(t.runner().wakeTonight(1).wakes(), "nobody was executed");
 		t.next();
@@ -160,7 +160,7 @@ class OfficialNightTest {
 		Table t = table("seamstress", "imp", "chef", "washerwoman", "poisoner");
 		assertEquals("P2 and P3 are not on the same team.", t.night(1, 2, 3).suggestedInfo());
 		t.next().next();
-		assertEquals(new AbilityRunner.Wake(false, "their ability is used up"), t.runner().wakeTonight(1));
+		assertEquals(new AbilityRunner.Wake(false, "used up"), t.runner().wakeTonight(1));
 		t.game().kill(5, DeathCause.NIGHT_KILL);
 		t.next().next();
 		assertEquals(new AbilityRunner.Wake(false, "dead"), t.runner().wakeTonight(5), "the Poisoner is dead");
@@ -191,12 +191,14 @@ class OfficialNightTest {
 		t.game().setBelievedCharacter(3, role("chef"));
 		t.game().placeReminder("poisoner", "Poisoned", 1, TokenEffect.POISONED);
 		List<String> caveats = NightHelper.caveats(t.game(), t.seat(1));
-		assertTrue(caveats.stream().anyMatch(c -> c.startsWith("P1 is poisoned")), caveats.toString());
-		assertTrue(caveats.contains("The Vortox (P2) is in play: a Townsfolk's information must be false."), caveats.toString());
-		assertTrue(caveats.contains("The Spy (P4) may register as good, and as a Townsfolk or an Outsider."), caveats.toString());
-		assertTrue(caveats.contains("The Recluse (P5) may register as evil, and as a Minion or a Demon."), caveats.toString());
+		// A few words each: the Storyteller knows what they mean.
+		assertTrue(caveats.stream().anyMatch(c -> c.startsWith("Poisoned")), caveats.toString());
+		assertTrue(caveats.contains("Vortox: must be false"), caveats.toString());
+		assertTrue(caveats.contains("Spy (P4) may read as good"), caveats.toString());
+		assertTrue(caveats.contains("Recluse (P5) may read as evil"), caveats.toString());
+		assertTrue(caveats.stream().allMatch(c -> c.length() <= 40), "none of them explains a rule: " + caveats);
 		List<String> drunk = NightHelper.caveats(t.game(), t.seat(3));
-		assertTrue(drunk.contains("P3 is really the Drunk, not the Chef: their ability doesn't work, so you may tell them anything."),
+		assertTrue(drunk.contains("Really the Drunk"),
 			drunk.toString());
 		assertFalse(drunk.stream().anyMatch(c -> c.contains("Vortox")), "the Drunk isn't a Townsfolk: the Vortox doesn't change their answer");
 		t.game().kill(4, DeathCause.NIGHT_KILL);

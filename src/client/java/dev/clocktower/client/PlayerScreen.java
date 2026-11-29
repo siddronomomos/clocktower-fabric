@@ -33,8 +33,23 @@ final class PlayerScreen extends GrimoireScreen {
 
 	@Override
 	protected String selfTitle() {
-		JsonObject character = ClientState.obj(ClientState.obj(ClientState.state(), "me"), "char");
-		return character == null ? "" : ClientState.str(character, "name", "");
+		return ClientState.str(ClientState.state(), "storyteller", null) == null ? "" : "Storyteller";
+	}
+
+	/** The top-left corner is the Storyteller's, as in the app: their picture is ringed in orange while they talk. */
+	@Override
+	protected java.util.UUID cornerPlayer() {
+		try {
+			return java.util.UUID.fromString(ClientState.str(ClientState.state(), "storytellerId", ""));
+		} catch (IllegalArgumentException e) {
+			return super.cornerPlayer();
+		}
+	}
+
+	@Override
+	protected String cornerName() {
+		String storyteller = ClientState.str(ClientState.state(), "storyteller", null);
+		return storyteller == null ? super.cornerName() : storyteller;
 	}
 
 	/** The cog: the things the hotbar items do, for a player who would rather click. */
@@ -192,6 +207,19 @@ final class PlayerScreen extends GrimoireScreen {
 		return null;
 	}
 
+	/** During the reveal every token lies face down, your own too, until the Storyteller turns it over. */
+	@Override
+	protected boolean faceDown(JsonObject seat) {
+		return revealing() && ClientState.obj(seat, "revealed") == null && !ClientState.bool(seat, "empty");
+	}
+
+	/** Who won, once the Storyteller has shown it (until then this grimoire isn't told). */
+	@Override
+	protected String shownResult() {
+		JsonObject result = ClientState.obj(ClientState.state(), "result");
+		return result == null ? null : ClientState.str(result, "team", null);
+	}
+
 	@Override
 	protected JsonObject seatCharacter(JsonObject seat) {
 		int id = ClientState.integer(seat, "id", -1);
@@ -347,6 +375,9 @@ final class PlayerScreen extends GrimoireScreen {
 	protected List<String> seatHints(JsonObject seat, boolean onTop) {
 		if (ClientState.obj(seat, "revealed") != null) {
 			return List.of("Revealed by the Storyteller");
+		}
+		if (revealing()) {
+			return List.of("Face down until the Storyteller reveals it");
 		}
 		return ClientState.integer(seat, "id", -1) == mySeat() ? List.of("The purple token beside it: add a reminder token")
 			: List.of("Click: guess their character", "The purple token beside it: add a reminder token");

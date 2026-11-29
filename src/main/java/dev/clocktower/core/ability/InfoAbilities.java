@@ -1,5 +1,6 @@
 package dev.clocktower.core.ability;
 
+import dev.clocktower.core.ability.AbilityResult.Part;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
@@ -24,14 +25,14 @@ final class InfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show how many of their living neighbours are evil.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				long evil = ctx.game().livingNeighbours(ctx.owner().id()).stream().filter(n -> n.team() == Team.EVIL).count();
-				return ctx.info(evil + " of your living neighbours " + (evil == 1 ? "is" : "are") + " evil.");
+				return ctx.info(evil + " of your living neighbours " + (evil == 1 ? "is" : "are") + " evil.", Part.number(evil));
 			}
 		};
 	}
@@ -42,7 +43,7 @@ final class InfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show how many pairs of evil players sit next to each other.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
@@ -60,7 +61,7 @@ final class InfoAbilities {
 					}
 				}
 				return ctx.info("There " + (pairs == 1 ? "is 1 pair" : "are " + pairs + " pairs")
-					+ " of evil players sitting next to each other.");
+					+ " of evil players sitting next to each other.", Part.number(pairs));
 			}
 		};
 	}
@@ -72,8 +73,7 @@ final class InfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show two players, one of whom is a " + typeName(type)
-						+ ", and which character.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
@@ -83,12 +83,13 @@ final class InfoAbilities {
 				List<Seat> matching = others.stream().filter(seat -> ctx.game().characterOf(seat).type() == type).toList();
 				if (matching.isEmpty()) {
 					return ctx.info("There are no " + typeName(type) + (type == CharacterType.TOWNSFOLK ? "" : "s")
-						+ " in play (other than you).");
+						+ " in play (other than you).", Part.number(0));
 				}
 				Seat match = matching.get(ctx.random().nextInt(matching.size()));
 				List<Seat> decoys = others.stream().filter(seat -> seat.id() != match.id()).toList();
 				if (decoys.isEmpty()) {
-					return ctx.info(match.name() + " is the " + ctx.game().characterOf(match).name() + ".");
+					return ctx.info(match.name() + " is the " + ctx.game().characterOf(match).name() + ".", Part.player(match),
+						Part.character(ctx.game().characterOf(match)));
 				}
 				Seat decoy = decoys.get(ctx.random().nextInt(decoys.size()));
 				List<Seat> pair = new ArrayList<>(List.of(match, decoy));
@@ -96,7 +97,8 @@ final class InfoAbilities {
 					pair = List.of(decoy, match);
 				}
 				return ctx.info("One of " + pair.get(0).name() + " and " + pair.get(1).name() + " is the "
-					+ ctx.game().characterOf(match).name() + ".");
+					+ ctx.game().characterOf(match).name() + ".", Part.player(pair.get(0)), Part.player(pair.get(1)),
+					Part.character(ctx.game().characterOf(match)));
 			}
 		};
 	}
@@ -110,8 +112,7 @@ final class InfoAbilities {
 				if (!nights.includes(firstNight) || once && ctx.used()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, once ? "Once per game: they may choose two players (not themselves)."
-					: "Ask them to choose two players.", once ? 0 : 2, 2, !once, false));
+				return Optional.of(Ability.prompt(ctx, once ? "Once per game" : "", once ? 0 : 2, 2, !once, false));
 			}
 
 			@Override
@@ -128,7 +129,7 @@ final class InfoAbilities {
 				Seat a = targets.get(0);
 				Seat b = targets.get(1);
 				boolean same = a.team() == b.team();
-				return ctx.info(a.name() + " and " + b.name() + " are " + (same ? "" : "not ") + "on the same team.");
+				return ctx.info(a.name() + " and " + b.name() + " are " + (same ? "" : "not ") + "on the same team.", Part.yes(same));
 			}
 		};
 	}
@@ -141,14 +142,14 @@ final class InfoAbilities {
 				if (!nights.includes(firstNight) || ctx.executedToday().isEmpty()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "Show the character type of the player executed today.", 0, 0, false, false));
+				return Optional.of(Ability.prompt(ctx, "", 0, 0, false, false));
 			}
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat executed = ctx.executedToday().orElseThrow();
 				return ctx.info("The player executed today, " + executed.name() + ", is a "
-					+ typeName(ctx.game().characterOf(executed).type()) + ".");
+					+ typeName(ctx.game().characterOf(executed).type()) + ".", Part.word(typeName(ctx.game().characterOf(executed).type())));
 			}
 		};
 	}
@@ -161,7 +162,7 @@ final class InfoAbilities {
 				if (!nights.includes(firstNight) || ctx.used()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "Once per game: they may choose a player to learn their character.",
+				return Optional.of(Ability.prompt(ctx, "Once per game",
 					0, 1, false, false));
 			}
 
@@ -172,7 +173,7 @@ final class InfoAbilities {
 				}
 				ctx.markUsed();
 				Seat target = targets.getFirst();
-				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".");
+				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".", Part.character(ctx.game().characterOf(target)));
 			}
 		};
 	}

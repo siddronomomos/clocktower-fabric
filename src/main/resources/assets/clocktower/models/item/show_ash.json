@@ -1,0 +1,11 @@
+{
+  "textures": {"particle": "minecraft:block/gray_concrete_powder", "t0": "minecraft:block/gray_concrete_powder"},
+  "elements": [
+    {"from": [1, -16, 1], "to": [15, -15, 15],
+     "faces": {"north": {"uv": [1, 15, 15, 16], "texture": "#t0"}, "south": {"uv": [1, 15, 15, 16], "texture": "#t0"}, "east": {"uv": [1, 15, 15, 16], "texture": "#t0"}, "west": {"uv": [1, 15, 15, 16], "texture": "#t0"}, "up": {"uv": [1, 1, 15, 15], "texture": "#t0"}, "down": {"uv": [1, 1, 15, 15], "texture": "#t0"}}},
+    {"from": [3, -15, 3], "to": [13, -14, 13],
+     "faces": {"north": {"uv": [3, 14, 13, 15], "texture": "#t0"}, "south": {"uv": [3, 14, 13, 15], "texture": "#t0"}, "east": {"uv": [3, 14, 13, 15], "texture": "#t0"}, "west": {"uv": [3, 14, 13, 15], "texture": "#t0"}, "up": {"uv": [3, 3, 13, 13], "texture": "#t0"}, "down": {"uv": [3, 3, 13, 13], "texture": "#t0"}}},
+    {"from": [5.5, -14, 5.5], "to": [10.5, -13, 10.5],
+     "faces": {"north": {"uv": [5.5, 13, 10.5, 14], "texture": "#t0"}, "south": {"uv": [5.5, 13, 10.5, 14], "texture": "#t0"}, "east": {"uv": [5.5, 13, 10.5, 14], "texture": "#t0"}, "west": {"uv": [5.5, 13, 10.5, 14], "texture": "#t0"}, "up": {"uv": [5.5, 5.5, 10.5, 10.5], "texture": "#t0"}, "down": {"uv": [5.5, 5.5, 10.5, 10.5], "texture": "#t0"}}}
+  ]
+}

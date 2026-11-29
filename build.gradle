@@ -112,7 +112,7 @@ tasks.register('zipResourcePack', Zip) {
 	// them with the pack; and the tokens of the grimoire's reveal (their font, and its pictures).
 	from('src/main/resources/assets/clocktower') {
 		include 'items/clock_*', 'models/item/clock_*', 'textures/item/clock_*'
-		include 'items/show_*', 'models/item/show_*', 'textures/item/show_*', 'textures/entity/figure/**'
+		include 'items/show_*', 'models/item/show_*', 'textures/item/show_*', 'textures/block/show_*', 'textures/entity/figure/**'
 		include 'items/ui_*', 'models/item/ui_*', 'textures/item/ui_*'
 		include 'font/token.json', 'textures/gui/sprites/seat.png', 'textures/character/**'
 		into 'assets/clocktower'

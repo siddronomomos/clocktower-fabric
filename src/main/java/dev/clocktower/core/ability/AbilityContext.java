@@ -1,5 +1,6 @@
 package dev.clocktower.core.ability;
 
+import java.util.List;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.RoleDefinition;
@@ -67,6 +68,11 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 			? ": ability not working (poisoned, drunk or misled). True answer: " + trueAnswer + " Tell them whatever you choose."
 			: ": true answer: " + trueAnswer);
 		return new AbilityResult(!broken, note, trueAnswer);
+	}
+
+	/** As {@link #info(String)}, with the answer as it goes on a night card: a number, yes or no, players, characters. */
+	public AbilityResult info(String trueAnswer, AbilityResult.Part... answer) {
+		return info(trueAnswer).withAnswer(List.of(answer));
 	}
 
 	/** An effect result. When broken, nothing is suggested. */

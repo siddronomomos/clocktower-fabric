@@ -100,11 +100,14 @@ final class EdgeTabs {
 
 	/** How much of the left edge the open panel takes (without the tabs). */
 	int leftPanelWidth() {
-		return left.isEmpty() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
+		return left.isEmpty() || host.tabsHidden() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
 	}
 
 	/** How much of the right edge the open panel takes (without the tabs). */
 	int rightPanelWidth() {
+		if (host.tabsHidden()) {
+			return 0;
+		}
 		return switch (right) {
 			case "" -> 0;
 			case INFO -> host.hasInfo() ? host.panelW() : 0;
@@ -118,11 +121,12 @@ final class EdgeTabs {
 	 * aside; only INFO, with the Storyteller's buttons, keeps its own room.
 	 */
 	int leftEdge() {
-		return TAB_W;
+		return host.tabsHidden() ? 2 : TAB_W;
 	}
 
 	int rightEdge() {
-		return host.width - (infoOpen() ? rightPanelWidth() : 0) - TAB_W;
+		// (While the grimoire is revealed the tabs are away, as in the app: the table has the whole screen.)
+		return host.tabsHidden() ? host.width - 2 : host.width - (infoOpen() ? rightPanelWidth() : 0) - TAB_W;
 	}
 
 	/** Where the left tabs begin: under the picture in the top left corner. */
@@ -153,6 +157,10 @@ final class EdgeTabs {
 	void draw(GuiGraphicsExtractor g, int mx, int my) {
 		tabs.clear();
 		hits.clear();
+		if (host.tabsHidden()) {
+			leftBox = new int[] {0, 0, 0, 0};
+			return;
+		}
 		Font font = Ui.font();
 		float scale = tabScale(host.height);
 		// Where each left tab is: the open panel is a box beside its own tab, as tall as what is in it.

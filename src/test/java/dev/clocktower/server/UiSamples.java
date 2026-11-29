@@ -91,6 +91,9 @@ class UiSamples {
 		c.addNote(jeb, 3, "Poisoned", "poisoner");
 		c.addNote(jeb, 3, "voted twice", null);
 		write("9c-player-12-official.json", chat, jeb.id());
+		// The same two, with the Storyteller and two players talking: their pictures are ringed in orange.
+		write("9c2-player-12-official-talking-closed.json", chat, jeb.id());
+		write("9c3-storyteller-12-official-talking-closed.json", chat, host.id());
 		write("9f-player-12-official-tokens.json", chat, jeb.id());
 		write("9d-storyteller-12-official-picker.json", chat, host.id());
 		write("9d2-storyteller-12-official-picker-travellers.json", chat, host.id());
@@ -140,16 +143,39 @@ class UiSamples {
 		n.next(host);
 		n.kill(host, NAMES[7]); // with this deal, the Monk: greyed tonight, "dead"
 		n.next(host); // night 2
+		// As the night begins the helper is on its first step: the Poisoner, whose choice it waits for.
+		write("9i0-storyteller-12-official-night-helper-ask.json", nightChat, host.id());
 		com.google.gson.JsonObject st = nightChat.lastState(host.id());
+		com.google.gson.JsonObject poisoner = null;
+		com.google.gson.JsonObject reader = null;
 		for (var e : st.getAsJsonArray("seats")) {
 			com.google.gson.JsonObject seat = e.getAsJsonObject();
 			String id = seat.has("char") && seat.get("char").isJsonObject() ? seat.getAsJsonObject("char").get("id").getAsString() : "";
-			int seatId = seat.get("id").getAsInt();
-			if ((id.equals("empath") || id.equals("fortuneteller")) && seat.get("alive").getAsBoolean()) {
-				n.addToken(host, seat.get("name").getAsString(), "Poisoned", "poisoned", "poisoner");
-				String targets = id.equals("fortuneteller") ? "[1,2]" : "[]";
-				n.handleAction(host, "{\"a\":\"act\",\"seat\":" + seatId + ",\"targets\":" + targets + "}");
-				break;
+			if (id.equals("poisoner") && seat.get("alive").getAsBoolean()) {
+				poisoner = seat;
+			}
+			if ((id.equals("empath") || id.equals("fortuneteller")) && seat.get("alive").getAsBoolean() && reader == null) {
+				reader = seat;
+			}
+		}
+		if (reader != null) {
+			int seatId = reader.get("id").getAsInt();
+			if (poisoner != null) {
+				// The Poisoner is asked and answers on their card: the poison is there to apply, and the helper has moved on.
+				Actor poisonerPlayer = new Actor(UUID.fromString(poisoner.get("uuid").getAsString()), poisoner.get("name").getAsString(), false);
+				n.handleAction(host, "{\"a\":\"card\",\"seat\":" + poisoner.get("id").getAsInt() + ",\"card\":\"make_a_choice\",\"items\":[]}");
+				n.handleAction(poisonerPlayer, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":" + seatId + "}]}");
+				write("9i1-storyteller-12-official-night-helper-apply.json", nightChat, host.id());
+				n.handleAction(host, "{\"a\":\"apply\",\"id\":"
+					+ nightChat.lastState(host.id()).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt() + "}");
+			} else {
+				n.addToken(host, reader.get("name").getAsString(), "Poisoned", "poisoned", "poisoner");
+			}
+			// On to the player who learns something: poisoned, so the true answer comes with what may change it.
+			n.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:" + seatId + "\"}");
+			String id = reader.getAsJsonObject("char").get("id").getAsString();
+			if (id.equals("fortuneteller")) {
+				n.handleAction(host, "{\"a\":\"act\",\"seat\":" + seatId + ",\"targets\":[1,2]}");
 			}
 		}
 		write("9i-storyteller-12-official-night-helper.json", nightChat, host.id());
@@ -341,15 +367,25 @@ class UiSamples {
 		assertNotNull(spy);
 		write("9z-player-night-showngrimoire.json", chat, spy.id());
 
-		// The game is over: evil won, and the Storyteller has revealed three players so far.
+		// The game has ended, and evil won: the grimoire's reveal. First with every token still face down (the reveal can
+		// still be cancelled), then with three players revealed, then with the result shown too.
 		c.next(host);
 		c.declareWinner(host, "evil", "The last good player gave up.");
+		write("9z0-storyteller-ended-reveal-begins-closed.json", chat, host.id());
+		write("9z1-player-ended-reveal-begins-closed.json", chat, players.get(0).id());
 		for (int seat : new int[] {2, 5, 7}) {
 			c.handleAction(host, "{\"a\":\"show.character\",\"seat\":" + seat + "}");
+		}
+		// (A token turns over in the grimoires when its reveal's light lands on the seat.)
+		for (int i = 0; i < Controller.REVEAL_TURNS; i++) {
+			c.tick();
 		}
 		write("9za-storyteller-ended-reveal.json", chat, host.id());
 		write("9zb-storyteller-ended-reveal-closed.json", chat, host.id());
 		write("9zc-player-ended-reveal-closed.json", chat, players.get(0).id());
-		assertTrue(Files.exists(OUT.resolve("9zc-player-ended-reveal-closed.json")));
+		c.handleAction(host, "{\"a\":\"show.result\"}");
+		write("9zd-storyteller-ended-reveal-result-closed.json", chat, host.id());
+		write("9ze-player-ended-reveal-result-closed.json", chat, players.get(0).id());
+		assertTrue(Files.exists(OUT.resolve("9ze-player-ended-reveal-result-closed.json")));
 	}
 }

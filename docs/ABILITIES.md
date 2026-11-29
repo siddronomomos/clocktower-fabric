@@ -88,17 +88,22 @@ the Storyteller by hand, as before: their prompt shows the official reminder.
 **The night helper** works with them. It never decides; the Storyteller still chooses what each player learns:
 
 - **Who wakes.** The night order in the Storyteller's chat (and the night row at the top of the screen) greys out
-  the players who won't wake tonight, with the reason: *dead*, *nothing for them tonight* (an Undertaker when nobody was executed, a
-  Ravenkeeper who didn't die tonight, a first-night character), *their ability is used up*. Their buttons still work.
-- **The true answer.** *Work it out* gives the true information. If nothing may change it, the grimoire says
-  **"you should say: …"**. Otherwise it gives **the true answer** and **things that may change this**:
+  the players who won't wake tonight, with the reason: *dead*, *not tonight* (an Undertaker when nobody was executed, a
+  Ravenkeeper who didn't die tonight, a first-night character), *used up*. Their buttons still work.
+- **A step at a time.** In the grimoire it is on one step of the night, with the next thing to do as its first button,
+  and moves on when that step is done (see [GRIMOIRE.md](GRIMOIRE.md)). An ability that asks its player for no choice
+  is worked out before you get to it; one that asks for a choice is worked out from the players they answer with on
+  their night card, or the ones you click.
+- **The true answer** is what it shows, as it goes on a night card: a number, *Yes* or *No*, players, characters. In
+  gold over it, in a few words, **what may change it**:
   - the player is poisoned or drunk (a Poisoned or Drunk token on them, whoever placed it);
   - they only believe they have their character (the Drunk, a Lunatic, a Marionette);
   - the Vortox is alive (a Townsfolk's information must be false);
   - the Spy is alive (may register as good, and as a Townsfolk or an Outsider);
   - the Recluse is alive (may register as evil, and as a Minion or a Demon).
 
-  The same reminders show on the ability's prompt before it's worked out. Information is only ever sent with *Send
-  this* or *Tell other…*.
+  Before a choice is made only the first two show (what stops the ability working): who reads as what matters once
+  there is an answer. Information is only ever sent with *Send* or from *Other…*. The helper never says what a
+  character does: prompts and reminders name players and answers.
 - **TP.** Each line of the night order in the chat has a **[TP]** button, and every player's menu *Teleport to them*:
   the Storyteller goes to where the player is, or to their home if they're offline, or to their seat.

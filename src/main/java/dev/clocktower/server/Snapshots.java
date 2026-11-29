@@ -107,6 +107,8 @@ public final class Snapshots {
 			s.add("exchange", nightCards(session, seat.id()));
 			// After the game: whether the Storyteller has shown everyone this player's character yet.
 			s.addProperty("shownToAll", session.revealedSeats.contains(seat.id()));
+			// ...or is about to: its reveal has begun, and its token turns over in a moment.
+			s.addProperty("revealing", session.revealing.contains(seat.id()));
 			// A character whose ability has them look at the Grimoire (the Spy, the Widow) can be shown it.
 			s.addProperty("seesGrimoire", Controller.seesGrimoire(seat));
 			s.addProperty("grimoireShown", session.grimoireShownTo.contains(seat.id()));
@@ -178,6 +180,18 @@ public final class Snapshots {
 			JsonObject o = new JsonObject();
 			o.addProperty("seat", seatId);
 			o.addProperty("text", text);
+			// The answer in a few words (a number, yes or no, names), and piece by piece as it goes on a night card.
+			List<Controller.Shown> shown = session.infoShown.getOrDefault(seatId, List.of());
+			o.addProperty("brief", shown.isEmpty() ? text : String.join(", ", shown.stream().map(Controller.Shown::label).toList()));
+			JsonArray parts = new JsonArray();
+			for (Controller.Shown piece : shown) {
+				JsonObject part = new JsonObject();
+				part.addProperty("kind", piece.kind());
+				part.addProperty("value", piece.value());
+				part.addProperty("label", piece.label());
+				parts.add(part);
+			}
+			o.add("parts", parts);
 			o.add("caveats", strings(session.infoCaveats.getOrDefault(seatId, List.of())));
 			info.add(o);
 		});
@@ -335,6 +349,9 @@ public final class Snapshots {
 		JsonObject root = common("player", game, pool);
 		root.addProperty("table", session.table);
 		root.addProperty("seatId", view.seatId());
+		// Who runs the game: their picture is in the corner of every player's grimoire, as in the app.
+		root.addProperty("storyteller", session.storytellerName);
+		root.addProperty("storytellerId", session.storyteller.toString());
 		JsonObject me = new JsonObject();
 		me.add("char", view.character() == null || game.phase() == Phase.SETUP ? JsonNull.INSTANCE : character(view.character()));
 		me.addProperty("team", view.toldTeam() == null ? null : view.toldTeam().name().toLowerCase(Locale.ROOT));
@@ -527,8 +544,8 @@ public final class Snapshots {
 		return o;
 	}
 
-	/** Ticks off the night sheet's steps the Storyteller has done tonight, and gives each its key. */
-	static void markNightSteps(JsonObject grimoire, java.util.Set<String> done) {
+	/** Ticks off the night sheet's steps the Storyteller has done tonight, gives each its key, and marks the one the night helper is on. */
+	static void markNightSteps(JsonObject grimoire, java.util.Set<String> done, String current) {
 		JsonElement sheet = grimoire.get("nightSheet");
 		if (sheet == null || !sheet.isJsonArray()) {
 			return;
@@ -538,6 +555,7 @@ public final class Snapshots {
 			String key = step.get("kind").getAsString() + ":" + step.get("seat").getAsInt();
 			step.addProperty("key", key);
 			step.addProperty("done", done.contains(key));
+			step.addProperty("current", key.equals(current));
 		}
 	}
 

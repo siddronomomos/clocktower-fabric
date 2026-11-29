@@ -34,9 +34,36 @@ of TPI's toolmaker data files): pick one with *Choose script…*. Newer files ca
 The grimoire shows a pixel-art icon for every character; reminder tokens show their character's icon. The icons are in
 the mod's assets and can be replaced; see [docs/ICONS.md](docs/ICONS.md).
 
-Optional: put a night order in `config/clocktower/night_order.json`, extra role packs in `config/clocktower/packs/`,
-and scripts in `config/clocktower/scripts/`. Then run `/clocktower reload` or restart. See
-[docs/SCRIPTS.md](docs/SCRIPTS.md).
+Optional: put a night order in `config/clocktower/night_order.json` and extra role packs in
+`config/clocktower/packs/`. Then run `/clocktower reload` or restart. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
+
+## Use a script of your own
+
+Any script in the standard script JSON format works: one exported from the official script tool, or a `.json` file
+someone shares.
+
+1. Put the file in `config/clocktower/scripts/` in the server's folder (in single-player, in the game's own `config`
+   folder). The folder is made the first time the server starts with the mod.
+2. The file's name becomes the script's key, keeping only letters and digits: `Night-Market.json` is `nightmarket`.
+   A file can't take the key of a base edition (`tb`, `snv`, `bmr`).
+3. Run `/clocktower reload`, or click *Reload config files* in the grimoire's cog menu, or restart the server. The
+   reply says how many scripts the server has now and lists anything wrong with a file. A broken file is refused as a
+   whole; the others still load.
+4. In the Storyteller's grimoire, before the game starts, press **2** (*Edition*) or click *Choose script…*, and
+   pick it.
+
+What the mod takes from the file:
+
+- **Official characters**, named by id. `"fortuneteller"`, `"Fortune_Teller"` and `"fortune-teller"` all mean the same.
+- **Characters of the script's own**, with their ability text, reminders and night order. The Storyteller runs them
+  by hand. They show their type's icon unless the server has one for them (see [docs/ICONS.md](docs/ICONS.md)).
+- **Its Fabled and Loric**, which join the game when the script is chosen.
+- **Its night order**, if it has one.
+- **Its own rules** (the `bootlegger` list). The Storyteller is shown them when the script is chosen and again when
+  the game starts; telling the players is up to them.
+
+Pictures and links in the file (`image`, `logo`, `background`, `almanac`) are ignored. The format, and what makes a
+file fail, are in [docs/SCRIPTS.md](docs/SCRIPTS.md).
 
 ## Play
 
@@ -51,7 +78,8 @@ Everything is done from the grimoire: press **G**. See **[docs/GRIMOIRE.md](docs
    their night card. Then *Dawn*.
 4. By day, players talk, then *Start nominations*. Pick up the nominator (click them), click the nominee, and press
    *Countdown* (or *Start*) for the vote. *Dusk* executes the player marked for execution.
-5. *End the game…* asks who won. Then click each player to show everyone who they were.
+5. *Reveal Grimoire* (the cog's menu) ends the game and asks who won. Every token then lies face down: click a token
+   to show everyone who that player was, and *Game result* to show who won.
 
 Players press **G** to see their character, vote and keep notes.
 
@@ -70,6 +98,8 @@ Players press **G** to see their character, vote and keep notes.
   [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
 - **Game modes:** everyone in the circle is in spectator mode while a show plays (an execution, a death in the night,
   a revival, the end of the game), with a stand-in in their chair, and gets the game mode they had back when it ends.
+  They see the show through its own camera, and with the mod through its own field of view (Minecraft's *Normal*,
+  70), whatever theirs is; it goes back to theirs when the show is over.
 - **Saving:** a game in progress isn't saved across server restarts yet.
 
 ## Not official

@@ -32,6 +32,8 @@ final class UiScreenshots {
 	private int step = -1;
 	private int wait = 100;
 	private boolean shot;
+	/** Whoever the sample being shown has talking. */
+	private final List<java.util.UUID> talking = new ArrayList<>();
 
 	private final Path iconFolder;
 
@@ -67,6 +69,8 @@ final class UiScreenshots {
 		if (step == -1 && !(client.gui.screen() instanceof TitleScreen)) {
 			return;
 		}
+		// Whoever a "-talking" sample has talking is heard again every tick, until its picture is taken.
+		talking.forEach(dev.clocktower.mc.Talking::heard);
 		if (wait-- > 0) {
 			return;
 		}
@@ -100,6 +104,19 @@ final class UiScreenshots {
 		client.options.guiScale().set(size[2]);
 		client.resizeGui();
 		String file = sample.getFileName().toString();
+		talking.clear();
+		if (file.contains("-talking")) {
+			// The Storyteller, and the players in the second and fifth seats.
+			List<com.google.gson.JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+			for (String id : List.of(ClientState.str(ClientState.state(), "storytellerId", ""), seats.size() > 1 ? ClientState.str(seats.get(1), "uuid", "") : "",
+				seats.size() > 4 ? ClientState.str(seats.get(4), "uuid", "") : "")) {
+				try {
+					talking.add(java.util.UUID.fromString(id));
+				} catch (IllegalArgumentException e) {
+					// Nobody real sits there.
+				}
+			}
+		}
 		GrimoireScreen.setDrawerOpen(!file.contains("-closed"));
 		StorytellerScreen.setSeatsMode(file.contains("-seatsmode"));
 		net.minecraft.client.gui.screens.Screen screen = GrimoireScreen.forRole();

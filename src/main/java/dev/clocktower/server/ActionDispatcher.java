@@ -126,6 +126,7 @@ final class ActionDispatcher {
 			case "timer" -> c.setDayTimer(actor, a.integer("seconds"));
 			case "timer.name" -> c.nameTimer(actor, a.optStr("name"));
 			case "night.done" -> c.markNightStep(actor, a.str("key"), a.bool("done"));
+			case "night.go" -> c.goToNight(actor, a.str("key"));
 			case "seat.all" -> c.seatEveryone(actor);
 			case "everyone.square" -> c.seatEveryone(actor);
 			case "everyone.home" -> c.everyoneHome(actor);
@@ -153,6 +154,7 @@ final class ActionDispatcher {
 			case "show.character" -> c.reveal(actor, a.seat("seat"));
 			case "show.characters" -> c.revealAll(actor);
 			case "show.result" -> c.showResult(actor);
+			case "show.cancel" -> c.cancelReveal(actor);
 			case "win.confirm" -> c.confirmWin(actor);
 			case "win.dismiss" -> c.dismissWin(actor);
 			case "win.declare" -> c.declareWinner(actor, a.str("team"), a.optStr("reason"));

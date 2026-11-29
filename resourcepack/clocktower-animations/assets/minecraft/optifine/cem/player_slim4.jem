@@ -11,7 +11,7 @@
           "var.up": "((clamp((age-98.0)/5.0,0,1)*clamp((age-98.0)/5.0,0,1)*(3-2*clamp((age-98.0)/5.0,0,1)))-(clamp((age-110.0)/4.0,0,1)*clamp((age-110.0)/4.0,0,1)*(3-2*clamp((age-110.0)/4.0,0,1))))",
           "var.joy": "((clamp((age-124.0)/6.0,0,1)*clamp((age-124.0)/6.0,0,1)*(3-2*clamp((age-124.0)/6.0,0,1)))-(clamp((age-140.0)/8.0,0,1)*clamp((age-140.0)/8.0,0,1)*(3-2*clamp((age-140.0)/8.0,0,1))))",
           "var.k": "((clamp((age-12.0)/14.0,0,1)*clamp((age-12.0)/14.0,0,1)*(3-2*clamp((age-12.0)/14.0,0,1)))-(clamp((age-112.0)/12.0,0,1)*clamp((age-112.0)/12.0,0,1)*(3-2*clamp((age-112.0)/12.0,0,1))))",
-          "var.t": "var.k*0.87+sin(age*2.5)*0.05*(clamp((age-93.0)/2.0,0,1)-clamp((age-103.0)/2.0,0,1))+sin(age*0.95)*0.035*(clamp((age-22.0)/2.0,0,1)-clamp((age-112.0)/2.0,0,1))",
+          "var.t": "var.k*0.87-abs(sin(age*2.5))*0.05*(clamp((age-93.0)/2.0,0,1)-clamp((age-103.0)/2.0,0,1))+sin(age*0.95)*0.02*(clamp((age-22.0)/2.0,0,1)-clamp((age-112.0)/2.0,0,1))",
           "left_leg.rx": "var.k*1.5708",
           "right_leg.rx": "var.k*1.5708",
           "body.rx": "var.t",

@@ -26,16 +26,38 @@ class WinConditionTest {
 		assertEquals(Phase.ENDED, game.phase());
 		assertEquals(result, game.result().orElseThrow());
 		assertTrue(game.pendingWin().isEmpty());
-		// Everyone is told the game is over. Who won is the Storyteller's to tell them, once.
+		// Everyone is told the game has ended. Who won is the Storyteller's to tell them, once.
 		List<String> told = PhaseAndDeathTest.publicTexts(game);
-		assertTrue(told.contains("The game is over."), told.toString());
-		assertTrue(told.stream().noneMatch(t -> t.contains("wins")), told.toString());
+		assertTrue(told.contains("The game has ended."), told.toString());
+		assertTrue(told.stream().noneMatch(t -> t.contains("won")), told.toString());
 		assertFalse(game.resultAnnounced());
 		assertTrue(game.announceResult());
 		assertTrue(game.resultAnnounced());
-		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("Good wins! The Demon is dead."));
+		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("The Good team has won!"));
 		assertFalse(game.announceResult(), "only once");
 		assertTrue(PhaseAndDeathTest.publicTexts(game).isEmpty());
+	}
+
+	@Test
+	void anEndingCanBeTakenBackUntilEveryoneKnowsWhoWon() {
+		Game game = dayOne(7);
+		Phase was = game.phase();
+		int day = game.day();
+		game.declareWinner(Team.EVIL, null);
+		assertEquals(Phase.ENDED, game.phase());
+		PhaseAndDeathTest.publicTexts(game);
+		// A wrong click: the game goes on from where it was, with no winner.
+		game.cancelEnding();
+		assertEquals(was, game.phase());
+		assertEquals(day, game.day());
+		assertTrue(game.result().isEmpty());
+		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("The game goes on."));
+		assertThrows(GameRuleException.class, game::cancelEnding, "it hasn't ended");
+		// Once everyone has been told who won, it stands.
+		game.declareWinner(Team.GOOD, null);
+		game.announceResult();
+		assertThrows(GameRuleException.class, game::cancelEnding);
+		assertEquals(Phase.ENDED, game.phase());
 	}
 
 	@Test

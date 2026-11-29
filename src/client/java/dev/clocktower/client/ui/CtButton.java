@@ -30,6 +30,8 @@ public final class CtButton extends AbstractButton {
 	private String label;
 	private final Runnable onPress;
 	private Style style = Style.NORMAL;
+	/** For a row of a list: no board behind it, its words at its left in this colour (0: an ordinary button). */
+	private int rowColour;
 
 	public CtButton(int x, int y, int w, int h, String label, Runnable onPress) {
 		super(x, y, w, h, Component.literal(label));
@@ -52,6 +54,12 @@ public final class CtButton extends AbstractButton {
 		return this;
 	}
 
+	/** Makes this a row of a list (the steps of the night): words only, lit when the mouse is over them. */
+	public CtButton row(int colour) {
+		this.rowColour = colour;
+		return this;
+	}
+
 	public CtButton tooltip(String text) {
 		if (text != null && !text.isEmpty()) {
 			setTooltip(Tooltip.create(Component.literal(text)));
@@ -66,6 +74,15 @@ public final class CtButton extends AbstractButton {
 
 	@Override
 	protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		if (rowColour != 0) {
+			if (isHoveredOrFocused() && active) {
+				g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x30FFFFFF);
+			}
+			String words = Ui.fit(label, getWidth() - 4);
+			g.text(net.minecraft.client.Minecraft.getInstance().font, words, getX() + 2, getY() + (getHeight() - 8) / 2,
+				isHoveredOrFocused() && active ? Ui.GOLD : rowColour, true);
+			return;
+		}
 		String sprite = !active ? "button_disabled" : isHoveredOrFocused() ? "button_hover" : style.sprite;
 		Ui.sprite(g, sprite, getX(), getY(), getWidth(), getHeight());
 		if (isHoveredOrFocused() && active && style != Style.NORMAL) {

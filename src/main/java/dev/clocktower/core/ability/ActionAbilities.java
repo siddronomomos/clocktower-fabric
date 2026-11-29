@@ -24,7 +24,7 @@ final class ActionAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose another player to protect tonight.", 1, 1, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 1, 1, false, false))
 					: Optional.empty();
 			}
 
@@ -45,7 +45,7 @@ final class ActionAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose a player to poison.", 1, 1, true, false))
+					? Optional.of(Ability.prompt(ctx, "", 1, 1, true, false))
 					: Optional.empty();
 			}
 
@@ -82,7 +82,7 @@ final class ActionAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose a player to kill.", 1, 1, true, false))
+					? Optional.of(Ability.prompt(ctx, "", 1, 1, true, false))
 					: Optional.empty();
 			}
 
@@ -117,7 +117,7 @@ final class ActionAbilities {
 				if (!nights.includes(firstNight) || ctx.used()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "Once per game: they may choose a player to kill (ignores protection).",
+				return Optional.of(Ability.prompt(ctx, "Once per game",
 					0, 1, true, false));
 			}
 
@@ -147,7 +147,7 @@ final class ActionAbilities {
 				if (ctx.used()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "Once per game: they publicly choose a player. If that player is the Demon, they die.",
+				return Optional.of(Ability.prompt(ctx, "Once per game",
 					1, 1, true, false));
 			}
 

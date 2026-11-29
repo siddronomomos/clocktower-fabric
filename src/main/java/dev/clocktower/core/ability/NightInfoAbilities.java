@@ -1,5 +1,6 @@
 package dev.clocktower.core.ability;
 
+import dev.clocktower.core.ability.AbilityResult.Part;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
@@ -35,7 +36,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose two players: tell them whether either is the Demon.", 2, 2, true, false))
+					? Optional.of(Ability.prompt(ctx, "", 2, 2, true, false))
 					: Optional.empty();
 			}
 
@@ -50,7 +51,7 @@ final class NightInfoAbilities {
 					}
 				}
 				return ctx.info(why.isEmpty() ? "No: neither " + targets.get(0).name() + " nor " + targets.get(1).name() + " is the Demon."
-					: "Yes (" + String.join(", ", why) + ").");
+					: "Yes (" + String.join(", ", why) + ").", Part.yes(!why.isEmpty()));
 			}
 		};
 	}
@@ -65,13 +66,14 @@ final class NightInfoAbilities {
 				if (!nights.includes(firstNight) || executed.isEmpty() || executed.get().isAlive()) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "Show them the character of the player executed today.", 0, 0, false, false));
+				return Optional.of(Ability.prompt(ctx, "", 0, 0, false, false));
 			}
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat executed = ctx.executedToday().orElseThrow();
-				return ctx.info("The player executed today, " + executed.name() + ", is the " + ctx.game().characterOf(executed).name() + ".");
+				return ctx.info("The player executed today, " + executed.name() + ", is the " + ctx.game().characterOf(executed).name() + ".",
+					Part.character(ctx.game().characterOf(executed)));
 			}
 		};
 	}
@@ -84,7 +86,7 @@ final class NightInfoAbilities {
 				if (!ctx.game().diedTonight().contains(ctx.owner().id())) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "They died tonight: they choose a player and learn their character.", 1, 1, true, false));
+				return Optional.of(Ability.prompt(ctx, "Died tonight", 1, 1, true, false));
 			}
 
 			@Override
@@ -95,7 +97,7 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
-				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".");
+				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".", Part.character(ctx.game().characterOf(target)));
 			}
 		};
 	}
@@ -107,7 +109,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show how many steps the Demon is from its nearest Minion.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
@@ -127,8 +129,8 @@ final class NightInfoAbilities {
 						}
 					}
 				}
-				return best == Integer.MAX_VALUE ? ctx.info("There is no Demon or no Minion in play, so the answer is 0.")
-					: ctx.info("The Demon is " + best + " step" + (best == 1 ? "" : "s") + " from its nearest Minion.");
+				return best == Integer.MAX_VALUE ? ctx.info("There is no Demon or no Minion in play, so the answer is 0.", Part.number(0))
+					: ctx.info("The Demon is " + best + " step" + (best == 1 ? "" : "s") + " from its nearest Minion.", Part.number(best));
 			}
 		};
 	}
@@ -140,7 +142,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose a player (not themselves): show a good and an evil character, one of them theirs.",
+					? Optional.of(Ability.prompt(ctx, "",
 						1, 1, false, false))
 					: Optional.empty();
 			}
@@ -155,12 +157,13 @@ final class NightInfoAbilities {
 						: r.type() == CharacterType.TOWNSFOLK || r.type() == CharacterType.OUTSIDER)
 					.toList();
 				if (other.isEmpty()) {
-					return ctx.info(target.name() + " is the " + truth.name() + " (choose a " + (good ? "evil" : "good") + " character to show with it).");
+					return ctx.info(target.name() + " is the " + truth.name() + " (choose a " + (good ? "evil" : "good") + " character to show with it).", Part.character(truth));
 				}
 				RoleDefinition decoy = other.get(ctx.random().nextInt(other.size()));
 				boolean truthFirst = ctx.random().nextBoolean();
 				return ctx.info(target.name() + " is the " + (truthFirst ? truth.name() : decoy.name()) + " or the "
-					+ (truthFirst ? decoy.name() : truth.name()) + " (really the " + truth.name() + ").");
+					+ (truthFirst ? decoy.name() : truth.name()) + " (really the " + truth.name() + ").",
+					Part.character(truthFirst ? truth : decoy), Part.character(truthFirst ? decoy : truth));
 			}
 		};
 	}
@@ -172,7 +175,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose a living player.", 1, 1, false, true))
+					? Optional.of(Ability.prompt(ctx, "", 1, 1, false, true))
 					: Optional.empty();
 			}
 
@@ -194,14 +197,14 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show how many dead players are evil.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				long evil = ctx.game().seats().stream().filter(seat -> !seat.isAlive() && seat.team() == Team.EVIL).count();
-				return ctx.info(evil + " dead player" + (evil == 1 ? " is" : "s are") + " evil.");
+				return ctx.info(evil + " dead player" + (evil == 1 ? " is" : "s are") + " evil.", Part.number(evil));
 			}
 		};
 	}
@@ -214,7 +217,7 @@ final class NightInfoAbilities {
 				if (!ctx.game().diedTonight().contains(ctx.owner().id())) {
 					return Optional.empty();
 				}
-				return Optional.of(Ability.prompt(ctx, "They died tonight: if the Demon killed them, show two players, one of whom is the Demon.",
+				return Optional.of(Ability.prompt(ctx, "Died tonight (if the Demon killed them)",
 					0, 0, false, false));
 			}
 
@@ -233,12 +236,12 @@ final class NightInfoAbilities {
 				List<Seat> others = ctx.game().seats().stream()
 					.filter(seat -> seat.id() != demon.id() && seat.id() != ctx.owner().id()).toList();
 				if (others.isEmpty()) {
-					return ctx.info(demon.name() + " is the Demon.");
+					return ctx.info(demon.name() + " is the Demon.", Part.player(demon));
 				}
 				Seat decoy = others.get(ctx.random().nextInt(others.size()));
 				boolean demonFirst = ctx.random().nextBoolean();
 				return ctx.info("One of " + (demonFirst ? demon : decoy).name() + " and " + (demonFirst ? decoy : demon).name()
-					+ " is the Demon (" + demon.name() + ").");
+					+ " is the Demon (" + demon.name() + ").", Part.player(demonFirst ? demon : decoy), Part.player(demonFirst ? decoy : demon));
 			}
 		};
 	}
@@ -250,7 +253,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show whether a Demon voted today.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
@@ -266,7 +269,8 @@ final class NightInfoAbilities {
 						});
 					}
 				}
-				return ctx.info(voters.isEmpty() ? "No: the Demon didn't vote today." : "Yes: the Demon voted today (" + String.join(", ", voters) + ").");
+				return ctx.info(voters.isEmpty() ? "No: the Demon didn't vote today." : "Yes: the Demon voted today (" + String.join(", ", voters) + ").",
+					Part.yes(!voters.isEmpty()));
 			}
 		};
 	}
@@ -278,7 +282,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show whether a Minion nominated today.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
@@ -293,7 +297,7 @@ final class NightInfoAbilities {
 					});
 				}
 				return ctx.info(nominators.isEmpty() ? "No: no Minion nominated today."
-					: "Yes: a Minion nominated today (" + String.join(", ", nominators) + ").");
+					: "Yes: a Minion nominated today (" + String.join(", ", nominators) + ").", Part.yes(!nominators.isEmpty()));
 			}
 		};
 	}
@@ -305,7 +309,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show them a good player and their character (their grandchild).", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
@@ -317,7 +321,8 @@ final class NightInfoAbilities {
 					return ctx.info("There is no other good player.");
 				}
 				Seat grandchild = good.get(ctx.random().nextInt(good.size()));
-				return ctx.info(grandchild.name() + " is the " + ctx.game().characterOf(grandchild).name() + ".");
+				return ctx.info(grandchild.name() + " is the " + ctx.game().characterOf(grandchild).name() + ".", Part.player(grandchild),
+					Part.character(ctx.game().characterOf(grandchild)));
 			}
 		};
 	}
@@ -329,7 +334,7 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "They choose two living players (not themselves).", 2, 2, false, true))
+					? Optional.of(Ability.prompt(ctx, "", 2, 2, false, true))
 					: Optional.empty();
 			}
 
@@ -337,7 +342,7 @@ final class NightInfoAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				long woke = targets.stream().filter(seat -> ctx.runner().actedTonight(seat.id())).count();
 				return ctx.info(woke + " of " + targets.get(0).name() + " and " + targets.get(1).name() + " woke tonight"
-					+ " (counting the abilities worked out in the grimoire so far).");
+					+ " (counting the abilities worked out in the grimoire so far).", Part.number(woke));
 			}
 		};
 	}
@@ -353,16 +358,18 @@ final class NightInfoAbilities {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
-					? Optional.of(Ability.prompt(ctx, "Show which " + InfoAbilities.typeName(type) + " characters are in play.", 0, 0, false, false))
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
 					: Optional.empty();
 			}
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
-				List<String> names = ctx.game().seats().stream().filter(seat -> seat.hasRole() && ctx.game().characterOf(seat).type() == type)
-					.map(seat -> ctx.game().characterOf(seat).name()).distinct().toList();
+				List<RoleDefinition> roles = ctx.game().seats().stream().filter(seat -> seat.hasRole() && ctx.game().characterOf(seat).type() == type)
+					.map(seat -> ctx.game().characterOf(seat)).distinct().toList();
+				List<String> names = roles.stream().map(RoleDefinition::name).distinct().toList();
 				return ctx.info(names.isEmpty() ? "No " + InfoAbilities.typeName(type) + " characters are in play."
-					: InfoAbilities.typeName(type) + " characters in play: " + String.join(", ", names) + ".");
+					: InfoAbilities.typeName(type) + " characters in play: " + String.join(", ", names) + ".",
+					roles.isEmpty() ? new Part[] {Part.number(0)} : roles.stream().map(Part::character).toArray(Part[]::new));
 			}
 		};
 	}

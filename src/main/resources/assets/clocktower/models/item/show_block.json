@@ -1,0 +1,7 @@
+{
+  "textures": {"particle": "minecraft:block/spruce_log", "t0": "minecraft:block/spruce_log", "t1": "minecraft:block/spruce_log_top"},
+  "elements": [
+    {"from": [3, -16, 3], "to": [13, -12, 13],
+     "faces": {"north": {"uv": [3, 12, 13, 16], "texture": "#t0"}, "south": {"uv": [3, 12, 13, 16], "texture": "#t0"}, "east": {"uv": [3, 12, 13, 16], "texture": "#t0"}, "west": {"uv": [3, 12, 13, 16], "texture": "#t0"}, "up": {"uv": [3, 3, 13, 13], "texture": "#t1"}, "down": {"uv": [3, 3, 13, 13], "texture": "#t1"}}}
+  ]
+}

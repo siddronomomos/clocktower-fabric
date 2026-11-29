@@ -6,7 +6,8 @@ import java.util.Optional;
 
 /**
  * Reminds the Storyteller what may change a player's information tonight, so the true answer the mod works out
- * isn't passed on blindly. It never decides: the Storyteller chooses what each player learns.
+ * isn't passed on blindly. It never decides: the Storyteller chooses what each player learns. A reminder is a few
+ * words, not a rule: the Storyteller knows what poisoned means.
  *
  * <p>It looks at the player's own state (poisoned, drunk, or only believing they have their character) and at
  * characters in play that bend information: the Vortox (Townsfolk information must be false), the Spy (may register
@@ -22,30 +23,42 @@ public final class NightHelper {
 
 	/** What may change this player's information; empty if nothing does, and the true answer is what to say. */
 	public static List<String> caveats(Game game, Seat seat) {
+		List<String> out = ownState(game, seat);
+		if (!seat.hasRole()) {
+			return out;
+		}
+		alive(game, VORTOX).ifPresent(vortox -> {
+			if (seat.trueRole().type() == CharacterType.TOWNSFOLK) {
+				out.add("Vortox: must be false");
+			}
+		});
+		alive(game, SPY).filter(spy -> spy.id() != seat.id()).ifPresent(spy ->
+			out.add("Spy (" + spy.name() + ") may read as good"));
+		alive(game, RECLUSE).filter(recluse -> recluse.id() != seat.id()).ifPresent(recluse ->
+			out.add("Recluse (" + recluse.name() + ") may read as evil"));
+		return out;
+	}
+
+	/**
+	 * What of the player's own state stops their ability working: poisoned, drunk, or not the character they believe
+	 * they are. (For an ability that only does something; who reads as what matters to one that learns something.)
+	 */
+	public static List<String> ownState(Game game, Seat seat) {
 		List<String> out = new ArrayList<>();
 		if (!seat.hasRole()) {
 			return out;
 		}
 		for (ReminderToken token : game.remindersOn(seat.id())) {
 			if (token.effect().breaksAbility()) {
-				String from = roleName(game, token.sourceRoleId()).map(name -> " (from the " + name + ")").orElse("");
-				out.add(seat.name() + " is " + token.effect().name().toLowerCase(java.util.Locale.ROOT) + from
-					+ ": their ability doesn't work, so you may tell them anything.");
+				String effect = token.effect().name().toLowerCase(java.util.Locale.ROOT);
+				// (Whose token it is, unless that says the same again: the Drunk's "Drunk".)
+				String from = roleName(game, token.sourceRoleId()).filter(name -> !name.equalsIgnoreCase(effect)).map(name -> " (" + name + ")").orElse("");
+				out.add(Character.toUpperCase(effect.charAt(0)) + effect.substring(1) + from);
 			}
 		}
 		if (!seat.shownRole().id().equals(seat.trueRole().id())) {
-			out.add(seat.name() + " is really the " + seat.trueRole().name() + ", not the " + seat.shownRole().name()
-				+ ": their ability doesn't work, so you may tell them anything.");
+			out.add("Really the " + seat.trueRole().name());
 		}
-		alive(game, VORTOX).ifPresent(vortox -> {
-			if (seat.trueRole().type() == CharacterType.TOWNSFOLK) {
-				out.add("The Vortox (" + vortox.name() + ") is in play: a Townsfolk's information must be false.");
-			}
-		});
-		alive(game, SPY).filter(spy -> spy.id() != seat.id()).ifPresent(spy ->
-			out.add("The Spy (" + spy.name() + ") may register as good, and as a Townsfolk or an Outsider."));
-		alive(game, RECLUSE).filter(recluse -> recluse.id() != seat.id()).ifPresent(recluse ->
-			out.add("The Recluse (" + recluse.name() + ") may register as evil, and as a Minion or a Demon."));
 		return out;
 	}
 

@@ -26,7 +26,19 @@ public enum ExecutionStyle {
 	/** A glass tank rises around them and fills with water. */
 	DROWNING("Drowning", "A glass tank rises around them and fills with water, higher with each toll."),
 	/** A cross rises behind them; the executioner nails them to it. */
-	CRUCIFIXION("Crucifixion", "A cross rises behind them; the executioner nails them to it, a nail with each toll.");
+	CRUCIFIXION("Crucifixion", "A cross rises behind them; the executioner nails them to it, a nail with each toll."),
+	/** A sealed booth of iron and glass; the executioner opens a canister's valve, and it fills with gas. */
+	GAS_CHAMBER("Gas chamber", "A chamber of iron and glass rises with them in it; the executioner opens the valve, and it fills with gas."),
+	/** Tied to a post before a wall; three riflemen make ready, aim, and fire. */
+	FIRING_SQUAD("Firing squad", "They are tied to a post before a wall; three riflemen make ready, aim, and fire."),
+	/** Strapped into a chair under an iron cap; the executioner throws the great switch. */
+	ELECTROCUTION("Electrocution", "They are strapped into a chair under an iron cap; the lamps light one by one, and the executioner throws the switch."),
+	/** Hoisted on a rope over a sharpened stake, higher with each toll; the executioner lets go. */
+	IMPALEMENT("Impalement", "They are hoisted on a rope over a sharpened stake, higher with each toll; then the executioner lets go."),
+	/** In a cauldron over a fire that grows with each toll, until the water boils. */
+	BOILING("Boiling", "They stand in a cauldron over a fire that grows with each toll, until the water boils."),
+	/** Laid in an open grave; the executioner shovels the earth in, a spadeful with each toll. */
+	BURIAL("Burial", "They lie in an open grave under their own headstone; the executioner shovels the earth in, a spadeful with each toll.");
 
 	private final String label;
 	private final String description;

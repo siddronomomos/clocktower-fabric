@@ -1,0 +1,11 @@
+{
+  "textures": {"particle": "minecraft:block/stripped_spruce_log", "t0": "minecraft:block/stripped_spruce_log", "t1": "minecraft:block/stripped_spruce_log_top", "t2": "minecraft:block/spruce_planks"},
+  "elements": [
+    {"from": [7.4, 8, -6], "to": [8.6, 9.2, 0],
+     "faces": {"north": {"uv": [7.4, 6.8, 8.6, 8], "texture": "#t1"}, "east": {"uv": [6.8, 10, 8, 16], "texture": "#t0", "rotation": 90}, "west": {"uv": [6.8, 0, 8, 6], "texture": "#t0", "rotation": 90}, "up": {"uv": [7.4, 10, 8.6, 16], "texture": "#t0"}, "down": {"uv": [7.4, 0, 8.6, 6], "texture": "#t0"}}},
+    {"from": [7.4, 8, 0], "to": [8.6, 9.2, 12],
+     "faces": {"south": {"uv": [7.4, 6.8, 8.6, 8], "texture": "#t1"}, "east": {"uv": [6.8, 0, 8, 12], "texture": "#t0", "rotation": 90}, "west": {"uv": [6.8, 4, 8, 16], "texture": "#t0", "rotation": 90}, "up": {"uv": [7.4, 0, 8.6, 12], "texture": "#t0"}, "down": {"uv": [7.4, 4, 8.6, 16], "texture": "#t0"}}},
+    {"from": [5.75, 8.2, -12], "to": [10.25, 9, -6],
+     "faces": {"north": {"uv": [5.75, 7, 10.25, 7.8], "texture": "#t2"}, "south": {"uv": [5.75, 7, 10.25, 7.8], "texture": "#t2"}, "east": {"uv": [6, 7, 12, 7.8], "texture": "#t2"}, "west": {"uv": [4, 7, 10, 7.8], "texture": "#t2"}, "up": {"uv": [4, 5.75, 10, 10.25], "texture": "#t2", "rotation": 90}, "down": {"uv": [6, 5.75, 12, 10.25], "texture": "#t2", "rotation": 90}}}
+  ]
+}

@@ -90,6 +90,19 @@ final class NightCardScreen extends Screen {
 		return new NightCardScreen(parent, true, seat);
 	}
 
+	/**
+	 * The Storyteller's card for a player with its message begun: a card, and what the night helper would put on it
+	 * (each a "kind", a "value" and a "label"). The Storyteller changes what they like before sending it.
+	 */
+	static NightCardScreen forStoryteller(Screen parent, int seat, String card, List<JsonObject> parts) {
+		NightCardScreen screen = new NightCardScreen(parent, true, seat);
+		screen.card = card;
+		for (JsonObject part : parts) {
+			screen.pieces.add(new Piece(ClientState.str(part, "kind", "word"), ClientState.str(part, "value", ""), ClientState.str(part, "label", ""), false));
+		}
+		return screen;
+	}
+
 	/** A player's own: what the Storyteller has shown them tonight, and what to answer with. */
 	static NightCardScreen forPlayer(Screen parent) {
 		return new NightCardScreen(parent, false, -1);

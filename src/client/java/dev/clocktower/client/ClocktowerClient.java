@@ -56,10 +56,12 @@ public final class ClocktowerClient implements ClientModInitializer {
 			while (toggleNightRow.consumeClick()) {
 				toggleHud("night");
 			}
+			TalkingCues.tick(client);
 		});
 
 		HudElementRegistry.addLast(ClocktowerMod.id("hud"), HudOverlay::extractRenderState);
 		HudElementRegistry.addLast(ClocktowerMod.id("card"), CardOverlay::extractRenderState);
+		HudElementRegistry.addLast(ClocktowerMod.id("talking"), TalkingCues::extractRenderState);
 		UiScreenshots.registerIfRequested();
 		ClocktowerMod.LOGGER.info("Clocktower client ready");
 	}

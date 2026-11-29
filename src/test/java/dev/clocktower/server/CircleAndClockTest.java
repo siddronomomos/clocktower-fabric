@@ -163,15 +163,15 @@ class CircleAndClockTest {
 	void blocksAreWrittenTheWayMinecraft26Reads() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.kill(host, "Player2");
-		controller.execute(host, "Player3", true, "axe");
+		controller.execute(host, "Player3", true, "anvil");
 		ticks(5);
 		List<String> withBlocks = commandsMatching("block_state");
-		assertTrue(withBlocks.size() >= 1, "the block they kneel at (the cushions are entities, the clock is drawn with items)");
+		assertTrue(withBlocks.size() >= 1, "the anvil and its chain (the cushions are entities, the clock is drawn with items)");
 		for (String command : withBlocks) {
 			assertFalse(command.contains("Name:") || command.contains("Properties:"), command);
 			assertTrue(command.contains("block_state:\"minecraft:") || command.contains("block_state:{id:\"minecraft:"), command);
 		}
-		assertTrue(withBlocks.stream().anyMatch(c -> c.contains("block_state:{id:\"minecraft:dark_oak_log\",properties:{axis:\"z\"}}")));
+		assertTrue(withBlocks.stream().anyMatch(c -> c.contains("block_state:{id:\"minecraft:iron_chain\",properties:{axis:\"y\"}}")));
 	}
 
 	@Test
@@ -316,7 +316,7 @@ class CircleAndClockTest {
 		ticks(1);
 		String uuid = p(2).id().toString();
 		// The player watches as a spectator; a stand-in with their skin takes their place at the centre.
-		assertTrue(commands.contains("execute as " + uuid + " run ride @s dismount"));
+		assertTrue(commands.contains("execute as " + uuid + " unless entity @s[gamemode=spectator] run ride @s dismount"));
 		assertTrue(commands.contains("execute as " + uuid + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
 		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run summon minecraft:mannequin 0.5 64 0.5 ")
 			&& c.contains("profile:{name:\"Player2\"}") && c.contains("\"ct_exec\"")), "their stand-in at the centre");
@@ -341,7 +341,7 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run damage @s 1 minecraft:out_of_world"));
 		assertEquals(1, commandsMatching("\"ct_head\"").stream().filter(c -> c.contains("summon")).count(), "their head comes off");
 		assertEquals(1, commandsMatching("\"ct_pool\"").stream().filter(c -> c.contains("summon")).count());
-		assertTrue(commands.contains("kill @e[tag=ct_executioner]"));
+		assertTrue(commands.contains("kill @e[tag=ct_executioner,tag=ct_leaving]"));
 		assertTrue(commandsMatching("soul_fire_flame").size() == 1, "they died");
 		int cageRemoved = commands.indexOf("kill @e[tag=ct_exec]");
 		List<String> after = commands.subList(cageRemoved, commands.size());

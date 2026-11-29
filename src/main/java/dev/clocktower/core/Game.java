@@ -393,6 +393,9 @@ public final class Game {
 		}
 		warnings.forEach(this::tellStoryteller);
 		activeJinxes().forEach(j -> tellStoryteller("Jinx in play (" + j.characterId() + " + " + j.otherId() + "): " + j.reason()));
+		if (script != null) {
+			script.extraRules().forEach(rule -> tellStoryteller("A rule of this script: " + rule));
+		}
 		notifyListeners(l -> l.onPhaseChange(this, phase));
 		return List.copyOf(warnings);
 	}
@@ -1092,17 +1095,21 @@ public final class Game {
 			+ " Confirm to end the game, or dismiss if an ability changes this.");
 	}
 
+	/** The phase the game was in when it ended: where it goes on from if the ending is taken back. */
+	private Phase endedFrom;
+
 	/**
-	 * The game is over, and everyone is told so. Who won is the Storyteller's to tell them, when they choose
+	 * The game has ended, and everyone is told so. Who won is the Storyteller's to tell them, when they choose
 	 * ({@link #announceResult()}): until then only the Storyteller knows.
 	 */
 	private GameResult end(GameResult win) {
+		endedFrom = phase;
 		result = win;
 		resultAnnounced = false;
 		pendingWin = null;
 		phase = Phase.ENDED;
 		currentVote = null;
-		announce("The game is over.");
+		announce("The game has ended.");
 		return result;
 	}
 
@@ -1115,8 +1122,25 @@ public final class Game {
 			return false;
 		}
 		resultAnnounced = true;
-		announce(capitalize(result.winner().displayName()) + " wins! " + result.reason());
+		announce("The " + capitalize(result.winner().displayName()) + " team has won!");
 		return true;
+	}
+
+	/**
+	 * The Storyteller takes the ending back (a wrong click): the game goes on from the phase it was in. Only while
+	 * nobody has been told who won.
+	 */
+	public void cancelEnding() {
+		if (phase != Phase.ENDED || result == null) {
+			throw new GameRuleException("The game hasn't ended.");
+		}
+		if (resultAnnounced) {
+			throw new GameRuleException("Everyone has been told who won: the ending can't be taken back.");
+		}
+		phase = endedFrom == null ? Phase.DAY : endedFrom;
+		endedFrom = null;
+		result = null;
+		announce("The game goes on.");
 	}
 
 	/** Whether everyone has been told who won. */

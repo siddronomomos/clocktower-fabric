@@ -4,6 +4,8 @@ import de.maxhenkel.voicechat.api.Group;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent;
+import de.maxhenkel.voicechat.api.events.ClientSoundEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.JoinGroupEvent;
 import de.maxhenkel.voicechat.api.events.LeaveGroupEvent;
@@ -22,7 +24,8 @@ import java.util.UUID;
  * Chat creates it only when it is installed, so the mod works without voice chat and never loads this class then.
  *
  * <p>It gives the controller {@link VoiceGroups} backed by voice chat groups, and tells it when a player joins or
- * leaves a group (so whoever follows them goes too). See docs/VOICECHAT.md.
+ * leaves a group (so whoever follows them goes too). On each player's own computer it also notes whose voice is
+ * heard, so the mod can show who is talking ({@link Talking}). See docs/VOICECHAT.md.
  */
 public final class VoiceChat implements VoicechatPlugin, VoiceGroups {
 	private volatile VoicechatServerApi api;
@@ -50,6 +53,24 @@ public final class VoiceChat implements VoicechatPlugin, VoiceGroups {
 		});
 		events.registerEvent(JoinGroupEvent.class, e -> changed(e.getConnection(), e.getGroup()));
 		events.registerEvent(LeaveGroupEvent.class, e -> changed(e.getConnection(), null));
+		// On a player's own computer: every voice that is played there, and their own microphone. The mod shows who is
+		// talking from these (see Talking). A voice comes as one of three kinds: from where its speaker stands, from a
+		// place, or from nowhere (a group's).
+		events.registerEvent(ClientReceiveSoundEvent.EntitySound.class, VoiceChat::heard);
+		events.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, VoiceChat::heard);
+		events.registerEvent(ClientReceiveSoundEvent.StaticSound.class, VoiceChat::heard);
+		events.registerEvent(ClientSoundEvent.class, e -> {
+			if (e.getRawAudio() != null && e.getRawAudio().length > 0) {
+				Talking.heardSelf();
+			}
+		});
+	}
+
+	/** A piece of someone's voice is played on this computer (the last piece of a stretch of talking is empty). */
+	private static void heard(ClientReceiveSoundEvent event) {
+		if (event.getRawAudio() != null && event.getRawAudio().length > 0) {
+			Talking.heard(event.getId());
+		}
 	}
 
 	/** A player joined a group (or left: {@code group} null). The controller is told on the server thread. */

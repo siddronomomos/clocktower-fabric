@@ -105,7 +105,8 @@ class GrimoireSyncTest {
 		assertEquals(2, prompt.get("seat").getAsInt());
 		assertEquals(1, prompt.get("max").getAsInt());
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[1]}");
-		assertFalse(stateOf(host).has("prompt"), "closed once worked out");
+		assertTrue(!stateOf(host).has("prompt") || stateOf(host).getAsJsonObject("prompt").get("seat").getAsInt() != 2,
+			"closed once worked out (the night helper may have the next player's open)");
 		assertEquals("Place \"Poisoned\" on Player1 (until dusk)",
 			stateOf(host).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("text").getAsString());
 

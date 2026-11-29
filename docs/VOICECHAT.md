@@ -84,6 +84,21 @@ and every Storyteller who runs a game in that world has the same town. You can a
 A group you put someone in by hand (*Join*, *Let someone into*) is left alone by the doors: it lasts until you take
 them out, or the town square.
 
+## Who is talking
+
+With Simple Voice Chat, the mod shows who is talking, the way the app does:
+
+| Where | What you see |
+|---|---|
+| **In the grimoire** | An **orange ring** round the talker's picture, and their name in orange. The Storyteller's picture, in the top left corner, is ringed the same way; so is your own while you talk |
+| **In the world** | A ring of **orange glints** over the talker's head. It glows, so it shows at night too |
+| **At the left edge of the screen** | The **face and name** of everyone else who is talking, each in an orange ring. It is there only while someone talks. That is how you see someone behind you talk, or someone watching a show with you (a spectator has no head) |
+
+It shows the voices **you** hear, and no others: someone talking in their home at night, out of your earshot, shows
+nothing on your screen, so nothing is given away. A ring fades a quarter of a second after its talker stops. It needs
+the mod on your own computer (it is your own voice chat that says whose voice it is playing), and nothing of it is
+drawn while the game's interface is hidden (F1).
+
 ## What to know
 
 - Clocktower's groups are **isolated** (their members hear only each other, not the players standing near them),

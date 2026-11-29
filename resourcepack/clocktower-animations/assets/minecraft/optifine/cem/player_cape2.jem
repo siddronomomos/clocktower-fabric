@@ -6,7 +6,7 @@
       "animations": [
         {
           "var.k": "(clamp((age-12.0)/14.0,0,1)*clamp((age-12.0)/14.0,0,1)*(3-2*clamp((age-12.0)/14.0,0,1)))",
-          "var.t": "var.k*0.87+0.4*(clamp((age-94.0)/8.0,0,1)*clamp((age-94.0)/8.0,0,1)*(3-2*clamp((age-94.0)/8.0,0,1)))+sin(age*0.95)*0.035*(clamp((age-22.0)/2.0,0,1)-clamp((age-93.0)/2.0,0,1))",
+          "var.t": "var.k*0.87+0.15*(clamp((age-94.0)/8.0,0,1)*clamp((age-94.0)/8.0,0,1)*(3-2*clamp((age-94.0)/8.0,0,1)))+sin(age*0.95)*0.02*(clamp((age-22.0)/2.0,0,1)-clamp((age-93.0)/2.0,0,1))",
           "var.capeRx": "var.t",
           "var.capeRz": "0",
           "var.capeTx": "0",

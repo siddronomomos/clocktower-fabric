@@ -9,7 +9,8 @@ The grimoire is laid out like the table of the game, and like the online app for
 
 - **The table** fills the screen, on a background of its own for each edition (a block of the game, darkened):
   brick red for Trouble Brewing, honey for Bad Moon Rising, purple for Sects & Violets, sea green for anything else;
-  the Storyteller can choose another.
+  the Storyteller can choose another. The pictures and tokens are as large as fit without touching their neighbours,
+  for the size of the window and the number of seats.
 - **Two rings**, as in the app. Outside, each player's **picture**: their face from their skin, in a purple frame
   (greyed when they are dead, dim while they are away; an empty seat shows a cushion), with their **name plate** across
   its outer edge (an empty seat's says "Click to claim" under its name). Further in, over the picture's inner side,
@@ -28,8 +29,10 @@ The grimoire is laid out like the table of the game, and like the online app for
 - **A vote is run from a box under the clock**, as in the app: *Majority is N votes*, who nominated whom, and the hands
   so far. The Storyteller's box has **Countdown** (the clock, after a countdown), **Start** (the clock, at once),
   **Count now** (no clock) and **Cancel**. A player's has their two hands: **Down** and **Up**.
-- **In the top left corner:** who you are, as the app shows it: your picture, and a plate with your name and what you
-  are. **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
+- **In the top left corner:** the Storyteller, as the app shows them: their picture, and a plate with their name.
+  **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
+- **Whoever is talking has an orange ring round their picture**, and their name in orange, as in the app (with Simple
+  Voice Chat: see [VOICECHAT.md](VOICECHAT.md#who-is-talking)). The Storyteller's picture in the corner too.
 - **The tabs' panels lie over the table**, as in the app, instead of pushing it aside: a left panel is a box beside its
   tab, as tall as what is in it; the right ones are parchment sheets with a red strip down their side. (Only INFO keeps
   room of its own.)
@@ -122,9 +125,9 @@ game). The cog's menu shows each row's key.
 
 **The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with
 their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add
-Traveller…*, *End the game…*), **During game** (*Go to the night* / *Go to the day*, the character and night order
-sheets; at night *Give Minion info*, *Give Demon info*, *Night order to chat*; by day *Set timer…*, *Timer name…*;
-*Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*, *Declare a winner…*) and **Server**
+Traveller…*, **Reveal Grimoire**, *Close the game*), **During game** (*Go to the night* / *Go to the day*, the
+character and night order sheets; at night *Give Minion info*, *Give Demon info*, *Night order to chat*; by day *Set
+timer…*, *Timer name…*; *Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*) and **Server**
 (*Settings*, *Reload config files*, *Leave my voice group*). It opens on New game before the game and on During game
 after; the page you pick is kept until the phase changes.
 
@@ -147,20 +150,47 @@ their screen**, to look at: every player's character, alignment and reminder tok
 changes while it is open). Nothing in it can be clicked, and the Demon's bluffs aren't in it. It stays until you choose
 *Take the Grimoire away*, or day comes; while it is shown they can bring it back with *See the Grimoire* in their own.
 
-**The end of the game** works as in the app. *End the game…* asks **who won**: *Good won*, *Evil won*, or *Nobody:
-close the game*. (A win the mod noticed asks the same with *Confirm win*.) With a winner the game is over: everyone
-watches as a spectator, the grimoire comes up in the middle of the circle as a great book and opens, and a token flies
-out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)). Nothing is shown yet. **Who won, and who was who, are yours to show**, in any order, with the three buttons under the circle:
+**The end of the game is the grimoire's reveal**, and works as it does in the app.
 
-- **Game result** shows everyone who won: across their screens, over the circle with rockets, and in their grimoires.
-  Until then only you know. Whoever has been revealed takes it as a winner or a loser does, and so does whoever is
-  revealed afterwards;
-- players still hidden are ringed in gold in your grimoire. **Click a player to show everyone who they were**: their
-  token turns over at their seat, their figure gets up and acts their character out, and then shows its side. A line
-  in the chat and their token in everyone's grimoire say it too. **Remaining players** shows all the rest, one after
-  another round the circle. When everyone has been shown, and who won, they all take a bow and the book shuts;
-- **Close the game** when you are done. Whatever you didn't show (who won, whoever you didn't reveal) is said in the
-  chat then, so nobody is left wondering.
+**Reveal Grimoire** (the cog's menu) warns that it ends the game, and asks **who won**: *Good won*, *Evil won*, or
+*Cancel*. (A win the mod noticed asks the same with *Confirm win*.) Then, in everyone's grimoire:
+
+- the phase is **Grimoire reveal**, the table darkens, and the tabs down both edges are away;
+- **every token lies face down**, yours too: a token's back, with the mod's mark on it;
+- in the world everyone watches as a spectator, the grimoire comes up in the middle of the circle as a great book and
+  opens, and a token flies out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)).
+
+Nothing has been shown yet. In the middle of your table is the reveal's box, as the app has it: *Reveal the game
+result and each player by clicking on their token. You can mouse over the token to peek at their character.* with its
+three buttons:
+
+- **Click a token** to turn it over for everyone: in their grimoires, and at the seat, where the player's figure gets
+  up and acts their character out, and then shows its side. It turns over in the grimoires at the moment it does over
+  the seat: half a second after your click, when the reveal's light lands there. Your mouse over a token that is still
+  face down shows you (only you) what it is;
+- **Game result** shows everyone who won: **GOOD** in blue or **EVIL** in orange-red, in great letters, with **HAS
+  WON!** under it, in the middle of every table, across every screen and over the circle with rockets. The reveal's
+  box makes room for it: it is its row of buttons from then on, under the winner's name. Whoever has been revealed
+  takes it as a winner or a loser does, and so does whoever is revealed afterwards;
+- **Remaining players** turns over all the rest, one after another round the circle, in the grimoires as in the
+  square: a token every two and a half seconds, so that each player's moment at their seat is seen (the app turns one
+  a second). When everyone has been shown, and who won, they all take a bow and the book shuts;
+- the third button is **Cancel** until you have shown anything: it **takes the ending back** (a wrong click), and the
+  game goes on from where it was. Once a token is turned over, or the result shown, it is **Close**, which closes the
+  game. It asks first while anything is still hidden. (In the app Close only ends the reveal and leaves the tokens on
+  the table for the next game; here a game that is closed is cleared away.)
+
+A button that has done its work stays where it was, greyed. Where the tokens leave no room for the box in the middle
+of the table (a small window, a crowded table, or the winner's name in the way), its three buttons are in the bar
+under the table instead.
+
+**Only what you click is shown.** Nobody's character is ever written in the chat: a reveal is seen at the seat and in
+the grimoires. Closing the game reveals nobody more: whoever you didn't click stays hidden for good, and you alone are
+reminded of how many that was. What the chat does say is what the app's log says: *The game has ended.*, and, when you
+press *Game result* (or close the game without having pressed it), *The Good team has won!* or *The Evil team has
+won!*
+
+*Close the game* in the cog's menu closes a game that is being played, with no winner and no reveal; it asks first.
 
 **The day has no timer of its own.** Discussion begins untimed; *Set timer…* (key **Z**; `5`, `2:30`, `0` = no limit) starts one
 when you want one, and *Start nominations* opens nominations.
@@ -172,19 +202,45 @@ then *Other…* for the rest of the script, then *Custom…*.
 **The INFO panel** (right edge):
 
 - **Warnings** (a second nomination of the same player, waking a dead player, …) with *Do it anyway* or *Cancel*.
-- **Ability prompts:** click players in the circle to choose them (green rim), then *Work it out*. You then see the
-  **true information** ("you should say: …", or the true answer and the things that may change it), with *Send this*
-  or *Tell other…*, and **suggestions** (tokens, deaths, …), each with *Apply*
-  or *Dismiss*. Nothing changes until you click.
+- **At night, the night helper** (below).
+- **By day, an ability a player announces** (*Day ability…* in their menu): click the players they choose in the circle
+  (green rim), then *Work it out*. A true answer comes with *Send* or *Other…*; anything it would change is under
+  **To apply** (tokens, deaths, …), each with *Apply* or *Dismiss*. Nothing changes until you click.
 - **Winning:** *Confirm win* or *Dismiss* when a win condition is met.
 - **The selected player:** their character and ability, "Not told yet" with *Tell them who they are*, *Lower their
   hand*, and each of their tokens with *Make public* / *Remove*.
 
-**The night order** comes in the Storyteller's chat when a night begins (and again with *Night order to chat*): a
-line for each step, in order. A player's line has three buttons: **[TP]** takes you to them, **[Card]** opens their
-night card, **[Done]** ticks the step off. Players who won't wake tonight say why (see the night helper in
-[ABILITIES.md](ABILITIES.md)); *Minion info* and *Demon info* have a **[Give]** button. Working out an ability, sending
-information and *Tell…* tick their step off by themselves. The ticks show in the night row at the top of the screen.
+**The night helper** is the INFO panel at night. It takes you through the night a step at a time, and the next thing
+to do is always its first button. It names players and answers; it doesn't explain what a character does. Nothing is
+told to a player, and nothing changes in your grimoire, unless you press a button for it.
+
+- **On top, the step it is on**: the first of tonight's order that isn't done and wakes tonight. When that step is
+  done it is on the next by itself.
+  - **Someone who learns something without choosing** (an Empath, a Washerwoman, an Undertaker): their true answer is
+    there already, written large: a number, *Yes* or *No*, or the players and characters to show. *Send* shows it to
+    them as a night card and their step is done; *Other…* opens their night card with that answer on it, to change
+    before you send it (or to show something else altogether).
+  - **Someone who chooses** (a Poisoner, a Fortune Teller, the Demon): *Ask* shows them a *Make a choice* card. The
+    players they answer with are taken as their choice and worked out at once. Or click the players in the circle
+    yourself (they said it aloud) and press *Work it out*. What they learn is then there to *Send*; what it does is
+    under **To apply**, each with *Apply* or *Dismiss*.
+  - **A character you run by hand** (the mod has no behaviour for it): *Card…* and *Done*.
+  - **Minion info, Demon info**: *Give*.
+  - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
+- **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Really the Lunatic*, *Vortox: must
+  be false*, *Spy (name) may read as good*, *Recluse (name) may read as evil*. The answer shown is always the true one;
+  what you tell them is yours to decide.
+- **To apply** comes first in the panel: the answer of a later step may depend on it (who the Demon killed), so that
+  answer isn't worked out until you have applied or dismissed what waits.
+- **Under it, the whole night**, a line a step: done (✓), the one it is on (▶), and greyed with the reason whoever
+  won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
+  back to is not done any more.
+- **The space bar** presses the step's first button (*Send*, *Ask*, *Work it out*, *Give*).
+
+**The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
+chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**
+and **[Done]**, and **[Give]** for *Minion info* and *Demon info*. The ticks also show in the night row at the top of
+the screen.
 
 **The night card** (*Night card…* in a player's menu, or **[Card]** in the chat) is what you show a player you have
 woken:
@@ -238,8 +294,9 @@ apply at once, also to a clock that is counting.
   (your hand item does the same). Once the clock reaches you, your vote is locked in.
 - **The cog** has what your hotbar items do: *Raise or lower my hand*, *Ping a player…*, and at night *Night cards*.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.
-- **After the game** the Storyteller reveals the players one at a time: each one's token then shows who they were, in
-  their side's colour, in your grimoire too.
+- **After the game** every token lies face down, yours too, and the Storyteller reveals the players one at a time:
+  each one's token then turns over and shows who they were, in their side's colour. When the Storyteller shows the
+  result, the winner's name is written in the middle of your table.
 - **If you are the Spy or the Widow**, the Storyteller can show you the Grimoire: it opens on your screen, and *See
   the Grimoire* brings it back while it is being shown.
 - **What you've been told:** your character, the cards and information the Storyteller has given you. New messages open

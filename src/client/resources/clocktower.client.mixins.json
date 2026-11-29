@@ -8,6 +8,8 @@
 		"FigureNameMixin",
 		"FollowGlowMixin",
 		"LyingDownMixin",
+		"SharedCameraMixin",
+		"ShowLensMixin",
 		"SoulCapeMixin",
 		"SoulTintMixin"
 	],

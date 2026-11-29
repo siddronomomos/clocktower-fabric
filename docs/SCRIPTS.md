@@ -38,7 +38,8 @@ A script is the JSON the script tool exports: a list where each entry is one of 
   If it reuses the id of a role pack character, the script's version replaces it for this script and you get a warning.
 - **`_meta`** (optional, at most one):
   - `name` and `author`
-  - `bootlegger`: extra rules, shown to the Storyteller
+  - `bootlegger`: the script's own rules. The Storyteller is shown them when the script is chosen and again when the
+    game starts; telling the players is up to them.
   - `firstNight` / `otherNight`: a night order just for this script. If the lists leave out `dusk`, `dawn`,
     `minioninfo` or `demoninfo`, those are added (with a warning). A night the script doesn't list uses the server's
     night order.

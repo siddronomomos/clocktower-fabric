@@ -260,8 +260,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)
 75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as
     evil), the Vortox's false information, and broken abilities (poisoned, drunk, or only believing a character) are
-    never applied by the mod: they are listed as "things that may change this" and the Storyteller chooses. With none
-    of them, the grimoire says "you should say". (`core/NightHelper`)
+    never applied by the mod: they are named in a few words over the true answer, and the Storyteller chooses what
+    is told. An answer that needs no choice is worked out ahead, with dice of its own, and recorded only when it is
+    sent; it waits while anything is still to be applied (a kill it may depend on). (`core/NightHelper`,
+    `AbilityRunner.previewNight`, `Controller.advanceNight`)
 76. **Who wakes is a guide, not a rule.** A player is greyed out on the night sheet when they're dead (unless their
     ability works on the night they die: the Ravenkeeper, the Sage), when their ability has nothing to do tonight, or
     when it's used up. Characters the mod can't run are assumed to wake if alive. Greyed players can still be woken.
@@ -316,5 +318,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 87. **The end of the game is the Storyteller's to tell**, as in the app. A win (noticed by the mod and confirmed, or
     declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
     The Storyteller shows the result, and reveals each player with a click (or the rest, one after another), in any
-    order; closing the game tells everyone whatever wasn't shown, once. (`Controller.gameOver`,
-    `Controller.showResult`, `Controller.reveal`, `Controller.revealGrimoire`; `Game.announceResult`)
+    order. Only what they click is shown: a reveal is seen at the seat and in the grimoires, never written in the
+    chat, and closing the game reveals nobody more (only the Storyteller is reminded of how many were left hidden).
+    The chat says what the app's log says: that the game has ended, and, with the result (or when the game is
+    closed), which team won. Until anything has been shown the Storyteller can take the ending back, and the game
+    goes on from the phase it was in. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
+    `Controller.cancelReveal`, `Controller.endGame`; `Game.announceResult`, `Game.cancelEnding`)

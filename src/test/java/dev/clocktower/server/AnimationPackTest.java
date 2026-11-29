@@ -59,9 +59,9 @@ class AnimationPackTest {
 		assertEquals(all, clips("player_slim"), "slim skins have their own model, with every clip");
 		assertTrue(all.keySet().containsAll(List.of(CircleStage.REAPER_NAME, CircleStage.ANGEL_NAME, CircleStage.SHADOW_NAME, CircleStage.SOUL_NAME,
 			CircleStage.SOUL_RETURN_NAME)), all.keySet().toString());
-		assertEquals(12, all.keySet().stream().filter(name -> name.startsWith(CircleStage.EXECUTIONER_NAME + ".")).count(),
-			"the executioner at each of its six jobs, when the condemned dies and when they are spared");
-		assertEquals(12 + 5, all.keySet().stream().filter(name -> !isStandIn(name)).count(),
+		assertEquals(22 + 5, all.keySet().stream().filter(name -> name.startsWith(CircleStage.EXECUTIONER_NAME + ".")).count(),
+			"the executioner at each of its eleven jobs, when the condemned dies and when they are spared; and the firing squad's riflemen");
+		assertEquals(22 + 5 + 5, all.keySet().stream().filter(name -> !isStandIn(name)).count(),
 			"and the reaper, the angel, the shadow, and a soul leaving and coming back");
 		// Every stand-in acts: in each execution either way, in each death in the night, brought back, and watching.
 		// (And at the grimoire's reveal, as its character: RevealTest looks at those clips.)

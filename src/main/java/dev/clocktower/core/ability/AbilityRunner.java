@@ -45,6 +45,9 @@ import java.util.function.BiConsumer;
 public final class AbilityRunner implements GameListener {
 	private final Game game;
 	private final Random random;
+	/** While an answer is worked out ahead ({@link #previewNight}): the dice it is rolled with, not the game's own. */
+	private Random previewRandom;
+	private final long previewSalt = System.nanoTime();
 	private final Map<RoleDefinition, Optional<Ability>> abilities = new HashMap<>();
 	private final Set<String> used = new HashSet<>();
 	private final Set<Integer> actedTonight = new HashSet<>();
@@ -100,7 +103,7 @@ public final class AbilityRunner implements GameListener {
 			return new Wake(false, "dead");
 		}
 		if (!hasPrompt) {
-			return new Wake(false, ctx.used() ? "their ability is used up" : "nothing for them tonight");
+			return new Wake(false, ctx.used() ? "used up" : "not tonight");
 		}
 		return Wake.YES;
 	}
@@ -125,6 +128,34 @@ public final class AbilityRunner implements GameListener {
 
 	public AbilityResult resolveNight(int seatId, List<Integer> targetSeatIds) {
 		return resolveNight(seatId, targetSeatIds, false);
+	}
+
+	/**
+	 * The true answer of an ability that asks the player for no choice, worked out ahead for the Storyteller, so that
+	 * it is there when they come to that player. Nothing is recorded: the player hasn't acted until they are told
+	 * ({@link #markActed}). It rolls dice of its own, the same every time for a seat and a night, so asking again
+	 * changes nothing (the Storyteller rolls afresh with {@link #resolveNight}). Empty if the ability asks for a
+	 * choice, or isn't the mod's to run.
+	 */
+	public Optional<AbilityResult> previewNight(int seatId) {
+		Seat seat = game.seat(seatId);
+		Optional<AbilityPrompt> prompt = nightPrompt(seatId);
+		if (prompt.isEmpty() || prompt.get().maxTargets() > 0) {
+			return Optional.empty();
+		}
+		previewRandom = new Random(previewSalt + 31L * game.night() + 7919L * seatId);
+		try {
+			return Optional.of(actingAbility(seat).orElseThrow().night(actingContext(seat), List.of()));
+		} finally {
+			previewRandom = null;
+		}
+	}
+
+	/** The Storyteller has dealt with this player tonight: told them their answer, or run their ability by hand. */
+	public void markActed(int seatId) {
+		if (game.phase().isNight()) {
+			actedTonight.add(seatId);
+		}
 	}
 
 	/** Works out a player's night action with the players they chose. */
@@ -335,7 +366,7 @@ public final class AbilityRunner implements GameListener {
 	// ------------------------------------------------------------- state
 
 	Random random() {
-		return random;
+		return previewRandom != null ? previewRandom : random;
 	}
 
 	boolean isUsed(Seat seat, RoleDefinition role) {

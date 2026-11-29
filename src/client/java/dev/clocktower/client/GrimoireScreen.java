@@ -81,7 +81,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Text in the drawer. */
-	private record PanelText(int y, List<FormattedCharSequence> lines, int color) {
+	private record PanelText(int y, List<FormattedCharSequence> lines, int color, int scale) {
 	}
 
 	/** A character icon in the drawer. */
@@ -96,7 +96,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A button in the bar under the circle. */
-	private record Quick(String label, CtButton.Style style, Runnable onPress) {
+	private record Quick(String label, CtButton.Style style, Runnable onPress, String tip) {
+		/** The button of this: greyed, and doing nothing, when it has nothing to do. */
+		CtButton button(int x, int y, int w, int h) {
+			CtButton button = new CtButton(x, y, w, h, label, onPress == null ? () -> { } : onPress).style(style);
+			button.active = onPress != null;
+			return tip == null ? button : button.tooltip(tip);
+		}
 	}
 
 	/** Where a seat was drawn this frame: its token's centre and size, its name plate, and its picture (x, y, size). */
@@ -290,6 +296,215 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Extra ring colour for a seat (e.g. chosen as a target, awake), or 0. */
+	// ------------------------------------------------------------ the grimoire's reveal
+
+	/**
+	 * True while the grimoire is being revealed (the game has ended). As in the app, the table then shows only its
+	 * tokens: the tabs down both edges are away, every token lies face down until the Storyteller turns it over, and
+	 * the middle is kept for who won.
+	 */
+	protected static boolean revealing() {
+		return "ended".equals(ClientState.str(ClientState.state(), "phase", ""));
+	}
+
+	/** True while the tabs down both edges are away. */
+	boolean tabsHidden() {
+		return revealing();
+	}
+
+	/** Whether a seat's token lies face down: during the reveal, until the Storyteller turns it over. */
+	protected boolean faceDown(JsonObject seat) {
+		return false;
+	}
+
+	/** Whether the mouse over a face-down token shows what it is: the Storyteller's, as in the app. */
+	protected boolean peeks() {
+		return false;
+	}
+
+	/** Who won, once everyone has been shown: "good" or "evil". Null until then. */
+	protected String shownResult() {
+		return null;
+	}
+
+	/** The box in the middle of the table during the reveal (the Storyteller's): its heading, what it says, and a note. */
+	private String revealHeading;
+	private String revealText;
+	private String revealNote;
+
+	/** Puts the reveal's box in the middle of the table; the buttons added with {@link #centre} are its buttons. */
+	protected void revealBox(String heading, String text, String note) {
+		revealHeading = heading;
+		revealText = text;
+		revealNote = note;
+	}
+
+	/**
+	 * Whether the reveal's box, where it would be in the middle of the table, lies clear of every seat's token (and
+	 * the winner's name over it, of the tokens above). On a small screen the tokens leave no room for it there: its
+	 * buttons then go in the bar under the table, and the box isn't drawn.
+	 */
+	private boolean revealBoxFits(Layout l, int seats) {
+		RevealBox box = revealBoxAt(l);
+		int top = box.slim() ? resultTop(l, box.h()) : box.y();
+		int half = box.slim() ? Math.max(box.w() / 2, (int) Math.ceil(font.width("GOOD") * resultScale(l) / 2)) : box.w() / 2;
+		int reach = l.token() / 2 + 2;
+		for (int i = 0; i < seats; i++) {
+			double angle = angle(i, seats);
+			boolean aside = Math.abs(l.x(angle, 0) - l.cx()) >= half + reach;
+			boolean above = l.y(angle, 0) + reach <= top;
+			boolean below = l.y(angle, 0) - reach >= box.y() + box.h();
+			if (!aside && !above && !below) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Where the reveal's box is, its lines of text (none once it is slim), and where each of its buttons goes (x, y, width). */
+	private record RevealBox(int x, int y, int w, int h, List<String> lines, List<int[]> buttons, boolean slim) {
+	}
+
+	private static final float REVEAL_TEXT = 0.75f;
+	private static final int REVEAL_BUTTON_H = 15;
+
+	/**
+	 * The reveal's box. Until the result is shown it is in the middle of the table, with what to do written in it. Once
+	 * the winner's name has the middle, it is only its row of buttons, under the name (the app's box moves down out of
+	 * the name's way too; here there is less room, and it would lie over the tokens at the bottom of the table).
+	 */
+	private RevealBox revealBoxAt(Layout l) {
+		boolean slim = shownResult() != null;
+		int room = Math.max(120, Math.min(circleRight() - circleLeft() - 8, 250));
+		// The buttons are as wide as their words, side by side; whatever doesn't fit goes on the next row.
+		int gap = 2;
+		List<List<Integer>> rows = new ArrayList<>();
+		List<Integer> widths = new ArrayList<>();
+		int inRow = 0;
+		for (int i = 0; i < centreButtons.size(); i++) {
+			int w = Math.min(font.width(centreButtons.get(i).label()) + 10, room - 10);
+			widths.add(w);
+			if (rows.isEmpty() || inRow + gap + w > room - 10) {
+				rows.add(new ArrayList<>());
+				inRow = 0;
+			}
+			inRow += (rows.getLast().isEmpty() ? 0 : gap) + w;
+			rows.getLast().add(i);
+		}
+		int widest = 0;
+		for (List<Integer> row : rows) {
+			widest = Math.max(widest, row.stream().mapToInt(widths::get).sum() + gap * (row.size() - 1));
+		}
+		int w = Math.min(room, Math.max(widest + 10, slim ? 0 : 170));
+		List<String> lines = slim ? List.of() : wrap(revealText, (int) ((w - 12) / REVEAL_TEXT), 6);
+		int textH = slim ? 0 : lines.size() * 8 + (revealNote == null ? 0 : 8);
+		int buttonsH = rows.size() * (REVEAL_BUTTON_H + 2);
+		int h = slim ? 4 + buttonsH + 2 : 5 + 10 + 2 + textH + 4 + buttonsH + 3;
+		int y = slim ? resultTop(l, h) + resultHeight(l) + 5 : l.cy() - h / 2;
+		y = Math.max(2, Math.min(y, height - h - 3));
+		int by = y + (slim ? 4 : 5 + 10 + 2 + textH + 4);
+		List<int[]> buttons = new ArrayList<>();
+		for (int i = 0; i < centreButtons.size(); i++) {
+			buttons.add(null);
+		}
+		for (List<Integer> row : rows) {
+			int total = row.stream().mapToInt(widths::get).sum() + gap * (row.size() - 1);
+			int bx = l.cx() - total / 2;
+			for (int i : row) {
+				buttons.set(i, new int[] {bx, by, widths.get(i)});
+				bx += widths.get(i) + gap;
+			}
+			by += REVEAL_BUTTON_H + 2;
+		}
+		return new RevealBox(l.cx() - w / 2, y, w, h, lines, buttons, slim);
+	}
+
+	/** How large the winner's side is written in the middle of the table, and how tall it is with "HAS WON!" under it. */
+	private float resultScale(Layout l) {
+		return Math.clamp(l.radius() * 1.15f / Math.max(1, font.width("GOOD")), 2f, 6f);
+	}
+
+	private float resultSmall(Layout l) {
+		return Math.max(1f, resultScale(l) / 2.6f);
+	}
+
+	private int resultHeight(Layout l) {
+		return (int) Math.ceil(8 * resultScale(l) + 2 + 8 * resultSmall(l));
+	}
+
+	/** Where the winner's name begins: it and what is under it (a box {@code under} tall, or nothing) are in the middle together. */
+	private int resultTop(Layout l, int under) {
+		return Math.max(2, l.cy() - (resultHeight(l) + (under > 0 ? 5 + under : 0)) / 2);
+	}
+
+	/** A colour part of the way from one to another. */
+	private static int blend(int from, int to, float part) {
+		int out = 0xFF000000;
+		for (int shift = 0; shift <= 16; shift += 8) {
+			int a = from >> shift & 0xFF;
+			int b = to >> shift & 0xFF;
+			out |= Math.round(a + (b - a) * part) << shift;
+		}
+		return out;
+	}
+
+	/**
+	 * The middle of the table during the reveal. Once everyone has been shown who won: the side, in great letters of
+	 * its colour (the app's blue, or its orange-red, lighter at the top of the letters), over "HAS WON!" in white. And
+	 * the Storyteller's box.
+	 */
+	private void drawReveal(GuiGraphicsExtractor g, Layout l) {
+		RevealBox box = revealHeading == null ? null : revealBoxAt(l);
+		String won = shownResult();
+		if (won != null) {
+			boolean evil = "evil".equals(won);
+			String side = evil ? "EVIL" : "GOOD";
+			float big = resultScale(l);
+			int top = resultTop(l, box == null ? 0 : box.h());
+			int half = (int) Math.ceil(font.width(side) * big / 2) + 4;
+			int from = evil ? 0xFFFF6900 : 0xFF46D5FF;
+			int to = evil ? 0xFFCE0100 : 0xFF1F65FF;
+			// It is written over whatever is in the middle of the table. Where that is tokens (a small screen), a shade
+			// behind it keeps it readable.
+			int wide = Math.max(half, (int) Math.ceil(font.width("HAS WON!") * resultSmall(l) / 2) + 4);
+			int x0 = l.cx() - wide - 4;
+			int x1 = l.cx() + wide + 4;
+			int y0 = top - 4;
+			int y1 = top + resultHeight(l) + 3;
+			if (spots.values().stream().anyMatch(spot -> spot.cx() + spot.size() / 2 > x0 && spot.cx() - spot.size() / 2 < x1
+				&& spot.cy() + spot.size() / 2 > y0 && spot.cy() - spot.size() / 2 < y1)) {
+				g.fill(x0, y0, x1, y1, 0xB008060C);
+			}
+			// Its shadow, once; then the letters row by row of their pixels, each row its own shade.
+			drawLines(g, List.of(side), l.cx(), top, big, 0xFF000000 | blend(from, to, 1f) & 0x3F3F3F, true);
+			int rows = 7;
+			for (int row = 0; row < rows; row++) {
+				g.enableScissor(l.cx() - half, top + Math.round(row * big), l.cx() + half, top + Math.round((row + 1) * big));
+				drawLines(g, List.of(side), l.cx(), top, big, blend(from, to, row / (float) (rows - 1)), false);
+				g.disableScissor();
+			}
+			drawLines(g, List.of("HAS WON!"), l.cx(), top + (int) Math.ceil(8 * big) + 2, resultSmall(l), WHITE, true);
+		}
+		if (box == null) {
+			return;
+		}
+		g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), 0xE0100C0A);
+		g.outline(box.x(), box.y(), box.w(), box.h(), 0xFF6A5030);
+		if (box.slim()) {
+			return;
+		}
+		drawLines(g, List.of(revealHeading.toUpperCase(java.util.Locale.ROOT)), l.cx(), box.y() + 5, 1f, WHITE, true);
+		int y = box.y() + 5 + 10 + 2;
+		drawLines(g, box.lines(), l.cx(), y, REVEAL_TEXT, 0xFFE8E0D0, false);
+		if (revealNote != null) {
+			drawLines(g, List.of(fit(revealNote, (int) ((box.w() - 12) / REVEAL_TEXT))), l.cx(), y + box.lines().size() * 8, REVEAL_TEXT, GREY, false);
+		}
+	}
+
+	/** The colour of a token's back, and of the rim round it. */
+	private static final int TOKEN_BACK = 0xFF54466E;
+	private static final int TOKEN_BACK_RIM = 0xFF241C34;
+
 	protected int seatOutline(JsonObject seat) {
 		return 0;
 	}
@@ -338,7 +553,17 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		centreButtons.clear();
 		rows.clear();
 		panelY = 6 - panelScroll;
+		revealHeading = null;
+		revealText = null;
+		revealNote = null;
 		buildPanel(state);
+		int seatCount = ClientState.objects(state, "seats").size();
+		if (revealHeading != null && !revealBoxFits(layout(seatCount), seatCount)) {
+			// No room for the reveal's box among the tokens: its buttons go under the table.
+			quick.addAll(centreButtons);
+			centreButtons.clear();
+			revealHeading = null;
+		}
 		infoContent = !panelTexts.isEmpty() || !panelButtons.isEmpty() || !panelIcons.isEmpty();
 		int widest = 0;
 		for (Row row : rows) {
@@ -361,6 +586,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return;
 		}
 		Layout l = layout(ClientState.objects(ClientState.state(), "seats").size());
+		if (revealHeading != null) {
+			// The reveal's buttons, in its box. (What has been done already stays where it was, greyed, as in the app.)
+			RevealBox box = revealBoxAt(l);
+			for (int i = 0; i < centreButtons.size(); i++) {
+				int[] at = box.buttons().get(i);
+				addRenderableWidget(centreButtons.get(i).button(at[0], at[1], at[2], REVEAL_BUTTON_H));
+			}
+			return;
+		}
 		int w = centreButtonWidth(l);
 		// In a vote they are the vote's buttons, in its box under the hub; otherwise (the seats, in setup) by the phase.
 		int top = ClientState.obj(ClientState.state(), "vote") != null ? l.cy() + VOTE_BOX + 25 : l.cy() - 8;
@@ -369,7 +603,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// Two to a row; one left over sits in the middle of its row.
 			boolean alone = i % 2 == 0 && i == centreButtons.size() - 1;
 			int x = alone ? l.cx() - w / 2 : l.cx() + (i % 2 == 0 ? -w - 1 : 1);
-			addRenderableWidget(new CtButton(x, top + (i / 2) * 18, w, 16, q.label(), q.onPress()).style(q.style()));
+			addRenderableWidget(q.button(x, top + (i / 2) * 18, w, 16));
 		}
 	}
 
@@ -387,7 +621,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int x = left + (right - left - total) / 2;
 		int y = height - QUICK_H - 4;
 		for (Quick q : quick) {
-			addRenderableWidget(new CtButton(x, y, each, QUICK_H, q.label(), q.onPress()).style(q.style()));
+			addRenderableWidget(q.button(x, y, each, QUICK_H));
 			x += each + gap;
 		}
 	}
@@ -417,7 +651,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** True while the INFO panel is showing (it is open, and has something in it). */
 	private boolean infoOpen() {
-		return EdgeTabs.infoOpen() && infoContent;
+		return !tabsHidden() && EdgeTabs.infoOpen() && infoContent;
 	}
 
 	// What the edge tabs ask of the screen they are on.
@@ -495,18 +729,35 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return "Click to claim";
 	}
 
-	/** A button in the middle of the table (the seat buttons, in setup). */
+	/** A button in the middle of the table (the seat buttons, in setup; the vote's). */
 	protected void centre(String label, CtButton.Style style, Runnable onPress) {
-		centreButtons.add(new Quick(label, style, onPress));
+		centreButtons.add(new Quick(label, style, onPress, null));
+	}
+
+	/** As above, with what it does for its tooltip. With nothing to do ({@code onPress} null) it is there, greyed. */
+	protected void centre(String label, CtButton.Style style, Runnable onPress, String tip) {
+		centreButtons.add(new Quick(label, style, onPress, tip));
 	}
 
 	/** Fills the cog's menu (top right). With nothing in it, there is no cog. */
 	protected void cogMenu(CtMenu menu) {
 	}
 
-	/** Who this grimoire belongs to, for the top-left corner: "Storyteller", or the player's character. */
+	/** What is written under the name in the top-left corner: "Storyteller". */
 	protected String selfTitle() {
 		return "";
+	}
+
+	/**
+	 * Whose picture is in the top-left corner: the Storyteller's, as in the app (in the Storyteller's own grimoire that
+	 * is whose grimoire it is). Null: nobody's.
+	 */
+	protected UUID cornerPlayer() {
+		return minecraft.player == null ? null : minecraft.player.getUUID();
+	}
+
+	protected String cornerName() {
+		return minecraft.getUser().getName();
 	}
 
 	/** Where the scrolling part of the INFO panel ends. */
@@ -529,8 +780,18 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return;
 		}
 		List<FormattedCharSequence> lines = font.split(Component.literal(text), panelWidth());
-		panelTexts.add(new PanelText(panelY, lines, color));
+		panelTexts.add(new PanelText(panelY, lines, color, 1));
 		panelY += lines.size() * (font.lineHeight + 1) + 2;
+	}
+
+	/** A line of the drawer written twice as large: the one thing on it to read first (an answer). */
+	protected void bigText(String text, int color) {
+		if (text == null || text.isEmpty()) {
+			return;
+		}
+		List<FormattedCharSequence> lines = font.split(Component.literal(text), panelWidth() / 2);
+		panelTexts.add(new PanelText(panelY, lines, color, 2));
+		panelY += lines.size() * (2 * font.lineHeight + 1) + 3;
 	}
 
 	protected void gap(int pixels) {
@@ -566,6 +827,21 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		addButton(panelX() + half + 4, half, right, onRight, true, CtButton.Style.NORMAL);
 	}
 
+	/** Two buttons side by side, the left one the thing to do next (in the colour of the step that moves the game on). */
+	protected void mainButtons(String left, Runnable onLeft, String right, Runnable onRight) {
+		int half = (panelWidth() - 4) / 2;
+		addButton(panelX(), half, left, onLeft, false, CtButton.Style.PRIMARY);
+		addButton(panelX() + half + 4, half, right, onRight, true, CtButton.Style.NORMAL);
+	}
+
+	/** A row of a list in the drawer: words to click. */
+	protected void listRow(String label, int colour, Runnable onPress) {
+		CtButton b = new CtButton(panelX(), panelY, panelWidth(), font.lineHeight + 3, label, onPress).row(colour);
+		addRenderableWidget(b);
+		panelButtons.add(b);
+		panelY += font.lineHeight + 3;
+	}
+
 	private void addButton(int x, int w, String label, Runnable onPress, boolean advance, CtButton.Style style) {
 		CtButton b = new CtButton(x, panelY, w, BUTTON_H, label, onPress).style(style);
 		addRenderableWidget(b);
@@ -577,7 +853,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** A button in the bar under the circle, always visible: the next step of the game. */
 	protected void quick(String label, CtButton.Style style, Runnable onPress) {
-		quick.add(new Quick(label, style, onPress));
+		quick.add(new Quick(label, style, onPress, null));
 	}
 
 	/** The mouse is over a row: its text (as drawn, at its scale), up to the next row on the line or the column's edge. */
@@ -680,10 +956,18 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		for (PanelText t : panelTexts) {
 			int y = t.y();
 			for (FormattedCharSequence line : t.lines()) {
-				if (y > -10 && y < bottom) {
-					g.text(font, line, panelX(), y, t.color());
+				if (y > -10 * t.scale() && y < bottom) {
+					if (t.scale() == 1) {
+						g.text(font, line, panelX(), y, t.color());
+					} else {
+						g.pose().pushMatrix();
+						g.pose().translate(panelX(), y);
+						g.pose().scale(t.scale(), t.scale());
+						g.text(font, line, 0, 0, t.color());
+						g.pose().popMatrix();
+					}
 				}
-				y += font.lineHeight + 1;
+				y += t.scale() * font.lineHeight + 1;
 			}
 		}
 		g.disableScissor();
@@ -719,17 +1003,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int areaH = bottom - top;
 		int cx = left + areaW / 2;
 		int cy = top + areaH / 2;
-		int avatar = 56;
-		for (int pass = 0; pass <= 4; pass++) {
+		// The largest pictures that fit: the pictures may not touch, and the tokens (four fifths of a picture) may not
+		// either. (Smaller pictures leave a wider table, so the first size that fits, coming down, is the largest.)
+		for (int avatar = 64; avatar > 16; avatar--) {
 			Layout l = ring(cx, cy, areaW, areaH, avatar, seats);
-			// The pictures may not touch, and the tokens (four fifths of a picture) may not either.
-			int next = Math.clamp(Math.min(l.ring() - 3, (int) ((l.chord() - 2) / 0.8)), 16, 64);
-			if (next == avatar || pass == 4) {
+			if (avatar <= Math.min(l.ring() - 3, (int) ((l.chord() - 2) / 0.8))) {
 				return l;
 			}
-			avatar = next;
 		}
-		return ring(cx, cy, areaW, areaH, avatar, seats);
+		return ring(cx, cy, areaW, areaH, 16, seats);
 	}
 
 	/** The table for pictures of a size: each name plate lies across the outer edge of its picture, half off it. */
@@ -777,12 +1059,16 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int nominee = ClientState.integer(vote, "nominee", -1);
 		int following = ClientState.integer(state, "following", -1);
 
-		// The clock first, so the words in the middle and the vote's box are read over its hands.
-		drawClockHands(g, l, vote, seats);
-		drawCentre(g, l, state, vote);
+		boolean reveal = revealing();
+		if (!reveal) {
+			// The clock first, so the words in the middle and the vote's box are read over its hands. (The reveal has the
+			// table to itself: no clock, only who won and the Storyteller's box, drawn last, over everything.)
+			drawClockHands(g, l, vote, seats);
+			drawCentre(g, l, state, vote);
+		}
 		// The Storyteller's tokens carry their place in each night's order, counted among the characters in play.
-		Map<String, Integer> firstRank = marksInPlay() ? nightRanks(state, seats, "first") : Map.of();
-		Map<String, Integer> otherRank = marksInPlay() ? nightRanks(state, seats, "other") : Map.of();
+		Map<String, Integer> firstRank = marksInPlay() && !reveal ? nightRanks(state, seats, "first") : Map.of();
+		Map<String, Integer> otherRank = marksInPlay() && !reveal ? nightRanks(state, seats, "other") : Map.of();
 
 		for (int i = 0; i < n; i++) {
 			JsonObject seat = seats.get(i);
@@ -817,24 +1103,34 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (id == marked) {
 				Ui.sprite(g, "seat_rim", x - 4, y - 4, size + 8, size + 8, MARKED);
 			}
-			Ui.sprite(g, "seat", x, y, size, size, alive ? WHITE : 0xFF8C8C8C);
-			int ring = seatOutline(seat);
-			if (selectedSeat != null && selectedSeat == id) {
-				ring = WHITE;
-			}
-			if (ring == 0) {
-				ring = seatColor(seat);
-			}
 			boolean hover = menu == null && spot.on(mx, my);
-			if (ring == 0 && hover) {
-				ring = 0xFFC8B890;
-			}
-			if (ring != 0) {
-				Ui.sprite(g, "seat_rim", x, y, size, size, ring);
+			// During the reveal a token lies face down until the Storyteller turns it over: its back, with the mod's mark
+			// on it. (Under the Storyteller's mouse it shows what it is: a peek, as in the app.)
+			boolean down = faceDown(seat) && !(peeks() && hover);
+			if (down) {
+				Ui.sprite(g, "seat", x, y, size, size, TOKEN_BACK);
+				Ui.sprite(g, "seat_rim", x, y, size, size, hover ? 0xFFC8B890 : TOKEN_BACK_RIM);
+				int mark = Math.max(8, size * 5 / 8);
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, HUB, cx - mark / 2, cy - mark / 2, 0f, 0f, mark, mark, 1, 1, 1, 1, 0xFFD8B860);
+			} else {
+				Ui.sprite(g, "seat", x, y, size, size, alive || reveal ? WHITE : 0xFF8C8C8C);
+				int ring = seatOutline(seat);
+				if (selectedSeat != null && selectedSeat == id) {
+					ring = WHITE;
+				}
+				if (ring == 0) {
+					ring = seatColor(seat);
+				}
+				if (ring == 0 && hover) {
+					ring = 0xFFC8B890;
+				}
+				if (ring != 0) {
+					Ui.sprite(g, "seat_rim", x, y, size, size, ring);
+				}
 			}
 
 			// The character's icon in the middle, a little low so the shroud doesn't hide it.
-			JsonObject character = seatCharacter(seat);
+			JsonObject character = down ? null : seatCharacter(seat);
 			// Icons are 16x16 pixel art: drawn at a size where every one of their pixels is the same size on screen.
 			// The character's name runs along the bottom of the token, as on the tokens of the game.
 			String written = character == null ? null : ClientState.str(character, "name", null);
@@ -842,8 +1138,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			int iconSize = Icons.crispSize((int) (size * (strip ? 0.56 : 0.66)));
 			int iconY = strip ? y + (size - NAME_STRIP - iconSize) / 2 + 1 : cy - iconSize / 2 + size / 14;
 			boolean drawn = character != null && Icons.draw(g, character, seatTeam(seat), cx - iconSize / 2, iconY, iconSize,
-				alive ? WHITE : 0xFF9A9A9A);
-			if (!drawn && ClientState.bool(seat, "empty")) {
+				alive || reveal ? WHITE : 0xFF9A9A9A);
+			if (down) {
+				// Face down: nothing of its face.
+			} else if (!drawn && ClientState.bool(seat, "empty")) {
 				// Nobody sits here yet: a blank token (the picture says so).
 			} else if (!drawn && (seatLabel(seat) == null || seatLabel(seat).isBlank())) {
 				// Nothing known about this player: a faint question mark, as on a blank token.
@@ -858,20 +1156,23 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.fill(x + 2, y + size - NAME_STRIP - 1, x + size - 2, y + size - 2, 0xC0241A10);
 				drawLines(g, List.of(fit(written, (int) ((size - 6) / 0.5f))), cx, y + size - NAME_STRIP + 1, 0.5f, alive ? 0xFFF2E6CC : 0xFFB0A898, false);
 			}
-			JsonObject second = seatSecondCharacter(seat);
+			JsonObject second = down ? null : seatSecondCharacter(seat);
 			if (second != null) {
 				int small = Icons.crispSize(Math.max(8, (int) (size * 0.4)));
 				Icons.draw(g, second, null, x + size - small, y + size - small - NAME_STRIP - 1, small, alive ? WHITE : 0xFF9A9A9A);
 			}
 
-			// The shroud: on the dead, and as a faint preview where the Storyteller would click to put it on.
-			if (!alive) {
+			// The shroud: on the dead, and as a faint preview where the Storyteller would click to put it on. (Not during
+			// the reveal: the tokens are laid bare, as in the app.)
+			if (reveal) {
+				// Nothing over a token.
+			} else if (!alive) {
 				Ui.sprite(g, "shroud", x, y, size, size);
 			} else if (canShroud() && menu == null && dragging == null && spot.onTop(mx, my) && !pointedAt(seat)) {
 				Ui.sprite(g, "shroud", x, y, size, size, 0x70FFFFFF);
 			}
 			// The vote token of the dead; where it is spent, the Storyteller still sees its place (faint), to give it back.
-			if (!alive && (ClientState.bool(seat, "ghost") || canShroud())) {
+			if (!reveal && !alive && (ClientState.bool(seat, "ghost") || canShroud())) {
 				int ghost = ghostSize(size);
 				Ui.sprite(g, "ghost_vote", x - 1, y + size - ghost - NAME_STRIP - 2, ghost, ghost, ClientState.bool(seat, "ghost") ? WHITE : 0x50FFFFFF);
 			}
@@ -884,6 +1185,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			float nameScale = !empty && font.width(name) <= nameRoom ? 1f : 0.75f;
 			String shownName = fit(name, (int) (nameRoom / nameScale));
 			int nameColour = empty ? 0xFF5A4630 : !ClientState.bool(seat, "connected") ? 0xFF7A6A5A : alive ? 0xFF2A1C10 : 0xFF4A4038;
+			// ...and their name in orange.
+			nameColour = TalkingCues.nameColour(nameColour, TalkingCues.level(seat));
 			g.pose().pushMatrix();
 			g.pose().translate(textX + (nameRoom - font.width(shownName) * nameScale) / 2f, bannerY + (empty ? 1 : nameScale < 1 ? 3 : 2));
 			g.pose().scale(nameScale, nameScale);
@@ -945,9 +1248,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 			// Reminder tokens: their character's icon, on the inner side of the seat towards the middle of the
 			// circle, like tokens laid in a grimoire. Custom tokens and notes go under the banner as text.
-			List<Chip> chips = chipsFor(seat);
+			List<Chip> chips = down ? List.of() : chipsFor(seat);
 			int arcs = drawTokenRing(g, l, chips.stream().filter(Chip::hasIcon).toList(), angle, n);
-			if (canAddTokens(seat)) {
+			if (!reveal && canAddTokens(seat)) {
 				// As in the app: on the inner side of a player's token, just past their reminder tokens, a faint purple
 				// token shows while the mouse is by that player. Clicking it adds a reminder token.
 				int addSize = Icons.SIZE;
@@ -967,12 +1270,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// Custom tokens and notes (text): further in still, past the reminder tokens, going towards the middle.
 			List<Chip> notes = chips.stream().filter(ch -> !ch.hasIcon()).toList();
 			if (!notes.isEmpty()) {
-				int noteInset = (int) (l.token() / 2.0 + 4) + arcs * (Icons.SIZE + 2) + (canAddTokens(seat) ? Icons.SIZE + 2 : 0) + 4;
+				int noteInset = (int) (l.token() / 2.0 + 4) + arcs * (Icons.SIZE + 2) + (!reveal && canAddTokens(seat) ? Icons.SIZE + 2 : 0) + 4;
 				int room = (int) Math.max(9, l.reach(angle) - noteInset - Math.max(30, l.radius() * 0.42));
-				boolean down = Math.sin(direction) < 0.3;
-				int ny = l.y(angle, noteInset) - (down ? 0 : 8);
-				drawNotes(g, notes, l.x(angle, noteInset), ny, down ? 9 : -9, Math.max(40, av), Math.clamp(room / 9, 1, 4));
+				boolean downwards = Math.sin(direction) < 0.3;
+				int ny = l.y(angle, noteInset) - (downwards ? 0 : 8);
+				drawNotes(g, notes, l.x(angle, noteInset), ny, downwards ? 9 : -9, Math.max(40, av), Math.clamp(room / 9, 1, 4));
 			}
+		}
+		if (reveal) {
+			drawReveal(g, l);
 		}
 	}
 
@@ -1048,6 +1354,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			g.fill(fx, fy, fx + face, fy + face, 0xFF3A3040);
 			drawLines(g, List.of("?"), x + size / 2, y + size / 2 - 4, 1f, 0xFF8A7AA0, false);
 		}
+		// Whoever is talking: the app's orange ring round their picture.
+		TalkingCues.ring(g, x, y, size, TalkingCues.level(seat));
 	}
 
 	/** The player's face from their skin, if the seat has a real Minecraft player; false if there's none. */
@@ -1109,14 +1417,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		// Darker towards the bottom, so the tokens stand out and the buttons sit in shadow.
 		g.fillGradient(0, 0, width, height, 0x30000000, 0x80000000);
+		if (revealing()) {
+			// The reveal's own dusk over the table, as the app's has.
+			g.fillGradient(0, 0, width, height, 0x700A1030, 0x90060818);
+		}
 	}
 
 	/** The picture of whose grimoire this is, in the top left corner (the tabs down the left edge begin under it). */
 	static final int SELF = 28;
 
 	/**
-	 * The corners along the top, as in the app: in the left one whose grimoire this is (their picture, and a plate with
-	 * their name and what they are); in the right one the cog, and beside it the latest thing said to them.
+	 * The corners along the top, as in the app: in the left one the Storyteller (their picture, in an orange ring while
+	 * they talk, and a plate with their name); in the right one the cog, and beside it the latest thing said to whoever's
+	 * grimoire this is.
 	 */
 	private void drawTopBar(GuiGraphicsExtractor g, int mx, int my) {
 		int x = 3;
@@ -1124,10 +1437,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		g.fill(x, y, x + SELF, y + SELF, 0xC0140E18);
 		g.outline(x - 1, y - 1, SELF + 2, SELF + 2, 0xC0000000);
 		g.outline(x, y, SELF, SELF, 0xFF8A62C0);
-		if (minecraft.player != null) {
-			drawFace(g, minecraft.player.getUUID(), x + 2, y + 2, SELF - 4, WHITE);
+		UUID corner = cornerPlayer();
+		if (corner != null) {
+			drawFace(g, corner, x + 2, y + 2, SELF - 4, WHITE);
+			TalkingCues.ring(g, x, y, SELF, TalkingCues.level(corner));
 		}
-		String who = minecraft.getUser().getName();
+		String who = cornerName();
 		String title = selfTitle();
 		int plateW = Math.clamp((int) Math.max(font.width(who) * 0.75f, font.width(title) * 0.5f) + 8, SELF + 8, 84);
 		int px = Math.max(1, x + SELF / 2 - plateW / 2);
@@ -1568,9 +1883,16 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		List<String> lines = new ArrayList<>();
 		lines.add(ClientState.str(seat, "name", "?") + (ClientState.bool(seat, "connected") ? "" : " (offline)"));
-		String label = seatLabel(seat);
+		// A token that lies face down says nothing of itself (but to whoever may peek).
+		boolean down = faceDown(seat) && !peeks();
+		String label = down ? null : seatLabel(seat);
 		if (label != null && !label.isEmpty()) {
 			lines.add(label);
+		}
+		if (down) {
+			lines.addAll(seatHints(seat, false));
+			drawTooltip(g, lines, mx, my, null, null);
+			return;
 		}
 		if (!ClientState.bool(seat, "alive")) {
 			lines.add(ClientState.bool(seat, "ghost") ? "Dead, has a ghost vote" : "Dead, ghost vote used");
@@ -1635,7 +1957,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			case "setup" -> "Setting up";
 			case "first_night", "night" -> "Night " + ClientState.integer(s, "night", 0);
 			case "day" -> "Day " + ClientState.integer(s, "day", 0);
-			case "ended" -> "Game over";
+			case "ended" -> "Grimoire reveal";
 			default -> "";
 		};
 	}

@@ -30,9 +30,10 @@ stays there for the next games, whoever runs them. Press it again to move the ci
   timer, the nominee or the vote count. While an execution plays at the centre, the clock and its text are out of
   sight; they come back when it's over.
 - **Everyone watches a show as a spectator** (an execution, a death in the night, a revival, the end of the game):
-  they can fly round and look, and a **stand-in** with their skin sits in their chair meanwhile, so the circle never
-  looks empty. When the show is over they sit down again in their own game mode. Nobody at home is fetched to watch.
-  See [ANIMATIONS.md](ANIMATIONS.md).
+  they see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere
+  else. A **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. When the show
+  is over they sit down again in their own game mode. Nobody at home is fetched to watch. See
+  [ANIMATIONS.md](ANIMATIONS.md).
 - When the game is closed, the circle is removed.
 
 ## Any map: seats and homes where you want them
@@ -112,8 +113,9 @@ speed from the hand's next move.
 
 At dusk the player marked for execution is executed; the Storyteller can also press *Execute* on any player during
 the day. The player is brought to the middle of the circle, the bell tolls three times, and they die (soul fire) or
-survive (a totem flash) in one of eight styles: axe, guillotine, pyre, anvil, judgement, hanging, drowning or
-crucifixion. Then they go back to their cushion, now grey if they died. The style (or *Random*) is a setting, changed
+survive (a totem flash) in one of fourteen styles: axe, guillotine, pyre, anvil, judgement, hanging, drowning,
+crucifixion, gas chamber, firing squad, electrocution, impalement, boiling or burial. Then they go back to their
+cushion, now grey if they died. The style (or *Random*) is a setting, changed
 with **Settings** in the cog's menu (or key **Q**). See [ANIMATIONS.md](ANIMATIONS.md), which also covers the animation pack that the shows'
 figures need to act their parts.
 
@@ -167,7 +169,7 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 | `countdownSeconds` | Countdown before the hand moves (0–10). |
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
 | `execution.animation` | `false` to skip the shows of executions and revivals (see [ANIMATIONS.md](ANIMATIONS.md)). |
-| `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning` or `crucifixion`: the default for new games. |
+| `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning`, `crucifixion`, `gas_chamber`, `firing_squad`, `electrocution`, `impalement`, `boiling` or `burial`: the default for new games. |
 | `nightDeaths.automatic` | `true`: deaths in the night are shown at dawn (or at the town square). `false`: only with *Show night deaths*. |
 | `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `clock`. See [ANIMATIONS.md](ANIMATIONS.md). |
 | `clock.drawn` | `true`: the mod's drawn clock (slender hands, a small gear for a hub). `false`: thin bars of gold and iron and a netherite hub, for servers where players don't have the client mod. |

@@ -1,0 +1,13 @@
+{
+  "textures": {"particle": "clocktower:block/show_blood_0", "t0": "clocktower:block/show_blood_0", "t1": "clocktower:block/show_blood_1", "t2": "clocktower:block/show_blood_2", "t3": "clocktower:block/show_blood_3"},
+  "elements": [
+    {"from": [-8, 8, -8], "to": [8, 8, 8], "shade": false,
+     "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#t0"}}},
+    {"from": [8, 8, -8], "to": [24, 8, 8], "shade": false,
+     "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#t1"}}},
+    {"from": [-8, 8, 8], "to": [8, 8, 24], "shade": false,
+     "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#t2"}}},
+    {"from": [8, 8, 8], "to": [24, 8, 24], "shade": false,
+     "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#t3"}}}
+  ]
+}

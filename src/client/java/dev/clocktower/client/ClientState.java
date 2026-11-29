@@ -102,6 +102,11 @@ public final class ClientState {
 		return state;
 	}
 
+	/** Whether the server has this player in a show now: in its audience, or as the one it is about. */
+	public static boolean inAShow() {
+		return bool(state, "watching");
+	}
+
 	private static JsonObject lens;
 
 	/** Runs {@code body} with every read of the state going to {@code other} instead of this client's own. */

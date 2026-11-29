@@ -1,0 +1,7 @@
+{
+  "textures": {"particle": "minecraft:block/anvil", "t0": "minecraft:block/anvil"},
+  "elements": [
+    {"from": [7.75, 8, 7.9], "to": [8.25, 11.5, 8.1],
+     "faces": {"north": {"uv": [7.75, 4.5, 8.25, 8], "texture": "#t0"}, "south": {"uv": [7.75, 4.5, 8.25, 8], "texture": "#t0"}, "east": {"uv": [7.9, 4.5, 8.1, 8], "texture": "#t0"}, "west": {"uv": [7.9, 4.5, 8.1, 8], "texture": "#t0"}, "up": {"uv": [7.75, 7.9, 8.25, 8.1], "texture": "#t0"}, "down": {"uv": [7.75, 7.9, 8.25, 8.1], "texture": "#t0"}}}
+  ]
+}

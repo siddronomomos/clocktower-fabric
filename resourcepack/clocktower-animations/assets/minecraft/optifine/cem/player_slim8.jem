@@ -13,11 +13,11 @@
           "head.rx": "0.45*((clamp((age-33.0)/5.0,0,1)*clamp((age-33.0)/5.0,0,1)*(3-2*clamp((age-33.0)/5.0,0,1)))-(clamp((age-48.0)/6.0,0,1)*clamp((age-48.0)/6.0,0,1)*(3-2*clamp((age-48.0)/6.0,0,1))))-0.55*var.up+1.0*var.after+(sin(age*1.9+0.0)+0.6*sin(age*2.8+0.0))*0.015*(clamp((age-4.0)/2.0,0,1)-clamp((age-76.0)/2.0,0,1))",
           "right_arm.rx": "(-2.5+sin(age*1.15)*0.45)*var.fight+(-0.9+sin(age/11)*0.08)*var.after-1.45*var.press+0.35*var.bang+(sin(age*1.9+1.7)+0.6*sin(age*2.8+2.9))*0.025*(clamp((age-4.0)/2.0,0,1)-clamp((age-76.0)/2.0,0,1))",
           "right_arm.ry": "0",
-          "right_arm.rz": "(sin(age*0.9)*0.3-0.15)*var.fight+0.55*var.after-0.15*var.press",
+          "right_arm.rz": "(sin(age*0.9)*0.2-0.03)*var.fight+0.3*var.after-0.15*var.press",
           "right_leg.rx": "sin(age*1.3)*0.5*var.fight+0.12*var.after",
           "left_arm.rx": "(-2.5-sin(age*1.15)*0.45)*var.fight+(-0.9+sin(age/11)*0.08)*var.after-1.45*var.press+0.35*var.bang+(sin(age*1.9+3.4)+0.6*sin(age*2.8+5.8))*0.025*(clamp((age-4.0)/2.0,0,1)-clamp((age-76.0)/2.0,0,1))",
           "left_arm.ry": "0",
-          "left_arm.rz": "-(sin(age*0.9)*0.3-0.15)*var.fight-0.55*var.after+0.15*var.press",
+          "left_arm.rz": "-(sin(age*0.9)*0.2-0.03)*var.fight-0.3*var.after+0.15*var.press",
           "left_leg.rx": "-sin(age*1.3)*0.5*var.fight-0.12*var.after"
         }
       ] }

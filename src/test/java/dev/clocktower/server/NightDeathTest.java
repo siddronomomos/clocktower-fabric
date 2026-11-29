@@ -82,7 +82,8 @@ class NightDeathTest {
 		ticks(Controller.NIGHT_DEATH_TICKS);
 		assertEquals(2, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
 		assertTrue(commands.contains("kill @e[tag=ct_night_2]"), "and the first one's props are gone");
-		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_body]") > commands.indexOf("execute as @e[tag=ct_night_2_body] at @s run tp @s ~ ~300 ~"),
+		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
+			&& commands.indexOf("kill @e[tag=ct_night_2_body,tag=ct_leaving]") > commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~"),
 			"struck, they die slumped in their seat, and are taken away only when it ends");
 		// Their soul left the body: their own body model again, named as a soul.
 		String soul = matching("\"ct_night_2_soul\"").getFirst();
@@ -110,11 +111,13 @@ class NightDeathTest {
 		// They are flown by setting where they are, never by /tp (which would land them, and fold their wings).
 		assertFalse(matching("data merge entity @e[tag=ct_night_2_crow0,limit=1] {Pos:[").isEmpty());
 		assertTrue(matching("tp @e[tag=ct_night_2_crow").isEmpty());
-		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_crows]") > commands.indexOf("execute as @e[tag=ct_night_2_crows] at @s run tp @s ~ ~300 ~"),
+		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_crows,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
+			&& commands.indexOf("kill @e[tag=ct_night_2_crows,tag=ct_leaving]") > commands.indexOf("execute as @e[tag=ct_night_2_crows,tag=!ct_leaving] at @s run tp @s ~ ~300 ~"),
 			"gone without a death scene");
 		// The player dies slumped in their seat, and stays there until the show ends: not Minecraft's own death, which
 		// would tip them over through the arm of the chair and puff them into smoke.
-		assertTrue(commands.indexOf("kill @e[tag=ct_night_2_body]") > commands.indexOf("execute as @e[tag=ct_night_2_body] at @s run tp @s ~ ~300 ~"),
+		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
+			&& commands.indexOf("kill @e[tag=ct_night_2_body,tag=ct_leaving]") > commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~"),
 			"their body too");
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 
