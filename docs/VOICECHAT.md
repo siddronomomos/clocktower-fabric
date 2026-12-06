@@ -27,8 +27,9 @@ walk back out and you are in the open again. A house is taken to have no other w
 seat 3. Move a player to another seat (or substitute them) and they have that seat's home. Each seat's home has **two
 positions**, set apart from each other:
 
-- its **home spot**: where the player is sent by *Everyone home*, and where the Storyteller lands when they
-  *Teleport to* a player who is at home (beside the player, facing them, if the player is standing on it);
+- its **home spot**: where the player is sent by *Everyone home*, looking the way the Storyteller looked when
+  setting it, and where the Storyteller lands when they *Teleport to* a player who is at home (beside the player,
+  facing them, if the player is standing on it);
 - its **door**: the doorway people walk through.
 
 ## Setting them
@@ -39,7 +40,7 @@ so laying a town out is: walk to the spot, **G**, **3**, click, walk on.
 
 | In the Town screen | How |
 |---|---|
-| **Home spot** of a seat | Stand where its player should be sent |
+| **Home spot** of a seat | Stand where its player should be sent, **looking the way they should look** when they arrive (into the room, at the door) |
 | **Door** of a seat | Stand in its home's doorway and **look into the house** |
 | the **×** beside a spot | Clears it |
 | **Add a place here…** | Stand in the place's doorway, look in, and give it a name |
@@ -48,6 +49,10 @@ so laying a town out is: walk to the spot, **G**, **3**, click, walk on.
 | **Show the doors** | For ten seconds every door is marked in the world: its name over the doorway, and "inside" on the side that is in |
 
 The INFO panel of a selected player says whether their home and door are set, and what they are inside right now.
+The Storyteller's grimoire also marks it on the circle, as people walk in and out: a small grey house on the picture
+of a player who is at home at night, a gold one with the host's face on a player who is in someone else's home, and
+by day a gold one with the place's first letter on a player who is in a public place. Hovering the seat says where.
+Only the Storyteller sees these.
 
 **They are kept with the world**, in its save folder (`clocktower-town.json`), not with the Storyteller: set them once,
 and every Storyteller who runs a game in that world has the same town. You can also write the file by hand (then
@@ -55,7 +60,7 @@ and every Storyteller who runs a game in that world has the same town. You can a
 
 ```json
 "circle": {
-  "homes": [{"x": 40.5, "y": 70, "z": 12.5}],
+  "homes": [{"x": 40.5, "y": 70, "z": 12.5, "yaw": 180}],
   "doors": [{"x": 40.5, "y": 70, "z": 9.5, "inside": "south", "width": 1}, null]
 },
 "places": [
@@ -64,6 +69,9 @@ and every Storyteller who runs a game in that world has the same town. You can a
 ```
 
 - `homes` and `doors` are by seat: the first is seat 1's. `null` (or leaving it out) means that seat has none.
+- A home's `yaw` is the way its player looks when they arrive, in degrees as Minecraft's F3 screen gives them (0 is
+  south, 90 west, 180 or -180 north, 270 or -90 east). It can be left out: then the player goes on looking the way
+  they were (as every home did before the mod kept this).
 - A door is the middle of the doorway's floor (`x`, `y`, `z`), the side the house is on (`inside`: `north`, `east`,
   `south` or `west`) and how many blocks wide the doorway is (`width`, 1 to 5). Set in-game it is measured: as wide as
   the gap you stand in, wall to wall, so a double door is 2 wide with `x` or `z` between its two blocks.
@@ -73,7 +81,7 @@ and every Storyteller who runs a game in that world has the same town. You can a
 
 | Button | What happens |
 |---|---|
-| *Everyone home* (cog) | Each player is sent to the home spot of the seat they sit in and counts as inside their home: at night, alone in its group. Sent home by day, they are in no group until night falls. A player with no home spot stays where they stand but is at home all the same |
+| *Everyone home* (cog) | Each player is sent to the home spot of the seat they sit in, looking the way that spot keeps, and counts as inside their home: at night, alone in its group. Sent home by day, they are in no group until night falls. A player with no home spot stays where they stand but is at home all the same |
 | *Recall to the town square*, *Seats on circle*, and nominations opening | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
 | *Teleport to them* (a player's menu, **[TP]** in the chat) | A player who is at home: you land on their home spot (beside them, facing them, if they stand on it), inside their home and in its group. Anyone else: you land beside them, looking at them (in front of their seat if they sit in the circle), inside whatever they are inside |
 | *Join their voice group* (a player's menu) | You join the group that player is in, without walking there |

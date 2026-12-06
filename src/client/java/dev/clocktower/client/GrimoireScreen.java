@@ -1428,6 +1428,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (empty) {
 				drawLines(g, List.of(fit(emptySeatText(), (int) (nameRoom / 0.5f))), textX + nameRoom / 2, bannerY + 7, 0.5f, 0xFF7A6448, false);
 			}
+			if (!reveal) {
+				drawIndoors(g, seat, i, seats, ax, ay, av, direction);
+			}
 
 			if (character != null && size >= 24) {
 				String characterId = ClientState.str(character, "id", "");
@@ -1531,6 +1534,141 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		} else {
 			drawVoteBox(g, l, state, vote);
 		}
+	}
+
+	/** A small house: 'r' its roof, 'w' its wall, 'd' its door. */
+	private static final String[] HOUSE = {
+		"....r....",
+		"...rrr...",
+		"..rrrrr..",
+		".rrrrrrr.",
+		"rrrrrrrrr",
+		".wwwwwww.",
+		".wwdddww.",
+		".wwdddww.",
+		".wwdddww.",
+	};
+	/** A house with a window of 8 by 8 under its roof ('o': filled in by whoever draws it): for a face, or a letter. */
+	private static final String[] HOUSE_WITH_WINDOW = {
+		"....rrrr....",
+		"..rrrrrrrr..",
+		"rrrrrrrrrrrr",
+		".wwwwwwwwww.",
+		".woooooooow.",
+		".woooooooow.",
+		".woooooooow.",
+		".woooooooow.",
+		".woooooooow.",
+		".woooooooow.",
+		".woooooooow.",
+		".woooooooow.",
+		".wwwwwwwwww.",
+	};
+	private static final int HOUSE_EDGE = 0xFF14100C;
+	private static final int HOUSE_DARK = 0xFF1C1826;
+	/** At home: quiet. */
+	private static final int HOME_ROOF = 0xFF9494BE;
+	private static final int HOME_WALL = 0xFF64648C;
+	/** In someone else's home, or a public place: that is what the Storyteller looks for. */
+	private static final int AWAY_ROOF = GOLD;
+	private static final int AWAY_WALL = 0xFF9A7420;
+
+	/**
+	 * The Storyteller's grimoire: where a player is, while that is somewhere private (a home at night, a public place
+	 * by day), as a little house on the edge of their picture. At home it is a quiet one. In someone else's home it is
+	 * a gold one with that player's face under its roof; in a public place, with the place's first letter.
+	 */
+	private void drawIndoors(GuiGraphicsExtractor g, JsonObject seat, int index, List<JsonObject> seats, int ax, int ay, int av, double direction) {
+		String inside = ClientState.str(seat, "inside", null);
+		if (inside == null || !ClientState.bool(seat, "private")) {
+			return;
+		}
+		// On the picture's outer edge, half-way up: clear of the name plate (along its top or bottom) and of the token
+		// (which lies over its inner side).
+		int edge = Math.cos(direction) > 0.2 ? ax + av : ax;
+		int middle = ay + av / 2;
+		if (inside.equals("home:" + (index + 1))) {
+			pixels(g, HOUSE, edge - 4, middle - 4, HOME_ROOF, HOME_WALL);
+			return;
+		}
+		JsonObject host = homeSeat(inside, seats);
+		boolean nobodys = inside.startsWith("home:") && (host == null || ClientState.bool(host, "empty"));
+		if (av < 22 || nobodys) {
+			// A picture too small to carry more, or the home of a seat nobody sits in: the gold house says "not at
+			// home", the tooltip says where.
+			pixels(g, HOUSE, edge - 4, middle - 4, AWAY_ROOF, AWAY_WALL);
+			return;
+		}
+		int x = edge - 6;
+		int y = middle - 6;
+		pixels(g, HOUSE_WITH_WINDOW, x, y, AWAY_ROOF, AWAY_WALL);
+		if (host == null || !drawFace(g, host, x + 2, y + 4, 8, WHITE)) {
+			// In the window: a public place's first letter (or the host's, where they have no face to show).
+			String name = host == null ? placeName(inside) : ClientState.str(host, "name", "");
+			String letter = name.isEmpty() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
+			g.centeredText(font, letter, x + 6, y + 4, WHITE);
+		}
+	}
+
+	/** Rows of pixels, one screen pixel each, with a dark edge round them: 'r' and 'w' in the two colours, 'd' and 'o' dark. */
+	private static void pixels(GuiGraphicsExtractor g, String[] rows, int x, int y, int roof, int wall) {
+		for (int pass = 0; pass < 2; pass++) {
+			for (int row = 0; row < rows.length; row++) {
+				String line = rows[row];
+				for (int start = 0; start < line.length(); ) {
+					char c = line.charAt(start);
+					int end = start + 1;
+					while (end < line.length() && line.charAt(end) == c) {
+						end++;
+					}
+					if (c != '.' && pass == 0) {
+						g.fill(x + start - 1, y + row - 1, x + end + 1, y + row + 2, HOUSE_EDGE);
+					} else if (c != '.') {
+						g.fill(x + start, y + row, x + end, y + row + 1, c == 'r' ? roof : c == 'w' ? wall : HOUSE_DARK);
+					}
+					start = end;
+				}
+			}
+		}
+	}
+
+	/** The seat whose home this is ("home:3" is the third seat's), or null: a public place, or no such seat. */
+	private static JsonObject homeSeat(String place, List<JsonObject> seats) {
+		if (!place.startsWith("home:")) {
+			return null;
+		}
+		try {
+			int number = Integer.parseInt(place.substring(5));
+			return number >= 1 && number <= seats.size() ? seats.get(number - 1) : null;
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	/** A place as it is called: "seat 3's home", or a public place by the name the Storyteller gave it. */
+	protected static String placeName(String key) {
+		if (key.startsWith("home:")) {
+			return "seat " + key.substring(5) + "'s home";
+		}
+		String wanted = key.substring(key.indexOf(':') + 1);
+		return ClientState.strings(ClientState.state(), "places").stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
+	}
+
+	/**
+	 * Where a player is, in a few words, while it is somewhere private: "At home", "Inside Kat's home", "Inside
+	 * Graveyard". Null otherwise, and in every grimoire but the Storyteller's (nobody else is told).
+	 */
+	private static String whereabouts(JsonObject seat) {
+		String inside = ClientState.str(seat, "inside", null);
+		if (inside == null || !ClientState.bool(seat, "private")) {
+			return null;
+		}
+		List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+		if (inside.equals("home:" + (seats.indexOf(seat) + 1))) {
+			return "At home";
+		}
+		JsonObject host = homeSeat(inside, seats);
+		return host != null && !ClientState.bool(host, "empty") ? "Inside " + ClientState.str(host, "name", "?") + "'s home" : "Inside " + placeName(inside);
 	}
 
 	/** An empty seat's picture: Minecraft's cushion, like the ones of the circle in the world. */
@@ -2256,6 +2394,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		if (ClientState.integer(ClientState.state(), "aboutToDie", -1) == id) {
 			lines.add("Marked for execution");
+		}
+		String where = whereabouts(seat);
+		if (where != null) {
+			lines.add(where);
 		}
 		lines.addAll(seatHints(seat, spots.get(id).onTop(mx, my)));
 		drawTooltip(g, lines, mx, my, seatCharacter(seat), seatTeam(seat));

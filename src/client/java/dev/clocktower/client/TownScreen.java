@@ -121,7 +121,7 @@ final class TownScreen extends Screen {
 			cell(g, x0, y, cell - 4, mx, my, inside, "seat", i, ClientState.obj(row, "seat"),
 				"On the circle", "Seat " + (i + 1) + " sits where you stand, instead of on the circle");
 			cell(g, x0 + cell, y, cell - 4, mx, my, inside, "home", i, ClientState.obj(row, "home"),
-				"Not set", "Where seat " + (i + 1) + "'s player is sent by \"Everyone home\": where you stand");
+				"Not set", "Where seat " + (i + 1) + "'s player is sent by \"Everyone home\": where you stand, looking the way you look");
 			cell(g, x0 + 2 * cell, y, cell - 4, mx, my, inside, "door", i, ClientState.obj(row, "door"),
 				"Not set", "The doorway of seat " + (i + 1) + "'s home: stand in it and look into the house");
 			y += ROW;
@@ -203,7 +203,7 @@ final class TownScreen extends Screen {
 		tip.add(how);
 		if (set) {
 			tip.add("Now: " + ClientState.str(spot, "at", "?") + (spot.has("inside") ? ", the house to the " + ClientState.str(spot, "inside", "?") : "")
-				+ wide(spot) + ". Click to move it to where you stand.");
+				+ (spot.has("looks") ? ", looking " + ClientState.str(spot, "looks", "?") : "") + wide(spot) + ". Click to move it to where you stand.");
 		} else {
 			tip.add(unset + ". Click to set it where you stand.");
 		}

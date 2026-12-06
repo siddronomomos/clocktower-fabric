@@ -256,7 +256,7 @@ class ThirdPlayTestTest {
 		game("tb", 5);
 		controller.setCircle(host, "minecraft:overworld", 10, 64, 10);
 		// Seat 9: nobody sits there yet, but the town can be laid out for them.
-		standAt(40.2, 70, 12.7, 0);
+		standAt(40.2, 70, 12.7, 135);
 		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":8}");
 		standAt(40.2, 70, 9.4, 0);
 		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":8}");
@@ -272,6 +272,9 @@ class ThirdPlayTestTest {
 		assertEquals(9, town.getAsJsonArray("seats").size());
 		JsonObject ninth = town.getAsJsonArray("seats").get(8).getAsJsonObject();
 		assertEquals("40 70 12", ninth.getAsJsonObject("home").get("at").getAsString());
+		assertEquals("north-west", ninth.getAsJsonObject("home").get("looks").getAsString(), "the way its player will look, in a word");
+		assertEquals(List.of("south", "south", "south-west", "west", "north", "east", "south-east", "south"),
+			List.of(0f, 22f, 23f, 90f, 180f, 270f, 315f, 359f).stream().map(Snapshots::compass).toList());
 		assertEquals("south", ninth.getAsJsonObject("door").get("inside").getAsString(), "the way the Storyteller looked");
 		assertTrue(ninth.get("seat").isJsonNull());
 		assertEquals("3 64 3", town.getAsJsonArray("seats").get(1).getAsJsonObject().getAsJsonObject("seat").get("at").getAsString());
@@ -290,7 +293,7 @@ class ThirdPlayTestTest {
 		controller.endGame(host);
 		Controller later = controller(folder.resolve("config"), folder.resolve("world"));
 		assertTrue(later.settings().circle().placed());
-		assertEquals(new Settings.Pos(40.5, 70, 12.5), later.settings().circle().home(8));
+		assertEquals(new Settings.Pos(40.5, 70, 12.5).facing(135), later.settings().circle().home(8), "with the way the Storyteller looked");
 		assertEquals(new Settings.Door(40.5, 70, 9.5, "south", 1), later.settings().town().door(8));
 		assertEquals("Graveyard", later.settings().town().places().getFirst().name());
 
@@ -335,7 +338,7 @@ class ThirdPlayTestTest {
 		assertTrue(first.get("home").getAsBoolean() && first.get("door").getAsBoolean());
 		JsonObject moved = seat(state(), 1);
 		assertFalse(moved.get("home").getAsBoolean() || moved.get("door").getAsBoolean(), "Player1 took no home with them");
-		assertEquals(new Settings.Pos(40.5, 70, 12.5), controller.settings().circle().home(0));
+		assertEquals(new Settings.Pos(40.5, 70, 12.5).facing(0), controller.settings().circle().home(0));
 	}
 
 	@Test
@@ -365,7 +368,8 @@ class ThirdPlayTestTest {
 		Files.writeString(world, """
 			{"circle": {"placed": true, "dimension": "minecraft:overworld", "x": 1.5, "y": 64, "z": 1.5,
 			  "seats": [null, {"x": 4.5, "y": 65, "z": 0.5}, {"x": "far"}],
-			  "homes": [{"x": 40.5, "y": 70, "z": 12.5}],
+			  "homes": [{"x": 40.5, "y": 70, "z": 12.5}, {"x": 41.5, "y": 70, "z": 12.5, "yaw": -90},
+			            {"x": 42.5, "y": 70, "z": 12.5, "yaw": "north"}],
 			  "doors": [{"x": 40.5, "y": 70, "z": 9.5, "inside": "up", "width": 1}, null,
 			            {"x": 5.5, "y": 64, "z": 2.5, "inside": "East", "width": 2}]},
 			 "places": [{"name": "Church", "door": {"x": 2.5, "y": 64, "z": 8.5, "inside": "east", "width": 2}},
@@ -380,6 +384,9 @@ class ThirdPlayTestTest {
 		assertEquals(new Settings.Pos(4.5, 65, 0.5), read.circle().seat(1));
 		assertNull(read.circle().seat(2), "a seat somewhere that isn't a number is left out");
 		assertEquals(new Settings.Pos(40.5, 70, 12.5), read.circle().home(0));
+		assertNull(read.circle().home(0).yaw(), "a home without a facing (an older file's) leaves its player looking as they were");
+		assertEquals(270f, read.circle().home(1).yaw(), "the way its player looks on arriving: Minecraft's degrees, from 0 to 359");
+		assertEquals(new Settings.Pos(42.5, 70, 12.5), read.circle().home(2), "a facing that isn't a number is left out; the spot stands");
 		assertNull(read.circle().home(4));
 		// Doors and places.
 		assertNull(read.town().door(0), "a door that faces nowhere is left out");
@@ -388,9 +395,11 @@ class ThirdPlayTestTest {
 		assertEquals(List.of("Church"), read.town().places().stream().map(Settings.Place::name).toList(),
 			"the same name twice, a place without a door and a doorway too wide are left out");
 		assertEquals(2, read.town().places().getFirst().door().width());
-		assertEquals(5, problems.size(), problems.toString());
+		assertEquals(6, problems.size(), problems.toString());
 		assertTrue(problems.stream().allMatch(p -> p.startsWith(Settings.WORLD_FILE_NAME)), problems.toString());
 		assertTrue(problems.stream().anyMatch(p -> p.contains("seats entry 3")), problems.toString());
+		assertTrue(problems.stream().anyMatch(p -> p.contains("homes entry 3") && p.contains("yaw")), problems.toString());
+		assertTrue(read.worldJson().contains("\"yaw\": 270"), read.worldJson());
 		assertEquals(read, Settings.defaults().withWorldJson(read.worldJson(), new ArrayList<>()), "what it writes, it reads back the same");
 		assertEquals(List.of(), Settings.parse("{\"circle\": {\"placed\": true}}", new ArrayList<>()).circle().seats(), "old files have no seats");
 	}

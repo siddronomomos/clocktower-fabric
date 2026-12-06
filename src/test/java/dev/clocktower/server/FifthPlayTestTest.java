@@ -373,4 +373,29 @@ class FifthPlayTestTest {
 		assertEquals("night", phase());
 		assertEquals(step, current(), "the night goes on with the step it was on, not with everyone seen to");
 	}
+
+	@Test
+	void aSuggestionThatEndsTheGameSaysSoAndNoOtherDoes() {
+		seated("empath", "poisoner", "washerwoman", "imp", "saint", "chef", "librarian");
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.start(host);
+		// The Poisoner's token: a suggestion like any other, and the space bar's.
+		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[1]}");
+		assertFalse(state().getAsJsonArray("suggestions").isEmpty());
+		for (JsonElement s : state().getAsJsonArray("suggestions")) {
+			assertFalse(s.getAsJsonObject().get("ends").getAsBoolean(), s.toString());
+		}
+		controller.next(host);
+		controller.execute(host, "Player5", true);
+		controller.next(host);
+		assertEquals("night", phase());
+		// The Saint's execution waits into the night, where the space bar is the first button: but never this one's.
+		int wins = 0;
+		for (JsonElement s : state().getAsJsonArray("suggestions")) {
+			boolean win = s.getAsJsonObject().get("text").getAsString().contains("The Saint was executed");
+			assertEquals(win, s.getAsJsonObject().get("ends").getAsBoolean(), s.toString());
+			wins += win ? 1 : 0;
+		}
+		assertEquals(1, wins);
+	}
 }

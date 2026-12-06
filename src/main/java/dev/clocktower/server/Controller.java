@@ -1367,7 +1367,10 @@ public final class Controller {
 		flush();
 		if (session.atHome) {
 			Settings.Pos home = settings.circle().home(seatIndex(seat));
-			if (home != null) {
+			if (home != null && home.yaw() != null) {
+				stage.teleport(id, settings.circle().dimension(), home.x(), home.y(), home.z(), home.yaw());
+				movedByTheMod(id);
+			} else if (home != null) {
 				stage.teleport(id, settings.circle().dimension(), home.x(), home.y(), home.z());
 				movedByTheMod(id);
 			}
@@ -2810,6 +2813,12 @@ public final class Controller {
 		return new Settings.Pos(Math.floor(at.x()) + 0.5, Math.floor(at.y()), Math.floor(at.z()) + 0.5);
 	}
 
+	/** Where the actor stands, as a home spot: it keeps the way they look, for whoever is sent there. */
+	private Settings.Pos homeHere(Actor actor) {
+		Settings.Pos spot = standingPlace(actor, "A home");
+		return players.locationOf(actor.id()).map(at -> spot.facing(at.yaw())).orElse(spot);
+	}
+
 	/** Where seats and homes are numbered: the seat's position in the circle. */
 	private int seatIndex(Seat seat) {
 		return session.game.seats().indexOf(seat);
@@ -2834,8 +2843,9 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			int index = seatIndex(seat);
-			applySettings(settings.withCircle(settings.circle().withHome(index, standingPlace(actor, "A home"))));
-			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + "'s home spot is here: whoever sits in seat " + (index + 1) + " is sent here.");
+			applySettings(settings.withCircle(settings.circle().withHome(index, homeHere(actor))));
+			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + "'s home spot is here: whoever sits in seat " + (index + 1)
+				+ " is sent here, looking the way you look now.");
 		});
 	}
 
@@ -2859,8 +2869,9 @@ public final class Controller {
 					stage.seatEveryone(seatViews());
 				}
 				case "home" -> {
-					applySettings(settings.withCircle(settings.circle().withHome(index, clear ? null : standingPlace(actor, "A home"))));
-					reply(actor, Line.Kind.FEEDBACK, clear ? seat + " has no home spot now." : seat + "'s home spot is here: its player is sent here.");
+					applySettings(settings.withCircle(settings.circle().withHome(index, clear ? null : homeHere(actor))));
+					reply(actor, Line.Kind.FEEDBACK, clear ? seat + " has no home spot now."
+						: seat + "'s home spot is here: its player is sent here, looking the way you look now.");
 				}
 				case "door" -> {
 					Settings.Door door = clear ? null : doorHere(actor, "A door");
@@ -2964,7 +2975,7 @@ public final class Controller {
 	}
 
 	/** A home is a private voice group at night; a public place by day. Before and after the game, nothing is. */
-	private static boolean isOpen(Session s, String key) {
+	static boolean isOpen(Session s, String key) {
 		Phase phase = s.game.phase();
 		return key.startsWith("home:") ? phase.isNight() : phase == Phase.DAY;
 	}
@@ -2995,6 +3006,15 @@ public final class Controller {
 	 * be a walk, that the mod didn't make itself (a command, respawning), takes them out of wherever they were.
 	 */
 	private void trackDoors(Session s) {
+		Map<UUID, String> before = new HashMap<>(s.insideOf);
+		walkThroughDoors(s);
+		if (!before.equals(s.insideOf)) {
+			// Who is inside what is marked on the Storyteller's grimoire: it is told as someone walks in or out.
+			pushStates();
+		}
+	}
+
+	private void walkThroughDoors(Session s) {
 		Settings.Town town = settings.town();
 		if (!s.syncAgainAt.isEmpty()) {
 			for (UUID person : List.copyOf(s.syncAgainAt.keySet())) {

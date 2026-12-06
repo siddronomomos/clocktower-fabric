@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -275,6 +276,45 @@ class DoorsTest {
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("locator bar")), "the Storyteller alone is told");
 		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
 		assertEquals(1, chat.lines(host.id()).stream().filter(l -> l.text().contains("locator bar")).count(), "once a game");
+	}
+
+	@Test
+	void theStorytellersGrimoireIsToldWhoIsSomewherePrivateAndNobodyElsesIs() {
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		JsonObject first = seatOf(host, 1);
+		assertEquals("home:1", first.get("inside").getAsString());
+		assertTrue(first.get("private").getAsBoolean(), "at home, at night: the grimoire marks it on their picture");
+
+		// A visitor walks in through Player1's door: in seat 1's home, and that is private too.
+		outsideOnly(p(2));
+		walk(p(2), 20.5, 19.0);
+		assertEquals("home:1", seatOf(host, 2).get("inside").getAsString());
+		assertTrue(seatOf(host, 2).get("private").getAsBoolean());
+		// Out again: in the open, nothing to mark.
+		walk(p(2), 20.5, 16.0);
+		assertTrue(seatOf(host, 2).get("inside").isJsonNull());
+		assertFalse(seatOf(host, 2).get("private").getAsBoolean());
+
+		// By day a home is only a house: whoever is in one is inside it still, but nothing is private about it.
+		controller.next(host); // day 1
+		assertEquals("home:1", seatOf(host, 1).get("inside").getAsString());
+		assertFalse(seatOf(host, 1).get("private").getAsBoolean());
+		// ...and a public place is private.
+		stand(p(3), -29.0, 5.5);
+		controller.tick();
+		controller.tick();
+		walk(p(3), -32.0, 5.5);
+		assertTrue(seatOf(host, 3).get("inside").getAsString().startsWith("place:"), seatOf(host, 3).toString());
+		assertTrue(seatOf(host, 3).get("private").getAsBoolean());
+
+		// No player's grimoire is told any of it.
+		for (com.google.gson.JsonElement seat : chat.lastState(p(1).id()).getAsJsonArray("seats")) {
+			assertFalse(seat.getAsJsonObject().has("inside") || seat.getAsJsonObject().has("private"), seat.toString());
+		}
+	}
+
+	private JsonObject seatOf(Actor whose, int number) {
+		return chat.lastState(whose.id()).getAsJsonArray("seats").get(number - 1).getAsJsonObject();
 	}
 
 	@Test

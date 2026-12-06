@@ -34,6 +34,8 @@ class StorytellerScreen extends GrimoireScreen {
 	private String chosenCharacter;
 	/** At night: what the first button of the step the night helper is on does (the space bar does it too); null if nothing. */
 	private Runnable nightMain;
+	/** In {@link #nightMain}'s place when the first button is one the space bar mustn't press: it ends the game. */
+	private static final Runnable CLICK_ONLY = () -> { };
 	private int targetsForPromptSeat = -1;
 	private final List<String> pendingBluffs = new ArrayList<>();
 
@@ -325,7 +327,7 @@ class StorytellerScreen extends GrimoireScreen {
 			listRow((done ? "✓ " : here ? "▶ " : "· ") + ClientState.str(step, "label", "") + (wakes || why.isEmpty() ? "" : " · " + why),
 				here ? GOLD : done ? GREY : wakes ? WHITE : ASLEEP, () -> ClientState.act("night.go", "key", key));
 		}
-		if (nightMain != null) {
+		if (nightMain != null && nightMain != CLICK_ONLY) {
 			gap(2);
 			text("Space: the first button", ASLEEP);
 		}
@@ -515,13 +517,18 @@ class StorytellerScreen extends GrimoireScreen {
 		boolean night = phase.equals("night") || phase.equals("first_night");
 		for (JsonObject suggestion : suggestions) {
 			int id = ClientState.integer(suggestion, "id", 0);
-			text(ClientState.str(suggestion, "text", ""), WHITE);
+			text(capital(ClientState.str(suggestion, "text", "")), WHITE);
 			Runnable apply = () -> ClientState.act("apply", "id", id);
 			if (night && nightMain == null) {
 				// In the night this comes before the step below it (a later answer may depend on it): it is the first
-				// button, and the space bar's.
-				nightMain = apply;
+				// button, and the space bar's. Unless it ends the game: that is too much for a key pressed once too
+				// often, so the space bar waits there until it has been clicked, or dismissed.
+				boolean ends = ClientState.bool(suggestion, "ends");
+				nightMain = ends ? CLICK_ONLY : apply;
 				mainButtons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
+				if (ends) {
+					text("Space won't end the game: click Apply", ASLEEP);
+				}
 			} else {
 				buttons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
 			}
@@ -597,15 +604,6 @@ class StorytellerScreen extends GrimoireScreen {
 			buttons(isPublic ? "Make private" : "Make public", () -> ClientState.act("token.public", "id", tokenId, "public", !isPublic),
 				"Remove", () -> ClientState.act("token.remove", "id", tokenId));
 		}
-	}
-
-	/** What a place is called, from its key: "home:3" is seat 3's home (whoever sits there), "place:church" the Church. */
-	private static String placeName(String key) {
-		if (key.startsWith("home:")) {
-			return "seat " + key.substring(5) + "'s home";
-		}
-		String wanted = key.substring(key.indexOf(':') + 1);
-		return ClientState.strings(ClientState.state(), "places").stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
 	}
 
 	/** Who has a hand up to speak (outside a vote): the Storyteller sees it at the top of the drawer. */
@@ -976,6 +974,7 @@ class StorytellerScreen extends GrimoireScreen {
 		boolean setup = phase.equals("setup");
 		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_SPACE && nightMain != null && (phase.equals("night") || phase.equals("first_night"))) {
 			// The space bar is the first button of the step the night helper is on: Send, Ask, Work it out, Give.
+			// (Nothing, while what waits first would end the game.)
 			nightMain.run();
 			return true;
 		}

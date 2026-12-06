@@ -61,6 +61,10 @@ class PlacesTest {
 		hostAt = new Players.Location("minecraft:overworld", x, y, z);
 	}
 
+	private void standAt(double x, double y, double z, float yaw) {
+		hostAt = new Players.Location("minecraft:overworld", x, y, z, yaw);
+	}
+
 	private Settings saved() {
 		return Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>());
 	}
@@ -103,19 +107,28 @@ class PlacesTest {
 		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("No seat has a home yet"));
 
-		standAt(30.3, 66, 30.8);
+		// A home spot keeps the way the Storyteller looks as they set it: west, then south-east.
+		standAt(30.3, 66, 30.8, 90);
 		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":1}");
-		standAt(-20, 70, 5);
+		assertTrue(chat.received(host.id(), "Seat 1's home spot is here: whoever sits in seat 1 is sent here, looking the way you look now."));
+		standAt(-20, 70, 5, -45.4f);
 		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":3}");
+		assertEquals(90f, saved().circle().home(0).yaw(), "kept with the spot");
+		assertEquals(315f, saved().circle().home(2).yaw(), "in whole degrees, from 0 to 359");
 		controller.next(host); // day
 		controller.startNominations(host);
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
-		assertTrue(commands.contains("execute in minecraft:overworld run tp " + p(1).id() + " 30.5 66 30.5"));
-		assertTrue(commands.contains("execute in minecraft:overworld run tp " + p(3).id() + " -19.5 70 5.5"));
+		assertTrue(commands.contains("execute in minecraft:overworld run tp " + p(1).id() + " 30.5 66 30.5 90 0"), commands.toString());
+		assertTrue(commands.contains("execute in minecraft:overworld run tp " + p(3).id() + " -19.5 70 5.5 315 0"), "they arrive looking that way");
 		assertFalse(commands.stream().anyMatch(c -> c.contains("tp " + p(2).id())), "no home: stays put");
 		assertTrue(chat.received(host.id(), "These seats have no home spot, so their players stayed put: 2 (Player2), 4 (Player4), 5 (Player5)."));
 		assertTrue(chat.received(p(1).id(), "Everyone goes home."));
+
+		// Whoever takes a seat while everyone is at home is sent to its home, looking the same way.
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		controller.substitute(host, "Player3", newcomer.id(), newcomer.name());
+		assertTrue(commands.contains("execute in minecraft:overworld run tp " + newcomer.id() + " -19.5 70 5.5 315 0"), commands.toString());
 
 		commands.clear();
 		for (int i = 0; i < 40; i++) {

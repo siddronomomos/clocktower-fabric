@@ -639,9 +639,14 @@ public final class CircleStage implements Stage {
 		}
 	}
 
+	/** A home spot as tp's arguments: where, and (if the spot keeps one) the way to look, level. */
+	private static String spot(Settings.Pos home) {
+		return num(home.x()) + " " + num(home.y()) + " " + num(home.z()) + (home.yaw() == null ? "" : " " + num(home.yaw()) + " 0");
+	}
+
 	/**
-	 * Sends players to their homes: each stands up and is teleported to the home of their seat.
-	 * Seats without a home are left where they are.
+	 * Sends players to their homes: each stands up and is teleported to the home of their seat, looking the way the
+	 * Storyteller looked when the spot was set. Seats without a home are left where they are.
 	 */
 	@Override
 	public void sendHome(List<SeatView> seats) {
@@ -656,7 +661,7 @@ public final class CircleStage implements Stage {
 			}
 			String player = seat.player().toString();
 			run("ride " + player + " dismount");
-			run(in() + "tp " + player + " " + num(home.x()) + " " + num(home.y()) + " " + num(home.z()));
+			run(in() + "tp " + player + " " + spot(home));
 		}
 	}
 
@@ -1151,7 +1156,7 @@ public final class CircleStage implements Stage {
 					if (home != null) {
 						// Everyone went home while they watched: they follow, rather than sit in the circle alone.
 						Shows.fromSpectator(seat.player()).forEach(this::run);
-						run(in() + "tp " + seat.player() + " " + num(home.x()) + " " + num(home.y()) + " " + num(home.z()));
+						run(in() + "tp " + seat.player() + " " + spot(home));
 					} else if (built && index >= 0) {
 						seat(seat);
 					} else {

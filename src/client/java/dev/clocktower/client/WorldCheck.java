@@ -397,8 +397,9 @@ public final class WorldCheck implements FabricClientGameTest {
 					.withSeat(0, new dev.clocktower.server.Settings.Pos(x + 7.5, y + 3, z - 0.5))
 					.withSeat(2, new dev.clocktower.server.Settings.Pos(x - 4.5, y, z + 6.5))
 					.withSeat(4, new dev.clocktower.server.Settings.Pos(x + 0.5, y, z - 7.5))
-					.withHome(0, new dev.clocktower.server.Settings.Pos(x - 8.5, y, z - 8.5));
-				// The home has a door two blocks south of its spot, with the house to the north of it.
+					.withHome(0, new dev.clocktower.server.Settings.Pos(x - 8.5, y, z - 8.5).facing(0));
+				// The home has a door two blocks south of its spot, with the house to the north of it: its spot keeps
+				// the way to look on arriving, south, at the door.
 				dev.clocktower.server.Settings.Town town = c.settings().town()
 					.withDoor(0, new dev.clocktower.server.Settings.Door(x - 8.5, y, z - 6.5, "north", 1));
 				// They are the world's: written to the world's own file, by hand, as a server owner would.
@@ -421,11 +422,13 @@ public final class WorldCheck implements FabricClientGameTest {
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.home\"}"));
 			context.waitTicks(10);
 			expectNear(server, me, x - 8.5, y, z - 8.5, "sent home");
+			// They looked north and straight down a moment ago: the home turned them to its door.
+			expectFacing(server, me, 0, "turned to look the way their home's spot keeps");
 			// The home's door on foot, with the key held down as a player holds it: out of the house, and in again.
 			if (insideOf(server, me) == null) {
 				findings.add("sent home, but the game doesn't have the player inside their home");
 			}
-			context.getInput().lookAt(0, 0);
+			// Straight ahead, as they arrived: nothing turns them here but the home.
 			context.getInput().holdKeyFor(options -> options.keyUp, 20);
 			context.waitTicks(5);
 			if (insideOf(server, me) != null) {
@@ -901,6 +904,19 @@ public final class WorldCheck implements FabricClientGameTest {
 		if (!(Math.abs(at[0] - x) < 0.6 && Math.abs(at[1] - y) < 1.2 && Math.abs(at[2] - z) < 0.6)) {
 			findings.add("the player was not " + what + ": expected about " + x + " " + y + " " + z + ", was "
 				+ String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", at[0], at[1], at[2]));
+		}
+	}
+
+	/** The player looks about this way (Minecraft's yaw, in degrees), and level. */
+	private void expectFacing(TestServerContext server, Actor who, double yaw, String what) {
+		double[] at = server.computeOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayer(who.id());
+			return p == null ? new double[] {Double.NaN, 0} : new double[] {p.getYRot(), p.getXRot()};
+		});
+		double off = Math.abs(((at[0] - yaw) % 360 + 540) % 360 - 180);
+		if (!(off < 3 && Math.abs(at[1]) < 3)) {
+			findings.add("the player was not " + what + ": expected yaw " + yaw + " and level, was "
+				+ String.format(java.util.Locale.ROOT, "yaw %.1f, pitch %.1f", at[0], at[1]));
 		}
 	}
 

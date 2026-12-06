@@ -51,6 +51,8 @@ beside a spot clears it.
   seated there, and the clock's hands point at it from the town square.
 - **Seats on circle** (cog) puts every seat back on the circle.
 - **Home spot**: where that seat's player is sent at night (and where you land when you teleport to them at home).
+  It keeps the way you look when you set it, and the player arrives looking that way: so look into the room, or at
+  the door, not at a wall.
 - **Door**: their home's door, apart from that spot. Stand in the doorway and look into the house. With Simple Voice
   Chat, whoever walks through it at night is in that home's private voice group (see [VOICECHAT.md](VOICECHAT.md),
   which also covers the public places: a graveyard, a church..., in the same screen).

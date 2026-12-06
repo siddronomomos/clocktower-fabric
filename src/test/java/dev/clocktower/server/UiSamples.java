@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -465,5 +466,101 @@ class UiSamples {
 		nightStep(tb, 2);
 		write("9i8-storyteller-7-night-helper-grimoire.json", tb.chat(), tb.host().id());
 		assertTrue(Files.exists(OUT.resolve("9i8-storyteller-7-night-helper-grimoire.json")));
+
+		// The Saint was executed, and that win still waits as night falls: the first thing to decide, but with a click
+		// (the space bar is the night helper's, and doesn't end a game).
+		Table saint = seated("tb", "empath", "poisoner", "washerwoman", "imp", "saint", "chef", "librarian");
+		saint.controller().next(saint.host());
+		saint.controller().execute(saint.host(), NAMES[4], true);
+		saint.controller().next(saint.host());
+		write("9i9-storyteller-7-night-helper-ends-game.json", saint.chat(), saint.host().id());
+	}
+
+	/**
+	 * Who is where, on the Storyteller's grimoire: at night everyone at home, one player in another's home and one
+	 * out of doors; by day two of them in the church. With 8 players, and with 15 (smaller pictures).
+	 */
+	@Test
+	void writeIndoorsSamples() throws IOException {
+		for (int count : new int[] {8, 15}) {
+			FakeMessenger chat = new FakeMessenger();
+			Controller c = new Controller(ServerData.builtInOnly(), chat, new Random(5), (m, e) -> fail(m, e));
+			Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
+			java.util.Map<UUID, Players.Location> at = new java.util.HashMap<>();
+			c.attachServer(new Players() {
+				@Override
+				public List<Person> online() {
+					return List.of();
+				}
+
+				@Override
+				public java.util.Optional<Location> locationOf(UUID id) {
+					return java.util.Optional.ofNullable(at.get(id));
+				}
+			}, null);
+			c.newGame(host, "tb");
+			List<Actor> players = new ArrayList<>();
+			for (int i = 0; i < count; i++) {
+				Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+				players.add(p);
+				c.addPlayer(host, p.id(), p.name());
+				at.put(p.id(), new Players.Location("minecraft:overworld", 0.5, 64, 0.5));
+			}
+			at.put(host.id(), new Players.Location("minecraft:overworld", 0.5, 64, 0.5));
+			c.setCircle(host, "minecraft:overworld", 0, 64, 0);
+			// A row of houses to the north: each home's spot, and its door four blocks south of it (the house to the north).
+			for (int i = 0; i < count; i++) {
+				at.put(host.id(), new Players.Location("minecraft:overworld", 100.5 + i * 9, 64, -70.5, 180));
+				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":" + i + "}");
+				at.put(host.id(), new Players.Location("minecraft:overworld", 100.5 + i * 9, 64, -66.5, 180));
+				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":" + i + "}");
+			}
+			// The church, further south, its door looking east.
+			at.put(host.id(), new Players.Location("minecraft:overworld", 60.5, 64, -30.5, 270));
+			c.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Church\"}");
+			at.put(host.id(), new Players.Location("minecraft:overworld", 0.5, 64, 0.5));
+			c.deal(host);
+			c.start(host);
+			c.tick();
+			c.handleAction(host, "{\"a\":\"everyone.home\"}");
+			for (int i = 0; i < count; i++) {
+				at.put(players.get(i).id(), new Players.Location("minecraft:overworld", 100.5 + i * 9, 64, -70.5));
+			}
+			c.tick();
+			c.tick();
+			// The third player walks out of their door, along the street, and into the sixth's; the seventh only walks out.
+			walk(c, at, players.get(2), 118.5, -62.5);
+			walk(c, at, players.get(2), 145.5, -62.5);
+			walk(c, at, players.get(2), 145.5, -69.5);
+			walk(c, at, players.get(6), 154.5, -62.5);
+			JsonObject visitor = chat.lastState(host.id()).getAsJsonArray("seats").get(2).getAsJsonObject();
+			assertEquals("home:6", visitor.get("inside").getAsString(), "the sample's visitor is in the sixth seat's home");
+			assertTrue(chat.lastState(host.id()).getAsJsonArray("seats").get(6).getAsJsonObject().get("inside").isJsonNull());
+			write("9y5-storyteller-" + count + "-night-indoors-closed.json", chat, host.id());
+			if (count == 8) {
+				write("9y6-storyteller-8-night-indoors-selected.json", chat, host.id());
+			}
+			// Day: the first two walk into the church (through its door, eastwards).
+			c.next(host);
+			for (int i = 0; i < 2; i++) {
+				at.put(players.get(i).id(), new Players.Location("minecraft:overworld", 57.5, 64, -30.5 + i * 0.4));
+			}
+			c.tick();
+			c.tick();
+			walk(c, at, players.get(0), 63.5, -30.5);
+			walk(c, at, players.get(1), 63.5, -30.1);
+			assertTrue(chat.lastState(host.id()).getAsJsonArray("seats").get(0).getAsJsonObject().get("private").getAsBoolean(), "in the church, by day");
+			write("9y7-storyteller-" + count + "-day-church-closed.json", chat, host.id());
+		}
+	}
+
+	/** Walks someone to a spot in steps of half a block, a tick each, so the doors on the way are walked through. */
+	private static void walk(Controller c, java.util.Map<UUID, Players.Location> at, Actor who, double x, double z) {
+		Players.Location from = at.get(who.id());
+		int steps = (int) Math.ceil(Math.max(Math.abs(x - from.x()), Math.abs(z - from.z())) / 0.5);
+		for (int i = 1; i <= steps; i++) {
+			at.put(who.id(), new Players.Location("minecraft:overworld", from.x() + (x - from.x()) * i / steps, 64, from.z() + (z - from.z()) * i / steps));
+			c.tick();
+		}
 	}
 }

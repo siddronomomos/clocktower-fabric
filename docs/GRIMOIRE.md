@@ -36,6 +36,12 @@ The grimoire is laid out like the table of the game, and like the online app for
   **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
 - **Whoever is talking has an orange ring round their picture**, and their name in orange, as in the app (with Simple
   Voice Chat: see [VOICECHAT.md](VOICECHAT.md#who-is-talking)). The Storyteller's picture in the corner too.
+- **The Storyteller's grimoire marks who is indoors**, with a little house on the outer edge of their picture, as
+  they walk in and out: a small grey one while a player is **at home** at night; a gold one with the host's face in
+  its window while they are in **someone else's home**; by day a gold one with the place's first letter while they
+  are in a public place (a graveyard, a church). Hovering the seat says it in words: *At home*, *Inside Papa's home*,
+  *Inside Graveyard*. Nothing is marked where being inside is not private (a home by day, a public place at night),
+  and no player's grimoire shows any of it. (See [VOICECHAT.md](VOICECHAT.md) for homes, doors and places.)
 - **The tabs' panels lie over the table**, as in the app, instead of pushing it aside: a left panel is a box beside its
   tab, as tall as what is in it; the right ones are parchment sheets with a red strip down their side. (Only INFO keeps
   room of its own.)
@@ -156,16 +162,18 @@ after; the page you pick is kept until the phase changes.
 
 - the **circle** (*Build circle here*: its middle is where you stand);
 - for each seat, by its number: **its place** (when it should sit somewhere other than on the circle), its player's
-  **home spot** (where *Everyone home* sends them) and that home's **door** (see [VOICECHAT.md](VOICECHAT.md));
+  **home spot** (where *Everyone home* sends them, looking the way you looked when you set it) and that home's
+  **door** (see [VOICECHAT.md](VOICECHAT.md));
 - the **places** with a door of their own (a graveyard, a church...): *Add a place here…*, *Door here*, *Remove*;
 - **Show the doors**, which marks every door in the world for ten seconds.
 
-Stand at the spot, open the screen, press its button: the spot is set and the screen closes, so you can walk on to
-the next. A door also takes the way you are looking as the side the house is on, and is as wide as its doorway (a
-double door is one door). A green button shows where a spot is; the **×** beside it clears it. *More seats* shows
-more seat numbers, so a town can be laid out for more players than are seated. **All of this is kept with the
-world** (in its save folder), not with the Storyteller: it is set once, and is the same for every Storyteller who
-runs a game there. See [CIRCLE.md](CIRCLE.md).
+Stand at the spot, open the screen, press its button: the spot is set and the screen closes, so you can walk on to the
+next. A home spot keeps the way you are looking, for whoever is sent there: look into the room, or at the door, not at
+a wall. A door takes the way you are looking as the side the house is on, and is as wide as its doorway (a double door
+is one door). A green button shows where a spot is (hovering it also says which way a home spot looks); the **×**
+beside it clears it. *More seats* shows more seat numbers, so a town can be laid out for more players than are seated.
+**All of this is kept with the world** (in its save folder), not with the Storyteller: it is set once, and is the same
+for every Storyteller who runs a game there. See [CIRCLE.md](CIRCLE.md).
 
 **Showing the Grimoire** (the Spy, the Widow). *Show the Grimoire* in that player's menu opens **your grimoire on
 their screen**, to look at: every player's character, alignment and reminder tokens, as they are (it follows your
@@ -273,8 +281,11 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
 - **Under it, the whole night**, a line a step: done (✓), the one it is on (▶), and greyed with the reason whoever
   won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
   back to is not done any more.
-- **The space bar** presses the step's first button (*Send*, *Show*, *Ask*, *Work it out*, *Give*). A choice that is
-  yours to enter has no first button until you have clicked the players.
+- **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's
+  own (*Send*, *Show*, *Ask*, *Work it out*, *Give*). A choice that is yours to enter has no first button until you
+  have clicked the players.
+- **The space bar never ends the game.** While what waits to be applied would end it (*Evil wins: The Saint was
+  executed*), the space bar does nothing, and a line under the buttons says so: click *Apply* or *Dismiss* yourself.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
 chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**

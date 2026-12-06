@@ -133,6 +133,9 @@ public final class Snapshots {
 			s.addProperty("door", settings.town().door(index) != null);
 			String inside = Controller.playerUuid(seat).map(session.insideOf::get).orElse(null);
 			s.addProperty("inside", inside);
+			// ...and whether that place is private right now (a home at night, a public place by day): then the
+			// Storyteller's grimoire marks it on their picture.
+			s.addProperty("private", inside != null && Controller.isOpen(session, inside));
 			seats.add(s);
 		}
 		root.add("seats", seats);
@@ -201,6 +204,8 @@ public final class Snapshots {
 			JsonObject o = new JsonObject();
 			o.addProperty("id", suggestion.id());
 			o.addProperty("text", suggestion.text());
+			// One that ends the game is never the space bar's: it takes a click.
+			o.addProperty("ends", suggestion.effect() instanceof Suggestion.DeclareWin);
 			suggestions.add(o);
 		}
 		root.add("suggestions", suggestions);
@@ -292,7 +297,7 @@ public final class Snapshots {
 			Settings.Pos home = circle.home(i);
 			Settings.Door door = town.door(i);
 			row.add("seat", seat == null ? JsonNull.INSTANCE : spot(seat.x(), seat.y(), seat.z()));
-			row.add("home", home == null ? JsonNull.INSTANCE : spot(home.x(), home.y(), home.z()));
+			row.add("home", home == null ? JsonNull.INSTANCE : home(home));
 			row.add("door", door == null ? JsonNull.INSTANCE : door(door));
 			seats.add(row);
 		}
@@ -311,6 +316,21 @@ public final class Snapshots {
 		JsonObject o = new JsonObject();
 		o.addProperty("at", (int) Math.floor(x) + " " + (int) Math.floor(y) + " " + (int) Math.floor(z));
 		return o;
+	}
+
+	/** A home spot, and (where it keeps one) the way its player looks on arriving, in a word. */
+	private static JsonObject home(Settings.Pos home) {
+		JsonObject o = spot(home.x(), home.y(), home.z());
+		if (home.yaw() != null) {
+			o.addProperty("looks", compass(home.yaw()));
+		}
+		return o;
+	}
+
+	/** A yaw in a word, to the nearest of eight: Minecraft's 0 is south, 90 west, 180 north, 270 east. */
+	static String compass(float yaw) {
+		String[] words = {"south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"};
+		return words[Math.floorMod(Math.round(yaw / 45f), 8)];
 	}
 
 	private static JsonObject door(Settings.Door door) {

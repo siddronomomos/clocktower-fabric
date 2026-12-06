@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * <pre>{
  *   "circle": {"placed": true, "dimension": "minecraft:overworld", "x": 0.5, "y": 64, "z": 0.5,
   *              "radius": 0, "cushion": "red", "deadCushion": "gray",
-  *              "seats": [{"x": 3.5, "y": 64, "z": 0.5}, null], "homes": [{"x": 40.5, "y": 70, "z": 12.5}],
+  *              "seats": [{"x": 3.5, "y": 64, "z": 0.5}, null], "homes": [{"x": 40.5, "y": 70, "z": 12.5, "yaw": 180}],
   *              "doors": [{"x": 40.5, "y": 70, "z": 9.5, "inside": "south", "width": 1}]},
   *   "places": [{"name": "Graveyard", "door": {"x": -12.5, "y": 64, "z": 30.5, "inside": "east", "width": 2}}],
  *   "vote": {"moveSeconds": 0.6, "pauseSeconds": 0.4, "countdownSeconds": 3},
@@ -55,8 +55,21 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	public record NightDeaths(boolean automatic, String style) {
 	}
 
-	/** A place in the world: the floor a seat's cushion stands on, or where a player stands at home. */
-	public record Pos(double x, double y, double z) {
+	/**
+	 * A place in the world: the floor a seat's cushion stands on, or where a player stands at home. A home also keeps
+	 * the way its player looks on arriving ({@code yaw}: Minecraft's, 0 south, 90 west, 180 north, 270 east): the way
+	 * the Storyteller looked when they set the spot. With none (a seat; a home from an older file) the player is left
+	 * looking as they were.
+	 */
+	public record Pos(double x, double y, double z, Float yaw) {
+		public Pos(double x, double y, double z) {
+			this(x, y, z, null);
+		}
+
+		/** The same place, looking this way: in whole degrees, from 0 to 359. */
+		public Pos facing(double degrees) {
+			return new Pos(x, y, z, (float) Math.floorMod(Math.round(degrees), 360L));
+		}
 	}
 
 	/** The most seats or homes kept (more than any game has). */
@@ -558,7 +571,17 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 				double y = number(p, "y", 0, -2048, 2048, found);
 				double z = number(p, "z", 0, -3.0e7, 3.0e7, found);
 				if (found.isEmpty()) {
-					list.add(new Pos(x, y, z));
+					Pos pos = new Pos(x, y, z);
+					if (p.has("yaw")) {
+						// The way a home's player looks on arriving. A wrong one is only left out: the spot stands.
+						double yaw = number(p, "yaw", 0, -360, 360, found);
+						if (found.isEmpty()) {
+							pos = pos.facing(yaw);
+						} else {
+							problems.add(FILE_NAME + ": " + key + " entry " + (i + 1) + ": \"yaw\" must be a number from -360 to 360; it was left out.");
+						}
+					}
+					list.add(pos);
 					continue;
 				}
 			}
@@ -588,6 +611,9 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 				o.addProperty("x", pos.x());
 				o.addProperty("y", pos.y());
 				o.addProperty("z", pos.z());
+				if (pos.yaw() != null) {
+					o.addProperty("yaw", Math.round(pos.yaw()));
+				}
 				array.add(o);
 			}
 		}
