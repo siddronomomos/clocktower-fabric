@@ -3,6 +3,7 @@
 	"package": "dev.clocktower.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"BossBarsAccessor",
 		"CushionAngleMixin",
 		"CushionRenderStateMixin",
 		"FigureNameMixin",

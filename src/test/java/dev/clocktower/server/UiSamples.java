@@ -388,4 +388,82 @@ class UiSamples {
 		write("9ze-player-ended-reveal-result-closed.json", chat, players.get(0).id());
 		assertTrue(Files.exists(OUT.resolve("9ze-player-ended-reveal-result-closed.json")));
 	}
+
+	/** A game on that script, started (the first night), with these characters in seats 1, 2, ... */
+	private static Table seated(String script, String... characters) {
+		FakeMessenger chat = new FakeMessenger();
+		Controller controller = new Controller(ServerData.builtInOnly(), chat, new Random(3), (m, e) -> fail(m, e));
+		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
+		controller.newGame(host, script);
+		List<Actor> players = new ArrayList<>();
+		for (int i = 0; i < characters.length; i++) {
+			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+			players.add(p);
+			controller.addPlayer(host, p.id(), p.name());
+			controller.assign(host, p.name(), characters[i]);
+		}
+		controller.start(host);
+		return new Table(controller, chat, host, players);
+	}
+
+	private static void nightStep(Table t, int seat) {
+		t.controller().handleAction(t.host(), "{\"a\":\"night.go\",\"key\":\"character:" + seat + "\"}");
+	}
+
+	/**
+	 * The night helper on the steps that ask for more than players: a character too (a Gambler), a choice the
+	 * Storyteller enters themself (a dead Moonchild's), the Grimoire to show (the Spy), and suggestions of which one is
+	 * to be applied (a Sailor's drink, a Fool's first death); and the warning before an execution that shouldn't kill.
+	 */
+	@Test
+	void writeNightHelperChoiceSamples() throws IOException {
+		String[] bmr = {"gambler", "sailor", "chambermaid", "po", "moonchild", "fool", "devilsadvocate", "innkeeper", "courtier"};
+		Table t = seated("bmr", bmr);
+		Controller c = t.controller();
+		Actor host = t.host();
+		// The first night: the Sailor drinks with the Chambermaid; either may be the drunk one.
+		nightStep(t, 2);
+		c.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
+		write("9i2-storyteller-9-night-helper-eitheror.json", t.chat(), host.id());
+		c.handleAction(host, "{\"a\":\"apply\",\"id\":" + t.chat().lastState(host.id()).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt() + "}");
+		// The Courtier: a character, and no player.
+		nightStep(t, 9);
+		write("9i3-storyteller-9-night-helper-character-only.json", t.chat(), host.id());
+		// The Devil's Advocate protects the Fool, who is then marked for execution: dusk warns.
+		c.handleAction(host, "{\"a\":\"act\",\"seat\":7,\"targets\":[6]}");
+		for (var e : t.chat().lastState(host.id()).getAsJsonArray("suggestions")) {
+			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+		}
+		c.next(host);
+		c.handleAction(host, "{\"a\":\"mark\",\"seat\":6}");
+		c.next(host);
+		write("9i4-storyteller-9-night-helper-execution-warning.json", t.chat(), host.id());
+		c.handleAction(host, "{\"a\":\"warning.dismiss\"}");
+		c.handleAction(host, "{\"a\":\"mark\"}");
+		c.kill(host, NAMES[4]); // the Moonchild dies by day
+		c.next(host);
+		for (var e : t.chat().lastState(host.id()).getAsJsonArray("suggestions")) {
+			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+		}
+		// Night 2. The Gambler: a player and a character.
+		nightStep(t, 1);
+		write("9i5-storyteller-9-night-helper-character.json", t.chat(), host.id());
+		// The Po attacks the Fool: the kill, or the token that says their one time is spent.
+		c.handleAction(host, "{\"a\":\"act\",\"seat\":4,\"targets\":[6]}");
+		write("9i6-storyteller-9-night-helper-fool.json", t.chat(), host.id());
+		for (var e : t.chat().lastState(host.id()).getAsJsonArray("suggestions")) {
+			if (e.getAsJsonObject().get("text").getAsString().startsWith("Or ")) {
+				c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+			}
+		}
+		// The dead Moonchild's step: who they chose is the Storyteller's to enter.
+		nightStep(t, 5);
+		write("9i7-storyteller-9-night-helper-storyteller-enters.json", t.chat(), host.id());
+
+		// Trouble Brewing: the Spy's step is the Grimoire, to show.
+		Table tb = seated("tb", "washerwoman", "spy", "recluse", "imp", "empath", "butler", "soldier");
+		nightStep(tb, 2);
+		write("9i8-storyteller-7-night-helper-grimoire.json", tb.chat(), tb.host().id());
+		assertTrue(Files.exists(OUT.resolve("9i8-storyteller-7-night-helper-grimoire.json")));
+	}
 }

@@ -28,13 +28,14 @@ seat 3. Move a player to another seat (or substitute them) and they have that se
 positions**, set apart from each other:
 
 - its **home spot**: where the player is sent by *Everyone home*, and where the Storyteller lands when they
-  *Teleport to* a player who is at home;
+  *Teleport to* a player who is at home (beside the player, facing them, if the player is standing on it);
 - its **door**: the doorway people walk through.
 
 ## Setting them
 
-In the Storyteller's grimoire, the **Town** screen (key **3**, or the cog) has them all: a row for each seat with its
-**Home spot** and its **Door**, and the **places** under them.
+In the Storyteller's grimoire, the **Town** screen (key **3**, the setup bar, or the cog) has them all: a row for
+each seat with its **Home spot** and its **Door**, and the **places** under them. Setting a spot closes the screen,
+so laying a town out is: walk to the spot, **G**, **3**, click, walk on.
 
 | In the Town screen | How |
 |---|---|
@@ -64,8 +65,8 @@ and every Storyteller who runs a game in that world has the same town. You can a
 
 - `homes` and `doors` are by seat: the first is seat 1's. `null` (or leaving it out) means that seat has none.
 - A door is the middle of the doorway's floor (`x`, `y`, `z`), the side the house is on (`inside`: `north`, `east`,
-  `south` or `west`) and how many blocks wide the doorway is (`width`, 1 to 5; set in-game it is 1, so a double door
-  needs `"width": 2` written here, with `x` or `z` between the two blocks).
+  `south` or `west`) and how many blocks wide the doorway is (`width`, 1 to 5). Set in-game it is measured: as wide as
+  the gap you stand in, wall to wall, so a double door is 2 wide with `x` or `z` between its two blocks.
 - Up to 20 places, each with a name of its own (up to 24 letters).
 
 ## The Storyteller's buttons
@@ -74,7 +75,7 @@ and every Storyteller who runs a game in that world has the same town. You can a
 |---|---|
 | *Everyone home* (cog) | Each player is sent to the home spot of the seat they sit in and counts as inside their home: at night, alone in its group. Sent home by day, they are in no group until night falls. A player with no home spot stays where they stand but is at home all the same |
 | *Recall to the town square*, *Seats on circle*, and nominations opening | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
-| *Teleport to them* (a player's menu, **[TP]** in the chat) | A player who is at home: you land on their home spot, inside their home and in its group. Anyone else: you land where they stand, inside whatever they are inside |
+| *Teleport to them* (a player's menu, **[TP]** in the chat) | A player who is at home: you land on their home spot (beside them, facing them, if they stand on it), inside their home and in its group. Anyone else: you land beside them, looking at them (in front of their seat if they sit in the circle), inside whatever they are inside |
 | *Join their voice group* (a player's menu) | You join the group that player is in, without walking there |
 | *Let someone into their group…* (a player's menu) | Puts another player into that player's group, without their walking there |
 | *Leave my voice group* (cog) | You leave the group you are in |
@@ -107,6 +108,9 @@ drawn while the game's interface is hidden (F1).
 - **Teleports.** Sent somewhere by the mod (home, the town square, a show), a player is where the mod says. Any
   other jump of more than six blocks (a command, another mod, respawning) takes them out of whatever they were
   inside: walk in again.
+- **Leaving another way.** Someone who is inside a place and gets out without its door is out of it all the same: a
+  spectator who flies out through a wall or the roof (the moment their head is in the wall), and anyone more than 32
+  blocks from the door. Going *in* through a wall isn't noticed: use the door, or *Teleport to them*.
 - **Other dimensions:** doors are in the circle's dimension.
 - Players can still make their own groups from voice chat's screen during the day; *Recall to the town square* takes them out of
   those too.
@@ -132,5 +136,6 @@ drawn while the game's interface is hidden (F1).
   Simple Voice Chat code is only in `mc/VoiceChat`, the `"voicechat"` entrypoint in `fabric.mod.json`; voice chat
   loads it, so the class is never touched without voice chat.
 - The API (`de.maxhenkel.voicechat:voicechat-api`) is compile-only, from `maven.maxhenkel.de`.
-- `gradlew runWorldCheckVoice` plays the world check with voice chat running, and walks the player out of and into
-  their home's door. Put `voicechat-fabric-<version>.jar` in `run/worldcheck-voice/mods` first.
+- Every world check walks the player out of their home's door and in again with the walking key held down, and
+  expects the game to have them outside, then inside. `gradlew runWorldCheckVoice` plays it with voice chat running
+  and expects the home's group to follow. Put `voicechat-fabric-<version>.jar` in `run/worldcheck-voice/mods` first.

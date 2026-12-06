@@ -20,7 +20,10 @@ stays there for the next games, whoever runs them. Press it again to move the ci
     south, east or west, so each lies straight in its chair. (Players without the mod see the circle's cushions squared,
     a little askew in the chairs that face between the four directions; cushions placed by hand look as they always did.)
 - Players are sat on their cushion when the game starts, when nominations open and at dusk. **Seat everyone** does it
-  at any time. During nominations they're kept seated: anyone who stands up is sat down again within a second.
+  at any time. Whoever is sitting in theirs already is left as they are. During nominations they're kept seated:
+  anyone who stands up is sat down again within a second. Someone who joins a game under way (a Traveller, a
+  substitute, someone taking an empty seat) is taken to their seat at once; when that adds a seat, the circle is laid
+  again and whoever was sitting sits down again in their new cushion.
 - In the middle lies a clock on the floor: a netherite hub, a long golden hand and a grey one nearly as long, drawn
   by the mod (pictures in its assets). The whole clock is in proportion to the circle: a bigger circle has broader
   hands and a bigger hub. **While nobody is nominated it ticks like any clock**, a step a second. When someone is
@@ -55,6 +58,10 @@ beside a spot clears it.
   to their seat until **Recall to the town square** (key **R**), which seats everyone again. Nothing moves home on its own. With Simple Voice
   Chat, at night each player is also alone in their home's voice group, until they walk out of its door or the town
   square (see [VOICECHAT.md](VOICECHAT.md)).
+- Minecraft's own **locator bar** (the dots where the experience bar is) shows every player which way the others are,
+  through walls: at night it gives away who visits whom, and who you go to. While it is on, the first *Everyone home*
+  of a game tells you so; clicking that line puts `/gamerule minecraft:locator_bar false` in your chat box. It is a rule
+  of the world, so it stays off.
 - **Build circle here** moves the town square, which is the centre of the circle and the clock.
 
 Seats, homes and doors are numbered by seat (seat 1 is the first player in the circle), so a town can be laid out
@@ -184,9 +191,18 @@ to the defaults (or, in the world's file, are left out), and the server log says
 `gradlew runWorldCheck` opens Minecraft, creates a single-player world and plays a short seven-player game through the
 real game code. It checks that Minecraft accepts every command the circle runs, that the cushions, labels and clock
 hand exist, that the player is seated and is put back after standing up during nominations, and that everything is
-removed when the game ends. It saves screenshots of each stage. Six of its seven players are offline stand-ins, so it
-doesn't replace a game with real players: several people being moved and seated at once, and the sounds, have only
-been checked that way.
+removed when the game ends. It saves screenshots of each stage. A few things it does as a player does them, with real
+key presses and mouse buttons: the grimoire item and the grimoire's key open and close the grimoire, a night card
+comes and its answer goes back, one of the game's items thrown away comes straight back, and the player walks out of
+their home's door and in again.
+
+Six of its seven players are offline stand-ins. `gradlew runWorldCheckPlayers` (with the Carpet mod's jar in
+`run/worldcheck-players/mods`) makes them Carpet's fake players instead: real players as far as the server can tell,
+so seating, the shows and the game modes are checked on seven bodies. Neither replaces a game with real people.
+
+Beyond those checks, whole games have been played through the screens with real clicks and key presses, from the
+Storyteller's side and from a player's, on a flat world and on a built map with houses (double doors, doors up
+steps, a public place), at 854x480 and 1280x720 and at interface sizes 2 and 3.
 
 ## Not yet
 

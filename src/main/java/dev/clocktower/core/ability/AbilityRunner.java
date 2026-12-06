@@ -56,8 +56,36 @@ public final class AbilityRunner implements GameListener {
 	private int nextSuggestionId = 1;
 	private final Map<Integer, AbilityContext.Expiry> tokenExpiry = new LinkedHashMap<>();
 	private final Map<Integer, Integer> tokenOwner = new HashMap<>();
+	/** Suggestions that are alternatives to one another: applying one drops the rest. */
+	private final Map<Integer, Set<Integer>> alternatives = new HashMap<>();
+	/** What a player last chose with their ability, and on which night. */
+	private final Map<String, Choice> lastChoice = new HashMap<>();
+	/** Who died during the day that is on, or has just ended (not in the night), with the type of their character. */
+	private final Map<Integer, CharacterType> diedToday = new LinkedHashMap<>();
+	/** How often each seat has died. */
+	private final Map<Integer, Integer> deaths = new HashMap<>();
+	/** Numbers abilities keep for later (the night a dead player's ability acts on). */
+	private final Map<String, Integer> numbers = new HashMap<>();
+	/** The day each suggestion was made on, and for a token that lasts until a day's dusk, that day. */
+	private final Map<Integer, Integer> madeOnDay = new HashMap<>();
+	private final Map<Integer, Integer> tokenDuskDay = new HashMap<>();
+	/** Seats that are dead to everyone's eyes but alive (a Zombuul after its first death). */
+	private final Set<Integer> lookingDead = new HashSet<>();
+	/** The day the game is played on to though the Demon is dead (the Mastermind's), and whose doing it is; -1: none. */
+	private int extraDay = -1;
+	private int extraDayOwner = -1;
+	/** True while the Demon's own kill is being applied. */
+	private boolean demonKilling;
+	/** Seats that took over from a Demon who died in the night, and that night's number: they don't act until the next. */
+	private final Map<Integer, Integer> becameDemonOn = new HashMap<>();
+	/** Seats abilities keep for later (the No Dashii's poisoned neighbours). */
+	private final Map<String, List<Integer>> seatLists = new HashMap<>();
 	private Integer executedSeatId;
 	private int executedOnDay = -1;
+
+	/** A choice an ability's player made: the night it was made on, and the seats chosen (none: they chose nobody). */
+	record Choice(int night, List<Integer> seatIds) {
+	}
 
 	/** Creates a runner and attaches it to the game. Call before {@link Game#start()}. */
 	public AbilityRunner(Game game, Random random) {
@@ -97,9 +125,13 @@ public final class AbilityRunner implements GameListener {
 		if (ability.isEmpty()) {
 			return seat.isAlive() ? Wake.YES : new Wake(false, "dead");
 		}
+		Optional<String> keptAsleep = keptAsleepBy(seat);
+		if (keptAsleep.isPresent()) {
+			return new Wake(false, keptAsleep.get());
+		}
 		AbilityContext ctx = actingContext(seat);
 		boolean hasPrompt = ability.get().nightPrompt(ctx, game.phase() == Phase.FIRST_NIGHT).isPresent();
-		if (!seat.isAlive() && !(ability.get().worksWhileDead() && hasPrompt)) {
+		if (!seat.isAlive() && !lookingDead.contains(seatId) && !(ability.get().worksWhileDead() && hasPrompt)) {
 			return new Wake(false, "dead");
 		}
 		if (!hasPrompt) {
@@ -117,7 +149,7 @@ public final class AbilityRunner implements GameListener {
 	public List<String> wakeWarnings(int seatId) {
 		Seat seat = game.seat(seatId);
 		List<String> warnings = new ArrayList<>();
-		if (!seat.isAlive() && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
+		if (!seat.isAlive() && !lookingDead.contains(seatId) && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
 			warnings.add(seat.name() + " is dead; dead players normally don't act.");
 		}
 		if (game.phase().isNight() && actedTonight.contains(seatId)) {
@@ -140,7 +172,7 @@ public final class AbilityRunner implements GameListener {
 	public Optional<AbilityResult> previewNight(int seatId) {
 		Seat seat = game.seat(seatId);
 		Optional<AbilityPrompt> prompt = nightPrompt(seatId);
-		if (prompt.isEmpty() || prompt.get().maxTargets() > 0) {
+		if (prompt.isEmpty() || prompt.get().needsChoice()) {
 			return Optional.empty();
 		}
 		previewRandom = new Random(previewSalt + 31L * game.night() + 7919L * seatId);
@@ -160,11 +192,20 @@ public final class AbilityRunner implements GameListener {
 
 	/** Works out a player's night action with the players they chose. */
 	public AbilityResult resolveNight(int seatId, List<Integer> targetSeatIds, boolean override) {
+		return resolveNight(seatId, targetSeatIds, List.of(), override);
+	}
+
+	/** Works out a player's night action with the players, and the character, they chose. */
+	public AbilityResult resolveNight(int seatId, List<Integer> targetSeatIds, List<RoleDefinition> characters, boolean override) {
 		Seat seat = game.seat(seatId);
 		AbilityPrompt prompt = nightPrompt(seatId).orElseThrow(() -> new GameRuleException(
 			seat.name() + " has nothing for the mod to work out tonight. Wake them and tell them what you like."));
+		List<RoleDefinition> chosen = characters == null ? List.<RoleDefinition>of() : List.copyOf(characters);
+		if (chosen.size() > prompt.characters()) {
+			throw new GameRuleException(prompt.label() + (prompt.characters() == 0 ? " doesn't choose a character." : " chooses one character."));
+		}
 		List<Seat> targets = checkTargets(seat, prompt, targetSeatIds, wakeWarnings(seatId), override);
-		AbilityResult result = collect(() -> actingAbility(seat).orElseThrow().night(actingContext(seat), targets));
+		AbilityResult result = collect(() -> actingAbility(seat).orElseThrow().night(actingContext(seat), targets, chosen));
 		actedTonight.add(seatId);
 		game.tellStoryteller(result.storytellerNote());
 		return result;
@@ -189,7 +230,7 @@ public final class AbilityRunner implements GameListener {
 		AbilityPrompt prompt = dayPrompt(seatId).orElseThrow(() -> new GameRuleException(
 			seat.name() + " has no day ability for the mod to work out (they may be bluffing)."));
 		List<String> warnings = new ArrayList<>();
-		if (!seat.isAlive()) {
+		if (!seat.isAlive() && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
 			warnings.add(seat.name() + " is dead; dead players normally can't use abilities.");
 		}
 		List<Seat> targets = checkTargets(seat, prompt, targetSeatIds, warnings, override);
@@ -230,6 +271,12 @@ public final class AbilityRunner implements GameListener {
 			if (prompt.livingOnly() && !target.isAlive()) {
 				all.add(prompt.label() + " normally must choose a living player; " + target.name() + " is dead.");
 			}
+			if (prompt.deadOnly() && target.isAlive()) {
+				all.add(prompt.label() + " normally must choose a dead player; " + target.name() + " is alive.");
+			}
+			if (prompt.notAgain().contains(target.id())) {
+				all.add(prompt.label() + " chose " + target.name() + " last night; normally they must choose someone else.");
+			}
 			targets.add(target);
 		}
 		RuleWarning.check(all, override);
@@ -250,6 +297,7 @@ public final class AbilityRunner implements GameListener {
 		Suggestion suggestion = new Suggestion(nextSuggestionId++, text, effect);
 		pending.put(suggestion.id(), suggestion);
 		fresh.add(suggestion);
+		madeOnDay.put(suggestion.id(), game.day());
 		return suggestion;
 	}
 
@@ -269,6 +317,47 @@ public final class AbilityRunner implements GameListener {
 		if (pending.remove(suggestionId) == null) {
 			throw new GameRuleException("There is no waiting suggestion " + suggestionId + ".");
 		}
+		alternatives.remove(suggestionId);
+	}
+
+	/** Gives a waiting suggestion other words. */
+	Suggestion reword(Suggestion suggestion, String text) {
+		Suggestion reworded = new Suggestion(suggestion.id(), text, suggestion.effect());
+		pending.replace(suggestion.id(), reworded);
+		fresh.replaceAll(s -> s.id() == suggestion.id() ? reworded : s);
+		return reworded;
+	}
+
+	/** These suggestions are alternatives (one of two players is drunk): when one is applied, the others go. */
+	void eitherOr(List<Suggestion> group) {
+		Set<Integer> ids = new HashSet<>();
+		group.forEach(s -> ids.add(s.id()));
+		ids.forEach(id -> alternatives.put(id, ids));
+	}
+
+	/**
+	 * Takes a waiting suggestion away for the caller to carry out itself: one that shows a player something, which
+	 * the game alone can only say in words.
+	 */
+	public Suggestion take(int suggestionId) {
+		Suggestion suggestion = pending.remove(suggestionId);
+		if (suggestion == null) {
+			throw new GameRuleException("There is no waiting suggestion " + suggestionId + ".");
+		}
+		dropAlternativesOf(suggestionId);
+		return suggestion;
+	}
+
+	private void dropAlternativesOf(int suggestionId) {
+		Set<Integer> group = alternatives.remove(suggestionId);
+		if (group != null) {
+			for (int other : group) {
+				if (other != suggestionId) {
+					pending.remove(other);
+					alternatives.remove(other);
+				}
+			}
+		}
 	}
 
 	/** The Storyteller applies a suggestion. */
@@ -283,28 +372,118 @@ public final class AbilityRunner implements GameListener {
 				if (t.expiry() != AbilityContext.Expiry.NEVER) {
 					tokenExpiry.put(token.id(), t.expiry());
 				}
+				if (t.expiry() == AbilityContext.Expiry.DUSK_LATER) {
+					// Counted from the day it was suggested on, whenever the Storyteller gets round to applying it.
+					tokenDuskDay.put(token.id(), madeOnDay.getOrDefault(suggestionId, game.day()) + t.days());
+				}
 				tokenOwner.put(token.id(), t.ownerSeatId());
 			}
 			case Suggestion.RemoveTokens r -> r.tokenIds().forEach(this::removeTokenIfPresent);
 			case Suggestion.Kill k -> {
-				if (!game.seat(k.seatId()).isAlive()) {
+				Seat victim = game.seat(k.seatId());
+				if (lookingDead.remove(victim.id()) && !victim.isAlive()) {
+					// Dead to everyone's eyes already (a Zombuul): this time they die, and nothing shows.
+					game.tellStoryteller(victim.name() + " dies, this time for good.");
+					game.checkWin();
+				} else if (!victim.isAlive()) {
 					pending.remove(suggestionId);
-					throw new GameRuleException(game.seat(k.seatId()).name() + " is already dead.");
+					throw new GameRuleException(victim.name() + " is already dead.");
+				} else {
+					demonKilling = k.byDemon();
+					try {
+						game.kill(k.seatId(), k.cause());
+					} finally {
+						demonKilling = false;
+					}
 				}
-				game.kill(k.seatId(), k.cause());
 			}
+			case Suggestion.LivesOn l -> {
+				lookingDead.add(l.seatId());
+				dismissDemonIsDead();
+				game.tellStoryteller(game.seat(l.seatId()).name() + " lives on, dead to everyone's eyes only.");
+			}
+			case Suggestion.PlayOn p -> {
+				extraDay = madeOnDay.getOrDefault(suggestionId, game.day()) + 1;
+				extraDayOwner = p.ownerSeatId();
+				dismissDemonIsDead();
+				game.tellStoryteller("The game goes on for one more day (day " + extraDay + ").");
+			}
+			case Suggestion.Execute e -> {
+				// The vote on the nomination that set it off isn't counted. (Any other vote is the Storyteller's to close first.)
+				if (game.currentVote().map(vote -> vote.id() == e.nominationId()).orElse(false)) {
+					game.cancelVote();
+				}
+				game.execute(e.seatId(), true, true);
+			}
+			case Suggestion.Revive r -> {
+				if (game.seat(r.seatId()).isAlive()) {
+					pending.remove(suggestionId);
+					throw new GameRuleException(game.seat(r.seatId()).name() + " is alive already.");
+				}
+				game.revive(r.seatId());
+			}
+			// In words, when nobody shows it as a card (see take).
+			case Suggestion.ShowCard c -> game.sendPrivate(c.seatId(), c.title() + ": " + String.join(", ", c.parts().stream().map(this::words).toList()));
 			case Suggestion.RemoveGhostVote g -> game.removeGhostVote(g.seatId());
 			case Suggestion.ChangeCharacter c -> {
 				// The grimoire changes; the player isn't told until the Storyteller shows them who they are now.
 				game.changeCharacter(c.seatId(), c.role(), false);
 				boolean demonAlive = game.seats().stream().anyMatch(s -> s.isAlive() && s.trueRole().type() == CharacterType.DEMON);
-				if (c.replacesDeadDemon() && demonAlive && game.pendingWin().map(w -> w.reason().equals("The Demon is dead.")).orElse(false)) {
-					game.dismissWin();
+				if (c.replacesDeadDemon() && demonAlive) {
+					dismissDemonIsDead();
 				}
+				if (c.replacesDeadDemon() && game.phase().isNight()) {
+					// The new Demon doesn't act on the night they took over.
+					becameDemonOn.put(c.seatId(), game.night());
+				}
+				if (c.thenTell()) {
+					suggest("Tell " + game.seat(c.seatId()).name() + " who they are", new Suggestion.TellCharacter(c.seatId()));
+				}
+			}
+			case Suggestion.TellCharacter t -> {
+				// In words, when nobody shows it as a card (see take).
+				Seat told = game.seat(t.seatId());
+				game.tellCharacter(told.id(), told.trueRole());
+				game.tellAlignment(told.id(), told.team());
+				game.sendPrivate(told.id(), "You are: " + told.trueRole().name() + ", " + told.team().displayName());
 			}
 			case Suggestion.DeclareWin w -> game.declareWinner(w.team(), w.reason());
 		}
 		pending.remove(suggestionId);
+		dropAlternativesOf(suggestionId);
+	}
+
+	/** A win waiting because the Demon died is dismissed: an applied suggestion says the game goes on. */
+	private void dismissDemonIsDead() {
+		if (game.pendingWin().map(w -> w.reason().equals("The Demon is dead.")).orElse(false)) {
+			game.dismissWin();
+		}
+	}
+
+	/** A piece of an answer in words: a player's name, a character's name, the word. */
+	private String words(AbilityResult.Part part) {
+		return switch (part.kind()) {
+			case "player" -> game.findSeat(Integer.parseInt(part.value())).map(Seat::name).orElse("?");
+			case "character" -> roleById(part.value()).map(RoleDefinition::name).orElse(part.value());
+			default -> part.value();
+		};
+	}
+
+	/** A character by its id: from the script, or the circle. */
+	Optional<RoleDefinition> roleById(String roleId) {
+		Optional<RoleDefinition> onScript = game.script().flatMap(script -> script.find(roleId));
+		if (onScript.isPresent()) {
+			return onScript;
+		}
+		for (Seat seat : game.seats()) {
+			if (seat.hasRole() && seat.trueRole().id().equals(roleId)) {
+				return Optional.of(seat.trueRole());
+			}
+			if (seat.hasRole() && seat.shownRole().id().equals(roleId)) {
+				return Optional.of(seat.shownRole());
+			}
+		}
+		return Optional.empty();
 	}
 
 	// --------------------------------------------------------- reactions
@@ -314,8 +493,15 @@ public final class AbilityRunner implements GameListener {
 		actedTonight.clear();
 		switch (newPhase) {
 			case FIRST_NIGHT -> forEachTrueAbility((ability, ctx) -> ability.onGameStart(ctx));
-			case DAY -> suggestExpiry(AbilityContext.Expiry.DAWN, "It's dawn: remove the tokens that last one night");
-			case NIGHT -> suggestExpiry(AbilityContext.Expiry.DUSK, "It's dusk: remove the tokens that last until dusk");
+			case DAY -> {
+				diedToday.clear();
+				suggestExpiry(AbilityContext.Expiry.DAWN, "It's dawn: remove the tokens that last one night");
+				forEachTrueAbility((ability, ctx) -> ability.onDawn(ctx));
+			}
+			case NIGHT -> {
+				forEachTrueAbility((ability, ctx) -> ability.onNightfall(ctx));
+				suggestExpiry(AbilityContext.Expiry.DUSK, "It's dusk: remove the tokens that last until dusk");
+			}
 			default -> {
 			}
 		}
@@ -323,14 +509,110 @@ public final class AbilityRunner implements GameListener {
 
 	@Override
 	public void onDeath(Game g, Seat dead, DeathCause cause) {
+		if (game.phase() == Phase.DAY) {
+			diedToday.put(dead.id(), game.characterOf(dead).type());
+		}
+		deaths.merge(dead.id(), 1, Integer::sum);
+		// (They were alive to die: whatever they looked like before is over.)
+		lookingDead.remove(dead.id());
 		forEachTrueAbility((ability, ctx) -> ability.onDeath(ctx, dead, cause));
 	}
 
 	@Override
-	public void onExecution(Game g, Seat executed) {
+	public void onExecution(Game g, Seat executed, boolean dies) {
 		executedSeatId = executed.id();
 		executedOnDay = game.day();
-		forEachTrueAbility((ability, ctx) -> ability.onExecution(ctx, executed));
+		if (dies && !executed.isAlive() && lookingDead.remove(executed.id())) {
+			// Dead to everyone's eyes already (a Zombuul), and executed again: now they are dead. The game sees it at once.
+			game.tellStoryteller(executed.name() + " dies, this time for good.");
+		}
+		forEachTrueAbility((ability, ctx) -> ability.onExecution(ctx, executed, dies));
+	}
+
+	@Override
+	public boolean onlyLooksDead(Game g, Seat seat) {
+		return !seat.isAlive() && lookingDead.contains(seat.id());
+	}
+
+	@Override
+	public boolean playsOnWithoutDemon(Game g) {
+		if (extraDay >= 0 && game.day() <= extraDay) {
+			return true;
+		}
+		// An ability that keeps good from winning (an Evil Twin, both twins alive).
+		boolean[] held = {false};
+		forEachTrueAbility((ability, ctx) -> held[0] |= ctx.owner().isAlive() && !ctx.broken() && ability.holdsGoodsWin(ctx));
+		return held[0];
+	}
+
+	/** Whether this is the extra day this player's ability won the game (the Mastermind's). */
+	boolean isExtraDayOf(Seat owner) {
+		return extraDay == game.day() && extraDayOwner == owner.id();
+	}
+
+	/** The extra day is over, however it went. */
+	void endExtraDay() {
+		extraDay = -1;
+		extraDayOwner = -1;
+	}
+
+	int deathsOf(Seat seat) {
+		return deaths.getOrDefault(seat.id(), 0);
+	}
+
+	/** A number this ability's player's ability kept, or -1. */
+	int recall(Seat seat, RoleDefinition role, String what) {
+		return numbers.getOrDefault(seat.id() + ":" + role.id() + ":" + what, -1);
+	}
+
+	void remember(Seat seat, RoleDefinition role, String what, int number) {
+		numbers.put(seat.id() + ":" + role.id() + ":" + what, number);
+	}
+
+	/** True while the Demon's own kill is being applied: the death an ability hears of is the Demon's doing. */
+	boolean demonKilling() {
+		return demonKilling;
+	}
+
+	/** True if this player took over from a Demon who died tonight: they don't act until the next night. */
+	boolean becameDemonTonight(Seat seat) {
+		return game.phase().isNight() && Integer.valueOf(game.night()).equals(becameDemonOn.get(seat.id()));
+	}
+
+	/** Whether a living player's working ability makes them the Demon now that this one has died (a Scarlet Woman's). */
+	boolean someoneTakesOver(Seat deadDemon) {
+		boolean[] found = {false};
+		forEachTrueAbility((ability, ctx) -> found[0] |= ctx.owner().isAlive() && !ctx.broken() && ability.takesOverFrom(ctx, deadDemon));
+		return found[0];
+	}
+
+	/** Seats this player's ability kept for later, or null if it kept none. */
+	List<Integer> recallSeats(Seat seat, RoleDefinition role, String what) {
+		return seatLists.get(seat.id() + ":" + role.id() + ":" + what);
+	}
+
+	void rememberSeats(Seat seat, RoleDefinition role, String what, List<Integer> seats) {
+		seatLists.put(seat.id() + ":" + role.id() + ":" + what, List.copyOf(seats));
+	}
+
+	/** True if the player who has just died may live on after it (a Zombuul's first death): no Demon has died yet. */
+	boolean mayLiveOn(Seat dead) {
+		return dead.hasRole() && abilityOf(dead.trueRole())
+			.map(ability -> ability.cheatsDeath(new AbilityContext(game, dead, dead.trueRole(), game.abilityIsBroken(dead.id()), this))).orElse(false);
+	}
+
+	/**
+	 * What the Storyteller might do instead of a kill, from the abilities that spare the player from it (a Fool's
+	 * "No Ability" token), each worded as an alternative.
+	 */
+	List<Suggestion> insteadOfDying(Seat victim, DeathCause cause, boolean byDemon) {
+		List<Suggestion> instead = new ArrayList<>();
+		forEachTrueAbility((ability, ctx) -> {
+			if (ctx.owner().isAlive() && !ctx.broken() && ability.spares(ctx, victim, cause, byDemon).isPresent()) {
+				ability.instead(ctx, victim).ifPresent(s -> instead.add(reword(s, "Or " + Character.toLowerCase(s.text().charAt(0)) + s.text().substring(1))));
+			}
+		});
+		return instead;
 	}
 
 	@Override
@@ -379,11 +661,78 @@ public final class AbilityRunner implements GameListener {
 
 	/** Suggests removing every token an ability of this seat placed (e.g. when a poisoner dies). */
 	void suggestRemovingTokensPlacedBy(Seat owner, String why) {
-		List<Integer> ids = tokenOwner.entrySet().stream()
-			.filter(e -> e.getValue() == owner.id() && tokenPresent(e.getKey())).map(Map.Entry::getKey).toList();
-		if (!ids.isEmpty()) {
-			suggest(why + ": remove " + describe(ids), new Suggestion.RemoveTokens(ids));
+		suggestRemovingTokens(tokenOwner.entrySet().stream()
+			.filter(e -> e.getValue() == owner.id() && tokenPresent(e.getKey())).map(Map.Entry::getKey).toList(), why);
+	}
+
+	/** Suggests removing these tokens, in one go, saying why. Nothing if there are none. */
+	void suggestRemovingTokens(List<Integer> tokenIds, String why) {
+		if (!tokenIds.isEmpty()) {
+			suggest(why + ": remove " + describe(tokenIds), new Suggestion.RemoveTokens(tokenIds));
 		}
+	}
+
+	/**
+	 * Why a kill the mod is about to suggest wouldn't simply be a death: a word or two each, from a token that protects
+	 * the player from the Demon and from the working abilities of the living ("they are protected", "Soldier"). Empty
+	 * if nothing stands in the way.
+	 */
+	List<String> spares(Seat victim, DeathCause cause, boolean byDemon) {
+		List<String> why = new ArrayList<>();
+		// A token that protects: from the Demon (a Monk's), or from any death in the night (an Innkeeper's).
+		boolean shielded = cause == DeathCause.NIGHT_KILL && game.remindersOn(victim.id()).stream()
+			.anyMatch(token -> token.effect() == dev.clocktower.core.TokenEffect.PROTECTED && (byDemon || roleById(token.sourceRoleId())
+				.flatMap(this::abilityOf).map(Ability::protectsFromEveryone).orElse(false)));
+		if (shielded) {
+			why.add("they are protected");
+		}
+		forEachTrueAbility((ability, ctx) -> {
+			if (ctx.owner().isAlive() && !ctx.broken()) {
+				ability.spares(ctx, victim, cause, byDemon).ifPresent(why::add);
+			}
+		});
+		return why;
+	}
+
+	/**
+	 * A warning for the Storyteller if executing this living player wouldn't simply kill them (a Devil's Advocate's
+	 * token beside them, a Sailor): they may still be executed and die, or be executed and live.
+	 */
+	public List<String> executionWarnings(int seatId) {
+		Seat seat = game.seat(seatId);
+		List<String> spared = seat.isAlive() ? spares(seat, DeathCause.EXECUTION, false) : List.of();
+		return spared.isEmpty() ? List.of() : List.of(seat.name() + " wouldn't normally die: " + String.join(", ", spared) + ".");
+	}
+
+	/** The character whose working ability keeps this player from waking tonight (an Exorcist who chose the Demon), if any. */
+	Optional<String> keptAsleepBy(Seat sleeper) {
+		List<String> by = new ArrayList<>();
+		forEachTrueAbility((ability, ctx) -> {
+			if (ctx.owner().isAlive() && !ctx.broken() && ability.keepsAsleep(ctx, sleeper)) {
+				by.add(ctx.role().name());
+			}
+		});
+		return by.stream().findFirst();
+	}
+
+	/** Who died during the day that is on, or has just ended, with the type of their character. */
+	Map<Integer, CharacterType> diedToday() {
+		return diedToday;
+	}
+
+	/** The players this ability's player chose last night; empty if they chose nobody, or didn't act. */
+	List<Integer> chosenLastNight(Seat seat, RoleDefinition role) {
+		Choice choice = lastChoice.get(seat.id() + ":" + role.id());
+		return choice != null && choice.night() == game.night() - 1 ? choice.seatIds() : List.of();
+	}
+
+	/** The last choice this ability's player made, on whichever night it was. */
+	Optional<Choice> lastChoice(Seat seat, RoleDefinition role) {
+		return Optional.ofNullable(lastChoice.get(seat.id() + ":" + role.id()));
+	}
+
+	void rememberChoice(Seat seat, RoleDefinition role, List<Seat> chosen) {
+		lastChoice.put(seat.id() + ":" + role.id(), new Choice(game.night(), chosen.stream().map(Seat::id).toList()));
 	}
 
 	/** True if this player's ability was worked out with the mod tonight (they woke for it). */
@@ -400,11 +749,19 @@ public final class AbilityRunner implements GameListener {
 
 	private void suggestExpiry(AbilityContext.Expiry expiry, String why) {
 		List<Integer> ids = tokenExpiry.entrySet().stream()
-			.filter(e -> e.getValue() == expiry && tokenPresent(e.getKey())).map(Map.Entry::getKey).toList();
+			.filter(e -> isDue(e.getKey(), e.getValue(), expiry) && tokenPresent(e.getKey())).map(Map.Entry::getKey).toList();
 		ids.forEach(tokenExpiry::remove);
 		if (!ids.isEmpty()) {
 			suggest(why + ": " + describe(ids), new Suggestion.RemoveTokens(ids));
 		}
+	}
+
+	/** Whether a token's time is up now: at this dawn or dusk, or (one that lasts until a day's dusk) at this day's. */
+	private boolean isDue(int tokenId, AbilityContext.Expiry lasts, AbilityContext.Expiry now) {
+		if (lasts == AbilityContext.Expiry.DUSK_LATER) {
+			return now == AbilityContext.Expiry.DUSK && tokenDuskDay.getOrDefault(tokenId, 0) <= game.day();
+		}
+		return lasts == now;
 	}
 
 	private String describe(List<Integer> tokenIds) {

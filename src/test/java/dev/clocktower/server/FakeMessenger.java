@@ -21,6 +21,18 @@ class FakeMessenger implements Messenger {
 		states.computeIfAbsent(player, k -> new ArrayList<>()).add(json);
 	}
 
+	/**
+	 * The cards put on a player's screen for something the chat had told them already: "uuid: title: detail". (They
+	 * are recorded as a card's line too, as a messenger with nothing better to show them with would send them.)
+	 */
+	final List<String> cards = new ArrayList<>();
+
+	@Override
+	public void card(UUID player, String title, String detail) {
+		cards.add(player + ": " + title + (detail == null || detail.isEmpty() ? "" : ": " + detail));
+		Messenger.super.card(player, title, detail);
+	}
+
 	/** The screens the server asked each player's game to open: "card 3", "ping -1", " -1" for the grimoire. */
 	final List<String> opened = new ArrayList<>();
 

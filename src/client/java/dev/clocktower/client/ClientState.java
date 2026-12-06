@@ -104,7 +104,8 @@ public final class ClientState {
 
 	/** Whether the server has this player in a show now: in its audience, or as the one it is about. */
 	public static boolean inAShow() {
-		return bool(state, "watching");
+		// (Only a player is ever in one. Someone outside the game has a "watching" of their own: that they follow it.)
+		return "player".equals(str(state, "role", "none")) && bool(state, "watching");
 	}
 
 	private static JsonObject lens;

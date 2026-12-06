@@ -346,7 +346,7 @@ class CircleAndClockTest {
 		int cageRemoved = commands.indexOf("kill @e[tag=ct_exec]");
 		List<String> after = commands.subList(cageRemoved, commands.size());
 		assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"), "their game mode back");
-		assertTrue(after.stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")), "back to their cushion");
+		assertTrue(after.stream().anyMatch(c -> c.startsWith("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount")), "back to their cushion");
 	}
 
 	@Test
@@ -354,8 +354,13 @@ class CircleAndClockTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
-		assertTrue(chat.received(p(1).id(), "Player2 does not die."));
+		// How it ends is the show's to tell: the chat says it only once the axe has stopped.
+		assertFalse(chat.received(p(1).id(), "Player2 does not die."), "the chat doesn't give the ending away");
 		assertTrue(chat.lastState(p(1).id()).getAsJsonArray("seats").get(1).getAsJsonObject().get("alive").getAsBoolean());
+		ticks(Shows.AXE_CHOP - 1);
+		assertFalse(chat.received(p(1).id(), "Player2 does not die."));
+		ticks(1);
+		assertTrue(chat.received(p(1).id(), "Player2 does not die."), "said at the stroke");
 		ticks(200);
 		// The executioner and the stand-in have the names of the clips in which the axe stops and they get up again.
 		assertEquals(1, commandsMatching("CustomName:\"Executioner.axe.survives\"").size());

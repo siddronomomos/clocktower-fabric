@@ -5,7 +5,9 @@ import dev.clocktower.core.script.Script;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,6 +73,10 @@ public final class Game {
 
 	// Deaths during a night are announced together at dawn.
 	private final List<Integer> diedTonight = new ArrayList<>();
+	// Who the town took to be alive when the night began: what happens in the night is theirs to learn at dawn.
+	private final Set<Integer> aliveAtNightfall = new LinkedHashSet<>();
+	// The ghost vote the town saw on someone who came back to life tonight, until dawn tells them.
+	private final Map<Integer, Boolean> ghostBeforeRevival = new HashMap<>();
 
 	// ---------------------------------------------------------------- setup
 
@@ -90,7 +96,21 @@ public final class Game {
 		Seat seat = new Seat(id, Seat.EMPTY_PREFIX + id, "Seat " + id);
 		seat.setConnected(false);
 		seats.add(seat);
+		nameEmptySeats();
 		return seat;
+	}
+
+	/**
+	 * An empty seat is called by its place in the circle: the third is "Seat 3", whatever was added, moved or taken
+	 * away before it. (That is the number the town's homes and doors go by, too.)
+	 */
+	private void nameEmptySeats() {
+		for (int i = 0; i < seats.size(); i++) {
+			Seat seat = seats.get(i);
+			if (seat.isEmpty()) {
+				seat.rebind(seat.playerId(), "Seat " + (i + 1));
+			}
+		}
 	}
 
 	/** Someone takes an empty seat (and whatever character is waiting on it). */
@@ -116,6 +136,7 @@ public final class Game {
 		String who = seat.name();
 		seat.rebind(Seat.EMPTY_PREFIX + seat.id(), "Seat " + seat.id());
 		seat.setConnected(false);
+		nameEmptySeats();
 		if (phase != Phase.SETUP) {
 			announce(who + " leaves their seat.");
 		}
@@ -127,12 +148,14 @@ public final class Game {
 		Seat seat = seat(seatId);
 		seats.remove(seat);
 		seats.add(Math.clamp(toIndex, 0, seats.size()), seat);
+		nameEmptySeats();
 	}
 
 	/** Seats everyone in a new, random order. Setup only. */
 	public void shuffleSeats(java.util.Random random) {
 		requirePhase(Phase.SETUP);
 		java.util.Collections.shuffle(seats, random);
+		nameEmptySeats();
 	}
 
 	/** Takes away the seats nobody sits in. Setup only. */
@@ -158,6 +181,7 @@ public final class Game {
 		Seat seat = seat(seatId);
 		seats.remove(seat);
 		tokens.removeIf(t -> t.seatId() == seatId);
+		nameEmptySeats();
 	}
 
 	/** Gives a seat its character. Setup only; use {@link #changeCharacter} once the game has started. */
@@ -322,6 +346,30 @@ public final class Game {
 	 *         match the usual numbers (fine when a setup-changing character is in play)
 	 */
 	public List<String> start() {
+		List<String> warnings = startWarnings();
+		phase = Phase.FIRST_NIGHT;
+		night = 1;
+		nightBegins();
+		announce("The game begins. Night 1 falls.");
+		for (Seat seat : seats) {
+			tellTeamIfUnusual(seat);
+			tellCharacter(seat, "You are the ");
+		}
+		warnings.forEach(this::tellStoryteller);
+		activeJinxes().forEach(j -> tellStoryteller("Jinx in play (" + j.characterId() + " + " + j.otherId() + "): " + j.reason()));
+		if (script != null) {
+			script.extraRules().forEach(rule -> tellStoryteller("A rule of this script: " + rule));
+		}
+		notifyListeners(l -> l.onPhaseChange(this, phase));
+		return warnings;
+	}
+
+	/**
+	 * What is unusual about the setup as it stands (the wrong number of a type, a character twice, one that isn't on
+	 * the script), for the Storyteller to see before the game starts; nothing changes. A setup the game can't start
+	 * with at all (an empty seat, nobody the Demon) is refused, as {@link #start} refuses it.
+	 */
+	public List<String> startWarnings() {
 		requirePhase(Phase.SETUP);
 		for (Seat seat : seats) {
 			if (seat.isEmpty()) {
@@ -383,20 +431,6 @@ public final class Game {
 				}
 			}
 		}
-
-		phase = Phase.FIRST_NIGHT;
-		night = 1;
-		announce("The game begins. Night 1 falls.");
-		for (Seat seat : seats) {
-			tellTeamIfUnusual(seat);
-			tellCharacter(seat, "You are the ");
-		}
-		warnings.forEach(this::tellStoryteller);
-		activeJinxes().forEach(j -> tellStoryteller("Jinx in play (" + j.characterId() + " + " + j.otherId() + "): " + j.reason()));
-		if (script != null) {
-			script.extraRules().forEach(rule -> tellStoryteller("A rule of this script: " + rule));
-		}
-		notifyListeners(l -> l.onPhaseChange(this, phase));
 		return List.copyOf(warnings);
 	}
 
@@ -415,6 +449,7 @@ public final class Game {
 		seat.setTeam(team);
 		tellTeamIfUnusual(seat);
 		seats.add(seat);
+		aliveAtNightfall.add(seat.id());
 		if (phase != Phase.SETUP) {
 			announce(name + " joins as the " + role.name() + " (a Traveller).");
 			tellCharacter(seat, "You are the ");
@@ -438,6 +473,7 @@ public final class Game {
 		}
 		seats.remove(seat);
 		tokens.removeIf(t -> t.seatId() == seatId);
+		nameEmptySeats();
 		if (Objects.equals(aboutToDieSeatId, seatId)) {
 			aboutToDieSeatId = null;
 		}
@@ -521,15 +557,18 @@ public final class Game {
 	/** Gives Demon info; outside the first night or with fewer than 7 players it's a warning to override. */
 	public void giveDemonInfo(boolean override) {
 		requireInProgress();
-		RuleWarning.check(evilInfoWarnings(), override);
+		// Too few bluffs is said before anything is told, not after: the Storyteller chooses them first, or goes ahead.
+		List<String> warnings = new ArrayList<>(evilInfoWarnings());
+		if (demonBluffs.size() < 3) {
+			warnings.add(demonBluffs.isEmpty() ? "No bluffs are chosen for the Demon: they would be told of none."
+				: "Only " + demonBluffs.size() + " of the 3 bluffs are chosen for the Demon.");
+		}
+		RuleWarning.check(warnings, override);
 		String minions = names(seatsOfType(CharacterType.MINION));
 		String bluffs = demonBluffs.stream().map(RoleDefinition::name).collect(Collectors.joining(", "));
 		for (Seat demon : seatsOfType(CharacterType.DEMON)) {
-			sendPrivate(demon.id(), "Your Minions are: " + (minions.isEmpty() ? "none" : minions) + ". "
-				+ "These characters are not in play: " + (bluffs.isEmpty() ? "(none chosen)" : bluffs) + ".");
-		}
-		if (demonBluffs.size() < 3) {
-			tellStoryteller("Only " + demonBluffs.size() + " bluffs were chosen for the Demon.");
+			sendPrivate(demon.id(), "Your Minions are: " + (minions.isEmpty() ? "none" : minions) + "."
+				+ (bluffs.isEmpty() ? "" : " These characters are not in play: " + bluffs + "."));
 		}
 	}
 
@@ -620,9 +659,13 @@ public final class Game {
 		return tokens.stream().anyMatch(t -> t.seatId() == seatId && t.effect() == effect);
 	}
 
-	/** True if the seat is poisoned or drunk, so its ability doesn't work. */
+	/**
+	 * True if the seat is poisoned or drunk, so its ability doesn't work: by a token beside it, or by one that makes
+	 * everyone else drunk (the Minstrel's; Travellers stay sober).
+	 */
 	public boolean abilityIsBroken(int seatId) {
-		return tokens.stream().anyMatch(t -> t.seatId() == seatId && t.effect().breaksAbility());
+		return tokens.stream().anyMatch(t -> t.seatId() == seatId ? t.effect().breaksAbility()
+			: t.effect() == TokenEffect.OTHERS_DRUNK && !findSeat(seatId).map(Seat::isTraveller).orElse(true));
 	}
 
 	// ---------------------------------------------------------- phases
@@ -641,8 +684,12 @@ public final class Game {
 	}
 
 	private void dawn() {
-		List<Seat> died = diedTonight.stream().map(this::findSeat).flatMap(Optional::stream).toList();
+		// Told at dawn: whoever the town saw alive at nightfall and is dead now, and whoever it saw dead and is alive.
+		List<Seat> died = diedTonight.stream().map(this::findSeat).flatMap(Optional::stream)
+			.filter(seat -> !seat.isAlive() && aliveAtNightfall.contains(seat.id())).toList();
+		List<Seat> returned = seats.stream().filter(seat -> seat.isAlive() && !aliveAtNightfall.contains(seat.id())).toList();
 		diedTonight.clear();
+		ghostBeforeRevival.clear();
 		phase = Phase.DAY;
 		day++;
 		nominationsToday.clear();
@@ -655,7 +702,46 @@ public final class Game {
 		executedToday = false;
 		announce("Day " + day + " begins.");
 		announce(died.isEmpty() ? "Nobody died last night." : names(died) + " died last night.");
+		if (!returned.isEmpty()) {
+			announce(names(returned) + (returned.size() == 1 ? " has" : " have") + " come back to life.");
+		}
 		notifyListeners(l -> l.onPhaseChange(this, phase));
+	}
+
+	/** Night begins: the town's picture of who is alive stays as it is now until dawn. */
+	private void nightBegins() {
+		aliveAtNightfall.clear();
+		seats.stream().filter(Seat::isAlive).forEach(seat -> aliveAtNightfall.add(seat.id()));
+		ghostBeforeRevival.clear();
+	}
+
+	/**
+	 * Whether the town takes this player to be alive. By day that is simply whether they are; in the night nobody
+	 * sees who dies or comes back (it is told at dawn), unless the Storyteller changed it quietly, to put the
+	 * grimoire right.
+	 */
+	public boolean looksAlive(Seat seat) {
+		return phase.isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
+	}
+
+	/** The ghost vote the town sees on a player it takes to be dead. */
+	public boolean looksToHaveGhostVote(Seat seat) {
+		if (phase.isNight() && !aliveAtNightfall.contains(seat.id())) {
+			// Came back to life tonight (and perhaps died again): as it was before, until dawn.
+			return ghostBeforeRevival.getOrDefault(seat.id(), seat.hasGhostVote());
+		}
+		return seat.hasGhostVote();
+	}
+
+	/** The votes the town takes an execution to need: half of those it takes to be alive, rounded up. */
+	public int publicVoteThreshold() {
+		int living = (int) seats.stream().filter(this::looksAlive).count();
+		return (living + 1) / 2;
+	}
+
+	/** Who the town took to be alive when the last night began (as the Storyteller's quiet changes have left it). */
+	public Set<Integer> aliveAtNightfall() {
+		return Set.copyOf(aliveAtNightfall);
 	}
 
 	private void dusk() {
@@ -675,6 +761,7 @@ public final class Game {
 		}
 		phase = Phase.NIGHT;
 		night++;
+		nightBegins();
 		announce("Night " + night + " falls.");
 		notifyListeners(l -> l.onPhaseChange(this, phase));
 	}
@@ -711,9 +798,17 @@ public final class Game {
 		if (seat.isAlive()) {
 			throw new GameRuleException(seat.name() + " is not dead.");
 		}
+		if (phase.isNight() && !aliveAtNightfall.contains(seatId)) {
+			ghostBeforeRevival.putIfAbsent(seatId, seat.hasGhostVote());
+		}
 		seat.setAlive(true);
 		seat.setGhostVote(true);
 		diedTonight.remove(Integer.valueOf(seatId));
+		if (quiet) {
+			// Put right in the grimoire: alive as far as the town knows, at once.
+			aliveAtNightfall.add(seatId);
+			ghostBeforeRevival.remove(seatId);
+		}
 		if (!phase.isNight() && !quiet) {
 			announce(seat.name() + " has come back to life.");
 		}
@@ -821,7 +916,7 @@ public final class Game {
 		executedToday = true;
 		aboutToDieSeatId = null;
 		announce(seat.name() + " is executed.");
-		notifyListeners(l -> l.onExecution(this, seat));
+		notifyListeners(l -> l.onExecution(this, seat, dies));
 		if (phase == Phase.ENDED) {
 			return;
 		}
@@ -840,6 +935,7 @@ public final class Game {
 		seat.setGhostVote(true);
 		if (quiet) {
 			// Nothing for the town: no notice now, and not among those who "died last night" at dawn.
+			aliveAtNightfall.remove(seat.id());
 		} else if (publicNotice == null) {
 			diedTonight.add(seat.id());
 		} else {
@@ -950,17 +1046,36 @@ public final class Game {
 		return order;
 	}
 
-	/** Votes needed for an execution or exile: half the living players, rounded up. */
+	/** Votes needed for an execution: half the living players, rounded up. */
 	public int voteThreshold() {
 		int living = (int) seats.stream().filter(Seat::isAlive).count();
 		return (living + 1) / 2;
+	}
+
+	/** Votes needed to exile a Traveller: half of all the players, the dead ones too, rounded up. */
+	public int exileThreshold() {
+		return (seats.size() + 1) / 2;
+	}
+
+	/** Votes the vote that is open needs (an exile's, or an execution's); with none open, an execution's. */
+	public int currentThreshold() {
+		return exileOpen() ? exileThreshold() : voteThreshold();
+	}
+
+	/** The same as the town knows it: who died in the night comes out at dawn. */
+	public int publicCurrentThreshold() {
+		return exileOpen() ? exileThreshold() : publicVoteThreshold();
+	}
+
+	private boolean exileOpen() {
+		return currentVote != null && currentVote.kind() == Nomination.Kind.EXILE;
 	}
 
 	/** Counts the current vote and applies the result. */
 	public VoteResult closeVote() {
 		Nomination vote = requireVoteInProgress();
 		Seat nominee = seat(vote.nomineeSeatId());
-		int threshold = voteThreshold();
+		int threshold = currentThreshold();
 		int votes = vote.raisedHands().size();
 		VoteResult.Outcome outcome;
 
@@ -1010,8 +1125,9 @@ public final class Game {
 	/** The Storyteller abandons the current vote without counting it. */
 	public void cancelVote() {
 		Nomination vote = requireVoteInProgress();
+		int threshold = currentThreshold();
 		currentVote = null;
-		vote.close(0, voteThreshold());
+		vote.close(0, threshold);
 		announce("The vote is cancelled.");
 	}
 
@@ -1033,15 +1149,36 @@ public final class Game {
 			return Optional.empty();
 		}
 		if (pendingWin == null) {
-			boolean demonAlive = seats.stream().anyMatch(s -> s.isAlive() && s.trueRole().type() == CharacterType.DEMON);
-			long living = seats.stream().filter(s -> s.isAlive() && !s.isTraveller()).count();
+			boolean demonAlive = seats.stream().anyMatch(s -> reallyAlive(s) && s.trueRole().type() == CharacterType.DEMON);
+			long living = seats.stream().filter(s -> reallyAlive(s) && !s.isTraveller()).count();
 			if (!demonAlive) {
-				propose(new GameResult(Team.GOOD, "The Demon is dead."));
+				if (!asksListeners(l -> l.playsOnWithoutDemon(this))) {
+					propose(new GameResult(Team.GOOD, "The Demon is dead."));
+				}
 			} else if (living <= 2) {
 				propose(new GameResult(Team.EVIL, "Only two players are left alive."));
 			}
 		}
 		return Optional.ofNullable(pendingWin);
+	}
+
+	/** Alive, or dead only to everyone's eyes (see {@link GameListener#onlyLooksDead}). */
+	private boolean reallyAlive(Seat seat) {
+		return seat.isAlive() || asksListeners(l -> l.onlyLooksDead(this, seat));
+	}
+
+	/** Whether any listener says so. One that fails is reported and counts as a no. */
+	private boolean asksListeners(java.util.function.Predicate<GameListener> question) {
+		for (GameListener listener : List.copyOf(listeners)) {
+			try {
+				if (question.test(listener)) {
+					return true;
+				}
+			} catch (RuntimeException e) {
+				tellStoryteller("An ability hook failed and was skipped: " + e.getMessage());
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1158,6 +1295,14 @@ public final class Game {
 		emit(message);
 	}
 
+	/**
+	 * Keeps a line with what a player has been told, without telling anyone anything: something of their own that
+	 * belongs in that list (what they answered the Storyteller's card with).
+	 */
+	public void note(int seatId, String text) {
+		seat(seatId).receive(new Message(Audience.player(seatId), text, phase, day));
+	}
+
 	public void announce(String text) {
 		emit(new Message(Audience.everyone(), text, phase, day));
 	}
@@ -1182,7 +1327,7 @@ public final class Game {
 	public PlayerView viewFor(int seatId) {
 		Seat seat = seat(seatId);
 		List<PlayerView.PublicSeat> circle = seats.stream()
-			.map(s -> new PlayerView.PublicSeat(s.id(), s.name(), s.isAlive(), s.hasGhostVote(),
+			.map(s -> new PlayerView.PublicSeat(s.id(), s.name(), looksAlive(s), looksToHaveGhostVote(s),
 				s.isTraveller() ? s.trueRole().name() : null, s.isConnected()))
 			.toList();
 		return new PlayerView(seat.id(), seat.name(), seat.shownRole(), toldTeam(seat), phase, day, circle,

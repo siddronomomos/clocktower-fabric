@@ -1,7 +1,8 @@
 # The grimoire screens
 
-Press **G** (changeable in Controls → Clocktower) to open your grimoire. You need the Clocktower mod installed on
-your client. Players without it can still play through chat, but don't get the screens.
+Press **G** (changeable in Controls → Clocktower) to open your grimoire, and **G** again to close it (**Esc** closes
+it too; with a tab's sheet open, Esc closes the sheet first). You need the Clocktower mod installed on your client.
+Players without it can still play through chat, but don't get the screens.
 
 ## The layout
 
@@ -28,7 +29,9 @@ The grimoire is laid out like the table of the game, and like the online app for
   the nominee's token carries a skull, and a raised hand shows as a hand on the token's corner.
 - **A vote is run from a box under the clock**, as in the app: *Majority is N votes*, who nominated whom, and the hands
   so far. The Storyteller's box has **Countdown** (the clock, after a countdown), **Start** (the clock, at once),
-  **Count now** (no clock) and **Cancel**. A player's has their two hands: **Down** and **Up**.
+  **Count now** (no clock) and **Cancel**. A player's has their two hands: **Down** and **Up**. The box is as wide
+  as its words where the tokens leave it the room, and lies clear of them wherever it can. In a window too small for
+  that (or at a large GUI scale) the buttons go under the table, whole, and the box keeps its two lines.
 - **In the top left corner:** the Storyteller, as the app shows them: their picture, and a plate with their name.
   **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
 - **Whoever is talking has an orange ring round their picture**, and their name in orange, as in the app (with Simple
@@ -55,7 +58,8 @@ The grimoire is laid out like the table of the game, and like the online app for
     *Night card…*, *Their ability tonight*, *Teleport to them* and *Done*.
 - **In the bottom right corner:** the phase, how many are alive, and how many votes there are.
 - **The bar under the table** has the next step of the game: *Dawn*, *Start nominations*, *Dusk*, *Show night
-  deaths*...
+  deaths*... The one that comes next stands out: by day the night's deaths while they are still to be shown, then
+  *Start nominations* while the town is talking, then *Dusk*.
 - **Hover** anything for its full text: a token shows its character and what the mouse buttons do.
 
 Every button, panel and token picture is a sprite in `assets/clocktower/textures/gui/sprites/`, painted for the mod.
@@ -89,11 +93,19 @@ the icons.
   otherwise)
 - *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, and for a dead player *Remove vote token* / *Give back vote token*
 - *Follow*, *Tell…*, *Teleport to them*, *Seat, home and door…* (opens the Town screen, below), *Substitute…*,
-  *Traveller leaves*, and in setup *Remove from game*
+  *Traveller leaves*, and in setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online
+  and not in the game, to click; *Someone else…* takes a name.)
+- an **empty seat** has only what can be done with one: *Seat a player here…*, *Change character…*, the Town screen,
+  and in setup *Remove from game*
 - **Show the Grimoire** / *Take the Grimoire away*: only for a player whose character looks at the Grimoire (the
   **Spy**, the **Widow**); nobody else has it. See below.
 - with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
   [VOICECHAT.md](VOICECHAT.md))
+
+**A death in the night is yours alone until dawn.** Your grimoire has it at once. The town's grimoires, the seat in
+the world, the count of the living and the votes needed stay as they were at nightfall; at dawn everyone learns who
+died, and who came back to life, and their shows play one after another. (A silent change puts every grimoire right
+at once: it was never the night's doing.)
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn); **C**
 opens or closes the character sheet, **O** the night order; **Q** opens the settings; **R** calls everyone back to the
@@ -105,23 +117,32 @@ game). The cog's menu shows each row's key.
 
 - **1, Seats.** *Add Seat* adds an empty seat; anyone on the server can take an empty seat by clicking it in their own
   grimoire ("Click to claim"), so players join at will. Drag a seat onto another to move it there; the cross on its
-  name plate removes it; *Shuffle Seats*, *Clear Empty* and *Clear All* do what they say. (*Add everyone online* and
-  *Add player…* are still in the cog's menu.) The game can't start round an empty seat.
+  name plate removes it; *Shuffle Seats*, *Clear Empty* and *Clear All* do what they say. An empty seat is called by
+  its place in the circle (*Seat 3* is the third). The game can't start round an empty seat.
+  - **An empty circle says how to fill it**, in its middle: *Same players again (7)* seats whoever played the game
+    before this one, as they sat (so everyone keeps their home); *Add everyone online*; or *Add Seat*. (*Add
+    player…*, one at a time, is in the cog's menu.)
 - **2, Edition.** The scripts this server has, each with the tables it can be played on. Click a script to choose it
   with its own table, or a table to choose that script on that table.
+- **3, Town.** Where the circle is built, and the homes and doors are set (the Town screen, below). Once for a world.
 - **4, Fabled and Loric.** Tokens to pick from, the Fabled in one tab and the Loric in another.
 - **5, Characters.** A box over the table, as the app's: the script's characters in rows for each type, with how many
   are chosen and how many a game of this size has ("3 / 5") beside them; a chosen one glows in its team's colour.
-  *Pass out N characters* deals the chosen ones to the players at random, *Shuffle* chooses a random set of the right
-  numbers, *Sort* puts each row in the order of the alphabet, *Clear* chooses none. Nobody is told anything yet.
+  A chosen character that changes the numbers changes them there too (with the Baron: two more Outsiders, two fewer
+  Townsfolk). *Pass out N characters* deals the chosen ones to the players at random, *Shuffle* chooses a random set
+  of the right numbers, *Sort* puts each row in the order of the alphabet, *Clear* chooses none. Nobody is told
+  anything yet.
   (The other boxes, the edition and the pickers, also open over the table; a click beside a box closes it.)
   - **The Drunk** is chosen like any Outsider, but **nobody is dealt it**: with it chosen, the Townsfolk row asks for
     one more. That Townsfolk is dealt in its place, and one of the Townsfolk gets the Drunk's **reminder token**: they
     are the Drunk, and are told they are the Townsfolk they hold. Drag the token to another Townsfolk if you would
     rather; choosing the Drunk for a player in *Change Character* puts the token beside their Townsfolk too.
   - **The Demon's bluffs are yours to choose** (BLUFFS tab, or *Demon bluffs…* in the cog): dealing never picks them.
+    The list has the characters nobody holds; those in play are kept apart, in a tab of their own.
 - Change any token by clicking it, as much as you like (that is the Gardener's way: you assign the characters). Then
-  **Send characters**: everyone learns their character and the first night begins.
+  **Send characters**: everyone learns their character (a *You are* card on their screen, and a line in their chat)
+  and the first night begins. What is unusual is said first, with *Do it anyway* or *Cancel*: the wrong number of a
+  type, or no circle built in this world (nobody would be seated).
 
 **The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with
 their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add
@@ -139,11 +160,12 @@ after; the page you pick is kept until the phase changes.
 - the **places** with a door of their own (a graveyard, a church...): *Add a place here…*, *Door here*, *Remove*;
 - **Show the doors**, which marks every door in the world for ten seconds.
 
-Stand at the spot, open the screen, press its button; a door also takes the way you are looking as the side the house
-is on. A green button shows where a spot is; the **×** beside it clears it. *More seats* shows more seat numbers, so a
-town can be laid out for more players than are seated. **All of this is kept with the world** (in its save folder),
-not with the Storyteller: it is set once, and is the same for every Storyteller who runs a game there. See
-[CIRCLE.md](CIRCLE.md).
+Stand at the spot, open the screen, press its button: the spot is set and the screen closes, so you can walk on to
+the next. A door also takes the way you are looking as the side the house is on, and is as wide as its doorway (a
+double door is one door). A green button shows where a spot is; the **×** beside it clears it. *More seats* shows
+more seat numbers, so a town can be laid out for more players than are seated. **All of this is kept with the
+world** (in its save folder), not with the Storyteller: it is set once, and is the same for every Storyteller who
+runs a game there. See [CIRCLE.md](CIRCLE.md).
 
 **Showing the Grimoire** (the Spy, the Widow). *Show the Grimoire* in that player's menu opens **your grimoire on
 their screen**, to look at: every player's character, alignment and reminder tokens, as they are (it follows your
@@ -193,7 +215,8 @@ won!*
 *Close the game* in the cog's menu closes a game that is being played, with no winner and no reveal; it asks first.
 
 **The day has no timer of its own.** Discussion begins untimed; *Set timer…* (key **Z**; `5`, `2:30`, `0` = no limit) starts one
-when you want one, and *Start nominations* opens nominations.
+when you want one, and *Start nominations* opens nominations. A discussion timer that runs out opens them by itself (a
+bell rings, and everyone is called to their seat); when the nominations' time is up only the bell rings.
 
 **Reminder tokens:** drag one to another seat to move it; right-click it to make it public (★, shown in everyone's
 grimoire) or private again; shift-click it to remove it. The token picker lists the tokens of the characters in play,
@@ -201,7 +224,8 @@ then *Other…* for the rest of the script, then *Custom…*.
 
 **The INFO panel** (right edge):
 
-- **Warnings** (a second nomination of the same player, waking a dead player, …) with *Do it anyway* or *Cancel*.
+- **Warnings** (a second nomination of the same player, waking a dead player, executing a player who wouldn't
+  normally die of it, …) with *Do it anyway* or *Cancel*.
 - **At night, the night helper** (below).
 - **By day, an ability a player announces** (*Day ability…* in their menu): click the players they choose in the circle
   (green rim), then *Work it out*. A true answer comes with *Send* or *Other…*; anything it would change is under
@@ -224,18 +248,33 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
     players they answer with are taken as their choice and worked out at once. Or click the players in the circle
     yourself (they said it aloud) and press *Work it out*. What they learn is then there to *Send*; what it does is
     under **To apply**, each with *Apply* or *Dismiss*.
+  - **Someone who chooses a character** (a Gambler, a Courtier, a Pit-Hag): the same, and their answer needs the
+    character on it too. To enter it yourself, *Character…* picks it.
+  - **A choice nobody is asked for tonight** (who a dead Moonchild chose by day, who the Sweetheart makes drunk, the
+    Evil Twin's twin, the two the Demon picked for the Barber): it says *Pick 1* and has no *Ask*. Click the players
+    and press *Work it out*, or *Nobody*.
+  - **The Spy**: *The Grimoire*, and *Show* opens it on their screen.
   - **A character you run by hand** (the mod has no behaviour for it): *Card…* and *Done*.
-  - **Minion info, Demon info**: *Give*.
+  - **Minion info, Demon info**: *Give*. They get it as night cards (*This is the Demon*, *These are your Minions*,
+    *These characters are not in play*) and as a line in their chat. With fewer than three bluffs chosen it says so
+    first, and waits for *Do it anyway*.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
 - **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Really the Lunatic*, *Vortox: must
   be false*, *Spy (name) may read as good*, *Recluse (name) may read as evil*. The answer shown is always the true one;
   what you tell them is yours to decide.
 - **To apply** comes first in the panel: the answer of a later step may depend on it (who the Demon killed), so that
   answer isn't worked out until you have applied or dismissed what waits.
+  - A line that begins *Or …* is another way of the one before it (the Sailor is drunk, *or* the player they chose;
+    the Fool dies, *or* their token says their one time is spent): applying one takes the others away.
+  - *Kill P3 (Soldier!)*: something stands in the way of that death, named in a word. It is still yours to apply or
+    dismiss.
+  - *Show P4: …* shows that player a night card (the Demon, who the Exorcist is); *Tell P3 who they are* is the
+    "You are" card after their character was changed.
 - **Under it, the whole night**, a line a step: done (✓), the one it is on (▶), and greyed with the reason whoever
   won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
   back to is not done any more.
-- **The space bar** presses the step's first button (*Send*, *Ask*, *Work it out*, *Give*).
+- **The space bar** presses the step's first button (*Send*, *Show*, *Ask*, *Work it out*, *Give*). A choice that is
+  yours to enter has no first button until you have clicked the players.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
 chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**
@@ -261,8 +300,9 @@ woken:
 
 **On the player's side** the card opens on their screen: the card itself, what is on it, tonight's earlier cards and
 answers, and the same things to answer with (*Got it*, *Yes*, *No*, a number, a player, a character, words). Their
-answer comes to your chat with **[Card]** and **[TP]**. They close the card when they like and can bring it back all
-night with *Night cards* in their grimoire. When day comes, the night's cards are gone.
+answer comes to your chat with **[Card]** and **[TP]**, and is kept with what they have been told. They close the
+card when they like and can bring it back all night with *Night cards* in their grimoire. When day comes, the night's
+cards are gone.
 
 **Changes are quiet.** Changing a player's character or alignment in your grimoire tells them nothing: their own
 screen goes on showing what they knew, and your grimoire says "Not told yet". They learn of it when you send them a
@@ -272,26 +312,32 @@ screen goes on showing what they knew, and your grimoire says "Not told yet". Th
 vote while a vote is open), the **grimoire** (opens it, like G) and a **bell** (pings another player or you: "… wants
 to talk to you"). A hand raised to speak shows over the seat, gets a gold ring in your grimoire and a line in your
 chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire item.
-The items are given when the game starts, never replace anything a player carries, and are taken back when it ends.
+The items are given when the game starts (and at once to a Traveller or a substitute who joins later), never replace
+anything a player carries, and are taken back when it ends. They can't be thrown away: one that is dropped comes
+straight back to the hand.
 
 **Settings:** *Settings* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
-(*Animation*), how and when deaths in the night are shown, and the circle's size and cushions. They're saved to `settings.json` and
-apply at once, also to a clock that is counting.
+(*Animation*), how and when deaths in the night are shown, and the circle's size and cushions (their colours are
+picked from the sixteen dyes: click to go through them). They're saved to `settings.json` and apply at once, also to a
+clock that is counting.
 
 ## Player's grimoire
 
 - **Your token** shows the character you've been told, in your alignment's colour. Your ability is in the INFO panel.
 - **Other tokens** show *your* guesses, or a faint "?" when you haven't guessed.
   - **Left-click** a player to guess their character (the Travellers are in a tab of their own).
-  - **Right-click** for a menu: *Guess their character…*, *Clear guess*.
+  - **Right-click** for a menu: *Guess their character…*, *Clear guess*, *Add a reminder token…*.
   - **The faint purple + beside a player** adds one of your own reminder tokens there.
 - **Your reminder tokens** show their character's icon; custom ones are text. Drag one to another player; right-click
   or shift-click one to remove it. Only you see your guesses and tokens, not even the Storyteller. They're kept on the
   server, so they're still there after a reconnect.
 - **Public tokens** (★) are the ones the Storyteller has chosen to show everyone.
 - **Votes:** when someone is nominated, the box in the middle of the table has your two hands, **Down** and **Up**
-  (your hand item does the same). Once the clock reaches you, your vote is locked in.
+  (under the table in a small window; your hand item does the same). Once the clock reaches you, your vote is locked in. Dead, you are told that this
+  is your one vote: it is spent if your hand is up when the clock reaches you.
+- **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival), so that you see it. Open
+  it again when you like.
 - **The cog** has what your hotbar items do: *Raise or lower my hand*, *Ping a player…*, and at night *Night cards*.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.
 - **After the game** every token lies face down, yours too, and the Storyteller reveals the players one at a time:
@@ -299,8 +345,8 @@ apply at once, also to a clock that is counting.
   result, the winner's name is written in the middle of your table.
 - **If you are the Spy or the Widow**, the Storyteller can show you the Grimoire: it opens on your screen, and *See
   the Grimoire* brings it back while it is being shown.
-- **What you've been told:** your character, the cards and information the Storyteller has given you. New messages open
-  the INFO panel.
+- **What you've been told:** your character, the cards and information the Storyteller has given you, and what you
+  answered. New messages open the INFO panel.
 
 Players can't follow others: the glow would show where people are talking privately.
 
@@ -323,13 +369,14 @@ Outside the grimoire, three rows sit at the top of the screen:
    The Storyteller can rename it (*Timer name…*). Players without the client mod see it too.
 2. **T : O : M : D**, the setup count for everyone in a game: how many Townsfolk, Outsiders, Minions and Demons a game
    of this many players (Travellers not counted) has. It's the usual count, not the real one: a Baron's extra
-   Outsiders are secret. It moves up to the timer's place when no timer runs. Players without the client mod get it
-   in the timer's title instead.
+   Outsiders are secret. It moves up to the timer's place when no timer runs, and both sit under any boss bar that
+   isn't the mod's (a map's data pack, another mod). Players without the client mod get it in the timer's title
+   instead.
 3. **The night row**, for the Storyteller at night: one icon per step of tonight's night order, from dusk on the left
    to dawn on the right. Done steps are dimmed with a ✔, the next step has a gold frame, and dead players' steps are
    grey.
 
-**H** hides or shows the timer and count, **J** the night row (change them in Controls → Clocktower, or use
+**Y** hides or shows the timer and count, **J** the night row (change them in Controls → Clocktower, or use
 `/clocktower hud` and `/clocktower hud night`). The choice is per person.
 
 ## Info cards
@@ -337,7 +384,7 @@ Outside the grimoire, three rows sit at the top of the screen:
 When the Storyteller shows you a card ("This is the Demon", "These characters are not in play", …), it opens on your
 screen (see *On the player's side* above) and is added to *What you've been told*. If you are busy in another screen,
 a line at the top of the screen says a card is waiting. Without the client mod, cards appear as an on-screen title
-instead.
+instead. Who you are comes as a card too, when the game starts; the chat says each thing once.
 
 ## Whispers
 

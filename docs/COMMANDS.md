@@ -10,7 +10,7 @@ remain. Most are for players who don't have the Clocktower mod on their client.
 | `/clocktower circle` | Everyone | Who is in the circle, who is alive, and how many votes are needed |
 | `/clocktower vote yes` / `no` | Players | Raises or lowers your hand in the current vote |
 | `/clocktower watch` | Anyone outside the game | Starts or stops hearing the game's public announcements |
-| `/clocktower hud` | Everyone | Hides or shows the timer at the top of the screen and the setup count (the **H** key does the same) |
+| `/clocktower hud` | Everyone | Hides or shows the timer at the top of the screen and the setup count (the **Y** key does the same) |
 | `/clocktower hud night` | The Storyteller | Hides or shows the night row under the count (the **J** key) |
 | `/clocktower reload` | Storytellers, the server console | Rereads `config/clocktower` (characters, scripts, night order, settings) |
 

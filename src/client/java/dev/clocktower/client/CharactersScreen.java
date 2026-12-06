@@ -86,9 +86,32 @@ final class CharactersScreen extends Screen {
 		return (int) ofType(type).stream().filter(c -> chosen.contains(ClientState.str(c, "id", ""))).count();
 	}
 
+	/**
+	 * How many more Outsiders, in place of as many Townsfolk, the chosen characters make the game have (the Baron:
+	 * two more; fewer, below 0).
+	 */
+	private int outsiderShift() {
+		JsonObject changes = ClientState.obj(ClientState.state(), "setupChanges");
+		int shift = 0;
+		if (changes != null) {
+			for (String id : chosen) {
+				shift += ClientState.integer(changes, id, 0);
+			}
+		}
+		return shift;
+	}
+
+	/** How many of a type the game needs, with what the chosen characters change. */
 	private int needed(String type) {
-		int usual = ClientState.integer(ClientState.obj(ClientState.state(), "distribution"), type, 0);
-		return "townsfolk".equals(type) ? usual + notDealtChosen() : usual;
+		JsonObject usual = ClientState.obj(ClientState.state(), "distribution");
+		int townsfolk = ClientState.integer(usual, "townsfolk", 0);
+		int outsiders = ClientState.integer(usual, "outsider", 0);
+		int changed = Math.clamp(outsiders + outsiderShift(), 0, townsfolk + outsiders);
+		return switch (type) {
+			case "townsfolk" -> townsfolk + outsiders - changed + notDealtChosen();
+			case "outsider" -> changed;
+			default -> ClientState.integer(usual, type, 0);
+		};
 	}
 
 	/**
@@ -180,14 +203,17 @@ final class CharactersScreen extends Screen {
 		onClose();
 	}
 
-	/** A random set: the usual number of each type for this many players. Setup-changing characters are left to you. */
+	/**
+	 * A random set: the number of each type for this many players. The Demon and the Minions are drawn first, because
+	 * one of them may change how many Outsiders there are (the Baron).
+	 */
 	private void shuffle() {
 		chosen.clear();
 		Random random = new Random();
-		for (String[] type : TYPES) {
-			List<JsonObject> list = ofType(type[0]);
+		for (String type : List.of("demon", "minion", "outsider", "townsfolk")) {
+			List<JsonObject> list = ofType(type);
 			Collections.shuffle(list, random);
-			list.stream().limit(needed(type[0])).forEach(c -> chosen.add(ClientState.str(c, "id", "")));
+			list.stream().limit(needed(type)).forEach(c -> chosen.add(ClientState.str(c, "id", "")));
 		}
 		// The Drunk came up: one more Townsfolk goes in its place.
 		List<JsonObject> townsfolk = ofType("townsfolk");
@@ -240,9 +266,16 @@ final class CharactersScreen extends Screen {
 				}
 				int icon = Icons.crispSize((int) (tile * 0.56));
 				Icons.draw(g, character, Icons.usualTeam(character), x + (tile - icon) / 2, ty + (tile - 7 - icon) / 2 + 1, icon, picked ? 0xFFFFFFFF : 0xFFB0B0B0);
-				g.fill(x + 2, ty + tile - 8, x + tile - 2, ty + tile - 2, 0xC0241A10);
-				Ui.centred(g, Ui.fit(ClientState.str(character, "name", "?"), (int) ((tile - 6) / 0.5f)), x + tile / 2, ty + tile - 6, 0.5f,
-					picked ? Ui.TEXT : 0xFFB8B0A0, false);
+				// The name across the token's foot: all of it, on two lines where it has two words and one is too few
+				// (a token too small for two lines under its picture has it on one, cut short).
+				int room = (int) ((tile - 2) / 0.5f);
+				List<String> name = tile >= 28 ? Ui.nameLines(ClientState.str(character, "name", "?"), room)
+					: List.of(Ui.fit(ClientState.str(character, "name", "?"), room));
+				int band = ty + tile - 3 - name.size() * 5;
+				g.fill(x + 1, band, x + tile - 1, ty + tile - 2, 0xC0241A10);
+				for (int line = 0; line < name.size(); line++) {
+					Ui.centred(g, name.get(line), x + tile / 2, band + 2 + line * 5, 0.5f, picked ? Ui.TEXT : 0xFFB8B0A0, false);
+				}
 				tiles.add(new Tile(character, x, ty, tile));
 			}
 			y += rows * (tile + 4) + 4;

@@ -97,14 +97,25 @@ public interface Stage {
 	}
 
 	/**
+	 * How many ticks into an execution of this style its end is seen (the condemned dies, or is spared): until then
+	 * the chat keeps quiet about it. 0 when no execution would be shown.
+	 */
+	default int executionOutcomeTicks(ExecutionStyle style) {
+		return 0;
+	}
+
+	/**
 	 * Show a death in the night at the player's seat, in the given style, starting {@code delayTicks} from now
 	 * (several deaths play one after another).
 	 */
 	default void nightDeath(SeatView seat, NightDeathStyle style, int delayTicks) {
 	}
 
-	/** Show a player coming back to life, at their seat. */
-	default void revive(SeatView seat) {
+	/**
+	 * Show a player coming back to life, at their seat, starting {@code delayTicks} from now (at dawn it follows the
+	 * night's deaths).
+	 */
+	default void revive(SeatView seat, int delayTicks) {
 	}
 
 	/**
@@ -162,8 +173,20 @@ public interface Stage {
 	default void teleport(UUID who, String dimension, double x, double y, double z) {
 	}
 
-	/** Teleports someone (the Storyteller) to a seat's cushion, wherever it is. */
+	/** Teleports someone to a spot, turned to look along {@code yaw} (Minecraft's: 0 south, 90 west). */
+	default void teleport(UUID who, String dimension, double x, double y, double z, float yaw) {
+	}
+
+	/**
+	 * Teleports someone (the Storyteller) to a seat, wherever it is: onto the floor in front of it, inside the
+	 * circle, facing whoever sits there.
+	 */
 	default void teleportToSeat(UUID who, SeatView seat) {
+	}
+
+	/** Whether someone at this spot is in this seat of the circle (sitting in it, or standing on it). */
+	default boolean atSeat(SeatView seat, String dimension, double x, double z) {
+		return false;
 	}
 
 	/**

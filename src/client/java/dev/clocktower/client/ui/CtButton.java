@@ -8,8 +8,8 @@ import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
 /**
- * The grimoire's button: dark wood with a gold edge when the mouse is over it. Labels that don't fit are
- * shortened with "…" and shown in full as a tooltip.
+ * The grimoire's button: dark wood with a gold edge when the mouse is over it. A label that doesn't fit is
+ * written smaller; one that doesn't fit even so is shortened with "…" and shown in full as a tooltip.
  */
 public final class CtButton extends AbstractButton {
 	/** How the button looks. */
@@ -37,11 +37,14 @@ public final class CtButton extends AbstractButton {
 		super(x, y, w, h, Component.literal(label));
 		this.label = label;
 		this.onPress = onPress;
-		String shown = Ui.fit(label, w - 6);
+		String shown = Ui.fit(label, (int) ((w - 6) / SMALL));
 		if (!shown.equals(label)) {
 			setTooltip(Tooltip.create(Component.literal(label)));
 		}
 	}
+
+	/** How much smaller a label is written when it doesn't fit its button. */
+	private static final float SMALL = 0.75f;
 
 	/** Changes the label (a button that cycles through choices). */
 	public void setLabel(String label) {
@@ -88,9 +91,11 @@ public final class CtButton extends AbstractButton {
 		if (isHoveredOrFocused() && active && style != Style.NORMAL) {
 			g.outline(getX(), getY(), getWidth(), getHeight(), Ui.GOLD);
 		}
-		String shown = Ui.fit(label, getWidth() - 6);
+		int room = getWidth() - 6;
+		float scale = Ui.font().width(label) <= room ? 1f : SMALL;
+		String shown = Ui.fit(label, (int) (room / scale));
 		int colour = !active ? Ui.TEXT_DIM : isHoveredOrFocused() ? Ui.GOLD : Ui.TEXT;
-		Ui.centred(g, shown, getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 1f, colour, true);
+		Ui.centred(g, shown, getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2 + (scale < 1f ? 1 : 0), scale, colour, true);
 	}
 
 	@Override

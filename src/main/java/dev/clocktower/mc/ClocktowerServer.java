@@ -26,7 +26,9 @@ import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Connects the controller to a running Minecraft server: loads the config when
@@ -70,8 +72,7 @@ public final class ClocktowerServer {
 			if (level.isClientSide() || controller == null || !(player instanceof ServerPlayer user)) {
 				return net.minecraft.world.InteractionResult.PASS;
 			}
-			net.minecraft.world.item.component.CustomData data = player.getItemInHand(hand).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-			String item = data == null ? "" : data.copyTag().getStringOr(CircleStage.ITEM_DATA, "");
+			String item = gameItem(player.getItemInHand(hand));
 			if (item.isEmpty()) {
 				return net.minecraft.world.InteractionResult.PASS;
 			}
@@ -144,6 +145,11 @@ public final class ClocktowerServer {
 			}
 
 			@Override
+			public void card(UUID player, String title, String detail) {
+				ClocktowerServer.showCard(player, title, detail);
+			}
+
+			@Override
 			public void open(UUID player, String screen, int seat) {
 				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
 				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
@@ -182,10 +188,76 @@ public final class ClocktowerServer {
 			public java.util.Optional<Location> locationOf(UUID id) {
 				ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
 				return player == null ? java.util.Optional.empty() : java.util.Optional.of(new Location(
-					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot()));
+					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot(),
+					player.getEyeY() - player.getY()));
+			}
+
+			@Override
+			public boolean fits(String dimension, double x, double y, double z) {
+				// A person is 0.6 wide and 1.8 high; standing on something isn't being in it.
+				ServerLevel level = levelOf(dimension);
+				return level == null || level.noBlockCollision(null, new AABB(x - 0.3, y + 0.001, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
+			}
+
+			@Override
+			public boolean hasFloor(String dimension, double x, double y, double z) {
+				// Something solid within half a block under their feet.
+				ServerLevel level = levelOf(dimension);
+				return level == null || !level.noBlockCollision(null, new AABB(x - 0.3, y - 0.5, z - 0.3, x + 0.3, y - 0.001, z + 0.3));
+			}
+
+			@Override
+			public boolean solidAt(String dimension, double x, double y, double z) {
+				ServerLevel level = levelOf(dimension);
+				return level != null && !level.noBlockCollision(null, new AABB(x - 0.1, y - 0.1, z - 0.1, x + 0.1, y + 0.1, z + 0.1));
+			}
+
+			@Override
+			public boolean locatorBarOn() {
+				return server != null && server.getGlobalGameRules().get(net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR);
 			}
 		}, ClocktowerServer::loadData);
 		controller.attachVoice(voice);
+	}
+
+	/** Which of the game's shortcut items this is ("hand", "grimoire", "ping"), or "" for anything else. */
+	public static String gameItem(net.minecraft.world.item.ItemStack stack) {
+		net.minecraft.world.item.component.CustomData data = stack == null || stack.isEmpty() ? null
+			: stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+		return data == null ? "" : data.copyTag().getStringOr(CircleStage.ITEM_DATA, "");
+	}
+
+	/**
+	 * A player is throwing this item away: if it is one of the game's, it goes back into their inventory instead (the
+	 * hand they threw it from, if that is free) and this says so. Anything else, or no room for it: false.
+	 */
+	public static boolean keepGameItem(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
+		if (gameItem(stack).isEmpty()) {
+			return false;
+		}
+		net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+		if (inventory.getSelectedItem().isEmpty()) {
+			inventory.setSelectedItem(stack.copyAndClear());
+		} else if (!inventory.add(stack)) {
+			return false;
+		}
+		// Their own game has already taken it out of their hand: it is told what they really hold.
+		player.inventoryMenu.sendAllDataToRemote();
+		return true;
+	}
+
+	/** The world with this name ("minecraft:overworld"), if the server has it. */
+	private static ServerLevel levelOf(String dimension) {
+		MinecraftServer current = server;
+		if (current == null || dimension == null) {
+			return null;
+		}
+		for (ServerLevel level : current.getAllLevels()) {
+			if (level.dimension().identifier().toString().equals(dimension)) {
+				return level;
+			}
+		}
+		return null;
 	}
 
 	/** Development: is voice chat running, and which group a player is in (for the world check). */
@@ -295,6 +367,21 @@ public final class ClocktowerServer {
 		server = null;
 	}
 
+	/** Puts a card on a player's screen: the mod's own notice, or without the client mod a title. Nothing is written in the chat. */
+	private static void showCard(UUID playerId, String title, String detail) {
+		ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(playerId);
+		if (player == null) {
+			return;
+		}
+		if (ClocktowerNetwork.hasClientMod(player)) {
+			ServerPlayNetworking.send(player, new ClocktowerNetwork.CardPayload(title, detail == null ? "" : detail));
+		} else {
+			player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
+			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title).withStyle(ChatFormatting.LIGHT_PURPLE)));
+			player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(detail == null ? "" : detail)));
+		}
+	}
+
 	private static void send(UUID playerId, dev.clocktower.server.Line line) {
 		if (server == null) {
 			return;
@@ -305,14 +392,7 @@ public final class ClocktowerServer {
 		}
 		boolean modded = ClocktowerNetwork.hasClientMod(player);
 		if (line.kind() == dev.clocktower.server.Line.Kind.CARD) {
-			if (modded) {
-				ServerPlayNetworking.send(player, new ClocktowerNetwork.CardPayload(line.text(), line.detail() == null ? "" : line.detail()));
-			} else {
-				// Without the client mod, cards are shown as an on-screen title.
-				player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
-				player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(line.text()).withStyle(ChatFormatting.LIGHT_PURPLE)));
-				player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(line.detail() == null ? "" : line.detail())));
-			}
+			showCard(playerId, line.text(), line.detail());
 		}
 		if (modded && line.clickCommand() == null) {
 			ServerPlayNetworking.send(player, new ClocktowerNetwork.LinePayload(line.kind().name().toLowerCase(java.util.Locale.ROOT), line.text()));

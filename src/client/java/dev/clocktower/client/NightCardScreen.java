@@ -69,6 +69,8 @@ final class NightCardScreen extends Screen {
 	private String card;
 	private final List<Piece> pieces = new ArrayList<>();
 	private String note = "";
+	/** How many cards (the player's screen) or answers (the Storyteller's) had come when this was last drawn; -1 before that. */
+	private int seenFromOther = -1;
 	private List<String> reminder = List.of();
 	private int queueY;
 	private int queueX;
@@ -466,6 +468,24 @@ final class NightCardScreen extends Screen {
 		return lines;
 	}
 
+	/** A player's own screen has had a card on it. */
+	private boolean hadCards;
+
+	/** When day comes the night's cards are gone, and a player's screen that was showing them closes with them. */
+	@Override
+	public void tick() {
+		super.tick();
+		if (storyteller) {
+			return;
+		}
+		boolean cards = !exchange().isEmpty();
+		if (hadCards && !cards) {
+			onClose();
+			return;
+		}
+		hadCards = cards;
+	}
+
 	// ------------------------------------------------------------ drawing
 
 	@Override
@@ -478,6 +498,15 @@ final class NightCardScreen extends Screen {
 		int w = Math.min(width - 16, 720);
 		int left = (width - w) / 2;
 		List<JsonObject> exchange = exchange();
+		// Something new from the other side (a new card; the player's answer): "Sent" was about the one before it.
+		String other = storyteller ? "player" : "storyteller";
+		int fromOther = (int) exchange.stream().filter(entry -> other.equals(ClientState.str(entry, "from", ""))).count();
+		if (fromOther != seenFromOther) {
+			if (seenFromOther >= 0 && fromOther > seenFromOther) {
+				note = "";
+			}
+			seenFromOther = fromOther;
+		}
 		if (storyteller) {
 			JsonObject s = seatJson(seat);
 			JsonObject character = ClientState.obj(s, "char");

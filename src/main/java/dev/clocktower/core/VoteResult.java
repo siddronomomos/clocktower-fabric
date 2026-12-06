@@ -5,7 +5,7 @@ package dev.clocktower.core;
  *
  * @param nomination the nomination that was voted on
  * @param votes      how many hands were raised
- * @param threshold  how many were needed (half the living players, rounded up)
+ * @param threshold  how many were needed (an execution: half the living players, rounded up; an exile: half of all)
  * @param outcome    what the vote did
  */
 public record VoteResult(Nomination nomination, int votes, int threshold, Outcome outcome) {

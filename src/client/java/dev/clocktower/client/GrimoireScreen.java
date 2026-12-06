@@ -50,6 +50,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected static final int GOOD = 0xFF3A7ADE;
 	protected static final int EVIL = 0xFFD83A32;
 	protected static final int NEUTRAL = 0;
+	/** The mouse's buttons, by the game's own numbers (they aren't 0, 1 and 2: left is 1, middle 2, right 3). */
+	static final int LEFT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+	static final int RIGHT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+	static final int MIDDLE = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
 	private static final int MARKED = 0xFFFF3030;
 	private static final int LOG_LINES = 6;
 	private static final int BUTTON_H = 18;
@@ -97,6 +101,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** A button in the bar under the circle. */
 	private record Quick(String label, CtButton.Style style, Runnable onPress, String tip) {
+		/** The same button without the key in brackets after its words ("Edition (2)": "Edition"); the key is in its tooltip then. */
+		Quick withoutKey() {
+			java.util.regex.Matcher key = KEY_IN_BRACKETS.matcher(label);
+			return key.matches() ? new Quick(key.group(1), style, onPress, tip == null ? label : tip) : this;
+		}
+
 		/** The button of this: greyed, and doing nothing, when it has nothing to do. */
 		CtButton button(int x, int y, int w, int h) {
 			CtButton button = new CtButton(x, y, w, h, label, onPress == null ? () -> { } : onPress).style(style);
@@ -104,6 +114,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return tip == null ? button : button.tooltip(tip);
 		}
 	}
+
+	private static final java.util.regex.Pattern KEY_IN_BRACKETS = java.util.regex.Pattern.compile("(.+) \\(\\S{1,6}\\)");
 
 	/** Where a seat was drawn this frame: its token's centre and size, its name plate, and its picture (x, y, size). */
 	private record SeatSpot(int cx, int cy, int size, int bannerX, int bannerY, int bannerW, int ax, int ay, int avatar) {
@@ -197,6 +209,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected final List<Row> rows = new ArrayList<>();
 	private final Map<Integer, SeatSpot> spots = new LinkedHashMap<>();
 	private final List<Placed> placedChips = new ArrayList<>();
+	/** Where the reminders were when the table was last drawn: the words in the middle keep out of their way. */
+	private final List<Placed> tokensBefore = new ArrayList<>();
+	/** How many seats the table being drawn has. */
+	private int seatsShown;
+	/** The box of the vote that is on, over the middle of the table; null with no vote. */
+	private CentreBox voteBox;
 	private Placed dragging;
 	private CtMenu menu;
 	private double mouseX;
@@ -310,6 +328,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** True while the tabs down both edges are away. */
 	boolean tabsHidden() {
 		return revealing();
+	}
+
+	/** Whether this grimoire has the sheets down its edges (the text, the characters, the night orders...) besides INFO. */
+	protected boolean hasSheets() {
+		return true;
 	}
 
 	/** Whether a seat's token lies face down: during the reveal, until the Storyteller turns it over. */
@@ -564,6 +587,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			centreButtons.clear();
 			revealHeading = null;
 		}
+		JsonObject vote = ClientState.obj(state, "vote");
+		if (vote != null && revealHeading == null && !centreButtons.isEmpty() && voteButtonsBelow(state, vote, seatCount)) {
+			// No room for the vote's buttons among the tokens (a small window, a large GUI scale): they go under the
+			// table, whole, and the box in the middle keeps its two lines.
+			quick.addAll(centreButtons);
+			centreButtons.clear();
+		}
 		infoContent = !panelTexts.isEmpty() || !panelButtons.isEmpty() || !panelIcons.isEmpty();
 		int widest = 0;
 		for (Row row : rows) {
@@ -595,16 +625,136 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 			return;
 		}
-		int w = centreButtonWidth(l);
-		// In a vote they are the vote's buttons, in its box under the hub; otherwise (the seats, in setup) by the phase.
-		int top = ClientState.obj(ClientState.state(), "vote") != null ? l.cy() + VOTE_BOX + 25 : l.cy() - 8;
+		CentreBox box = centreBoxAt(l, ClientState.state());
 		for (int i = 0; i < centreButtons.size(); i++) {
-			Quick q = centreButtons.get(i);
-			// Two to a row; one left over sits in the middle of its row.
-			boolean alone = i % 2 == 0 && i == centreButtons.size() - 1;
-			int x = alone ? l.cx() - w / 2 : l.cx() + (i % 2 == 0 ? -w - 1 : 1);
-			addRenderableWidget(q.button(x, top + (i / 2) * 18, w, 16));
+			int[] at = box.buttons().get(i);
+			addRenderableWidget(centreButtons.get(i).button(at[0], at[1], at[2], CENTRE_BUTTON_H));
 		}
+	}
+
+	/** Where the buttons in the middle of the table go (x, y and width of each), and the box round a vote's. */
+	private record CentreBox(int x, int y, int w, int h, List<int[]> buttons) {
+	}
+
+	private static final int CENTRE_BUTTON_H = 16;
+	/** The two lines of a vote's box (the majority; who nominated whom), over its buttons. */
+	private static final int VOTE_LINES_H = 25;
+
+	/**
+	 * The buttons in the middle of the table: a vote's, in its box under the hub, or the seats', in setup, by the
+	 * phase. They are as wide as their words wherever the tokens leave the room: all in one row or two to a row,
+	 * whichever lies clear of every token (a vote's box is better short, so its row is tried first; the seats' four
+	 * are better two to a row). On a table too crowded for either they are two to a row and as narrow as they must
+	 * be; and of the ways that all lie over a token, the one that covers the least is taken.
+	 */
+	private CentreBox centreBoxAt(Layout l, JsonObject state) {
+		JsonObject vote = ClientState.obj(state, "vote");
+		int seats = ClientState.objects(state, "seats").size();
+		int words = 0;
+		for (Quick q : centreButtons) {
+			words = Math.max(words, font.width(q.label()) + 10);
+		}
+		int narrow = Math.min(Math.max(words, 42), centreButtonWidth(l));
+		List<CentreBox> ways = new ArrayList<>();
+		if (vote != null) {
+			String[] lines = voteLines(state, vote);
+			int text = Math.max(font.width(lines[0]), (int) Math.ceil(font.width(lines[1] + lines[2]) * 0.75f)) + 8;
+			// (Tight: the box as narrow as it was before the words had their room, its lines cut to fit.)
+			int tight = Math.min(text, 2 * narrow + 10);
+			ways.add(centreBox(l, true, Math.max(1, centreButtons.size()), 0, text));
+			if (!centreButtons.isEmpty()) {
+				// (With no buttons in it, its two lines are all there is: as wide as they are.)
+				ways.add(centreBox(l, true, 2, words, text));
+				ways.add(centreBox(l, true, 2, words, tight));
+				ways.add(centreBox(l, true, 2, narrow, tight));
+			}
+		} else {
+			ways.add(centreBox(l, false, 2, words, 0));
+			ways.add(centreBox(l, false, Math.max(1, centreButtons.size()), 0, 0));
+			ways.add(centreBox(l, false, 2, narrow, 0));
+		}
+		CentreBox best = ways.getFirst();
+		int least = Integer.MAX_VALUE;
+		for (CentreBox way : ways) {
+			int covered = coveredTokens(l, seats, way);
+			if (covered < least) {
+				best = way;
+				least = covered;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * One way to lay the middle's buttons out: {@code perRow} to a row, each {@code width} wide (0: each as wide as its
+	 * own words), every row centred; in a vote under its two lines, in a box at least {@code text} wide.
+	 */
+	private CentreBox centreBox(Layout l, boolean vote, int perRow, int width, int text) {
+		int gap = 2;
+		int top = vote ? l.cy() + VOTE_BOX : l.cy() - 8;
+		int by = top + (vote ? VOTE_LINES_H : 0);
+		int widest = 0;
+		List<int[]> buttons = new ArrayList<>();
+		for (int from = 0; from < centreButtons.size(); from += perRow) {
+			int to = Math.min(centreButtons.size(), from + perRow);
+			int[] widths = new int[to - from];
+			int total = -gap;
+			for (int i = from; i < to; i++) {
+				widths[i - from] = width > 0 ? width : Math.max(30, font.width(centreButtons.get(i).label()) + 10);
+				total += widths[i - from] + gap;
+			}
+			int bx = l.cx() - total / 2;
+			for (int w : widths) {
+				buttons.add(new int[] {bx, by, w});
+				bx += w + gap;
+			}
+			widest = Math.max(widest, total);
+			by += CENTRE_BUTTON_H + 2;
+		}
+		if (!vote) {
+			// No box: only the buttons themselves.
+			return new CentreBox(l.cx() - widest / 2, top, widest, Math.max(0, by - 2 - top), buttons);
+		}
+		int w = Math.max(widest + 10, text);
+		return new CentreBox(l.cx() - w / 2, top, w, by - top + (buttons.isEmpty() ? 0 : 2), buttons);
+	}
+
+	/** How much of the seats' tokens a box in the middle lies over, in pixels: 0 when it is clear of them all. */
+	private static int coveredTokens(Layout l, int seats, CentreBox box) {
+		int half = l.token() / 2 + 2;
+		int covered = 0;
+		for (int i = 0; i < seats; i++) {
+			double angle = angle(i, seats);
+			int across = Math.min(box.x() + box.w(), l.x(angle, 0) + half) - Math.max(box.x(), l.x(angle, 0) - half);
+			int down = Math.min(box.y() + box.h(), l.y(angle, 0) + half) - Math.max(box.y(), l.y(angle, 0) - half);
+			if (across > 0 && down > 0) {
+				covered += across * down;
+			}
+		}
+		return covered;
+	}
+
+	/**
+	 * A vote's two lines: the majority it needs, and who nominated whom with the hands that count so far (the count
+	 * apart: where the line is too long, it is the names that are cut).
+	 */
+	private String[] voteLines(JsonObject state, JsonObject vote) {
+		int threshold = ClientState.integer(state, "threshold", 0);
+		JsonObject clock = ClientState.obj(vote, "clock");
+		boolean exile = "exile".equals(ClientState.str(vote, "kind", ""));
+		int votes = 0;
+		Set<Integer> locked = new HashSet<>(ClientState.ints(vote, "locked"));
+		List<Integer> hands = ClientState.ints(vote, "hands");
+		for (int raised : hands) {
+			if (clock == null || locked.contains(raised)) {
+				votes++;
+			}
+		}
+		return new String[] {
+			"Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"),
+			seatName(ClientState.integer(vote, "nominator", -1)) + (exile ? " exiles " : " nominated ")
+				+ seatName(ClientState.integer(vote, "nominee", -1)),
+			"  ✋ " + (clock == null ? hands.size() : votes)};
 	}
 
 	/** The buttons under the circle, centred, in one row. */
@@ -615,15 +765,69 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int left = circleLeft();
 		int right = circleRight();
 		int gap = 4;
-		int room = right - left - 8;
-		int each = Math.min(120, (room - gap * (quick.size() - 1)) / quick.size());
-		int total = each * quick.size() + gap * (quick.size() - 1);
-		int x = left + (right - left - total) / 2;
-		int y = height - QUICK_H - 4;
-		for (Quick q : quick) {
-			addRenderableWidget(q.button(x, y, each, QUICK_H));
-			x += each + gap;
+		int count = quick.size();
+		int room = right - left - 8 - gap * (count - 1);
+		int each = Math.min(120, room / count);
+		// All the same width while every button's words fit in it. Where they don't (the INFO panel open beside a
+		// row of six), each is as wide as its own words and what is left over is shared out. With too little room
+		// even for that, the keys in brackets go (each is in its button's tooltip then); and then the longest give way.
+		List<Quick> bar = quick;
+		int[] widths = wordWidths(bar);
+		if (sum(widths) > room) {
+			bar = quick.stream().map(Quick::withoutKey).toList();
+			widths = wordWidths(bar);
 		}
+		int words = sum(widths);
+		int longest = 0;
+		for (int w : widths) {
+			longest = Math.max(longest, w);
+		}
+		if (longest <= each) {
+			java.util.Arrays.fill(widths, each);
+		} else if (words <= room) {
+			int spare = (room - words) / count;
+			for (int i = 0; i < count; i++) {
+				widths[i] += spare;
+			}
+		} else {
+			int cap = each;
+			for (int c = longest; c > each; c--) {
+				int capped = 0;
+				for (int w : widths) {
+					capped += Math.min(w, c);
+				}
+				if (capped <= room) {
+					cap = c;
+					break;
+				}
+			}
+			for (int i = 0; i < count; i++) {
+				widths[i] = Math.min(widths[i], cap);
+			}
+		}
+		int x = left + (right - left - sum(widths) - gap * (count - 1)) / 2;
+		int y = height - QUICK_H - 4;
+		for (int i = 0; i < count; i++) {
+			addRenderableWidget(bar.get(i).button(x, y, widths[i], QUICK_H));
+			x += widths[i] + gap;
+		}
+	}
+
+	/** How wide each button has to be for its words. */
+	private int[] wordWidths(List<Quick> buttons) {
+		int[] widths = new int[buttons.size()];
+		for (int i = 0; i < widths.length; i++) {
+			widths[i] = font.width(buttons.get(i).label()) + 8;
+		}
+		return widths;
+	}
+
+	private static int sum(int[] numbers) {
+		int sum = 0;
+		for (int n : numbers) {
+			sum += n;
+		}
+		return sum;
 	}
 
 	// ----------------------------------------------------- drawer builders
@@ -935,7 +1139,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			for (int i = 0; i < hit.tip().size(); i++) {
 				lines.addAll(i == 0 ? List.of(hit.tip().get(i)) : wrap(hit.tip().get(i), 190, 8));
 			}
-			drawTooltip(g, lines, mx, my, hit.tipCharacter(), hit.tipCharacter() == null ? null : Icons.usualTeam(hit.tipCharacter()));
+			// Under what it describes (or over it, at the foot of the screen), not on top of it.
+			int tipH = Math.max(hit.tipCharacter() != null && Icons.any() ? 2 * Icons.SIZE : 0, lines.size() * (font.lineHeight + 1));
+			int below = hit.y() + hit.h() + 6;
+			int tipY = below + tipH + 6 <= height ? below : Math.max(4, hit.y() - tipH - 7);
+			drawTooltip(g, lines, hit.x() - 10, tipY - 10, hit.tipCharacter(), hit.tipCharacter() == null ? null : Icons.usualTeam(hit.tipCharacter()));
 		} else if (edge.overPanel(mx, my) || infoOpen() && mx >= width - panelW()) {
 			// Over a panel: nothing of the circle underneath to describe.
 		} else if (!drawChipTooltip(g, mx, my)) {
@@ -991,6 +1199,25 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 	}
 
+	/** The vote whose buttons were last placed, on which table, and whether they went under it. */
+	private String placedVote = "";
+	private boolean placedBelow;
+
+	/**
+	 * Whether a vote's buttons go under the table: when no way of laying them out in the middle lies clear of every
+	 * token. Decided once for a vote on a table, so that they stay where they are while the hands go up.
+	 */
+	private boolean voteButtonsBelow(JsonObject state, JsonObject vote, int seats) {
+		String key = ClientState.integer(vote, "nominator", -1) + ">" + ClientState.integer(vote, "nominee", -1) + " " + seats
+			+ " " + width + "x" + height + " " + circleLeft() + "-" + circleRight();
+		if (!key.equals(placedVote)) {
+			placedVote = key;
+			Layout l = layout(seats);
+			placedBelow = coveredTokens(l, seats, centreBoxAt(l, state)) > 0;
+		}
+		return placedBelow;
+	}
+
 	// ------------------------------------------------------------ the circle
 
 	private Layout layout(int seats) {
@@ -1042,14 +1269,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	private void drawCircle(GuiGraphicsExtractor g, int mx, int my) {
 		spots.clear();
+		tokensBefore.clear();
+		tokensBefore.addAll(placedChips);
 		placedChips.clear();
 		addSpots.clear();
+		voteBox = null;
 		JsonObject state = ClientState.state();
 		List<JsonObject> seats = ClientState.objects(state, "seats");
 		int n = seats.size();
+		seatsShown = n;
 		Layout l = layout(n);
 		if (n == 0) {
-			g.centeredText(font, emptyText(), l.cx(), l.cy(), GREY);
+			// (Over the seats' buttons, when they are in the middle.)
+			g.centeredText(font, emptyText(), l.cx(), centreButtons.isEmpty() ? l.cy() : l.cy() - 22, GREY);
 			return;
 		}
 		JsonObject vote = ClientState.obj(state, "vote");
@@ -1064,6 +1296,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// The clock first, so the words in the middle and the vote's box are read over its hands. (The reveal has the
 			// table to itself: no clock, only who won and the Storyteller's box, drawn last, over everything.)
 			drawClockHands(g, l, vote, seats);
+			voteBox = vote == null ? null : centreBoxAt(l, state);
 			drawCentre(g, l, state, vote);
 		}
 		// The Storyteller's tokens carry their place in each night's order, counted among the characters in play.
@@ -1231,15 +1464,29 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 			// The clock's count: the number it reached with each voter, kept until the next nomination.
 			int number = ClientState.integer(ClientState.obj(state, "voteCounts"), String.valueOf(id), 0);
+			// (These are on the token's top right corner. On a table so small that the vote's box lies over that
+			// corner, they are on the top left one, or, with the box over both, on the bottom right one: whose hand
+			// is up is never under the box.)
+			int vx = x + size - 10;
+			int vy = y - 4;
+			if (underVote(vx - 1, vy - 1, 15, 15)) {
+				int leftY = id == marked ? y + 8 : y - 4;
+				if (underVote(x - 4, leftY - 1, 15, 15)) {
+					vy = y + size - 9;
+				} else {
+					vx = x - 3;
+					vy = leftY;
+				}
+			}
 			if (number > 0) {
-				countBadge(g, x + size - 8, y - 4, number);
+				countBadge(g, vx + 2, vy, number);
 			} else if (locked.contains(id)) {
-				badge(g, x + size - 7, y - 2, "–", 0xFF505050);
+				badge(g, vx + 3, vy + 2, "–", 0xFF505050);
 			} else if (hands.contains(id)) {
 				// A hand up: the hand of the hotbar item, on the corner of their token.
-				g.fill(x + size - 11, y - 5, x + size + 4, y + 10, 0xFF14100C);
-				g.fill(x + size - 10, y - 4, x + size + 3, y + 9, 0xFF3A2C10);
-				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, HAND_UP, x + size - 10, y - 4, 0f, 0f, 13, 13, 1, 1, 1, 1, WHITE);
+				g.fill(vx - 1, vy - 1, vx + 14, vy + 14, 0xFF14100C);
+				g.fill(vx, vy, vx + 13, vy + 13, 0xFF3A2C10);
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, HAND_UP, vx, vy, 0f, 0f, 13, 13, 1, 1, 1, 1, WHITE);
 			}
 			String traveller = ClientState.str(seat, "traveller", null);
 			if (traveller != null && !roleName().equals("storyteller")) {
@@ -1254,14 +1501,16 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				// As in the app: on the inner side of a player's token, just past their reminder tokens, a faint purple
 				// token shows while the mouse is by that player. Clicking it adds a reminder token.
 				int addSize = Icons.SIZE;
-				int addInset = (int) (l.token() / 2.0 + addSize / 2.0 + 4) + arcs * (addSize + 2);
+				int addInset = tokenInset(l, angle, addSize) + arcs * (addSize + 2);
 				int px = l.x(angle, addInset) - addSize / 2;
 				int py = l.y(angle, addInset) - addSize / 2;
-				addSpots.put(id, new int[] {px, py, addSize});
-				boolean onSpot = Ui.inside(mx, my, px, py, addSize, addSize);
+				if (!underVote(px, py, addSize, addSize)) {
+					addSpots.put(id, new int[] {px, py, addSize});
+				}
+				boolean onSpot = addSpots.containsKey(id) && Ui.inside(mx, my, px, py, addSize, addSize);
 				boolean near = onSpot || spot.on(mx, my)
 					|| placedChips.stream().anyMatch(p -> p.chip().seatId() == id && Ui.inside(mx, my, p.x(), p.y(), p.w(), p.h()));
-				if (near && menu == null && dragging == null) {
+				if (near && menu == null && dragging == null && addSpots.containsKey(id)) {
 					g.fill(px, py, px + addSize, py + addSize, onSpot ? 0xFF7A4AC8 : 0xA05A3A98);
 					g.outline(px, py, addSize, addSize, onSpot ? WHITE : 0xFF2A1A48);
 					g.centeredText(font, "+", px + addSize / 2 + 1, py + addSize / 2 - 4, onSpot ? WHITE : 0xFFD8C8F0);
@@ -1279,6 +1528,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		if (reveal) {
 			drawReveal(g, l);
+		} else {
+			drawVoteBox(g, l, state, vote);
 		}
 	}
 
@@ -1504,6 +1755,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				drawLines(g, List.of("+" + (notes.size() - c) + " more"), cx, y + 1, 0.75f, GREY, true);
 				break;
 			}
+			if (underVote(x, y, chipW, 8)) {
+				y += step;
+				continue;
+			}
 			placedChips.add(new Placed(chip, x, y, chipW, 8));
 			if (dragging == null || dragging.chip() != chip) {
 				g.fill(x, y, x + chipW, y + 8, chip.color());
@@ -1526,15 +1781,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int size = Icons.SIZE;
 		int step = size + 2;
 		// How far in from the seat each arc of tokens is.
-		int inset = (int) (l.token() / 2.0 + size / 2.0 + 4);
+		int inset = tokenInset(l, angle, size);
 		// Keep clear of the text in the middle (the phase, the timer, the vote count).
 		int innermost = Math.max(30, (int) (l.radius() * 0.42));
 		int placed = 0;
-		for (int arc = 0; arc < 3 && placed < tokens.size() && l.radius() - inset >= innermost; arc++, inset += step) {
-			double ring = l.reach(angle) - inset;
+		for (int arc = 0; arc < 3 && placed < tokens.size() && fromCentre(l, angle, inset) >= innermost; arc++, inset += step) {
+			double ring = Math.max(step, l.reach(angle) - inset);
 			int perArc = Math.max(1, (int) ((2 * Math.PI * ring / seats - 2) / step));
 			int left = tokens.size() - placed;
-			boolean last = arc == 2 || l.radius() - inset - step < innermost;
+			boolean last = arc == 2 || fromCentre(l, angle, inset + step) < innermost;
 			int here = Math.min(perArc, left);
 			boolean overflow = last && left > perArc;
 			arcs++;
@@ -1542,13 +1797,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				double a = angle + (k - (here - 1) / 2.0) * step / ring;
 				int x = l.x(a, inset) - size / 2;
 				int y = l.y(a, inset) - size / 2;
+				boolean hidden = underVote(x - 1, y - 1, size + 2, size + 2);
 				if (overflow && k == here - 1) {
-					g.fill(x, y, x + size, y + size, 0xC0303030);
-					drawLines(g, List.of("+" + (tokens.size() - placed)), x + size / 2, y + size / 2 - 3, 0.75f, WHITE, true);
+					if (!hidden) {
+						g.fill(x, y, x + size, y + size, 0xC0303030);
+						drawLines(g, List.of("+" + (tokens.size() - placed)), x + size / 2, y + size / 2 - 3, 0.75f, WHITE, true);
+					}
 					placed = tokens.size();
 					break;
 				}
 				Chip chip = tokens.get(placed++);
+				if (hidden) {
+					continue;
+				}
 				placedChips.add(new Placed(chip, x, y, size, size));
 				if (dragging == null || dragging.chip() != chip) {
 					drawTokenChip(g, chip, x, y, size);
@@ -1556,6 +1817,93 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 		}
 		return arcs;
+	}
+
+	/**
+	 * How far in from a seat its first reminder tokens are: just clear of the seat's own token. That token is square,
+	 * so on the way to the middle from a seat at a slant its corner reaches further than its sides do.
+	 */
+	private static int tokenInset(Layout l, double angle, int size) {
+		double along = Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
+		return (int) Math.ceil((l.token() / 2.0 + size / 2.0 + 4) / along);
+	}
+
+	/**
+	 * How far from the middle of the table the point {@code inset} in from the seat at {@code angle} is; nothing, once
+	 * that is past the middle.
+	 */
+	private static double fromCentre(Layout l, double angle, int inset) {
+		if (inset >= l.radius()) {
+			return 0;
+		}
+		return Math.hypot(Math.cos(angle) * (l.rx() - inset), Math.sin(angle) * (l.ry() - inset));
+	}
+
+	/**
+	 * Whether the box of the vote that is on lies over this place. The reminders under it are put away until the vote
+	 * is over: neither drawn in pieces round its buttons, nor picked up by a click meant for the box.
+	 */
+	private boolean underVote(int x, int y, int w, int h) {
+		return voteBox != null && x < voteBox.x() + voteBox.w() && x + w > voteBox.x()
+			&& y < voteBox.y() + voteBox.h() && y + h > voteBox.y();
+	}
+
+	/**
+	 * How far to each side of the middle a line of words may reach in the rows from {@code top} to {@code bottom}:
+	 * up to the nearest token lying in them, a seat's or a reminder. (Less than nothing where one lies across the
+	 * middle itself: in a small window the top seat's token reaches down to the words.)
+	 */
+	private int clearOfTokens(Layout l, int top, int bottom) {
+		int clear = 10000;
+		for (Placed p : tokensBefore) {
+			clear = Math.min(clear, clearOf(l, top, bottom, p.x(), p.y(), p.w(), p.h()));
+		}
+		int half = l.token() / 2;
+		for (int i = 0; i < seatsShown; i++) {
+			double angle = angle(i, seatsShown);
+			clear = Math.min(clear, clearOf(l, top, bottom, l.x(angle, 0) - half, l.y(angle, 0) - half, l.token(), l.token()));
+		}
+		return clear;
+	}
+
+	/** How far from the middle one token leaves a line of words in those rows; no limit where it isn't in them. */
+	private static int clearOf(Layout l, int top, int bottom, int x, int y, int w, int h) {
+		if (y - 1 >= bottom || y + h + 1 <= top) {
+			return 10000;
+		}
+		int gap = x - 1 >= l.cx() ? x - 1 - l.cx() : x + w + 1 <= l.cx() ? l.cx() - x - w - 1 : 0;
+		return gap - 1;
+	}
+
+	/** Whether a line of words is clear of every token in its rows in one of these ways, at full size or smaller. */
+	private boolean clearFor(Layout l, int y, String... ways) {
+		int clear = clearOfTokens(l, y, y + 8);
+		for (String way : ways) {
+			if (font.width(way) * 0.75f / 2 + 1 <= clear) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A line of the words in the middle, in the first way that is clear of the tokens in its rows: each of
+	 * {@code ways} in turn (the whole words first, then shorter ones), at full size and then smaller. With no way
+	 * clear, the last of them, small.
+	 */
+	private void centreLine(GuiGraphicsExtractor g, Layout l, int y, int color, String... ways) {
+		int clear = clearOfTokens(l, y, y + 8);
+		for (String way : ways) {
+			if (font.width(way) / 2 + 1 <= clear) {
+				g.centeredText(font, way, l.cx(), y, color);
+				return;
+			}
+			if (font.width(way) * 0.75f / 2 + 1 <= clear) {
+				drawLines(g, List.of(way), l.cx(), y + 1, 0.75f, color, true);
+				return;
+			}
+		}
+		drawLines(g, List.of(ways[ways.length - 1]), l.cx(), y + 1, 0.75f, color, true);
 	}
 
 	/** A reminder token: its character's icon on a small disc, with a gold corner when the Storyteller made it public. */
@@ -1646,35 +1994,55 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The phase in the middle, plus the vote count or the countdown. */
 	private void drawCentre(GuiGraphicsExtractor g, Layout l, JsonObject state, JsonObject vote) {
 		int y = l.cy() - 22;
-		g.centeredText(font, centerText(), l.cx(), y, 0xFFD8CCB0);
+		// (Each line gives way to a token lying in its rows: it is smaller there, or says less.)
 		String timer = dayTimerText();
+		int left = ClientState.daySecondsLeft();
+		int timerColor = left == 0 ? RED : left >= 0 && left <= 10 ? GOLD : 0xFFE0E0E0;
+		// The day's timer has the line over the phase, where that is clear. Where it isn't (a small window: the top
+		// seat's token reaches down to it), one line says both.
+		boolean timerLine = timer != null && clearFor(l, y - 11, timer, shortTimerText());
+		if (timer != null && !timerLine) {
+			centreLine(g, l, y, left >= 0 && left <= 10 ? timerColor : 0xFFD8CCB0, centerText() + "  " + shortTimerText());
+		} else {
+			centreLine(g, l, y, 0xFFD8CCB0, centerText());
+		}
 		String script = ClientState.str(state, "script", null);
 		if (script != null) {
-			// The script's name, where the edition's logo is on the table of the game.
-			drawLines(g, List.of(fit(script, (int) (l.radius() * 1.6 / 0.75f))), l.cx(), y - (timer != null ? 20 : 9), 0.75f, 0xFFC8A860, true);
+			// The script's name, where the edition's logo is on the table of the game: only where all of it is clear.
+			String name = fit(script, (int) (l.radius() * 1.6 / 0.75f));
+			int top = y - (timerLine ? 20 : 9);
+			if (font.width(name) * 0.75f / 2 + 1 <= clearOfTokens(l, top, top + 7)) {
+				drawLines(g, List.of(name), l.cx(), top, 0.75f, 0xFFC8A860, true);
+			}
 		}
-		if (timer != null) {
-			y -= 11;
-			int left = ClientState.daySecondsLeft();
-			g.centeredText(font, timer, l.cx(), y, left == 0 ? RED : left >= 0 && left <= 10 ? GOLD : 0xFFE0E0E0);
-			y += 11;
+		if (timerLine) {
+			centreLine(g, l, y - 11, timerColor, timer, shortTimerText());
 		}
 		int marked = ClientState.integer(state, "aboutToDie", -1);
 		if (marked >= 0) {
-			drawLines(g, List.of(fit("⚖ " + seatName(marked) + " is marked for execution", (int) ((l.radius() * 1.5) / 0.75f))),
-				l.cx(), y + 11, 0.75f, MARKED, true);
+			// (As wide as the table is between the tokens at its sides: a long name isn't cut short.)
+			int room = Math.max((int) (l.radius() * 1.5), 2 * (int) (l.rx() * 0.85 - l.token() / 2.0) - 6);
+			room = Math.max(24, Math.min(room, 2 * clearOfTokens(l, y + 11, y + 18)));
+			String whole = "⚖ " + seatName(marked) + " is marked for execution";
+			String shorter = "⚖ " + seatName(marked) + " is marked";
+			String shown = font.width(whole) * 0.75f <= room || font.width(shorter) * 0.75f > room ? whole : shorter;
+			drawLines(g, List.of(fit(shown, (int) (room / 0.75f))), l.cx(), y + 11, 0.75f, MARKED, true);
 		}
-		if (vote == null) {
+	}
+
+	/**
+	 * The vote, in a box under the hub as in the app: the majority, who nominated whom and the hands so far, and
+	 * under them the buttons of whoever's grimoire this is (see centreBoxAt). Drawn after the seats: on a table too
+	 * small to leave it room, it is the tokens that are covered, not what the vote says.
+	 */
+	private void drawVoteBox(GuiGraphicsExtractor g, Layout l, JsonObject state, JsonObject vote) {
+		if (vote == null || voteBox == null) {
 			return;
 		}
-		// The vote, in a box under the hub as in the app: the majority, who nominated whom and the hands so far, and
-		// under them the buttons of whoever's grimoire this is (see addCentreButtons).
-		int rows = (centreButtons.size() + 1) / 2;
-		int half = centreButtonWidth(l) + 5;
-		int top = l.cy() + VOTE_BOX;
-		int bottom = top + 25 + rows * 18 + (rows > 0 ? 2 : 0);
-		g.fill(l.cx() - half, top, l.cx() + half, bottom, 0xD0100C0A);
-		g.outline(l.cx() - half, top, 2 * half, bottom - top, 0xFF6A5030);
+		CentreBox box = voteBox;
+		int top = box.y();
+		g.fill(box.x(), top, box.x() + box.w(), top + box.h(), 0xD0100C0A);
+		g.outline(box.x(), top, box.w(), box.h(), 0xFF6A5030);
 		JsonObject clock = ClientState.obj(vote, "clock");
 		int countdown = ClientState.integer(clock, "countdown", 0);
 		if (countdown > 0) {
@@ -1685,23 +2053,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			g.pose().popMatrix();
 			return;
 		}
-		int threshold = ClientState.integer(state, "threshold", 0);
-		String majority = "Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s");
-		float scale = font.width(majority) <= 2 * half - 6 ? 1f : 0.75f;
-		drawLines(g, List.of(majority), l.cx(), top + 4, scale, GOLD, true);
+		String[] lines = voteLines(state, vote);
+		float scale = font.width(lines[0]) <= box.w() - 6 ? 1f : 0.75f;
+		drawLines(g, List.of(lines[0]), l.cx(), top + 4, scale, GOLD, true);
 		// Who nominated whom, and the count so far.
-		boolean exile = "exile".equals(ClientState.str(vote, "kind", ""));
-		int votes = 0;
-		Set<Integer> locked = new HashSet<>(ClientState.ints(vote, "locked"));
-		List<Integer> hands = ClientState.ints(vote, "hands");
-		for (int raised : hands) {
-			if (clock == null || locked.contains(raised)) {
-				votes++;
-			}
-		}
-		String who = seatName(ClientState.integer(vote, "nominator", -1)) + (exile ? " exiles " : " nominated ")
-			+ seatName(ClientState.integer(vote, "nominee", -1)) + "  ✋ " + (clock == null ? hands.size() : votes);
-		drawLines(g, List.of(fit(who, (int) ((2 * half - 6) / 0.75f))), l.cx(), top + 15, 0.75f, WHITE, true);
+		int room = (int) ((box.w() - 6) / 0.75f);
+		drawLines(g, List.of(fit(lines[1], room - font.width(lines[2])) + lines[2]), l.cx(), top + 15, 0.75f, WHITE, true);
 	}
 
 	/** How far under the middle of the table the vote's box begins. */
@@ -1921,6 +2278,26 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return part;
 		}
 		return left == 0 ? part + ": time's up" : part + " " + left / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", left % 60);
+	}
+
+	/** With its first letter a capital: "good" as "Good". */
+	protected static String capital(String s) {
+		return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+	}
+
+	/** "1 hand up", "3 hands up". */
+	protected static String handsUp(int hands) {
+		return hands + (hands == 1 ? " hand up" : " hands up");
+	}
+
+	/** The day's timer in as few words as say it: the time left alone, for where a reminder token is in the way. */
+	protected static String shortTimerText() {
+		String whole = dayTimerText();
+		int left = ClientState.daySecondsLeft();
+		if (whole == null || left < 0) {
+			return whole;
+		}
+		return left == 0 ? "Time's up" : left / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", left % 60);
 	}
 
 	/** A tooltip box; with a character, its large icon is drawn to the left of the text. */
@@ -2191,7 +2568,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		for (Row row : rows) {
 			if (overRow(row, x, y)) {
-				if (event.button() == 1 && row.onRightClick() != null) {
+				if (event.button() == RIGHT && row.onRightClick() != null) {
 					row.onRightClick().run();
 				} else {
 					row.onClick().run();
@@ -2200,7 +2577,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 		}
 		int button = event.button();
-		if (button == 0) {
+		if (button == LEFT) {
 			for (Map.Entry<Integer, int[]> add : addSpots.entrySet()) {
 				int[] at = add.getValue();
 				JsonObject seat = seatJson(add.getKey());
@@ -2213,16 +2590,16 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		for (Placed p : placedChips) {
 			if (x >= p.x() && x < p.x() + p.w() && y >= p.y() && y < p.y() + p.h()) {
 				boolean shift = event.hasShiftDown();
-				if (button == 1 || shift) {
+				if (button == RIGHT || shift) {
 					chipAltClicked(p.chip(), shift);
-				} else if (button == 0) {
+				} else if (button == LEFT) {
 					dragging = p;
 				}
 				return true;
 			}
 		}
 		Integer seatId = seatAt(x, y);
-		if (seatId != null && canMoveSeats() && button == 0) {
+		if (seatId != null && canMoveSeats() && button == LEFT) {
 			SeatSpot spot = spots.get(seatId);
 			if (Ui.inside(x, y, spot.bannerX() + spot.bannerW() - 9, spot.bannerY(), 9, BANNER_H)) {
 				seatRemoved(seatId);
@@ -2242,18 +2619,18 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				int ghost = ghostSize(spot.size());
 				int gx = spot.cx() - spot.size() / 2 - 1;
 				int gy = spot.cy() + spot.size() / 2 - ghost - NAME_STRIP - 2;
-				if (button == 0 && !ClientState.bool(seat, "alive") && x >= gx && x < gx + ghost && y >= gy && y < gy + ghost
+				if (button == LEFT && !ClientState.bool(seat, "alive") && x >= gx && x < gx + ghost && y >= gy && y < gy + ghost
 					&& voteTokenClicked(seat)) {
 					return true;
 				}
 				switch (button) {
-					case 0 -> seatClicked(seat, spots.get(seatId).onTop(x, y));
-					case 1 -> {
+					case LEFT -> seatClicked(seat, spots.get(seatId).onTop(x, y));
+					case RIGHT -> {
 						CtMenu m = new CtMenu(ClientState.str(seat, "name", "?"));
 						seatMenu(seat, m);
 						openMenu(m);
 					}
-					case 2 -> seatMiddleClicked(seat);
+					case MIDDLE -> seatMiddleClicked(seat);
 					default -> {
 					}
 				}
@@ -2261,7 +2638,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 			return true;
 		}
-		if (button == 0 && selectedSeat != null) {
+		if (button == LEFT && selectedSeat != null) {
 			selectedSeat = null; // a click on the table puts the selection down
 			rebuildWidgets();
 			return true;
@@ -2316,16 +2693,43 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			toggleDrawer();
 			return true;
 		}
-		if (menu == null && !(getFocused() instanceof net.minecraft.client.gui.components.EditBox) && hotkey(event.input())) {
-			return true;
+		if (menu == null && !(getFocused() instanceof net.minecraft.client.gui.components.EditBox)) {
+			if (hotkey(event.input())) {
+				return true;
+			}
+			if (ClocktowerClient.isGrimoireKey(event)) {
+				// The key that opens the grimoire closes it again, sheets and all: once it has been let go and pressed
+				// again (held down a moment too long as it opened, it repeats).
+				if (!openingKeyDown) {
+					menu = null;
+					super.onClose();
+				}
+				return true;
+			}
 		}
 		return super.keyPressed(event);
 	}
 
+	/** Whether the key that opened this grimoire is still down from opening it. */
+	private boolean openingKeyDown = ClocktowerClient.grimoireKeyDown();
+
+	@Override
+	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+		if (ClocktowerClient.isGrimoireKey(event)) {
+			openingKeyDown = false;
+		}
+		return super.keyReleased(event);
+	}
+
+	/** Esc: an open menu closes first, then a sheet lying over the table (the characters, a night order...), then the grimoire. */
 	@Override
 	public void onClose() {
 		if (menu != null) {
 			menu = null;
+			return;
+		}
+		if (hasSheets() && EdgeTabs.closeSheets()) {
+			relayout();
 			return;
 		}
 		super.onClose();

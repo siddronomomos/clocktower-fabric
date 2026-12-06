@@ -36,9 +36,10 @@ final class TownScreen extends Screen {
 
 	private final Screen parent;
 	private final List<Hit> hits = new ArrayList<>();
-	private int scroll;
+	/** How far the list is scrolled, and how many more seats it shows: as they were left, the next time it opens. */
+	private static int scroll;
+	private static int extraRows;
 	private int contentHeight;
-	private int extraRows;
 
 	TownScreen(Screen parent) {
 		super(Component.literal("The town"));
@@ -63,11 +64,11 @@ final class TownScreen extends Screen {
 		int bw = Math.min(112, (width - 24) / 4);
 		int x = width / 2 - (4 * bw + 12) / 2;
 		int y = height - 24;
-		addRenderableWidget(new CtButton(x, y, bw, 20, "Build circle here", () -> ClientState.act("place.centre"))
+		addRenderableWidget(new CtButton(x, y, bw, 20, "Build circle here", () -> here(() -> ClientState.act("place.centre")))
 			.tooltip("The middle of the circle of seats is where you stand"));
 		addRenderableWidget(new CtButton(x + bw + 4, y, bw, 20, "Add a place here…", () -> minecraft.setScreenAndShow(
 			new TextScreen(this, "A place's name (stand in its doorway, looking in)", "Graveyard, Church...", "",
-				name -> ClientState.act("place.add", "name", name))))
+				name -> here(() -> ClientState.act("place.add", "name", name)))))
 			.tooltip("A public place with a door: by day, whoever walks in talks privately there. Stand in its doorway and look inside."));
 		addRenderableWidget(new CtButton(x + 2 * (bw + 4), y, bw, 20, "Show the doors", () -> {
 			ClientState.act("doors.show");
@@ -137,16 +138,25 @@ final class TownScreen extends Screen {
 		y += ROW;
 		List<JsonObject> places = ClientState.objects(town, "places");
 		if (places.isEmpty()) {
-			g.text(font, Ui.fit("None yet. A graveyard, a church...: stand in its doorway, look in, and press \"Add a place here\".", w), left, y + 2,
-				Ui.TEXT_DIM, false);
+			String none = "None yet. Stand in a place's doorway, look in, and press \"Add a place here\".";
+			if (font.width(none) <= w) {
+				g.text(font, none, left, y + 2, Ui.TEXT_DIM, false);
+			} else {
+				// (Smaller rather than cut short.)
+				g.pose().pushMatrix();
+				g.pose().translate(left, y + 3);
+				g.pose().scale(0.75f, 0.75f);
+				g.text(font, Ui.fit(none, (int) (w / 0.75f)), 0, 0, Ui.TEXT_DIM, false);
+				g.pose().popMatrix();
+			}
 			y += ROW;
 		}
 		for (JsonObject place : places) {
 			String name = ClientState.str(place, "name", "?");
 			g.text(font, Ui.fit(name, nameW - 4), left, y + 2, Ui.TEXT, false);
-			g.text(font, Ui.fit("door " + ClientState.str(place, "at", "?") + ", in: " + ClientState.str(place, "inside", "?"),
+			g.text(font, Ui.fit("door " + ClientState.str(place, "at", "?") + ", in: " + ClientState.str(place, "inside", "?") + wide(place),
 				left + w - 126 - x0), x0, y + 2, Ui.TEXT_DIM, false);
-			button(g, left + w - 122, y, 70, mx, my, inside, "Door here", Ui.TEXT, () -> ClientState.act("place.add", "name", name),
+			button(g, left + w - 122, y, 70, mx, my, inside, "Door here", Ui.TEXT, () -> here(() -> ClientState.act("place.add", "name", name)),
 				List.of("Moves " + name + "'s door to where you stand: in the doorway, looking in"));
 			button(g, left + w - 48, y, 48, mx, my, inside, "Remove", 0xFFE08080, () -> ClientState.act("place.remove", "name", name),
 				List.of("Removes " + name + " and its door"));
@@ -165,6 +175,21 @@ final class TownScreen extends Screen {
 		}
 	}
 
+	/** A doorway wider than one block says so (a double door: ", 2 wide"). */
+	private static String wide(JsonObject door) {
+		int width = ClientState.integer(door, "width", 1);
+		return width > 1 ? ", " + width + " wide" : "";
+	}
+
+	/**
+	 * Something is set where the Storyteller stands: the screens close, back to the world, because the next thing is
+	 * always to walk on to the next spot. (What was set is said in the chat.)
+	 */
+	private void here(Runnable set) {
+		set.run();
+		minecraft.setScreenAndShow(null);
+	}
+
 	/**
 	 * One of a seat's three spots: a button that sets it where the Storyteller stands (with a green mark and where it
 	 * is, once set), and a cross that clears it.
@@ -178,12 +203,12 @@ final class TownScreen extends Screen {
 		tip.add(how);
 		if (set) {
 			tip.add("Now: " + ClientState.str(spot, "at", "?") + (spot.has("inside") ? ", the house to the " + ClientState.str(spot, "inside", "?") : "")
-				+ ". Click to move it to where you stand.");
+				+ wide(spot) + ". Click to move it to where you stand.");
 		} else {
 			tip.add(unset + ". Click to set it where you stand.");
 		}
 		button(g, x, y, main, mx, my, inside, label, set ? GREEN : Ui.TEXT_DIM,
-			() -> ClientState.act("town.set", "what", what, "index", index), tip);
+			() -> here(() -> ClientState.act("town.set", "what", what, "index", index)), tip);
 		if (set) {
 			button(g, x + main + 2, y, 12, mx, my, inside, "×", 0xFFE08080,
 				() -> ClientState.act("town.set", "what", what, "index", index, "clear", true), List.of("Clear it"));

@@ -74,6 +74,7 @@ final class ActionDispatcher {
 			case "seat.move" -> c.moveSeat(actor, a.seat("seat"), a.integer("index"));
 			case "seat.shuffle" -> c.shuffleSeats(actor);
 			case "seat.clear" -> c.clearSeats(actor, a.bool("all"));
+			case "seat.again" -> c.sameSeatsAgain(actor);
 			case "assign" -> c.assign(actor, a.seat("seat"), a.str("character"));
 			case "believe" -> c.believe(actor, a.seat("seat"), a.str("character"));
 			case "team" -> c.setTeam(actor, a.seat("seat"), a.str("team"));
@@ -82,12 +83,12 @@ final class ActionDispatcher {
 			case "fabled.remove" -> c.removeFabled(actor, a.str("character"));
 			case "grimoire.show" -> c.showGrimoire(actor, a.seat("seat"), !a.bool("off"));
 			case "leave" -> c.travellerLeaves(actor, a.seat("seat"));
-			case "start" -> c.start(actor);
+			case "start" -> c.startAsking(actor);
 			// ---- night and day
 			case "next" -> c.next(actor);
 			case "prompt" -> c.prompt(actor, a.seat("seat"));
 			case "prompt.close" -> c.closePrompt(actor);
-			case "act" -> c.act(actor, a.seat("seat"), a.seats("targets"));
+			case "act" -> c.act(actor, a.seat("seat"), a.seats("targets"), a.strings("characters"));
 			case "sendinfo" -> c.sendInfo(actor, a.seat("seat"));
 			case "reveal" -> c.tellWhoTheyAre(actor, a.seat("seat"));
 			case "card.open" -> c.openCard(actor, a.seat("seat"));

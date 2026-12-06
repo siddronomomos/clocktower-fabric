@@ -100,7 +100,7 @@ class ShowsTest {
 			assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_" + mode + "] run tag @s remove ct_gm_" + mode));
 		}
 		assertTrue(after.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s")
-			< after.indexOf("ride " + uuid + " mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"), "then they sit down again");
+			< after.indexOf("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"), "then they sit down again");
 		for (String part : clock) {
 			assertTrue(after.contains("execute as @e[tag=" + part + "] run data merge entity @s {view_range:1f}"), part + " is back");
 		}
@@ -335,7 +335,7 @@ class ShowsTest {
 		int cleared = commands.indexOf("kill @e[tag=ct_revive_2]");
 		List<String> after = commands.subList(cleared, commands.size());
 		assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
-		assertTrue(after.contains("ride " + uuid + " mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"));
+		assertTrue(after.contains("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"));
 		assertTrue(commands.stream().noneMatch(c -> c.contains("\n")), "one command per line");
 		// The angel comes down six blocks and rises away again, a small step every tick; the soul comes down five.
 		assertEquals(-6.0, steps("ct_revive_2_angel", false), 1e-6, "the angel comes down");
@@ -873,7 +873,7 @@ class ShowsTest {
 					style + ": one stand-in");
 				int removed = commands.indexOf("kill @e[tag=ct_exec]");
 				assertTrue(removed >= 0, style + " removes its props");
-				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith("ride " + uuid + " mount")),
+				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount")),
 					style + " seats the player again");
 				assertEquals(dies ? 1 : 0, matching("soul_fire_flame").size(), style + (dies ? " dies" : " survives"));
 				// Spared: a totem pops out of them and bursts, and their name turns gold, with "spared!" over it.
@@ -941,13 +941,13 @@ class ShowsTest {
 		ticks(20);
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
-		assertTrue(matching("ride " + uuid + " mount").isEmpty(), "not sat down in the middle of their own execution");
+		assertTrue(matching("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "not sat down in the middle of their own execution");
 		assertFalse(commands.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"),
 			"and still a spectator");
-		assertTrue(matching("ride " + p(1).id() + " mount").isEmpty(), "nor is anyone who is watching it");
+		assertTrue(matching("execute as " + p(1).id() + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "nor is anyone who is watching it");
 		ticks(Shows.END + 5);
-		assertFalse(matching("ride " + uuid + " mount").isEmpty(), "when it ends, so are they");
-		assertFalse(matching("ride " + p(1).id() + " mount").isEmpty(), "and so is everyone else");
+		assertFalse(matching("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "when it ends, so are they");
+		assertFalse(matching("execute as " + p(1).id() + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "and so is everyone else");
 	}
 
 	@Test
@@ -979,9 +979,9 @@ class ShowsTest {
 		assertTrue(commands.contains(whisked("ct_standin_s1")));
 		assertTrue(commands.contains(gone("ct_standin_s1")));
 		assertTrue(commands.contains("execute as " + watcher + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
-		assertFalse(matching("ride " + watcher + " mount").isEmpty());
+		assertFalse(matching("execute as " + watcher + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty());
 		assertTrue(commands.indexOf("execute as @e[tag=ct_standin_s1,tag=!ct_leaving] run ride @s dismount") >= 0
-			&& commands.indexOf("execute as @e[tag=ct_standin_s1,tag=!ct_leaving] run ride @s dismount") < commands.indexOf(matching("ride " + watcher + " mount").getFirst()),
+			&& commands.indexOf("execute as @e[tag=ct_standin_s1,tag=!ct_leaving] run ride @s dismount") < commands.indexOf(matching("execute as " + watcher + " unless entity @s[tag=ct_seated] run ride @s mount").getFirst()),
 			"the stand-in is out of the seat before they sit in it");
 	}
 
@@ -1094,7 +1094,7 @@ class ShowsTest {
 			assertTrue(name.contains("text:{text:\"Player" + seat + "\",color:\"white\"}"), name);
 		}
 		assertTrue(matching("\"ct_ending_banner\"").isEmpty());
-		assertTrue(matching("ride " + p(1).id() + " mount").isEmpty(), "they stay spectators for the reveals");
+		assertTrue(matching("execute as " + p(1).id() + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "they stay spectators for the reveals");
 
 		// Every picture of a token is moved by what was measured of it, times the token's size: its drawing is dead
 		// centre on the token's spot at any size. So a token swells about its own middle, and what is on it stays in
@@ -1300,6 +1300,6 @@ class ShowsTest {
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
 		int restore = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
-		assertTrue(restore >= 0 && restore < commands.indexOf("ride " + uuid + " mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s1,limit=1]"));
+		assertTrue(restore >= 0 && restore < commands.indexOf("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s1,limit=1]"));
 	}
 }

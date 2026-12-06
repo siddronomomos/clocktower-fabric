@@ -15,6 +15,24 @@ public interface GameListener {
 	default void onExecution(Game game, Seat seat) {
 	}
 
+	/** An execution is taking place. {@code dies}: whether the player is to die of it (they may be dead already). */
+	default void onExecution(Game game, Seat seat, boolean dies) {
+		onExecution(game, seat);
+	}
+
+	/**
+	 * True for a player who is dead to everyone's eyes but alive (a Zombuul after its first death): they count as
+	 * alive when the game looks for a living Demon, and for how many players are left.
+	 */
+	default boolean onlyLooksDead(Game game, Seat seat) {
+		return false;
+	}
+
+	/** True while the game goes on though no Demon is alive (a Mastermind's extra day): good's win isn't proposed. */
+	default boolean playsOnWithoutDemon(Game game) {
+		return false;
+	}
+
 	default void onNomination(Game game, Nomination nomination) {
 	}
 

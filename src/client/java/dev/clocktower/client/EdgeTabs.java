@@ -83,6 +83,16 @@ final class EdgeTabs {
 		scrollLeft = 0;
 	}
 
+	/** Closes the sheets that lie over the table (every panel but INFO); true if one was open. */
+	static boolean closeSheets() {
+		boolean open = !left.isEmpty() || !(right.isEmpty() || right.equals(INFO));
+		left = "";
+		if (!right.equals(INFO)) {
+			closeRight();
+		}
+		return open;
+	}
+
 	static String leftOpen() {
 		return left;
 	}
@@ -210,11 +220,13 @@ final class EdgeTabs {
 		// The tabs: down the screen's edges; the open one sticks out of its panel's inner side.
 		int y = LEFT_TABS;
 		for (String[] tab : LEFT) {
-			y = tab(g, font, tab, true, tab[0].equals(left) ? lw : 0, y, mx, my);
+			if (host.hasSheets()) {
+				y = tab(g, font, tab, true, tab[0].equals(left) ? lw : 0, y, mx, my);
+			}
 		}
 		y = RIGHT_TOP + 4;
 		for (String[] tab : RIGHT) {
-			if (tab[0].equals(INFO) && !host.hasInfo()) {
+			if (tab[0].equals(INFO) ? !host.hasInfo() : !host.hasSheets()) {
 				continue;
 			}
 			y = tab(g, font, tab, false, host.width - rw - TAB_W, y, mx, my);
@@ -236,8 +248,9 @@ final class EdgeTabs {
 		g.text(font, label, -font.width(label) / 2, 0, open ? Ui.GOLD : hover ? Ui.WHITE : 0xFFC0B090, false);
 		g.pose().popMatrix();
 		if (tab[0].equals(INFO) && !open && host.needsAttention()) {
-			g.fill(x + 2, y + 2, x + TAB_W - 2, y + 10, 0xFFB03020);
-			g.centeredText(font, "!", x + TAB_W / 2 + 1, y + 2, Ui.WHITE);
+			// Something waits in the panel: a red flag on the tab's inner side, beside its label, not over it.
+			g.fill(x - 8, y + 1, x, y + 11, 0xFFB03020);
+			g.centeredText(font, "!", x - 4, y + 2, Ui.WHITE);
 		}
 		tabs.add(new Tab(tab[0], leftSide, x, y, h));
 		return y + h + 2;
@@ -356,7 +369,12 @@ final class EdgeTabs {
 					List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", "")), character));
 				y += 14;
 			}
-			upward(g, type[1].toUpperCase(java.util.Locale.ROOT), stripX, groupTop, y - groupTop);
+			// One of a type is named as one ("Demon"); and a group is at least as tall as its name is long, so that
+			// the name is never cut short.
+			String label = (ofType.size() == 1 && type[1].endsWith("s") ? type[1].substring(0, type[1].length() - 1) : type[1])
+				.toUpperCase(java.util.Locale.ROOT);
+			y = Math.max(y, groupTop + (int) Math.ceil(Ui.font().width(label) * 0.5f) + 2);
+			upward(g, label, stripX, groupTop, y - groupTop);
 			g.fill(stripX, y + 1, stripX + STRIP, y + 2, 0xFF4A0E0E);
 			y += 4;
 		}
@@ -571,7 +589,7 @@ final class EdgeTabs {
 		}
 		Hit hit = hovered(mx, my);
 		if (hit != null) {
-			Runnable action = button == 1 ? hit.onRightClick() : hit.onClick();
+			Runnable action = button == GrimoireScreen.RIGHT ? hit.onRightClick() : hit.onClick();
 			if (action != null) {
 				action.run();
 			}

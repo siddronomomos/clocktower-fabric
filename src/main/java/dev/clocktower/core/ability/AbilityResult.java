@@ -15,8 +15,15 @@ import java.util.List;
  *                        characters); empty if there are only the words of {@code suggestedInfo}
  */
 public record AbilityResult(boolean worked, String storytellerNote, String suggestedInfo, List<Suggestion> suggestions, List<Part> answer) {
-	/** A piece of an answer: a "player" (their seat's id), a "character" (its id) or a "word". */
+	/**
+	 * A piece of an answer: a "player" (their seat's id), a "character" (its id), a "word", or the "grimoire" itself
+	 * (for a character that looks at it).
+	 */
 	public record Part(String kind, String value) {
+		public static Part grimoire() {
+			return new Part("grimoire", "");
+		}
+
 		public static Part player(dev.clocktower.core.Seat seat) {
 			return new Part("player", String.valueOf(seat.id()));
 		}

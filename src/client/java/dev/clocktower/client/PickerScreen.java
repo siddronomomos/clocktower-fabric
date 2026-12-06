@@ -203,7 +203,8 @@ final class PickerScreen extends Screen {
 
 	private static final int TOKEN = 36;
 	private static final int CELL_W = 50;
-	private static final int CELL_H = 48;
+	/** (Room under each token for a name on two lines.) */
+	private static final int CELL_H = 54;
 
 	/** The characters as tokens in a grid; the tabs (if there are any) in a row under them, then Back. */
 	private void initTokens() {
@@ -263,8 +264,11 @@ final class PickerScreen extends Screen {
 			}
 			int icon = Icons.crispSize((int) (TOKEN * 0.66));
 			Icons.draw(g, option.character(), Icons.usualTeam(option.character()), x + (TOKEN - icon) / 2, y + (TOKEN - icon) / 2, icon, 0xFFFFFFFF);
-			Ui.centred(g, Ui.fit(option.label(), (int) ((getWidth() + 2) / 0.75f)), getX() + getWidth() / 2, y + TOKEN + 2, 0.75f,
-				isHoveredOrFocused() ? Ui.WHITE : Ui.TEXT, false);
+			// (All of the name: on two lines where it has two words and one line is too short for them.)
+			java.util.List<String> name = Ui.nameLines(option.label(), (int) ((getWidth() + 2) / 0.75f));
+			for (int line = 0; line < name.size(); line++) {
+				Ui.centred(g, name.get(line), getX() + getWidth() / 2, y + TOKEN + 2 + line * 7, 0.75f, isHoveredOrFocused() ? Ui.WHITE : Ui.TEXT, false);
+			}
 		}
 
 		@Override

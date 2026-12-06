@@ -178,7 +178,7 @@ class NightDeathTest {
 		List<String> home = matching("run tp " + uuid + " ");
 		assertEquals(1, home.size(), "then they go home, like everyone else");
 		assertTrue(restored >= 0 && commands.indexOf(home.getFirst()) > restored, "with their game mode back first");
-		assertTrue(matching("ride " + uuid + " mount").isEmpty(), "and aren't sat in the circle alone");
+		assertTrue(matching("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "and aren't sat in the circle alone");
 	}
 
 	@Test

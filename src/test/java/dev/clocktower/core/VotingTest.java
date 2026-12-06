@@ -156,6 +156,26 @@ class VotingTest {
 	}
 
 	@Test
+	void anExileNeedsHalfOfAllThePlayersTheDeadOnesToo() {
+		Game game = dayOne(7);
+		Seat traveller = game.addTraveller("t", "Tess", SCAPEGOAT, Team.GOOD);
+		game.kill(1, DeathCause.DAY_KILL);
+		game.kill(2, DeathCause.DAY_KILL);
+		// Eight players, six alive: an execution needs three votes, an exile four.
+		assertEquals(3, game.voteThreshold());
+		assertEquals(4, game.exileThreshold());
+		game.callForExile(3, traveller.id());
+		assertEquals(4, game.currentThreshold(), "the open vote is an exile");
+		for (int voter = 3; voter <= 5; voter++) {
+			game.setHand(voter, true);
+		}
+		VoteResult result = game.closeVote();
+		assertEquals(VoteResult.Outcome.NOT_ENOUGH, result.outcome(), "three of eight is not half");
+		assertEquals(4, result.threshold());
+		assertEquals(3, game.currentThreshold(), "with no vote open, an execution's");
+	}
+
+	@Test
 	void exileDoesNotAffectWhoIsAboutToDie() {
 		Game game = dayOne(7);
 		Seat traveller = game.addTraveller("t", "Tess", SCAPEGOAT, Team.GOOD);

@@ -28,6 +28,11 @@ public interface Ability {
 		throw new GameRuleException(ctx.label() + " has no night action.");
 	}
 
+	/** As {@link #night(AbilityContext, List)}, for an ability whose prompt asks for a character too. */
+	default AbilityResult night(AbilityContext ctx, List<Seat> targets, List<dev.clocktower.core.RoleDefinition> characters) {
+		return night(ctx, targets);
+	}
+
 	/** The day prompt, if this ability can be used now. */
 	default Optional<AbilityPrompt> dayPrompt(AbilityContext ctx) {
 		return Optional.empty();
@@ -52,7 +57,70 @@ public interface Ability {
 	default void onExecution(AbilityContext ctx, Seat executed) {
 	}
 
+	/** An execution is taking place. {@code dies}: whether the player is to die of it. */
+	default void onExecution(AbilityContext ctx, Seat executed, boolean dies) {
+		onExecution(ctx, executed);
+	}
+
 	default void onNomination(AbilityContext ctx, Nomination nomination) {
+	}
+
+	/** When night falls: the day is over, and the game still knows whether it had an execution. */
+	default void onNightfall(AbilityContext ctx) {
+	}
+
+	/** When day breaks. */
+	default void onDawn(AbilityContext ctx) {
+	}
+
+	/**
+	 * True while good can't win though no Demon is alive, because of this ability (an Evil Twin, with both twins
+	 * alive): the win isn't proposed.
+	 */
+	default boolean holdsGoodsWin(AbilityContext ctx) {
+		return false;
+	}
+
+	/**
+	 * A word or two for the Storyteller if, with this ability in play, {@code victim} wouldn't simply die of a kill
+	 * the mod is about to suggest ("Soldier"); empty if it changes nothing. Asked of the working ability of every
+	 * living player. The kill is suggested all the same, with the word beside it: who dies is the Storyteller's call.
+	 *
+	 * @param byDemon true if the Demon's ability does the killing
+	 */
+	default Optional<String> spares(AbilityContext ctx, Seat victim, DeathCause cause, boolean byDemon) {
+		return Optional.empty();
+	}
+
+	/**
+	 * What the Storyteller might do instead of a kill this ability {@linkplain #spares spares} the player from (the
+	 * Fool's "No Ability" token): offered beside the kill, and applying one drops the other.
+	 */
+	default Optional<Suggestion> instead(AbilityContext ctx, Seat victim) {
+		return Optional.empty();
+	}
+
+	/** Whether this ability's protecting tokens keep a player from every death in the night, not only the Demon's. */
+	default boolean protectsFromEveryone() {
+		return false;
+	}
+
+	/**
+	 * True if this ability makes its player the Demon now that {@code deadDemon} has died (a Scarlet Woman with enough
+	 * players alive): then no other Minion is offered the Demon's place.
+	 */
+	default boolean takesOverFrom(AbilityContext ctx, Seat deadDemon) {
+		return false;
+	}
+
+	/** True if the death this ability's player has just died is one they live on after (a Zombuul's first). */
+	default boolean cheatsDeath(AbilityContext ctx) {
+		return false;
+	}
+
+	/** Whether this ability keeps {@code sleeper} from waking tonight (an Exorcist who chose the Demon). */
+	default boolean keepsAsleep(AbilityContext ctx, Seat sleeper) {
+		return false;
 	}
 
 	/** Changes the expected character counts when this character is in play. */

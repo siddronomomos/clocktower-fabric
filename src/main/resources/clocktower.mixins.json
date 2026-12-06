@@ -3,6 +3,7 @@
 	"package": "dev.clocktower.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"KeepItemsMixin",
 		"MsgCommandMixin",
 		"SeatCushionMixin"
 	],

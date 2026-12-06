@@ -75,6 +75,9 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	public record Door(double x, double y, double z, String inside, int width) {
 	}
 
+	/** The widest a doorway can be, in blocks. */
+	public static final int WIDEST_DOOR = 5;
+
 	/** A public place where people can talk privately by day (a graveyard, a church...): its name and its door. */
 	public record Place(String name, Door door) {
 	}
@@ -354,7 +357,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			double x = number(o, "x", 0, -3.0e7, 3.0e7, found);
 			double y = number(o, "y", 0, -2048, 2048, found);
 			double z = number(o, "z", 0, -3.0e7, 3.0e7, found);
-			int width = (int) Math.round(number(o, "width", 1, 1, 5, found));
+			int width = (int) Math.round(number(o, "width", 1, 1, WIDEST_DOOR, found));
 			String inside = o.has("inside") ? text(o, "inside") : "";
 			if (found.isEmpty() && SIDES.contains(inside)) {
 				return new Door(x, y, z, inside, width);

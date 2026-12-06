@@ -75,6 +75,8 @@ class PassiveAbilityTest {
 		// Only the grimoire changes: the player still believes they are the Scarlet Woman until the Storyteller tells them.
 		assertEquals("scarletwoman", t.seat(6).shownRole().id());
 		assertFalse(t.seat(6).inbox().getLast().text().contains("Imp"), "nothing was said to them");
+		assertEquals(List.of("Tell P6 who they are"), t.runner().pendingSuggestions().stream().map(Suggestion::text).toList(),
+			"telling her is the next suggestion: by day, it can wait for the night");
 		t.game().tellCharacter(6, t.seat(6).trueRole());
 		assertEquals("imp", t.game().viewFor(6).character().id(), "once told, their own screen shows it");
 		t.next();
@@ -88,6 +90,65 @@ class PassiveAbilityTest {
 		t.game().execute(4, true); // 4 alive when the Demon dies
 		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner());
 		assertEquals(List.of(), t.runner().pendingSuggestions());
+	}
+
+	/** Day 1 with the Mayor in seat 1, a Poisoner, a Washerwoman, the Imp and an Empath. */
+	private static Table mayorsDay() {
+		return Table.of("mayor", "poisoner", "washerwoman", "imp", "empath").start().next();
+	}
+
+	@Test
+	void theMayorsTeamWinsADayWithNoExecutionAndThreeAlive() {
+		Table t = mayorsDay();
+		t.game().kill(3, DeathCause.DAY_KILL);
+		t.game().kill(5, DeathCause.DAY_KILL);
+		t.next(); // dusk, and nobody was executed
+		Suggestion win = t.runner().pendingSuggestions().getFirst();
+		assertEquals("good wins: No execution with 3 players alive (Mayor).", win.text());
+		assertEquals(Phase.NIGHT, t.game().phase(), "proposed as night falls; not until the Storyteller says so");
+		t.runner().apply(win.id());
+		assertEquals(Team.GOOD, t.game().result().orElseThrow().winner());
+	}
+
+	@Test
+	void theMayorWinsNothingWithAnExecutionOrMoreThanThreeAlive() {
+		Table executed = mayorsDay();
+		executed.game().kill(5, DeathCause.DAY_KILL);
+		executed.game().execute(3, true);
+		executed.next();
+		assertEquals(List.of(), executed.runner().pendingSuggestions(), "three alive, but there was an execution");
+
+		Table four = mayorsDay();
+		four.game().kill(5, DeathCause.DAY_KILL);
+		four.next();
+		assertEquals(List.of(), four.runner().pendingSuggestions(), "four alive");
+
+		// A Traveller is a player too: with one alive beside the three, they are four.
+		Table traveller = mayorsDay();
+		traveller.game().addTraveller("uuid-6", "P6", Table.role("scapegoat"), Team.GOOD);
+		traveller.game().kill(3, DeathCause.DAY_KILL);
+		traveller.game().kill(5, DeathCause.DAY_KILL);
+		traveller.next();
+		assertEquals(List.of(), traveller.runner().pendingSuggestions());
+	}
+
+	@Test
+	void aPoisonedOrDeadMayorWinsNothing() {
+		Table poisoned = Table.of("mayor", "poisoner", "washerwoman", "imp", "empath").start();
+		poisoned.nightApplied(2, 1);
+		poisoned.next();
+		poisoned.game().kill(3, DeathCause.DAY_KILL);
+		poisoned.game().kill(5, DeathCause.DAY_KILL);
+		poisoned.next();
+		assertTrue(poisoned.runner().pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.DeclareWin),
+			"still poisoned as the day ends");
+
+		Table dead = Table.of("mayor", "poisoner", "washerwoman", "imp", "empath", "chef").start().next();
+		dead.game().kill(1, DeathCause.DAY_KILL);
+		dead.game().kill(3, DeathCause.DAY_KILL);
+		dead.game().kill(5, DeathCause.DAY_KILL);
+		dead.next();
+		assertEquals(List.of(), dead.runner().pendingSuggestions());
 	}
 
 	@Test

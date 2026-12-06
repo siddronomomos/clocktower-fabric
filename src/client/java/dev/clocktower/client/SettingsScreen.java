@@ -28,12 +28,25 @@ final class SettingsScreen extends Screen {
 	private record Label(String text, int x, int y, int color) {
 	}
 
+	/** A cushion's colour shown beside its button: a small square of it. */
+	private record Swatch(int x, int y, Supplier<String> colour) {
+	}
+
+	/** The sixteen colours a cushion can have, and how each looks. */
+	private static final String[] COLOURS = {"white", "light_gray", "gray", "black", "brown", "red", "orange", "yellow", "lime", "green",
+		"cyan", "light_blue", "blue", "purple", "magenta", "pink"};
+	private static final int[] COLOUR_RGB = {0xF9FFFE, 0x9D9D97, 0x474F52, 0x1D1D21, 0x835432, 0xB02E26, 0xF9801D, 0xFED83D, 0x80C71F, 0x5E7C16,
+		0x169C9C, 0x3AB3DA, 0x3C44AA, 0x8932B8, 0xC74EBD, 0xF38BAA};
+
 	private final Screen parent;
 	private final JsonObject settings;
 	private final List<JsonObject> styles;
 	private final List<JsonObject> deathStyles;
 	private final List<Label> labels = new ArrayList<>();
+	private final List<Swatch> swatches = new ArrayList<>();
 	private final List<Runnable> collect = new ArrayList<>();
+	private String cushion;
+	private String deadCushion;
 	private String style;
 	private boolean animation;
 	private String deathStyle;
@@ -46,6 +59,9 @@ final class SettingsScreen extends Screen {
 	private int sectionGap;
 	private int top;
 	private int buttonsY;
+	/** Where the note about the settings file goes: the room left under the left column. */
+	private int noteX;
+	private int noteY;
 
 	SettingsScreen(Screen parent, JsonObject settings, List<JsonObject> styles, List<JsonObject> deathStyles) {
 		super(Component.literal("Clocktower settings"));
@@ -58,6 +74,36 @@ final class SettingsScreen extends Screen {
 		this.deathStyle = ClientState.str(section("nightDeaths"), "style", "random");
 		this.deathsAutomatic = flag("nightDeaths", "automatic");
 		this.drawnClock = flag("clock", "drawn");
+		this.cushion = colour(ClientState.str(section("circle"), "cushion", "red"));
+		this.deadCushion = colour(ClientState.str(section("circle"), "deadCushion", "gray"));
+	}
+
+	/** The colour's place among the sixteen (a setting written by hand may say "minecraft:red" or "red_wool"). */
+	private static int colourIndex(String value) {
+		String name = value.substring(value.indexOf(':') + 1).toLowerCase(Locale.ROOT).strip();
+		int found = -1;
+		for (int i = 0; i < COLOURS.length; i++) {
+			// ("light_gray" before "gray": the longest name that fits.)
+			if ((name.equals(COLOURS[i]) || name.startsWith(COLOURS[i] + "_")) && (found < 0 || COLOURS[i].length() > COLOURS[found].length())) {
+				found = i;
+			}
+		}
+		return found;
+	}
+
+	private static String colour(String value) {
+		int index = colourIndex(value);
+		return index < 0 ? "red" : COLOURS[index];
+	}
+
+	/** "light_gray" as it is shown: "Light gray". */
+	private static String colourName(String colour) {
+		String words = colour.replace('_', ' ');
+		return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+	}
+
+	private static String nextColour(String colour) {
+		return COLOURS[(colourIndex(colour) + 1) % COLOURS.length];
 	}
 
 	private JsonObject section(String name) {
@@ -73,6 +119,7 @@ final class SettingsScreen extends Screen {
 	@Override
 	protected void init() {
 		labels.clear();
+		swatches.clear();
 		collect.clear();
 		boolean compact = height < 300;
 		row = compact ? 20 : 22;
@@ -113,9 +160,15 @@ final class SettingsScreen extends Screen {
 			() -> deathStyle = next(deathStyles, deathStyle));
 		y = heading("Circle", right, y + sectionGap);
 		y = number(changes, "circle", "radius", "Radius (0 = fit)", right, y, columnW);
-		y = text(changes, "circle", "cushion", "Cushion colour", right, y, columnW);
-		y = text(changes, "circle", "deadCushion", "Dead cushion colour", right, y, columnW);
+		swatches.add(new Swatch(right + columnW - BLOCK_W - 12, y + (fieldH - 8) / 2, () -> cushion));
+		y = choice("Cushions", right, y, columnW, () -> colourName(cushion), () -> "The colour of a living player's cushion. Click for the next one.",
+			() -> cushion = nextColour(cushion));
+		swatches.add(new Swatch(right + columnW - BLOCK_W - 12, y + (fieldH - 8) / 2, () -> deadCushion));
+		y = choice("Dead cushions", right, y, columnW, () -> colourName(deadCushion), () -> "The colour of a dead player's cushion. Click for the next one.",
+			() -> deadCushion = nextColour(deadCushion));
 
+		noteX = left;
+		noteY = leftEnd + 2;
 		buttonsY = Math.min(height - 16 - fieldH, Math.max(leftEnd, y) + sectionGap + 2);
 		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {
 			collect.forEach(Runnable::run);
@@ -124,6 +177,8 @@ final class SettingsScreen extends Screen {
 			sectionOf(changes, "nightDeaths").addProperty("automatic", deathsAutomatic);
 			sectionOf(changes, "nightDeaths").addProperty("style", deathStyle);
 			sectionOf(changes, "clock").addProperty("drawn", drawnClock);
+			sectionOf(changes, "circle").addProperty("cushion", cushion);
+			sectionOf(changes, "circle").addProperty("deadCushion", deadCushion);
 			ClientState.act("settings", "changes", changes);
 			minecraft.setScreenAndShow(parent);
 		}).style(CtButton.Style.PRIMARY));
@@ -160,20 +215,6 @@ final class SettingsScreen extends Screen {
 				} catch (NumberFormatException ignored) {
 					// left out: the server keeps the old value
 				}
-			}
-		});
-		return y + row;
-	}
-
-	/** A text field (a block id); its value goes into {@code changes} when saving. */
-	private int text(JsonObject changes, String section, String key, String label, int x, int y, int columnW) {
-		// Shown without "minecraft:", which is added back when saving.
-		EditBox box = field(label, x, y, columnW, ClientState.str(section(section), key, "").replaceFirst("^minecraft:", ""));
-		box.setMaxLength(64);
-		collect.add(() -> {
-			String text = box.getValue().trim().toLowerCase(Locale.ROOT);
-			if (!text.isEmpty()) {
-				sectionOf(changes, section).addProperty(key, text.contains(":") ? text : "minecraft:" + text);
 			}
 		});
 		return y + row;
@@ -238,7 +279,17 @@ final class SettingsScreen extends Screen {
 		for (Label label : labels) {
 			g.text(font, label.text(), label.x(), label.y(), label.color());
 		}
-		g.centeredText(font, "Saved to config/clocktower/settings.json. Applies at once.", width / 2, height - 10, GREY);
+		for (Swatch swatch : swatches) {
+			g.fill(swatch.x() - 1, swatch.y() - 1, swatch.x() + 9, swatch.y() + 9, 0xFF000000);
+			g.fill(swatch.x(), swatch.y(), swatch.x() + 8, swatch.y() + 8, 0xFF000000 | COLOUR_RGB[Math.max(0, colourIndex(swatch.colour().get()))]);
+		}
+		// (Inside the box, not along the bottom of the screen, where the grimoire's own buttons show through.)
+		g.pose().pushMatrix();
+		g.pose().translate(noteX, noteY);
+		g.pose().scale(0.75f, 0.75f);
+		g.text(font, "Saved to config/clocktower/settings.json.", 0, 0, GREY);
+		g.text(font, "Applies at once.", 0, 11, GREY);
+		g.pose().popMatrix();
 		super.extractRenderState(g, mx, my, delta);
 	}
 

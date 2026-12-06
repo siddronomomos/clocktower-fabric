@@ -2,9 +2,11 @@ package dev.clocktower.client;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.clocktower.client.mixin.BossBarsAccessor;
 import dev.clocktower.client.ui.Ui;
 import java.util.List;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -16,11 +18,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  *       dusk on the left to dawn on the right. Done steps are dimmed and ticked, the next one has a gold frame,
  *       and the steps of dead players are greyed.</li>
  * </ol>
- * H turns the timer and count off and on, J the night row (both changeable in Controls).
+ * Y turns the timer and count off and on, J the night row (both changeable in Controls). (Not H: that is Simple Voice
+ * Chat's key for hiding its icons, and one press would do both.)
  */
 final class HudOverlay {
-	/** Where vanilla draws the first boss bar, and its height with its name. */
-	private static final int BOSS_BAR_BOTTOM = 19;
+	/** How much of the screen's top each boss bar takes, with its name: Minecraft draws them one under another. */
+	private static final int BOSS_BAR_HEIGHT = 19;
 	/** The icons are 16x16 pixel art, drawn at their own size. */
 	private static final int ICON = Icons.SIZE;
 	private static final int TOWNSFOLK = 0xFF6AAEFF;
@@ -38,7 +41,9 @@ final class HudOverlay {
 			return;
 		}
 		int width = g.guiWidth();
-		int y = ClientState.bool(hud, "timer") && ClientState.bool(hud, "shown") ? BOSS_BAR_BOTTOM + 2 : 3;
+		// Under the boss bars that are on the screen: the game's own timer, and any a map or a datapack shows.
+		int bars = bossBars(g.guiHeight());
+		int y = bars > 0 ? BOSS_BAR_HEIGHT * bars + 2 : 3;
 		if (ClientState.bool(hud, "shown")) {
 			JsonArray count = hud.has("count") && hud.get("count").isJsonArray() ? hud.getAsJsonArray("count") : null;
 			if (count != null && count.size() == 4) {
@@ -49,6 +54,21 @@ final class HudOverlay {
 		if ("storyteller".equals(ClientState.role()) && ClientState.bool(hud, "night")) {
 			drawNightRow(g, width / 2, y, state);
 		}
+	}
+
+	/** How many boss bars Minecraft draws right now: all there are, until they would fill a third of the screen. */
+	private static int bossBars(int guiHeight) {
+		int all = ((BossBarsAccessor) Minecraft.getInstance().gui.hud.getBossOverlay()).clocktower$events().size();
+		int drawn = 0;
+		int y = 12;
+		while (drawn < all) {
+			drawn++;
+			y += BOSS_BAR_HEIGHT;
+			if (y >= guiHeight / 3) {
+				break;
+			}
+		}
+		return drawn;
 	}
 
 	/** "7 : 2 : 1 : 1" in the colours of the four character types, on a small dark plate. */

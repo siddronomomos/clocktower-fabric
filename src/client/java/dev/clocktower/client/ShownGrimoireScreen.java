@@ -96,7 +96,19 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 
 	@Override
 	public void onClose() {
-		minecraft.setScreenAndShow(parent);
+		leave(false);
+	}
+
+	/**
+	 * Back to where the player was. (A click or a key here is handled while this client reads the shown Grimoire in
+	 * place of its own state; the screen it goes back to is this player's own, so it is opened with that put away:
+	 * or it would be laid out as if the player had no character and no cards.)
+	 */
+	private void leave(boolean toOwnGrimoire) {
+		ClientState.through(null, () -> {
+			minecraft.setScreenAndShow(parent != null || !toOwnGrimoire ? parent : GrimoireScreen.forRole());
+			return null;
+		});
 	}
 
 	// ------------------------------------------------- looked at, never changed
@@ -106,7 +118,8 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 		heading("The Grimoire");
 		text("The Storyteller is showing you the Grimoire: every player's character, alignment and reminder tokens, as they are now.", WHITE);
 		text("It closes when the Storyteller takes it away, or when day comes. The Demon's bluffs aren't part of it.", GREY);
-		quick("Back to my grimoire", CtButton.Style.PRIMARY, this::onClose);
+		// (Shown while the player was out in the world, there is no grimoire behind it to go back to: theirs is opened.)
+		quick("Back to my grimoire", CtButton.Style.PRIMARY, () -> leave(true));
 	}
 
 	@Override

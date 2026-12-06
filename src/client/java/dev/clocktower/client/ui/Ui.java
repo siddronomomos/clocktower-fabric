@@ -56,6 +56,30 @@ public final class Ui {
 		return font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("…"))) + "…";
 	}
 
+	/**
+	 * A name under a token: on one line where it fits, on two where it has two words or more (broken at the space
+	 * nearest its middle), and cut short only when a single word is too long.
+	 */
+	public static java.util.List<String> nameLines(String name, int maxWidth) {
+		Font font = font();
+		if (name == null) {
+			return java.util.List.of("");
+		}
+		if (font.width(name) <= maxWidth) {
+			return java.util.List.of(name);
+		}
+		int best = -1;
+		for (int i = name.indexOf(' '); i >= 0; i = name.indexOf(' ', i + 1)) {
+			if (best < 0 || Math.abs(2 * i - name.length()) < Math.abs(2 * best - name.length())) {
+				best = i;
+			}
+		}
+		if (best <= 0 || best >= name.length() - 1) {
+			return java.util.List.of(fit(name, maxWidth));
+		}
+		return java.util.List.of(fit(name.substring(0, best), maxWidth), fit(name.substring(best + 1), maxWidth));
+	}
+
 	/** Centred text at a scale (1 = normal). */
 	public static void centred(GuiGraphicsExtractor g, String text, int centreX, int y, float scale, int colour, boolean shadow) {
 		g.pose().pushMatrix();

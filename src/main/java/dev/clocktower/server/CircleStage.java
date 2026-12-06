@@ -223,9 +223,18 @@ public final class CircleStage implements Stage {
 		}
 		List<Integer> ids = view.seats().stream().map(SeatView::seatId).toList();
 		if (!built || !ids.equals(builtSeats)) {
+			boolean again = built;
+			if (again) {
+				// Laid again with a seat more, or fewer: whoever is sitting now is noted, to sit down again in the new one.
+				run("tag @a remove " + RESEAT);
+				run("execute as @e[type=minecraft:cushion,tag=" + SEAT_TAG + "] on passengers run tag @s add " + RESEAT);
+			}
 			build(view);
 			// The circle was built again while a show is being watched: the stand-ins sit down again.
 			List.copyOf(watching.keySet()).forEach(this::putStandIn);
+			if (again) {
+				sitDownAgain(view);
+			}
 		}
 		int count = view.seats().size();
 		for (int i = 0; i < count; i++) {
@@ -239,6 +248,12 @@ public final class CircleStage implements Stage {
 				continue;
 			}
 			SeatView before = shown.get(seat.seatId());
+			if (before != null && before.player() != null && !before.player().equals(seat.player())) {
+				// The seat has changed hands (a substitute), or was given up: whoever sat in it gets up. (A cushion
+				// takes whoever is put on it, so the two of them would be sitting in each other.)
+				run("execute as " + before.player() + " on vehicle if entity @s[tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId()
+					+ "] run ride " + before.player() + " dismount");
+			}
 			if (before != null && before.alive() != seat.alive()) {
 				lookBefore.put(seat.seatId(), before);
 				lookChanged.put(seat.seatId(), now);
@@ -252,6 +267,29 @@ public final class CircleStage implements Stage {
 		}
 		moveHands(view);
 		}
+
+	/** The tag on players who were sitting when the circle was laid again. */
+	private static final String RESEAT = "ct_reseat";
+
+	/**
+	 * The circle has just been laid again, and every seat has moved: the players who were sitting when it was (tagged
+	 * {@link #RESEAT}) are sat in their seats again. Whoever was up and about stays where they are.
+	 */
+	private void sitDownAgain(View view) {
+		int count = view.seats().size();
+		for (int i = 0; i < count; i++) {
+			SeatView seat = view.seats().get(i);
+			if (seat.player() == null || pendingSeats.containsKey(seat.seatId())) {
+				continue;
+			}
+			double[] place = seatPlace(i, count);
+			String sat = "execute as " + seat.player() + " if entity @s[tag=" + RESEAT + "] ";
+			run(sat + "in " + settings.circle().dimension() + " run tp @s " + num(place[0]) + " " + num(place[1] + CUSHION_HEIGHT) + " "
+				+ num(place[2]) + " " + num(facingCentre(i, count)) + " 0");
+			run(sat + "run ride @s mount @e[type=minecraft:cushion,tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId() + ",limit=1]");
+		}
+		run("tag @a remove " + RESEAT);
+	}
 
 	/** Draws what has changed of a seat's look (its cushion, the pad on its chair, its label) since {@code before}. */
 	private void drawLook(SeatView before, SeatView seat) {
@@ -661,11 +699,17 @@ public final class CircleStage implements Stage {
 		String player = seat.player().toString();
 		// Someone who left during a show comes back as a spectator: they get their game mode back before they sit.
 		Shows.fromSpectator(seat.player()).forEach(this::run);
-		run("ride " + player + " dismount");
+		// Whoever sits on their own cushion already stays as they are: nobody is made to get up and sit down again
+		// (the view would jump, and "press Shift to get up" would be said again).
+		String seatEntity = "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
+		String standing = "execute as " + player + " unless entity @s[tag=ct_seated] ";
+		run("tag " + player + " remove ct_seated");
+		run("execute as " + seatEntity + " on passengers run tag @s add ct_seated");
+		run(standing + "run ride @s dismount");
 		// They face the centre, as their cushion does (and as their stand-in did, if a show has just ended).
-		run(in() + "tp " + player + " " + num(p[0]) + " " + num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]) + " "
-			+ num(facingCentre(index, count)) + " 0");
-		run("ride " + player + " mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]");
+		run(standing + "in " + settings.circle().dimension() + " run tp @s " + num(p[0]) + " " + num(place[1] + CUSHION_HEIGHT) + " "
+			+ num(p[1]) + " " + num(facingCentre(index, count)) + " 0");
+		run(standing + "run ride @s mount " + seatEntity);
 	}
 
 	// ------------------------------------------------------------ shows
@@ -692,13 +736,18 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
+	public int executionOutcomeTicks(ExecutionStyle style) {
+		return shows.executionOutcomeTicks(style);
+	}
+
+	@Override
 	public void nightDeath(SeatView seat, NightDeathStyle style, int delay) {
 		shows.nightDeath(seat, style, delay);
 	}
 
 	@Override
-	public void revive(SeatView seat) {
-		shows.revive(seat);
+	public void revive(SeatView seat, int delay) {
+		shows.revive(seat, delay);
 	}
 
 	@Override
@@ -937,17 +986,37 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
+	public void teleport(UUID who, String dimension, double x, double y, double z, float yaw) {
+		run("execute in " + dimension + " run tp " + who + " " + num(x) + " " + num(y) + " " + num(z) + " " + num(yaw) + " 0");
+	}
+
+	/** How far in front of a seat's middle the Storyteller lands: clear of the chair and of the legs of whoever sits in it. */
+	static final double BEFORE_SEAT = 1.6;
+
+	@Override
 	public void teleportToSeat(UUID who, SeatView seat) {
 		int index = builtSeats.indexOf(seat.seatId());
 		if (!settings.circle().placed() || index < 0) {
 			return;
 		}
 		double[] p = seatPlace(index, builtSeats.size());
-		// Just outside the cushion, so the Storyteller doesn't land on the player sitting there.
+		// On the floor in front of the seat, inside the circle, looking at whoever sits there: not on the cushion, and
+		// not behind the chair's back.
 		double dx = p[0] - settings.circle().x();
 		double dz = p[2] - settings.circle().z();
 		double length = Math.max(1e-6, Math.hypot(dx, dz));
-		teleport(who, settings.circle().dimension(), p[0] + dx / length * 1.2, p[1], p[2] + dz / length * 1.2);
+		teleport(who, settings.circle().dimension(), p[0] - dx / length * BEFORE_SEAT, p[1], p[2] - dz / length * BEFORE_SEAT,
+			yawToward(dx, dz));
+	}
+
+	@Override
+	public boolean atSeat(SeatView seat, String dimension, double x, double z) {
+		int index = builtSeats.indexOf(seat.seatId());
+		if (!settings.circle().placed() || index < 0 || !settings.circle().dimension().equals(dimension)) {
+			return false;
+		}
+		double[] p = seatPlace(index, builtSeats.size());
+		return Math.hypot(x - p[0], z - p[2]) < 0.9;
 	}
 
 	/** The key in an item's custom data that says which of the mod's shortcut items it is. */

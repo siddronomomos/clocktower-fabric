@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,10 @@ class DoorsTest {
 	private final List<Actor> players = new ArrayList<>();
 	/** Where everyone stands; the test moves them. */
 	private final Map<UUID, Players.Location> at = new HashMap<>();
+	/** The blocks of the test's world that are solid ("x,y,z"): walls and roofs. The ground is flat, its top at 64. */
+	private final Set<String> solid = new HashSet<>();
+	/** Whether Minecraft's locator bar is on in the test's world. */
+	private boolean locatorBar;
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
 	@TempDir
@@ -49,6 +55,36 @@ class DoorsTest {
 			@Override
 			public Optional<Location> locationOf(UUID id) {
 				return Optional.ofNullable(at.get(id));
+			}
+
+			@Override
+			public boolean fits(String dimension, double x, double y, double z) {
+				// A person is 0.6 wide and 1.8 high.
+				for (int bx = (int) Math.floor(x - 0.3); bx <= (int) Math.floor(x + 0.3); bx++) {
+					for (int by = (int) Math.floor(y + 0.001); by <= (int) Math.floor(y + 1.8); by++) {
+						for (int bz = (int) Math.floor(z - 0.3); bz <= (int) Math.floor(z + 0.3); bz++) {
+							if (solid.contains(bx + "," + by + "," + bz)) {
+								return false;
+							}
+						}
+					}
+				}
+				return true;
+			}
+
+			@Override
+			public boolean hasFloor(String dimension, double x, double y, double z) {
+				return y < 64.5;
+			}
+
+			@Override
+			public boolean solidAt(String dimension, double x, double y, double z) {
+				return solid.contains((int) Math.floor(x) + "," + (int) Math.floor(y) + "," + (int) Math.floor(z));
+			}
+
+			@Override
+			public boolean locatorBarOn() {
+				return locatorBar;
 			}
 		}, null);
 		controller.newGame(host, "tb");
@@ -87,6 +123,21 @@ class DoorsTest {
 
 	private void look(Actor who, double x, double z, float yaw) {
 		at.put(who.id(), new Players.Location(WORLD, x, 64, z, yaw));
+	}
+
+	/** A wall two blocks high over these blocks of the ground (x and z from one corner to the other). */
+	private void wall(int x1, int z1, int x2, int z2) {
+		for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
+			for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
+				solid.add(x + ",64," + z);
+				solid.add(x + ",65," + z);
+			}
+		}
+	}
+
+	/** The command that teleports the Storyteller to a spot, turned to look along {@code yaw}. */
+	private String tp(double x, double z, double yaw) {
+		return "execute in " + WORLD + " run tp " + host.id() + " " + CircleStage.num(x) + " 64 " + CircleStage.num(z) + " " + CircleStage.num(yaw) + " 0";
 	}
 
 	/** Walks someone to a spot in steps of half a block, a tick each. */
@@ -213,6 +264,20 @@ class DoorsTest {
 	// ------------------------------------------------------------ the Storyteller's teleports
 
 	@Test
+	void withTheLocatorBarOnTheStorytellerIsToldOnceAsEveryoneGoesHome() {
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		assertFalse(chat.texts(host.id()).stream().anyMatch(t -> t.contains("locator bar")), "off: nothing to say");
+		locatorBar = true;
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		Line said = chat.lines(host.id()).stream().filter(l -> l.text().contains("locator bar")).findFirst().orElseThrow();
+		assertEquals("/gamerule minecraft:locator_bar false", said.clickCommand());
+		assertTrue(said.suggest(), "the command is put in their chat box: theirs to send");
+		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("locator bar")), "the Storyteller alone is told");
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		assertEquals(1, chat.lines(host.id()).stream().filter(l -> l.text().contains("locator bar")).count(), "once a game");
+	}
+
+	@Test
 	void everyoneHomePutsThemInsideAndTheTownSquareBringsThemOut() {
 		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
 		assertEquals("Seat 1's home (Player1)", voice.groupName(p(1).id()));
@@ -238,16 +303,17 @@ class DoorsTest {
 		stand(p(1), 21.5, 22.5); // they have walked about inside their house
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":1}");
-		assertTrue(commands.contains("execute in " + WORLD + " run tp " + host.id() + " 20.5 64 20.5"), commands.toString());
+		assertTrue(commands.contains(tp(20.5, 20.5, CircleStage.yawToward(1, 2))), "on the home spot, looking at them: " + commands);
 		assertEquals(voice.groupOf(p(1).id()), voice.groupOf(host.id()), "and is in their home's group");
 		assertTrue(chat.texts(host.id()).getLast().contains("seat 1's home, with Player1"), chat.texts(host.id()).getLast());
 
-		// A player out in the open is visited where they stand, and the Storyteller is out of the home's group.
+		// A player out in the open is visited where they stand: a step and a half in front of them, looking at them,
+		// never on top of them. And the Storyteller is out of the home's group.
 		stand(p(3), 5.5, 7.5);
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
 		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
-		assertTrue(commands.contains("execute in " + WORLD + " run tp " + host.id() + " 5.5 64 7.5"), commands.toString());
+		assertTrue(commands.contains(tp(5.5, 9, 180)), commands.toString());
 		assertEquals(Optional.empty(), voice.groupOf(host.id()));
 
 		// Someone offline is visited at their home spot, or with no home, at their seat.
@@ -260,6 +326,135 @@ class DoorsTest {
 		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
 		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in " + WORLD + " run tp " + host.id() + " ")), "by their seat");
 		assertTrue(chat.received(host.id(), "Player3 is offline: you're at their seat."));
+	}
+
+	@Test
+	void visitingSomeoneOnTheirHomeSpotTheStorytellerLandsBesideThemAndStaysInsideTheHouse() {
+		// A small house: the home spot is one block inside the door.
+		look(host, 20.5, 18.5, 0);
+		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":1}");
+		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		look(p(1), 20.5, 18.5, 180); // sent there; they look out of their door
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":1}");
+		// In front of them is the doorway, and outside: the Storyteller lands at their side instead, looking at them.
+		assertTrue(commands.contains(tp(22, 18.5, 90)), commands.toString());
+		assertEquals(voice.groupOf(p(1).id()), voice.groupOf(host.id()));
+
+		// With room in front of them, that is where the Storyteller lands.
+		look(p(1), 20.5, 18.5, 0);
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":1}");
+		assertTrue(commands.contains(tp(20.5, 20, 180)), commands.toString());
+	}
+
+	@Test
+	void aWallInFrontOfSomeoneSendsTheStorytellerRoundToTheirSide() {
+		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		look(p(3), 40.5, 40.5, 0);
+		wall(38, 41, 42, 42); // two blocks in front of them, and to both sides of that
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
+		assertTrue(commands.contains(tp(39, 40.5, 270)), "beside them, not in the wall: " + commands);
+
+		// Walled in all round: where they stand, as a last resort.
+		wall(38, 38, 42, 42);
+		solid.remove("40,64,40");
+		solid.remove("40,65,40");
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
+		assertTrue(commands.contains("execute in " + WORLD + " run tp " + host.id() + " 40.5 64 40.5"), commands.toString());
+	}
+
+	@Test
+	void inAPassageOneBlockWideTheStorytellerLandsInItNotInsideThePlayer() {
+		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		// A hallway running north to south, one block wide, closed at its south end; they stand in it, looking askew.
+		wall(39, 37, 39, 42);
+		wall(41, 37, 41, 42);
+		wall(40, 42, 40, 42);
+		look(p(3), 40.5, 40.5, 103);
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
+		// (No spot round them, as they lie, has room for a person: the middle of the next block of the hallway has.)
+		assertTrue(commands.contains(tp(40.5, 39.5, 0)), "in the hallway, a block from them, looking at them: " + commands);
+	}
+
+	@Test
+	void someoneSittingInTheCircleIsVisitedFromInFrontOfTheirSeat() {
+		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		CircleStage stage = new CircleStage(controller.settings(), c -> { });
+		double[] seat = stage.seatPlace(2, 5);
+		// Sitting, a player is lower than the floor their chair stands on.
+		at.put(p(3).id(), new Players.Location(WORLD, seat[0], 63.2, seat[2], 0));
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"tp\",\"seat\":3}");
+		// From the middle of the circle out to the seat.
+		double dx = seat[0] - controller.settings().circle().x();
+		double dz = seat[2] - controller.settings().circle().z();
+		double out = Math.hypot(dx, dz);
+		String expected = tp(seat[0] - dx / out * CircleStage.BEFORE_SEAT, seat[2] - dz / out * CircleStage.BEFORE_SEAT,
+			CircleStage.yawToward(dx, dz));
+		assertTrue(commands.contains(expected), "on the floor inside the circle, looking at them: " + expected + " in " + commands);
+	}
+
+	@Test
+	void aDoorwayIsMeasuredFromWallToWallWhenItIsSet() {
+		// Player2's house has a double door: a gap two blocks wide in its north wall.
+		wall(26, 57, 29, 57);
+		wall(32, 57, 35, 57);
+		look(host, 30.5, 57.5, 0); // in one leaf, looking in
+		controller.handleAction(host, "{\"a\":\"place.door\",\"seat\":2}");
+		Settings.Door door = controller.settings().town().door(1);
+		assertEquals(2, door.width(), "both leaves");
+		assertEquals(31.0, door.x(), 1e-9, "its middle is between them");
+		assertEquals(57.5, door.z(), 1e-9);
+		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> l.text().startsWith("Seat 2's door is here, 2 wide; the home is to the south")),
+			"a double door says so as it is set: " + chat.lines(host.id()));
+		// So whoever walks through the other leaf is noticed too.
+		outsideOnly(p(2));
+		stand(p(2), 31.6, 56.0);
+		controller.tick();
+		walk(p(2), 31.6, 59.0);
+		assertEquals("Seat 2's home (Player2)", voice.groupName(p(2).id()));
+
+		// In the open (nothing either side), a door is the block the Storyteller stands in; so is a gap too wide to be a doorway.
+		assertEquals(1, controller.settings().town().door(0).width());
+		wall(40, 57, 43, 57);
+		wall(50, 57, 53, 57);
+		look(host, 46.5, 57.5, 0);
+		controller.handleAction(host, "{\"a\":\"place.door\",\"seat\":3}");
+		assertEquals(1, controller.settings().town().door(2).width());
+		assertEquals(46.5, controller.settings().town().door(2).x(), 1e-9);
+		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> l.text().startsWith("Seat 3's door is here; the home is to the south")),
+			"a single one says nothing of its width: " + chat.lines(host.id()));
+	}
+
+	@Test
+	void leavingThroughTheRoofOrGoingFarAwayIsLeavingToo() {
+		outsideOnly(p(1));
+		walk(p(1), 20.5, 19.5);
+		assertEquals("Seat 1's home (Player1)", voice.groupName(p(1).id()));
+		// A roof over the house; they fly up through it (a spectator).
+		for (int x = 18; x <= 22; x++) {
+			for (int z = 18; z <= 24; z++) {
+				solid.add(x + ",68," + z);
+			}
+		}
+		for (double y = 64.5; y <= 70; y += 0.5) {
+			at.put(p(1).id(), new Players.Location(WORLD, 20.5, y, 19.5));
+			controller.tick();
+		}
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "out, the moment their head was in the roof");
+
+		// Out by a way the mod can't see (a back door): once they are far from the door, they aren't inside any more.
+		outsideOnly(p(2));
+		walk(p(2), 20.5, 19.5);
+		assertEquals("Seat 1's home (Player1)", voice.groupName(p(2).id()));
+		walk(p(2), 20.5, 17.5 + Controller.LEFT_BEHIND - 1);
+		assertEquals("Seat 1's home (Player1)", voice.groupName(p(2).id()), "a long house is still the house");
+		walk(p(2), 20.5, 17.5 + Controller.LEFT_BEHIND + 1);
+		assertEquals(Optional.empty(), voice.groupOf(p(2).id()));
 	}
 
 	@Test

@@ -31,9 +31,24 @@ import java.util.Locale;
  * </ul>
  */
 public final class Snapshots {
-	/** An ability prompt the Storyteller has open in their grimoire. */
+	/**
+	 * An ability prompt the Storyteller has open in their grimoire.
+	 *
+	 * @param characters how many characters are chosen as well as the players (0 or 1)
+	 * @param ask        whether the choice is asked of the player; false where the Storyteller enters it themself
+	 */
 	public record OpenPrompt(int seatId, String label, String instruction, int minTargets, int maxTargets,
-	                         boolean allowSelf, boolean automatic, List<String> warnings) {
+	                         boolean allowSelf, boolean automatic, List<String> warnings, int characters, boolean ask) {
+		/** A prompt of the mod's own, for an ability it runs. */
+		static OpenPrompt of(int seatId, dev.clocktower.core.ability.AbilityPrompt p, List<String> warnings) {
+			return new OpenPrompt(seatId, p.label(), p.instruction(), p.minTargets(), p.maxTargets(), p.allowSelf(), true, warnings,
+				p.characters(), !p.byStoryteller());
+		}
+
+		/** Whether there is anything to choose: players, or a character. */
+		boolean needsChoice() {
+			return maxTargets > 0 || characters > 0;
+		}
 	}
 
 	private static final int INBOX_LIMIT = 30;
@@ -69,7 +84,7 @@ public final class Snapshots {
 			// Who sits where is public: people watching can follow a player from here.
 			JsonArray seats = new JsonArray();
 			game.seats().forEach(seat -> {
-				JsonObject o = publicSeat(seat);
+				JsonObject o = publicSeat(game, seat);
 				addRevealed(o, session, seat);
 				seats.add(o);
 			});
@@ -134,17 +149,32 @@ public final class Snapshots {
 			// Too few or too many players for the table of numbers: nothing to suggest.
 		}
 		root.add("distribution", needed);
+		// The characters that change those numbers when they are in play (the Baron: two more Outsiders, in place of
+		// two Townsfolk), for the screen that chooses the characters to deal.
+		JsonObject changes = new JsonObject();
+		if (game.phase() == Phase.SETUP) {
+			for (RoleDefinition role : pool) {
+				int outsiders = outsidersAdded(role);
+				if (outsiders != 0) {
+					changes.addProperty(role.id(), outsiders);
+				}
+			}
+		}
+		root.add("setupChanges", changes);
 		root.add("vote", vote(session, null));
 
 		addSettings(root, settings);
 		root.add("voteCounts", voteCounts(session));
 		root.add("dayTimer", dayTimer(session));
-		// Last night's deaths, for the "Show night deaths" button.
+		// Last night's deaths, and who came back to life, for the "Show night deaths" button.
 		JsonArray deaths = new JsonArray();
+		JsonArray revivals = new JsonArray();
 		if (game.phase() == Phase.DAY) {
 			session.nightDeaths.forEach(id -> game.findSeat(id).ifPresent(seat -> deaths.add(seat.name())));
+			session.nightRevivals.forEach(id -> game.findSeat(id).ifPresent(seat -> revivals.add(seat.name())));
 		}
 		root.add("nightDeaths", deaths);
+		root.add("nightRevivals", revivals);
 		root.addProperty("nightDeathsShown", session.nightDeathsShown);
 
 		JsonArray sheet = new JsonArray();
@@ -207,6 +237,8 @@ public final class Snapshots {
 			o.addProperty("max", p.maxTargets());
 			o.addProperty("allowSelf", p.allowSelf());
 			o.addProperty("automatic", p.automatic());
+			o.addProperty("characters", p.characters());
+			o.addProperty("ask", p.ask());
 			o.add("warnings", strings(p.warnings()));
 			root.add("prompt", o);
 		}
@@ -307,7 +339,10 @@ public final class Snapshots {
 
 	/** A seat as the Grimoire has it: who sits there, their character and alignment, and the reminder tokens beside them. */
 	private static JsonObject grimoireSeat(Controller.Session session, Seat seat) {
-		JsonObject s = publicSeat(seat);
+		JsonObject s = publicSeat(session.game, seat);
+		// The Grimoire has it as it is, whatever the town has been told so far.
+		s.addProperty("alive", seat.isAlive());
+		s.addProperty("ghost", seat.hasGhostVote());
 		s.add("char", seat.hasRole() ? character(seat.trueRole()) : JsonNull.INSTANCE);
 		boolean misled = seat.hasRole() && !seat.shownRole().id().equals(seat.trueRole().id());
 		s.add("believes", misled ? character(seat.shownRole()) : JsonNull.INSTANCE);
@@ -514,7 +549,9 @@ public final class Snapshots {
 		root.addProperty("phase", game.phase().name().toLowerCase(Locale.ROOT));
 		root.addProperty("day", game.day());
 		root.addProperty("night", game.night());
-		root.addProperty("threshold", game.voteThreshold());
+		// The votes the open vote needs (an exile counts every player, an execution the living). For the Storyteller,
+		// as it is; for a player, by what the town knows (the night's deaths come out at dawn).
+		root.addProperty("threshold", "storyteller".equals(role) ? game.currentThreshold() : game.publicCurrentThreshold());
 		root.add("characters", characters(pool));
 		// Public to everyone: the script's name, the Fabled and Loric in play, and the order the script's characters
 		// wake in (the night tabs of the grimoire).
@@ -529,12 +566,13 @@ public final class Snapshots {
 		return root;
 	}
 
-	private static JsonObject publicSeat(Seat seat) {
+	/** A seat as everyone knows it: who dies or comes back to life in the night shows at dawn. */
+	private static JsonObject publicSeat(Game game, Seat seat) {
 		JsonObject o = new JsonObject();
 		o.addProperty("id", seat.id());
 		o.addProperty("name", seat.name());
-		o.addProperty("alive", seat.isAlive());
-		o.addProperty("ghost", seat.hasGhostVote());
+		o.addProperty("alive", game.looksAlive(seat));
+		o.addProperty("ghost", game.looksToHaveGhostVote(seat));
 		o.addProperty("connected", seat.isConnected());
 		o.addProperty("traveller", seat.isTraveller() ? seat.trueRole().name() : null);
 		// The player's Minecraft UUID, for their face in the grimoire. Public: everyone sees who's playing.
@@ -661,6 +699,19 @@ public final class Snapshots {
 		JsonArray array = new JsonArray();
 		roles.forEach(r -> array.add(character(r)));
 		return array;
+	}
+
+	/** How many more Outsiders (in place of as many Townsfolk) a game has with this character in play; fewer, below 0. */
+	private static int outsidersAdded(RoleDefinition role) {
+		if (role.behaviour() == null) {
+			return 0;
+		}
+		try {
+			dev.clocktower.core.Distribution usual = new dev.clocktower.core.Distribution(9, 4, 3, 1);
+			return dev.clocktower.core.ability.Abilities.create(role.behaviour()).adjustDistribution(usual).outsiders() - usual.outsiders();
+		} catch (RuntimeException e) {
+			return 0;
+		}
 	}
 
 	static JsonObject character(RoleDefinition role) {

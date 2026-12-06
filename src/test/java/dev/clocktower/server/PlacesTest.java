@@ -75,8 +75,8 @@ class PlacesTest {
 		assertNull(saved().circle().seat(0), "the other seats stay on the circle");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("summon minecraft:cushion 10.5 70.28 -4.5") && c.contains("\"ct_s2\"")),
 			"the cushion is where the Storyteller stood, on the seat of its chair");
-		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run tp " + p(2).id() + " 10.5 70.53 -4.5 ")),
-			"and the player sits there");
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as " + p(2).id()
+			+ " unless entity @s[tag=ct_seated] in minecraft:overworld run tp @s 10.5 70.53 -4.5 ")), "and the player sits there");
 		// The long hand turns towards that seat: from the centre (0.5, 0.5) towards (10.5, -4.5).
 		controller.next(host); // nominations happen by day
 		controller.nominate(host, "Player1", "Player2");
@@ -123,7 +123,7 @@ class PlacesTest {
 		}
 		assertTrue(commands.stream().noneMatch(c -> c.contains("ct_seated")), "players at home aren't pulled back to their seats");
 		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
-		assertTrue(commands.stream().anyMatch(c -> c.startsWith("ride " + p(1).id() + " mount")), "the town square seats everyone");
+		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as " + p(1).id() + " unless entity @s[tag=ct_seated] run ride @s mount")), "the town square seats everyone");
 		commands.clear();
 		for (int i = 0; i < 40; i++) {
 			controller.tick();

@@ -223,6 +223,12 @@ class SecondPlayTestTest {
 		return c;
 	}
 
+	private static List<Integer> seatIds(FakeMessenger messenger, UUID who) {
+		List<Integer> ids = new ArrayList<>();
+		messenger.lastState(who).getAsJsonArray("seats").forEach(s -> ids.add(s.getAsJsonObject().get("id").getAsInt()));
+		return ids;
+	}
+
 	private static List<String> names(FakeMessenger messenger, UUID who) {
 		List<String> names = new ArrayList<>();
 		messenger.lastState(who).getAsJsonArray("seats").forEach(s -> names.add(s.getAsJsonObject().get("name").getAsString()));
@@ -258,7 +264,13 @@ class SecondPlayTestTest {
 		c.handleAction(host, "{\"a\":\"seat.clear\"}");
 		assertEquals(List.of("Ann"), names(messenger, host.id()));
 		c.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":2}");
-		assertEquals(List.of("Seat 2"), names(messenger, host.id()));
+		assertEquals(List.of("Seat 1"), names(messenger, host.id()), "an empty seat is called by its place in the circle");
+		// ...whatever was added or taken away before it.
+		c.handleAction(host, "{\"a\":\"seat.add\"}");
+		c.handleAction(host, "{\"a\":\"seat.add\"}");
+		assertEquals(List.of("Seat 1", "Seat 2", "Seat 3"), names(messenger, host.id()));
+		c.handleAction(host, "{\"a\":\"remove\",\"seat\":" + seatIds(messenger, host.id()).get(0) + "}");
+		assertEquals(List.of("Seat 1", "Seat 2"), names(messenger, host.id()));
 		c.handleAction(host, "{\"a\":\"seat.clear\",\"all\":true}");
 		assertEquals(List.of(), names(messenger, host.id()));
 	}

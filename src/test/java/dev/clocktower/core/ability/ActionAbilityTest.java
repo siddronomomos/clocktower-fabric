@@ -109,17 +109,6 @@ class ActionAbilityTest {
 	}
 
 	@Test
-	void noDashiiSuggestsTheKillAndPoisoningTheNeighbours() {
-		Table t = Table.of("empath", "poisoner", "washerwoman", "nodashii", "investigator").toNightTwo();
-		AbilityResult result = t.nightApplied(4, 1);
-		assertEquals(3, result.suggestions().size());
-		assertFalse(t.seat(1).isAlive());
-		assertTrue(t.game().hasEffect(5, TokenEffect.POISONED));
-		assertTrue(t.game().hasEffect(2, TokenEffect.POISONED));
-		assertFalse(t.game().hasEffect(3, TokenEffect.POISONED));
-	}
-
-	@Test
 	void assassinCanWaitThenSuggestsAKillThroughProtectionOnce() {
 		Table t = Table.of("monk", "assassin", "washerwoman", "imp", "empath").toNightTwo();
 		t.night(2);
@@ -214,8 +203,164 @@ class ActionAbilityTest {
 
 	@Test
 	void charactersWithoutABehaviourHaveNoPrompts() {
-		Table t = Table.of("butler", "poisoner", "washerwoman", "imp", "empath").start();
+		Table t = Table.of("recluse", "poisoner", "washerwoman", "imp", "empath").start();
 		assertTrue(t.runner().nightPrompt(1).isEmpty());
 		assertThrows(GameRuleException.class, () -> t.night(1));
+	}
+
+	@Test
+	void aTownsfolkWhoNominatesTheVirginIsExecutedOnTheSpot() {
+		Table t = Table.of("virgin", "poisoner", "washerwoman", "imp", "undertaker").start().next();
+		t.game().nominate(3, 1);
+		Suggestion execute = t.runner().pendingSuggestions().getFirst();
+		assertEquals("Execute P3 (Townsfolk nominated the Virgin)", execute.text());
+		assertTrue(t.seat(3).isAlive(), "the mod only suggests");
+		t.runner().apply(execute.id());
+		assertFalse(t.seat(3).isAlive());
+		assertTrue(t.game().executedToday(), "it is today's execution");
+		assertTrue(t.game().currentVote().isEmpty(), "and the vote on the Virgin isn't counted");
+		RuleWarning closed = assertThrows(RuleWarning.class, () -> t.game().nominate(5, 2));
+		assertEquals(List.of("There has already been an execution today, so nominations are normally closed."), closed.warnings());
+		t.next();
+		assertEquals("The player executed today, P3, is the Washerwoman.", t.night(5).suggestedInfo(), "the Undertaker sees it as any execution");
+	}
+
+	@Test
+	void theVirginIsSpentByWhoeverNominatesHerFirst() {
+		Table t = Table.of("virgin", "poisoner", "washerwoman", "imp", "empath").start().next();
+		t.game().drainOutbox();
+		t.game().nominate(2, 1);
+		assertTrue(t.runner().pendingSuggestions().isEmpty(), "the Poisoner is no Townsfolk");
+		assertTrue(t.game().drainOutbox().stream().anyMatch(m -> m.audience().equals(dev.clocktower.core.Audience.storyteller())
+			&& m.text().equals("Virgin (P1) was nominated for the first time by P2 (Poisoner); nothing happens.")),
+			"the Storyteller is told who it was: a Spy's nomination is theirs to rule on");
+		t.game().closeVote();
+		t.next().next();
+		t.game().nominate(3, 1);
+		assertTrue(t.runner().pendingSuggestions().isEmpty(), "only the first time");
+	}
+
+	@Test
+	void aPoisonedVirginExecutesNobodyAndIsSpentAllTheSame() {
+		Table t = Table.of("virgin", "poisoner", "washerwoman", "imp", "empath").start();
+		t.nightApplied(2, 1);
+		t.next();
+		t.game().nominate(3, 1);
+		assertTrue(t.runner().pendingSuggestions().isEmpty());
+		t.game().closeVote();
+		t.next();
+		t.applyAll(); // dusk: the poison ends
+		t.next();
+		t.game().nominate(5, 1);
+		assertTrue(t.runner().pendingSuggestions().isEmpty(), "her one time has gone");
+	}
+
+	@Test
+	void theButlersMasterIsAReminderTokenUntilDusk() {
+		Table t = Table.of("butler", "poisoner", "washerwoman", "imp", "empath").start();
+		AbilityResult chosen = t.nightApplied(1, 3);
+		assertEquals("Place \"Master\" on P3 (until dusk)", chosen.suggestions().getFirst().text());
+		assertEquals("Master", t.game().remindersOn(3).getFirst().label());
+		assertEquals("butler", t.game().remindersOn(3).getFirst().sourceRoleId(), "the Butler's own token, with its picture");
+		assertFalse(t.game().abilityIsBroken(3), "it does nothing by itself");
+		t.next();
+		assertTrue(t.runner().pendingSuggestions().isEmpty(), "it lasts through the day");
+		t.next();
+		assertTrue(t.runner().pendingSuggestions().getFirst().text().startsWith("It's dusk"));
+		RuleWarning self = assertThrows(RuleWarning.class, () -> t.night(1, 1));
+		assertEquals(List.of("Butler (P1) normally can't choose themselves."), self.warnings());
+	}
+
+	@Test
+	void aPoisonedButlerHasNoMaster() {
+		Table t = Table.of("butler", "poisoner", "washerwoman", "imp", "empath").start();
+		t.nightApplied(2, 1);
+		AbilityResult chosen = t.night(1, 3);
+		assertFalse(chosen.worked());
+		assertTrue(chosen.suggestions().isEmpty());
+	}
+
+	@Test
+	void theSoldierAndTheMayorAreFlaggedWhenTheDemonAttacksThem() {
+		Table t = Table.of("soldier", "poisoner", "mayor", "imp", "empath").toNightTwo();
+		AbilityResult onSoldier = t.night(4, 1);
+		assertEquals("Kill P1 (Soldier!)", onSoldier.suggestions().getFirst().text(), "suggested all the same: the Storyteller decides");
+		assertTrue(onSoldier.storytellerNote().endsWith("P1 would die, but: Soldier."), onSoldier.storytellerNote());
+		t.runner().dismiss(onSoldier.suggestions().getFirst().id());
+		t.next().next();
+		assertEquals("Kill P3 (Mayor!)", t.night(4, 3).suggestions().getFirst().text());
+	}
+
+	private static List<String> waiting(Table t) {
+		return t.runner().pendingSuggestions().stream().map(Suggestion::text).toList();
+	}
+
+	private static void apply(Table t, String text) {
+		t.runner().apply(t.runner().pendingSuggestions().stream().filter(s -> s.text().equals(text)).findFirst().orElseThrow().id());
+	}
+
+	@Test
+	void anImpWhoKillsThemselvesPassesOnToAMinionOfTheStorytellersChoice() {
+		Table t = Table.of("washerwoman", "poisoner", "chef", "imp", "baron", "empath", "monk").toNightTwo();
+		t.nightApplied(4, 4);
+		assertFalse(t.seat(4).isAlive());
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "for now, the Demon is dead");
+		assertEquals(List.of("P2 (Poisoner) becomes the Imp", "Or P5 (Baron) becomes the Imp"), waiting(t));
+
+		apply(t, "Or P5 (Baron) becomes the Imp");
+		assertEquals("imp", t.seat(5).trueRole().id());
+		assertEquals("poisoner", t.seat(2).trueRole().id(), "one of them: the other suggestion is gone");
+		assertTrue(t.game().pendingWin().isEmpty(), "the game goes on");
+		assertEquals(List.of("Tell P5 who they are"), waiting(t));
+		t.applyAll();
+		assertEquals("You are: Imp, evil", t.seat(5).inbox().getLast().text());
+		assertEquals(new AbilityRunner.Wake(false, "not tonight"), t.runner().wakeTonight(5), "the new Imp doesn't act tonight");
+		t.next().next();
+		assertTrue(t.runner().wakeTonight(5).wakes(), "and kills from the next night");
+	}
+
+	@Test
+	void theScarletWomanAndNoOtherMinionTakesOverFromAnImpWhoKillsThemselves() {
+		Table t = Table.of("washerwoman", "scarletwoman", "chef", "imp", "baron", "empath", "monk").toNightTwo();
+		t.nightApplied(4, 4);
+		assertEquals(List.of("P2 (Scarlet Woman) becomes the Imp"), waiting(t), "five or more alive: it must be her");
+		t.applyAll();
+		assertEquals("imp", t.seat(2).trueRole().id());
+		assertTrue(t.game().pendingWin().isEmpty());
+		assertEquals(List.of("Tell P2 who they are"), waiting(t));
+	}
+
+	@Test
+	void withFewerThanFiveAliveTheScarletWomanIsOneMinionAmongTheOthers() {
+		Table t = Table.of("washerwoman", "scarletwoman", "chef", "imp", "baron").start().next();
+		t.game().kill(1, DeathCause.DAY_KILL);
+		t.next();
+		t.nightApplied(4, 4);
+		assertEquals(List.of("P2 (Scarlet Woman) becomes the Imp", "Or P5 (Baron) becomes the Imp"), waiting(t));
+	}
+
+	@Test
+	void anImpWithNoMinionLeftPassesNothingOnAndNeitherDoesOneKilledOtherwise() {
+		Table t = Table.of("washerwoman", "poisoner", "chef", "imp", "empath").start().next();
+		t.game().execute(2, true);
+		t.next();
+		t.nightApplied(4, 4);
+		assertEquals(List.of(), waiting(t));
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "good wins");
+
+		Table slain = Table.of("washerwoman", "poisoner", "chef", "imp", "empath").toNightTwo();
+		slain.nightApplied(4, 3);
+		slain.game().kill(4, DeathCause.NIGHT_KILL);
+		assertEquals(List.of(), waiting(slain), "the Imp didn't choose themself");
+	}
+
+	@Test
+	void aPoisonedSoldierIsNobodySpecialAndTheAssassinKillsOneAnyway() {
+		Table t = Table.of("soldier", "poisoner", "washerwoman", "imp", "empath").toNightTwo();
+		t.nightApplied(2, 1);
+		assertEquals("Kill P1", t.night(4, 1).suggestions().getFirst().text());
+
+		Table bmr = Table.of("soldier", "assassin", "washerwoman", "imp", "empath").toNightTwo();
+		assertEquals("Kill P1 (even if protected)", bmr.night(2, 1).suggestions().getFirst().text(), "safe from the Demon only");
 	}
 }

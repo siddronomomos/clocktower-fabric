@@ -16,12 +16,31 @@ import java.util.List;
  * @param effect the change itself
  */
 public record Suggestion(int id, String text, Effect effect) {
-	public sealed interface Effect permits PlaceToken, RemoveTokens, Kill, RemoveGhostVote, ChangeCharacter, DeclareWin {
+	public sealed interface Effect permits PlaceToken, RemoveTokens, Kill, Execute, Revive, ShowCard, RemoveGhostVote, ChangeCharacter,
+		TellCharacter, LivesOn, PlayOn, DeclareWin {
 	}
 
-	/** Place a reminder token, removed again (by suggestion) at the given expiry. */
+	/**
+	 * A Demon that has just died lives on, dead to everyone's eyes only (the Zombuul's first death). A win that waits
+	 * because the Demon died is dismissed.
+	 */
+	public record LivesOn(int seatId) implements Effect {
+	}
+
+	/**
+	 * The game is played for one more day though the Demon is dead (the Mastermind). A win that waits because the
+	 * Demon died is dismissed.
+	 */
+	public record PlayOn(int ownerSeatId) implements Effect {
+	}
+
+	/**
+	 * Place a reminder token, removed again (by suggestion) at the given expiry.
+	 *
+	 * @param days for a token that lasts until a later day's dusk: how many days after the one it was suggested on
+	 */
 	public record PlaceToken(String sourceRoleId, String label, int seatId, TokenEffect tokenEffect,
-	                         AbilityContext.Expiry expiry, int ownerSeatId) implements Effect {
+	                         AbilityContext.Expiry expiry, int ownerSeatId, int days) implements Effect {
 	}
 
 	public record RemoveTokens(List<Integer> tokenIds) implements Effect {
@@ -30,7 +49,41 @@ public record Suggestion(int id, String text, Effect effect) {
 		}
 	}
 
-	public record Kill(int seatId, DeathCause cause) implements Effect {
+	/**
+	 * Kill a player.
+	 *
+	 * @param byDemon true for the Demon's own kill: abilities that hear of the death know whose doing it was (the
+	 *                Grandmother's)
+	 */
+	public record Kill(int seatId, DeathCause cause, boolean byDemon) implements Effect {
+		public Kill(int seatId, DeathCause cause) {
+			this(seatId, cause, false);
+		}
+	}
+
+	/**
+	 * Execute a player at once: today's execution. The nomination it came from ends there, its vote uncounted.
+	 *
+	 * @param nominationId the nomination that set it off, or -1
+	 */
+	public record Execute(int seatId, int nominationId) implements Effect {
+	}
+
+	/** Bring a dead player back to life. */
+	public record Revive(int seatId) implements Effect {
+	}
+
+	/**
+	 * Show a player a night card: what another player's ability tells them (the Demon, who the Exorcist is).
+	 *
+	 * @param card  the card's id, e.g. {@code this_character_selected_you}
+	 * @param title what that card says
+	 * @param parts what is on it, in order
+	 */
+	public record ShowCard(int seatId, String card, String title, List<AbilityResult.Part> parts) implements Effect {
+		public ShowCard {
+			parts = List.copyOf(parts);
+		}
 	}
 
 	public record RemoveGhostVote(int seatId) implements Effect {
@@ -39,8 +92,17 @@ public record Suggestion(int id, String text, Effect effect) {
 	/**
 	 * @param replacesDeadDemon true if this makes a new Demon after the old one died, so a waiting
 	 *                          "the Demon is dead" win is dismissed when it's applied
+	 * @param thenTell          true if the player is woken to be told at once (a Pit-Hag's doing): once it is
+	 *                          applied, telling them who they are is the next suggestion
 	 */
-	public record ChangeCharacter(int seatId, RoleDefinition role, boolean replacesDeadDemon) implements Effect {
+	public record ChangeCharacter(int seatId, RoleDefinition role, boolean replacesDeadDemon, boolean thenTell) implements Effect {
+		public ChangeCharacter(int seatId, RoleDefinition role, boolean replacesDeadDemon) {
+			this(seatId, role, replacesDeadDemon, false);
+		}
+	}
+
+	/** Tell a player who they are now: a "You are" card with their character and alignment, as the grimoire has them. */
+	public record TellCharacter(int seatId) implements Effect {
 	}
 
 	public record DeclareWin(Team team, String reason) implements Effect {

@@ -71,7 +71,8 @@ Everything is done from the grimoire: press **G**. See **[docs/GRIMOIRE.md](docs
 **[docs/CIRCLE.md](docs/CIRCLE.md)**. The short version, for the Storyteller:
 
 1. Press **G** and *Start a new game*. Then choose the edition (**2**), the seats (**1**), the characters (**5**), the
-   Demon's bluffs (BLUFFS tab: never chosen for you), and *Send characters*.
+   Demon's bluffs (BLUFFS tab: never chosen for you), and *Send characters*. (It says so first if anything is
+   unusual: the wrong numbers, or no circle built yet.)
 2. Once per world, press **3** for the **Town** screen: stand in the middle and press *Build circle here*, and set
    each seat's home and door, and the public places. They are kept with the world and belong to the seat numbers.
 3. At night, the night order comes in your chat: each line has **[TP]** to go to that player and **[Card]** to open
@@ -132,7 +133,7 @@ among other things requires community content to be free and non-commercial.
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
 | `src/main/java/dev/clocktower/mc` | Minecraft glue: networking, the few `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The official characters' data, and which behaviour runs each |
-| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, the HUD at the top of the screen, the G, H and J keys, the follow glow and see-through souls (`mixin/`); never loaded on a dedicated server |
+| `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, the HUD at the top of the screen, the G, Y and J keys, the follow glow and see-through souls (`mixin/`); never loaded on a dedicated server |
 | `resourcepack/clocktower-animations` | The animation pack (for Entity Model Features and Entity Texture Features): the shows' figures and their acting |
 | `src/test/java` | Unit tests |
 

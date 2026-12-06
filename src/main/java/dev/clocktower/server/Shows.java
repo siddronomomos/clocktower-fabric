@@ -234,6 +234,11 @@ final class Shows {
 	private record Staging(double from, double eye, double far, double[] lookAt, int dead) {
 	}
 
+	/** How many ticks into an execution of this style the condemned is seen to die or be spared; 0 when none would be shown. */
+	int executionOutcomeTicks(ExecutionStyle style) {
+		return circle().placed() && stage.settings().executionAnimation() ? staging(style).dead() : 0;
+	}
+
 	private static Staging staging(ExecutionStyle style) {
 		return switch (style) {
 			case AXE -> new Staging(-22, 1.5, 2.7, new double[] {0.35, 1.1, -0.3}, AXE_CHOP);
@@ -2676,13 +2681,22 @@ final class Shows {
 	/**
 	 * A player comes back to life, at their seat: a column of light comes down, an angel descends beside the seat,
 	 * the player's soul floats down the light into the seat, and in a burst of light they sit there again, alive.
-	 * The angel blesses them and rises away.
+	 * The angel blesses them and rises away. It starts {@code delay} ticks from now.
 	 */
-	void revive(SeatView seat) {
+	void revive(SeatView seat, int delay) {
 		Spot s = spot(seat);
 		if (s == null || !stage.settings().executionAnimation()) {
 			return;
 		}
+		startsAt = Math.max(0, delay);
+		try {
+			reviveShow(s, seat);
+		} finally {
+			startsAt = 0;
+		}
+	}
+
+	private void reviveShow(Spot s, SeatView seat) {
 		String tag = REVIVE + "_" + seat.seatId();
 		String angel = tag + "_angel";
 		String soul = tag + "_soul";
@@ -2693,9 +2707,9 @@ final class Shows {
 		float in = s.facingIn();
 		// Everyone sees it from inside the circle, a little above and to one side of the seat, the angel on the other.
 		Camera camera = new Camera(s.point(-3.9, -1.6, 2.4 + EYE), s.point(0.2, 0.5, 1.4));
-		stage.audience(0, REVIVE_END, seat.seatId(), watcher -> toCamera(watcher, camera));
+		stage.audience(startsAt, startsAt + REVIVE_END, seat.seatId(), watcher -> toCamera(watcher, camera));
 		// Their seat stays a dead player's until they sit in it again, alive.
-		stage.holdLook(seat.seatId(), REVIVE_BACK);
+		stage.holdLook(seat.seatId(), startsAt + REVIVE_BACK);
 		List<String> start = new ArrayList<>(toCamera(seat, camera));
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
 		start.addAll(clock(false));
@@ -3907,9 +3921,12 @@ final class Shows {
 	 */
 	private void finish(int tick, SeatView seat) {
 		if (seat.player() != null) {
-			stage.seatAfter(tick, seat);
+			stage.seatAfter(startsAt + tick, seat);
 		}
 	}
+
+	/** How many ticks from now the show being laid out begins: every tick given to {@link #at} counts from there. */
+	private int startsAt;
 
 	// ================================================================ commands
 
@@ -3922,11 +3939,11 @@ final class Shows {
 	}
 
 	private void at(int tick, String... commands) {
-		stage.schedule(tick, List.of(commands));
+		stage.schedule(startsAt + tick, List.of(commands));
 	}
 
 	private void at(int tick, List<String> commands) {
-		stage.schedule(tick, commands);
+		stage.schedule(startsAt + tick, commands);
 	}
 
 	/** The centre of the circle, {@code up} blocks above the floor, as "x y z". */

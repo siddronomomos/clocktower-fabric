@@ -11,6 +11,16 @@ import dev.clocktower.client.ui.CtMenu;
 final class LobbyScreen extends GrimoireScreen {
 	LobbyScreen() {
 		super("Clocktower");
+		// A sheet left open in the last game has nothing on it here.
+		if (EdgeTabs.closeSheets()) {
+			EdgeTabs.openRight(EdgeTabs.INFO);
+		}
+	}
+
+	/** With no seat in a game there is nothing for the sheets to show: only INFO. */
+	@Override
+	protected boolean hasSheets() {
+		return false;
 	}
 
 	@Override
@@ -136,12 +146,20 @@ final class LobbyScreen extends GrimoireScreen {
 	@Override
 	protected void seatMenu(JsonObject seat, CtMenu m) {
 		int id = ClientState.integer(seat, "id", -1);
+		if (ClientState.bool(seat, "empty")) {
+			// Nobody to follow: the seat is there to be taken.
+			m.add("Take this seat", () -> ClientState.act("seat.claim", "seat", id));
+			return;
+		}
 		m.add(ClientState.integer(ClientState.state(), "following", -1) == id ? "Stop following" : "Follow",
 			() -> ClientState.act("follow", "seat", id));
 	}
 
 	@Override
 	protected List<String> seatHints(JsonObject seat, boolean onTop) {
+		if (ClientState.bool(seat, "empty")) {
+			return List.of("Click: take this seat");
+		}
 		return List.of(ClientState.integer(ClientState.state(), "following", -1) == ClientState.integer(seat, "id", -1)
 			? "Click: stop following" : "Click: follow (they glow for you)");
 	}

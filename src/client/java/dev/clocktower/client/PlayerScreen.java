@@ -121,14 +121,15 @@ final class PlayerScreen extends GrimoireScreen {
 		if (day != null) {
 			heading("discussion".equals(ClientState.str(day, "part", "")) ? "Discussion" : "Nominations");
 			text("discussion".equals(ClientState.str(day, "part", ""))
-				? "Talk to anyone, privately or publicly. Nominations open when the time is up."
+				? "Talk to anyone, privately or publicly. Nominations open when "
+					+ (ClientState.daySecondsLeft() < 0 ? "the Storyteller says." : "the time is up.")
 				: "Stay in your seat. The Storyteller records nominations; vote here.", GREY);
 		}
 
 		JsonObject result = ClientState.obj(s, "result");
 		if (result != null) {
 			heading("Game over");
-			text(ClientState.str(result, "team", "") + " won. " + ClientState.str(result, "reason", ""), WHITE);
+			text(capital(ClientState.str(result, "team", "")) + " won. " + ClientState.str(result, "reason", ""), WHITE);
 		} else if ("ended".equals(ClientState.str(s, "phase", ""))) {
 			// Who won is the Storyteller's to show, as who was who is.
 			heading("Game over");
@@ -151,7 +152,7 @@ final class PlayerScreen extends GrimoireScreen {
 			boolean exile = "exile".equals(ClientState.str(vote, "kind", ""));
 			heading(exile ? "Exile vote" : "Vote");
 			text(seatName(ClientState.integer(vote, "nominator", -1)) + (exile ? " calls for the exile of " : " nominated ")
-				+ seatName(ClientState.integer(vote, "nominee", -1)) + ". " + ClientState.ints(vote, "hands").size() + " hands up, "
+				+ seatName(ClientState.integer(vote, "nominee", -1)) + ". " + handsUp(ClientState.ints(vote, "hands").size()) + ", "
 				+ ClientState.integer(s, "threshold", 0) + " needed.", WHITE);
 			JsonObject clock = ClientState.obj(vote, "clock");
 			if (clock != null) {
@@ -166,14 +167,19 @@ final class PlayerScreen extends GrimoireScreen {
 				boolean up = ClientState.bool(vote, "myHand");
 				centre("✋ Down", up ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("vote", "raised", false));
 				centre("✋ Up", up ? CtButton.Style.PRIMARY : CtButton.Style.NORMAL, () -> ClientState.act("vote", "raised", true));
-				text("Raise or lower your hand with the two buttons in the middle of the table (or your hand item).", GREY);
+				text("Raise or lower your hand with the two ✋ buttons by the table (or your hand item).", GREY);
+				boolean dead = ClientState.objects(s, "seats").stream()
+					.anyMatch(seat -> ClientState.integer(seat, "id", -1) == mySeat() && !ClientState.bool(seat, "alive"));
+				if (dead && !exile) {
+					text("You are dead: this is your one vote. It is spent if your hand is up when the clock reaches you.", GOLD);
+				}
 			} else {
 				text("You have no vote left.", GREY);
 			}
 		}
 
 		gap(4);
-		text("Click a player to guess their character. Right-click for reminder tokens. Only you can see these.", GREY);
+		text("Click a player to guess their character; right-click for your own reminder tokens. Only you can see these.", GREY);
 
 		List<String> inbox = ClientState.strings(s, "inbox");
 		if (!inbox.isEmpty()) {
@@ -292,8 +298,8 @@ final class PlayerScreen extends GrimoireScreen {
 			return "evil".equals(ClientState.str(revealed, "team", "")) ? EVIL : GOOD;
 		}
 		if (id == mySeat()) {
-			String team = ClientState.str(ClientState.obj(ClientState.state(), "me"), "team", null);
-			return "evil".equals(team) ? EVIL : GOOD;
+			// (As the icon on it is: the alignment they were told, or else their character's usual one.)
+			return "evil".equals(seatTeam(seat)) ? EVIL : GOOD;
 		}
 		return NEUTRAL;
 	}
@@ -358,6 +364,8 @@ final class PlayerScreen extends GrimoireScreen {
 				m.add("Clear guess", () -> ClientState.act("guess", "seat", id, "character", null));
 			}
 		}
+		// (The same as the faint purple token on the inner side of theirs.)
+		m.add("Add a reminder token…", () -> pickToken(id));
 	}
 
 	/** A player's own reminder tokens are added from the faint purple token on the inner side of a player's token. */

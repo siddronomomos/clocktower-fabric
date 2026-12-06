@@ -2,11 +2,13 @@ package dev.clocktower.core.ability;
 
 import dev.clocktower.core.ability.AbilityResult.Part;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
+import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -305,7 +307,31 @@ final class NightInfoAbilities {
 	/** Grandmother: a good player and their character. */
 	static Ability goodPlayerCharacter(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
+		String token = s.text("token");
+		boolean diesIfDemonKills = s.bool("diesIfDemonKills");
 		return new Ability() {
+			/** Good players with a Townsfolk or an Outsider, other than themselves. */
+			private List<Seat> good(AbilityContext ctx) {
+				return ctx.game().seats().stream().filter(seat -> seat.id() != ctx.owner().id() && seat.hasRole() && seat.team() == Team.GOOD
+					&& (ctx.game().characterOf(seat).type() == CharacterType.TOWNSFOLK || ctx.game().characterOf(seat).type() == CharacterType.OUTSIDER))
+					.toList();
+			}
+
+			/** The player with this character's token beside them (the Grandchild), wherever the Storyteller put it. */
+			private Optional<Seat> marked(AbilityContext ctx) {
+				return token.isBlank() ? Optional.empty()
+					: ctx.game().seats().stream().filter(seat -> seat.id() != ctx.owner().id() && ctx.hasToken(seat, token)).findFirst();
+			}
+
+			/** With a token: one player is suggested for it as the game starts. Who it goes on is the Storyteller's choice. */
+			@Override
+			public void onGameStart(AbilityContext ctx) {
+				List<Seat> good = good(ctx);
+				if (!token.isBlank() && !ctx.broken() && marked(ctx).isEmpty() && !good.isEmpty()) {
+					ctx.suggestToken(token, good.get(ctx.random().nextInt(good.size())), TokenEffect.NONE, AbilityContext.Expiry.NEVER);
+				}
+			}
+
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight)
@@ -313,16 +339,26 @@ final class NightInfoAbilities {
 					: Optional.empty();
 			}
 
+			/** The player with the token, if one has it; else a good player at random. */
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
-				List<Seat> good = ctx.game().seats().stream()
-					.filter(seat -> seat.id() != ctx.owner().id() && seat.hasRole() && seat.team() == Team.GOOD).toList();
-				if (good.isEmpty()) {
+				List<Seat> good = good(ctx);
+				Optional<Seat> mark = marked(ctx);
+				if (mark.isEmpty() && good.isEmpty()) {
 					return ctx.info("There is no other good player.");
 				}
-				Seat grandchild = good.get(ctx.random().nextInt(good.size()));
+				Seat grandchild = mark.orElseGet(() -> good.get(ctx.random().nextInt(good.size())));
 				return ctx.info(grandchild.name() + " is the " + ctx.game().characterOf(grandchild).name() + ".", Part.player(grandchild),
 					Part.character(ctx.game().characterOf(grandchild)));
+			}
+
+			/** With {@code diesIfDemonKills}: the Demon's kill on the player with the token is followed by this player's death. */
+			@Override
+			public void onDeath(AbilityContext ctx, Seat dead, DeathCause cause) {
+				if (diesIfDemonKills && !token.isBlank() && dead.id() != ctx.owner().id() && ctx.killedByDemon() && ctx.owner().isAlive()
+					&& !ctx.broken() && ctx.hasToken(dead, token)) {
+					ctx.suggestKillUnlessSpared(ctx.owner(), DeathCause.NIGHT_KILL, false, ctx.role().name());
+				}
 			}
 		};
 	}
@@ -347,13 +383,48 @@ final class NightInfoAbilities {
 		};
 	}
 
-	/** Godfather (Outsiders): which characters of a type are in play. */
-	static Ability charactersOfType(Abilities.Settings s) {
+	/**
+	 * Mathematician, Juggler: how many of this character's reminder tokens with that label the Storyteller has placed
+	 * ("Abnormal" for each ability that went wrong, "Correct" for each right guess): the tally the tokens are for.
+	 * With {@code onlyNight}, on that night alone (the Juggler's second). At dawn their removal is suggested.
+	 */
+	static Ability countTokens(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
-		CharacterType type = s.type("type");
-		if (type == null) {
-			throw new GameRuleException("charactersOfType needs a type.");
-		}
+		String token = s.text("token");
+		int onlyNight = s.integer("onlyNight");
+		return new Ability() {
+			private List<dev.clocktower.core.ReminderToken> tally(AbilityContext ctx) {
+				return ctx.game().reminders().stream()
+					.filter(t -> t.sourceRoleId().equals(ctx.role().id()) && t.label().equalsIgnoreCase(token)).toList();
+			}
+
+			@Override
+			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
+				return nights.includes(firstNight) && (onlyNight == 0 || ctx.game().night() == onlyNight)
+					? Optional.of(Ability.prompt(ctx, "", 0, 0, false, false))
+					: Optional.empty();
+			}
+
+			@Override
+			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
+				int count = tally(ctx).size();
+				return ctx.info(count + " \"" + token + "\" token" + (count == 1 ? "" : "s") + " in the grimoire.", Part.number(count));
+			}
+
+			@Override
+			public void onDawn(AbilityContext ctx) {
+				List<dev.clocktower.core.ReminderToken> spent = tally(ctx);
+				if (!spent.isEmpty()) {
+					ctx.suggest("It's dawn: remove the " + ctx.role().name() + "'s \"" + token + "\" token" + (spent.size() == 1 ? "" : "s"),
+						new Suggestion.RemoveTokens(spent.stream().map(dev.clocktower.core.ReminderToken::id).toList()));
+				}
+			}
+		};
+	}
+
+	/** Spy: the Grimoire itself. Sent, it opens on their screen. */
+	static Ability seeGrimoire(Abilities.Settings s) {
+		Abilities.Nights nights = s.nights();
 		return new Ability() {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
@@ -364,6 +435,46 @@ final class NightInfoAbilities {
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
+				return ctx.info("The Grimoire.", Part.grimoire());
+			}
+		};
+	}
+
+	/**
+	 * Godfather (Outsiders): which characters of a type are in play. With {@code killIfDiedToday}, on the other nights
+	 * they choose a player to die when a character of that type died during the day.
+	 */
+	static Ability charactersOfType(Abilities.Settings s) {
+		Abilities.Nights nights = s.nights();
+		CharacterType type = s.type("type");
+		boolean killIfDiedToday = s.bool("killIfDiedToday");
+		if (type == null) {
+			throw new GameRuleException("charactersOfType needs a type.");
+		}
+		return new Ability() {
+			@Override
+			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
+				if (nights.includes(firstNight)) {
+					return Optional.of(Ability.prompt(ctx, "", 0, 0, false, false));
+				}
+				return killIfDiedToday && !firstNight && ctx.diedToday(type)
+					? Optional.of(Ability.prompt(ctx, "", 1, 1, true, false))
+					: Optional.empty();
+			}
+
+			@Override
+			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
+				if (!targets.isEmpty()) {
+					Seat target = targets.getFirst();
+					if (ctx.broken()) {
+						return ctx.effect("");
+					}
+					if (!target.isAlive()) {
+						return ctx.effect(target.name() + " is already dead; nothing would happen.");
+					}
+					List<String> spared = ctx.suggestKillUnlessSpared(target, DeathCause.NIGHT_KILL, false);
+					return ctx.effect(spared.isEmpty() ? target.name() + " would die." : target.name() + " would die, but: " + String.join(", ", spared) + ".");
+				}
 				List<RoleDefinition> roles = ctx.game().seats().stream().filter(seat -> seat.hasRole() && ctx.game().characterOf(seat).type() == type)
 					.map(seat -> ctx.game().characterOf(seat)).distinct().toList();
 				List<String> names = roles.stream().map(RoleDefinition::name).distinct().toList();

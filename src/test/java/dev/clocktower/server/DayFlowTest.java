@@ -128,7 +128,7 @@ class DayFlowTest {
 		assertTrue(sounds.contains(Stage.Sound.NOMINATIONS_OPEN));
 		assertTrue(chat.received(p(1).id(), "Nominations are open (5 minutes). Take your seats."));
 		assertEquals("nominations", day(p(1)).get("part").getAsString());
-		assertEquals(5, commands.stream().filter(c -> c.startsWith("ride ") && c.contains(" mount @e")).count(), "everyone sat down");
+		assertEquals(5, commands.stream().filter(c -> c.contains(" unless entity @s[tag=ct_seated] run ride @s mount @e")).count(), "everyone sat down");
 
 		commands.clear();
 		ticks(20);

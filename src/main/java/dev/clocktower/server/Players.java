@@ -26,11 +26,19 @@ public interface Players {
 	}
 
 	/**
-	 * Where someone stands, and the way they look ({@code yaw}: Minecraft's, 0 south, 90 west, 180 north, 270 east).
+	 * Where someone stands, the way they look ({@code yaw}: Minecraft's, 0 south, 90 west, 180 north, 270 east), and
+	 * how high their eyes are over their feet right now (lower when they sneak, crawl or lie in bed).
 	 */
-	record Location(String dimension, double x, double y, double z, float yaw) {
+	record Location(String dimension, double x, double y, double z, float yaw, double eyes) {
+		/** How high a standing person's eyes are. */
+		public static final double STANDING_EYES = 1.62;
+
 		public Location(String dimension, double x, double y, double z) {
 			this(dimension, x, y, z, 0f);
+		}
+
+		public Location(String dimension, double x, double y, double z, float yaw) {
+			this(dimension, x, y, z, yaw, STANDING_EYES);
 		}
 	}
 
@@ -39,6 +47,32 @@ public interface Players {
 
 	/** Where an online player is standing. */
 	Optional<Location> locationOf(UUID id);
+
+	/**
+	 * Whether a person fits at this spot, their feet at {@code y}: nothing solid is in the way. Without a world to
+	 * ask, they do.
+	 */
+	default boolean fits(String dimension, double x, double y, double z) {
+		return true;
+	}
+
+	/** Whether there is something to stand on right under this spot. Without a world to ask, there is. */
+	default boolean hasFloor(String dimension, double x, double y, double z) {
+		return true;
+	}
+
+	/** Whether this point is inside something solid (a wall, a roof, the ground). Without a world to ask, it isn't. */
+	default boolean solidAt(String dimension, double x, double y, double z) {
+		return false;
+	}
+
+	/**
+	 * Whether Minecraft's locator bar is on in this world: it shows every player which way the others are, through
+	 * walls and at any distance. Without a world to ask, it isn't.
+	 */
+	default boolean locatorBarOn() {
+		return false;
+	}
 
 	/** The online player with this name, ignoring case. */
 	default Optional<Person> named(String name) {

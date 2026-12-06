@@ -9,6 +9,14 @@ public interface Messenger {
 	void send(UUID player, Line line);
 
 	/**
+	 * Puts a card on a player's screen for something they have been told in the chat already, so that it isn't
+	 * written there a second time. With nothing better to show it with, it is a card's line.
+	 */
+	default void card(UUID player, String title, String detail) {
+		send(player, Line.card(title, detail));
+	}
+
+	/**
 	 * The player's latest grimoire state as JSON (see {@link Snapshots}), for the
 	 * grimoire screens. Players without the client mod can ignore it.
 	 */

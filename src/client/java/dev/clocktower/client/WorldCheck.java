@@ -133,6 +133,7 @@ public final class WorldCheck implements FabricClientGameTest {
 			lookAtCentre(server, me, x, y, z);
 			context.waitTicks(10);
 			shot(context, "1-night-seated");
+			playerInput(context, server, me);
 
 			// Day: a death, a nomination with raised hands, and a player marked for execution.
 			onController(server, c -> {
@@ -420,6 +421,22 @@ public final class WorldCheck implements FabricClientGameTest {
 			onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.home\"}"));
 			context.waitTicks(10);
 			expectNear(server, me, x - 8.5, y, z - 8.5, "sent home");
+			// The home's door on foot, with the key held down as a player holds it: out of the house, and in again.
+			if (insideOf(server, me) == null) {
+				findings.add("sent home, but the game doesn't have the player inside their home");
+			}
+			context.getInput().lookAt(0, 0);
+			context.getInput().holdKeyFor(options -> options.keyUp, 20);
+			context.waitTicks(5);
+			if (insideOf(server, me) != null) {
+				findings.add("the player walked out through their home's door, but the game still has them inside " + insideOf(server, me));
+			}
+			context.getInput().lookAt(180, 0);
+			context.getInput().holdKeyFor(options -> options.keyUp, 14);
+			context.waitTicks(5);
+			if (insideOf(server, me) == null) {
+				findings.add("the player walked back in through their home's door, but the game doesn't have them inside");
+			}
 			boolean withVoice = Boolean.getBoolean("clocktower.worldcheck.voice");
 			if (withVoice) {
 				// Simple Voice Chat is running: going home put this player alone in their home's voice group.
@@ -744,6 +761,138 @@ public final class WorldCheck implements FabricClientGameTest {
 	}
 
 	/** The player has the first seat, north of the centre: face south and look slightly down. */
+	/** What the game has this player inside of (their home, a place), or null. */
+	private static String insideOf(TestServerContext server, Actor who) {
+		return server.computeOnServer(s -> ClocktowerServer.controller().insideOf(who.id()).orElse(null));
+	}
+
+	/** The hotbar slot this player holds one of the game's items in ("grimoire", "hand", "ping"), or -1. */
+	private static int slotOf(TestServerContext server, Actor who, String item) {
+		return server.computeOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayer(who.id());
+			for (int slot = 0; p != null && slot < 9; slot++) {
+				if (ClocktowerServer.gameItem(p.getInventory().getItem(slot)).equals(item)) {
+					return slot;
+				}
+			}
+			return -1;
+		});
+	}
+
+	/** How many of the game's items this player carries, and how many lie about in the world. */
+	private static int[] gameItems(TestServerContext server, Actor who) {
+		return server.computeOnServer(s -> {
+			int carried = 0;
+			ServerPlayer p = s.getPlayerList().getPlayer(who.id());
+			for (int slot = 0; p != null && slot < p.getInventory().getContainerSize(); slot++) {
+				if (!ClocktowerServer.gameItem(p.getInventory().getItem(slot)).isEmpty()) {
+					carried++;
+				}
+			}
+			int lying = 0;
+			for (Entity e : s.overworld().getAllEntities()) {
+				if (e instanceof net.minecraft.world.entity.item.ItemEntity item && !ClocktowerServer.gameItem(item.getItem()).isEmpty()) {
+					lying++;
+				}
+			}
+			return new int[] {carried, lying};
+		});
+	}
+
+	/**
+	 * What a player does with their own hands, done with real key presses and mouse buttons (the rest of this check
+	 * goes through the server): the grimoire item and its key open and close their grimoire, a night card comes and
+	 * its answer goes back, and one of the game's items thrown away comes straight back.
+	 */
+	private void playerInput(ClientGameTestContext context, TestServerContext server, Actor me) {
+		int book = slotOf(server, me, "grimoire");
+		if (book < 0) {
+			findings.add("the game has started, but the player holds no grimoire item");
+		} else {
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(book));
+			context.waitTicks(3);
+			context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+			context.waitTicks(10);
+			if (!context.computeOnClient(client -> client.gui.screen() instanceof PlayerScreen)) {
+				findings.add("a right-click with the grimoire item in hand didn't open the player's grimoire");
+			}
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			context.waitTicks(3);
+			if (context.computeOnClient(client -> client.gui.screen() != null)) {
+				findings.add("Escape didn't close the player's grimoire");
+				context.runOnClient(client -> client.setScreenAndShow(null));
+			}
+		}
+		// Its key opens it, and the same key closes it again.
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		context.waitTicks(10);
+		if (!context.computeOnClient(client -> client.gui.screen() instanceof PlayerScreen)) {
+			findings.add("the grimoire's key (G) didn't open the player's grimoire");
+		}
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		context.waitTicks(3);
+		if (context.computeOnClient(client -> client.gui.screen() != null)) {
+			findings.add("the grimoire's key (G) didn't close the grimoire it had opened");
+			context.runOnClient(client -> client.setScreenAndShow(null));
+		}
+
+		// A night card there and back: the Storyteller's card reaches this player's game, and their answer is kept
+		// with what they have been told.
+		int mySeat = context.computeOnClient(client -> ClientState.integer(ClientState.ownState(), "seatId", -1));
+		int other = context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "seats").stream()
+			.mapToInt(seat -> ClientState.integer(seat, "id", -1)).filter(id -> id != mySeat).findFirst().orElse(-1));
+		onController(server, c -> c.handleAction(STORYTELLER, "{\"a\":\"card\",\"seat\":" + mySeat + ",\"card\":\"make_a_choice\",\"items\":[]}"));
+		context.waitTicks(10);
+		int cards = context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "nightCards").size());
+		if (cards == 0) {
+			findings.add("the Storyteller's night card didn't reach the player's game");
+		}
+		if (!context.computeOnClient(client -> client.gui.screen() instanceof NightCardScreen)) {
+			findings.add("the Storyteller's night card didn't open on the player's screen");
+		}
+		context.runOnClient(client -> {
+			com.google.gson.JsonObject answer = new com.google.gson.JsonObject();
+			answer.addProperty("k", "player");
+			answer.addProperty("v", String.valueOf(other));
+			com.google.gson.JsonArray items = new com.google.gson.JsonArray();
+			items.add(answer);
+			ClientState.act("card.reply", "items", items);
+		});
+		context.waitTicks(10);
+		List<String> told = context.computeOnClient(client -> ClientState.strings(ClientState.ownState(), "inbox"));
+		if (told.isEmpty() || !told.getLast().startsWith("You answered: ")) {
+			findings.add("the player's answer to a night card isn't kept with what they were told: " + told);
+		}
+		if (context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "nightCards").size()) <= cards) {
+			findings.add("the player's answer to a night card isn't shown on their own card");
+		}
+		// They put the card away, as a player does.
+		context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+		context.waitTicks(3);
+		if (context.computeOnClient(client -> client.gui.screen() != null)) {
+			findings.add("Escape didn't close the player's night card");
+			context.runOnClient(client -> client.setScreenAndShow(null));
+			context.waitTicks(2);
+		}
+
+		// One of the game's items, thrown away (Q): it comes straight back, and never lies on the ground for someone else.
+		int[] before = gameItems(server, me);
+		int held = slotOf(server, me, "hand");
+		if (held >= 0) {
+			context.runOnClient(client -> client.player.getInventory().setSelectedSlot(held));
+			context.waitTicks(3);
+			context.getInput().pressKey(options -> options.keyDrop);
+			context.waitTicks(10);
+			int[] after = gameItems(server, me);
+			if (after[0] != before[0] || after[1] != 0) {
+				findings.add("one of the game's items was thrown away: the player carried " + before[0] + " and now carries " + after[0]
+					+ ", and " + after[1] + " lie on the ground");
+			}
+		} else {
+			findings.add("the game has started, but the player holds no raise-hand item");
+		}
+	}
+
 	private void expectNear(TestServerContext server, Actor who, double x, double y, double z, String what) {
 		double[] at = server.computeOnServer(s -> {
 			ServerPlayer p = s.getPlayerList().getPlayer(who.id());

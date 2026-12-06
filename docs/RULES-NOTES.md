@@ -11,8 +11,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 1. **Player counts.** 5–15 players who aren't Travellers, using the standard Townsfolk/Outsider/Minion/Demon numbers.
    Travellers are extra, up to 20 seats in total. (`Distribution`, `Game.MAX_SEATS`)
 2. **Counts that differ from the standard numbers produce a warning, not an error**, because some characters change the
-   setup. A game with no Demon is refused. (`Game.start`)
-3. **The same character held twice** produces a warning, not an error. (`Game.start`)
+   setup. A game with no Demon is refused. The warning is said **before** the characters go out, with *Do it anyway*
+   or *Cancel* (#46); so is a world with no circle built, where nobody would be seated. (`Game.startWarnings`,
+   `Controller.startAsking`)
+3. **The same character held twice** produces a warning, not an error. (`Game.startWarnings`)
 4. **Demon bluffs** are normally up to 3 different good characters (Townsfolk or Outsiders) that nobody holds. Anything
    else is a warning the Storyteller can confirm (#46). **The mod never chooses them**: dealing, at random or the
    chosen characters, leaves them to the Storyteller. (`Game.setDemonBluffs`, `Dealer`)
@@ -45,7 +47,12 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     duplicates. (`NightOrderSheet`, `NightOrder`)
 11. **Dead players stay on the night sheet, flagged as dead.** Whether they act is the Storyteller's call, because some
     abilities work after death. (`NightStep.seatDead`)
-12. **Night deaths are announced together at dawn; day deaths are announced immediately.** (`Game.kill`, `Game.dawn`)
+12. **Night deaths are announced together at dawn; day deaths are announced immediately.** Until dawn a death in the
+    night is the Storyteller's alone: the town's grimoires, the seat in the world, the count of the living and the
+    votes needed show the town as it was at nightfall. The same goes for someone brought back to life in the night:
+    told and shown at dawn, after the deaths. Someone dead at dusk who is revived and killed again in the same night
+    is none of the town's business. A silent kill or revival (the Storyteller putting the grimoire right) is seen by
+    everyone at once. (`Game.kill`, `Game.dawn`, `Game.looksAlive`, `Controller.dawn`)
 
 ## Nominations and voting
 
@@ -72,9 +79,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 ## Travellers and exile
 
 20. **Anyone, alive or dead, may call for a Traveller's exile**, once per Traveller per day. Everyone may vote, and dead
-    players don't spend their ghost vote. The threshold is the same as for executions. An exiled Traveller dies (if
-    alive). An exile is **not** an execution and doesn't affect who is about to die. (`Game.callForExile`,
-    `Game.closeVote`) **(check)**
+    players don't spend their ghost vote. An exile needs **half of all the players, the dead ones too** (an execution
+    needs half of the living): with 8 players of whom 6 are alive, 4 votes exile and 3 execute. An exiled Traveller
+    dies (if alive). An exile is **not** an execution and doesn't affect who is about to die. (`Game.callForExile`,
+    `Game.exileThreshold`, `Game.closeVote`)
 21. **Travellers can also be nominated for execution** like any other player. (`Game.nominate`) **(check)**
 22. A Traveller may **leave** at any time without dying. Any hand they had raised is removed. Other players can't leave
     mid-game; a substitute takes over their seat instead. (`Game.travellerLeaves`, `Game.substitutePlayer`)
@@ -160,6 +168,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - a second exile call for a Traveller
     - a second execution in a day
     - evil info outside the first night or with fewer than 7 players
+    - Demon info with fewer than three bluffs chosen
+    - starting with unusual numbers, or with no circle built
     - unusual bluffs
     - waking or acting for a dead player
     - acting twice in a night
@@ -172,8 +182,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     raise and lower their own hands; the Storyteller counts the vote. (`Controller.nominate`, `vote`, `closeVote`)
 48. **Waking and info cards.** The Storyteller wakes and puts to sleep players, and shows them generic cards ("This is
     the Demon", "These characters are not in play", "You learn", custom text…) so any character, including custom ones,
-    can be run by hand. Cards are kept in the player's notes, like any private information. Everyone awake goes back to
-    sleep at dawn and dusk. (`Controller.wake`, `showCard`, `InfoCard`)
+    can be run by hand. Cards are kept in the player's notes, like any private information, and so is what the player
+    answered. Who a player is (when the game starts), Minion info and Demon info are cards too. Everyone awake goes
+    back to sleep at dawn and dusk. (`Controller.wake`, `showCard`, `InfoCard`)
 49. **Reminder tokens are private unless the Storyteller makes one public.** Making a token public announces it, and
     every player then sees it in their grimoire. (`Game.setReminderPublic`)
 
@@ -277,9 +288,60 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - The Chambermaid counts the players whose ability was worked out in the grimoire tonight (players woken by hand
       for an ability the mod doesn't run aren't counted).
     - The Flowergirl counts a Demon's raised hand in any of today's votes; the Town Crier any nomination by a Minion.
-    - No Dashii poisons both living neighbours (the official ability poisons the nearest Townsfolk on each side).
-    - The Godfather's behaviour is only its first-night information; its setup change (one more or one fewer
-      Outsider) is left to the Storyteller.
+    - The No Dashii's poison is two "Poisoned" tokens with no end, on the nearest Townsfolk each way round the circle
+      (other characters are passed by; a dead Townsfolk still counts). They are suggested as the game starts; at a
+      dawn after its Townsfolk neighbours have changed (a character changed, a new No Dashii, the No Dashii drunk or
+      sober again) the mod suggests where they go and where they come off, once; when it dies, taking them off.
+    - The Imp who chooses themself and dies is followed by one suggestion for each living Minion to become the Imp,
+      the Storyteller's choice, and then by telling them. A Scarlet Woman with five or more alive (Travellers not
+      counted) takes over instead, and then no other Minion is offered. A Demon who takes over in the night doesn't
+      wake to kill until the next night.
+    - The Grandmother's grandchild is the player with her "Grandchild" token: one good player (a Townsfolk or an
+      Outsider) is suggested for it as the game starts, unless she is drunk, and her answer names whoever has it. Her
+      death is suggested when the Demon's kill on them is applied from *To apply*; a death the Storyteller gives by
+      hand, an execution or another character's kill doesn't count.
+    - The Godfather learns the Outsiders on the first night, and on a later night wakes to kill only if an Outsider
+      died during that day (a death in the night doesn't count). Its setup change (one more or one fewer Outsider) is
+      left to the Storyteller.
+    - A kill that an ability stands in the way of is suggested all the same, with the reason beside it: a token that
+      protects (the Monk's against the Demon, the Innkeeper's against any death that night), the Soldier, the Mayor
+      (whose death may be someone else's: who is the Storyteller's call), a sober Sailor, the Fool's first death, a
+      Tea Lady's good neighbour. The same reasons, and a Devil's Advocate's token, are a warning before an execution.
+    - The Mayor's win is proposed as night falls, after a day with no execution and exactly three players alive,
+      Travellers among them.
+    - A Townsfolk who nominates the Virgin is executed on the Storyteller's click: it is the day's execution, and the
+      vote on the Virgin isn't counted. Whoever nominates her first spends her ability; a Drunk is no Townsfolk.
+    - The Spy's information is the Grimoire itself, shown on their screen (#63).
+    - The Sailor: a Townsfolk they chose is suggested first as the drunk one, otherwise the Sailor.
+    - The Devil's Advocate's and the Exorcist's tokens are what the mod goes by: while the token lies beside a player
+      and its character lives and is sober, the execution is warned of, and the Demon's step is passed over.
+    - The Po chooses up to three after choosing nobody, even if they were drunk then; a night they didn't act at all
+      doesn't count as choosing nobody.
+    - The Pukka's poison is its "Poisoned" token, with no end: at the Pukka's next choice whoever carries it is
+      suggested to die and the token to go. A drunk or poisoned Pukka changes nothing that night.
+    - The Shabaloth's two kills are suggested; bringing a dead player back is left to the Storyteller.
+    - The Zombuul wakes only after a day on which nobody died. Its first death, while its ability works, comes with a
+      suggestion that it lives on: applied, the player stays dead to everyone's eyes, still wakes to kill, and counts as
+      alive for the win conditions; executed again, it is dead.
+    - The Minstrel's drunkenness is one token on the Minstrel ("Everyone Is Drunk"): while it lies in the grimoire
+      everyone else but the Travellers is drunk. It lasts until dusk on the day after the execution.
+    - The Mastermind: playing on is a suggestion made when the Demon is executed and none is left. On the extra day an
+      execution (whether or not it kills) is proposed as a win for the other team than the executed player's; with no
+      execution, as a win for good.
+    - The Courtier's drunkenness is one "Drunk" token for three days from the night it is chosen, not three that count
+      down.
+    - The Moonchild's, the Sweetheart's and the Barber's steps show only on the night that follows their death, and the
+      Storyteller enters the players: nobody is asked.
+    - The Mathematician's number is the count of their "Abnormal" tokens in the grimoire, and the Juggler's (on the
+      second night) of their "Correct" tokens: the tallies the Storyteller keeps with those tokens. Removing them is
+      suggested at dawn.
+    - The Witch has no ability once three players or fewer live.
+    - The Philosopher becomes the character they choose in the grimoire (their token "Is The Philosopher" says who they
+      were); the drunkenness of a player who had it already has no end, and is the Storyteller's to remove.
+    - The Pit-Hag changes a character, never an alignment. After a change by the Pit-Hag, the Barber or the
+      Philosopher, telling the player who they are is the next suggestion.
+    - The Evil Twin's twin is the player the Storyteller enters on the first night (the "Twin" token). While both live
+      and the Evil Twin is sober, the Demon's death isn't proposed as a win.
 78. **TP takes the Storyteller to the player**, wherever they stand; if they're offline, to their home, else to their
     seat. (`Controller.teleportTo`)
 79. **In a show, a stand-in takes the player's place, and the player watches as a spectator.** The stand-in is a

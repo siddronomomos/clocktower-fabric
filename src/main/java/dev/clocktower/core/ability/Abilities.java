@@ -24,8 +24,9 @@ public final class Abilities {
 		}
 	}
 
-	enum ParamType { INT, BOOL, NIGHTS, CHARACTER_TYPE, TEXT }
+	enum ParamType { INT, BOOL, NIGHTS, CHARACTER_TYPE, TEXT, EXPIRY }
 
+	/** A setting. A default of null: it must be given. An empty default: it may be left out, and then isn't set. */
 	record Param(String name, ParamType type, String defaultValue) {
 	}
 
@@ -69,26 +70,63 @@ public final class Abilities {
 			NightInfoAbilities::demonVoted, nights("other"));
 		kind("minionNominated", "Learn whether a Minion nominated today.",
 			NightInfoAbilities::minionNominated, nights("other"));
-		kind("goodPlayerCharacter", "Learn a good player and their character.",
-			NightInfoAbilities::goodPlayerCharacter, nights("first"));
+		kind("goodPlayerCharacter", "Learn a good player and their character (with a token, the player marked with it).",
+			NightInfoAbilities::goodPlayerCharacter, nights("first"), new Param("token", ParamType.TEXT, ""),
+			new Param("diesIfDemonKills", ParamType.BOOL, "false"));
 		kind("wokeTonight", "Choose two living players (not you): learn how many of them woke tonight because of their ability.",
 			NightInfoAbilities::wokeTonight, nights("each"));
 		kind("charactersOfType", "Learn which characters of a type are in play.",
-			NightInfoAbilities::charactersOfType, nights("first"), new Param("type", ParamType.CHARACTER_TYPE, null));
+			NightInfoAbilities::charactersOfType, nights("first"), new Param("type", ParamType.CHARACTER_TYPE, null),
+			new Param("killIfDiedToday", ParamType.BOOL, "false"));
+		kind("seeGrimoire", "See the Grimoire.",
+			NightInfoAbilities::seeGrimoire, nights("each"));
+		kind("countTokens", "Learn how many of your reminder tokens with a label are in the grimoire.",
+			NightInfoAbilities::countTokens, nights("each"), new Param("token", ParamType.TEXT, null), new Param("onlyNight", ParamType.INT, "0"));
 		// Effects
 		kind("protect", "Choose another player: they can't die tonight.",
-			ActionAbilities::protect, nights("other"), new Param("token", ParamType.TEXT, "Protected"));
+			ActionAbilities::protect, nights("other"), new Param("token", ParamType.TEXT, "Protected"), new Param("players", ParamType.INT, "1"),
+			new Param("self", ParamType.BOOL, "false"), new Param("all", ParamType.BOOL, "false"), new Param("drunk", ParamType.BOOL, "false"));
+		kind("drinkWith", "Choose a living player: you or they are drunk until dusk. You can't die.",
+			ActionAbilities::drinkWith, nights("each"));
+		kind("resurrect", "Once per game, choose a dead player: if their character is of the given type, they come back to life.",
+			ActionAbilities::resurrect, nights("other"), new Param("type", ParamType.CHARACTER_TYPE, "townsfolk"));
 		kind("poison", "Choose a player: they are poisoned tonight and tomorrow. Ends if you die.",
 			ActionAbilities::poison, nights("each"));
-		kind("demonKill", "Choose a player: they die. Optionally poisons their living neighbours.",
+		kind("demonKill", "Choose a player: they die. Optionally your 2 Townsfolk neighbours are poisoned.",
 			ActionAbilities::demonKill, nights("other"), new Param("poisonNeighbours", ParamType.BOOL, "false"),
-			new Param("outsiders", ParamType.INT, "0"));
+			new Param("outsiders", ParamType.INT, "0"), new Param("players", ParamType.INT, "1"), new Param("optional", ParamType.BOOL, "false"),
+			new Param("threeAfterNone", ParamType.BOOL, "false"), new Param("ifNobodyDiedToday", ParamType.BOOL, "false"),
+			new Param("looksDeadOnce", ParamType.BOOL, "false"), new Param("selfKillPasses", ParamType.BOOL, "false"));
+		kind("poisonKill", "Choose a player: they are poisoned. The player poisoned before dies, then is healthy.",
+			ActionAbilities::poisonKill, nights("each"));
+		kind("guessCharacter", "Choose a player and guess their character: if you guess wrong, you die.",
+			ActionAbilities::guessCharacter, nights("other"));
+		kind("drunkCharacter", "Once per game, choose a character: whoever has it is drunk for some days.",
+			ActionAbilities::drunkCharacter, nights("each"), new Param("days", ParamType.INT, "3"));
+		kind("afterDeath", "After you die, a player is chosen: if good, they die that night (or they are drunk from then on, or two players swap characters).",
+			ActionAbilities::afterDeath, new Param("drunk", ParamType.BOOL, "false"), new Param("swap", ParamType.BOOL, "false"));
+		kind("losingChoice", "When dead, publicly choose a living player: if they are evil, your team loses.",
+			ActionAbilities::losingChoice);
+		kind("gainAbility", "Once per game, choose a good character: you become it. Whoever had it is drunk.",
+			ActionAbilities::gainAbility, nights("each"), new Param("token", ParamType.TEXT, ""));
+		kind("madness", "Choose a player and a good character: they must seem to be it tomorrow.",
+			ActionAbilities::madness, nights("each"), new Param("token", ParamType.TEXT, "Mad"));
+		kind("transform", "Choose a player and a character that isn't in play: they become it.",
+			ActionAbilities::transform, nights("other"));
+		kind("twin", "You and a player of the other team know each other. If they are executed, your team wins; good can't win while you both live.",
+			ActionAbilities::twin, new Param("token", ParamType.TEXT, "Twin"));
 		kind("killOnce", "Once per game, you may choose a player: they die, even if protected.",
 			ActionAbilities::killOnce, nights("other"));
 		kind("dayShot", "Once per game, during the day, publicly choose a player: if they are the Demon, they die.",
 			ActionAbilities::dayShot);
-		kind("nominationTrap", "The first time you are nominated, if the nominator is evil, they die.",
-			ActionAbilities::nominationTrap);
+		kind("nominationTrap", "The first time you are nominated, if the nominator is evil (or of a given type), they die (or are executed).",
+			ActionAbilities::nominationTrap, new Param("type", ParamType.CHARACTER_TYPE, ""), new Param("executed", ParamType.BOOL, "false"));
+		kind("mark", "Choose a player: your reminder token is placed beside them.",
+			ActionAbilities::mark, nights("each"), new Param("token", ParamType.TEXT, null), new Param("until", ParamType.EXPIRY, "dusk"),
+			new Param("self", ParamType.BOOL, "false"), new Param("living", ParamType.BOOL, "false"),
+			new Param("notAgain", ParamType.BOOL, "false"), new Param("savesFromExecution", ParamType.BOOL, "false"),
+			new Param("stopsDemon", ParamType.BOOL, "false"), new Param("killsNominator", ParamType.BOOL, "false"),
+			new Param("unlessAlive", ParamType.INT, "0"));
 		// Passive
 		kind("believesTownsfolk", "You believe you are a Townsfolk, but you are drunk.",
 			PassiveAbilities::believesTownsfolk);
@@ -100,6 +138,19 @@ public final class Abilities {
 			PassiveAbilities::inheritDemon, new Param("minAlive", ParamType.INT, "5"));
 		kind("setup", "Changes the setup: adds Outsiders in place of Townsfolk (negative removes them).",
 			PassiveAbilities::setup, new Param("outsiders", ParamType.INT, null));
+		kind("safeFromDemon", "The Demon can't kill you.",
+			PassiveAbilities::safeFromDemon);
+		kind("noExecutionWins", "If a day ends with no execution and only so many players alive, your team wins.",
+			PassiveAbilities::noExecutionWins, new Param("alive", ParamType.INT, "3"), new Param("bounce", ParamType.BOOL, "false"));
+		kind("neighboursCantDie", "If both your living neighbours are good, they can't die.",
+			PassiveAbilities::neighboursCantDie);
+		kind("survivesOnce", "The first time you die, you don't.",
+			PassiveAbilities::survivesOnce, new Param("token", ParamType.TEXT, "No Ability"));
+		kind("everyoneDrunk", "When a Minion dies by execution, everyone else is drunk until dusk the next day.",
+			PassiveAbilities::everyoneDrunk, new Param("type", ParamType.CHARACTER_TYPE, "minion"),
+			new Param("token", ParamType.TEXT, "Everyone Is Drunk"));
+		kind("extraDay", "If the Demon dies by execution, play one more day: a player executed then loses the game for their team.",
+			PassiveAbilities::extraDay);
 	}
 
 	private Abilities() {
@@ -169,6 +220,16 @@ public final class Abilities {
 			case CHARACTER_TYPE -> parseType(value) != null ? null
 				: "must be \"townsfolk\", \"outsider\", \"minion\" or \"demon\", not \"" + value + "\".";
 			case TEXT -> value.isBlank() || value.length() > 40 ? "must be a short text." : null;
+			case EXPIRY -> parseExpiry(value) != null ? null : "must be \"dawn\", \"dusk\" or \"never\", not \"" + value + "\".";
+		};
+	}
+
+	static AbilityContext.Expiry parseExpiry(String value) {
+		return switch (value.toLowerCase(Locale.ROOT)) {
+			case "dawn" -> AbilityContext.Expiry.DAWN;
+			case "dusk" -> AbilityContext.Expiry.DUSK;
+			case "never" -> AbilityContext.Expiry.NEVER;
+			default -> null;
 		};
 	}
 
@@ -219,8 +280,13 @@ public final class Abilities {
 			return parseNights(values.get("nights"));
 		}
 
+		/** The character type, or null if this setting was left out. */
 		public CharacterType type(String name) {
 			return parseType(values.get(CharacterIds.normalize(name)));
+		}
+
+		public AbilityContext.Expiry expiry(String name) {
+			return parseExpiry(values.get(CharacterIds.normalize(name)));
 		}
 
 		public String text(String name) {

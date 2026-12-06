@@ -12,7 +12,9 @@ public enum TokenEffect {
 	/** As poisoned, but caused by drunkenness. Kept separate so abilities that care can tell them apart. */
 	DRUNK,
 	/** Protected from death (how depends on the character that placed it). */
-	PROTECTED;
+	PROTECTED,
+	/** Everyone else, but for Travellers, is drunk while this token is in the grimoire (the Minstrel's "Everyone Is Drunk"). */
+	OTHERS_DRUNK;
 
 	public boolean breaksAbility() {
 		return this == POISONED || this == DRUNK;

@@ -144,6 +144,32 @@ class OfficialNightTest {
 	}
 
 	@Test
+	void theDrunkIsNoTownsfolkToTheVirgin(@org.junit.jupiter.api.io.TempDir java.nio.file.Path config) {
+		dev.clocktower.core.script.Script tb = dev.clocktower.server.ServerData.load(config).script("tb").orElseThrow();
+		Game game = new Game();
+		String[] ids = {"virgin", "imp", "chef", "washerwoman", "poisoner"};
+		for (int i = 0; i < ids.length; i++) {
+			Seat seat = game.addPlayer("uuid-" + (i + 1), "P" + (i + 1));
+			game.assignCharacter(seat.id(), tb.find(ids[i]).orElseThrow());
+		}
+		game.useScript(tb);
+		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
+		Table t = new Table(game, new AbilityRunner(game, new Random(7))).start().next();
+		t.game().nominate(3, 1);
+		assertEquals(List.of(), t.runner().pendingSuggestions(), "they hold the Chef's token, but they are the Drunk: an Outsider");
+	}
+
+	@Test
+	void theSpySeesTheGrimoireItselfEveryNight() throws IOException {
+		Table t = table("washerwoman", "spy", "chef", "imp", "poisoner");
+		AbilityResult seen = t.runner().previewNight(2).orElseThrow();
+		assertEquals(List.of(AbilityResult.Part.grimoire()), seen.answer(), "not words on a card: the Grimoire");
+		assertEquals(List.of(), t.runner().pendingSuggestions(), "working it out ahead changes nothing");
+		t.next().next();
+		assertTrue(t.runner().wakeTonight(2).wakes(), "and again on the other nights");
+	}
+
+	@Test
 	void theRavenkeeperWakesOnlyOnTheNightTheyDie() throws IOException {
 		Table t = table("ravenkeeper", "imp", "washerwoman", "chef", "poisoner");
 		t.next().next();

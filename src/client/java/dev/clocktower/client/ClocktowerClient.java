@@ -18,6 +18,9 @@ import net.minecraft.network.chat.Component;
  */
 public final class ClocktowerClient implements ClientModInitializer {
 	private static KeyMapping openGrimoire;
+	private static boolean wasInAShow;
+	/** The Storyteller is showing this player the Grimoire, and they were busy when it came: it opens once they aren't. */
+	private static boolean grimoireWaiting;
 	private static KeyMapping toggleHud;
 	private static KeyMapping toggleNightRow;
 
@@ -44,7 +47,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 
 		KeyMapping.Category category = KeyMapping.Category.register(ClocktowerMod.id("clocktower"));
 		openGrimoire = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.grimoire", InputConstants.KEY_G, category));
-		toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.hud", InputConstants.KEY_H, category));
+		toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.hud", InputConstants.KEY_Y, category));
 		toggleNightRow = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.clocktower.night_row", InputConstants.KEY_J, category));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openGrimoire.consumeClick()) {
@@ -57,6 +60,23 @@ public final class ClocktowerClient implements ClientModInitializer {
 				toggleHud("night");
 			}
 			TalkingCues.tick(client);
+			// A show has begun for this player (they are in its audience, or it is about them): it is the thing to look
+			// at, so their grimoire gets out of its way. Once, as it begins: they can open it again while it plays.
+			boolean inAShow = ClientState.inAShow();
+			if (inAShow && !wasInAShow && client.gui.screen() instanceof PlayerScreen) {
+				client.setScreenAndShow(null);
+			}
+			wasInAShow = inAShow;
+			if (grimoireWaiting) {
+				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				if (ClientState.obj(ClientState.ownState(), "grimoire") == null || current instanceof ShownGrimoireScreen) {
+					// Taken away again before they were free to look, or opened by themselves meanwhile.
+					grimoireWaiting = false;
+				} else if (!inAShow && (current == null || current instanceof GrimoireScreen)) {
+					grimoireWaiting = false;
+					client.setScreenAndShow(new ShownGrimoireScreen(current));
+				}
+			}
 		});
 
 		HudElementRegistry.addLast(ClocktowerMod.id("hud"), HudOverlay::extractRenderState);
@@ -79,7 +99,12 @@ public final class ClocktowerClient implements ClientModInitializer {
 	 */
 	private static void open(Minecraft client, String screen, int seat) {
 		switch (screen) {
-			case "card" -> client.setScreenAndShow(NightCardScreen.forStoryteller(GrimoireScreen.forRole(), seat));
+			case "card" -> {
+				// "Back" goes to where the Storyteller was: their grimoire if it was open, the world if they clicked [Card]
+				// in the chat while walking the town.
+				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				client.setScreenAndShow(NightCardScreen.forStoryteller(current instanceof GrimoireScreen ? current : null, seat));
+			}
 			case "cards" -> {
 				// A night card has come. It is shown at once, unless the player is in the middle of something else:
 				// then a line on the screen says it is waiting.
@@ -87,7 +112,10 @@ public final class ClocktowerClient implements ClientModInitializer {
 				if (current == null || current instanceof GrimoireScreen) {
 					ClientState.clearCard();
 					client.setScreenAndShow(NightCardScreen.forPlayer(current));
-				} else if (!(current instanceof NightCardScreen)) {
+				} else if (current instanceof NightCardScreen) {
+					// They are looking at their cards: the new one is there already, so no notice behind it.
+					ClientState.clearCard();
+				} else {
 					ClientState.cardArrived();
 				}
 			}
@@ -96,6 +124,9 @@ public final class ClocktowerClient implements ClientModInitializer {
 				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
 				if (current == null || current instanceof GrimoireScreen && !(current instanceof ShownGrimoireScreen)) {
 					client.setScreenAndShow(new ShownGrimoireScreen(current));
+				} else if (!(current instanceof ShownGrimoireScreen)) {
+					// In the middle of something else (reading a night card, say): it opens when they are done.
+					grimoireWaiting = true;
 				}
 			}
 			case "ping" -> PingScreen.open(client);
@@ -104,6 +135,16 @@ public final class ClocktowerClient implements ClientModInitializer {
 	}
 
 	/** Opens the right grimoire for this player: the Storyteller's, or their own. */
+	/** Whether this key press is the key that opens the grimoire (G, unless the player changed it). */
+	static boolean isGrimoireKey(net.minecraft.client.input.KeyEvent event) {
+		return openGrimoire != null && openGrimoire.matches(event);
+	}
+
+	/** Whether that key is held down right now. */
+	static boolean grimoireKeyDown() {
+		return openGrimoire != null && openGrimoire.isDown();
+	}
+
 	public static void openGrimoire(Minecraft client) {
 		if (client.player == null) {
 			return;
