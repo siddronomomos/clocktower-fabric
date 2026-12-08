@@ -462,7 +462,7 @@ is asked to take it when they join. They still need the two mods themselves.
 | `optifine/random/entity/parrot/parrot_grey.properties`, `parrot_grey2.png` | The crows: grey parrots named `Crow` are painted black |
 | `assets/clocktower/...` (added when zipping) | From the mod: the figures' skins (`textures/entity/figure`), the scythe, the shows' props (`models/item/show_*`, `textures/block/show_*`), the clock's drawn hands and hub, and the reveal's tokens (their font, `font/token.json`, and its pictures) |
 
-The clips use the same times as the server's `Shows.java`; the mod's tests fail if the server gives a figure a name
+The clips use the same times as the server's shows (`Show.java` and the classes made from it); the mod's tests fail if the server gives a figure a name
 the pack has no clip for.
 
 ## How it was checked

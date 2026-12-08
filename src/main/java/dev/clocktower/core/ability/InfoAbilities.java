@@ -4,6 +4,7 @@ import dev.clocktower.core.ability.AbilityResult.Part;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
+import dev.clocktower.core.GameRuleException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -118,10 +119,10 @@ final class InfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				if (targets.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+					return ctx.notUsed();
 				}
 				if (targets.size() != 2) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + " chooses two players, or none.");
+					throw new GameRuleException(ctx.label() + " chooses two players, or none.");
 				}
 				if (once) {
 					ctx.markUsed();
@@ -169,7 +170,7 @@ final class InfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				if (targets.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+					return ctx.notUsed();
 				}
 				ctx.markUsed();
 				Seat target = targets.getFirst();

@@ -40,6 +40,11 @@ public interface Players {
 		public Location(String dimension, double x, double y, double z, float yaw) {
 			this(dimension, x, y, z, yaw, STANDING_EYES);
 		}
+
+		/** The middle of the block this is in, at its floor. */
+		public Settings.Pos blockMiddle() {
+			return new Settings.Pos(Math.floor(x) + 0.5, Math.floor(y), Math.floor(z) + 0.5);
+		}
 	}
 
 	/** Everyone online right now. */

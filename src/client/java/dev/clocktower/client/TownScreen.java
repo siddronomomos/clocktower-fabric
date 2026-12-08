@@ -66,15 +66,15 @@ final class TownScreen extends Screen {
 		int y = height - 24;
 		addRenderableWidget(new CtButton(x, y, bw, 20, "Build circle here", () -> here(() -> ClientState.act("place.centre")))
 			.tooltip("The middle of the circle of seats is where you stand"));
-		addRenderableWidget(new CtButton(x + bw + 4, y, bw, 20, "Add a place here…", () -> minecraft.setScreenAndShow(
-			new TextScreen(this, "A place's name (stand in its doorway, looking in)", "Graveyard, Church...", "",
+		addRenderableWidget(new CtButton(x + bw + 4, y, bw, 20, "Add place here…", () -> minecraft.setScreenAndShow(
+			new TextScreen(this, "A place's name (stand in its doorway, looking in)", "Graveyard, Church…", "",
 				name -> here(() -> ClientState.act("place.add", "name", name)))))
 			.tooltip("A public place with a door: by day, whoever walks in talks privately there. Stand in its doorway and look inside."));
 		addRenderableWidget(new CtButton(x + 2 * (bw + 4), y, bw, 20, "Show the doors", () -> {
 			ClientState.act("doors.show");
 			minecraft.setScreenAndShow(null);
 		}).tooltip("Closes this and marks every door in the world for ten seconds"));
-		addRenderableWidget(new CtButton(x + 3 * (bw + 4), y, bw, 20, "Back", this::onClose).style(CtButton.Style.PRIMARY));
+		addRenderableWidget(new CtButton(x + 3 * (bw + 4), y, bw, 20, "Back", this::onClose));
 	}
 
 	@Override
@@ -138,7 +138,7 @@ final class TownScreen extends Screen {
 		y += ROW;
 		List<JsonObject> places = ClientState.objects(town, "places");
 		if (places.isEmpty()) {
-			String none = "None yet. Stand in a place's doorway, look in, and press \"Add a place here\".";
+			String none = "None yet. Stand in a place's doorway, look in, and press \"Add place here\".";
 			if (font.width(none) <= w) {
 				g.text(font, none, left, y + 2, Ui.TEXT_DIM, false);
 			} else {
@@ -165,11 +165,14 @@ final class TownScreen extends Screen {
 		contentHeight = y + scroll - top;
 		g.disableScissor();
 		scroll = Math.clamp(scroll, 0, Math.max(0, contentHeight - (bottom - top)));
+		if (contentHeight - scroll > bottom - top) {
+			Ui.moreBelow(g, left - 4, left + w + 4, bottom + 2);
+		}
 
 		super.extractRenderState(g, mx, my, delta);
 		for (Hit hit : hits) {
 			if (Ui.inside(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) {
-				tooltip(g, hit.tip(), mx, my);
+				Ui.tooltip(g, hit.tip(), 190, mx, my, width, height);
 				break;
 			}
 		}
@@ -228,22 +231,6 @@ final class TownScreen extends Screen {
 
 	private static String shortDimension(String id) {
 		return id.startsWith("minecraft:") ? id.substring("minecraft:".length()).replace('_', ' ') : id;
-	}
-
-	private void tooltip(GuiGraphicsExtractor g, List<String> text, int mx, int my) {
-		List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
-		text.forEach(line -> lines.addAll(font.split(Component.literal(line), 190)));
-		int w = 0;
-		for (net.minecraft.util.FormattedCharSequence line : lines) {
-			w = Math.max(w, font.width(line));
-		}
-		int h = lines.size() * 10;
-		int x = Math.max(4, Math.min(mx + 10, width - w - 8));
-		int y = Math.max(4, Math.min(my + 10, height - h - 6));
-		Ui.sprite(g, "menu", x - 4, y - 4, w + 8, h + 7);
-		for (int i = 0; i < lines.size(); i++) {
-			g.text(font, lines.get(i), x, y + i * 10, i == 0 ? Ui.WHITE : 0xFFC8C0B0);
-		}
 	}
 
 	@Override

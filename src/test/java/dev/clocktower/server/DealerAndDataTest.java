@@ -6,6 +6,8 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.TokenEffect;
+import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -75,11 +77,11 @@ class DealerAndDataTest {
 	void dealtSetupStartsWithoutCountWarnings() {
 		for (int seed = 0; seed < 20; seed++) {
 			Game game = seated(9);
-			new dev.clocktower.core.ability.AbilityRunner(game, new Random(seed));
+			new AbilityRunner(game, new Random(seed));
 			game.useScript(TB);
 			Dealer.Deal deal = Dealer.deal(game, TB, new Random(seed));
 			deal.characters().forEach(game::assignCharacter);
-			deal.drunks().forEach((seat, drunk) -> game.placeReminder(drunk.id(), "Drunk", seat, dev.clocktower.core.TokenEffect.DRUNK));
+			deal.drunks().forEach((seat, drunk) -> game.placeReminder(drunk.id(), "Drunk", seat, TokenEffect.DRUNK));
 			assertEquals(List.of(), game.start(), "seed " + seed);
 		}
 	}

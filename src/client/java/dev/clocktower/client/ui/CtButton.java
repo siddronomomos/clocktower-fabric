@@ -1,5 +1,6 @@
 package dev.clocktower.client.ui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -37,12 +38,14 @@ public final class CtButton extends AbstractButton {
 		super(x, y, w, h, Component.literal(label));
 		this.label = label;
 		this.onPress = onPress;
-		String shown = Ui.fit(label, (int) ((w - 6) / SMALL));
+		String shown = Ui.fit(label, (int) ((w - MARGIN) / SMALL));
 		if (!shown.equals(label)) {
 			setTooltip(Tooltip.create(Component.literal(label)));
 		}
 	}
 
+	/** How much wider than its words a button has to be (both sides together) for them to be written at full size. */
+	public static final int MARGIN = 6;
 	/** How much smaller a label is written when it doesn't fit its button. */
 	private static final float SMALL = 0.75f;
 
@@ -82,7 +85,7 @@ public final class CtButton extends AbstractButton {
 				g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x30FFFFFF);
 			}
 			String words = Ui.fit(label, getWidth() - 4);
-			g.text(net.minecraft.client.Minecraft.getInstance().font, words, getX() + 2, getY() + (getHeight() - 8) / 2,
+			g.text(Minecraft.getInstance().font, words, getX() + 2, getY() + (getHeight() - 8) / 2,
 				isHoveredOrFocused() && active ? Ui.GOLD : rowColour, true);
 			return;
 		}
@@ -91,7 +94,7 @@ public final class CtButton extends AbstractButton {
 		if (isHoveredOrFocused() && active && style != Style.NORMAL) {
 			g.outline(getX(), getY(), getWidth(), getHeight(), Ui.GOLD);
 		}
-		int room = getWidth() - 6;
+		int room = getWidth() - MARGIN;
 		float scale = Ui.font().width(label) <= room ? 1f : SMALL;
 		String shown = Ui.fit(label, (int) (room / scale));
 		int colour = !active ? Ui.TEXT_DIM : isHoveredOrFocused() ? Ui.GOLD : Ui.TEXT;

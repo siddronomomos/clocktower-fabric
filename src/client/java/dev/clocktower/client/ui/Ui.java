@@ -1,10 +1,15 @@
 package dev.clocktower.client.ui;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 
 /**
  * Drawing the grimoire's own widgets. The pictures are GUI sprites in
@@ -14,10 +19,26 @@ import net.minecraft.resources.Identifier;
 public final class Ui {
 	public static final int WHITE = 0xFFFFFFFF;
 	public static final int TEXT = 0xFFF2E6CC;
+	/** A box's or a button's own dim words: a greyed button, what to type, a few words about a row. */
 	public static final int TEXT_DIM = 0xFF9A8E7A;
+	/** Words that matter less than those beside them, in the grimoire's panel and on its table. */
+	public static final int GREY = 0xFFA0A0A0;
 	public static final int GOLD = 0xFFFFD060;
+	/** Gold with white words on it (a first night's number, the title bar of the cog menu): dark enough to read them. */
+	public static final int GOLD_FILL = 0xFF967105;
 	/** Dark ink, for text on parchment. */
 	public static final int INK = 0xFF2A1C10;
+	/** The dark edge round a small picture: a badge on a token, a night's number, a tile, a house. */
+	public static final int EDGE = 0xFF14100C;
+	/**
+	 * The character types' colours for words on a dark ground: the app's team colours (#1f65ff, #46d5ff, #ff6900,
+	 * #ce0100), each at its own hue and light enough to be read there. (Their ink on parchment is
+	 * GrimoireScreen.typeColor.)
+	 */
+	public static final int TOWNSFOLK = 0xFF6AAEFF;
+	public static final int OUTSIDER = 0xFF7ADCEB;
+	public static final int MINION = 0xFFFF8A5A;
+	public static final int DEMON = 0xFFFF3A3A;
 
 	private Ui() {
 	}
@@ -60,13 +81,13 @@ public final class Ui {
 	 * A name under a token: on one line where it fits, on two where it has two words or more (broken at the space
 	 * nearest its middle), and cut short only when a single word is too long.
 	 */
-	public static java.util.List<String> nameLines(String name, int maxWidth) {
+	public static List<String> nameLines(String name, int maxWidth) {
 		Font font = font();
 		if (name == null) {
-			return java.util.List.of("");
+			return List.of("");
 		}
 		if (font.width(name) <= maxWidth) {
-			return java.util.List.of(name);
+			return List.of(name);
 		}
 		int best = -1;
 		for (int i = name.indexOf(' '); i >= 0; i = name.indexOf(' ', i + 1)) {
@@ -75,9 +96,9 @@ public final class Ui {
 			}
 		}
 		if (best <= 0 || best >= name.length() - 1) {
-			return java.util.List.of(fit(name, maxWidth));
+			return List.of(fit(name, maxWidth));
 		}
-		return java.util.List.of(fit(name.substring(0, best), maxWidth), fit(name.substring(best + 1), maxWidth));
+		return List.of(fit(name.substring(0, best), maxWidth), fit(name.substring(best + 1), maxWidth));
 	}
 
 	/** Centred text at a scale (1 = normal). */
@@ -89,6 +110,28 @@ public final class Ui {
 		g.pose().popMatrix();
 	}
 
+	/** What every list that goes on below what is shown says, in small grey words. */
+	public static final String MORE_BELOW = "▼ scroll for more";
+
+	/**
+	 * A list that is cut off at its bottom edge says that it goes on: a dark strip over its last rows, from
+	 * {@code left} to {@code right} and ending at {@code bottom}, with {@link #MORE_BELOW} on it.
+	 */
+	public static void moreBelow(GuiGraphicsExtractor g, int left, int right, int bottom) {
+		g.fill(left, bottom - 10, right, bottom, 0xE0141014);
+		centred(g, MORE_BELOW, (left + right) / 2, bottom - 8, 0.75f, GREY, true);
+	}
+
+	/**
+	 * The same for a list that only ever shows whole rows, so has nothing cut off to hint with: the words alone, ending
+	 * at {@code right} on the row under the list (beside its Back), or only their arrow where there is less room than
+	 * {@code room} for them.
+	 */
+	public static void moreBeside(GuiGraphicsExtractor g, int right, int y, int room) {
+		String cue = font().width(MORE_BELOW) * 0.75f <= room ? MORE_BELOW : MORE_BELOW.substring(0, 1);
+		centred(g, cue, right - (int) Math.ceil(font().width(cue) * 0.75f / 2), y, 0.75f, GREY, true);
+	}
+
 	public static boolean inside(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
@@ -97,7 +140,7 @@ public final class Ui {
 	 * Under a box opened from the grimoire: the grimoire itself, dimmed, as the app shows its boxes over the table.
 	 * False if {@code under} is no grimoire (the box then has the usual background).
 	 */
-	public static boolean backdrop(GuiGraphicsExtractor g, net.minecraft.client.gui.screens.Screen under, int width, int height, float delta) {
+	public static boolean backdrop(GuiGraphicsExtractor g, Screen under, int width, int height, float delta) {
 		if (!(under instanceof Backdrop)) {
 			return false;
 		}
@@ -112,6 +155,27 @@ public final class Ui {
 
 	/** A screen that boxes opened from it are drawn over (the grimoires). */
 	public interface Backdrop {
+	}
+
+	/**
+	 * A tooltip beside the mouse, kept on a screen this large: its lines wrapped at {@code wrapAt}, the first of them
+	 * white and the rest dimmer.
+	 */
+	public static void tooltip(GuiGraphicsExtractor g, List<String> text, int wrapAt, int mx, int my, int width, int height) {
+		Font font = font();
+		List<FormattedCharSequence> lines = new ArrayList<>();
+		text.forEach(line -> lines.addAll(font.split(Component.literal(line), wrapAt)));
+		int w = 0;
+		for (FormattedCharSequence line : lines) {
+			w = Math.max(w, font.width(line));
+		}
+		int h = lines.size() * 10;
+		int x = Math.max(4, Math.min(mx + 10, width - w - 8));
+		int y = Math.max(4, Math.min(my + 10, height - h - 6));
+		sprite(g, "menu", x - 4, y - 4, w + 8, h + 7);
+		for (int i = 0; i < lines.size(); i++) {
+			g.text(font, lines.get(i), x, y + i * 10, i == 0 ? WHITE : 0xFFC8C0B0);
+		}
 	}
 
 	/** A dark box with a title along its top, as the app's boxes: returns where its inside begins. */

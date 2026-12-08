@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -187,12 +188,12 @@ public final class ServerData {
 		return registry;
 	}
 
-	/** The circle and voting clock settings from settings.json. */
 	/** Character icons by key (see {@link IconPack}); empty if the server has none. */
 	public Map<String, byte[]> icons() {
 		return icons;
 	}
 
+	/** The circle and voting clock settings from settings.json. */
 	public Settings settings() {
 		return settings;
 	}
@@ -231,7 +232,7 @@ public final class ServerData {
 			return List.of();
 		}
 		try (Stream<Path> files = Files.list(dir)) {
-			return files.filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".json"))
+			return files.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".json"))
 				.filter(Files::isRegularFile)
 				.sorted()
 				.toList();

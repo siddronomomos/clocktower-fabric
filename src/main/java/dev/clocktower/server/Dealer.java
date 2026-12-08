@@ -10,10 +10,12 @@ import dev.clocktower.core.ability.Abilities;
 import dev.clocktower.core.script.Script;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * Deals a setup from a script: at random (the standard numbers for the player count, adjusted by setup-changing
@@ -83,7 +85,7 @@ final class Dealer {
 			throw new GameRuleException(dealt + " characters were chosen to deal to " + players.size() + " players."
 				+ (drunk == null ? "" : " (The " + drunk + " isn't dealt: one more Townsfolk is, and one of the Townsfolk gets its token.)"));
 		}
-		java.util.Set<String> used = new java.util.HashSet<>();
+		Set<String> used = new HashSet<>();
 		chosen.forEach(role -> used.add(role.id()));
 		List<RoleDefinition> spare = shuffled(script.charactersOfType(CharacterType.TOWNSFOLK), random);
 		spare.removeIf(role -> used.contains(role.id()));

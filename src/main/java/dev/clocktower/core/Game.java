@@ -12,8 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -152,9 +155,9 @@ public final class Game {
 	}
 
 	/** Seats everyone in a new, random order. Setup only. */
-	public void shuffleSeats(java.util.Random random) {
+	public void shuffleSeats(Random random) {
 		requirePhase(Phase.SETUP);
-		java.util.Collections.shuffle(seats, random);
+		Collections.shuffle(seats, random);
 		nameEmptySeats();
 	}
 
@@ -640,7 +643,7 @@ public final class Game {
 		return tokens.stream().filter(ReminderToken::isPublic).toList();
 	}
 
-	private ReminderToken replaceToken(int tokenId, java.util.function.UnaryOperator<ReminderToken> change) {
+	private ReminderToken replaceToken(int tokenId, UnaryOperator<ReminderToken> change) {
 		for (int i = 0; i < tokens.size(); i++) {
 			if (tokens.get(i).id() == tokenId) {
 				ReminderToken updated = change.apply(tokens.get(i));
@@ -1168,7 +1171,7 @@ public final class Game {
 	}
 
 	/** Whether any listener says so. One that fails is reported and counts as a no. */
-	private boolean asksListeners(java.util.function.Predicate<GameListener> question) {
+	private boolean asksListeners(Predicate<GameListener> question) {
 		for (GameListener listener : List.copyOf(listeners)) {
 			try {
 				if (question.test(listener)) {

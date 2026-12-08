@@ -7,6 +7,7 @@ import dev.clocktower.core.DataValidationException;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameResult;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.NightHelper;
@@ -28,11 +29,15 @@ import dev.clocktower.core.ability.AbilityResult;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -44,8 +49,14 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 /**
  * Runs the server's game: one game at a time, with one Storyteller.
@@ -136,7 +147,7 @@ public final class Controller {
 		 * After the game: the seats whose reveal has begun but whose token hasn't turned over yet, and the tick at which
 		 * it does (in the grimoires, and over the seat, at once).
 		 */
-		final Map<Integer, Long> revealsDue = new java.util.LinkedHashMap<>();
+		final Map<Integer, Long> revealsDue = new LinkedHashMap<>();
 		/** Those seats: clicked, and so not to be revealed twice. */
 		final Set<Integer> revealing = new LinkedHashSet<>();
 		/** False while the Storyteller is disconnected; another host may then take over. */
@@ -267,7 +278,7 @@ public final class Controller {
 					return config.withoutWorld();
 				}
 				List<String> problems = new ArrayList<>();
-				Settings read = config.withWorldJson(Files.readString(worldFile, java.nio.charset.StandardCharsets.UTF_8), problems);
+				Settings read = config.withWorldJson(Files.readString(worldFile, StandardCharsets.UTF_8), problems);
 				problems.forEach(problem -> errorLog.accept("Clocktower: " + problem, null));
 				return read;
 			}
@@ -286,7 +297,7 @@ public final class Controller {
 
 	private static void write(Path file, String json) throws IOException {
 		Files.createDirectories(file.getParent());
-		Files.writeString(file, json, java.nio.charset.StandardCharsets.UTF_8);
+		Files.writeString(file, json, StandardCharsets.UTF_8);
 	}
 
 	/** Saves the settings: the world's part with the world, the rest in the config folder. */
@@ -327,7 +338,7 @@ public final class Controller {
 	 * breaks a rule, nothing happens yet: the Storyteller's grimoire shows the warnings
 	 * with "Do it anyway", which runs it again with the rule overridden.
 	 */
-	private void runOverridable(Actor actor, java.util.function.Consumer<Boolean> command) {
+	private void runOverridable(Actor actor, Consumer<Boolean> command) {
 		run(actor, () -> {
 			try {
 				command.accept(false);
@@ -765,14 +776,14 @@ public final class Controller {
 	}
 
 	/** The HUD part of someone's state: whether the bar shows, the count, and what they turned off. */
-	private com.google.gson.JsonObject hudJson(UUID id) {
-		com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+	private JsonObject hudJson(UUID id) {
+		JsonObject o = new JsonObject();
 		o.addProperty("shown", !hudHidden.contains(id));
 		o.addProperty("night", !nightRowHidden.contains(id));
 		o.addProperty("timer", timerBar() != null);
 		Distribution count = setupCount();
 		if (count != null) {
-			com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+			JsonArray a = new JsonArray();
 			a.add(count.townsfolk());
 			a.add(count.outsiders());
 			a.add(count.minions());
@@ -1223,7 +1234,7 @@ public final class Controller {
 
 	/** What the reminder token of a character that isn't dealt says: its own token's words. */
 	private static String drunkLabel(RoleDefinition role) {
-		return java.util.stream.Stream.concat(role.reminders().stream(), role.globalReminders().stream())
+		return Stream.concat(role.reminders().stream(), role.globalReminders().stream())
 			.filter(text -> text.toLowerCase(Locale.ROOT).contains("drunk")).findFirst().orElse("Is the " + role.name());
 	}
 
@@ -1240,7 +1251,7 @@ public final class Controller {
 			}
 		}
 		deal.drunks().forEach((seatId, role) -> {
-			game.placeReminder(role.id(), drunkLabel(role), seatId, dev.clocktower.core.TokenEffect.DRUNK);
+			game.placeReminder(role.id(), drunkLabel(role), seatId, TokenEffect.DRUNK);
 			Seat seat = game.seat(seatId);
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, seat.name() + " (dealt the " + seat.trueRole().name() + ") is the "
 				+ role.name() + ": the token beside them says so. Drag it to another Townsfolk if you would rather."));
@@ -1286,11 +1297,11 @@ public final class Controller {
 						+ " a Townsfolk, then choose the " + role.name() + " again and its token goes beside them.");
 				}
 				for (ReminderToken token : List.copyOf(session.game.reminders())) {
-					if (token.sourceRoleId().equals(role.id()) && token.effect() == dev.clocktower.core.TokenEffect.DRUNK) {
+					if (token.sourceRoleId().equals(role.id()) && token.effect() == TokenEffect.DRUNK) {
 						session.game.removeReminder(token.id());
 					}
 				}
-				session.game.placeReminder(role.id(), drunkLabel(role), seat.id(), dev.clocktower.core.TokenEffect.DRUNK);
+				session.game.placeReminder(role.id(), drunkLabel(role), seat.id(), TokenEffect.DRUNK);
 				reply(actor, Line.Kind.FEEDBACK, seat.name() + " keeps the " + seat.trueRole().name() + " and is the " + role.name()
 					+ ": its token is beside them.");
 				return;
@@ -1367,11 +1378,12 @@ public final class Controller {
 		flush();
 		if (session.atHome) {
 			Settings.Pos home = settings.circle().home(seatIndex(seat));
-			if (home != null && home.yaw() != null) {
-				stage.teleport(id, settings.circle().dimension(), home.x(), home.y(), home.z(), home.yaw());
-				movedByTheMod(id);
-			} else if (home != null) {
-				stage.teleport(id, settings.circle().dimension(), home.x(), home.y(), home.z());
+			if (home != null) {
+				if (home.yaw() == null) {
+					stage.teleport(id, settings.circle().dimension(), home.x(), home.y(), home.z());
+				} else {
+					stage.teleport(id, settings.circle().dimension(), home.x(), home.y(), home.z(), home.yaw());
+				}
 				movedByTheMod(id);
 			}
 			session.insideOf.put(id, homeGroup(seat));
@@ -1829,7 +1841,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			InfoCard card = InfoCard.byId(cardId).orElseThrow(() -> new GameRuleException("Unknown card \"" + cardId
-				+ "\". Cards: " + java.util.Arrays.stream(InfoCard.values()).map(InfoCard::id).collect(Collectors.joining(", ")) + "."));
+				+ "\". Cards: " + Arrays.stream(InfoCard.values()).map(InfoCard::id).collect(Collectors.joining(", ")) + "."));
 			List<Shown> shown = shown(items);
 			deliverCard(seat, card, shown);
 			// Shown something of the Storyteller's own instead of the answer that was waiting for them: that answer is
@@ -1854,7 +1866,7 @@ public final class Controller {
 	}
 
 	/** The cards that ask a player something, and tell them nothing. */
-	private static final Set<InfoCard> ASKING_CARDS = java.util.EnumSet.of(InfoCard.USE_YOUR_ABILITY, InfoCard.MAKE_A_CHOICE,
+	private static final Set<InfoCard> ASKING_CARDS = EnumSet.of(InfoCard.USE_YOUR_ABILITY, InfoCard.MAKE_A_CHOICE,
 		InfoCard.CHOOSE_A_PLAYER, InfoCard.CHOOSE_A_CHARACTER);
 
 	/** Puts a card before a player: it wakes them, opens on their screen, and is kept with tonight's cards and in their notes. */
@@ -1956,9 +1968,6 @@ public final class Controller {
 
 	/** "Good" or "Evil" among the words the Storyteller put on a card, if either is there. */
 	private static Optional<Team> alignmentIn(String text) {
-		if (text == null) {
-			return Optional.empty();
-		}
 		for (String word : text.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
 			if (word.equals("good")) {
 				return Optional.of(Team.GOOD);
@@ -2097,7 +2106,7 @@ public final class Controller {
 	 * @param seated says whether a player is sitting in their seat right now
 	 * @return why the whisper is refused, or null if it may go
 	 */
-	public String whisperRefusal(UUID from, UUID to, java.util.function.Predicate<UUID> seated) {
+	public String whisperRefusal(UUID from, UUID to, Predicate<UUID> seated) {
 		if (session == null || session.game.phase() == Phase.SETUP || session.game.phase() == Phase.ENDED) {
 			return null;
 		}
@@ -2418,7 +2427,6 @@ public final class Controller {
 		}
 	}
 
-	/** The style asked for, or the one in the settings ("random" picks one each time). */
 	// ======================================================= deaths in the night
 
 	/**
@@ -2443,10 +2451,10 @@ public final class Controller {
 	/** A pause after dawn breaks, before the first death is shown. */
 	private static final int DAWN_PAUSE_TICKS = 40;
 	/** How long each death in the night takes to show, so the next one starts after it. */
-	static final int NIGHT_DEATH_TICKS = 100;
+	static final int NIGHT_DEATH_TICKS = NightDeath.NIGHT_END + 8;
 
 	/** How long a revival takes to show, so the next one starts after it. */
-	static final int REVIVAL_TICKS = Shows.REVIVE_END + 8;
+	static final int REVIVAL_TICKS = Revival.REVIVE_END + 8;
 
 	/** Plays last night's deaths one after another, and then whoever came back to life. */
 	private void playNightDeaths(int delay) {
@@ -2480,6 +2488,7 @@ public final class Controller {
 		});
 	}
 
+	/** The style asked for, or the one in the settings ("random" picks one each time). */
 	private ExecutionStyle executionStyle(String asked) {
 		return ExecutionStyle.choose(asked != null && !asked.isBlank() ? asked : settings.executionStyle(), random);
 	}
@@ -2760,7 +2769,7 @@ public final class Controller {
 	 * and saves them to settings.json. They apply at once: a clock that is counting takes the new
 	 * speed from the hand's next move. During a game only its Storyteller may change them.
 	 */
-	public void updateSettings(Actor actor, com.google.gson.JsonObject changes) {
+	public void updateSettings(Actor actor, JsonObject changes) {
 		run(actor, () -> {
 			if (!actor.canHost()) {
 				throw new GameRuleException("You don't have permission to change Clocktower's settings (clocktower:storyteller).");
@@ -2800,8 +2809,8 @@ public final class Controller {
 		lastView = null;
 	}
 
-	/** Where the actor stands, rounded to the middle of the block, in the circle's dimension. */
-	private Settings.Pos standingPlace(Actor actor, String what) {
+	/** Where the actor stands, once the circle is built: {@code what} is to be put there, so it has to be in the circle's dimension. */
+	private Players.Location standingAt(Actor actor, String what) {
 		Players.Location at = players.locationOf(actor.id())
 			.orElseThrow(() -> new GameRuleException("Couldn't tell where you are standing."));
 		if (!settings.circle().placed()) {
@@ -2810,13 +2819,13 @@ public final class Controller {
 		if (!at.dimension().equals(settings.circle().dimension())) {
 			throw new GameRuleException(what + " must be in the same dimension as the circle (" + settings.circle().dimension() + ").");
 		}
-		return new Settings.Pos(Math.floor(at.x()) + 0.5, Math.floor(at.y()), Math.floor(at.z()) + 0.5);
+		return at;
 	}
 
 	/** Where the actor stands, as a home spot: it keeps the way they look, for whoever is sent there. */
 	private Settings.Pos homeHere(Actor actor) {
-		Settings.Pos spot = standingPlace(actor, "A home");
-		return players.locationOf(actor.id()).map(at -> spot.facing(at.yaw())).orElse(spot);
+		Players.Location at = standingAt(actor, "A home");
+		return at.blockMiddle().facing(at.yaw());
 	}
 
 	/** Where seats and homes are numbered: the seat's position in the circle. */
@@ -2830,7 +2839,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seatNamed(name);
 			int index = seatIndex(seat);
-			applySettings(settings.withCircle(settings.circle().withSeat(index, standingPlace(actor, "A seat"))));
+			applySettings(settings.withCircle(settings.circle().withSeat(index, standingAt(actor, "A seat").blockMiddle())));
 			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + " is here now (" + seat.name() + " sits in it).");
 			flush();
 			stage.seatEveryone(seatViews());
@@ -2863,7 +2872,7 @@ public final class Controller {
 			String seat = "Seat " + (index + 1);
 			switch (what) {
 				case "seat" -> {
-					applySettings(settings.withCircle(settings.circle().withSeat(index, clear ? null : standingPlace(actor, "A seat"))));
+					applySettings(settings.withCircle(settings.circle().withSeat(index, clear ? null : standingAt(actor, "A seat").blockMiddle())));
 					reply(actor, Line.Kind.FEEDBACK, clear ? seat + " is on the circle again." : seat + " is here now.");
 					flush();
 					stage.seatEveryone(seatViews());
@@ -2960,12 +2969,7 @@ public final class Controller {
 	/** What a place is called: "Seat 3's home (Papa)", "Graveyard". */
 	private String placeName(Session s, String key) {
 		if (key.startsWith("home:")) {
-			int number;
-			try {
-				number = Integer.parseInt(key.substring(5));
-			} catch (NumberFormatException e) {
-				return "A home";
-			}
+			int number = Integer.parseInt(key.substring(5));
 			List<Seat> seats = s.game.seats();
 			Seat seat = number >= 1 && number <= seats.size() ? seats.get(number - 1) : null;
 			return "Seat " + number + "'s home" + (seat == null || seat.isEmpty() ? "" : " (" + seat.name() + ")");
@@ -3153,9 +3157,8 @@ public final class Controller {
 	 * the gap they stand in (a double door is two blocks, a gate may be more), measured to the walls on either side.
 	 */
 	private Settings.Door doorHere(Actor actor, String what) {
-		Players.Location at = players.locationOf(actor.id())
-			.orElseThrow(() -> new GameRuleException("Couldn't tell where you are standing."));
-		Settings.Pos spot = standingPlace(actor, what);
+		Players.Location at = standingAt(actor, what);
+		Settings.Pos spot = at.blockMiddle();
 		String inside = Doors.sideFacing(at.yaw());
 		double[] in = Doors.towards(inside);
 		// Along the doorway, to the Storyteller's left and right.
@@ -3390,6 +3393,8 @@ public final class Controller {
 		return session == null ? Optional.empty() : Optional.ofNullable(session.insideOf.get(person));
 	}
 
+	// ======================================================= visiting a player
+
 	/**
 	 * The Storyteller teleports to a player, to wake them or talk to them: to where they are if they're online,
 	 * otherwise to their home, otherwise to their seat.
@@ -3526,6 +3531,8 @@ public final class Controller {
 		return null;
 	}
 
+	// ======================================================= ghost votes
+
 	/** The Storyteller takes a dead player's vote token: their ghost vote counts as spent. */
 	public void takeGhostVote(Actor actor, String name) {
 		run(actor, () -> {
@@ -3541,6 +3548,8 @@ public final class Controller {
 			session.game.giveGhostVote(seatNamed(name).id());
 		});
 	}
+
+	// ======================================================= the circle
 
 	/** Moves the circle to where the actor is standing. */
 	public void setCircleHere(Actor actor) {
@@ -3568,6 +3577,8 @@ public final class Controller {
 			}
 		});
 	}
+
+	// ======================================================= reminder tokens
 
 	public void addToken(Actor actor, String name, String label, String effect) {
 		addToken(actor, name, label, effect, null);
@@ -3611,6 +3622,8 @@ public final class Controller {
 		});
 	}
 
+	// ======================================================= the end of the game
+
 	public void confirmWin(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
@@ -3649,7 +3662,7 @@ public final class Controller {
 		session.atHome = false;
 		toTownSquare();
 		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList());
-		audienceIds().forEach(id -> stage.title(id, "Grimoire reveal", "The game has ended", "gold", CircleStage.OVER_WORDS));
+		audienceIds().forEach(id -> stage.title(id, "Grimoire reveal", "The game has ended", "gold", Ending.OVER_WORDS));
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
 			"Reveal the game result and each player by clicking on their token in your grimoire. \"Remaining players\" shows all"
 				+ " the rest. Until you have shown anything, \"Cancel\" takes the ending back."));
@@ -3688,11 +3701,11 @@ public final class Controller {
 				throw new GameRuleException("Everyone has been told who won already.");
 			}
 			flush();
-			dev.clocktower.core.GameResult result = session.game.result().orElseThrow();
+			GameResult result = session.game.result().orElseThrow();
 			boolean good = result.winner() == Team.GOOD;
 			stage.gameOver(good);
 			// Across everyone's screen as the app writes it over its table: the side, and "HAS WON!" under it.
-			audienceIds().forEach(id -> stage.title(id, Shows.sideWord(good), Shows.HAS_WON, Shows.sideColour(good), CircleStage.RESULT_WORDS));
+			audienceIds().forEach(id -> stage.title(id, Ending.sideWord(good), Ending.HAS_WON, Ending.sideColour(good), Ending.RESULT_WORDS));
 		});
 	}
 
@@ -3730,9 +3743,9 @@ public final class Controller {
 	 * the circle, as in the app, but slower. A figure's light lands, and it starts to act its character out, just as
 	 * the one before finishes and shows its side: every emote has its moment.
 	 */
-	public static final int REVEAL_GAP_TICKS = Shows.EMOTE_TO;
+	public static final int REVEAL_GAP_TICKS = Ending.EMOTE_TO;
 	/** A token turns over this long after its reveal begins: when the light lands on its seat. */
-	public static final int REVEAL_TURNS = Shows.REVEAL_LAND;
+	public static final int REVEAL_TURNS = Ending.REVEAL_LAND;
 
 	private void requireEnded() {
 		if (session.game.phase() != Phase.ENDED) {
@@ -3841,17 +3854,10 @@ public final class Controller {
 		});
 	}
 
-	// ================================================== suggestions
+	// ================================================== what commands and screens ask
 
 	public List<String> seatNames() {
 		return session == null ? List.of() : session.game.seats().stream().map(Seat::name).toList();
-	}
-
-	public List<String> characterNames() {
-		List<RoleDefinition> roles = session != null && session.game.script().isPresent()
-			? session.game.script().get().characters()
-			: List.copyOf(data.registry().all());
-		return roles.stream().map(RoleDefinition::id).toList();
 	}
 
 	public List<String> scriptKeys() {
@@ -3914,7 +3920,7 @@ public final class Controller {
 	 * the next 2, and so on. Players whose hand was down have no number.
 	 */
 	static Map<Integer, Integer> voteNumbers(Nomination vote) {
-		Map<Integer, Integer> numbers = new java.util.LinkedHashMap<>();
+		Map<Integer, Integer> numbers = new LinkedHashMap<>();
 		for (int seatId : vote.lockedHands()) {
 			if (vote.raisedHands().contains(seatId)) {
 				numbers.put(seatId, numbers.size() + 1);
@@ -3978,11 +3984,11 @@ public final class Controller {
 	 * (is a game running, who runs it) to people outside the game who opened a screen.
 	 */
 	private void pushStates() {
-		Map<UUID, String> next = new java.util.LinkedHashMap<>();
+		Map<UUID, String> next = new LinkedHashMap<>();
 		if (session != null) {
-			Map<String, String> scripts = new java.util.LinkedHashMap<>();
+			Map<String, String> scripts = new LinkedHashMap<>();
 			data.scripts().forEach((key, script) -> scripts.put(key, script.name()));
-			com.google.gson.JsonObject grimoire = Snapshots.storyteller(session, characterPool(), scripts, settings);
+			JsonObject grimoire = Snapshots.storyteller(session, characterPool(), scripts, settings);
 			grimoire.addProperty("following", session.following.get(session.storyteller));
 			if (session.game.phase() == Phase.SETUP && session.game.seats().isEmpty()) {
 				// An empty circle: how many of the last game's players could be seated again, as they sat.
@@ -3994,7 +4000,7 @@ public final class Controller {
 			next.put(session.storyteller, grimoire.toString());
 			for (Seat seat : session.game.seats()) {
 				playerUuid(seat).ifPresent(id -> {
-					com.google.gson.JsonObject state = Snapshots.player(session, seat, session.notesOf(id), characterPool());
+					JsonObject state = Snapshots.player(session, seat, session.notesOf(id), characterPool());
 					state.add("hud", hudJson(id));
 					// In a show (in its audience, or the one it is about): the mod shows it to them through the show's lens.
 					state.addProperty("watching", stage.inAShow(seat.id()));
@@ -4006,7 +4012,7 @@ public final class Controller {
 		outside.addAll(lastState.keySet());
 		outside.removeAll(next.keySet());
 		for (UUID id : outside) {
-			com.google.gson.JsonObject state = com.google.gson.JsonParser.parseString(Snapshots.lobby(lobby.getOrDefault(id, false), session,
+			JsonObject state = JsonParser.parseString(Snapshots.lobby(lobby.getOrDefault(id, false), session,
 				watchers.contains(id), settings, session == null ? null : session.following.get(id))).getAsJsonObject();
 			if (session != null) {
 				state.add("hud", hudJson(id));
@@ -4021,14 +4027,13 @@ public final class Controller {
 		});
 	}
 
-	/** Characters to pick from: the script's, or everything the server knows. */
 	/** The script's characters (or every known one), plus every Fabled and Loric, which can join any game. */
 	private List<RoleDefinition> characterPool() {
 		if (session == null || session.game.script().isEmpty()) {
 			return List.copyOf(data.registry().all());
 		}
 		List<RoleDefinition> pool = new ArrayList<>(session.game.script().get().characters());
-		Set<String> ids = pool.stream().map(RoleDefinition::id).collect(java.util.stream.Collectors.toSet());
+		Set<String> ids = pool.stream().map(RoleDefinition::id).collect(Collectors.toSet());
 		data.registry().all().stream()
 			.filter(r -> r.type() == CharacterType.FABLED || r.type() == CharacterType.LORIC)
 			.filter(r -> !ids.contains(r.id()))

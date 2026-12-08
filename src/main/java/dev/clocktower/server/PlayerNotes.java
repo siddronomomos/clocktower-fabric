@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import dev.clocktower.core.GameRuleException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,7 +91,7 @@ public final class PlayerNotes {
 
 	/** The three bluff places, in order; an empty one is null. */
 	public List<String> bluffs() {
-		return Collections.unmodifiableList(java.util.Arrays.asList(bluffs));
+		return Collections.unmodifiableList(Arrays.asList(bluffs));
 	}
 
 	public Map<Integer, String> guesses() {

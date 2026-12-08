@@ -6,10 +6,13 @@ import dev.clocktower.mc.ClocktowerNetwork;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -31,7 +34,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 				ClientState.update(payload.json());
 				PackCheck.afterState(context.client());
 			}));
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> PackCheck.reset());
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> PackCheck.reset());
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.CardPayload.TYPE,
 			(payload, context) -> context.client().execute(() -> ClientState.showCard(payload.title(), payload.detail())));
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.LinePayload.TYPE,
@@ -68,7 +71,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			}
 			wasInAShow = inAShow;
 			if (grimoireWaiting) {
-				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				Screen current = client.gui.screen();
 				if (ClientState.obj(ClientState.ownState(), "grimoire") == null || current instanceof ShownGrimoireScreen) {
 					// Taken away again before they were free to look, or opened by themselves meanwhile.
 					grimoireWaiting = false;
@@ -102,13 +105,13 @@ public final class ClocktowerClient implements ClientModInitializer {
 			case "card" -> {
 				// "Back" goes to where the Storyteller was: their grimoire if it was open, the world if they clicked [Card]
 				// in the chat while walking the town.
-				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				Screen current = client.gui.screen();
 				client.setScreenAndShow(NightCardScreen.forStoryteller(current instanceof GrimoireScreen ? current : null, seat));
 			}
 			case "cards" -> {
 				// A night card has come. It is shown at once, unless the player is in the middle of something else:
 				// then a line on the screen says it is waiting.
-				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				Screen current = client.gui.screen();
 				if (current == null || current instanceof GrimoireScreen) {
 					ClientState.clearCard();
 					client.setScreenAndShow(NightCardScreen.forPlayer(current));
@@ -121,7 +124,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			}
 			case "grimoire" -> {
 				// The Storyteller is showing this player the Grimoire (a Spy, a Widow).
-				net.minecraft.client.gui.screens.Screen current = client.gui.screen();
+				Screen current = client.gui.screen();
 				if (current == null || current instanceof GrimoireScreen && !(current instanceof ShownGrimoireScreen)) {
 					client.setScreenAndShow(new ShownGrimoireScreen(current));
 				} else if (!(current instanceof ShownGrimoireScreen)) {
@@ -134,17 +137,17 @@ public final class ClocktowerClient implements ClientModInitializer {
 		}
 	}
 
-	/** Opens the right grimoire for this player: the Storyteller's, or their own. */
 	/** Whether this key press is the key that opens the grimoire (G, unless the player changed it). */
-	static boolean isGrimoireKey(net.minecraft.client.input.KeyEvent event) {
-		return openGrimoire != null && openGrimoire.matches(event);
+	static boolean isGrimoireKey(KeyEvent event) {
+		return openGrimoire.matches(event);
 	}
 
 	/** Whether that key is held down right now. */
 	static boolean grimoireKeyDown() {
-		return openGrimoire != null && openGrimoire.isDown();
+		return openGrimoire.isDown();
 	}
 
+	/** Opens the right grimoire for this player: the Storyteller's, or their own. */
 	public static void openGrimoire(Minecraft client) {
 		if (client.player == null) {
 			return;

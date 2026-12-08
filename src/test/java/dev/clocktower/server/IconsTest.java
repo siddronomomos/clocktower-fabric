@@ -8,9 +8,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -69,15 +72,15 @@ class IconsTest {
 		new Random(3).nextBytes(random);
 		assertDoesNotThrow(() -> IconPack.unpack(random));
 		// A block that carries one good icon, one that isn't a PNG and one that is too large a picture.
-		Map<String, byte[]> mixed = new java.util.LinkedHashMap<>();
+		Map<String, byte[]> mixed = new LinkedHashMap<>();
 		mixed.put("good_g", png(16));
 		mixed.put("text_g", "not a png at all, but long enough to look like one maybe".getBytes());
 		mixed.put("big_g", png(100));
 		mixed.put("../escape", png(16));
-		assertEquals(java.util.Set.of("good_g"), IconPack.unpack(IconPack.pack(mixed)).keySet());
+		assertEquals(Set.of("good_g"), IconPack.unpack(IconPack.pack(mixed)).keySet());
 		// Cut off in the middle: what was read is kept, nothing is thrown.
 		byte[] packed = IconPack.pack(Map.of("good_g", png(16)));
-		assertEquals(Map.of(), IconPack.unpack(java.util.Arrays.copyOf(packed, packed.length - 10)));
+		assertEquals(Map.of(), IconPack.unpack(Arrays.copyOf(packed, packed.length - 10)));
 	}
 
 	@Test

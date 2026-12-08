@@ -27,7 +27,18 @@ import net.minecraft.network.chat.Component;
  * the Drunk's reminder token. So with the Drunk chosen, the Townsfolk row asks for one more.
  */
 final class CharactersScreen extends Screen {
-	private static final String[][] TYPES = {{"townsfolk", "Townsfolk"}, {"outsider", "Outsiders"}, {"minion", "Minions"}, {"demon", "Demons"}};
+	/**
+	 * The types, in their order here, each with its colours on this screen's dark box: its name's (the types' colours
+	 * for words on dark, as on the HUD), and the glow round a chosen token, a darker one of the same hue.
+	 */
+	private static final List<Type> TYPES = List.of(
+		new Type("townsfolk", "Townsfolk", Ui.TOWNSFOLK, 0xFF4D7BB3),
+		new Type("outsider", "Outsiders", Ui.OUTSIDER, 0xFF3DBBCC),
+		new Type("minion", "Minions", Ui.MINION, 0xFFBE6F4F),
+		new Type("demon", "Demons", Ui.DEMON, 0xFFBE3F39));
+
+	private record Type(String id, String label, int words, int glow) {
+	}
 
 	private record Tile(JsonObject character, int x, int y, int size) {
 	}
@@ -93,10 +104,8 @@ final class CharactersScreen extends Screen {
 	private int outsiderShift() {
 		JsonObject changes = ClientState.obj(ClientState.state(), "setupChanges");
 		int shift = 0;
-		if (changes != null) {
-			for (String id : chosen) {
-				shift += ClientState.integer(changes, id, 0);
-			}
+		for (String id : chosen) {
+			shift += ClientState.integer(changes, id, 0);
 		}
 		return shift;
 	}
@@ -133,8 +142,8 @@ final class CharactersScreen extends Screen {
 		for (; tile >= 18; tile -= 2) {
 			perRow = Math.max(1, (perRowRoom + 4) / (tile + 4));
 			gridH = 0;
-			for (String[] type : TYPES) {
-				int count = ofType(type[0]).size();
+			for (Type type : TYPES) {
+				int count = ofType(type.id()).size();
 				gridH += Math.max(1, (count + perRow - 1) / perRow) * (tile + 4) + 4;
 			}
 			if (gridH + 21 + FOOTER + 8 <= height - 12) {
@@ -153,8 +162,8 @@ final class CharactersScreen extends Screen {
 	/** The most characters any type has. */
 	private int maxRow() {
 		int most = 1;
-		for (String[] type : TYPES) {
-			most = Math.max(most, ofType(type[0]).size());
+		for (Type type : TYPES) {
+			most = Math.max(most, ofType(type.id()).size());
 		}
 		return most;
 	}
@@ -235,15 +244,15 @@ final class CharactersScreen extends Screen {
 		tiles.clear();
 		int tile = b.tile();
 		int y = b.top();
-		for (String[] typeRow : TYPES) {
-			String type = typeRow[0];
+		for (Type kind : TYPES) {
+			String type = kind.id();
 			List<JsonObject> list = ofType(type);
 			int rows = Math.max(1, (list.size() + b.perRow() - 1) / b.perRow());
 			int have = chosenOf(type);
 			int want = needed(type);
 			// The type's count beside its rows, in its colour: green once there are as many as the game needs.
 			int countsY = y + (rows * (tile + 4) - 4) / 2 - 8;
-			Ui.centred(g, typeRow[1], b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, GrimoireScreen.typeColor(type) | 0xFF404040, false);
+			Ui.centred(g, kind.label(), b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, kind.words(), false);
 			Ui.centred(g, have + " / " + want, b.x() + 6 + COUNTS_W / 2, countsY + 8, 1f, have == want ? 0xFF9FE0A0 : Ui.TEXT, false);
 			for (int i = 0; i < list.size(); i++) {
 				JsonObject character = list.get(i);
@@ -255,17 +264,17 @@ final class CharactersScreen extends Screen {
 				int ty = y + row * (tile + 4);
 				boolean picked = chosen.contains(ClientState.str(character, "id", ""));
 				boolean hover = Ui.inside(mx, my, x, ty, tile, tile);
-				int glow = GrimoireScreen.typeColor(type) | 0xFF303030;
+				int glow = kind.glow();
 				if (picked) {
 					// A glow in the team's colour round a chosen token.
 					g.fill(x - 2, ty - 2, x + tile + 2, ty + tile + 2, (glow & 0x00FFFFFF) | 0x90000000);
 				}
-				Ui.sprite(g, "seat", x, ty, tile, tile, picked ? 0xFFFFFFFF : hover ? 0xFFC0C0C0 : 0xFF8A8A8A);
+				Ui.sprite(g, "seat", x, ty, tile, tile, picked ? Ui.WHITE : hover ? 0xFFC0C0C0 : 0xFF8A8A8A);
 				if (picked) {
 					Ui.sprite(g, "seat_rim", x, ty, tile, tile, glow);
 				}
 				int icon = Icons.crispSize((int) (tile * 0.56));
-				Icons.draw(g, character, Icons.usualTeam(character), x + (tile - icon) / 2, ty + (tile - 7 - icon) / 2 + 1, icon, picked ? 0xFFFFFFFF : 0xFFB0B0B0);
+				Icons.draw(g, character, Icons.usualTeam(character), x + (tile - icon) / 2, ty + (tile - 7 - icon) / 2 + 1, icon, picked ? Ui.WHITE : 0xFFB0B0B0);
 				// The name across the token's foot: all of it, on two lines where it has two words and one is too few
 				// (a token too small for two lines under its picture has it on one, cut short).
 				int room = (int) ((tile - 2) / 0.5f);
@@ -289,22 +298,11 @@ final class CharactersScreen extends Screen {
 	}
 
 	private void tooltip(GuiGraphicsExtractor g, JsonObject character, int mx, int my) {
-		List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>(font.split(Component.literal(ClientState.str(character, "name", "?")), 200));
-		lines.addAll(font.split(Component.literal(ClientState.str(character, "ability", "")), 200));
+		List<String> text = new ArrayList<>(List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", "")));
 		if (ClientState.bool(character, "notDealt")) {
-			lines.addAll(font.split(Component.literal("Nobody is dealt this token: choose one more Townsfolk. One of the Townsfolk gets its reminder token."), 200));
+			text.add("Nobody is dealt this token: choose one more Townsfolk. One of the Townsfolk gets its reminder token.");
 		}
-		int w = 0;
-		for (net.minecraft.util.FormattedCharSequence line : lines) {
-			w = Math.max(w, font.width(line));
-		}
-		int h = lines.size() * 10;
-		int x = Math.max(4, Math.min(mx + 10, width - w - 8));
-		int y = Math.max(4, Math.min(my + 10, height - h - 6));
-		Ui.sprite(g, "menu", x - 4, y - 4, w + 8, h + 7);
-		for (int i = 0; i < lines.size(); i++) {
-			g.text(font, lines.get(i), x, y + i * 10, i == 0 ? Ui.WHITE : 0xFFC8C0B0);
-		}
+		Ui.tooltip(g, text, 200, mx, my, width, height);
 	}
 
 	@Override

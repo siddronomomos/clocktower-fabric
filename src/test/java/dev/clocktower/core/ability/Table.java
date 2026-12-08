@@ -5,6 +5,7 @@ import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.script.CharacterRegistry;
 import dev.clocktower.server.ServerData;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -40,7 +41,7 @@ record Table(Game game, AbilityRunner runner) {
 			.firstNight(role.firstNight(), role.firstNightReminder()).otherNight(role.otherNight(), role.otherNightReminder())
 			.reminders(role.reminders().toArray(String[]::new)).globalReminders(role.globalReminders().toArray(String[]::new))
 			.setup(role.setup());
-		return given.behaviour(behaviour[0], java.util.Arrays.copyOfRange(behaviour, 1, behaviour.length)).build();
+		return given.behaviour(behaviour[0], Arrays.copyOfRange(behaviour, 1, behaviour.length)).build();
 	}
 
 	/** Starts the game (first night). */

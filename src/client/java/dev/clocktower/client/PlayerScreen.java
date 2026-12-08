@@ -1,8 +1,11 @@
 package dev.clocktower.client;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
 
@@ -38,9 +41,9 @@ final class PlayerScreen extends GrimoireScreen {
 
 	/** The top-left corner is the Storyteller's, as in the app: their picture is ringed in orange while they talk. */
 	@Override
-	protected java.util.UUID cornerPlayer() {
+	protected UUID cornerPlayer() {
 		try {
-			return java.util.UUID.fromString(ClientState.str(ClientState.state(), "storytellerId", ""));
+			return UUID.fromString(ClientState.str(ClientState.state(), "storytellerId", ""));
 		} catch (IllegalArgumentException e) {
 			return super.cornerPlayer();
 		}
@@ -54,7 +57,7 @@ final class PlayerScreen extends GrimoireScreen {
 
 	/** The cog: the things the hotbar items do, for a player who would rather click. */
 	@Override
-	protected void cogMenu(dev.clocktower.client.ui.CtMenu m) {
+	protected void cogMenu(CtMenu m) {
 		m.add("Raise or lower my hand", () -> ClientState.act("hand"));
 		m.add("Ping a player…", () -> PingScreen.open(minecraft));
 		if (!ClientState.objects(ClientState.state(), "nightCards").isEmpty()) {
@@ -71,8 +74,8 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	private static List<String> bluffIds() {
-		List<String> ids = new java.util.ArrayList<>();
-		com.google.gson.JsonElement array = ClientState.state().get("myBluffs");
+		List<String> ids = new ArrayList<>();
+		JsonElement array = ClientState.state().get("myBluffs");
 		if (array != null && array.isJsonArray()) {
 			array.getAsJsonArray().forEach(e -> ids.add(e.isJsonNull() ? null : e.getAsString()));
 		}
@@ -155,14 +158,16 @@ final class PlayerScreen extends GrimoireScreen {
 				+ seatName(ClientState.integer(vote, "nominee", -1)) + ". " + handsUp(ClientState.ints(vote, "hands").size()) + ", "
 				+ ClientState.integer(s, "threshold", 0) + " needed.", WHITE);
 			JsonObject clock = ClientState.obj(vote, "clock");
+			boolean locked = ClientState.bool(vote, "myVoteLocked");
+			boolean canVote = !locked && ClientState.bool(vote, "canVote");
 			if (clock != null) {
 				int countdown = ClientState.integer(clock, "countdown", 0);
 				text(countdown > 0 ? "The clock starts in " + countdown + "…" : "The clock is at " + seatName(ClientState.integer(clock, "to", -1))
-					+ ". Your hand counts when the clock reaches you.", GOLD);
+					+ "." + (canVote ? " Your hand counts when the clock reaches you." : ""), GOLD);
 			}
-			if (ClientState.bool(vote, "myVoteLocked")) {
+			if (locked) {
 				text(ClientState.bool(vote, "myHand") ? "Your vote counted." : "The clock has passed you: you didn't vote.", GREY);
-			} else if (ClientState.bool(vote, "canVote")) {
+			} else if (canVote) {
 				// The two hands in the middle of the table, as in the app: the one that is yours now stands out.
 				boolean up = ClientState.bool(vote, "myHand");
 				centre("✋ Down", up ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("vote", "raised", false));
@@ -185,14 +190,14 @@ final class PlayerScreen extends GrimoireScreen {
 		if (!inbox.isEmpty()) {
 			heading("What you've been told");
 			for (String line : inbox.subList(Math.max(0, inbox.size() - 8), inbox.size())) {
-				text(line, 0xFFE0B0FF);
+				text(line, PRIVATE);
 			}
 		}
 	}
 
 	private void pickGuess(int seat) {
 		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
-			.filter(c -> !java.util.Set.of("fabled", "loric").contains(ClientState.str(c, "type", "")))
+			.filter(c -> !Set.of("fabled", "loric").contains(ClientState.str(c, "type", "")))
 			.map(c -> PickerScreen.Option.character(c, ClientState.str(c, "ability", "")))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "What is " + seatName(seat) + "?", options,

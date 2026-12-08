@@ -8,6 +8,8 @@ import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 
 class ControllerTest {
 	private FakeMessenger chat;
@@ -266,7 +268,7 @@ class ControllerTest {
 		ticks(1);
 		assertFalse(seatOf(chat.lastState(host.id()), 4).get("revealing").getAsBoolean());
 		assertEquals(said, chat.texts(p(1).id()).size(), "a reveal says nothing in the chat: " + chat.texts(p(1).id()));
-		com.google.gson.JsonObject revealed = seatOf(chat.lastState(p(1).id()), 4).getAsJsonObject("revealed");
+		JsonObject revealed = seatOf(chat.lastState(p(1).id()), 4).getAsJsonObject("revealed");
 		assertEquals("imp", revealed.getAsJsonObject("char").get("id").getAsString());
 		assertEquals("evil", revealed.get("team").getAsString());
 		assertFalse(seatOf(chat.lastState(p(1).id()), 1).has("revealed"), "only the one who was clicked");
@@ -412,8 +414,8 @@ class ControllerTest {
 		}
 	}
 
-	private static com.google.gson.JsonObject seatOf(com.google.gson.JsonObject state, int seatId) {
-		for (com.google.gson.JsonElement seat : state.getAsJsonArray("seats")) {
+	private static JsonObject seatOf(JsonObject state, int seatId) {
+		for (JsonElement seat : state.getAsJsonArray("seats")) {
 			if (seat.getAsJsonObject().get("id").getAsInt() == seatId) {
 				return seat.getAsJsonObject();
 			}

@@ -419,7 +419,7 @@ class ThirdPlayTestTest {
 		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":0}");
 		controller.kill(host, "Player2");
 		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
-		for (int i = 0; i < Shows.NIGHT_END + 20; i++) {
+		for (int i = 0; i < NightDeath.NIGHT_END + 20; i++) {
 			controller.tick();
 		}
 		commands.clear();

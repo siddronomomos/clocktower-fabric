@@ -3,24 +3,34 @@ package dev.clocktower.mc;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.server.CircleStage;
 import dev.clocktower.server.Controller;
+import dev.clocktower.server.Line;
+import dev.clocktower.server.Messenger;
+import dev.clocktower.server.Players;
 import dev.clocktower.server.ServerData;
 import dev.clocktower.server.Settings;
+import dev.clocktower.server.VoiceGroups;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -28,6 +38,12 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -42,7 +58,7 @@ public final class ClocktowerServer {
 	private static Controller controller;
 	private static final HudBars HUD_BARS = new HudBars();
 	/** Simple Voice Chat's groups, set by {@link VoiceChat} when voice chat is installed. */
-	private static dev.clocktower.server.VoiceGroups voice = dev.clocktower.server.VoiceGroups.NONE;
+	private static VoiceGroups voice = VoiceGroups.NONE;
 
 	private ClocktowerServer() {
 	}
@@ -68,29 +84,28 @@ public final class ClocktowerServer {
 			}
 		});
 		// The shortcut items in everyone's hotbar: using one raises a hand, opens the grimoire or the list of players to ping.
-		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
+		UseItemCallback.EVENT.register((player, level, hand) -> {
 			if (level.isClientSide() || controller == null || !(player instanceof ServerPlayer user)) {
-				return net.minecraft.world.InteractionResult.PASS;
+				return InteractionResult.PASS;
 			}
 			String item = gameItem(player.getItemInHand(hand));
 			if (item.isEmpty()) {
-				return net.minecraft.world.InteractionResult.PASS;
+				return InteractionResult.PASS;
 			}
 			controller.useItem(ClocktowerNetwork.actor(user), item);
-			return net.minecraft.world.InteractionResult.SUCCESS;
+			return InteractionResult.SUCCESS;
 		});
 	}
 
-	/** The controller, or null before the server has started. */
 	/**
 	 * Why this whisper isn't allowed during the game, or null if it is (see {@link Controller#whisperRefusal}). A
 	 * player counts as seated while they ride their cushion.
 	 */
-	public static String whisperRefusal(ServerPlayer sender, java.util.Collection<ServerPlayer> targets) {
+	public static String whisperRefusal(ServerPlayer sender, Collection<ServerPlayer> targets) {
 		if (controller == null) {
 			return null;
 		}
-		java.util.function.Predicate<UUID> seated = id -> {
+		Predicate<UUID> seated = id -> {
 			ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
 			return player != null && player.getVehicle() != null && player.getVehicle().entityTags().contains("ct_seat");
 		};
@@ -103,6 +118,7 @@ public final class ClocktowerServer {
 		return null;
 	}
 
+	/** The controller, or null before the server has started. */
 	public static Controller controller() {
 		return controller;
 	}
@@ -118,7 +134,7 @@ public final class ClocktowerServer {
 
 	/** The world's own Clocktower file, in its save folder: what is placed in this world. */
 	public static Path worldFile() {
-		return server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve(Settings.WORLD_FILE_NAME).normalize();
+		return server.getWorldPath(LevelResource.ROOT).resolve(Settings.WORLD_FILE_NAME).normalize();
 	}
 
 	public static Path configDir() {
@@ -138,9 +154,9 @@ public final class ClocktowerServer {
 		server = started;
 		COMMAND_FAILURES.clear();
 		LOGGED_FAILURES.clear();
-		controller = new Controller(loadData(), new dev.clocktower.server.Messenger() {
+		controller = new Controller(loadData(), new Messenger() {
 			@Override
-			public void send(UUID player, dev.clocktower.server.Line line) {
+			public void send(UUID player, Line line) {
 				ClocktowerServer.send(player, line);
 			}
 
@@ -177,7 +193,7 @@ public final class ClocktowerServer {
 			configDir().resolve(Settings.FILE_NAME));
 		// What is placed in the world (the circle, seats, homes, doors, places) is kept with the world.
 		controller.attachWorld(worldFile());
-		controller.attachServer(new dev.clocktower.server.Players() {
+		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
 				return server == null ? List.of() : server.getPlayerList().getPlayers().stream()
@@ -185,9 +201,9 @@ public final class ClocktowerServer {
 			}
 
 			@Override
-			public java.util.Optional<Location> locationOf(UUID id) {
+			public Optional<Location> locationOf(UUID id) {
 				ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
-				return player == null ? java.util.Optional.empty() : java.util.Optional.of(new Location(
+				return player == null ? Optional.empty() : Optional.of(new Location(
 					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot(),
 					player.getEyeY() - player.getY()));
 			}
@@ -214,16 +230,15 @@ public final class ClocktowerServer {
 
 			@Override
 			public boolean locatorBarOn() {
-				return server != null && server.getGlobalGameRules().get(net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR);
+				return server != null && server.getGlobalGameRules().get(GameRules.LOCATOR_BAR);
 			}
 		}, ClocktowerServer::loadData);
 		controller.attachVoice(voice);
 	}
 
 	/** Which of the game's shortcut items this is ("hand", "grimoire", "ping"), or "" for anything else. */
-	public static String gameItem(net.minecraft.world.item.ItemStack stack) {
-		net.minecraft.world.item.component.CustomData data = stack == null || stack.isEmpty() ? null
-			: stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+	public static String gameItem(ItemStack stack) {
+		CustomData data = stack.isEmpty() ? null : stack.get(DataComponents.CUSTOM_DATA);
 		return data == null ? "" : data.copyTag().getStringOr(CircleStage.ITEM_DATA, "");
 	}
 
@@ -231,11 +246,11 @@ public final class ClocktowerServer {
 	 * A player is throwing this item away: if it is one of the game's, it goes back into their inventory instead (the
 	 * hand they threw it from, if that is free) and this says so. Anything else, or no room for it: false.
 	 */
-	public static boolean keepGameItem(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
+	public static boolean keepGameItem(ServerPlayer player, ItemStack stack) {
 		if (gameItem(stack).isEmpty()) {
 			return false;
 		}
-		net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+		Inventory inventory = player.getInventory();
 		if (inventory.getSelectedItem().isEmpty()) {
 			inventory.setSelectedItem(stack.copyAndClear());
 		} else if (!inventory.add(stack)) {
@@ -248,11 +263,10 @@ public final class ClocktowerServer {
 
 	/** The world with this name ("minecraft:overworld"), if the server has it. */
 	private static ServerLevel levelOf(String dimension) {
-		MinecraftServer current = server;
-		if (current == null || dimension == null) {
+		if (server == null) {
 			return null;
 		}
-		for (ServerLevel level : current.getAllLevels()) {
+		for (ServerLevel level : server.getAllLevels()) {
 			if (level.dimension().identifier().toString().equals(dimension)) {
 				return level;
 			}
@@ -265,12 +279,12 @@ public final class ClocktowerServer {
 		return voice.available();
 	}
 
-	public static java.util.Optional<UUID> voiceGroupOf(UUID player) {
+	public static Optional<UUID> voiceGroupOf(UUID player) {
 		return voice.groupOf(player);
 	}
 
 	/** Called by the voice chat plugin: Clocktower can use Simple Voice Chat's groups. */
-	static void useVoice(dev.clocktower.server.VoiceGroups groups) {
+	static void useVoice(VoiceGroups groups) {
 		voice = groups;
 		if (controller != null) {
 			controller.attachVoice(groups);
@@ -382,7 +396,7 @@ public final class ClocktowerServer {
 		}
 	}
 
-	private static void send(UUID playerId, dev.clocktower.server.Line line) {
+	private static void send(UUID playerId, Line line) {
 		if (server == null) {
 			return;
 		}
@@ -391,11 +405,11 @@ public final class ClocktowerServer {
 			return;
 		}
 		boolean modded = ClocktowerNetwork.hasClientMod(player);
-		if (line.kind() == dev.clocktower.server.Line.Kind.CARD) {
+		if (line.kind() == Line.Kind.CARD) {
 			showCard(playerId, line.text(), line.detail());
 		}
 		if (modded && line.clickCommand() == null) {
-			ServerPlayNetworking.send(player, new ClocktowerNetwork.LinePayload(line.kind().name().toLowerCase(java.util.Locale.ROOT), line.text()));
+			ServerPlayNetworking.send(player, new ClocktowerNetwork.LinePayload(line.kind().name().toLowerCase(Locale.ROOT), line.text()));
 		}
 		player.sendSystemMessage(ChatFormat.toComponent(line));
 	}

@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -79,7 +80,7 @@ public enum ExecutionStyle {
 
 	/** Every value settings.json accepts. */
 	public static List<String> settingValues() {
-		List<String> ids = new java.util.ArrayList<>();
+		List<String> ids = new ArrayList<>();
 		ids.add(RANDOM);
 		for (ExecutionStyle style : values()) {
 			ids.add(style.id());

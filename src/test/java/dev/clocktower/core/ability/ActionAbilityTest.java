@@ -2,6 +2,7 @@ package dev.clocktower.core.ability;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.core.Audience;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.RuleWarning;
@@ -140,7 +141,7 @@ class ActionAbilityTest {
 		AbilityResult shot = t.day(1, 2);
 		assertTrue(shot.suggestions().isEmpty());
 		assertTrue(shot.storytellerNote().contains("not the Demon"));
-		assertTrue(t.game().drainOutbox().stream().noneMatch(m -> m.audience().equals(dev.clocktower.core.Audience.everyone())),
+		assertTrue(t.game().drainOutbox().stream().noneMatch(m -> m.audience().equals(Audience.everyone())),
 			"the Storyteller narrates; the mod announces nothing");
 		assertTrue(t.runner().dayPrompt(1).isEmpty());
 	}
@@ -231,7 +232,7 @@ class ActionAbilityTest {
 		t.game().drainOutbox();
 		t.game().nominate(2, 1);
 		assertTrue(t.runner().pendingSuggestions().isEmpty(), "the Poisoner is no Townsfolk");
-		assertTrue(t.game().drainOutbox().stream().anyMatch(m -> m.audience().equals(dev.clocktower.core.Audience.storyteller())
+		assertTrue(t.game().drainOutbox().stream().anyMatch(m -> m.audience().equals(Audience.storyteller())
 			&& m.text().equals("Virgin (P1) was nominated for the first time by P2 (Poisoner); nothing happens.")),
 			"the Storyteller is told who it was: a Spy's nomination is theirs to rule on");
 		t.game().closeVote();

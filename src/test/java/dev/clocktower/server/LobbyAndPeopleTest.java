@@ -2,11 +2,13 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,8 +105,8 @@ class LobbyAndPeopleTest {
 			assertFalse(text.contains(secret), "the lobby must not mention \"" + secret + "\"");
 		}
 		// Who sits where is public (everyone sees the players in the world), so people watching can follow them.
-		for (com.google.gson.JsonElement seat : lobby.getAsJsonArray("seats")) {
-			assertEquals(java.util.Set.of("id", "name", "alive", "ghost", "connected", "traveller", "uuid", "empty"), seat.getAsJsonObject().keySet());
+		for (JsonElement seat : lobby.getAsJsonArray("seats")) {
+			assertEquals(Set.of("id", "name", "alive", "ghost", "connected", "traveller", "uuid", "empty"), seat.getAsJsonObject().keySet());
 		}
 	}
 

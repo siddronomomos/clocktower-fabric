@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -21,8 +22,6 @@ import net.minecraft.network.chat.Component;
 final class SettingsScreen extends Screen {
 	private static final int FIELD_W = 44;
 	private static final int BLOCK_W = 96;
-	private static final int GOLD = 0xFFFFD060;
-	private static final int GREY = 0xFFA0A0A0;
 
 	/** A label drawn on the screen. */
 	private record Label(String text, int x, int y, int color) {
@@ -187,13 +186,13 @@ final class SettingsScreen extends Screen {
 
 	/** A heading; returns where the next row goes. */
 	private int heading(String text, int x, int y) {
-		labels.add(new Label(text, x, y, GOLD));
+		labels.add(new Label(text, x, y, Ui.GOLD));
 		return y + headingGap;
 	}
 
 	/** A button that steps through choices; its label and tooltip follow the current choice. */
 	private int choice(String label, int x, int y, int columnW, Supplier<String> shown, Supplier<String> tip, Runnable next) {
-		labels.add(new Label(label, x, y + (fieldH - 8) / 2, 0xFFE0E0E0));
+		labels.add(new Label(label, x, y + (fieldH - 8) / 2, Ui.TEXT));
 		CtButton[] button = new CtButton[1];
 		button[0] = new CtButton(x + columnW - BLOCK_W, y, BLOCK_W, fieldH, shown.get(), () -> {
 			next.run();
@@ -223,7 +222,7 @@ final class SettingsScreen extends Screen {
 	private EditBox field(String label, int x, int y, int columnW, String value) {
 		boolean wide = !value.matches("[0-9.]*");
 		int w = wide ? BLOCK_W : FIELD_W;
-		labels.add(new Label(Ui.fit(label, columnW - w - 6), x, y + (fieldH - 8) / 2, 0xFFE0E0E0));
+		labels.add(new Label(Ui.fit(label, columnW - w - 6), x, y + (fieldH - 8) / 2, Ui.TEXT));
 		EditBox box = new EditBox(font, x + columnW - w, y, w, fieldH, Component.literal(label));
 		box.setValue(value);
 		addRenderableWidget(box);
@@ -274,21 +273,21 @@ final class SettingsScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		int columnW = Math.min(200, (width - 30) / 2);
-		Ui.panel(g, width / 2 - columnW - 15, top - 20, 2 * columnW + 30, buttonsY + fieldH + 8 - (top - 20));
-		g.centeredText(font, title, width / 2, top - 14, GOLD);
+		// The box the other dialogs have, its title over a rule (Ui.box: what is in it begins 21 under its top).
+		Ui.box(g, width / 2 - columnW - 15, top - 21, 2 * columnW + 30, buttonsY + fieldH + 8 - (top - 21), title.getString());
 		for (Label label : labels) {
 			g.text(font, label.text(), label.x(), label.y(), label.color());
 		}
 		for (Swatch swatch : swatches) {
 			g.fill(swatch.x() - 1, swatch.y() - 1, swatch.x() + 9, swatch.y() + 9, 0xFF000000);
-			g.fill(swatch.x(), swatch.y(), swatch.x() + 8, swatch.y() + 8, 0xFF000000 | COLOUR_RGB[Math.max(0, colourIndex(swatch.colour().get()))]);
+			g.fill(swatch.x(), swatch.y(), swatch.x() + 8, swatch.y() + 8, 0xFF000000 | COLOUR_RGB[colourIndex(swatch.colour().get())]);
 		}
 		// (Inside the box, not along the bottom of the screen, where the grimoire's own buttons show through.)
 		g.pose().pushMatrix();
 		g.pose().translate(noteX, noteY);
 		g.pose().scale(0.75f, 0.75f);
-		g.text(font, "Saved to config/clocktower/settings.json.", 0, 0, GREY);
-		g.text(font, "Applies at once.", 0, 11, GREY);
+		g.text(font, "Saved to config/clocktower/settings.json.", 0, 0, Ui.GREY);
+		g.text(font, "Applies at once.", 0, 11, Ui.GREY);
 		g.pose().popMatrix();
 		super.extractRenderState(g, mx, my, delta);
 	}
@@ -306,7 +305,7 @@ final class SettingsScreen extends Screen {
 	/** Opens the settings for the current state, if it has them (Storytellers and hosts). */
 	static void open(Screen parent) {
 		JsonObject state = ClientState.state();
-		net.minecraft.client.Minecraft.getInstance().setScreenAndShow(new SettingsScreen(parent, ClientState.obj(state, "settings"),
+		Minecraft.getInstance().setScreenAndShow(new SettingsScreen(parent, ClientState.obj(state, "settings"),
 			ClientState.objects(state, "executionStyles"), ClientState.objects(state, "nightDeathStyles")));
 	}
 

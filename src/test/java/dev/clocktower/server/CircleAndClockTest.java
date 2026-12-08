@@ -202,7 +202,12 @@ class CircleAndClockTest {
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s2") && c.contains("color:\"gray\"")), "a dead player's cushion is grey");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_pad,tag=ct_s2") && c.contains("block_state:\"minecraft:gray_wool\"")),
 			"and so is the padded back of their chair");
-		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s2") && c.contains("☠ Dead (ghost vote)")));
+		// Their vote token is beside the word: a letter of the mod's token font, painted purple.
+		String voteToken = Tokens.voteToken().written(null);
+		assertTrue(voteToken.contains("font:\"clocktower:token\""), voteToken);
+		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s2") && c.contains("☠ Dead") && c.contains(voteToken)),
+			"a dead player's label carries their vote token while they have their vote");
+		assertFalse(commands.stream().anyMatch(c -> c.contains("ghost vote")), "in no words");
 
 		commands.clear();
 		controller.nominate(host, "Player1", "Player3");
@@ -217,6 +222,9 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("team join ct_marked @e[tag=ct_pad,tag=ct_s3]"), "the back of the chair glows red with it");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Marked for execution")));
 		assertTrue(chat.lastState(p(1).id()).get("aboutToDie").getAsInt() == 3, "players' screens show it too");
+		// Player2 voted from the grave: the vote is spent, and its token is off their label without anyone taking it.
+		String label = commandsMatching("ct_label,tag=ct_s2").getLast();
+		assertTrue(label.contains("☠ Dead") && !label.contains(voteToken), label);
 	}
 
 	@Test
@@ -333,10 +341,10 @@ class CircleAndClockTest {
 		// The stand-in kneels (it is lowered a step a tick, as the pack folds its legs back: hardly at first, so that its
 		// legs rest on the floor all the way down), is struck (it flashes red), and a pool of blood spreads.
 		List<Double> kneel = steps("ct_condemned");
-		assertEquals(-Shows.KNEEL_DEPTH, kneel.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "down to kneeling: " + kneel);
-		assertEquals(Shows.KNEEL_DEPTH, Shows.kneelDepth(1), 1e-9);
+		assertEquals(-Execution.KNEEL_DEPTH, kneel.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "down to kneeling: " + kneel);
+		assertEquals(Execution.KNEEL_DEPTH, Execution.kneelDepth(1), 1e-9);
 		assertTrue(kneel.stream().allMatch(step -> step < 0 && step > -0.1), kneel.toString());
-		assertTrue(kneel.size() < Shows.KNEEL_TO - Shows.KNEEL_FROM && -kneel.getFirst() < -kneel.get(kneel.size() / 2) / 3,
+		assertTrue(kneel.size() < AxeExecution.KNEEL_TO - AxeExecution.KNEEL_FROM && -kneel.getFirst() < -kneel.get(kneel.size() / 2) / 3,
 			"not at all until the legs have turned a little, then slowly: " + kneel);
 		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run damage @s 1 minecraft:out_of_world"));
 		assertEquals(1, commandsMatching("\"ct_head\"").stream().filter(c -> c.contains("summon")).count(), "their head comes off");
@@ -357,16 +365,16 @@ class CircleAndClockTest {
 		// How it ends is the show's to tell: the chat says it only once the axe has stopped.
 		assertFalse(chat.received(p(1).id(), "Player2 does not die."), "the chat doesn't give the ending away");
 		assertTrue(chat.lastState(p(1).id()).getAsJsonArray("seats").get(1).getAsJsonObject().get("alive").getAsBoolean());
-		ticks(Shows.AXE_CHOP - 1);
+		ticks(Execution.AXE_CHOP - 1);
 		assertFalse(chat.received(p(1).id(), "Player2 does not die."));
 		ticks(1);
 		assertTrue(chat.received(p(1).id(), "Player2 does not die."), "said at the stroke");
 		ticks(200);
 		// The executioner and the stand-in have the names of the clips in which the axe stops and they get up again.
 		assertEquals(1, commandsMatching("CustomName:\"Executioner.axe.survives\"").size());
-		assertEquals(1, commandsMatching("CustomName:\"" + Shows.BODY_AXE_SURVIVES + "\"").size());
+		assertEquals(1, commandsMatching("CustomName:\"" + AxeExecution.BODY_AXE_SURVIVES + "\"").size());
 		List<Double> rise = steps("ct_condemned").stream().filter(step -> step > 0).toList();
-		assertEquals(Shows.KNEEL_DEPTH, rise.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "they get up again: " + rise);
+		assertEquals(Execution.KNEEL_DEPTH, rise.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "they get up again: " + rise);
 		assertEquals(0, steps("ct_condemned").stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "back where they stood");
 		assertEquals(0, commandsMatching("\"ct_head\"").size(), "they keep their head");
 		assertEquals(0, commandsMatching("\"ct_pool\"").size(), "no blood");

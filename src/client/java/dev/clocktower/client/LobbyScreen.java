@@ -35,7 +35,7 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void cogMenu(dev.clocktower.client.ui.CtMenu m) {
+	protected void cogMenu(CtMenu m) {
 		if (ClientState.bool(ClientState.state(), "canHost")) {
 			m.add("Settings…", () -> SettingsScreen.open(this));
 		}

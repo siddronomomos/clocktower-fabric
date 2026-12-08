@@ -78,7 +78,7 @@ the first world that is opened, once.)
 
 | In the world | In the grimoire | Meaning |
 |---|---|---|
-| Grey cushion, "☠ Dead" above the seat | Dark seat, ☠ before the name | Dead. "(ghost vote)" / a small "v" badge if they can still vote once |
+| Grey cushion, "☠ Dead" above the seat, and beside it a purple vote token | Greyed token under a black shroud, the purple vote token on the shroud | Dead. The vote token is there while they can still vote once, and goes by itself when they use that vote |
 | Glowing red cushion, "⚖ Marked for execution" | Red double outline, ⚖ badge, line in the middle | The player who will be executed at the end of the day if nothing changes |
 | "✋ Hand raised" | Yellow ✋ badge | Hand up in the current vote (not counted yet) |
 | A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... It stays until the next nomination or the end of the day |
@@ -109,12 +109,12 @@ the first world that is opened, once.)
    their vote locks in: a chime and a number over their head if their hand was up, a drum if not. The nominee votes last.
 4. When the hand has stopped at the nominee, a bell rings and the vote is counted.
 
-The Storyteller can also *Count now* (no clock) or *Cancel* the vote, from the same box. The count marks a player for
+The Storyteller can also *Count now* (no clock) or *Cancel vote*, from the same box. The count marks a player for
 execution by the rules; *Mark for execution* / *Clear the mark* in a player's right-click menu is for when the
 Storyteller decides otherwise.
 
 How long the hand takes to reach each player and how long it stops there are settings (`vote.moveSeconds`,
-`vote.pauseSeconds`, 0.6 s and 0.4 s by default). The Storyteller changes them with **Settings** in the cog's menu (or key **Q**)
+`vote.pauseSeconds`, 0.6 s and 0.4 s by default). The Storyteller changes them with **Settings…** in the cog's menu (or key **Q**)
 (top right of the grimoire), or by editing `settings.json` and reloading. A clock that is counting takes the new
 speed from the hand's next move.
 
@@ -125,7 +125,7 @@ the day. The player is brought to the middle of the circle, the bell tolls three
 survive (a totem flash) in one of fourteen styles: axe, guillotine, pyre, anvil, judgement, hanging, drowning,
 crucifixion, gas chamber, firing squad, electrocution, impalement, boiling or burial. Then they go back to their
 cushion, now grey if they died. The style (or *Random*) is a setting, changed
-with **Settings** in the cog's menu (or key **Q**). See [ANIMATIONS.md](ANIMATIONS.md), which also covers the animation pack that the shows'
+with **Settings…** in the cog's menu (or key **Q**). See [ANIMATIONS.md](ANIMATIONS.md), which also covers the animation pack that the shows'
 figures need to act their parts.
 
 ## settings.json and clocktower-town.json
@@ -170,7 +170,7 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 | `seats` (world) | Seats placed by hand, by seat number: `{"x": .., "y": .., "z": ..}` or `null` (on the circle). Set by *Its place* in the Town screen. |
 | `homes` (world) | Each seat's home spot, the same way. Set by *Home spot*. |
 | `doors` (world) | Each seat's home door: `{"x": .., "y": .., "z": .., "inside": "north", "width": 1}`, or `null`. Set by *Door*. See [VOICECHAT.md](VOICECHAT.md). |
-| `places` (world, beside `circle`) | The public places with a door: `[{"name": "Graveyard", "door": {..}}]`. Set by *Add a place here…*. |
+| `places` (world, beside `circle`) | The public places with a door: `[{"name": "Graveyard", "door": {..}}]`. Set by *Add place here…*. |
 | `radius` | Blocks from the middle to the cushions. `0` fits the number of players (at least 3). Up to 64. |
 | `cushion`, `deadCushion` | The colour of living and dead players' cushions: one of Minecraft's sixteen (`red`, `light_blue`, `gray` ...). An older file's block (`minecraft:red_wool`) is read as its colour. |
 | `moveSeconds` | How long the long hand takes to reach the next player (0.1–10). |
@@ -183,7 +183,7 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 | `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `clock`. See [ANIMATIONS.md](ANIMATIONS.md). |
 | `clock.drawn` | `true`: the mod's drawn clock (slender hands, a small gear for a hub). `false`: thin bars of gold and iron and a netherite hub, for servers where players don't have the client mod. |
 
-The Storyteller can change everything in `settings.json` with **Settings** in the cog's menu (or key **Q**), top right of the
+The Storyteller can change everything in `settings.json` with **Settings…** in the cog's menu (or key **Q**), top right of the
 grimoire (hosts also have it in the lobby). It checks the values, saves the file and applies them at once. You can
 also edit either file and press *Reload config files*, run `/clocktower reload`, or restart. Wrong values fall back
 to the defaults (or, in the world's file, are left out), and the server log says which.

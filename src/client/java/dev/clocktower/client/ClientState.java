@@ -2,13 +2,17 @@ package dev.clocktower.client;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.clocktower.ClocktowerMod;
 import dev.clocktower.mc.ClocktowerNetwork;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
@@ -50,7 +54,7 @@ public final class ClientState {
 				dayTimerChangedAt = System.currentTimeMillis();
 			}
 		} catch (RuntimeException e) {
-			dev.clocktower.ClocktowerMod.LOGGER.warn("Clocktower: ignored an unreadable grimoire state", e);
+			ClocktowerMod.LOGGER.warn("Clocktower: ignored an unreadable grimoire state", e);
 		}
 	}
 
@@ -111,7 +115,7 @@ public final class ClientState {
 	private static JsonObject lens;
 
 	/** Runs {@code body} with every read of the state going to {@code other} instead of this client's own. */
-	static <T> T through(JsonObject other, java.util.function.Supplier<T> body) {
+	static <T> T through(JsonObject other, Supplier<T> body) {
 		JsonObject before = lens;
 		lens = other;
 		try {
@@ -122,10 +126,10 @@ public final class ClientState {
 	}
 
 	private static int followedVersion = -1;
-	private static java.util.UUID followed;
+	private static UUID followed;
 
 	/** The Minecraft UUID of the player this person follows (they glow for them), or null. */
-	public static java.util.UUID followed() {
+	public static UUID followed() {
 		if (followedVersion != version) {
 			followedVersion = version;
 			followed = null;
@@ -133,7 +137,7 @@ public final class ClientState {
 			for (JsonObject s : objects(state, "seats")) {
 				if (seat >= 0 && integer(s, "id", -2) == seat) {
 					try {
-						followed = java.util.UUID.fromString(str(s, "uuid", ""));
+						followed = UUID.fromString(str(s, "uuid", ""));
 					} catch (IllegalArgumentException e) {
 						followed = null; // a test seat with a made-up id
 					}
@@ -201,7 +205,7 @@ public final class ClientState {
 			String key = (String) keyValues[i];
 			Object value = keyValues[i + 1];
 			switch (value) {
-				case null -> o.add(key, com.google.gson.JsonNull.INSTANCE);
+				case null -> o.add(key, JsonNull.INSTANCE);
 				case Number n -> o.addProperty(key, n);
 				case Boolean b -> o.addProperty(key, b);
 				case JsonElement element -> o.add(key, element);

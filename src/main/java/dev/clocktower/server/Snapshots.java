@@ -4,9 +4,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.NightOrder;
+import dev.clocktower.core.NightOrderSheet;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
@@ -14,11 +20,18 @@ import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.VoteClock;
+import dev.clocktower.core.ability.Abilities;
+import dev.clocktower.core.ability.AbilityPrompt;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.ability.Suggestion;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The grimoire state sent to each person's screen, as JSON.
@@ -40,7 +53,7 @@ public final class Snapshots {
 	public record OpenPrompt(int seatId, String label, String instruction, int minTargets, int maxTargets,
 	                         boolean allowSelf, boolean automatic, List<String> warnings, int characters, boolean ask) {
 		/** A prompt of the mod's own, for an ability it runs. */
-		static OpenPrompt of(int seatId, dev.clocktower.core.ability.AbilityPrompt p, List<String> warnings) {
+		static OpenPrompt of(int seatId, AbilityPrompt p, List<String> warnings) {
 			return new OpenPrompt(seatId, p.label(), p.instruction(), p.minTargets(), p.maxTargets(), p.allowSelf(), true, warnings,
 				p.characters(), !p.byStoryteller());
 		}
@@ -94,7 +107,7 @@ public final class Snapshots {
 		return root.toString();
 	}
 
-	static JsonObject storyteller(Controller.Session session, List<RoleDefinition> pool, java.util.Map<String, String> scripts,
+	static JsonObject storyteller(Controller.Session session, List<RoleDefinition> pool, Map<String, String> scripts,
 	                              Settings settings) {
 		Game game = session.game;
 		JsonObject root = common("storyteller", game, pool);
@@ -143,12 +156,12 @@ public final class Snapshots {
 		// How many of each type a game of this size has, for choosing the characters to deal.
 		JsonObject needed = new JsonObject();
 		try {
-			dev.clocktower.core.Distribution d = dev.clocktower.core.Distribution.forPlayerCount(game.nonTravellerCount());
+			Distribution d = Distribution.forPlayerCount(game.nonTravellerCount());
 			needed.addProperty("townsfolk", d.townsfolk());
 			needed.addProperty("outsider", d.outsiders());
 			needed.addProperty("minion", d.minions());
 			needed.addProperty("demon", d.demons());
-		} catch (dev.clocktower.core.GameRuleException e) {
+		} catch (GameRuleException e) {
 			// Too few or too many players for the table of numbers: nothing to suggest.
 		}
 		root.add("distribution", needed);
@@ -449,7 +462,7 @@ public final class Snapshots {
 		root.add("notes", noteArray);
 		// Their own three bluff places (character ids; an empty place is null). Nobody else sees them.
 		JsonArray bluffs = new JsonArray();
-		notes.bluffs().forEach(id -> bluffs.add(id == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(id)));
+		notes.bluffs().forEach(id -> bluffs.add(id == null ? JsonNull.INSTANCE : new JsonPrimitive(id)));
 		root.add("myBluffs", bluffs);
 		root.add("vote", vote(session, seat));
 		root.add("voteCounts", voteCounts(session));
@@ -485,19 +498,19 @@ public final class Snapshots {
 	 * said here: the Storyteller's grimoire marks that itself from its seats.
 	 */
 	private static JsonArray nightOrder(Game game, List<RoleDefinition> pool, boolean first) {
-		dev.clocktower.core.NightOrderSheet sheet = game.nightOrderSheet();
+		NightOrderSheet sheet = game.nightOrderSheet();
 		List<String> order = sheet.forNight(first);
-		int dawn = order.indexOf(dev.clocktower.core.NightOrderSheet.DAWN);
+		int dawn = order.indexOf(NightOrderSheet.DAWN);
 		record Entry(double slot, double tie, JsonObject json) {
 		}
-		List<Entry> entries = new java.util.ArrayList<>();
+		List<Entry> entries = new ArrayList<>();
 		for (int slot = 0; slot < order.size(); slot++) {
 			String[] marker = switch (order.get(slot)) {
-				case dev.clocktower.core.NightOrderSheet.DUSK -> new String[] {"dusk", "Dusk", "Everyone closes their eyes."};
-				case dev.clocktower.core.NightOrderSheet.DAWN -> new String[] {"dawn", "Dawn", "Wait a few seconds, then call for eyes open."};
-				case dev.clocktower.core.NightOrderSheet.MINION_INFO -> first ? new String[] {"minion_info", "Minion info",
+				case NightOrderSheet.DUSK -> new String[] {"dusk", "Dusk", "Everyone closes their eyes."};
+				case NightOrderSheet.DAWN -> new String[] {"dawn", "Dawn", "Wait a few seconds, then call for eyes open."};
+				case NightOrderSheet.MINION_INFO -> first ? new String[] {"minion_info", "Minion info",
 					"With 7 or more players, wake the Minions together. Show them who the Demon is and each other."} : null;
-				case dev.clocktower.core.NightOrderSheet.DEMON_INFO -> first ? new String[] {"demon_info", "Demon info",
+				case NightOrderSheet.DEMON_INFO -> first ? new String[] {"demon_info", "Demon info",
 					"With 7 or more players, wake the Demon. Show them their Minions and three good characters not in play."} : null;
 				default -> null;
 			};
@@ -509,13 +522,13 @@ public final class Snapshots {
 				entries.add(new Entry(slot, 0, o));
 			}
 		}
-		java.util.Set<String> seen = new java.util.HashSet<>();
-		List<RoleDefinition> waking = new java.util.ArrayList<>(game.fabled());
+		Set<String> seen = new HashSet<>();
+		List<RoleDefinition> waking = new ArrayList<>(game.fabled());
 		// Travellers come and go: only the ones at the table are on the list.
-		java.util.Set<String> seated = new java.util.HashSet<>();
+		Set<String> seated = new HashSet<>();
 		game.seats().stream().filter(Seat::hasRole).forEach(seat -> seated.add(seat.trueRole().id()));
-		pool.stream().filter(r -> r.type() != dev.clocktower.core.CharacterType.FABLED && r.type() != dev.clocktower.core.CharacterType.LORIC)
-			.filter(r -> r.type() != dev.clocktower.core.CharacterType.TRAVELLER || seated.contains(r.id()))
+		pool.stream().filter(r -> r.type() != CharacterType.FABLED && r.type() != CharacterType.LORIC)
+			.filter(r -> r.type() != CharacterType.TRAVELLER || seated.contains(r.id()))
 			.forEach(waking::add);
 		for (RoleDefinition role : waking) {
 			if (!seen.add(role.id())) {
@@ -535,7 +548,7 @@ public final class Snapshots {
 			// A character the sheet doesn't list wakes just before dawn, in the order of its own night number.
 			entries.add(slot >= 0 ? new Entry(slot, 0, o) : new Entry(dawn - 0.5, fallback, o));
 		}
-		entries.sort(java.util.Comparator.comparingDouble(Entry::slot).thenComparingDouble(Entry::tie));
+		entries.sort(Comparator.comparingDouble(Entry::slot).thenComparingDouble(Entry::tie));
 		JsonArray out = new JsonArray();
 		entries.forEach(e -> out.add(e.json()));
 		return out;
@@ -581,7 +594,7 @@ public final class Snapshots {
 		order.add("first", nightOrder(game, pool, true));
 		order.add("other", nightOrder(game, pool, false));
 		root.add("nightOrder", order);
-		root.add("aboutToDie", game.aboutToDie().map(s -> (com.google.gson.JsonElement) new com.google.gson.JsonPrimitive(s.id()))
+		root.add("aboutToDie", game.aboutToDie().map(s -> (JsonElement) new JsonPrimitive(s.id()))
 			.orElse(JsonNull.INSTANCE));
 		return root;
 	}
@@ -603,7 +616,7 @@ public final class Snapshots {
 	}
 
 	/** Ticks off the night sheet's steps the Storyteller has done tonight, gives each its key, and marks the one the night helper is on. */
-	static void markNightSteps(JsonObject grimoire, java.util.Set<String> done, String current) {
+	static void markNightSteps(JsonObject grimoire, Set<String> done, String current) {
 		JsonElement sheet = grimoire.get("nightSheet");
 		if (sheet == null || !sheet.isJsonArray()) {
 			return;
@@ -619,7 +632,7 @@ public final class Snapshots {
 
 	/** The server's settings (settings.json) and the execution styles, for the settings screen. Hosts only. */
 	private static void addSettings(JsonObject root, Settings settings) {
-		root.add("settings", com.google.gson.JsonParser.parseString(settings.toJson()));
+		root.add("settings", JsonParser.parseString(settings.toJson()));
 		JsonArray styles = new JsonArray();
 		for (ExecutionStyle style : ExecutionStyle.values()) {
 			JsonObject o = new JsonObject();
@@ -652,8 +665,8 @@ public final class Snapshots {
 	}
 
 	/** The part of the day and its timer: {"part": "discussion", "seconds": 272} (-1 seconds: no limit). */
-	private static com.google.gson.JsonElement dayTimer(Controller.Session session) {
-		if (session.dayPart == null || session.game.phase() != dev.clocktower.core.Phase.DAY) {
+	private static JsonElement dayTimer(Controller.Session session) {
+		if (session.dayPart == null || session.game.phase() != Phase.DAY) {
 			return JsonNull.INSTANCE;
 		}
 		JsonObject o = new JsonObject();
@@ -666,7 +679,7 @@ public final class Snapshots {
 	 * The current vote: who nominated whom, raised hands, hands the clock has
 	 * locked in, and the clock itself so screens can draw its hand.
 	 */
-	private static com.google.gson.JsonElement vote(Controller.Session session, Seat viewer) {
+	private static JsonElement vote(Controller.Session session, Seat viewer) {
 		Game game = session.game;
 		Nomination vote = game.currentVote().orElse(null);
 		if (vote == null) {
@@ -682,7 +695,7 @@ public final class Snapshots {
 		JsonArray locked = new JsonArray();
 		vote.lockedHands().forEach(locked::add);
 		o.add("locked", locked);
-		dev.clocktower.core.VoteClock clock = session.clock;
+		VoteClock clock = session.clock;
 		if (clock != null) {
 			JsonObject c = new JsonObject();
 			c.addProperty("countdown", clock.countdownLeft());
@@ -726,12 +739,8 @@ public final class Snapshots {
 		if (role.behaviour() == null) {
 			return 0;
 		}
-		try {
-			dev.clocktower.core.Distribution usual = new dev.clocktower.core.Distribution(9, 4, 3, 1);
-			return dev.clocktower.core.ability.Abilities.create(role.behaviour()).adjustDistribution(usual).outsiders() - usual.outsiders();
-		} catch (RuntimeException e) {
-			return 0;
-		}
+		Distribution usual = new Distribution(9, 4, 3, 1);
+		return Abilities.create(role.behaviour()).adjustDistribution(usual).outsiders() - usual.outsiders();
 	}
 
 	static JsonObject character(RoleDefinition role) {

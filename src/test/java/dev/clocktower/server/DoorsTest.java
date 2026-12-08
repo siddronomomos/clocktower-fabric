@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -308,7 +309,7 @@ class DoorsTest {
 		assertTrue(seatOf(host, 3).get("private").getAsBoolean());
 
 		// No player's grimoire is told any of it.
-		for (com.google.gson.JsonElement seat : chat.lastState(p(1).id()).getAsJsonArray("seats")) {
+		for (JsonElement seat : chat.lastState(p(1).id()).getAsJsonArray("seats")) {
 			assertFalse(seat.getAsJsonObject().has("inside") || seat.getAsJsonObject().has("private"), seat.toString());
 		}
 	}

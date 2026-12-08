@@ -6,8 +6,7 @@ import java.util.Objects;
 
 /**
  * Everything the engine needs to know about a character, independent of any
- * player holding it. Abilities themselves are implemented in later milestones;
- * this record carries the data a script provides (night order, reminders, text).
+ * player holding it: the data a script provides (night order, reminders, text).
  *
  * @param id                 stable identifier, normalised by {@link CharacterIds#normalize}, e.g. {@code "washerwoman"}
  * @param name               display name
@@ -63,14 +62,6 @@ public record RoleDefinition(
 		otherNightReminder = otherNightReminder == null ? "" : otherNightReminder;
 		reminders = reminders == null ? List.of() : List.copyOf(reminders);
 		globalReminders = globalReminders == null ? List.of() : List.copyOf(globalReminders);
-	}
-
-	public boolean wakesOnFirstNight() {
-		return firstNight > 0;
-	}
-
-	public boolean wakesOnOtherNights() {
-		return otherNight > 0;
 	}
 
 	public static Builder builder(String id, String name, CharacterType type) {

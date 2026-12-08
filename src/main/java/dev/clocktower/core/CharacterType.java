@@ -32,9 +32,4 @@ public enum CharacterType {
 	public boolean isSeatable() {
 		return seatable;
 	}
-
-	/** Whether this type counts toward the Townsfolk/Outsider/Minion/Demon setup numbers. */
-	public boolean countsTowardDistribution() {
-		return seatable && this != TRAVELLER;
-	}
 }

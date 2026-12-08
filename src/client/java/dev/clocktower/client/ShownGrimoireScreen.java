@@ -127,9 +127,10 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 		return "";
 	}
 
+	/** (Short: the plate is as wide as its words, and a wider one would lie over the top-left seat.) */
 	@Override
 	protected String selfTitle() {
-		return "The Grimoire (shown to you)";
+		return "Shown to you";
 	}
 
 	@Override

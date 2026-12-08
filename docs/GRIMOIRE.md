@@ -11,15 +11,17 @@ The grimoire is laid out like the table of the game, and like the online app for
 - **The table** fills the screen, on a background of its own for each edition (a block of the game, darkened):
   brick red for Trouble Brewing, honey for Bad Moon Rising, purple for Sects & Violets, sea green for anything else;
   the Storyteller can choose another. The pictures and tokens are as large as fit without touching their neighbours,
-  for the size of the window and the number of seats.
+  for the size of the window and the number of seats. (With a few players in a small window that would put the tokens
+  over the middle of the table: there they are smaller, down to half that size, so the phase keeps its line.)
 - **Two rings**, as in the app. Outside, each player's **picture**: their face from their skin, in a purple frame
   (greyed when they are dead, dim while they are away; an empty seat shows a cushion), with their **name plate** across
   its outer edge (an empty seat's says "Click to claim" under its name). Further in, over the picture's inner side,
   their **token**: a square tile with the character's icon, the character's name along its bottom, and a frame in the
   alignment's colour (white when picked up, yellow when awake, green when chosen for an ability, gold with a hand up).
-  A dead player has a black **shroud** hanging over their token and, while they still have their vote, a small vote
-  token on it. The Storyteller's tokens also carry their place in each night's order: a gold number on the left for
-  the first night, a purple one on the right for the other nights.
+  A dead player has a black **shroud** hanging over their token and, while they still have their vote, a purple
+  **vote token** on the shroud: it comes off by itself when they use the vote. The Storyteller's tokens also carry
+  their place in each night's order: a gold number on the left for the first night, a purple one on the right for the
+  other nights.
 - **Reminder tokens** lie on the inner side of their seat, each showing its character's icon. Custom tokens are text
   notes further in still. **To add one**, move the mouse near a player: a faint purple **+** token appears at the
   end of their row of tokens, towards the middle. Click it and choose the token. (It isn't in any menu.)
@@ -29,7 +31,7 @@ The grimoire is laid out like the table of the game, and like the online app for
   the nominee's token carries a skull, and a raised hand shows as a hand on the token's corner.
 - **A vote is run from a box under the clock**, as in the app: *Majority is N votes*, who nominated whom, and the hands
   so far. The Storyteller's box has **Countdown** (the clock, after a countdown), **Start** (the clock, at once),
-  **Count now** (no clock) and **Cancel**. A player's has their two hands: **Down** and **Up**. The box is as wide
+  **Count now** (no clock) and **Cancel vote**. A player's has their two hands: **Down** and **Up**. The box is as wide
   as its words where the tokens leave it the room, and lies clear of them wherever it can. In a window too small for
   that (or at a large GUI scale) the buttons go under the table, whole, and the box keeps its two lines.
 - **In the top left corner:** the Storyteller, as the app shows them: their picture, and a plate with their name.
@@ -52,6 +54,8 @@ The grimoire is laid out like the table of the game, and like the online app for
   - **BLUFFS**: three character tokens that **only you see**. The Storyteller's are the Demon's bluffs, which are
     **never chosen for you**: click each place to choose one. A player's are their own notes (characters they were
     shown as not in play, or mean to claim). The tab opens by itself for the Demon.
+- **A list that goes on below what is shown says so**, in the same small words everywhere: *▼ scroll for more* (the
+  INFO panel, the town's list, the editions, and the boxes of characters and tokens to choose from).
 - **Down the right edge:**
   - **INFO**, only when it has something: what needs doing now (warnings, prompts, information to send, suggestions),
     and the selected player. It opens by itself when something needs you; closed, a red **!** says something waits.
@@ -80,11 +84,11 @@ the icons.
 
 | Click | What it does |
 |---|---|
-| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change Character*, *Change Alignment*, *Nominate Self*. At night: *Night card…*, *Change Character*, *Change Alignment*. A dead player also has *Remove vote token* / *Give back vote token*. Click the table to put them down. |
+| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*), *Nominates themselves*. At night: *Night card…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Remove vote token* / *Give back vote token*. Click the table to put them down. |
 | Left, on another player | By day, with no vote open: **the player you picked up nominates this one** (the others carry a pointing hand while someone is picked up). It counts wherever on their token or name you click, also where the picked-up player's menu lies over them; the menu moves out of the players' way when it can. |
 | Left, on the top quarter | Puts the shroud on: by day the player dies; at night you first choose how (the "Dead" / "Killed" reminder tokens of the characters in play, or none). On a shroud, takes it off (revives). Hovering shows the shroud faintly first. |
 | **Shift** + left, on the top quarter | The same, **silently**: no death or revival show, and nothing said to the town (at night, not one of "last night's deaths" either). For putting the grimoire right. Shroud off and on again this way gives a dead player their vote token back. |
-| Left, on a dead player's vote token | Takes the vote token (their ghost vote is spent), or gives it back. Where it is spent you still see its place, faintly. |
+| Left, on the vote token on a dead player's shroud | Removes the vote token (their ghost vote is spent), or gives it back. Where it is spent you still see its place on the shroud, faintly. |
 | Right | Everything else about the player (below). |
 | Middle | **Follow** the player: they glow for you, through walls. Again to stop. |
 
@@ -121,12 +125,13 @@ game). The cog's menu shows each row's key.
 
 **Setting up** is done as in the app, from the bar under the table or with the keys:
 
-- **1, Seats.** *Add Seat* adds an empty seat; anyone on the server can take an empty seat by clicking it in their own
+- **1, Seats.** *Add seat* adds an empty seat; anyone on the server can take an empty seat by clicking it in their own
   grimoire ("Click to claim"), so players join at will. Drag a seat onto another to move it there; the cross on its
-  name plate removes it; *Shuffle Seats*, *Clear Empty* and *Clear All* do what they say. An empty seat is called by
-  its place in the circle (*Seat 3* is the third). The game can't start round an empty seat.
+  name plate removes it; *Shuffle* mixes the seats up; *Clear empty* and *Clear all* remove the empty seats, or all of
+  them. An empty seat is called by its place in the circle (*Seat 3* is the third). The game can't start round an
+  empty seat.
   - **An empty circle says how to fill it**, in its middle: *Same players again (7)* seats whoever played the game
-    before this one, as they sat (so everyone keeps their home); *Add everyone online*; or *Add Seat*. (*Add
+    before this one, as they sat (so everyone keeps their home); *Add everyone online*; or *Add seat*. (*Add
     player…*, one at a time, is in the cog's menu.)
 - **2, Edition.** The scripts this server has, each with the tables it can be played on. Click a script to choose it
   with its own table, or a table to choose that script on that table.
@@ -142,7 +147,7 @@ game). The cog's menu shows each row's key.
   - **The Drunk** is chosen like any Outsider, but **nobody is dealt it**: with it chosen, the Townsfolk row asks for
     one more. That Townsfolk is dealt in its place, and one of the Townsfolk gets the Drunk's **reminder token**: they
     are the Drunk, and are told they are the Townsfolk they hold. Drag the token to another Townsfolk if you would
-    rather; choosing the Drunk for a player in *Change Character* puts the token beside their Townsfolk too.
+    rather; choosing the Drunk for a player in *Change character…* puts the token beside their Townsfolk too.
   - **The Demon's bluffs are yours to choose** (BLUFFS tab, or *Demon bluffs…* in the cog): dealing never picks them.
     The list has the characters nobody holds; those in play are kept apart, in a tab of their own.
 - Change any token by clicking it, as much as you like (that is the Gardener's way: you assign the characters). Then
@@ -155,7 +160,7 @@ their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal ch
 Traveller…*, **Reveal Grimoire**, *Close the game*), **During game** (*Go to the night* / *Go to the day*, the
 character and night order sheets; at night *Give Minion info*, *Give Demon info*, *Night order to chat*; by day *Set
 timer…*, *Timer name…*; *Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*) and **Server**
-(*Settings*, *Reload config files*, *Leave my voice group*). It opens on New game before the game and on During game
+(*Settings…*, *Reload config files*, *Leave my voice group*). It opens on New game before the game and on During game
 after; the page you pick is kept until the phase changes.
 
 **The Town screen** (key **3**, or the cog) is where everything that is placed in the world is set, in one list:
@@ -164,7 +169,7 @@ after; the page you pick is kept until the phase changes.
 - for each seat, by its number: **its place** (when it should sit somewhere other than on the circle), its player's
   **home spot** (where *Everyone home* sends them, looking the way you looked when you set it) and that home's
   **door** (see [VOICECHAT.md](VOICECHAT.md));
-- the **places** with a door of their own (a graveyard, a church...): *Add a place here…*, *Door here*, *Remove*;
+- the **places** with a door of their own (a graveyard, a church...): *Add place here…*, *Door here*, *Remove*;
 - **Show the doors**, which marks every door in the world for ten seconds.
 
 Stand at the spot, open the screen, press its button: the spot is set and the screen closes, so you can walk on to the
@@ -278,7 +283,7 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
     dismiss.
   - *Show P4: …* shows that player a night card (the Demon, who the Exorcist is); *Tell P3 who they are* is the
     "You are" card after their character was changed.
-- **Under it, the whole night**, a line a step: done (✓), the one it is on (▶), and greyed with the reason whoever
+- **Under it, the whole night**, a line a step: done (✔), the one it is on (▶), and greyed with the reason whoever
   won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
   back to is not done any more.
 - **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's
@@ -327,7 +332,7 @@ The items are given when the game starts (and at once to a Traveller or a substi
 anything a player carries, and are taken back when it ends. They can't be thrown away: one that is dropped comes
 straight back to the hand.
 
-**Settings:** *Settings* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
+**Settings:** *Settings…* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
 (*Animation*), how and when deaths in the night are shown, and the circle's size and cushions (their colours are
 picked from the sixteen dyes: click to go through them). They're saved to `settings.json` and apply at once, also to a

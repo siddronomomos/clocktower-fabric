@@ -56,9 +56,6 @@ public record Suggestion(int id, String text, Effect effect) {
 	 *                Grandmother's)
 	 */
 	public record Kill(int seatId, DeathCause cause, boolean byDemon) implements Effect {
-		public Kill(int seatId, DeathCause cause) {
-			this(seatId, cause, false);
-		}
 	}
 
 	/**
@@ -96,9 +93,6 @@ public record Suggestion(int id, String text, Effect effect) {
 	 *                          applied, telling them who they are is the next suggestion
 	 */
 	public record ChangeCharacter(int seatId, RoleDefinition role, boolean replacesDeadDemon, boolean thenTell) implements Effect {
-		public ChangeCharacter(int seatId, RoleDefinition role, boolean replacesDeadDemon) {
-			this(seatId, role, replacesDeadDemon, false);
-		}
 	}
 
 	/** Tell a player who they are now: a "You are" card with their character and alignment, as the grimoire has them. */

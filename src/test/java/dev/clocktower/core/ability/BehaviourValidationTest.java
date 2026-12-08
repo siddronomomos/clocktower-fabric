@@ -34,10 +34,7 @@ class BehaviourValidationTest {
 
 	@Test
 	void nightsSettingChangesWhenAnAbilityActs() {
-		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator");
-		var firstOnly = dev.clocktower.core.RoleDefinition.builder("glimmer", "Glimmer", dev.clocktower.core.CharacterType.TOWNSFOLK)
-			.behaviour("neighbourEvil", "nights", "first").build();
-		t.game().assignCharacter(1, firstOnly);
+		Table t = Table.of("empath=neighbourEvil,nights,first", "poisoner", "washerwoman", "imp", "investigator");
 		t.start();
 		assertTrue(t.runner().nightPrompt(1).isPresent());
 		t.next().next();

@@ -1,5 +1,8 @@
 package dev.clocktower.server;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * One piece of output for a player, independent of Minecraft. The Minecraft
  * layer turns it into styled chat (or, for {@link Kind#CARD}, an on-screen card).
@@ -12,17 +15,17 @@ package dev.clocktower.server;
  * @param detail       for a card, the line under the title (players, characters, ...); otherwise null
  * @param buttons      buttons after the text ("[TP] [Card]"), each running a command of its own; usually none
  */
-public record Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail, java.util.List<Button> buttons) {
+public record Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail, List<Button> buttons) {
 	/** A button at the end of a chat line: clicking it runs a command. */
 	public record Button(String label, String command, String hover) {
 	}
 
 	public Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail) {
-		this(kind, text, clickCommand, suggest, hover, detail, java.util.List.of());
+		this(kind, text, clickCommand, suggest, hover, detail, List.of());
 	}
 
 	public Line {
-		buttons = java.util.List.copyOf(buttons);
+		buttons = List.copyOf(buttons);
 	}
 
 	public enum Kind {
@@ -59,7 +62,7 @@ public record Line(Kind kind, String text, String clickCommand, boolean suggest,
 
 	/** The same line with one more button after its text. */
 	public Line button(String label, String command, String hoverText) {
-		java.util.List<Button> all = new java.util.ArrayList<>(buttons);
+		List<Button> all = new ArrayList<>(buttons);
 		all.add(new Button(label, command, hoverText));
 		return new Line(kind, text, clickCommand, suggest, hover, detail, all);
 	}

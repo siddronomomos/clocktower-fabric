@@ -199,7 +199,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 52. **Seats in the world go clockwise seen from above, starting north of the centre**, the same order as the grimoire
     screens, so the hand points at the same player in both. Players are seated when the game starts, at every
     nomination and at dusk, and the Storyteller can *Seat everyone* at any time. (`CircleStage`)
-53. **Only public things are shown in the world:** dead players (grey cushion, ☠, whether they still have a ghost vote),
+53. **Only public things are shown in the world:** dead players (grey cushion, ☠, and their vote token while they still have a ghost vote),
     the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote count. Characters
     and tokens never appear there. (`CircleStage.label`)
 54. **The execution animation is only a show.** The game state (death, ghost vote) changes when the Storyteller clicks
@@ -251,7 +251,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     stand-in of an execution is named for its part too ("ct.body.axe.dies" ...). No figure is an armor stand; the
     crows are parrots. The server decides and times every event; the animation pack acts each part by its name. So
     players with and without the pack see the same events, but without it the figures stand stiff and a beheaded
-    stand-in keeps its head. (`Shows`, `client/mixin/SoulTintMixin`, and the pack in `resourcepack/`)
+    stand-in keeps its head. (`Show` and the classes made from it, `client/mixin/SoulTintMixin`, and the pack in `resourcepack/`)
 69. **The clock's short hand points at the nominator and its long hand at the nominee** as soon as the nomination is
     recorded. Each counted voter gets a number over their head (1 for the first vote counted, 2 for the second ...), kept
     until the next nomination or dusk, so everyone can see who voted. (`CircleStage.moveHands`, `Controller.voteNumbers`)
@@ -260,7 +260,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Storyteller of a running game can change settings, and the circle's position only moves with *Build circle here*.
     (`Controller.updateSettings`, `Settings.with`, `VoteClock.setTiming`)
 71. **Every execution style shows the same events:** the player at the centre, three tolls, death or survival, back to
-    their seat. Only how it looks differs; *Random* picks one each time. (`ExecutionStyle`, `Shows.execution`)
+    their seat. Only how it looks differs; *Random* picks one each time. (`ExecutionStyle`, `Execution.play`)
 72. **The token picker shows the characters that matter first:** for the Storyteller those in play, for a player those
     in their own grimoire (theirs and their guesses). *Other…* has every other character on the script; *Custom…* is a
     token with any text, belonging to no character. A player's tokens are private, like their notes. (`TokenPicker`)
@@ -350,11 +350,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     ends, when the game ends, when they are next seated, or when they join the server again. Someone who was already
     a spectator stays one. While it plays, *Seat everyone* and *Everyone home* leave them watching; when it ends they
     are seated, or sent home if everyone went home meanwhile. Other players can't hurt or push the stand-in, and the
-    voting clock at the centre is hidden during an execution. (`Shows.toSpectator`, `Shows.fromSpectator`,
+    voting clock at the centre is hidden during an execution. (`Show.toSpectator`, `Show.fromSpectator`,
     `CircleStage.playerJoined`, `CircleStage.tick`)
 80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
     who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
-    last one sits them down. (`Controller.revive`, `Shows.revive`, `CircleStage.seatAfter`)
+    last one sits them down. (`Controller.revive`, `Revival.play`, `CircleStage.seatAfter`)
 81. **Icons are 16×16 pixel art and nothing else.** A screen draws one larger only at a size where every pixel of
     the art covers a whole number of screen pixels, so it never blurs. (`Icons.crispSize`)
 82. **A hand-designed icon shows its alignment by its outline:** blue for good, red for evil, near-black for neutral.

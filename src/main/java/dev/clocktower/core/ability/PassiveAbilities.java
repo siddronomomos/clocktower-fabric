@@ -6,6 +6,7 @@ import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -130,7 +131,7 @@ final class PassiveAbilities {
 		return new Ability() {
 			@Override
 			public Optional<String> spares(AbilityContext ctx, Seat victim, DeathCause cause, boolean byDemon) {
-				java.util.List<Seat> neighbours = ctx.game().livingNeighbours(ctx.owner().id());
+				List<Seat> neighbours = ctx.game().livingNeighbours(ctx.owner().id());
 				boolean guarded = neighbours.stream().anyMatch(n -> n.id() == victim.id())
 					&& neighbours.stream().allMatch(n -> n.team() == Team.GOOD);
 				return guarded ? Optional.of(ctx.role().name()) : Optional.empty();

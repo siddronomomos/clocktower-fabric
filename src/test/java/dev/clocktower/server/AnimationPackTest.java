@@ -11,10 +11,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
@@ -66,7 +68,7 @@ class AnimationPackTest {
 		// Every stand-in acts: in each execution either way, in each death in the night, brought back, and watching.
 		// (And at the grimoire's reveal, as its character: RevealTest looks at those clips.)
 		assertEquals(2 * ExecutionStyle.values().length + NightDeathStyle.values().length + 2,
-			all.keySet().stream().filter(AnimationPackTest::isStandIn).filter(name -> !name.startsWith(Shows.REVEAL_CLIP)).count());
+			all.keySet().stream().filter(AnimationPackTest::isStandIn).filter(name -> !name.startsWith(Ending.REVEAL_CLIP)).count());
 		try (var files = Files.walk(PACK)) {
 			List<String> stands = files.map(Path::toString).filter(f -> f.contains("armor_stand") || f.contains("armorstand")).toList();
 			assertEquals(List.of(), stands, "no figure is an armor stand any more: the pack leaves them alone");
@@ -85,7 +87,7 @@ class AnimationPackTest {
 				JsonObject animation = animation(CEM.resolve(kind + clip.getValue() + ".jem"));
 				if (isStandIn(clip.getKey())) {
 					// The clips that behead: the stand-in's head and hat stop being drawn at the stroke.
-					boolean beheads = clip.getKey().equals(Shows.BODY_AXE_DIES) || clip.getKey().equals(Shows.BODY_GUILLOTINE_DIES);
+					boolean beheads = clip.getKey().equals(AxeExecution.BODY_AXE_DIES) || clip.getKey().equals(GuillotineExecution.BODY_GUILLOTINE_DIES);
 					assertEquals(beheads, animation.has("head.visible") && animation.has("headwear.visible"), clip.getKey());
 				} else {
 					assertTrue(animation.has("right_arm.rx") && animation.has("right_leg.rx"), clip.getKey() + " moves its limbs");
@@ -93,10 +95,10 @@ class AnimationPackTest {
 			}
 			assertFalse(Files.exists(CEM.resolve(kind + ".jem")), "players and other mannequins keep their normal model");
 		}
-		JsonObject axe = animation(CEM.resolve("player" + all.get(Shows.BODY_AXE_DIES) + ".jem"));
-		assertEquals("age < " + Shows.AXE_CHOP, axe.get("head.visible").getAsString(), "the head goes when the server's head item appears");
-		JsonObject blade = animation(CEM.resolve("player" + all.get(Shows.BODY_GUILLOTINE_DIES) + ".jem"));
-		assertEquals("age < " + Shows.BLADE_CHOP, blade.get("head.visible").getAsString());
+		JsonObject axe = animation(CEM.resolve("player" + all.get(AxeExecution.BODY_AXE_DIES) + ".jem"));
+		assertEquals("age < " + Execution.AXE_CHOP, axe.get("head.visible").getAsString(), "the head goes when the server's head item appears");
+		JsonObject blade = animation(CEM.resolve("player" + all.get(GuillotineExecution.BODY_GUILLOTINE_DIES) + ".jem"));
+		assertEquals("age < " + GuillotineExecution.BLADE_CHOP, blade.get("head.visible").getAsString());
 	}
 
 	@Test
@@ -119,7 +121,7 @@ class AnimationPackTest {
 		}
 		// The charred bones of the pyre and the lightning: a skin only, with no part in the pack.
 		assertTrue(Files.exists(MOD.resolve("textures/entity/figure/bones.png")));
-		assertFalse(clips("player").containsKey(Shows.BONES_NAME));
+		assertFalse(clips("player").containsKey(Execution.BONES_NAME));
 		// The reaper's scythe is an item of the mod.
 		for (String file : List.of("items/show_scythe.json", "models/item/show_scythe.json", "textures/item/show_scythe.png")) {
 			assertTrue(Files.exists(MOD.resolve(file)), file);
@@ -251,7 +253,7 @@ class AnimationPackTest {
 				assertFalse(move.getValue().getAsString().matches(".*\\bbody\\..*"), clip.getKey() + " " + key);
 			}
 		}
-		assertTrue(capes.containsKey(Shows.BODY_AXE_DIES) && capes.containsKey(Shows.BODY_WATCH), capes.keySet().toString());
+		assertTrue(capes.containsKey(AxeExecution.BODY_AXE_DIES) && capes.containsKey(Show.BODY_WATCH), capes.keySet().toString());
 	}
 
 	/** The one animation of a model file (they are all on one part). */
@@ -273,7 +275,7 @@ class AnimationPackTest {
 		BufferedImage logo = ImageIO.read(MOD.resolve("icon.png").toFile());
 		assertEquals(256, logo.getWidth());
 		assertEquals(256, logo.getHeight());
-		java.util.Set<Integer> colours = new java.util.HashSet<>();
+		Set<Integer> colours = new HashSet<>();
 		for (int y = 0; y < 256; y++) {
 			for (int x = 0; x < 256; x++) {
 				colours.add(logo.getRGB(x, y));

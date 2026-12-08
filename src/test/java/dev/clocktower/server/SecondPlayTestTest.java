@@ -6,8 +6,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -115,7 +117,7 @@ class SecondPlayTestTest {
 		commands.clear();
 		// The app's trick for giving a vote token back: shroud off, shroud on. With Shift held, nobody sees a thing.
 		controller.handleAction(host, "{\"a\":\"revive\",\"seat\":1,\"quiet\":true}");
-		ticks(Shows.REVIVE_END + 5);
+		ticks(Revival.REVIVE_END + 5);
 		assertTrue(commands.stream().noneMatch(c -> c.contains(CircleStage.ANGEL_NAME)), "no angel comes");
 		assertTrue(seatForHost(1).get("alive").getAsBoolean());
 		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":1,\"quiet\":true}");
@@ -302,7 +304,7 @@ class SecondPlayTestTest {
 
 	@Test
 	void playersWhisperOnlyToTheirNeighboursAndOnlyWhileBothSit() {
-		java.util.Set<UUID> sitting = new java.util.HashSet<>();
+		Set<UUID> sitting = new HashSet<>();
 		players.forEach(a -> sitting.add(a.id()));
 		// Player1 sits between Player5 and Player2.
 		assertNull(controller.whisperRefusal(p(1).id(), p(2).id(), sitting::contains));

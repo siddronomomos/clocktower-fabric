@@ -43,7 +43,7 @@ so laying a town out is: walk to the spot, **G**, **3**, click, walk on.
 | **Home spot** of a seat | Stand where its player should be sent, **looking the way they should look** when they arrive (into the room, at the door) |
 | **Door** of a seat | Stand in its home's doorway and **look into the house** |
 | the **×** beside a spot | Clears it |
-| **Add a place here…** | Stand in the place's doorway, look in, and give it a name |
+| **Add place here…** | Stand in the place's doorway, look in, and give it a name |
 | **Door here** (a place) | Moves its door to where you stand, looking in |
 | **Remove** (a place) | |
 | **Show the doors** | For ten seconds every door is marked in the world: its name over the doorway, and "inside" on the side that is in |

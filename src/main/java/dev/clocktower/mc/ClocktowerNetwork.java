@@ -3,6 +3,7 @@ package dev.clocktower.mc;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
+import dev.clocktower.server.IconPack;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -67,7 +68,7 @@ public final class ClocktowerNetwork {
 	public record IconsPayload(byte[] packed) implements CustomPacketPayload {
 		public static final Type<IconsPayload> TYPE = new Type<>(ClocktowerMod.id("icons"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, IconsPayload> CODEC =
-			StreamCodec.composite(ByteBufCodecs.byteArray(dev.clocktower.server.IconPack.MAX_PACKED_BYTES), IconsPayload::packed, IconsPayload::new);
+			StreamCodec.composite(ByteBufCodecs.byteArray(IconPack.MAX_PACKED_BYTES), IconsPayload::packed, IconsPayload::new);
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -110,7 +111,7 @@ public final class ClocktowerNetwork {
 		PayloadTypeRegistry.clientboundPlay().register(CardPayload.TYPE, CardPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(LinePayload.TYPE, LinePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OpenPayload.TYPE, OpenPayload.CODEC);
-		PayloadTypeRegistry.clientboundPlay().registerLarge(IconsPayload.TYPE, IconsPayload.CODEC, dev.clocktower.server.IconPack.MAX_PACKED_BYTES + 16);
+		PayloadTypeRegistry.clientboundPlay().registerLarge(IconsPayload.TYPE, IconsPayload.CODEC, IconPack.MAX_PACKED_BYTES + 16);
 		PayloadTypeRegistry.serverboundPlay().register(ActionPayload.TYPE, ActionPayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE, (payload, context) -> {

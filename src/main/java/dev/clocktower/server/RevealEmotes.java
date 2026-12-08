@@ -10,7 +10,7 @@ import java.util.Set;
 /**
  * What each character's emote brings into the world at the grimoire's reveal: what the figure holds or wears while it
  * acts its character out, and the sounds and sparks on the emote's three beats. The acting itself is the animation
- * pack's (a clip a character: {@link Shows#revealClip}); without the pack the figure stands still, and this is all
+ * pack's (a clip a character: {@link Ending#revealClip}); without the pack the figure stands still, and this is all
  * there is.
  *
  * <p>A character without an emote of its own (one from a homebrew script) gets its type's.

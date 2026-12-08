@@ -12,10 +12,14 @@ import dev.clocktower.core.NightHelper;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
+import dev.clocktower.core.script.Script;
+import dev.clocktower.server.ServerData;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -49,7 +53,7 @@ class OfficialNightTest {
 		try (InputStream in = OfficialNightTest.class.getResourceAsStream("/clocktower/official-behaviours.json")) {
 			assertNotNull(in, "the mapping is in the mod's resources");
 			JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-			Map<String, JsonObject> map = new java.util.LinkedHashMap<>();
+			Map<String, JsonObject> map = new LinkedHashMap<>();
 			root.entrySet().stream().filter(e -> !e.getKey().startsWith("_")).forEach(e -> map.put(e.getKey(), e.getValue().getAsJsonObject()));
 			return map;
 		}
@@ -123,9 +127,9 @@ class OfficialNightTest {
 	}
 
 	@Test
-	void aTownsfolkWithTheDrunksTokenIsTheDrunkInTrueInformation(@org.junit.jupiter.api.io.TempDir java.nio.file.Path config) {
+	void aTownsfolkWithTheDrunksTokenIsTheDrunkInTrueInformation(@org.junit.jupiter.api.io.TempDir Path config) {
 		// The Drunk is never dealt: a Townsfolk holds the Chef's token, with the Drunk's reminder token beside them.
-		dev.clocktower.core.script.Script tb = dev.clocktower.server.ServerData.load(config).script("tb").orElseThrow();
+		Script tb = ServerData.load(config).script("tb").orElseThrow();
 		Game game = new Game();
 		String[] ids = {"undertaker", "imp", "chef", "washerwoman", "poisoner"};
 		for (int i = 0; i < ids.length; i++) {
@@ -144,8 +148,8 @@ class OfficialNightTest {
 	}
 
 	@Test
-	void theDrunkIsNoTownsfolkToTheVirgin(@org.junit.jupiter.api.io.TempDir java.nio.file.Path config) {
-		dev.clocktower.core.script.Script tb = dev.clocktower.server.ServerData.load(config).script("tb").orElseThrow();
+	void theDrunkIsNoTownsfolkToTheVirgin(@org.junit.jupiter.api.io.TempDir Path config) {
+		Script tb = ServerData.load(config).script("tb").orElseThrow();
 		Game game = new Game();
 		String[] ids = {"virgin", "imp", "chef", "washerwoman", "poisoner"};
 		for (int i = 0; i < ids.length; i++) {

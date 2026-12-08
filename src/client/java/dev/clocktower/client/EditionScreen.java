@@ -5,6 +5,7 @@ import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -64,7 +65,7 @@ final class EditionScreen extends Screen {
 	}
 
 	private static String about(String name) {
-		String lower = name.toLowerCase(java.util.Locale.ROOT);
+		String lower = name.toLowerCase(Locale.ROOT);
 		for (String[] entry : ABOUT) {
 			if (lower.contains(entry[0])) {
 				return entry[1];
@@ -76,7 +77,7 @@ final class EditionScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		int[] b = box();
-		Ui.box(g, b[0], b[1], b[2], b[3], "Select an edition:");
+		Ui.box(g, b[0], b[1], b[2], b[3], "Select an edition");
 		swatches.clear();
 		lines.clear();
 		JsonObject state = ClientState.state();
@@ -102,14 +103,15 @@ final class EditionScreen extends Screen {
 			}
 			// Its own table, as a picture of the edition.
 			tile(g, GrimoireScreen.tableBlock(null, name), left + 4, y + 4, 34, 34);
-			g.text(font, Ui.fit(name + (playing ? "  (now playing)" : ""), w - 50), left + 44, y + 4, playing ? Ui.GOLD : colour(name), false);
+			g.text(font, Ui.fit(name + (playing ? " (now playing)" : ""), w - 50), left + 44, y + 4, playing ? Ui.GOLD : colour(name), false);
 			int ty = y + 15;
 			List<FormattedCharSequence> words = font.split(Component.literal(about(name)), (int) ((w - 50) / 0.75f));
 			for (FormattedCharSequence line : words.subList(0, Math.min(2, words.size()))) {
 				g.pose().pushMatrix();
 				g.pose().translate(left + 44, ty);
 				g.pose().scale(0.75f, 0.75f);
-				g.text(font, line, 0, 0, Ui.TEXT_DIM, false);
+				// (A shade lighter on the gold-lit row of the edition being played, to stay 4.5:1 there.)
+				g.text(font, line, 0, 0, playing ? 0xFFA39783 : Ui.TEXT_DIM, false);
 				g.pose().popMatrix();
 				ty += 8;
 			}
@@ -130,12 +132,15 @@ final class EditionScreen extends Screen {
 			y += ROW;
 		}
 		g.disableScissor();
+		if (scripts.size() * ROW - 4 - scroll > bottom - top) {
+			Ui.moreBelow(g, left, left + w, bottom);
+		}
 		super.extractRenderState(g, mx, my, delta);
 	}
 
 	/** Each edition's name in its own colour, as in the app: red, orange, purple; any other script white. */
 	private static int colour(String name) {
-		String lower = name.toLowerCase(java.util.Locale.ROOT);
+		String lower = name.toLowerCase(Locale.ROOT);
 		return lower.contains("trouble brewing") ? 0xFFE0503C : lower.contains("bad moon rising") ? 0xFFE8962C
 			: lower.contains("sects") ? 0xFFB878E8 : Ui.WHITE;
 	}
@@ -152,7 +157,7 @@ final class EditionScreen extends Screen {
 
 	/** A piece of a table: the block it is laid with, darkened as it is behind the tokens. */
 	private static void tile(GuiGraphicsExtractor g, String block, int x, int y, int w, int h) {
-		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF14100C);
+		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, Ui.EDGE);
 		g.blit(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("textures/block/" + block + ".png"), x, y, 0f, 0f, w, h, 1, 1, 1, 1, 0xFF9A9A9A);
 	}
 

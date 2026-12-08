@@ -2,6 +2,7 @@ package dev.clocktower.client.ui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -155,9 +156,9 @@ public final class CtMenu {
 			int barTop = y + 2;
 			int barH = ROW + 1;
 			for (int i = 0; i < w - 4; i += 2) {
-				g.fill(x + 2 + i, barTop, Math.min(x + w - 2, x + 4 + i), barTop + barH, blend(0xFFB8902A, 0xFF5A2A9A, i / (float) Math.max(1, w - 4)));
+				g.fill(x + 2 + i, barTop, Math.min(x + w - 2, x + 4 + i), barTop + barH, blend(Ui.GOLD_FILL, 0xFF5A2A9A, i / (float) Math.max(1, w - 4)));
 			}
-			String pageTitle = pages.get(shown).title().toUpperCase(java.util.Locale.ROOT);
+			String pageTitle = pages.get(shown).title().toUpperCase(Locale.ROOT);
 			Ui.centred(g, Ui.fit(pageTitle, w - 2 * PAD), x + w / 2, barTop + 2, 1f, Ui.WHITE, true);
 		}
 		List<Entry> rows = visible();

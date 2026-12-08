@@ -6,6 +6,7 @@ import static net.minecraft.commands.Commands.literal;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.clocktower.ClocktowerMod;
@@ -77,7 +78,7 @@ public final class ClocktowerCommands {
 				.executes(ClocktowerCommands::reload)));
 	}
 
-	private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, Integer> seat() {
+	private static RequiredArgumentBuilder<CommandSourceStack, Integer> seat() {
 		return argument("seat", IntegerArgumentType.integer(-1));
 	}
 

@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.clocktower.core.CharacterIds;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -124,13 +126,13 @@ final class ReleaseData {
 				if (in == null) {
 					return map;
 				}
-				JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+				JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
 				for (var entry : root.entrySet()) {
 					if (!entry.getKey().startsWith("_") && entry.getValue().isJsonObject()) {
 						map.put(CharacterIds.normalize(entry.getKey()), entry.getValue().getAsJsonObject());
 					}
 				}
-			} catch (java.io.IOException | RuntimeException e) {
+			} catch (IOException | RuntimeException e) {
 				throw new IllegalStateException("The mod's " + OFFICIAL_BEHAVIOURS + " couldn't be read", e);
 			}
 			return map;

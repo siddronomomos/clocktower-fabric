@@ -1,11 +1,14 @@
 package dev.clocktower.core.ability;
 
 import java.util.List;
+import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.Random;
 
@@ -90,7 +93,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	/** As {@link #suggestKillUnlessSpared(Seat, DeathCause, boolean)}, with a word for whose doing it is ("Grandmother") first. */
 	public List<String> suggestKillUnlessSpared(Seat target, DeathCause cause, boolean byDemon, String why) {
 		List<String> spared = spares(target, cause, byDemon);
-		List<String> words = new java.util.ArrayList<>();
+		List<String> words = new ArrayList<>();
 		if (why != null && !why.isBlank()) {
 			words.add(why);
 		}
@@ -99,7 +102,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 		}
 		Suggestion kill = suggestKill(target, cause, String.join("; ", words), byDemon);
 		// What to do instead, if they are to live (a Fool's "No Ability" token): one or the other.
-		List<Suggestion> either = new java.util.ArrayList<>(List.of(kill));
+		List<Suggestion> either = new ArrayList<>(List.of(kill));
 		either.addAll(runner.insteadOfDying(target, cause, byDemon));
 		if (either.size() > 1) {
 			runner.eitherOr(either);
@@ -108,11 +111,20 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	}
 
 	/**
+	 * Suggests a player's death in the night as {@link #suggestKillUnlessSpared(Seat, DeathCause, boolean)} does, and
+	 * gives the words for it: "Ann would die.", or "Ann would die, but: Soldier."
+	 */
+	public String suggestNightKill(Seat target, boolean byDemon) {
+		List<String> spared = suggestKillUnlessSpared(target, DeathCause.NIGHT_KILL, byDemon);
+		return target.name() + " would die" + (spared.isEmpty() ? "." : ", but: " + String.join(", ", spared) + ".");
+	}
+
+	/**
 	 * Suggests one of these, as alternatives (which one is the Storyteller's choice): the later ones begin "Or", and
 	 * applying one takes the others away.
 	 */
 	public void suggestEither(List<String> texts, List<Suggestion.Effect> effects) {
-		List<Suggestion> group = new java.util.ArrayList<>();
+		List<Suggestion> group = new ArrayList<>();
 		for (int i = 0; i < texts.size(); i++) {
 			group.add(suggest(i == 0 ? texts.get(i) : "Or " + texts.get(i), effects.get(i)));
 		}
@@ -138,7 +150,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	}
 
 	/** This ability's own reminder tokens with that label, wherever they lie. */
-	public List<dev.clocktower.core.ReminderToken> tokens(String label) {
+	public List<ReminderToken> tokens(String label) {
 		return game.reminders().stream().filter(t -> t.sourceRoleId().equals(role.id()) && t.label().equalsIgnoreCase(label)).toList();
 	}
 
@@ -182,7 +194,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	 * choice, and applying one drops the others.
 	 */
 	public void suggestTokenOnOneOf(String label, List<Seat> candidates, TokenEffect effect, Expiry expiry) {
-		List<Suggestion> group = new java.util.ArrayList<>();
+		List<Suggestion> group = new ArrayList<>();
 		for (Seat candidate : candidates) {
 			Suggestion placed = suggestToken(label, candidate, effect, expiry);
 			group.add(group.isEmpty() ? placed : runner.reword(placed, "Or p" + placed.text().substring(1)));
@@ -191,7 +203,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	}
 
 	/** Suggests taking a reminder token off again. */
-	public Suggestion suggestRemoving(dev.clocktower.core.ReminderToken token) {
+	public Suggestion suggestRemoving(ReminderToken token) {
 		return suggest("Remove \"" + token.label() + "\" from " + game.seat(token.seatId()).name(), new Suggestion.RemoveTokens(List.of(token.id())));
 	}
 
@@ -201,7 +213,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	}
 
 	/** Whether a player whose character was of this type died during the day that is on, or has just ended. */
-	public boolean diedToday(dev.clocktower.core.CharacterType type) {
+	public boolean diedToday(CharacterType type) {
 		return runner.diedToday().containsValue(type);
 	}
 
@@ -244,6 +256,16 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 			? ": ability not working (poisoned, drunk or misled), so it has no effect."
 			: ": " + whatItWouldDo);
 		return new AbilityResult(!broken, note, null);
+	}
+
+	/** A result that is only words for the Storyteller, whether the ability works or not: a choice that does nothing. */
+	public AbilityResult note(String whatWasChosen) {
+		return new AbilityResult(true, label() + ": " + whatWasChosen, null);
+	}
+
+	/** The result of keeping a once-per-game ability for another night. */
+	public AbilityResult notUsed() {
+		return note("chose not to use their ability tonight.");
 	}
 
 	/** When a token placed by an ability should come off again (suggested to the Storyteller). */

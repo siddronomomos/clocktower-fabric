@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.clocktower.client.mixin.BossBarsAccessor;
 import dev.clocktower.client.ui.Ui;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,10 +27,6 @@ final class HudOverlay {
 	private static final int BOSS_BAR_HEIGHT = 19;
 	/** The icons are 16x16 pixel art, drawn at their own size. */
 	private static final int ICON = Icons.SIZE;
-	private static final int TOWNSFOLK = 0xFF6AAEFF;
-	private static final int OUTSIDER = 0xFF7ADCEB;
-	private static final int MINION = 0xFFFF8A5A;
-	private static final int DEMON = 0xFFFF3A3A;
 
 	private HudOverlay() {
 	}
@@ -73,7 +70,7 @@ final class HudOverlay {
 
 	/** "7 : 2 : 1 : 1" in the colours of the four character types, on a small dark plate. */
 	private static void drawCount(GuiGraphicsExtractor g, int centreX, int y, JsonArray count) {
-		int[] colours = {TOWNSFOLK, OUTSIDER, MINION, DEMON};
+		int[] colours = {Ui.TOWNSFOLK, Ui.OUTSIDER, Ui.MINION, Ui.DEMON};
 		String separator = " : ";
 		int w = 0;
 		for (int i = 0; i < 4; i++) {
@@ -129,10 +126,10 @@ final class HudOverlay {
 		boolean dead = ClientState.bool(s, "dead");
 		// Won't wake tonight (the night helper): greyed out.
 		boolean asleep = s.has("wakes") && !ClientState.bool(s, "wakes");
-		int tint = done ? 0xFF6A6A6A : asleep ? 0xFF404040 : dead ? 0xFF8A8A8A : 0xFFFFFFFF;
+		int tint = done ? 0xFF6A6A6A : asleep ? 0xFF404040 : dead ? 0xFF8A8A8A : Ui.WHITE;
 		switch (kind) {
 			case "dusk" -> symbol(g, "☾", x, y, 0xFF8A9AD0);
-			case "dawn" -> symbol(g, "☀", x, y, 0xFFFFD060);
+			case "dawn" -> symbol(g, "☀", x, y, Ui.GOLD);
 			case "minion_info" -> letter(g, "M", x, y, done ? 0xFF5A2A20 : 0xFFA8442E);
 			case "demon_info" -> letter(g, "D", x, y, done ? 0xFF4A1414 : 0xFF8E1E1E);
 			default -> {
@@ -156,11 +153,11 @@ final class HudOverlay {
 
 	private static void letter(GuiGraphicsExtractor g, String letter, int x, int y, int colour) {
 		g.fill(x, y, x + ICON, y + ICON, colour);
-		g.centeredText(Ui.font(), letter, x + ICON / 2 + 1, y + 4, 0xFFFFFFFF);
+		g.centeredText(Ui.font(), letter, x + ICON / 2 + 1, y + 4, Ui.WHITE);
 	}
 
 	private static String initial(String label) {
-		return label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+		return label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(Locale.ROOT);
 	}
 
 	private static JsonObject seat(JsonObject step) {

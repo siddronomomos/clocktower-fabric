@@ -7,7 +7,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -146,11 +149,11 @@ class UiSamples {
 		n.next(host); // night 2
 		// As the night begins the helper is on its first step: the Poisoner, whose choice it waits for.
 		write("9i0-storyteller-12-official-night-helper-ask.json", nightChat, host.id());
-		com.google.gson.JsonObject st = nightChat.lastState(host.id());
-		com.google.gson.JsonObject poisoner = null;
-		com.google.gson.JsonObject reader = null;
+		JsonObject st = nightChat.lastState(host.id());
+		JsonObject poisoner = null;
+		JsonObject reader = null;
 		for (var e : st.getAsJsonArray("seats")) {
-			com.google.gson.JsonObject seat = e.getAsJsonObject();
+			JsonObject seat = e.getAsJsonObject();
 			String id = seat.has("char") && seat.get("char").isJsonObject() ? seat.getAsJsonObject("char").get("id").getAsString() : "";
 			if (id.equals("poisoner") && seat.get("alive").getAsBoolean()) {
 				poisoner = seat;
@@ -185,7 +188,7 @@ class UiSamples {
 		write("9t-storyteller-12-official-night-othernightswide.json", nightChat, host.id());
 
 		// Cards go back and forth with that player: what the Storyteller sees of it, and what the player sees.
-		com.google.gson.JsonObject woken = null;
+		JsonObject woken = null;
 		for (var e : nightChat.lastState(host.id()).getAsJsonArray("seats")) {
 			String id = e.getAsJsonObject().has("char") && e.getAsJsonObject().get("char").isJsonObject()
 				? e.getAsJsonObject().getAsJsonObject("char").get("id").getAsString() : "";
@@ -310,8 +313,8 @@ class UiSamples {
 			}
 
 			@Override
-			public java.util.Optional<Location> locationOf(UUID id) {
-				return java.util.Optional.of(new Location("minecraft:overworld", at[0], at[1], at[2], yaw[0]));
+			public Optional<Location> locationOf(UUID id) {
+				return Optional.of(new Location("minecraft:overworld", at[0], at[1], at[2], yaw[0]));
 			}
 		}, null);
 		c.newGame(host, "tb");
@@ -486,7 +489,7 @@ class UiSamples {
 			FakeMessenger chat = new FakeMessenger();
 			Controller c = new Controller(ServerData.builtInOnly(), chat, new Random(5), (m, e) -> fail(m, e));
 			Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
-			java.util.Map<UUID, Players.Location> at = new java.util.HashMap<>();
+			Map<UUID, Players.Location> at = new HashMap<>();
 			c.attachServer(new Players() {
 				@Override
 				public List<Person> online() {
@@ -494,8 +497,8 @@ class UiSamples {
 				}
 
 				@Override
-				public java.util.Optional<Location> locationOf(UUID id) {
-					return java.util.Optional.ofNullable(at.get(id));
+				public Optional<Location> locationOf(UUID id) {
+					return Optional.ofNullable(at.get(id));
 				}
 			}, null);
 			c.newGame(host, "tb");
@@ -555,7 +558,7 @@ class UiSamples {
 	}
 
 	/** Walks someone to a spot in steps of half a block, a tick each, so the doors on the way are walked through. */
-	private static void walk(Controller c, java.util.Map<UUID, Players.Location> at, Actor who, double x, double z) {
+	private static void walk(Controller c, Map<UUID, Players.Location> at, Actor who, double x, double z) {
 		Players.Location from = at.get(who.id());
 		int steps = (int) Math.ceil(Math.max(Math.abs(x - from.x()), Math.abs(z - from.z())) / 0.5);
 		for (int i = 1; i <= steps; i++) {

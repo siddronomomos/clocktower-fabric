@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(LivingEntityRenderer.class)
 abstract class FigureNameMixin {
-	/** How the names of the shows' figures begin (see CircleStage and Shows). */
+	/** How the names of the shows' figures begin (see CircleStage and Show). */
 	@Unique
 	private static final String[] FIGURE_NAMES = {"ct.", "Executioner."};
 	/** The shows' crows' name (CircleStage.CROW_NAME). */

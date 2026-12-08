@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 /** Records every line sent, per player. */
 class FakeMessenger implements Messenger {
@@ -42,9 +44,9 @@ class FakeMessenger implements Messenger {
 	}
 
 	/** The latest grimoire state sent to this player, parsed. */
-	com.google.gson.JsonObject lastState(UUID player) {
+	JsonObject lastState(UUID player) {
 		List<String> sent = states.get(player);
-		return sent == null || sent.isEmpty() ? null : com.google.gson.JsonParser.parseString(sent.getLast()).getAsJsonObject();
+		return sent == null || sent.isEmpty() ? null : JsonParser.parseString(sent.getLast()).getAsJsonObject();
 	}
 
 	int stateCount(UUID player) {

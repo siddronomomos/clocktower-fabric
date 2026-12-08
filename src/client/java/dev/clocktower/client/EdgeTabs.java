@@ -6,6 +6,7 @@ import dev.clocktower.client.ui.Ui;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -93,10 +94,6 @@ final class EdgeTabs {
 		return open;
 	}
 
-	static String leftOpen() {
-		return left;
-	}
-
 	static String rightOpen() {
 		return right;
 	}
@@ -140,14 +137,14 @@ final class EdgeTabs {
 	}
 
 	/** Where the left tabs begin: under the picture in the top left corner. */
-	private static final int LEFT_TABS = GrimoireScreen.SELF + 16;
+	private static final int LEFT_TABS = GrimoireScreen.SELF + 18;
 	/** Where the right tabs and the sheets begin: under the cog. */
 	private static final int RIGHT_TOP = 16;
 	/** The red strip down the left of a parchment sheet. */
 	private static final int STRIP = 11;
 	private static final int STRIP_RED = 0xFF7A1A1A;
 	/** Ink on parchment, faded (a step that is done, a player who sleeps). */
-	private static final int FADED = 0xFF9A8A70;
+	private static final int FADED = 0xFF685941;
 
 	/** The open left panel's box, as drawn last: x, y, w, h. The box is as tall as what is in it (last frame's). */
 	private int[] leftBox = {0, 0, 0, 0};
@@ -217,11 +214,15 @@ final class EdgeTabs {
 			g.disableScissor();
 			scrollRight = Math.clamp(scrollRight, 0, Math.max(0, end - start - (bottom - RIGHT_TOP - 12)));
 		}
-		// The tabs: down the screen's edges; the open one sticks out of its panel's inner side.
+		// The tabs: down the screen's edges; the open one sticks out of its panel's inner side, and so does any other
+		// that would lie over the panel's words (as on the right, where they all go beside the sheet). One that only
+		// meets the panel's frame, just over its own tab, stays at the edge.
 		int y = LEFT_TABS;
 		for (String[] tab : LEFT) {
 			if (host.hasSheets()) {
-				y = tab(g, font, tab, true, tab[0].equals(left) ? lw : 0, y, mx, my);
+				boolean beside = tab[0].equals(left)
+					|| y < leftBox[1] + leftBox[3] - 6 && y + tabH(font, tab[1], scale) > leftBox[1] + 6;
+				y = tab(g, font, tab, true, beside ? lw : 0, y, mx, my);
 			}
 		}
 		y = RIGHT_TOP + 4;
@@ -239,19 +240,19 @@ final class EdgeTabs {
 		int h = tabH(font, label, scale);
 		boolean open = (leftSide ? left : right).equals(tab[0]);
 		boolean hover = Ui.inside(mx, my, x, y, TAB_W, h);
-		Ui.sprite(g, "tab", x, y, TAB_W, h, open ? 0xFFFFFFFF : 0xFFD0D0D0);
+		// Something waits in the panel: the tab itself turns red (a flag beside it would lie over the names by it).
+		boolean waiting = tab[0].equals(INFO) && !open && host.needsAttention();
+		Ui.sprite(g, "tab", x, y, TAB_W, h, open ? Ui.WHITE : 0xFFD0D0D0);
+		if (waiting) {
+			g.fill(x + 1, y + 1, x + TAB_W - 1, y + h - 1, 0xFFB03020);
+		}
 		// The label reads down the tab.
 		g.pose().pushMatrix();
 		g.pose().translate(x + TAB_W / 2f + 4 * scale, y + h / 2f);
 		g.pose().rotate((float) (Math.PI / 2));
 		g.pose().scale(scale, scale);
-		g.text(font, label, -font.width(label) / 2, 0, open ? Ui.GOLD : hover ? Ui.WHITE : 0xFFC0B090, false);
+		g.text(font, label, -font.width(label) / 2, 0, open ? Ui.GOLD : hover || waiting ? Ui.WHITE : 0xFFC0B090, false);
 		g.pose().popMatrix();
-		if (tab[0].equals(INFO) && !open && host.needsAttention()) {
-			// Something waits in the panel: a red flag on the tab's inner side, beside its label, not over it.
-			g.fill(x - 8, y + 1, x, y + 11, 0xFFB03020);
-			g.centeredText(font, "!", x - 4, y + 2, Ui.WHITE);
-		}
 		tabs.add(new Tab(tab[0], leftSide, x, y, h));
 		return y + h + 2;
 	}
@@ -372,7 +373,7 @@ final class EdgeTabs {
 			// One of a type is named as one ("Demon"); and a group is at least as tall as its name is long, so that
 			// the name is never cut short.
 			String label = (ofType.size() == 1 && type[1].endsWith("s") ? type[1].substring(0, type[1].length() - 1) : type[1])
-				.toUpperCase(java.util.Locale.ROOT);
+				.toUpperCase(Locale.ROOT);
 			y = Math.max(y, groupTop + (int) Math.ceil(Ui.font().width(label) * 0.5f) + 2);
 			upward(g, label, stripX, groupTop, y - groupTop);
 			g.fill(stripX, y + 1, stripX + STRIP, y + 2, 0xFF4A0E0E);
@@ -390,7 +391,7 @@ final class EdgeTabs {
 		g.pose().translate(stripX + (STRIP - 8 * scale) / 2f + 0.5f, top + h / 2f);
 		g.pose().rotate((float) (-Math.PI / 2));
 		g.pose().scale(scale, scale);
-		g.text(font, shown, -font.width(shown) / 2, 0, 0xFFF2E6CC, false);
+		g.text(font, shown, -font.width(shown) / 2, 0, Ui.TEXT, false);
 		g.pose().popMatrix();
 	}
 
@@ -434,8 +435,8 @@ final class EdgeTabs {
 			int top = y;
 			if (marked) {
 				// In play: a pale dot on the red strip, as the app marks it.
-				g.fill(stripX + 3, y + 4, stripX + STRIP - 3, y + 9, 0xFFF2E6CC);
-				g.fill(stripX + 4, y + 3, stripX + STRIP - 4, y + 10, 0xFFF2E6CC);
+				g.fill(stripX + 3, y + 4, stripX + STRIP - 3, y + 9, Ui.TEXT);
+				g.fill(stripX + 4, y + 3, stripX + STRIP - 4, y + 10, Ui.TEXT);
 			}
 			int colour = done || sleeps ? FADED : kind.equals("character") ? GrimoireScreen.typeColor(ClientState.str(entry, "type", "")) : Ui.INK;
 			if (kind.equals("character")) {

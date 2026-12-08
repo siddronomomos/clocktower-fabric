@@ -1,12 +1,18 @@
 package dev.clocktower.client;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
+import com.google.gson.JsonObject;
 
 /**
  * A grid of choices (characters, cards, scripts...). Picking one returns to the grimoire. Choices that say which
@@ -26,21 +32,21 @@ final class PickerScreen extends Screen {
 	 * @param tokenSource for a reminder token: the character it belongs to (its icon is shown), else null
 	 * @param tab         the tab this option is listed under, or null: it is listed under every tab
 	 */
-	record Option(String id, String label, String tooltip, com.google.gson.JsonObject character, String tokenSource, String tab) {
+	record Option(String id, String label, String tooltip, JsonObject character, String tokenSource, String tab) {
 		Option(String id, String label, String tooltip) {
 			this(id, label, tooltip, null, null, null);
 		}
 
-		Option(String id, String label, String tooltip, com.google.gson.JsonObject character) {
+		Option(String id, String label, String tooltip, JsonObject character) {
 			this(id, label, tooltip, character, null, null);
 		}
 
-		Option(String id, String label, String tooltip, com.google.gson.JsonObject character, String tokenSource) {
+		Option(String id, String label, String tooltip, JsonObject character, String tokenSource) {
 			this(id, label, tooltip, character, tokenSource, null);
 		}
 
 		/** A character to choose from a list of characters: it goes in the tab of its kind. */
-		static Option character(com.google.gson.JsonObject character, String tooltip) {
+		static Option character(JsonObject character, String tooltip) {
 			return new Option(ClientState.str(character, "id", ""), ClientState.str(character, "name", ""), tooltip, character, null,
 				tabOf(ClientState.str(character, "type", "")));
 		}
@@ -63,7 +69,7 @@ final class PickerScreen extends Screen {
 	private record PlacedIcon(Option option, int x, int y) {
 	}
 
-	private final java.util.List<PlacedIcon> icons = new java.util.ArrayList<>();
+	private final List<PlacedIcon> icons = new ArrayList<>();
 
 	private final Screen parent;
 	private final List<Option> options;
@@ -80,7 +86,7 @@ final class PickerScreen extends Screen {
 		this.parent = parent;
 		this.options = options;
 		this.onPick = onPick;
-		List<String> named = new java.util.ArrayList<>(TAB_ORDER.stream().filter(t -> options.stream().anyMatch(o -> t.equals(o.tab()))).toList());
+		List<String> named = new ArrayList<>(TAB_ORDER.stream().filter(t -> options.stream().anyMatch(o -> t.equals(o.tab()))).toList());
 		options.stream().map(Option::tab).filter(t -> t != null && !named.contains(t)).forEach(named::add);
 		this.tabs = named.size() > 1 ? List.copyOf(named) : List.of();
 		this.tab = tabs.isEmpty() ? null : tabs.getFirst();
@@ -202,7 +208,8 @@ final class PickerScreen extends Screen {
 	}
 
 	private static final int TOKEN = 36;
-	private static final int CELL_W = 50;
+	/** (Names under the tokens get 50 of it: the rest keeps two names side by side apart.) */
+	private static final int CELL_W = 54;
 	/** (Room under each token for a name on two lines.) */
 	private static final int CELL_H = 54;
 
@@ -238,18 +245,18 @@ final class PickerScreen extends Screen {
 	}
 
 	/** A character to pick, as its token: the square tile with its icon, and its name under it. */
-	private final class TokenButton extends net.minecraft.client.gui.components.AbstractButton {
+	private final class TokenButton extends AbstractButton {
 		private final Option option;
 
 		TokenButton(int x, int y, Option option) {
 			super(x, y, CELL_W - 2, CELL_H - 2, Component.literal(option.label()));
 			this.option = option;
 			String tip = option.tooltip() == null || option.tooltip().isEmpty() ? option.label() : option.label() + ": " + option.tooltip();
-			setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tip)));
+			setTooltip(Tooltip.create(Component.literal(tip)));
 		}
 
 		@Override
-		public void onPress(net.minecraft.client.input.InputWithModifiers input) {
+		public void onPress(InputWithModifiers input) {
 			back();
 			onPick.accept(option);
 		}
@@ -263,16 +270,16 @@ final class PickerScreen extends Screen {
 				Ui.sprite(g, "seat_rim", x, y, TOKEN, TOKEN, Ui.GOLD);
 			}
 			int icon = Icons.crispSize((int) (TOKEN * 0.66));
-			Icons.draw(g, option.character(), Icons.usualTeam(option.character()), x + (TOKEN - icon) / 2, y + (TOKEN - icon) / 2, icon, 0xFFFFFFFF);
+			Icons.draw(g, option.character(), Icons.usualTeam(option.character()), x + (TOKEN - icon) / 2, y + (TOKEN - icon) / 2, icon, Ui.WHITE);
 			// (All of the name: on two lines where it has two words and one line is too short for them.)
-			java.util.List<String> name = Ui.nameLines(option.label(), (int) ((getWidth() + 2) / 0.75f));
+			List<String> name = Ui.nameLines(option.label(), (int) ((getWidth() - 2) / 0.75f));
 			for (int line = 0; line < name.size(); line++) {
 				Ui.centred(g, name.get(line), getX() + getWidth() / 2, y + TOKEN + 2 + line * 7, 0.75f, isHoveredOrFocused() ? Ui.WHITE : Ui.TEXT, false);
 			}
 		}
 
 		@Override
-		protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput output) {
+		protected void updateWidgetNarration(NarrationElementOutput output) {
 			defaultButtonNarrationText(output);
 		}
 	}
@@ -292,10 +299,14 @@ final class PickerScreen extends Screen {
 		for (PlacedIcon icon : icons) {
 			Option o = icon.option();
 			if (o.tokenSource() != null) {
-				Icons.drawToken(g, o.tokenSource(), icon.x(), icon.y(), Icons.SIZE, 0xFFFFFFFF);
+				Icons.drawToken(g, o.tokenSource(), icon.x(), icon.y(), Icons.SIZE, Ui.WHITE);
 			} else {
-				Icons.draw(g, o.character(), Icons.usualTeam(o.character()), icon.x(), icon.y(), Icons.SIZE, 0xFFFFFFFF);
+				Icons.draw(g, o.character(), Icons.usualTeam(o.character()), icon.x(), icon.y(), Icons.SIZE, Ui.WHITE);
 			}
+		}
+		if (scroll < maxScroll) {
+			// (A row that doesn't fit isn't shown at all here, so nothing is cut off to hint at the rest: it is said beside Back.)
+			Ui.moreBeside(g, b[0] + b[2] - 8, b[1] + b[3] - 18, b[2] / 2 - 62);
 		}
 	}
 

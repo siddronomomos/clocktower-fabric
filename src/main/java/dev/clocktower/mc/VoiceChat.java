@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 public final class VoiceChat implements VoicechatPlugin, VoiceGroups {
 	private volatile VoicechatServerApi api;
-	/** Clocktower's own groups ("home:3" → the group's id). */
+	/** Clocktower's own groups, by key ("home:3"): the group's id. */
 	private final Map<String, UUID> ownGroups = new HashMap<>();
 
 	@Override

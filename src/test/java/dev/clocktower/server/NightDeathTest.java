@@ -122,7 +122,7 @@ class NightDeathTest {
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 
 		controller.revive(host, "Player2");
-		ticks(Shows.REVIVE_END + 5);
+		ticks(Revival.REVIVE_END + 5);
 		controller.next(host); // dusk
 		settings("{\"nightDeaths\":{\"style\":\"ghost\"}}");
 		controller.kill(host, "Player2");
@@ -173,7 +173,7 @@ class NightDeathTest {
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
 		assertTrue(matching(uuid).isEmpty(), "they are left watching");
-		ticks(Shows.END + 5);
+		ticks(Execution.END + 5);
 		int restored = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
 		List<String> home = matching("run tp " + uuid + " ");
 		assertEquals(1, home.size(), "then they go home, like everyone else");

@@ -2,6 +2,7 @@ package dev.clocktower.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -52,7 +53,7 @@ public final class NightHelper {
 			// A token beside them, or one beside somebody else that makes everyone else drunk (the Minstrel's).
 			boolean theirs = token.seatId() == seat.id();
 			if (theirs ? token.effect().breaksAbility() : token.effect() == TokenEffect.OTHERS_DRUNK && !seat.isTraveller()) {
-				String effect = theirs ? token.effect().name().toLowerCase(java.util.Locale.ROOT) : "drunk";
+				String effect = theirs ? token.effect().name().toLowerCase(Locale.ROOT) : "drunk";
 				// (Whose token it is, unless that says the same again: the Drunk's "Drunk".)
 				String from = roleName(game, token.sourceRoleId()).filter(name -> !name.equalsIgnoreCase(effect)).map(name -> " (" + name + ")").orElse("");
 				out.add(Character.toUpperCase(effect.charAt(0)) + effect.substring(1) + from);
@@ -66,7 +67,7 @@ public final class NightHelper {
 
 	/** A character's name, from the script or the circle. */
 	private static Optional<String> roleName(Game game, String roleId) {
-		if (roleId == null || roleId.isBlank()) {
+		if (roleId.isBlank()) {
 			return Optional.empty();
 		}
 		Optional<String> onScript = game.script().flatMap(sc -> sc.find(roleId)).map(RoleDefinition::name);

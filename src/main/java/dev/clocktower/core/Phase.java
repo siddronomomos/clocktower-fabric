@@ -1,8 +1,5 @@
 package dev.clocktower.core;
 
-import java.util.Arrays;
-import java.util.stream.Collectors;
-
 /**
  * The phases of a game. The first night is separate from later nights because
  * different abilities wake on it (and some, like demon kills, normally don't).
@@ -29,9 +26,5 @@ public enum Phase {
 
 	public boolean isNight() {
 		return this == FIRST_NIGHT || this == NIGHT;
-	}
-
-	public static String describeCycle() {
-		return Arrays.stream(values()).map(Enum::name).collect(Collectors.joining(" > "));
 	}
 }

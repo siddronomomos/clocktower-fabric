@@ -50,7 +50,7 @@ class RevealTest {
 		return out;
 	}
 
-	/** The pack's reveal clips: what follows {@link Shows#REVEAL_CLIP} in the name, and the number of its model. */
+	/** The pack's reveal clips: what follows {@link Ending#REVEAL_CLIP} in the name, and the number of its model. */
 	private static Map<String, Integer> clips(String kind) throws IOException {
 		Properties rules = new Properties();
 		try (var in = Files.newBufferedReader(CEM.resolve(kind + ".properties"))) {
@@ -59,8 +59,8 @@ class RevealTest {
 		Map<String, Integer> clips = new TreeMap<>();
 		for (int rule = 1; rules.containsKey("name." + rule); rule++) {
 			String name = rules.getProperty("name." + rule);
-			if (name.startsWith(Shows.REVEAL_CLIP)) {
-				clips.put(name.substring(Shows.REVEAL_CLIP.length()), Integer.valueOf(rules.getProperty("models." + rule)));
+			if (name.startsWith(Ending.REVEAL_CLIP)) {
+				clips.put(name.substring(Ending.REVEAL_CLIP.length()), Integer.valueOf(rules.getProperty("models." + rule)));
 			}
 		}
 		return clips;
@@ -86,7 +86,7 @@ class RevealTest {
 		for (var character : characters.entrySet()) {
 			String id = character.getKey();
 			assertTrue(RevealEmotes.has(id), id + " has no emote of its own in the world (what it holds, its sounds)");
-			assertEquals(Shows.REVEAL_CLIP + id, Shows.revealClip(id, character.getValue()));
+			assertEquals(Ending.REVEAL_CLIP + id, Ending.revealClip(id, character.getValue()));
 			assertTrue(clips.containsKey(id), "the pack has no clip for " + id);
 			assertFalse(RevealEmotes.of(id, character.getValue()).cues().isEmpty(), id + " makes no sound");
 		}
@@ -114,7 +114,7 @@ class RevealTest {
 			for (String kind : List.of("player", "player_slim")) {
 				JsonObject a = animation(CEM.resolve(kind + clip.getValue() + ".jem"));
 				// The side is read from the figure itself: the mod gives an evil one less health (which nothing shows).
-				assertEquals("if(health<" + Shows.EVIL_BELOW_HEALTH + ",1,0)", a.get("var.evil").getAsString(), clip.getKey());
+				assertEquals("if(health<" + Ending.EVIL_BELOW_HEALTH + ",1,0)", a.get("var.evil").getAsString(), clip.getKey());
 				assertEquals("1-var.evil", a.get("var.good").getAsString(), clip.getKey());
 				// The good open their arms, and put a hand to their heart; the evil rub their hands, and fold their arms.
 				for (String part : List.of("var.gu", "var.gh")) {

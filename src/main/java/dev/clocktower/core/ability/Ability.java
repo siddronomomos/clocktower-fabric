@@ -4,6 +4,7 @@ import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
+import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import java.util.List;
 import java.util.Optional;
@@ -29,7 +30,7 @@ public interface Ability {
 	}
 
 	/** As {@link #night(AbilityContext, List)}, for an ability whose prompt asks for a character too. */
-	default AbilityResult night(AbilityContext ctx, List<Seat> targets, List<dev.clocktower.core.RoleDefinition> characters) {
+	default AbilityResult night(AbilityContext ctx, List<Seat> targets, List<RoleDefinition> characters) {
 		return night(ctx, targets);
 	}
 
@@ -54,12 +55,8 @@ public interface Ability {
 	default void onDeath(AbilityContext ctx, Seat dead, DeathCause cause) {
 	}
 
-	default void onExecution(AbilityContext ctx, Seat executed) {
-	}
-
 	/** An execution is taking place. {@code dies}: whether the player is to die of it. */
 	default void onExecution(AbilityContext ctx, Seat executed, boolean dies) {
-		onExecution(ctx, executed);
 	}
 
 	default void onNomination(AbilityContext ctx, Nomination nomination) {

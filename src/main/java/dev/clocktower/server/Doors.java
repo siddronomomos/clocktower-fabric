@@ -28,7 +28,7 @@ public final class Doors {
 
 	/** What the step from {@code from} to {@code to} did at this door. */
 	public static Crossing crossing(Settings.Door door, Players.Location from, Players.Location to) {
-		if (door == null || from == null || to == null || !from.dimension().equals(to.dimension())) {
+		if (door == null || !from.dimension().equals(to.dimension())) {
 			return Crossing.NONE;
 		}
 		double dx = to.x() - from.x();

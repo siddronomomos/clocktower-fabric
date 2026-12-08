@@ -2,6 +2,9 @@ package dev.clocktower.server;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
@@ -9,7 +12,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -101,7 +111,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	 */
 	public record Town(List<Door> doors, List<Place> places) {
 		public Town {
-			doors = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(doors == null ? List.of() : doors));
+			doors = Collections.unmodifiableList(new ArrayList<>(doors == null ? List.of() : doors));
 			places = List.copyOf(places == null ? List.of() : places);
 		}
 
@@ -111,7 +121,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		}
 
 		public boolean isEmpty() {
-			return places.isEmpty() && doors.stream().noneMatch(java.util.Objects::nonNull);
+			return places.isEmpty() && doors.stream().noneMatch(Objects::nonNull);
 		}
 
 		/** Sets a seat's home door, or removes it with null. */
@@ -119,7 +129,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			if (index < 0 || index >= MAX_PLACES) {
 				throw new IllegalArgumentException("seat index " + index);
 			}
-			List<Door> copy = new java.util.ArrayList<>(doors);
+			List<Door> copy = new ArrayList<>(doors);
 			while (copy.size() <= index) {
 				copy.add(null);
 			}
@@ -130,20 +140,20 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			return new Town(copy, places);
 		}
 
-		public java.util.Optional<Place> place(String name) {
+		public Optional<Place> place(String name) {
 			return places.stream().filter(p -> p.name().equalsIgnoreCase(name == null ? "" : name.strip())).findFirst();
 		}
 
 		/** Adds a place, or moves the door of the one that has this name already. */
 		public Town withPlace(Place place) {
-			List<Place> copy = new java.util.ArrayList<>(places);
+			List<Place> copy = new ArrayList<>(places);
 			copy.removeIf(p -> p.name().equalsIgnoreCase(place.name()));
 			copy.add(place);
 			return new Town(doors, copy);
 		}
 
 		public Town withoutPlace(String name) {
-			List<Place> copy = new java.util.ArrayList<>(places);
+			List<Place> copy = new ArrayList<>(places);
 			copy.removeIf(p -> p.name().equalsIgnoreCase(name));
 			return new Town(doors, copy);
 		}
@@ -156,8 +166,8 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	public record Circle(boolean placed, String dimension, double x, double y, double z, double radius,
 	                     String cushion, String deadCushion, List<Pos> seats, List<Pos> homes) {
 		public Circle {
-			seats = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(seats == null ? List.of() : seats));
-			homes = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(homes == null ? List.of() : homes));
+			seats = Collections.unmodifiableList(new ArrayList<>(seats == null ? List.of() : seats));
+			homes = Collections.unmodifiableList(new ArrayList<>(homes == null ? List.of() : homes));
 		}
 
 		public Circle(boolean placed, String dimension, double x, double y, double z, double radius,
@@ -176,7 +186,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		}
 
 		public boolean hasCustomSeats() {
-			return seats.stream().anyMatch(java.util.Objects::nonNull);
+			return seats.stream().anyMatch(Objects::nonNull);
 		}
 
 		public Circle withSeat(int index, Pos pos) {
@@ -196,7 +206,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			if (index < 0 || index >= MAX_PLACES) {
 				throw new IllegalArgumentException("seat index " + index);
 			}
-			List<Pos> copy = new java.util.ArrayList<>(list);
+			List<Pos> copy = new ArrayList<>(list);
 			while (copy.size() <= index) {
 				copy.add(null);
 			}
@@ -219,7 +229,6 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		}
 	}
 
-	/** How the voting clock moves. */
 	/**
 	 * How the voting clock moves: {@code moveSeconds} to go from one player to the next, then
 	 * {@code pauseSeconds} stopped at each player. These are the defaults for new games; the
@@ -318,15 +327,15 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			deathStyle = NightDeathStyle.RANDOM;
 		}
 		// The doors: each home's (in the circle, next to the homes) and the public places'.
-		List<Door> doors = new java.util.ArrayList<>();
-		if (c.get("doors") instanceof com.google.gson.JsonArray array) {
+		List<Door> doors = new ArrayList<>();
+		if (c.get("doors") instanceof JsonArray array) {
 			for (int i = 0; i < array.size() && i < MAX_PLACES; i++) {
 				doors.add(array.get(i) == null || array.get(i).isJsonNull() ? null
 					: door(array.get(i), "doors entry " + (i + 1), problems));
 			}
 		}
-		List<Place> places = new java.util.ArrayList<>();
-		if (root.get("places") instanceof com.google.gson.JsonArray array) {
+		List<Place> places = new ArrayList<>();
+		if (root.get("places") instanceof JsonArray array) {
 			for (int i = 0; i < array.size(); i++) {
 				String what = "places entry " + (i + 1);
 				if (!(array.get(i) instanceof JsonObject o)) {
@@ -364,9 +373,9 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	}
 
 	/** Reads a door; anything wrong with it is reported and the door left out (null). */
-	private static Door door(com.google.gson.JsonElement e, String what, List<String> problems) {
+	private static Door door(JsonElement e, String what, List<String> problems) {
 		if (e instanceof JsonObject o && o.has("x") && o.has("y") && o.has("z")) {
-			List<String> found = new java.util.ArrayList<>();
+			List<String> found = new ArrayList<>();
 			double x = number(o, "x", 0, -3.0e7, 3.0e7, found);
 			double y = number(o, "y", 0, -2048, 2048, found);
 			double z = number(o, "z", 0, -3.0e7, 3.0e7, found);
@@ -382,13 +391,13 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	}
 
 	/** The settings that can be changed from the grimoire: everything except where the circle is. */
-	private static final java.util.Map<String, java.util.Set<String>> CHANGEABLE = java.util.Map.of(
-		"vote", java.util.Set.of("moveSeconds", "pauseSeconds", "countdownSeconds"),
-		"day", java.util.Set.of("discussionMinutes", "nominationMinutes"),
-		"execution", java.util.Set.of("animation", "style"),
-		"nightDeaths", java.util.Set.of("automatic", "style"),
-		"clock", java.util.Set.of("drawn"),
-		"circle", java.util.Set.of("radius", "cushion", "deadCushion"));
+	private static final Map<String, Set<String>> CHANGEABLE = Map.of(
+		"vote", Set.of("moveSeconds", "pauseSeconds", "countdownSeconds"),
+		"day", Set.of("discussionMinutes", "nominationMinutes"),
+		"execution", Set.of("animation", "style"),
+		"nightDeaths", Set.of("automatic", "style"),
+		"clock", Set.of("drawn"),
+		"circle", Set.of("radius", "cushion", "deadCushion"));
 
 	/**
 	 * These settings with some values changed, e.g. {@code {"vote": {"moveSeconds": 1}}}. Only the
@@ -448,7 +457,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 
 	/** True if anything is placed in the world: the circle, a seat, a home, a door or a public place. */
 	public boolean hasWorldPart() {
-		return circle.placed() || circle.hasCustomSeats() || circle.homes().stream().anyMatch(java.util.Objects::nonNull) || !town.isEmpty();
+		return circle.placed() || circle.hasCustomSeats() || circle.homes().stream().anyMatch(Objects::nonNull) || !town.isEmpty();
 	}
 
 	/** These settings with nothing placed in the world. */
@@ -497,7 +506,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		if (world.has("places")) {
 			root.add("places", world.get("places"));
 		}
-		List<String> found = new java.util.ArrayList<>();
+		List<String> found = new ArrayList<>();
 		Settings read = parse(root.toString(), found);
 		found.forEach(problem -> problems.add(problem.replace(FILE_NAME, WORLD_FILE_NAME)));
 		return read;
@@ -516,11 +525,11 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		c.addProperty("deadCushion", circle.deadCushion());
 		c.add("seats", placesJson(circle.seats()));
 		c.add("homes", placesJson(circle.homes()));
-		com.google.gson.JsonArray doors = new com.google.gson.JsonArray();
-		town.doors().forEach(d -> doors.add(d == null ? com.google.gson.JsonNull.INSTANCE : doorJson(d)));
+		JsonArray doors = new JsonArray();
+		town.doors().forEach(d -> doors.add(d == null ? JsonNull.INSTANCE : doorJson(d)));
 		c.add("doors", doors);
 		root.add("circle", c);
-		com.google.gson.JsonArray places = new com.google.gson.JsonArray();
+		JsonArray places = new JsonArray();
 		for (Place place : town.places()) {
 			JsonObject o = new JsonObject();
 			o.addProperty("name", place.name());
@@ -555,18 +564,18 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 
 	/** A list of places; null entries are kept (an unset seat or home), anything unreadable is reported and skipped. */
 	private static List<Pos> places(JsonObject o, String key, List<String> problems) {
-		List<Pos> list = new java.util.ArrayList<>();
-		if (!(o.get(key) instanceof com.google.gson.JsonArray array)) {
+		List<Pos> list = new ArrayList<>();
+		if (!(o.get(key) instanceof JsonArray array)) {
 			return list;
 		}
 		for (int i = 0; i < array.size() && i < MAX_PLACES; i++) {
-			com.google.gson.JsonElement e = array.get(i);
+			JsonElement e = array.get(i);
 			if (e == null || e.isJsonNull()) {
 				list.add(null);
 				continue;
 			}
 			if (e instanceof JsonObject p && p.has("x") && p.has("y") && p.has("z")) {
-				List<String> found = new java.util.ArrayList<>();
+				List<String> found = new ArrayList<>();
 				double x = number(p, "x", 0, -3.0e7, 3.0e7, found);
 				double y = number(p, "y", 0, -2048, 2048, found);
 				double z = number(p, "z", 0, -3.0e7, 3.0e7, found);
@@ -601,11 +610,11 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		return o;
 	}
 
-	private static com.google.gson.JsonArray placesJson(List<Pos> list) {
-		com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+	private static JsonArray placesJson(List<Pos> list) {
+		JsonArray array = new JsonArray();
 		for (Pos pos : list) {
 			if (pos == null) {
-				array.add(com.google.gson.JsonNull.INSTANCE);
+				array.add(JsonNull.INSTANCE);
 			} else {
 				JsonObject o = new JsonObject();
 				o.addProperty("x", pos.x());
@@ -626,7 +635,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 
 	private static String text(JsonObject o, String key) {
 		try {
-			return o.get(key).getAsString().trim().toLowerCase(java.util.Locale.ROOT);
+			return o.get(key).getAsString().trim().toLowerCase(Locale.ROOT);
 		} catch (RuntimeException e) {
 			return "";
 		}
@@ -685,7 +694,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			return fallback;
 		}
 		try {
-			String value = o.get(key).getAsString().toLowerCase(java.util.Locale.ROOT).strip();
+			String value = o.get(key).getAsString().toLowerCase(Locale.ROOT).strip();
 			value = value.substring(value.indexOf(':') + 1);
 			for (String colour : CUSHION_COLOURS) {
 				if (value.equals(colour) || value.startsWith(colour + "_")) {

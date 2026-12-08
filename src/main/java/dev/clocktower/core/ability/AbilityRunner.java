@@ -12,6 +12,7 @@ import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * Helps the Storyteller run the built-in ability behaviours for one game. The
@@ -200,7 +202,7 @@ public final class AbilityRunner implements GameListener {
 		Seat seat = game.seat(seatId);
 		AbilityPrompt prompt = nightPrompt(seatId).orElseThrow(() -> new GameRuleException(
 			seat.name() + " has nothing for the mod to work out tonight. Wake them and tell them what you like."));
-		List<RoleDefinition> chosen = characters == null ? List.<RoleDefinition>of() : List.copyOf(characters);
+		List<RoleDefinition> chosen = characters == null ? List.of() : List.copyOf(characters);
 		if (chosen.size() > prompt.characters()) {
 			throw new GameRuleException(prompt.label() + (prompt.characters() == 0 ? " doesn't choose a character." : " chooses one character."));
 		}
@@ -284,7 +286,7 @@ public final class AbilityRunner implements GameListener {
 	}
 
 	/** Runs an ability and attaches the suggestions it made. */
-	private AbilityResult collect(java.util.function.Supplier<AbilityResult> run) {
+	private AbilityResult collect(Supplier<AbilityResult> run) {
 		int before = nextSuggestionId;
 		AbilityResult result = run.get();
 		List<Suggestion> made = pending.values().stream().filter(s -> s.id() >= before).toList();
@@ -681,7 +683,7 @@ public final class AbilityRunner implements GameListener {
 		List<String> why = new ArrayList<>();
 		// A token that protects: from the Demon (a Monk's), or from any death in the night (an Innkeeper's).
 		boolean shielded = cause == DeathCause.NIGHT_KILL && game.remindersOn(victim.id()).stream()
-			.anyMatch(token -> token.effect() == dev.clocktower.core.TokenEffect.PROTECTED && (byDemon || roleById(token.sourceRoleId())
+			.anyMatch(token -> token.effect() == TokenEffect.PROTECTED && (byDemon || roleById(token.sourceRoleId())
 				.flatMap(this::abilityOf).map(Ability::protectsFromEveryone).orElse(false)));
 		if (shielded) {
 			why.add("they are protected");

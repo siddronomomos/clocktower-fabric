@@ -2,11 +2,15 @@ package dev.clocktower.core.ability;
 
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.Distribution;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
+import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -108,7 +112,7 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				if (targets.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+					return ctx.notUsed();
 				}
 				ctx.markUsed();
 				Seat target = targets.getFirst();
@@ -195,7 +199,7 @@ final class ActionAbilities {
 				if (poisonNeighbours) {
 					// The No Dashii's poison ends with it.
 					ctx.rememberSeats("poisoned", List.of());
-					ctx.runner().suggestRemovingTokens(ctx.tokens("Poisoned").stream().map(dev.clocktower.core.ReminderToken::id).toList(),
+					ctx.runner().suggestRemovingTokens(ctx.tokens("Poisoned").stream().map(ReminderToken::id).toList(),
 						"The " + ctx.role().name() + " died, so their poison ends");
 				}
 				if (selfKillPasses && cause == DeathCause.NIGHT_KILL && !ctx.broken() && ctx.choseTonight().contains(ctx.owner().id())
@@ -210,8 +214,8 @@ final class ActionAbilities {
 			 * takes over makes her own suggestion, and then no other Minion is offered.)
 			 */
 			private void passToAMinion(AbilityContext ctx) {
-				List<String> texts = new java.util.ArrayList<>();
-				List<Suggestion.Effect> effects = new java.util.ArrayList<>();
+				List<String> texts = new ArrayList<>();
+				List<Suggestion.Effect> effects = new ArrayList<>();
 				for (Seat minion : ctx.game().seats()) {
 					if (minion.isAlive() && minion.hasRole() && minion.trueRole().type() == CharacterType.MINION) {
 						texts.add(minion.name() + " (" + minion.trueRole().name() + ") becomes the " + ctx.role().name());
@@ -226,7 +230,7 @@ final class ActionAbilities {
 				List<Seat> circle = ctx.game().seats();
 				int at = circle.indexOf(ctx.owner());
 				int n = circle.size();
-				List<Integer> found = new java.util.ArrayList<>();
+				List<Integer> found = new ArrayList<>();
 				for (int way : new int[] {-1, 1}) {
 					for (int step = 1; step < n; step++) {
 						Seat seat = circle.get(Math.floorMod(at + way * step, n));
@@ -253,7 +257,7 @@ final class ActionAbilities {
 					return;
 				}
 				ctx.rememberSeats("poisoned", wanted);
-				List<dev.clocktower.core.ReminderToken> placed = ctx.tokens("Poisoned");
+				List<ReminderToken> placed = ctx.tokens("Poisoned");
 				placed.stream().filter(token -> !wanted.contains(token.seatId())).forEach(ctx::suggestRemoving);
 				for (int seatId : wanted) {
 					if (placed.stream().noneMatch(token -> token.seatId() == seatId)) {
@@ -278,8 +282,8 @@ final class ActionAbilities {
 
 			/** Some Demons change the setup too (Fang Gu +1 Outsider, Vigormortis -1). */
 			@Override
-			public dev.clocktower.core.Distribution adjustDistribution(dev.clocktower.core.Distribution expected) {
-				return outsiders == 0 ? expected : new dev.clocktower.core.Distribution(expected.townsfolk() - outsiders,
+			public Distribution adjustDistribution(Distribution expected) {
+				return outsiders == 0 ? expected : new Distribution(expected.townsfolk() - outsiders,
 					expected.outsiders() + outsiders, expected.minions(), expected.demons());
 			}
 
@@ -297,20 +301,19 @@ final class ActionAbilities {
 				// (Remembered even if it does nothing tonight: a drunk Po who chose nobody still has three the next time.)
 				ctx.rememberChoice(targets);
 				if (targets.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose nobody tonight.", null);
+					return ctx.note("chose nobody tonight.");
 				}
 				if (ctx.broken()) {
 					return ctx.effect("");
 				}
-				List<String> notes = new java.util.ArrayList<>();
+				List<String> notes = new ArrayList<>();
 				for (Seat target : targets) {
 					if (!target.isAlive()) {
 						notes.add(target.name() + " is already dead; nothing would happen.");
 						continue;
 					}
 					// Protected, or with an ability that stands in the way (a Soldier, a Mayor): suggested all the same, and flagged.
-					List<String> spared = ctx.suggestKillUnlessSpared(target, DeathCause.NIGHT_KILL, true);
-					notes.add(spared.isEmpty() ? target.name() + " would die." : target.name() + " would die, but: " + String.join(", ", spared) + ".");
+					notes.add(ctx.suggestNightKill(target, true));
 				}
 				return ctx.effect(String.join(" ", notes));
 			}
@@ -337,16 +340,15 @@ final class ActionAbilities {
 				if (ctx.broken()) {
 					return ctx.effect("");
 				}
-				List<String> notes = new java.util.ArrayList<>();
+				List<String> notes = new ArrayList<>();
 				// The poison of an earlier night is this character's token, wherever the Storyteller has it now.
-				for (dev.clocktower.core.ReminderToken old : ctx.game().reminders()) {
+				for (ReminderToken old : ctx.game().reminders()) {
 					if (!old.sourceRoleId().equals(ctx.role().id()) || old.effect() != TokenEffect.POISONED) {
 						continue;
 					}
 					Seat victim = ctx.game().seat(old.seatId());
 					if (victim.isAlive()) {
-						List<String> spared = ctx.suggestKillUnlessSpared(victim, DeathCause.NIGHT_KILL, true);
-						notes.add(spared.isEmpty() ? victim.name() + " would die." : victim.name() + " would die, but: " + String.join(", ", spared) + ".");
+						notes.add(ctx.suggestNightKill(victim, true));
 					}
 					ctx.suggestRemoving(old);
 				}
@@ -402,11 +404,11 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				if (swap && targets.size() == 1) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + ": two players swap, or none.");
+					throw new GameRuleException(ctx.label() + ": two players swap, or none.");
 				}
 				ctx.markUsed();
 				if (targets.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": nobody.", null);
+					return ctx.note("nobody.");
 				}
 				Seat target = targets.getFirst();
 				if (ctx.broken()) {
@@ -430,8 +432,7 @@ final class ActionAbilities {
 				if (!target.isAlive()) {
 					return ctx.effect(target.name() + " is already dead; nothing would happen.");
 				}
-				List<String> spared = ctx.suggestKillUnlessSpared(target, DeathCause.NIGHT_KILL, false);
-				return ctx.effect(spared.isEmpty() ? target.name() + " would die." : target.name() + " would die, but: " + String.join(", ", spared) + ".");
+				return ctx.effect(ctx.suggestNightKill(target, false));
 			}
 		};
 	}
@@ -481,7 +482,7 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets, List<RoleDefinition> characters) {
 				if (characters.isEmpty()) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + " guesses a character too.");
+					throw new GameRuleException(ctx.label() + " guesses a character too.");
 				}
 				Seat target = targets.getFirst();
 				RoleDefinition guess = characters.getFirst();
@@ -492,9 +493,7 @@ final class ActionAbilities {
 				if (truth.id().equals(guess.id())) {
 					return ctx.effect(target.name() + " is the " + truth.name() + ": right.");
 				}
-				List<String> spared = ctx.suggestKillUnlessSpared(ctx.owner(), DeathCause.NIGHT_KILL, false);
-				return ctx.effect(target.name() + " is the " + truth.name() + ", not the " + guess.name() + ": " + ctx.owner().name()
-					+ " would die" + (spared.isEmpty() ? "." : ", but: " + String.join(", ", spared) + "."));
+				return ctx.effect(target.name() + " is the " + truth.name() + ", not the " + guess.name() + ": " + ctx.suggestNightKill(ctx.owner(), false));
 			}
 		};
 	}
@@ -515,7 +514,7 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets, List<RoleDefinition> characters) {
 				if (characters.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+					return ctx.notUsed();
 				}
 				ctx.markUsed();
 				RoleDefinition chosen = characters.getFirst();
@@ -563,11 +562,11 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets, List<RoleDefinition> characters) {
 				if (characters.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+					return ctx.notUsed();
 				}
 				RoleDefinition chosen = characters.getFirst();
 				if (!isGood(chosen)) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + " chooses a good character; the " + chosen.name() + " isn't one.");
+					throw new GameRuleException(ctx.label() + " chooses a good character; the " + chosen.name() + " isn't one.");
 				}
 				ctx.markUsed();
 				if (ctx.broken()) {
@@ -602,11 +601,11 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets, List<RoleDefinition> characters) {
 				if (characters.isEmpty()) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + " chooses a character too.");
+					throw new GameRuleException(ctx.label() + " chooses a character too.");
 				}
 				RoleDefinition chosen = characters.getFirst();
 				if (!isGood(chosen)) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + " chooses a good character; the " + chosen.name() + " isn't one.");
+					throw new GameRuleException(ctx.label() + " chooses a good character; the " + chosen.name() + " isn't one.");
 				}
 				Seat target = targets.getFirst();
 				if (ctx.broken()) {
@@ -635,11 +634,11 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets, List<RoleDefinition> characters) {
 				if (characters.isEmpty()) {
-					throw new dev.clocktower.core.GameRuleException(ctx.label() + " chooses a character too.");
+					throw new GameRuleException(ctx.label() + " chooses a character too.");
 				}
 				RoleDefinition chosen = characters.getFirst();
 				if (!chosen.type().isSeatable()) {
-					throw new dev.clocktower.core.GameRuleException("The " + chosen.name() + " isn't a character a player can become.");
+					throw new GameRuleException("The " + chosen.name() + " isn't a character a player can become.");
 				}
 				Seat target = targets.getFirst();
 				if (ctx.broken()) {
@@ -802,7 +801,7 @@ final class ActionAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				if (targets.isEmpty()) {
-					return new AbilityResult(true, ctx.label() + ": chose not to use their ability tonight.", null);
+					return ctx.notUsed();
 				}
 				ctx.markUsed();
 				Seat target = targets.getFirst();

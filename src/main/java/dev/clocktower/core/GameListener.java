@@ -1,9 +1,9 @@
 package dev.clocktower.core;
 
 /**
- * Hook for character abilities that react to game events (milestone 4 builds on
- * this). Listeners run before the engine checks for a winner, so an ability
- * that, for example, passes on the Demon role can act before the game ends.
+ * Hook for character abilities that react to game events. Listeners run before
+ * the engine checks for a winner, so an ability that, for example, passes on
+ * the Demon role can act before the game ends.
  *
  * <p>If a listener throws, the engine reports the error to the Storyteller and
  * carries on; one broken ability can't crash the server or stop the game.

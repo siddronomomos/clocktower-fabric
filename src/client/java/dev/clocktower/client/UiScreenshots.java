@@ -5,12 +5,19 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import com.google.gson.JsonObject;
+import dev.clocktower.ClocktowerMod;
+import dev.clocktower.mc.Talking;
+import dev.clocktower.server.IconPack;
 
 /**
  * Development only: when Minecraft is started with {@code -Dclocktower.uitest=<folder>}
@@ -33,7 +40,7 @@ final class UiScreenshots {
 	private int wait = 100;
 	private boolean shot;
 	/** Whoever the sample being shown has talking. */
-	private final List<java.util.UUID> talking = new ArrayList<>();
+	private final List<UUID> talking = new ArrayList<>();
 
 	private final Path iconFolder;
 
@@ -56,7 +63,7 @@ final class UiScreenshots {
 				.filter(p -> only.isEmpty() || only.stream().anyMatch(p.getFileName().toString()::contains))
 				.sorted().forEach(samples::add);
 		} catch (IOException e) {
-			dev.clocktower.ClocktowerMod.LOGGER.error("Clocktower UI screenshots: can't read {}", folder, e);
+			ClocktowerMod.LOGGER.error("Clocktower UI screenshots: can't read {}", folder, e);
 			return;
 		}
 		// A folder of extra icons, if one is given, so the screenshots show them.
@@ -70,7 +77,7 @@ final class UiScreenshots {
 			return;
 		}
 		// Whoever a "-talking" sample has talking is heard again every tick, until its picture is taken.
-		talking.forEach(dev.clocktower.mc.Talking::heard);
+		talking.forEach(Talking::heard);
 		if (wait-- > 0) {
 			return;
 		}
@@ -81,7 +88,7 @@ final class UiScreenshots {
 			return;
 		}
 		if (step == -1 && iconFolder != null) {
-			Icons.receive(dev.clocktower.server.IconPack.pack(dev.clocktower.server.IconPack.load(iconFolder, new ArrayList<>())));
+			Icons.receive(IconPack.pack(IconPack.load(iconFolder, new ArrayList<>())));
 		}
 		step++;
 		int total = samples.size() * SIZES.length;
@@ -94,7 +101,7 @@ final class UiScreenshots {
 		try {
 			ClientState.update(Files.readString(sample, StandardCharsets.UTF_8));
 		} catch (IOException e) {
-			dev.clocktower.ClocktowerMod.LOGGER.error("Clocktower UI screenshots: can't read {}", sample, e);
+			ClocktowerMod.LOGGER.error("Clocktower UI screenshots: can't read {}", sample, e);
 		}
 		ClientState.log("public", "Notch nominates TheOneAndOnly.");
 		ClientState.log("warning", "Notch has already nominated today.");
@@ -107,11 +114,11 @@ final class UiScreenshots {
 		talking.clear();
 		if (file.contains("-talking")) {
 			// The Storyteller, and the players in the second and fifth seats.
-			List<com.google.gson.JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+			List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
 			for (String id : List.of(ClientState.str(ClientState.state(), "storytellerId", ""), seats.size() > 1 ? ClientState.str(seats.get(1), "uuid", "") : "",
 				seats.size() > 4 ? ClientState.str(seats.get(4), "uuid", "") : "")) {
 				try {
-					talking.add(java.util.UUID.fromString(id));
+					talking.add(UUID.fromString(id));
 				} catch (IllegalArgumentException e) {
 					// Nobody real sits there.
 				}
@@ -119,7 +126,7 @@ final class UiScreenshots {
 		}
 		GrimoireScreen.setDrawerOpen(!file.contains("-closed"));
 		StorytellerScreen.setSeatsMode(file.contains("-seatsmode"));
-		net.minecraft.client.gui.screens.Screen screen = GrimoireScreen.forRole();
+		Screen screen = GrimoireScreen.forRole();
 		if (screen instanceof GrimoireScreen grimoire && sample.getFileName().toString().contains("-selected")) {
 			grimoire.selectedSeat = 3; // shows the buttons for a selected player
 		}
@@ -159,9 +166,16 @@ final class UiScreenshots {
 			grimoire.openSeatMenu(3);
 		}
 		if (file.contains("-nightcard") && screen instanceof StorytellerScreen storyteller) {
-			// The night card of the player the night helper is on (the Empath, in the sample).
-			List<com.google.gson.JsonObject> waiting = ClientState.objects(ClientState.state(), "pendingInfo");
-			storyteller.openCard(waiting.isEmpty() ? 3 : ClientState.integer(waiting.getFirst(), "seat", 3));
+			// The night card of the player the night helper is on (the Empath, in the sample); with "-exchange", of the
+			// player the most cards have gone back and forth with tonight.
+			List<JsonObject> waiting = ClientState.objects(ClientState.state(), "pendingInfo");
+			int seat = waiting.isEmpty() ? 3 : ClientState.integer(waiting.getFirst(), "seat", 3);
+			if (file.contains("-exchange")) {
+				seat = ClientState.objects(ClientState.state(), "seats").stream()
+					.max(Comparator.comparingInt(s -> ClientState.objects(s, "exchange").size()))
+					.map(s -> ClientState.integer(s, "id", 3)).orElse(seat);
+			}
+			storyteller.openCard(seat);
 		} else if (file.contains("-mycards")) {
 			client.setScreenAndShow(NightCardScreen.forPlayer(screen));
 		} else if (file.contains("-ping")) {
@@ -183,7 +197,7 @@ final class UiScreenshots {
 				picker.openTab(file.contains("-travellers") ? PickerScreen.TRAVELLERS : file.contains("-loric") ? PickerScreen.LORIC : picker.tab());
 			}
 		}
-		dev.clocktower.ClocktowerMod.LOGGER.info("Clocktower UI screenshot {}: {} at {}x{} scale {}", step, sample.getFileName(),
+		ClocktowerMod.LOGGER.info("Clocktower UI screenshot {}: {} at {}x{} scale {}", step, sample.getFileName(),
 			size[0], size[1], size[2]);
 		shot = false;
 		wait = SETTLE_TICKS;

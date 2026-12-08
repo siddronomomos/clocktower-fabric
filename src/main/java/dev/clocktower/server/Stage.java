@@ -200,7 +200,6 @@ public interface Stage {
 	default void takeItems(UUID player) {
 	}
 
-	/** The game ended: remove the circle's labels and the clock. */
 	/**
 	 * Whether a seat's player is in a show, now or soon: in its audience, or the one it is about. (The mod on their
 	 * computer shows it to them through the show's lens.)
@@ -214,6 +213,7 @@ public interface Stage {
 		return false;
 	}
 
+	/** The game ended: remove the circle's labels and the clock. */
 	default void clear() {
 	}
 

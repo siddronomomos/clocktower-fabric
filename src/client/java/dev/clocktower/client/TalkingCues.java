@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -115,7 +116,7 @@ final class TalkingCues {
 				continue;
 			}
 			double angle = age * HALO_STEP + player.getId();
-			client.level.addAlwaysVisibleParticle(net.minecraft.core.particles.ParticleTypes.WAX_ON, true,
+			client.level.addAlwaysVisibleParticle(ParticleTypes.WAX_ON, true,
 				player.getX() + Math.cos(angle) * HALO_RADIUS, player.getY() + player.getBbHeight() + HALO_UP,
 				player.getZ() + Math.sin(angle) * HALO_RADIUS, 0, 0, 0);
 		}

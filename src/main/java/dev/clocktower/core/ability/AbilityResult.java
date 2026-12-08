@@ -1,6 +1,8 @@
 package dev.clocktower.core.ability;
 
 import java.util.List;
+import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.Seat;
 
 /**
  * What happened when the Storyteller ran an ability.
@@ -24,11 +26,11 @@ public record AbilityResult(boolean worked, String storytellerNote, String sugge
 			return new Part("grimoire", "");
 		}
 
-		public static Part player(dev.clocktower.core.Seat seat) {
+		public static Part player(Seat seat) {
 			return new Part("player", String.valueOf(seat.id()));
 		}
 
-		public static Part character(dev.clocktower.core.RoleDefinition role) {
+		public static Part character(RoleDefinition role) {
 			return new Part("character", role.id());
 		}
 
@@ -50,12 +52,9 @@ public record AbilityResult(boolean worked, String storytellerNote, String sugge
 		answer = answer == null ? List.of() : List.copyOf(answer);
 	}
 
-	public AbilityResult(boolean worked, String storytellerNote, String suggestedInfo, List<Suggestion> suggestions) {
-		this(worked, storytellerNote, suggestedInfo, suggestions, List.of());
-	}
-
-	public AbilityResult(boolean worked, String storytellerNote, String suggestedInfo) {
-		this(worked, storytellerNote, suggestedInfo, List.of());
+	/** A result as an ability gives it: its suggestions and its answer are put in afterwards. */
+	AbilityResult(boolean worked, String storytellerNote, String suggestedInfo) {
+		this(worked, storytellerNote, suggestedInfo, List.of(), List.of());
 	}
 
 	public boolean hasInfo() {

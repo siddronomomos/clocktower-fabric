@@ -2,20 +2,24 @@ package dev.clocktower.server;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The circle in the world, built from vanilla entities with commands:
  * <ul>
  *   <li>a cushion per seat, which the player sits on: Minecraft's own cushion (grey when dead, glowing red when
  *       marked for execution),</li>
- *   <li>a label above each seat (☠, ⚖ marked for execution, ✋ hand raised),</li>
+ *   <li>a label above each seat (☠ dead, with their vote token while they have their vote; ⚖ marked for execution;
+ *       ✋ hand raised),</li>
  *   <li>a big number over each voter's head once the clock has counted them (1, 2, 3 ...),</li>
  *   <li>a clock in the middle. While nobody is nominated it ticks like any clock. A nomination sends its hands
  *       round clockwise: the short one to the nominator, the long one to the nominee; then the long hand goes
@@ -589,7 +593,10 @@ public final class CircleStage implements Stage {
 			parts.add(component("⚖ Marked for execution", "red", true));
 		}
 		if (!seat.alive()) {
-			parts.add(component(seat.ghostVote() ? "☠ Dead (ghost vote)" : "☠ Dead", "gray", false));
+			String dead = component("☠ Dead", "gray", false);
+			// While they still have their vote, its token is beside the word: the purple piece that lies on their shroud
+			// in the grimoire. It goes when the vote is spent.
+			parts.add(seat.ghostVote() ? dead + ",{text:\" \"}," + Tokens.voteToken().written(null) : dead);
 		}
 		if (seat.handRaised() && !seat.voteCounted()) {
 			parts.add(component("✋ Hand raised", "yellow", true));
@@ -703,7 +710,7 @@ public final class CircleStage implements Stage {
 		double[] p = {place[0], place[2]};
 		String player = seat.player().toString();
 		// Someone who left during a show comes back as a spectator: they get their game mode back before they sit.
-		Shows.fromSpectator(seat.player()).forEach(this::run);
+		Show.fromSpectator(seat.player()).forEach(this::run);
 		// Whoever sits on their own cushion already stays as they are: nobody is made to get up and sit down again
 		// (the view would jump, and "press Shift to get up" would be said again).
 		String seatEntity = "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
@@ -732,37 +739,40 @@ public final class CircleStage implements Stage {
 	static final String SOUL_RETURN_NAME = "ct.soul.return";
 	static final String CROW_NAME = "Crow";
 
-	/** Executions, deaths in the night and revivals: see {@link Shows}. */
-	private final Shows shows = new Shows(this);
+	/**
+	 * Each {@link Show} is made as it is played: an execution, a death in the night, a revival. Only the end of the game is
+	 * kept: it is one show from the moment the game is over until it is closed.
+	 */
+	private final Ending ending = new Ending(this);
 
 	@Override
 	public void execution(SeatView seat, boolean dies, ExecutionStyle style) {
-		shows.execution(seat, dies, style);
+		Execution.of(this, style).play(seat, dies);
 	}
 
 	@Override
 	public int executionOutcomeTicks(ExecutionStyle style) {
-		return shows.executionOutcomeTicks(style);
+		return Execution.of(this, style).outcomeTicks();
 	}
 
 	@Override
 	public void nightDeath(SeatView seat, NightDeathStyle style, int delay) {
-		shows.nightDeath(seat, style, delay);
+		NightDeath.of(this, style, delay).play(seat);
 	}
 
 	@Override
 	public void revive(SeatView seat, int delay) {
-		shows.revive(seat, delay);
+		new Revival(this, delay).play(seat);
 	}
 
 	@Override
 	public void revealBegins(List<SeatView> seats) {
-		shows.revealBegins(seats);
+		ending.revealBegins(seats);
 	}
 
 	@Override
 	public void gameOver(boolean goodWon) {
-		shows.gameOver(goodWon);
+		ending.gameOver(goodWon);
 	}
 
 	@Override
@@ -777,7 +787,7 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delayTicks) {
-		shows.reveal(seat, roleId, character, type, good, delayTicks);
+		ending.reveal(seat, roleId, character, type, good, delayTicks);
 	}
 
 	@Override
@@ -793,7 +803,8 @@ public final class CircleStage implements Stage {
 		run(as + "title {text:\"" + escape(title) + "\",color:\"" + colour + "\",bold:true}");
 	}
 
-	private static String escape(String text) {
+	/** Text as a command writes it between double quotes. */
+	static String escape(String text) {
 		return text == null ? "" : text.replace("\\", "\\\\").replace("\"", "\\\"");
 	}
 
@@ -805,7 +816,7 @@ public final class CircleStage implements Stage {
 	 */
 	private final Map<Integer, Integer> watching = new HashMap<>();
 	/** The seats a stand-in sits in at this moment. */
-	private final java.util.Set<Integer> standIns = new java.util.HashSet<>();
+	private final Set<Integer> standIns = new HashSet<>();
 	/** The seats a show is about at this moment: the show's own figure of the player is there instead. */
 	private final Map<Integer, Integer> subjects = new HashMap<>();
 	/** How many shows each seat's player is the subject of, now or soon. */
@@ -835,7 +846,7 @@ public final class CircleStage implements Stage {
 	 *
 	 * @param until ticks from now, or a negative number for "until the game is closed" (the end of the game)
 	 */
-	void audience(int from, int until, int subject, java.util.function.Function<SeatView, List<String>> place) {
+	void audience(int from, int until, int subject, Function<SeatView, List<String>> place) {
 		if (lastView == null || !built || atHome) {
 			return;
 		}
@@ -885,7 +896,7 @@ public final class CircleStage implements Stage {
 		if (seat == null || !built || watching.getOrDefault(seatId, 0) <= 0 || subjects.containsKey(seatId) || !standIns.add(seatId)) {
 			return;
 		}
-		shows.standInFor(seat).forEach(this::run);
+		new Show(this, 0).standInFor(seat).forEach(this::run);
 	}
 
 	/** Takes a seat's stand-in away without a death scene: out of sight at once, and gone a few ticks later. */
@@ -893,8 +904,8 @@ public final class CircleStage implements Stage {
 		if (!standIns.remove(seatId)) {
 			return;
 		}
-		Shows.whiskAway(standInTag(seatId)).forEach(this::run);
-		schedule(Shows.GONE_AFTER, Shows.endWhisked(standInTag(seatId)));
+		Show.whiskAway(standInTag(seatId)).forEach(this::run);
+		schedule(Show.GONE_AFTER, Show.endWhisked(standInTag(seatId)));
 	}
 
 	/** Figures on their way out of the world (see {@link #removeAll}). */
@@ -936,16 +947,15 @@ public final class CircleStage implements Stage {
 	@Override
 	public void actionBar(UUID who, String text) {
 		// ("title" takes players only, and won't take a bare id for one: so it is run as them, on themselves.)
-		run("execute as " + who + " run title @s actionbar {text:\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\",color:\"gold\"}");
+		run("execute as " + who + " run title @s actionbar {text:\"" + escape(text) + "\",color:\"gold\"}");
 	}
 
 	/** How long a door stays marked after "Show the doors", in ticks. */
 	public static final int DOOR_SHOWN_TICKS = 200;
 
 	/** How long a reveal at the end of the game lasts, from its light coming down to its last light going back up. */
-	public static final int REVEAL_TICKS = Shows.REVEAL_TICKS;
+	public static final int REVEAL_TICKS = Ending.REVEAL_TICKS;
 
-	/** When the game is over: how long until the tokens have dropped into place over a circle of this many seats. */
 	/** The stage's own count of ticks: what is scheduled is scheduled by it. */
 	long now() {
 		return now;
@@ -956,20 +966,18 @@ public final class CircleStage implements Stage {
 		return settings.circle().radiusFor(builtSeats.size());
 	}
 
-	/** How long the words of the end of the game stay on a screen: see {@link Shows#OVER_WORDS}. */
-	public static final int OVER_WORDS = Shows.OVER_WORDS;
-	public static final int RESULT_WORDS = Shows.RESULT_WORDS;
 	/** The curtain call is over, and the book shut, this long after the last reveal began (when everyone knows who won). */
-	public static final int CURTAIN_OVER = Shows.CURTAIN_OVER;
+	public static final int CURTAIN_OVER = Ending.CURTAIN_OVER;
 
+	/** When the game is over: how long until the tokens have dropped into place over a circle of this many seats. */
 	public static int tokensSettled(int seats) {
-		return Shows.tokensSettled(seats);
+		return Ending.tokensSettled(seats);
 	}
 
 	@Override
 	public void showDoor(String dimension, Settings.Door door, String name) {
 		double[] in = Doors.towards(door.inside());
-		String label = name.replace("\\", "\\\\").replace("\"", "\\\"");
+		String label = escape(name);
 		String where = "execute in " + dimension + " run ";
 		// Its name over the doorway, and "inside" a block and a half into the house; both go again by themselves.
 		run(where + "summon minecraft:text_display " + num(door.x()) + " " + num(door.y() + 2.2) + " " + num(door.z())
@@ -1064,10 +1072,10 @@ public final class CircleStage implements Stage {
 	public void clear() {
 		// A show cut short by the end of the game: whoever was watching their own gets their game mode back.
 		for (SeatView seat : pendingSeats.values()) {
-			Shows.fromSpectator(seat.player()).forEach(this::run);
+			Show.fromSpectator(seat.player()).forEach(this::run);
 		}
 		scheduled.clear();
-		shows.endingOver();
+		ending.forget();
 		removeAll();
 		pendingSeats.clear();
 		pendingShows.clear();
@@ -1087,7 +1095,7 @@ public final class CircleStage implements Stage {
 	@Override
 	public void playerJoined(UUID player) {
 		if (pendingSeats.values().stream().noneMatch(seat -> player.equals(seat.player()))) {
-			Shows.fromSpectator(player).forEach(this::run);
+			Show.fromSpectator(player).forEach(this::run);
 		}
 	}
 
@@ -1155,13 +1163,13 @@ public final class CircleStage implements Stage {
 					Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
 					if (home != null) {
 						// Everyone went home while they watched: they follow, rather than sit in the circle alone.
-						Shows.fromSpectator(seat.player()).forEach(this::run);
+						Show.fromSpectator(seat.player()).forEach(this::run);
 						run(in() + "tp " + seat.player() + " " + spot(home));
 					} else if (built && index >= 0) {
 						seat(seat);
 					} else {
 						// Their seat is gone (they left the game during the show): no cushion, but still their game mode.
-						Shows.fromSpectator(seat.player()).forEach(this::run);
+						Show.fromSpectator(seat.player()).forEach(this::run);
 					}
 				} else {
 					run(command);
@@ -1185,10 +1193,7 @@ public final class CircleStage implements Stage {
 	// ---------------------------------------------------------- commands
 
 	void schedule(int delay, List<String> list) {
-		List<String> at = scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>());
-		for (String command : list) {
-			at.addAll(List.of(command.split("\n")));
-		}
+		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).addAll(list);
 	}
 
 	String in() {

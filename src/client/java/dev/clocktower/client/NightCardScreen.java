@@ -254,7 +254,7 @@ final class NightCardScreen extends Screen {
 			x += box.getWidth() + 3;
 		}
 		if (card != null || !pieces.isEmpty()) {
-			addRenderableWidget(new Sign(left + w - 18, y - 1, 18, 18, "q_bin", "", 0xFFFFFFFF, this::clear).tip("Empty the message"));
+			addRenderableWidget(new Sign(left + w - 18, y - 1, 18, 18, "q_bin", "", Ui.WHITE, this::clear).tip("Empty the message"));
 		}
 		y += BOX_H + 4;
 
@@ -277,12 +277,12 @@ final class NightCardScreen extends Screen {
 			x = left + (w - (3 * (sw + 8) + 2 * 2)) / 2;
 		}
 		int addW = oneRow ? sw : sw + 8;
-		addRenderableWidget(new Sign(x, y, addW, sh, "q_player", "Player", 0xFFFFFFFF, () -> pickPlayer("A player", this::addPlayer)).tip("Add a player"));
+		addRenderableWidget(new Sign(x, y, addW, sh, "q_player", "Player", Ui.WHITE, () -> pickPlayer("A player", this::addPlayer)).tip("Add a player"));
 		x += addW + 2;
-		addRenderableWidget(new Sign(x, y, addW, sh, "q_character", oneRow ? "Char." : "Character", 0xFFFFFFFF,
+		addRenderableWidget(new Sign(x, y, addW, sh, "q_character", oneRow ? "Char." : "Character", Ui.WHITE,
 			() -> pickCharacter("A character", this::addCharacter)).tip("Add a character"));
 		x += addW + 2;
-		addRenderableWidget(new Sign(x, y, addW, sh, "q_custom", "Custom", 0xFFFFFFFF, () -> minecraft.setScreenAndShow(new TextScreen(this,
+		addRenderableWidget(new Sign(x, y, addW, sh, "q_custom", "Custom", Ui.WHITE, () -> minecraft.setScreenAndShow(new TextScreen(this,
 			storyteller ? "On the card" : "Your answer", "Any words", "", text -> add(new Piece("word", text, text, false))))).tip("Add any words"));
 		y += sh + 4;
 

@@ -5,6 +5,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
+import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
@@ -393,11 +394,6 @@ final class NightInfoAbilities {
 		String token = s.text("token");
 		int onlyNight = s.integer("onlyNight");
 		return new Ability() {
-			private List<dev.clocktower.core.ReminderToken> tally(AbilityContext ctx) {
-				return ctx.game().reminders().stream()
-					.filter(t -> t.sourceRoleId().equals(ctx.role().id()) && t.label().equalsIgnoreCase(token)).toList();
-			}
-
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
 				return nights.includes(firstNight) && (onlyNight == 0 || ctx.game().night() == onlyNight)
@@ -407,16 +403,16 @@ final class NightInfoAbilities {
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
-				int count = tally(ctx).size();
+				int count = ctx.tokens(token).size();
 				return ctx.info(count + " \"" + token + "\" token" + (count == 1 ? "" : "s") + " in the grimoire.", Part.number(count));
 			}
 
 			@Override
 			public void onDawn(AbilityContext ctx) {
-				List<dev.clocktower.core.ReminderToken> spent = tally(ctx);
+				List<ReminderToken> spent = ctx.tokens(token);
 				if (!spent.isEmpty()) {
 					ctx.suggest("It's dawn: remove the " + ctx.role().name() + "'s \"" + token + "\" token" + (spent.size() == 1 ? "" : "s"),
-						new Suggestion.RemoveTokens(spent.stream().map(dev.clocktower.core.ReminderToken::id).toList()));
+						new Suggestion.RemoveTokens(spent.stream().map(ReminderToken::id).toList()));
 				}
 			}
 		};
@@ -472,8 +468,7 @@ final class NightInfoAbilities {
 					if (!target.isAlive()) {
 						return ctx.effect(target.name() + " is already dead; nothing would happen.");
 					}
-					List<String> spared = ctx.suggestKillUnlessSpared(target, DeathCause.NIGHT_KILL, false);
-					return ctx.effect(spared.isEmpty() ? target.name() + " would die." : target.name() + " would die, but: " + String.join(", ", spared) + ".");
+					return ctx.effect(ctx.suggestNightKill(target, false));
 				}
 				List<RoleDefinition> roles = ctx.game().seats().stream().filter(seat -> seat.hasRole() && ctx.game().characterOf(seat).type() == type)
 					.map(seat -> ctx.game().characterOf(seat)).distinct().toList();

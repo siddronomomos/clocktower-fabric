@@ -162,7 +162,7 @@ class FourthPlayTestTest {
 		chat.clear();
 		controller.revive(host, "Player2");
 		controller.kill(host, "Player5");
-		ticks(Shows.REVIVE_END + 20);
+		ticks(Revival.REVIVE_END + 20);
 		assertTrue(alive(host, seat), "the Grimoire has them alive");
 		assertFalse(alive(p(1), seat), "the town still takes them for dead");
 		assertFalse(alive(p(2), seat));

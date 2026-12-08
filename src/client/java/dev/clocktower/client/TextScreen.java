@@ -15,8 +15,6 @@ final class TextScreen extends Screen {
 	private final Screen parent;
 	private final String hint;
 	private final String initial;
-	/** Enough for a whole grimoire. */
-	static final int LONG = 2000;
 	private final Consumer<String> onDone;
 	private final int maxLength;
 	private EditBox box;
