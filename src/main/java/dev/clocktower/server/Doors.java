@@ -1,7 +1,7 @@
 package dev.clocktower.server;
 
 /**
- * Whether one step of someone's walk went through a doorway, and which way.
+ * Whether one step of someone's walk went through a doorway, and which way; and the doorway someone stands in.
  *
  * <p>A {@link Settings.Door door} is the middle of a doorway's floor, the side of it the house is on, and its width.
  * The doorway stands across the way in: walking through it towards the house is going in, the other way coming out.
@@ -62,6 +62,43 @@ public final class Doors {
 			return Crossing.NONE;
 		}
 		return crossing;
+	}
+
+	/**
+	 * The doorway someone stands in: the house is on the side they are looking at, and the doorway is as wide as the gap
+	 * they stand in (a double door is two blocks, a gate may be more), measured to the walls on either side.
+	 */
+	static Settings.Door doorway(Players players, Players.Location at) {
+		Settings.Pos spot = at.blockMiddle();
+		String inside = sideFacing(at.yaw());
+		double[] in = towards(inside);
+		// Along the doorway, to their left and right.
+		double[] along = {-in[1], in[0]};
+		int before = openBeside(players, at, spot, along, -1);
+		int after = openBeside(players, at, spot, along, 1);
+		if (1 + before + after > Settings.WIDEST_DOOR) {
+			// Too wide to be a doorway (a street between two houses): just the block they stand in, as it would be in the open.
+			before = 0;
+			after = 0;
+		}
+		double shift = (after - before) / 2.0;
+		return new Settings.Door(spot.x() + along[0] * shift, spot.y(), spot.z() + along[1] * shift, inside, 1 + before + after);
+	}
+
+	/** How far to each side of someone in a doorway its wall is looked for. */
+	private static final int DOOR_REACH = Settings.WIDEST_DOOR - 1;
+
+	/**
+	 * How many blocks beside someone a person could also walk through, up to the wall. With no wall within reach on that
+	 * side it isn't a doorway's edge at all (they stand in the open, or on the step): none.
+	 */
+	private static int openBeside(Players players, Players.Location at, Settings.Pos spot, double[] along, int way) {
+		for (int n = 1; n <= DOOR_REACH; n++) {
+			if (!players.fits(at.dimension(), spot.x() + along[0] * way * n, at.y(), spot.z() + along[1] * way * n)) {
+				return n - 1;
+			}
+		}
+		return 0;
 	}
 
 	/** The way into the house, as a step along x and z, for a side ("north" is towards smaller z). */

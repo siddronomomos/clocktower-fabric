@@ -144,11 +144,11 @@ public final class Snapshots {
 			int index = game.seats().indexOf(seat);
 			s.addProperty("home", settings.circle().home(index) != null);
 			s.addProperty("door", settings.town().door(index) != null);
-			String inside = Controller.playerUuid(seat).map(session.insideOf::get).orElse(null);
+			String inside = Controller.playerUuid(seat).flatMap(session.town::insideOf).orElse(null);
 			s.addProperty("inside", inside);
 			// ...and whether that place is private right now (a home at night, a public place by day): then the
 			// Storyteller's grimoire marks it on their picture.
-			s.addProperty("private", inside != null && Controller.isOpen(session, inside));
+			s.addProperty("private", inside != null && session.town.isPrivate(inside));
 			seats.add(s);
 		}
 		root.add("seats", seats);

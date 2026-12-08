@@ -492,9 +492,9 @@ class DoorsTest {
 		outsideOnly(p(2));
 		walk(p(2), 20.5, 19.5);
 		assertEquals("Seat 1's home (Player1)", voice.groupName(p(2).id()));
-		walk(p(2), 20.5, 17.5 + Controller.LEFT_BEHIND - 1);
+		walk(p(2), 20.5, 17.5 + Town.LEFT_BEHIND - 1);
 		assertEquals("Seat 1's home (Player1)", voice.groupName(p(2).id()), "a long house is still the house");
-		walk(p(2), 20.5, 17.5 + Controller.LEFT_BEHIND + 1);
+		walk(p(2), 20.5, 17.5 + Town.LEFT_BEHIND + 1);
 		assertEquals(Optional.empty(), voice.groupOf(p(2).id()));
 	}
 

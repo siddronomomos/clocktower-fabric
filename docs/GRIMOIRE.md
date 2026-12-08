@@ -328,9 +328,9 @@ screen goes on showing what they knew, and your grimoire says "Not told yet". Th
 vote while a vote is open), the **grimoire** (opens it, like G) and a **bell** (pings another player or you: "… wants
 to talk to you"). A hand raised to speak shows over the seat, gets a gold ring in your grimoire and a line in your
 chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire item.
-The items are given when the game starts (and at once to a Traveller or a substitute who joins later), never replace
-anything a player carries, and are taken back when it ends. They can't be thrown away: one that is dropped comes
-straight back to the hand.
+The items are given when the game starts (and at once to whoever joins later: a Traveller, a substitute, someone
+taking an empty seat), never replace anything a player carries, and are taken back when it ends or when someone leaves
+it. They can't be thrown away: one that is dropped comes straight back to the hand.
 
 **Settings:** *Settings…* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown

@@ -87,7 +87,9 @@ and every Storyteller who runs a game in that world has the same town. You can a
 | *Join their voice group* (a player's menu) | You join the group that player is in, without walking there |
 | *Let someone into their group…* (a player's menu) | Puts another player into that player's group, without their walking there |
 | *Leave my voice group* (cog) | You leave the group you are in |
-| *Follow* (middle-click, or the menu) | Whoever follows a player goes into every group that player joins, and leaves it with them. People watching can follow from the lobby too |
+| *Follow* (middle-click, or the menu) | Whoever follows a player goes into every group that player joins, and leaves it with them. People watching can follow from the lobby too; one who takes a seat stops following, and is out of that group |
+| Someone joins a game under way (a substitute, a Traveller, an empty seat taken) | Taken where the others are: their seat, or its home if everyone is at home (at night, in its group) |
+| Someone leaves it (their seat emptied or given to a substitute, a Traveller who leaves) | They are inside nothing, and out of the group a door put them in |
 | The game ends | Clocktower's groups are removed |
 
 A group you put someone in by hand (*Join*, *Let someone into*) is left alone by the doors: it lasts until you take
@@ -139,8 +141,8 @@ drawn while the game's interface is hidden (F1).
 
 ## For developers
 
-- The game logic is in `server/Controller` (who is inside what, and their group) and `server/Doors` (whether a step
-  went through a doorway), behind `server/VoiceGroups`, and is tested with a fake (`DoorsTest`, `VoiceTest`). The
+- The game logic is in `server/Town` (who is inside what, and their group) and `server/Doors` (whether a step went
+  through a doorway), behind `server/VoiceGroups`, and is tested with a fake (`DoorsTest`, `TownTest`, `VoiceTest`). The
   Simple Voice Chat code is only in `mc/VoiceChat`, the `"voicechat"` entrypoint in `fabric.mod.json`; voice chat
   loads it, so the class is never touched without voice chat.
 - The API (`de.maxhenkel.voicechat:voicechat-api`) is compile-only, from `maven.maxhenkel.de`.

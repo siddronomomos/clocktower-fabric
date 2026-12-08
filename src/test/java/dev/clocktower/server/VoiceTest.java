@@ -170,6 +170,37 @@ class VoiceTest {
 	}
 
 	@Test
+	void someoneWatchingWhoTakesASeatIsOutOfTheGroupFollowingPutThemIn() {
+		Actor watcher = new Actor(UUID.randomUUID(), "Watcher", false);
+		voice.connected.add(watcher.id());
+		// Player2 talks with someone in a group of voice chat's own, and the watcher follows them into it.
+		UUID other = UUID.randomUUID();
+		voice.joinGroup(p(2).id(), other);
+		controller.voiceGroupChanged(p(2).id(), other);
+		controller.follow(watcher, 2);
+		assertEquals(Optional.of(other), voice.groupOf(watcher.id()));
+
+		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":4}");
+		controller.claimSeat(watcher, 4);
+		assertEquals(Optional.empty(), voice.groupOf(watcher.id()), "a player doesn't hear what another says privately");
+		UUID another = UUID.randomUUID();
+		voice.joinGroup(p(2).id(), another);
+		controller.voiceGroupChanged(p(2).id(), another);
+		assertEquals(Optional.empty(), voice.groupOf(watcher.id()), "nor goes with them any more");
+	}
+
+	@Test
+	void whoeverIsTakenOutOfTheirSeatIsOutOfItsHomeAndWhoeverTakesItIsIn() {
+		everyoneHome();
+		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":4}");
+		assertEquals(Optional.empty(), voice.groupOf(p(4).id()), "out of the game, out of its homes");
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		voice.connected.add(newcomer.id());
+		controller.claimSeat(newcomer, 4);
+		assertEquals("Seat 4's home (Newcomer)", voice.groupName(newcomer.id()), "everyone is at home, and so are they, in theirs");
+	}
+
+	@Test
 	void theGameEndingRemovesClocktowersGroups() {
 		everyoneHome();
 		controller.endGame(host);

@@ -17,7 +17,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * What playing a whole game through the screens turned up: who dies or comes back to life in the night is the town's
  * to learn at dawn, not the moment the Storyteller clicks; and someone who joins a game that is under way (a Traveller,
- * a substitute) gets its items and a seat at once.
+ * a substitute, someone taking an empty seat) gets its items and a seat at once, while whoever leaves it gives the items
+ * back.
  */
 class FourthPlayTestTest {
 	private FakeMessenger chat;
@@ -244,6 +245,29 @@ class FourthPlayTestTest {
 		commands.clear();
 		ticks(40);
 		assertTrue(matching("execute as " + p(3).id() + " on vehicle").isEmpty(), "and isn't told to again");
+	}
+
+	@Test
+	void whoeverIsTakenOutOfASeatGivesBackTheItemsAndWhoeverTakesItGetsThemAndTheSeat() {
+		int seat = seatOf(5);
+		commands.clear();
+		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":" + seat + "}");
+		assertEquals(3, matching("execute as " + p(5).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
+		commands.clear();
+		controller.claimSeat(watcher, seat);
+		assertEquals(3, matching("execute as " + watcher.id() + " unless items entity @s container.*").size(), "the three items, at once");
+		assertTrue(commands.contains("execute as " + watcher.id() + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat + ",limit=1]"),
+			"and they are sat in it");
+	}
+
+	@Test
+	void aTravellerWhoLeavesGivesBackTheItems() {
+		controller.next(host); // day 1
+		Actor tess = new Actor(UUID.randomUUID(), "Tess", false);
+		controller.addTraveller(host, tess.id(), tess.name(), "scapegoat", "good");
+		commands.clear();
+		controller.travellerLeaves(host, "Tess");
+		assertEquals(3, matching("execute as " + tess.id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size());
 	}
 
 	@Test
