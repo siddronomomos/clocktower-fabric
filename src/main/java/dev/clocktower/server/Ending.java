@@ -541,8 +541,8 @@ final class Ending extends Show {
 
 		// It lands. The stand-in makes room for the figure, on its feet in front of the seat with what its character carries.
 		Boolean won = goodWon == null ? null : good == goodWon;
-		at(land, "__subject " + seat.seatId(),
-			in() + "summon minecraft:mannequin " + s.at(-REVEAL_OUT, 0, 0) + " {Tags:[" + tags(ENDING, tag, figure) + "],"
+		stage.subjectFrom(land, seat.seatId());
+		at(land, in() + "summon minecraft:mannequin " + s.at(-REVEAL_OUT, 0, 0) + " {Tags:[" + tags(ENDING, tag, figure) + "],"
 				+ (knownName(seat.name()) ? "profile:{name:\"" + seat.name() + "\"}," : "") + "CustomName:\"" + revealClip(roleId, type) + "\","
 				+ "hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,Health:" + health(good, won, false) + "f,"
 				+ "Rotation:[" + num(s.facingIn()) + "f,0f]" + emote.equipment() + "}",

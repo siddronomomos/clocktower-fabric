@@ -90,7 +90,7 @@ public final class CircleStage implements Stage {
 	private String shownCentre = "";
 	private View lastView;
 	private long now;
-	private final TreeMap<Long, List<String>> scheduled = new TreeMap<>();
+	private final TreeMap<Long, List<Cue>> scheduled = new TreeMap<>();
 	private final Map<Integer, SeatView> pendingSeats = new HashMap<>();
 	/** How many shows about each seat's player are still running. */
 	private final Map<Integer, Integer> pendingShows = new HashMap<>();
@@ -333,7 +333,17 @@ public final class CircleStage implements Stage {
 			drawLook(is, was);
 		}
 		lookHeld.merge(seatId, 1, Integer::sum);
-		schedule(ticks, List.of("__look " + seatId));
+		cue(ticks, new Cue.LookChanges(seatId));
+	}
+
+	/** The show has reached the moment that changes this seat: it takes the look it has now. */
+	private void lookChanges(int seatId) {
+		if (lookHeld.merge(seatId, -1, Integer::sum) <= 0) {
+			lookHeld.remove(seatId);
+			if (lastView != null && built) {
+				show(lastView);
+			}
+		}
 	}
 
 	/**
@@ -857,15 +867,15 @@ public final class CircleStage implements Stage {
 				continue;
 			}
 			if (id == subject) {
-				schedule(from, List.of("__subject " + id));
+				cue(from, new Cue.SubjectBegins(id));
 				if (until >= 0) {
 					starring.merge(id, 1, Integer::sum);
-					schedule(until, List.of("__unsubject " + id));
+					cue(until, new Cue.SubjectEnds(id));
 				}
 				continue;
 			}
 			watching.merge(id, 1, Integer::sum);
-			schedule(from, List.of("__standin " + id));
+			cue(from, new Cue.PutStandIn(id));
 			if (seat.player() != null) {
 				schedule(from, place.apply(seat));
 				if (until >= 0) {
@@ -877,9 +887,44 @@ public final class CircleStage implements Stage {
 				}
 			}
 			if (until >= 0) {
-				schedule(until, List.of("__unwatch " + id));
+				cue(until, new Cue.WatchEnds(id));
 			}
 		}
+	}
+
+	/**
+	 * From {@code delay} ticks from now the show is about this seat too, until the game is closed (the end of the game
+	 * reveals one player after another): its own figure of the seat's player is there, so the stand-in makes room.
+	 */
+	void subjectFrom(int delay, int seatId) {
+		cue(delay, new Cue.SubjectBegins(seatId));
+	}
+
+	/** The show is about this seat: its own figure sits there, so the stand-in makes room. */
+	private void subjectBegins(int seatId) {
+		subjects.merge(seatId, 1, Integer::sum);
+		takeStandIn(seatId);
+	}
+
+	/** A show about this seat is over: a stand-in sits there again once no show is about it (if its player still watches one). */
+	private void subjectEnds(int seatId) {
+		if (starring.merge(seatId, -1, Integer::sum) <= 0) {
+			starring.remove(seatId);
+		}
+		audienceChanged = true;
+		if (subjects.merge(seatId, -1, Integer::sum) <= 0) {
+			subjects.remove(seatId);
+			putStandIn(seatId);
+		}
+	}
+
+	/** A show this seat's player watched is over: once they watch none, their stand-in goes. */
+	private void watchEnds(int seatId) {
+		if (watching.merge(seatId, -1, Integer::sum) <= 0) {
+			watching.remove(seatId);
+			takeStandIn(seatId);
+		}
+		audienceChanged = true;
 	}
 
 	/** The seats of the circle whose players are here to watch a show: every seat with a player in it. */
@@ -938,10 +983,34 @@ public final class CircleStage implements Stage {
 	 * sat on their cushion again.
 	 */
 	void seatAfter(int delay, SeatView seat) {
-		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).add("__seat " + seat.seatId());
+		cue(delay, new Cue.Reseat(seat.seatId()));
 		pendingSeats.put(seat.seatId(), seat);
 		// Shows about the same player may overlap (revived, then executed at once): only the last one seats them.
 		pendingShows.merge(seat.seatId(), 1, Integer::sum);
+	}
+
+	/** A show about this seat's player is over: unless another one still is, they sit down again, or go home after everyone. */
+	private void reseat(int seatId) {
+		if (pendingShows.merge(seatId, -1, Integer::sum) > 0) {
+			return; // another show about them is still running
+		}
+		pendingShows.remove(seatId);
+		SeatView seat = pendingSeats.remove(seatId);
+		if (seat == null) {
+			return;
+		}
+		int index = builtSeats.indexOf(seatId);
+		Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
+		if (home != null) {
+			// Everyone went home while they watched: they follow, rather than sit in the circle alone.
+			Show.fromSpectator(seat.player()).forEach(this::run);
+			run(in() + "tp " + seat.player() + " " + spot(home));
+		} else if (built && index >= 0) {
+			seat(seat);
+		} else {
+			// Their seat is gone (they left the game during the show): no cushion, but still their game mode.
+			Show.fromSpectator(seat.player()).forEach(this::run);
+		}
 	}
 
 	@Override
@@ -1115,64 +1184,15 @@ public final class CircleStage implements Stage {
 			point("ct_hour", HOUR_HEIGHT, shortYaw, TICK_MOVE, 0, true);
 		}
 		while (!scheduled.isEmpty() && scheduled.firstKey() <= now) {
-			for (String command : scheduled.pollFirstEntry().getValue()) {
-				if (command.startsWith("__standin ")) {
-					putStandIn(Integer.parseInt(command.substring(10)));
-				} else if (command.startsWith("__unwatch ")) {
-					int id = Integer.parseInt(command.substring(10));
-					if (watching.merge(id, -1, Integer::sum) <= 0) {
-						watching.remove(id);
-						takeStandIn(id);
-					}
-					audienceChanged = true;
-				} else if (command.startsWith("__look ")) {
-					// The show has reached the moment that changes this seat: it takes the look it has now.
-					int id = Integer.parseInt(command.substring(7));
-					if (lookHeld.merge(id, -1, Integer::sum) <= 0) {
-						lookHeld.remove(id);
-						if (lastView != null && built) {
-							show(lastView);
-						}
-					}
-				} else if (command.startsWith("__subject ")) {
-					// The show is about this seat: its own figure sits there, so the stand-in makes room.
-					int id = Integer.parseInt(command.substring(10));
-					subjects.merge(id, 1, Integer::sum);
-					takeStandIn(id);
-				} else if (command.startsWith("__unsubject ")) {
-					int id = Integer.parseInt(command.substring(12));
-					if (starring.merge(id, -1, Integer::sum) <= 0) {
-						starring.remove(id);
-					}
-					audienceChanged = true;
-					if (subjects.merge(id, -1, Integer::sum) <= 0) {
-						subjects.remove(id);
-						putStandIn(id);
-					}
-				} else if (command.startsWith("__seat ")) {
-					int id = Integer.parseInt(command.substring(7));
-					if (pendingShows.merge(id, -1, Integer::sum) > 0) {
-						continue; // another show about them is still running
-					}
-					pendingShows.remove(id);
-					SeatView seat = pendingSeats.remove(id);
-					if (seat == null) {
-						continue;
-					}
-					int index = builtSeats.indexOf(id);
-					Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
-					if (home != null) {
-						// Everyone went home while they watched: they follow, rather than sit in the circle alone.
-						Show.fromSpectator(seat.player()).forEach(this::run);
-						run(in() + "tp " + seat.player() + " " + spot(home));
-					} else if (built && index >= 0) {
-						seat(seat);
-					} else {
-						// Their seat is gone (they left the game during the show): no cushion, but still their game mode.
-						Show.fromSpectator(seat.player()).forEach(this::run);
-					}
-				} else {
-					run(command);
+			for (Cue cue : scheduled.pollFirstEntry().getValue()) {
+				switch (cue) {
+					case Cue.Command c -> run(c.command());
+					case Cue.PutStandIn p -> putStandIn(p.seat());
+					case Cue.WatchEnds w -> watchEnds(w.seat());
+					case Cue.SubjectBegins s -> subjectBegins(s.seat());
+					case Cue.SubjectEnds s -> subjectEnds(s.seat());
+					case Cue.LookChanges l -> lookChanges(l.seat());
+					case Cue.Reseat r -> reseat(r.seat());
 				}
 			}
 		}
@@ -1192,8 +1212,40 @@ public final class CircleStage implements Stage {
 
 	// ---------------------------------------------------------- commands
 
-	void schedule(int delay, List<String> list) {
-		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).addAll(list);
+	/**
+	 * Something the stage does at a tick to come: runs a command, or changes who is in a show. Each tick's cues are
+	 * done in the order they were given, commands and changes alike.
+	 */
+	private sealed interface Cue {
+		record Command(String command) implements Cue {
+		}
+
+		record PutStandIn(int seat) implements Cue {
+		}
+
+		record WatchEnds(int seat) implements Cue {
+		}
+
+		record SubjectBegins(int seat) implements Cue {
+		}
+
+		record SubjectEnds(int seat) implements Cue {
+		}
+
+		record LookChanges(int seat) implements Cue {
+		}
+
+		record Reseat(int seat) implements Cue {
+		}
+	}
+
+	void schedule(int delay, List<String> commands) {
+		List<Cue> cues = scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>());
+		commands.forEach(command -> cues.add(new Cue.Command(command)));
+	}
+
+	private void cue(int delay, Cue cue) {
+		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).add(cue);
 	}
 
 	String in() {
