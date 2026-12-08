@@ -4,6 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -96,11 +100,11 @@ final class NightCardScreen extends Screen {
 	 * The Storyteller's card for a player with its message begun: a card, and what the night helper would put on it
 	 * (each a "kind", a "value" and a "label"). The Storyteller changes what they like before sending it.
 	 */
-	static NightCardScreen forStoryteller(Screen parent, int seat, String card, List<JsonObject> parts) {
+	static NightCardScreen forStoryteller(Screen parent, int seat, String card, List<Snapshot.Shown> parts) {
 		NightCardScreen screen = new NightCardScreen(parent, true, seat);
 		screen.card = card;
-		for (JsonObject part : parts) {
-			screen.pieces.add(new Piece(ClientState.str(part, "kind", "word"), ClientState.str(part, "value", ""), ClientState.str(part, "label", ""), false));
+		for (Snapshot.Shown part : parts) {
+			screen.pieces.add(new Piece(part.kind(), part.value(), part.label(), false));
 		}
 		return screen;
 	}
@@ -112,18 +116,9 @@ final class NightCardScreen extends Screen {
 
 	// ------------------------------------------------------------ what the state says
 
-	private static JsonObject seatJson(int id) {
-		for (JsonObject s : ClientState.objects(ClientState.state(), "seats")) {
-			if (ClientState.integer(s, "id", -1) == id) {
-				return s;
-			}
-		}
-		return new JsonObject();
-	}
-
-	private static JsonObject characterJson(String id) {
-		for (JsonObject c : ClientState.objects(ClientState.state(), "characters")) {
-			if (id.equals(ClientState.str(c, "id", ""))) {
+	private static Snapshot.Character scriptCharacter(String id) {
+		for (Snapshot.Character c : ClientState.state().characters()) {
+			if (id.equals(c.id())) {
 				return c;
 			}
 		}
@@ -131,24 +126,28 @@ final class NightCardScreen extends Screen {
 	}
 
 	/** Tonight's cards and answers, oldest first. */
-	private List<JsonObject> exchange() {
-		return storyteller ? ClientState.objects(seatJson(seat), "exchange") : ClientState.objects(ClientState.state(), "nightCards");
+	private List<Snapshot.NightCard> exchange() {
+		if (!storyteller) {
+			return ClientState.state().nightCards();
+		}
+		Snapshot.Seat theirs = GrimoireScreen.seatById(seat);
+		return theirs == null ? List.of() : theirs.exchange();
 	}
 
 	/** What the night sheet says to do with this player's character tonight; nothing by day, or if they have no line. */
 	private String instruction() {
-		for (JsonObject step : ClientState.objects(ClientState.state(), "nightSheet")) {
-			if (ClientState.integer(step, "seat", -1) == seat && "character".equals(ClientState.str(step, "kind", ""))) {
-				return ClientState.str(step, "reminder", "");
+		for (Snapshot.SheetStep step : ClientState.state().nightSheet()) {
+			if (step.seat() == seat && step.kind() == NightStep.Kind.CHARACTER) {
+				return step.reminder() == null ? "" : step.reminder();
 			}
 		}
 		return "";
 	}
 
 	private static String cardTitle(String id) {
-		for (JsonObject c : ClientState.objects(ClientState.state(), "cards")) {
-			if (id.equals(ClientState.str(c, "id", ""))) {
-				return ClientState.str(c, "title", id);
+		for (Snapshot.InfoCard c : ClientState.state().cards()) {
+			if (id.equals(c.id())) {
+				return c.title();
 			}
 		}
 		return id.replace('_', ' ');
@@ -168,18 +167,19 @@ final class NightCardScreen extends Screen {
 		switch (kind) {
 			case "player" -> {
 				// Only the Storyteller's grimoire knows: a player's own screen shows every player alike.
-				String team = ClientState.str(seatJson(parse(value)), "team", "");
-				return team.equals("evil") ? EVIL : team.equals("good") ? GOOD : PLAIN;
+				Snapshot.Seat s = GrimoireScreen.seatById(parse(value));
+				Team team = s == null ? null : s.team();
+				return team == Team.EVIL ? EVIL : team == Team.GOOD ? GOOD : PLAIN;
 			}
 			case "character" -> {
-				JsonObject c = characterJson(value);
-				return switch (c == null ? "" : ClientState.str(c, "type", "")) {
-					case "townsfolk" -> GOOD;
-					case "outsider" -> 0xFF3A8FA8;
-					case "minion" -> 0xFFB0562A;
-					case "demon" -> EVIL;
-					case "traveller" -> 0xFF7A4AA0;
-					default -> 0xFF8A6A1A;
+				Snapshot.Character c = scriptCharacter(value);
+				return switch (c == null ? null : c.type()) {
+					case TOWNSFOLK -> GOOD;
+					case OUTSIDER -> 0xFF3A8FA8;
+					case MINION -> 0xFFB0562A;
+					case DEMON -> EVIL;
+					case TRAVELLER -> 0xFF7A4AA0;
+					case null, default -> 0xFF8A6A1A;
 				};
 			}
 			default -> {
@@ -243,7 +243,7 @@ final class NightCardScreen extends Screen {
 			x += box.getWidth() + 3;
 		}
 		for (Piece piece : List.copyOf(pieces)) {
-			JsonObject character = piece.kind().equals("character") ? characterJson(piece.value()) : null;
+			Snapshot.Character character = piece.kind().equals("character") ? scriptCharacter(piece.value()) : null;
 			Box box = new Box(x, y, Math.min(maxBox, boxWidth(piece.label(), character != null)), piece.label(), colourOf(piece.kind(), piece.value()),
 				character, () -> {
 					pieces.remove(piece);
@@ -302,7 +302,8 @@ final class NightCardScreen extends Screen {
 
 		int by = height - 24;
 		if (storyteller) {
-			boolean awake = ClientState.bool(seatJson(seat), "awake");
+			Snapshot.Seat theirs = GrimoireScreen.seatById(seat);
+			boolean awake = theirs != null && theirs.awake();
 			int count = awake ? 3 : 2;
 			int bx = width / 2 - (count * 104 - 4) / 2;
 			addRenderableWidget(new CtButton(bx, by, 100, 20, "Send", this::send).style(CtButton.Style.PRIMARY));
@@ -362,18 +363,18 @@ final class NightCardScreen extends Screen {
 		}
 		card = id;
 		switch (id) {
-			case "this_is_the_demon" -> seatsOfType("demon").forEach(this::fillInPlayer);
-			case "these_are_your_minions" -> seatsOfType("minion").forEach(this::fillInPlayer);
+			case "this_is_the_demon" -> seatsOfType(CharacterType.DEMON).forEach(this::fillInPlayer);
+			case "these_are_your_minions" -> seatsOfType(CharacterType.MINION).forEach(this::fillInPlayer);
 			case "you_are" -> {
-				JsonObject s = seatJson(seat);
-				String team = ClientState.str(s, "team", "");
-				if (!team.isEmpty()) {
-					String word = team.substring(0, 1).toUpperCase(Locale.ROOT) + team.substring(1);
+				Snapshot.Seat s = GrimoireScreen.seatById(seat);
+				Team team = s == null ? null : s.team();
+				if (team != null) {
+					String word = GrimoireScreen.capital(team.displayName());
 					pieces.add(new Piece("word", word, word, true));
 				}
-				JsonObject character = ClientState.obj(s, "char");
+				Snapshot.Character character = s == null ? null : s.character();
 				if (character != null) {
-					pieces.add(new Piece("character", ClientState.str(character, "id", ""), ClientState.str(character, "name", "?"), true));
+					pieces.add(new Piece("character", character.id(), character.name(), true));
 				}
 			}
 			case "this_player_is" -> {
@@ -395,26 +396,25 @@ final class NightCardScreen extends Screen {
 		rebuildWidgets();
 	}
 
-	private List<JsonObject> seatsOfType(String type) {
-		return ClientState.objects(ClientState.state(), "seats").stream()
-			.filter(s -> type.equals(ClientState.str(ClientState.obj(s, "char"), "type", ""))).toList();
+	private List<? extends Snapshot.Seat> seatsOfType(CharacterType type) {
+		return ClientState.state().seats().stream().filter(s -> s.character() != null && s.character().type() == type).toList();
 	}
 
-	private void fillInPlayer(JsonObject s) {
-		pieces.add(new Piece("player", String.valueOf(ClientState.integer(s, "id", -1)), ClientState.str(s, "name", "?"), true));
+	private void fillInPlayer(Snapshot.Seat s) {
+		pieces.add(new Piece("player", String.valueOf(s.id()), s.name(), true));
 	}
 
 	private void pickPlayer(String title, Consumer<PickerScreen.Option> then) {
-		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "seats").stream()
-			.map(s -> new PickerScreen.Option(String.valueOf(ClientState.integer(s, "id", -1)), ClientState.str(s, "name", "?"), null,
-				ClientState.obj(s, "char")))
+		List<PickerScreen.Option> options = ClientState.state().seats().stream()
+			.map(s -> new PickerScreen.Option(String.valueOf(s.id()), s.name(), null,
+				s.character()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, then));
 	}
 
 	private void pickCharacter(String title, Consumer<PickerScreen.Option> then) {
-		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
-			.map(c -> PickerScreen.Option.character(c, ClientState.str(c, "ability", "")))
+		List<PickerScreen.Option> options = ClientState.state().characters().stream()
+			.map(c -> PickerScreen.Option.character(c, c.ability()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, then));
 	}
@@ -435,7 +435,7 @@ final class NightCardScreen extends Screen {
 		if (storyteller) {
 			// With no card, the first thing added is the card's own words.
 			ClientState.act("card", "seat", seat, "card", card == null ? "custom" : card, "items", items);
-			note = "Sent to " + ClientState.str(seatJson(seat), "name", "?") + ".";
+			note = "Sent to " + GrimoireScreen.seatName(seat) + ".";
 		} else {
 			ClientState.act("card.reply", "items", items);
 			note = "Sent to the Storyteller.";
@@ -497,10 +497,10 @@ final class NightCardScreen extends Screen {
 		g.fill(0, 0, width, height, 0xD0080810);
 		int w = Math.min(width - 16, 720);
 		int left = (width - w) / 2;
-		List<JsonObject> exchange = exchange();
+		List<Snapshot.NightCard> exchange = exchange();
 		// Something new from the other side (a new card; the player's answer): "Sent" was about the one before it.
-		String other = storyteller ? "player" : "storyteller";
-		int fromOther = (int) exchange.stream().filter(entry -> other.equals(ClientState.str(entry, "from", ""))).count();
+		Snapshot.NightCard.From other = storyteller ? Snapshot.NightCard.From.PLAYER : Snapshot.NightCard.From.STORYTELLER;
+		int fromOther = (int) exchange.stream().filter(entry -> entry.from() == other).count();
 		if (fromOther != seenFromOther) {
 			if (seenFromOther >= 0 && fromOther > seenFromOther) {
 				note = "";
@@ -508,9 +508,9 @@ final class NightCardScreen extends Screen {
 			seenFromOther = fromOther;
 		}
 		if (storyteller) {
-			JsonObject s = seatJson(seat);
-			JsonObject character = ClientState.obj(s, "char");
-			String who = "Wake " + ClientState.str(s, "name", "?") + (character == null ? "" : "  (" + ClientState.str(character, "name", "") + ")");
+			Snapshot.Seat s = GrimoireScreen.seatById(seat);
+			Snapshot.Character character = s == null ? null : s.character();
+			String who = "Wake " + GrimoireScreen.seatName(seat) + (character == null ? "" : "  (" + character.name() + ")");
 			g.centeredText(font, Ui.fit(who, width - 20), width / 2, 8, Ui.WHITE);
 			int y = queueY + BOX_H + 4;
 			for (String line : reminder) {
@@ -519,9 +519,9 @@ final class NightCardScreen extends Screen {
 			}
 		} else {
 			g.centeredText(font, "From the Storyteller", width / 2, 8, Ui.GOLD);
-			JsonObject latest = null;
-			for (JsonObject entry : exchange) {
-				if ("storyteller".equals(ClientState.str(entry, "from", ""))) {
+			Snapshot.NightCard latest = null;
+			for (Snapshot.NightCard entry : exchange) {
+				if (entry.from() == Snapshot.NightCard.From.STORYTELLER) {
 					latest = entry;
 				}
 			}
@@ -540,9 +540,9 @@ final class NightCardScreen extends Screen {
 		// Tonight so far, newest last.
 		int from = Math.max(0, exchange.size() - historyLines);
 		int y = historyY;
-		for (JsonObject entry : exchange.subList(from, exchange.size())) {
-			boolean theirs = "player".equals(ClientState.str(entry, "from", ""));
-			String who = theirs ? (storyteller ? ClientState.str(seatJson(seat), "name", "?") : "You") + " answered: " : storyteller ? "Shown: " : "Earlier: ";
+		for (Snapshot.NightCard entry : exchange.subList(from, exchange.size())) {
+			boolean theirs = entry.from() == Snapshot.NightCard.From.PLAYER;
+			String who = theirs ? (storyteller ? GrimoireScreen.seatName(seat) : "You") + " answered: " : storyteller ? "Shown: " : "Earlier: ";
 			g.centeredText(font, Ui.fit(who + words(entry), w), width / 2, y, theirs ? 0xFF9FE0A0 : Ui.TEXT_DIM);
 			y += 10;
 		}
@@ -550,50 +550,50 @@ final class NightCardScreen extends Screen {
 	}
 
 	/** A card or an answer in words: "You are: Good, Empath". */
-	private static String words(JsonObject entry) {
+	private static String words(Snapshot.NightCard entry) {
 		List<String> parts = new ArrayList<>();
-		for (JsonObject item : ClientState.objects(entry, "items")) {
-			parts.add(ClientState.str(item, "label", ""));
+		for (Snapshot.Shown item : entry.items()) {
+			parts.add(item.label());
 		}
-		String title = ClientState.str(entry, "title", "");
+		String title = entry.title();
 		String on = String.join(", ", parts);
 		return title.isEmpty() ? on : on.isEmpty() ? title : title + ": " + on;
 	}
 
 	/** The player's view of the card they were sent: the card itself, and under it what is on it. */
-	private void drawShownCard(GuiGraphicsExtractor g, JsonObject entry) {
-		String id = ClientState.str(entry, "card", "");
-		List<JsonObject> items = ClientState.objects(entry, "items");
+	private void drawShownCard(GuiGraphicsExtractor g, Snapshot.NightCard entry) {
+		String id = entry.card();
+		List<Snapshot.Shown> items = entry.items();
 		int y = shownCardY;
 		if (!id.isEmpty()) {
 			String[] look = cardLook(id);
 			int ch = shownCardH;
 			int cw = ch * 3 / 4;
-			drawCard(g, width / 2 - cw / 2, y, cw, ch, ClientState.str(entry, "title", ""), 0xFF000000 | Integer.parseInt(look[1], 16), look[2]);
+			drawCard(g, width / 2 - cw / 2, y, cw, ch, entry.title(), 0xFF000000 | Integer.parseInt(look[1], 16), look[2]);
 		} else if (items.isEmpty()) {
 			return;
 		}
 		// What is on it, in a row under the card (or, with words alone, in its place).
 		int total = -3;
-		for (JsonObject item : items) {
-			total += boxWidth(ClientState.str(item, "label", ""), characterJson(ClientState.str(item, "v", "")) != null && isCharacter(item)) + 3;
+		for (Snapshot.Shown item : items) {
+			total += boxWidth(item.label(), scriptCharacter(item.value()) != null && isCharacter(item)) + 3;
 		}
 		int x = width / 2 - total / 2;
 		int by = id.isEmpty() ? y + shownCardH / 2 - BOX_H / 2 : y + shownCardH + 4;
-		for (JsonObject item : items) {
-			String label = ClientState.str(item, "label", "");
-			JsonObject character = isCharacter(item) ? characterJson(ClientState.str(item, "v", "")) : null;
+		for (Snapshot.Shown item : items) {
+			String label = item.label();
+			Snapshot.Character character = isCharacter(item) ? scriptCharacter(item.value()) : null;
 			int bw = boxWidth(label, character != null);
-			drawBox(g, x, by, bw, label, colourOf(ClientState.str(item, "k", "word"), ClientState.str(item, "v", "")), character, false);
+			drawBox(g, x, by, bw, label, colourOf(item.kind(), item.value()), character, false);
 			x += bw + 3;
 		}
 	}
 
-	private static boolean isCharacter(JsonObject item) {
-		return "character".equals(ClientState.str(item, "k", ""));
+	private static boolean isCharacter(Snapshot.Shown item) {
+		return "character".equals(item.kind());
 	}
 
-	private void drawBox(GuiGraphicsExtractor g, int x, int y, int w, String label, int colour, JsonObject character, boolean hovered) {
+	private void drawBox(GuiGraphicsExtractor g, int x, int y, int w, String label, int colour, Snapshot.Character character, boolean hovered) {
 		g.fill(x, y, x + w, y + BOX_H, colour);
 		g.outline(x, y, w, BOX_H, hovered ? Ui.WHITE : brighter(colour));
 		int tx = x + 4;
@@ -647,10 +647,10 @@ final class NightCardScreen extends Screen {
 	private final class Box extends AbstractButton {
 		private final String label;
 		private final int colour;
-		private final JsonObject character;
+		private final Snapshot.Character character;
 		private final Runnable remove;
 
-		Box(int x, int y, int w, String label, int colour, JsonObject character, Runnable remove) {
+		Box(int x, int y, int w, String label, int colour, Snapshot.Character character, Runnable remove) {
 			super(x, y, w, BOX_H, Component.literal(label));
 			this.label = label;
 			this.colour = colour;

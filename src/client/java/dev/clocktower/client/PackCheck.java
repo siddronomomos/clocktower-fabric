@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.loader.api.FabricLoader;
@@ -27,8 +28,7 @@ final class PackCheck {
 
 	/** Called with every state from the server. Speaks once, and only to someone who is in a game. */
 	static void afterState(Minecraft client) {
-		String role = ClientState.role();
-		if (told || client.player == null || !(role.equals("storyteller") || role.equals("player"))) {
+		if (told || client.player == null || ClientState.role() == Snapshot.Role.NONE) {
 			return;
 		}
 		told = true;

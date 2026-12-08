@@ -1,6 +1,7 @@
 package dev.clocktower.client;
 
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.core.Phase;
 import dev.clocktower.mc.ClocktowerServer;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.CircleStage;
@@ -587,12 +588,12 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			 "seats":[{"id":1,"char":{"id":"empath","name":"Empath","type":"townsfolk"},"team":"good"},
 			          {"id":2,"char":{"id":"poisoner","name":"Poisoner","type":"minion"},"team":"evil"},
 			          {"id":3,"char":{"id":"washerwoman","name":"Washerwoman","type":"townsfolk"},"team":"good"}],
-			 "nightSheet":[{"kind":"dusk","seat":-1,"label":"Dusk","done":false},
-			               {"kind":"minion_info","seat":-1,"label":"Minion info","done":true},
-			               {"kind":"character","seat":2,"label":"Poisoner","done":true},
-			               {"kind":"character","seat":1,"label":"Empath","done":false},
-			               {"kind":"character","seat":3,"label":"Washerwoman","done":false,"dead":true},
-			               {"kind":"dawn","seat":-1,"label":"Dawn","done":false}]}"""));
+			 "nightSheet":[{"kind":"dusk","seat":-1,"label":"Dusk","done":false,"wakes":true},
+			               {"kind":"minion_info","seat":-1,"label":"Minion info","done":true,"wakes":true},
+			               {"kind":"character","seat":2,"label":"Poisoner","done":true,"wakes":true},
+			               {"kind":"character","seat":1,"label":"Empath","done":false,"wakes":true},
+			               {"kind":"character","seat":3,"label":"Washerwoman","done":false,"wakes":true,"dead":true},
+			               {"kind":"dawn","seat":-1,"label":"Dawn","done":false,"wakes":true}]}"""));
 		context.waitTicks(3);
 		context.takeScreenshot("31-hud-night-row");
 	}
@@ -618,9 +619,9 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		if (countTagged("ct_ending") != 0) {
 			findings.add("the ending was taken back, but " + countTagged("ct_ending") + " of its things are still in the square");
 		}
-		String phaseNow = context.computeOnClient(client -> ClientState.str(ClientState.ownState(), "phase", ""));
-		if (phaseNow.isEmpty() || phaseNow.equals("ended")) {
-			findings.add("the ending was taken back, but the game hasn't gone on (the player's grimoire says \"" + phaseNow + "\")");
+		Phase phaseNow = context.computeOnClient(client -> ClientState.ownState().phase());
+		if (phaseNow == null || phaseNow == Phase.ENDED) {
+			findings.add("the ending was taken back, but the game hasn't gone on (the player's grimoire says " + phaseNow + ")");
 		}
 		expectMode(me, "adventure", "after the ending was taken back");
 		expectSeated(me, true, "in their seat again after the ending was taken back");
@@ -755,12 +756,12 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 
 		// A night card there and back: the Storyteller's card reaches this player's game, and their answer is kept
 		// with what they have been told.
-		int mySeat = context.computeOnClient(client -> ClientState.integer(ClientState.ownState(), "seatId", -1));
-		int other = context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "seats").stream()
-			.mapToInt(seat -> ClientState.integer(seat, "id", -1)).filter(id -> id != mySeat).findFirst().orElse(-1));
+		int mySeat = context.computeOnClient(client -> ClientState.ownState().seatId());
+		int other = context.computeOnClient(client -> ClientState.ownState().seats().stream()
+			.mapToInt(seat -> seat.id()).filter(id -> id != mySeat).findFirst().orElse(-1));
 		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"card\",\"seat\":" + mySeat + ",\"card\":\"make_a_choice\",\"items\":[]}"));
 		context.waitTicks(10);
-		int cards = context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "nightCards").size());
+		int cards = context.computeOnClient(client -> ClientState.ownState().nightCards().size());
 		if (cards == 0) {
 			findings.add("the Storyteller's night card didn't reach the player's game");
 		}
@@ -776,11 +777,11 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			ClientState.act("card.reply", "items", items);
 		});
 		context.waitTicks(10);
-		List<String> told = context.computeOnClient(client -> ClientState.strings(ClientState.ownState(), "inbox"));
+		List<String> told = context.computeOnClient(client -> ClientState.ownState().inbox());
 		if (told.isEmpty() || !told.getLast().startsWith("You answered: ")) {
 			findings.add("the player's answer to a night card isn't kept with what they were told: " + told);
 		}
-		if (context.computeOnClient(client -> ClientState.objects(ClientState.ownState(), "nightCards").size()) <= cards) {
+		if (context.computeOnClient(client -> ClientState.ownState().nightCards().size()) <= cards) {
 			findings.add("the player's answer to a night card isn't shown on their own card");
 		}
 		// They put the card away, as a player does.

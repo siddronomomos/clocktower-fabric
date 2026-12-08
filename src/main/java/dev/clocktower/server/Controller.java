@@ -53,9 +53,10 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.Snapshot.NightCard;
+import dev.clocktower.snapshot.Snapshot.Shown;
 
 /**
  * Runs the server's game: one game at a time, with one Storyteller.
@@ -88,7 +89,7 @@ public final class Controller {
 	private final Set<UUID> hudHidden = new HashSet<>();
 	private final Set<UUID> nightRowHidden = new HashSet<>();
 
-	private final Map<UUID, String> lastState = new HashMap<>();
+	private final Map<UUID, Snapshot> lastState = new HashMap<>();
 	private Stage stage = Stage.NONE;
 	private Players players = Players.NONE;
 	private VoiceGroups voice = VoiceGroups.NONE;
@@ -139,7 +140,7 @@ public final class Controller {
 		int warningId;
 		List<String> warning = List.of();
 		/** The ability prompt the Storyteller has open, for the grimoire screen. */
-		Snapshots.OpenPrompt openPrompt;
+		Snapshot.Prompt openPrompt;
 		/** After the game: the seats whose character the Storyteller has shown everyone, in the order they were shown. */
 		final Set<Integer> revealedSeats = new LinkedHashSet<>();
 		/**
@@ -592,7 +593,7 @@ public final class Controller {
 
 	// ------------------------------------------------ the night helper: one step at a time
 
-	private static String key(NightStep step) {
+	static String key(NightStep step) {
 		return step.kind().name().toLowerCase(Locale.ROOT) + ":" + step.seatId();
 	}
 
@@ -646,7 +647,7 @@ public final class Controller {
 			List<String> warnings = new ArrayList<>(session.runner.wakeWarnings(seat.get().id()));
 			// A choice to make: only what stops their ability working. (Who reads as what comes with an answer.)
 			warnings.addAll(p.needsChoice() ? NightHelper.ownState(session.game, seat.get()) : NightHelper.caveats(session.game, seat.get()));
-			session.openPrompt = Snapshots.OpenPrompt.of(seat.get().id(), p, warnings);
+			session.openPrompt = Snapshots.prompt(seat.get().id(), p, warnings);
 		});
 		readyNightStep();
 	}
@@ -658,13 +659,13 @@ public final class Controller {
 	 * the Storyteller's own "Work it out".
 	 */
 	private void readyNightStep() {
-		Snapshots.OpenPrompt p = session.openPrompt;
+		Snapshot.Prompt p = session.openPrompt;
 		if (p == null || !p.automatic() || p.needsChoice() || !session.game.phase().isNight()
-			|| !("character:" + p.seatId()).equals(session.nightStep) || session.suggestions.containsKey(p.seatId())
-			|| !session.runner.pendingSuggestions().isEmpty() || !session.runner.wakeWarnings(p.seatId()).isEmpty()) {
+			|| !("character:" + p.seat()).equals(session.nightStep) || session.suggestions.containsKey(p.seat())
+			|| !session.runner.pendingSuggestions().isEmpty() || !session.runner.wakeWarnings(p.seat()).isEmpty()) {
 			return;
 		}
-		Seat seat = session.game.seat(p.seatId());
+		Seat seat = session.game.seat(p.seat());
 		try {
 			session.runner.previewNight(seat.id()).filter(AbilityResult::hasInfo).ifPresent(result -> {
 				session.openPrompt = null;
@@ -717,7 +718,7 @@ public final class Controller {
 			? session.runner.resolveDay(seat.id(), targets, override)
 			: session.runner.resolveNight(seat.id(), targets, characters, override);
 		// (Their own prompt closes; one open for the step the night helper is on stays, if this was someone else.)
-		if (session.openPrompt != null && session.openPrompt.seatId() == seat.id()) {
+		if (session.openPrompt != null && session.openPrompt.seat() == seat.id()) {
 			session.openPrompt = null;
 		}
 		flush();
@@ -742,22 +743,11 @@ public final class Controller {
 		});
 	}
 
-	/** The HUD part of someone's state: whether the bar shows, the count, and what they turned off. */
-	private JsonObject hudJson(UUID id) {
-		JsonObject o = new JsonObject();
-		o.addProperty("shown", !hudHidden.contains(id));
-		o.addProperty("night", !nightRowHidden.contains(id));
-		o.addProperty("timer", timerBar() != null);
+	/** What someone's HUD shows: whether the bar shows, the count, and what they turned off. */
+	private Snapshot.Hud hud(UUID id) {
 		Distribution count = setupCount();
-		if (count != null) {
-			JsonArray a = new JsonArray();
-			a.add(count.townsfolk());
-			a.add(count.outsiders());
-			a.add(count.minions());
-			a.add(count.demons());
-			o.add("count", a);
-		}
-		return o;
+		return new Snapshot.Hud(!hudHidden.contains(id), !nightRowHidden.contains(id), timerBar() != null,
+			count == null ? List.of() : List.of(count.townsfolk(), count.outsiders(), count.minions(), count.demons()));
 	}
 
 	/** The Storyteller records a nomination that was made out loud. */
@@ -1549,8 +1539,8 @@ public final class Controller {
 				String reminder = shown == null ? "" : game.phase() == Phase.FIRST_NIGHT ? shown.firstNightReminder() : shown.otherNightReminder();
 				// A character the mod doesn't run: the Storyteller does, by hand. (What the night sheet says about it is on
 				// its night card and in the night tabs; it isn't repeated here.)
-				session.openPrompt = new Snapshots.OpenPrompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"),
-					"By hand", 0, 0, true, false, warnings, 0, false);
+				session.openPrompt = new Snapshot.Prompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"),
+					"By hand", 0, 0, true, false, 0, false, warnings);
 				if (game.phase().isNight()) {
 					session.nightStep = "character:" + seat.id();
 				}
@@ -1558,7 +1548,7 @@ public final class Controller {
 				return;
 			}
 			AbilityPrompt p = prompt.get();
-			session.openPrompt = Snapshots.OpenPrompt.of(seat.id(), p, warnings);
+			session.openPrompt = Snapshots.prompt(seat.id(), p, warnings);
 			String choose = !p.needsChoice() ? "No choice needed."
 				: (p.maxTargets() == 0 ? "Choose" : "Choose " + (p.minTargets() == p.maxTargets() ? p.minTargets() : p.minTargets() + "-" + p.maxTargets())
 				+ " player" + (p.maxTargets() == 1 ? "" : "s") + (p.allowSelf() ? "" : " (not themselves)"))
@@ -1700,7 +1690,7 @@ public final class Controller {
 	 * has to put them to sleep again.)
 	 */
 	private void alsoAsCard(Seat seat, InfoCard card, List<Shown> shown) {
-		session.nightCards.computeIfAbsent(seat.id(), k -> new ArrayList<>()).add(new NightCard(false, card.id(), card.title(), List.copyOf(shown)));
+		keepCard(seat, card.id(), card.title(), shown);
 		String detail = shown.stream().map(Shown::label).collect(Collectors.joining(", "));
 		playerUuid(seat).ifPresent(id -> {
 			messenger.card(id, card.title(), detail);
@@ -1756,17 +1746,6 @@ public final class Controller {
 
 	/** Something on a night card, or in an answer to one: a "player" (their name), a "character" (its id) or a "word". */
 	public record CardItem(String kind, String value) {
-	}
-
-	/**
-	 * A card the Storyteller showed a player tonight, or an answer the player sent back.
-	 * {@code card} is the card's id ("" for an answer, or for words alone) and {@code title} what it says.
-	 */
-	record NightCard(boolean fromPlayer, String card, String title, List<Shown> items) {
-	}
-
-	/** One thing on a night card as it is shown: its kind, its value (a seat id, a character id, the word) and its words. */
-	record Shown(String kind, String value, String label) {
 	}
 
 	/** Reads what was put on a card, in the order it was put there. */
@@ -1841,13 +1820,17 @@ public final class Controller {
 		// Showing someone a card wakes them, if they weren't awake already.
 		session.awake.add(seat.id());
 		session.game.sendPrivate(seat.id(), title + (detail.isEmpty() ? "" : ": " + detail));
-		session.nightCards.computeIfAbsent(seat.id(), k -> new ArrayList<>())
-			.add(new NightCard(false, card == InfoCard.CUSTOM ? "" : card.id(), card == InfoCard.CUSTOM ? "" : card.title(), shown));
+		keepCard(seat, card == InfoCard.CUSTOM ? "" : card.id(), card == InfoCard.CUSTOM ? "" : card.title(), shown);
 		// (The words are in their chat already: the card is only put on their screen.)
 		playerUuid(seat).ifPresent(id -> {
 			messenger.card(id, title, detail);
 			messenger.open(id, "cards", -1);
 		});
+	}
+
+	/** Keeps a card the Storyteller put before a player with tonight's cards. */
+	private void keepCard(Seat seat, String card, String title, List<Shown> shown) {
+		session.nightCards.computeIfAbsent(seat.id(), k -> new ArrayList<>()).add(new NightCard(NightCard.From.STORYTELLER, card, title, shown));
 	}
 
 	/**
@@ -1868,7 +1851,7 @@ public final class Controller {
 			if (shown.size() > 12) {
 				throw new GameRuleException("That answer is too long.");
 			}
-			tonight.add(new NightCard(true, "", "", shown));
+			tonight.add(new NightCard(NightCard.From.PLAYER, "", "", shown));
 			String text = shown.stream().map(Shown::label).collect(Collectors.joining(", "));
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "✉ " + seat.name() + " answers: " + text)
 				.button("[Card]", CMD + " st card " + seat.id(), "Open their night card").button("[TP]", CMD + " st tp " + seat.id(), "Go to them"));
@@ -1878,15 +1861,15 @@ public final class Controller {
 			session.game.note(seat.id(), "You answered: " + text);
 			// The players their ability asks for, answered while the night helper is on them: worked out at once. The
 			// Storyteller sees the result, and still decides what is told and what is applied.
-			Snapshots.OpenPrompt open = session.openPrompt;
-			if (open != null && open.seatId() == seat.id() && open.automatic() && open.ask() && open.needsChoice() && session.game.phase().isNight()) {
+			Snapshot.Prompt open = session.openPrompt;
+			if (open != null && open.seat() == seat.id() && open.automatic() && open.ask() && open.needsChoice() && session.game.phase().isNight()) {
 				List<Integer> chosen = shown.stream().filter(s -> s.kind().equals("player")).map(s -> Integer.parseInt(s.value())).toList();
 				// (A character on the card counts only where one is asked for.)
 				List<String> characters = open.characters() == 0 ? List.of()
 					: shown.stream().filter(s -> s.kind().equals("character")).map(Shown::value).toList();
 				// The players it asks for, and the character if it asks for one: no fewer, no more.
-				boolean players = open.maxTargets() == 0 ? chosen.isEmpty()
-					: !chosen.isEmpty() && chosen.size() >= open.minTargets() && chosen.size() <= open.maxTargets();
+				boolean players = open.max() == 0 ? chosen.isEmpty()
+					: !chosen.isEmpty() && chosen.size() >= open.min() && chosen.size() <= open.max();
 				if (players && characters.size() == open.characters()) {
 					try {
 						workOut(seat, chosen, characters.stream().map(this::character).toList(), false);
@@ -1960,9 +1943,8 @@ public final class Controller {
 		session.game.tellAlignment(seat.id(), seat.team());
 		session.game.sendPrivate(seat.id(), InfoCard.YOU_ARE.title() + ": " + detail);
 		if (session.game.phase().isNight()) {
-			session.nightCards.computeIfAbsent(seat.id(), k -> new ArrayList<>()).add(new NightCard(false, InfoCard.YOU_ARE.id(),
-				InfoCard.YOU_ARE.title(), List.of(new Shown("word", seat.team().displayName(), seat.team().displayName()),
-					new Shown("character", seat.trueRole().id(), seat.trueRole().name()))));
+			keepCard(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(new Shown("word", seat.team().displayName(),
+				seat.team().displayName()), new Shown("character", seat.trueRole().id(), seat.trueRole().name())));
 		}
 		playerUuid(seat).ifPresent(id -> messenger.card(id, InfoCard.YOU_ARE.title(), detail));
 	}
@@ -3488,45 +3470,31 @@ public final class Controller {
 	 * (is a game running, who runs it) to people outside the game who opened a screen.
 	 */
 	private void pushStates() {
-		Map<UUID, String> next = new LinkedHashMap<>();
+		Map<UUID, Snapshot> next = new LinkedHashMap<>();
 		if (session != null) {
 			Map<String, String> scripts = new LinkedHashMap<>();
 			data.scripts().forEach((key, script) -> scripts.put(key, script.name()));
-			JsonObject grimoire = Snapshots.storyteller(session, characterPool(), scripts, settings);
-			grimoire.addProperty("following", session.town.following(session.storyteller));
-			if (session.game.phase() == Phase.SETUP && session.game.seats().isEmpty()) {
-				// An empty circle: how many of the last game's players could be seated again, as they sat.
-				grimoire.addProperty("lastCircle", lastCircleFor(session).size());
-			}
-			grimoire.add("hud", hudJson(session.storyteller));
-			grimoire.addProperty("voice", voice.available());
-			Snapshots.markNightSteps(grimoire, session.nightDone(), session.nightStep);
-			next.put(session.storyteller, grimoire.toString());
+			// An empty circle: how many of the last game's players could be seated again, as they sat.
+			Integer lastCircle = session.game.phase() == Phase.SETUP && session.game.seats().isEmpty()
+				? lastCircleFor(session).size() : null;
+			next.put(session.storyteller, Snapshots.storyteller(session, characterPool(), scripts, settings, lastCircle,
+				hud(session.storyteller), voice.available()));
 			for (Seat seat : session.game.seats()) {
-				playerUuid(seat).ifPresent(id -> {
-					JsonObject state = Snapshots.player(session, seat, session.notesOf(id), characterPool());
-					state.add("hud", hudJson(id));
-					// In a show (in its audience, or the one it is about): the mod shows it to them through the show's lens.
-					state.addProperty("watching", stage.inAShow(seat.id()));
-					next.put(id, state.toString());
-				});
+				playerUuid(seat).ifPresent(id -> next.put(id, Snapshots.player(session, seat, session.notesOf(id),
+					characterPool(), hud(id), stage.inAShow(seat.id()))));
 			}
 		}
 		Set<UUID> outside = new LinkedHashSet<>(lobby.keySet());
 		outside.addAll(lastState.keySet());
 		outside.removeAll(next.keySet());
 		for (UUID id : outside) {
-			JsonObject state = JsonParser.parseString(Snapshots.lobby(lobby.getOrDefault(id, false), session,
-				watchers.contains(id), settings, session == null ? null : session.town.following(id))).getAsJsonObject();
-			if (session != null) {
-				state.add("hud", hudJson(id));
-			}
-			next.put(id, state.toString());
+			next.put(id, Snapshots.lobby(lobby.getOrDefault(id, false), session, watchers.contains(id), settings,
+				session == null ? null : session.town.following(id), session == null ? null : hud(id)));
 		}
-		next.forEach((id, json) -> {
-			if (!json.equals(lastState.get(id))) {
-				messenger.state(id, json);
-				lastState.put(id, json);
+		next.forEach((id, state) -> {
+			if (!state.equals(lastState.get(id))) {
+				messenger.state(id, state);
+				lastState.put(id, state);
 			}
 		});
 	}

@@ -2,8 +2,8 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -50,10 +50,10 @@ class SecondPlayTestTest {
 		return players.get(n - 1);
 	}
 
-	private JsonObject seatForHost(int id) {
-		for (var seat : chat.lastState(host.id()).getAsJsonArray("seats")) {
-			if (seat.getAsJsonObject().get("id").getAsInt() == id) {
-				return seat.getAsJsonObject();
+	private Snapshot.Seat seatForHost(int id) {
+		for (var seat : chat.lastState(host.id()).seats()) {
+			if (seat.id() == id) {
+				return seat;
 			}
 		}
 		throw new AssertionError("no seat " + id);
@@ -71,23 +71,23 @@ class SecondPlayTestTest {
 	void theStorytellerTakesAVoteTokenAndGivesItBack() {
 		controller.next(host);
 		controller.kill(host, "Player1");
-		assertTrue(seatForHost(1).get("ghost").getAsBoolean(), "the dead keep one vote");
+		assertTrue(seatForHost(1).ghost(), "the dead keep one vote");
 		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
 		assertEquals("Player1 still has their ghost vote.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		controller.handleAction(host, "{\"a\":\"ghostvote.take\",\"seat\":1}");
-		assertFalse(seatForHost(1).get("ghost").getAsBoolean());
+		assertFalse(seatForHost(1).ghost());
 		assertTrue(chat.received(p(2).id(), "Player1 has no ghost vote any more"), "the town can see a vote token go");
 		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
-		assertTrue(seatForHost(1).get("ghost").getAsBoolean());
+		assertTrue(seatForHost(1).ghost());
 		assertTrue(chat.received(p(2).id(), "Player1 has their ghost vote back."), "and come back");
 
 		// Spent by voting, it can be given back too.
 		controller.nominate(host, "Player2", "Player3");
 		controller.vote(p(1), true);
 		controller.closeVote(host);
-		assertFalse(seatForHost(1).get("ghost").getAsBoolean(), "used by voting");
+		assertFalse(seatForHost(1).ghost(), "used by voting");
 		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
-		assertTrue(seatForHost(1).get("ghost").getAsBoolean());
+		assertTrue(seatForHost(1).ghost());
 
 		// Only the dead have one.
 		controller.handleAction(host, "{\"a\":\"ghostvote.take\",\"seat\":2}");
@@ -103,7 +103,7 @@ class SecondPlayTestTest {
 		controller.next(host);
 		int heard = chat.lines(p(2).id()).size();
 		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":1,\"quiet\":true}");
-		assertFalse(seatForHost(1).get("alive").getAsBoolean());
+		assertFalse(seatForHost(1).alive());
 		assertEquals(heard, chat.lines(p(2).id()).size(), "nobody is told");
 		assertTrue(chat.texts(host.id()).stream().anyMatch(t -> t.contains("Player1 died") && t.contains("quietly")), "but the Storyteller is");
 	}
@@ -119,10 +119,10 @@ class SecondPlayTestTest {
 		controller.handleAction(host, "{\"a\":\"revive\",\"seat\":1,\"quiet\":true}");
 		ticks(Revival.REVIVE_END + 5);
 		assertTrue(commands.stream().noneMatch(c -> c.contains(CircleStage.ANGEL_NAME)), "no angel comes");
-		assertTrue(seatForHost(1).get("alive").getAsBoolean());
+		assertTrue(seatForHost(1).alive());
 		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":1,\"quiet\":true}");
-		assertFalse(seatForHost(1).get("alive").getAsBoolean());
-		assertTrue(seatForHost(1).get("ghost").getAsBoolean(), "dead again, with their vote");
+		assertFalse(seatForHost(1).alive());
+		assertTrue(seatForHost(1).ghost(), "dead again, with their vote");
 		assertEquals(heard, chat.lines(p(2).id()).size(), "and the town heard nothing of it");
 
 		// Without Shift, the angel comes as before.
@@ -139,38 +139,38 @@ class SecondPlayTestTest {
 		controller.kill(host, "Player2");
 		commands.clear();
 		controller.next(host); // dawn
-		JsonArray deaths = chat.lastState(host.id()).getAsJsonArray("nightDeaths");
+		var deaths = chat.lastState(host.id()).nightDeaths();
 		assertEquals(1, deaths.size(), "only the death the town is meant to see: " + deaths);
-		assertEquals("Player2", deaths.get(0).getAsString());
+		assertEquals("Player2", deaths.get(0));
 		assertTrue(chat.received(p(3).id(), "Player2 died last night"));
 		assertFalse(chat.received(p(3).id(), "Player1"), "the silent one is never mentioned");
 	}
 
 	// ------------------------------------------------------------ night cards
 
-	private JsonArray myCards(int n) {
-		return chat.lastState(p(n).id()).getAsJsonArray("nightCards");
+	private List<Snapshot.NightCard> myCards(int n) {
+		return chat.lastState(p(n).id()).nightCards();
 	}
 
 	@Test
 	void aNightCardStaysWithThePlayerInTheOrderItWasPutTogether() {
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"this_player_is\",\"items\":["
 			+ "{\"k\":\"player\",\"v\":2},{\"k\":\"character\",\"v\":\"poisoner\"},{\"k\":\"word\",\"v\":\"Evil\"}]}");
-		JsonArray cards = myCards(1);
+		var cards = myCards(1);
 		assertEquals(1, cards.size());
-		JsonObject card = cards.get(0).getAsJsonObject();
-		assertEquals("storyteller", card.get("from").getAsString());
-		assertEquals("this_player_is", card.get("card").getAsString());
-		assertEquals("This player is", card.get("title").getAsString());
+		var card = cards.get(0);
+		assertEquals(Snapshot.NightCard.From.STORYTELLER, card.from());
+		assertEquals("this_player_is", card.card());
+		assertEquals("This player is", card.title());
 		List<String> labels = new ArrayList<>();
-		card.getAsJsonArray("items").forEach(i -> labels.add(i.getAsJsonObject().get("k").getAsString() + ":" + i.getAsJsonObject().get("label").getAsString()));
+		card.items().forEach(i -> labels.add(i.kind() + ":" + i.label()));
 		assertEquals(List.of("player:Player2", "character:Poisoner", "word:Evil"), labels);
 		// Their game opens it, they are awake, and nobody else has it.
 		assertTrue(chat.opened.contains(p(1).id() + " cards -1"), chat.opened.toString());
-		assertTrue(seatForHost(1).get("awake").getAsBoolean());
+		assertTrue(seatForHost(1).awake());
 		assertEquals(0, myCards(2).size());
 		// The Storyteller sees the same exchange on that seat.
-		assertEquals(1, seatForHost(1).getAsJsonArray("exchange").size());
+		assertEquals(1, seatForHost(1).exchange().size());
 	}
 
 	@Test
@@ -184,8 +184,8 @@ class SecondPlayTestTest {
 		assertTrue(told.text().contains("Player3, Got it"), told.text());
 		assertTrue(told.buttons().stream().anyMatch(b -> b.label().equals("[Card]") && b.command().endsWith("st card 1")), "with a way back to their card");
 		assertEquals(2, myCards(1).size());
-		assertEquals("player", myCards(1).get(1).getAsJsonObject().get("from").getAsString());
-		assertEquals(2, seatForHost(1).getAsJsonArray("exchange").size());
+		assertEquals(Snapshot.NightCard.From.PLAYER, myCards(1).get(1).from());
+		assertEquals(2, seatForHost(1).exchange().size());
 		// Someone else's seat is not a way to speak for them, and an empty answer says nothing.
 		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[]}");
 		assertEquals(2, myCards(1).size());
@@ -196,10 +196,10 @@ class SecondPlayTestTest {
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"use_your_ability\",\"items\":[]}");
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"custom\",\"items\":[{\"k\":\"word\",\"v\":\"3\"}]}");
 		assertEquals(2, myCards(1).size(), "words alone are a card too");
-		assertEquals("", myCards(1).get(1).getAsJsonObject().get("card").getAsString());
+		assertEquals("", myCards(1).get(1).card());
 		controller.next(host);
 		assertEquals(0, myCards(1).size());
-		assertEquals(0, seatForHost(1).getAsJsonArray("exchange").size());
+		assertEquals(0, seatForHost(1).exchange().size());
 		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}");
 		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't shown you a card"));
 	}
@@ -210,9 +210,9 @@ class SecondPlayTestTest {
 		controller.handleAction(host, "{\"a\":\"team\",\"seat\":1,\"team\":\"evil\"}");
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"you_are\",\"items\":["
 			+ "{\"k\":\"word\",\"v\":\"Evil\"},{\"k\":\"character\",\"v\":\"investigator\"}]}");
-		JsonObject me = chat.lastState(p(1).id()).getAsJsonObject("me");
-		assertEquals("investigator", me.getAsJsonObject("char").get("id").getAsString());
-		assertEquals("evil", me.get("team").getAsString());
+		var me = chat.lastState(p(1).id()).me();
+		assertEquals("investigator", me.character().id());
+		assertEquals(Team.EVIL, me.team());
 		assertTrue(chat.lines(p(1).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You are") && l.detail().equals("Evil, Investigator")));
 	}
 
@@ -227,13 +227,13 @@ class SecondPlayTestTest {
 
 	private static List<Integer> seatIds(FakeMessenger messenger, UUID who) {
 		List<Integer> ids = new ArrayList<>();
-		messenger.lastState(who).getAsJsonArray("seats").forEach(s -> ids.add(s.getAsJsonObject().get("id").getAsInt()));
+		messenger.lastState(who).seats().forEach(s -> ids.add(s.id()));
 		return ids;
 	}
 
 	private static List<String> names(FakeMessenger messenger, UUID who) {
 		List<String> names = new ArrayList<>();
-		messenger.lastState(who).getAsJsonArray("seats").forEach(s -> names.add(s.getAsJsonObject().get("name").getAsString()));
+		messenger.lastState(who).seats().forEach(s -> names.add(s.name()));
 		return names;
 	}
 
@@ -245,13 +245,13 @@ class SecondPlayTestTest {
 			c.handleAction(host, "{\"a\":\"seat.add\"}");
 		}
 		assertEquals(List.of("Seat 1", "Seat 2", "Seat 3", "Seat 4", "Seat 5"), names(messenger, host.id()));
-		assertTrue(messenger.lastState(host.id()).getAsJsonArray("seats").get(0).getAsJsonObject().get("empty").getAsBoolean());
+		assertTrue(messenger.lastState(host.id()).seats().get(0).empty());
 
 		Actor ann = new Actor(UUID.randomUUID(), "Ann", false);
 		Actor bob = new Actor(UUID.randomUUID(), "Bob", false);
 		c.handleAction(ann, "{\"a\":\"seat.claim\",\"seat\":2}");
 		assertEquals(List.of("Seat 1", "Ann", "Seat 3", "Seat 4", "Seat 5"), names(messenger, host.id()));
-		assertEquals("player", messenger.lastState(ann.id()).get("role").getAsString(), "they are in the game now");
+		assertEquals(Snapshot.Role.PLAYER, messenger.lastState(ann.id()).role(), "they are in the game now");
 		// A taken seat can't be taken again, nobody sits twice, and the Storyteller doesn't play.
 		c.handleAction(bob, "{\"a\":\"seat.claim\",\"seat\":2}");
 		assertTrue(messenger.texts(bob.id()).getLast().contains("already sits there"));
@@ -330,14 +330,14 @@ class SecondPlayTestTest {
 	void theStorytellerMarksAPlayerForExecutionOrClearsTheMark() {
 		controller.next(host);
 		controller.handleAction(host, "{\"a\":\"mark\",\"seat\":3}");
-		assertEquals(3, chat.lastState(host.id()).get("aboutToDie").getAsInt());
+		assertEquals(3, chat.lastState(host.id()).aboutToDie());
 		assertTrue(chat.received(p(1).id(), "Player3 is marked for execution."));
 		controller.handleAction(host, "{\"a\":\"mark\"}");
-		assertTrue(chat.lastState(host.id()).get("aboutToDie").isJsonNull());
+		assertNull(chat.lastState(host.id()).aboutToDie());
 		assertTrue(chat.received(p(1).id(), "Nobody is marked for execution now."));
 		// Marked by hand, they are the one executed at dusk.
 		controller.handleAction(host, "{\"a\":\"mark\",\"seat\":4}");
 		controller.next(host);
-		assertFalse(seatForHost(4).get("alive").getAsBoolean());
+		assertFalse(seatForHost(4).alive());
 	}
 }

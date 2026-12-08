@@ -1,7 +1,7 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.mixin.BossBarsAccessor;
 import dev.clocktower.client.ui.Ui;
 import java.util.List;
@@ -32,8 +32,8 @@ final class HudOverlay {
 	}
 
 	static void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
-		JsonObject state = ClientState.state();
-		JsonObject hud = ClientState.obj(state, "hud");
+		Snapshot state = ClientState.state();
+		Snapshot.Hud hud = state.hud();
 		if (hud == null) {
 			return;
 		}
@@ -41,14 +41,11 @@ final class HudOverlay {
 		// Under the boss bars that are on the screen: the game's own timer, and any a map or a datapack shows.
 		int bars = bossBars(g.guiHeight());
 		int y = bars > 0 ? BOSS_BAR_HEIGHT * bars + 2 : 3;
-		if (ClientState.bool(hud, "shown")) {
-			JsonArray count = hud.has("count") && hud.get("count").isJsonArray() ? hud.getAsJsonArray("count") : null;
-			if (count != null && count.size() == 4) {
-				drawCount(g, width / 2, y, count);
-				y += 13;
-			}
+		if (hud.shown() && hud.count().size() == 4) {
+			drawCount(g, width / 2, y, hud.count());
+			y += 13;
 		}
-		if ("storyteller".equals(ClientState.role()) && ClientState.bool(hud, "night")) {
+		if (ClientState.role() == Snapshot.Role.STORYTELLER && hud.night()) {
 			drawNightRow(g, width / 2, y, state);
 		}
 	}
@@ -69,17 +66,17 @@ final class HudOverlay {
 	}
 
 	/** "7 : 2 : 1 : 1" in the colours of the four character types, on a small dark plate. */
-	private static void drawCount(GuiGraphicsExtractor g, int centreX, int y, JsonArray count) {
+	private static void drawCount(GuiGraphicsExtractor g, int centreX, int y, List<Integer> count) {
 		int[] colours = {Ui.TOWNSFOLK, Ui.OUTSIDER, Ui.MINION, Ui.DEMON};
 		String separator = " : ";
 		int w = 0;
 		for (int i = 0; i < 4; i++) {
-			w += Ui.font().width(count.get(i).getAsString()) + (i < 3 ? Ui.font().width(separator) : 0);
+			w += Ui.font().width(String.valueOf(count.get(i))) + (i < 3 ? Ui.font().width(separator) : 0);
 		}
 		int x = centreX - w / 2;
 		g.fill(x - 5, y - 2, x + w + 5, y + 10, 0x90000000);
 		for (int i = 0; i < 4; i++) {
-			String n = count.get(i).getAsString();
+			String n = String.valueOf(count.get(i));
 			g.text(Ui.font(), n, x, y, colours[i]);
 			x += Ui.font().width(n);
 			if (i < 3) {
@@ -90,10 +87,9 @@ final class HudOverlay {
 	}
 
 	/** Tonight's night order as icons, dusk to dawn: what's done and what's still to do. */
-	private static void drawNightRow(GuiGraphicsExtractor g, int centreX, int y, JsonObject state) {
-		String phase = ClientState.str(state, "phase", "");
-		List<JsonObject> steps = ClientState.objects(state, "nightSheet");
-		if (!(phase.equals("first_night") || phase.equals("night")) || steps.isEmpty()) {
+	private static void drawNightRow(GuiGraphicsExtractor g, int centreX, int y, Snapshot state) {
+		List<Snapshot.SheetStep> steps = state.nightSheet();
+		if (state.phase() == null || !state.phase().isNight() || steps.isEmpty()) {
 			return;
 		}
 		int step = ICON + 3;
@@ -102,44 +98,41 @@ final class HudOverlay {
 		g.fill(x - 4, y - 2, x + w + 4, y + ICON + 2, 0x90000000);
 		int next = nextStep(steps);
 		for (int i = 0; i < steps.size(); i++) {
-			JsonObject s = steps.get(i);
-			drawStep(g, s, x, y, i == next);
+			drawStep(g, steps.get(i), x, y, i == next);
 			x += step;
 		}
 	}
 
 	/** The first step that isn't done yet (not counting dusk), or -1. */
-	static int nextStep(List<JsonObject> steps) {
+	static int nextStep(List<Snapshot.SheetStep> steps) {
 		for (int i = 0; i < steps.size(); i++) {
-			String kind = ClientState.str(steps.get(i), "kind", "");
-			boolean asleep = steps.get(i).has("wakes") && !ClientState.bool(steps.get(i), "wakes");
-			if (!kind.equals("dusk") && !ClientState.bool(steps.get(i), "done") && !asleep) {
+			Snapshot.SheetStep step = steps.get(i);
+			if (step.kind() != NightStep.Kind.DUSK && !step.done() && step.wakes()) {
 				return i;
 			}
 		}
 		return -1;
 	}
 
-	private static void drawStep(GuiGraphicsExtractor g, JsonObject s, int x, int y, boolean next) {
-		String kind = ClientState.str(s, "kind", "");
-		boolean done = ClientState.bool(s, "done") || kind.equals("dusk");
-		boolean dead = ClientState.bool(s, "dead");
+	private static void drawStep(GuiGraphicsExtractor g, Snapshot.SheetStep s, int x, int y, boolean next) {
+		NightStep.Kind kind = s.kind();
+		boolean done = s.done() || kind == NightStep.Kind.DUSK;
 		// Won't wake tonight (the night helper): greyed out.
-		boolean asleep = s.has("wakes") && !ClientState.bool(s, "wakes");
-		int tint = done ? 0xFF6A6A6A : asleep ? 0xFF404040 : dead ? 0xFF8A8A8A : Ui.WHITE;
+		int tint = done ? 0xFF6A6A6A : !s.wakes() ? 0xFF404040 : s.dead() ? 0xFF8A8A8A : Ui.WHITE;
 		switch (kind) {
-			case "dusk" -> symbol(g, "☾", x, y, 0xFF8A9AD0);
-			case "dawn" -> symbol(g, "☀", x, y, Ui.GOLD);
-			case "minion_info" -> letter(g, "M", x, y, done ? 0xFF5A2A20 : 0xFFA8442E);
-			case "demon_info" -> letter(g, "D", x, y, done ? 0xFF4A1414 : 0xFF8E1E1E);
-			default -> {
-				JsonObject character = character(s);
-				if (character == null || !Icons.draw(g, character, ClientState.str(seat(s), "team", null), x, y, ICON, tint)) {
-					letter(g, initial(ClientState.str(s, "label", "?")), x, y, done ? 0xFF303040 : 0xFF2E6FB0);
+			case DUSK -> symbol(g, "☾", x, y, 0xFF8A9AD0);
+			case DAWN -> symbol(g, "☀", x, y, Ui.GOLD);
+			case MINION_INFO -> letter(g, "M", x, y, done ? 0xFF5A2A20 : 0xFFA8442E);
+			case DEMON_INFO -> letter(g, "D", x, y, done ? 0xFF4A1414 : 0xFF8E1E1E);
+			case CHARACTER -> {
+				Snapshot.Seat seat = seat(s);
+				Snapshot.Character character = seat == null ? null : seat.character();
+				if (character == null || !Icons.draw(g, character, seat.team(), x, y, ICON, tint)) {
+					letter(g, initial(s.label()), x, y, done ? 0xFF303040 : 0xFF2E6FB0);
 				}
 			}
 		}
-		if (done && !kind.equals("dusk")) {
+		if (done && kind != NightStep.Kind.DUSK) {
 			g.text(Ui.font(), "✔", x + ICON - 6, y + ICON - 7, 0xFF50E060);
 		}
 		if (next) {
@@ -160,19 +153,13 @@ final class HudOverlay {
 		return label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(Locale.ROOT);
 	}
 
-	private static JsonObject seat(JsonObject step) {
-		int id = ClientState.integer(step, "seat", -1);
-		for (JsonObject seat : ClientState.objects(ClientState.state(), "seats")) {
-			if (ClientState.integer(seat, "id", -2) == id) {
+	/** The seat a step is for, whose true character it is. */
+	private static Snapshot.Seat seat(Snapshot.SheetStep step) {
+		for (Snapshot.Seat seat : ClientState.state().seats()) {
+			if (seat.id() == step.seat()) {
 				return seat;
 			}
 		}
 		return null;
-	}
-
-	/** The character a step is for: the seat's true character. */
-	private static JsonObject character(JsonObject step) {
-		JsonObject seat = seat(step);
-		return seat == null ? null : ClientState.obj(seat, "char");
 	}
 }

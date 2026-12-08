@@ -3,7 +3,9 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,44 +62,44 @@ class NightHelperTest {
 		controller.start(host);
 	}
 
-	private JsonObject state() {
+	private Snapshot state() {
 		return chat.lastState(host.id());
 	}
 
 	@Test
 	void theTrueAnswerIsWhatToSayUnlessSomethingMayChangeIt() {
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[]}");
-		JsonObject info = state().getAsJsonArray("pendingInfo").get(0).getAsJsonObject();
-		assertEquals(0, info.getAsJsonArray("caveats").size(), "nothing bends it: the grimoire says \"You should say\"");
+		var info = state().pendingInfo().get(0);
+		assertEquals(0, info.caveats().size(), "nothing bends it: the grimoire says \"You should say\"");
 
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":1}");
 		controller.addToken(host, "Player1", "Poisoned", "poisoned", "poisoner");
 		controller.next(host);
 		controller.next(host); // night 2
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[]}");
-		JsonArray caveats = state().getAsJsonArray("pendingInfo").get(0).getAsJsonObject().getAsJsonArray("caveats");
+		var caveats = state().pendingInfo().get(0).caveats();
 		assertEquals(1, caveats.size());
-		assertEquals("Poisoned (Poisoner)", caveats.get(0).getAsString(), "a few words, not a rule");
+		assertEquals("Poisoned (Poisoner)", caveats.get(0), "a few words, not a rule");
 
 		controller.handleAction(host, "{\"a\":\"prompt\",\"seat\":1}");
-		JsonObject again = state().getAsJsonArray("pendingInfo").get(0).getAsJsonObject();
-		assertEquals(1, again.get("seat").getAsInt(), "turning to them again, their answer is there at once");
-		assertTrue(again.getAsJsonArray("caveats").toString().contains("Poisoned"));
+		var again = state().pendingInfo().get(0);
+		assertEquals(1, again.seat(), "turning to them again, their answer is there at once");
+		assertTrue(again.caveats().toString().contains("Poisoned"));
 	}
 
 	private String current() {
-		for (var e : state().getAsJsonArray("nightSheet")) {
-			if (e.getAsJsonObject().get("current").getAsBoolean()) {
-				return e.getAsJsonObject().get("key").getAsString();
+		for (var e : state().nightSheet()) {
+			if (e.current()) {
+				return e.key();
 			}
 		}
 		return null;
 	}
 
-	private JsonObject pending(int seat) {
-		for (var e : state().getAsJsonArray("pendingInfo")) {
-			if (e.getAsJsonObject().get("seat").getAsInt() == seat) {
-				return e.getAsJsonObject();
+	private Snapshot.PendingInfo pending(int seat) {
+		for (var e : state().pendingInfo()) {
+			if (e.seat() == seat) {
+				return e;
 			}
 		}
 		return null;
@@ -107,43 +109,43 @@ class NightHelperTest {
 	@Test
 	void theHelperGoesThroughTheNightAStepAtATimeAndTellsNobodyAnythingByItself() {
 		assertEquals("character:2", current(), "the Poisoner is first tonight");
-		assertEquals(2, state().getAsJsonObject("prompt").get("seat").getAsInt(), "their prompt is open: they choose a player");
-		assertEquals("", state().getAsJsonObject("prompt").get("instruction").getAsString(), "and it doesn't explain the Poisoner");
-		assertEquals(0, state().getAsJsonArray("pendingInfo").size());
+		assertEquals(2, state().prompt().seat(), "their prompt is open: they choose a player");
+		assertEquals("", state().prompt().instruction(), "and it doesn't explain the Poisoner");
+		assertEquals(0, state().pendingInfo().size());
 
 		// The Poisoner's choice is worked out: their step is done and the helper is on the Washerwoman. Her answer
 		// waits for the poison to be applied or dismissed first (it could change what she is told).
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
 		assertEquals("character:3", current());
 		assertNull(pending(3), "not while a suggestion waits");
-		int poison = state().getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt();
+		int poison = state().suggestions().get(0).id();
 		controller.handleAction(host, "{\"a\":\"apply\",\"id\":" + poison + "}");
-		JsonObject answer = pending(3);
+		var answer = pending(3);
 		assertNotNull(answer, "her answer is there, worked out ahead");
-		assertEquals(3, answer.getAsJsonArray("parts").size(), "two players and a character, as they go on her card");
-		assertEquals("[\"Poisoned (Poisoner)\"]", answer.getAsJsonArray("caveats").toString());
-		assertFalse(state().has("prompt"), "nothing to work out by hand");
+		assertEquals(3, answer.parts().size(), "two players and a character, as they go on her card");
+		assertEquals(List.of("Poisoned (Poisoner)"), answer.caveats());
+		assertNull(state().prompt(), "nothing to work out by hand");
 		assertTrue(chat.texts(players.get(2).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.startsWith("You learn")),
 			"nothing is told until the Storyteller sends it");
-		String before = answer.get("brief").getAsString();
+		String before = answer.brief();
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:3\"}");
-		assertEquals(before, pending(3).get("brief").getAsString(), "and it stays as it is while it waits");
+		assertEquals(before, pending(3).brief(), "and it stays as it is while it waits");
 
 		// Sent: a night card on her screen, her step done, the helper on the Investigator.
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":3}");
 		assertEquals("You learn: " + before, chat.texts(players.get(2).id(), Line.Kind.PRIVATE).getLast());
 		assertTrue(chat.opened.contains(players.get(2).id() + " cards -1"), chat.opened.toString());
 		assertEquals("character:5", current());
-		for (var e : state().getAsJsonArray("seats")) {
-			if (e.getAsJsonObject().get("id").getAsInt() == 3) {
-				assertFalse(e.getAsJsonObject().get("awake").getAsBoolean(), "her step is done: nobody has to put her to sleep by hand");
+		for (var e : state().seats()) {
+			if (e.id() == 3) {
+				assertFalse(e.awake(), "her step is done: nobody has to put her to sleep by hand");
 			}
 		}
 
 		// The Storyteller can turn to any step: the Empath's answer is 1 (the Poisoner sits beside them).
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
 		assertEquals("character:1", current());
-		assertEquals("1", pending(1).get("brief").getAsString());
+		assertEquals("1", pending(1).brief());
 		// Done without telling them: the answer is dropped, and the helper is back on the first step still to do.
 		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"character:1\",\"done\":true}");
 		assertNull(pending(1));
@@ -160,21 +162,21 @@ class NightHelperTest {
 		assertEquals("character:2", current(), "asking them isn't their step done");
 		controller.handleAction(players.get(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"1\"}]}");
 		assertEquals("Place \"Poisoned\" on Player1 (until dusk)",
-			state().getAsJsonArray("suggestions").get(0).getAsJsonObject().get("text").getAsString());
+			state().suggestions().get(0).text());
 		assertEquals("character:3", current(), "the helper moves on");
-		JsonObject empath = null;
-		for (var e : state().getAsJsonArray("seats")) {
-			if (e.getAsJsonObject().get("id").getAsInt() == 1) {
-				empath = e.getAsJsonObject();
+		Snapshot.Seat empath = null;
+		for (var e : state().seats()) {
+			if (e.id() == 1) {
+				empath = e;
 			}
 		}
-		assertEquals(0, empath.getAsJsonArray("tokens").size(), "nobody is poisoned until the Storyteller applies it");
+		assertEquals(0, empath.tokens().size(), "nobody is poisoned until the Storyteller applies it");
 
 		// An answer that isn't what was asked for (no player, or too many) is left to the Storyteller.
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
-		int suggestions = state().getAsJsonArray("suggestions").size();
+		int suggestions = state().suggestions().size();
 		controller.handleAction(players.get(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Got it\"}]}");
-		assertEquals(suggestions, state().getAsJsonArray("suggestions").size());
+		assertEquals(suggestions, state().suggestions().size());
 		assertEquals("character:2", current());
 	}
 
@@ -182,13 +184,13 @@ class NightHelperTest {
 	@Test
 	void aCardOfTheStorytellersOwnReplacesTheAnswerThatWasWaiting() {
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		assertEquals("1", pending(1).get("brief").getAsString());
+		assertEquals("1", pending(1).brief());
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"you_learn\",\"items\":[{\"k\":\"word\",\"v\":\"2\"}]}");
 		assertNull(pending(1));
 		assertEquals("You learn: 2", chat.texts(players.get(0).id(), Line.Kind.PRIVATE).getLast());
-		for (var e : state().getAsJsonArray("nightSheet")) {
-			if (e.getAsJsonObject().get("key").getAsString().equals("character:1")) {
-				assertTrue(e.getAsJsonObject().get("done").getAsBoolean());
+		for (var e : state().nightSheet()) {
+			if (e.key().equals("character:1")) {
+				assertTrue(e.done());
 			}
 		}
 	}
@@ -198,31 +200,30 @@ class NightHelperTest {
 		controller.next(host);
 		controller.kill(host, "Player1");
 		controller.next(host); // night 2
-		for (var e : state().getAsJsonArray("nightSheet")) {
-			JsonObject step = e.getAsJsonObject();
-			if (step.get("seat").getAsInt() == 1) {
-				assertFalse(step.get("wakes").getAsBoolean(), "dead");
-				assertEquals("dead", step.get("why").getAsString());
+		for (var step : state().nightSheet()) {
+			if (step.seat() == 1) {
+				assertFalse(step.wakes(), "dead");
+				assertEquals("dead", step.why());
 			}
-			if (step.get("seat").getAsInt() == 4) {
-				assertTrue(step.get("wakes").getAsBoolean(), "the Demon wakes");
+			if (step.seat() == 4) {
+				assertTrue(step.wakes(), "the Demon wakes");
 			}
 		}
 	}
 
-	private JsonObject seat(int id) {
-		for (var e : state().getAsJsonArray("seats")) {
-			if (e.getAsJsonObject().get("id").getAsInt() == id) {
-				return e.getAsJsonObject();
+	private Snapshot.Seat seat(int id) {
+		for (var e : state().seats()) {
+			if (e.id() == id) {
+				return e;
 			}
 		}
 		throw new AssertionError("no seat " + id);
 	}
 
-	private JsonObject step(String key) {
-		for (var e : state().getAsJsonArray("nightSheet")) {
-			if (e.getAsJsonObject().get("key").getAsString().equals(key)) {
-				return e.getAsJsonObject();
+	private Snapshot.SheetStep step(String key) {
+		for (var e : state().nightSheet()) {
+			if (e.key().equals(key)) {
+				return e;
 			}
 		}
 		throw new AssertionError("no step " + key);
@@ -230,14 +231,14 @@ class NightHelperTest {
 
 	private List<String> toApply() {
 		List<String> out = new ArrayList<>();
-		state().getAsJsonArray("suggestions").forEach(e -> out.add(e.getAsJsonObject().get("text").getAsString()));
+		state().suggestions().forEach(e -> out.add(e.text()));
 		return out;
 	}
 
 	private void apply(String text) {
-		for (var e : state().getAsJsonArray("suggestions")) {
-			if (e.getAsJsonObject().get("text").getAsString().equals(text)) {
-				controller.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+		for (var e : state().suggestions()) {
+			if (e.text().equals(text)) {
+				controller.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
 				return;
 			}
 		}
@@ -250,38 +251,38 @@ class NightHelperTest {
 	void theSpyIsShownTheGrimoireItselfWithOneButton() {
 		begin("tb", "washerwoman", "spy", "chef", "imp", "empath");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
-		JsonObject answer = pending(2);
+		var answer = pending(2);
 		assertNotNull(answer, "there already, like any answer that needs no choice");
-		assertEquals("The Grimoire", answer.get("brief").getAsString());
-		assertEquals("grimoire", answer.getAsJsonArray("parts").get(0).getAsJsonObject().get("kind").getAsString());
-		assertFalse(state().has("prompt"), "nothing to do by hand");
-		assertFalse(chat.lastState(players.get(1).id()).has("grimoire"), "not until the Storyteller shows it");
+		assertEquals("The Grimoire", answer.brief());
+		assertEquals("grimoire", answer.parts().get(0).kind());
+		assertNull(state().prompt(), "nothing to do by hand");
+		assertNull(chat.lastState(players.get(1).id()).grimoire(), "not until the Storyteller shows it");
 
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":2}");
 		assertTrue(chat.opened.contains(players.get(1).id() + " grimoire -1"), "it opens on their screen: " + chat.opened);
-		assertEquals("imp", chat.lastState(players.get(1).id()).getAsJsonObject("grimoire").getAsJsonArray("seats").get(3)
-			.getAsJsonObject().getAsJsonObject("char").get("id").getAsString(), "the Storyteller's grimoire, characters and all");
+		assertEquals("imp", chat.lastState(players.get(1).id()).grimoire().seats().get(3)
+			.character().id(), "the Storyteller's grimoire, characters and all");
 		assertTrue(chat.texts(players.get(1).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.startsWith("You learn")), "and not a card of words");
-		assertTrue(seat(2).get("grimoireShown").getAsBoolean());
-		assertTrue(step("character:2").get("done").getAsBoolean(), "their step is done");
-		assertFalse(chat.lastState(players.get(0).id()).has("grimoire"), "nobody else sees it");
+		assertTrue(seat(2).grimoireShown());
+		assertTrue(step("character:2").done(), "their step is done");
+		assertNull(chat.lastState(players.get(0).id()).grimoire(), "nobody else sees it");
 	}
 
 	@Test
 	void theButlersStepIsAChoiceAndAToken() {
 		begin("tb", "butler", "poisoner", "washerwoman", "imp", "empath");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		JsonObject prompt = state().getAsJsonObject("prompt");
-		assertEquals(1, prompt.get("seat").getAsInt(), "not \"by hand\": they choose a player");
-		assertEquals(1, prompt.get("max").getAsInt());
-		assertEquals("", prompt.get("instruction").getAsString(), "and it doesn't explain the Butler");
+		var prompt = state().prompt();
+		assertEquals(1, prompt.seat(), "not \"by hand\": they choose a player");
+		assertEquals(1, prompt.max());
+		assertEquals("", prompt.instruction(), "and it doesn't explain the Butler");
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"make_a_choice\",\"items\":[]}");
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"3\"}]}");
 		assertEquals(List.of("Place \"Master\" on Player3 (until dusk)"), toApply());
-		assertTrue(step("character:1").get("done").getAsBoolean());
-		assertEquals(0, seat(3).getAsJsonArray("tokens").size(), "nothing is placed until the Storyteller applies it");
+		assertTrue(step("character:1").done());
+		assertEquals(0, seat(3).tokens().size(), "nothing is placed until the Storyteller applies it");
 		apply("Place \"Master\" on Player3 (until dusk)");
-		assertEquals("Master", seat(3).getAsJsonArray("tokens").get(0).getAsJsonObject().get("label").getAsString());
+		assertEquals("Master", seat(3).tokens().get(0).label());
 	}
 
 	@Test
@@ -291,10 +292,10 @@ class NightHelperTest {
 		commands.clear();
 		controller.handleAction(host, "{\"a\":\"nominate\",\"nominator\":3,\"nominee\":1}");
 		assertEquals(List.of("Execute Player3 (Townsfolk nominated the Virgin)"), toApply());
-		assertTrue(seat(3).get("alive").getAsBoolean(), "nobody is executed until the Storyteller applies it");
+		assertTrue(seat(3).alive(), "nobody is executed until the Storyteller applies it");
 		apply("Execute Player3 (Townsfolk nominated the Virgin)");
-		assertFalse(seat(3).get("alive").getAsBoolean());
-		assertTrue(state().get("vote").isJsonNull(), "the vote on the Virgin is over, uncounted");
+		assertFalse(seat(3).alive());
+		assertNull(state().vote(), "the vote on the Virgin is over, uncounted");
 		controller.tick();
 		assertTrue(commands.stream().anyMatch(c -> c.contains("summon") && c.contains("\"ct_exec\"")), "the execution is shown");
 		// (The chat says it once the show has reached its end.)
@@ -312,9 +313,9 @@ class NightHelperTest {
 		controller.kill(host, "Player5");
 		controller.next(host); // dusk: nobody was executed, three alive
 		assertEquals("good wins: No execution with 3 players alive (Mayor).", toApply().getFirst());
-		assertEquals("night", state().get("phase").getAsString(), "the game goes on until the Storyteller says otherwise");
+		assertEquals(Phase.NIGHT, state().phase(), "the game goes on until the Storyteller says otherwise");
 		apply("good wins: No execution with 3 players alive (Mayor).");
-		assertEquals("good", state().getAsJsonObject("result").get("team").getAsString());
+		assertEquals(Team.GOOD, state().result().team());
 		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).stream().anyMatch(t -> t.startsWith("Reveal the game result")),
 			"the game ends as with any other win: the reveal is the Storyteller's");
 	}
@@ -335,14 +336,14 @@ class NightHelperTest {
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"make_a_choice\",\"items\":[]}");
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"4\"}]}");
 		assertEquals(List.of("Place \"Chosen\" on Player4 (until dawn)", "Show Player4: This character selected you, Exorcist, Player1"), toApply());
-		assertTrue(step("character:4").get("wakes").getAsBoolean(), "nothing has changed yet");
+		assertTrue(step("character:4").wakes(), "nothing has changed yet");
 
 		apply("Show Player4: This character selected you, Exorcist, Player1");
 		assertEquals("This character selected you: Exorcist, Player1", chat.texts(players.get(3).id(), Line.Kind.PRIVATE).getLast());
 		assertTrue(chat.opened.contains(players.get(3).id() + " cards -1"), "as a night card on the Demon's screen: " + chat.opened);
 		apply("Place \"Chosen\" on Player4 (until dawn)");
-		assertFalse(step("character:4").get("wakes").getAsBoolean());
-		assertEquals("Exorcist", step("character:4").get("why").getAsString(), "greyed, with whose doing it is");
+		assertFalse(step("character:4").wakes());
+		assertEquals("Exorcist", step("character:4").why(), "greyed, with whose doing it is");
 		assertNotEquals("character:4", current(), "and the helper doesn't stop at the Demon");
 	}
 
@@ -350,9 +351,9 @@ class NightHelperTest {
 	void aGamblersAnswerWithAPlayerAndACharacterIsWorkedOut() {
 		bmrNightTwo("gambler", "assassin", "chambermaid", "po", "pacifist");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		JsonObject prompt = state().getAsJsonObject("prompt");
-		assertEquals(1, prompt.get("characters").getAsInt(), "the grimoire knows a character is asked for too");
-		assertTrue(prompt.get("ask").getAsBoolean());
+		var prompt = state().prompt();
+		assertEquals(1, prompt.characters(), "the grimoire knows a character is asked for too");
+		assertTrue(prompt.ask());
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"make_a_choice\",\"items\":[]}");
 		// A player alone isn't the whole answer: it waits for the Storyteller.
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"2\"}]}");
@@ -360,33 +361,33 @@ class NightHelperTest {
 		assertEquals("character:1", current());
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"2\"},{\"k\":\"character\",\"v\":\"godfather\"}]}");
 		assertEquals(List.of("Kill Player1"), toApply(), "the Assassin is no Godfather");
-		assertTrue(step("character:1").get("done").getAsBoolean());
+		assertTrue(step("character:1").done());
 	}
 
 	@Test
 	void theCourtierChoosesACharacterAndNoPlayer() {
 		begin("bmr", "courtier", "assassin", "chambermaid", "po", "pacifist");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		JsonObject prompt = state().getAsJsonObject("prompt");
-		assertEquals(0, prompt.get("max").getAsInt());
-		assertEquals(1, prompt.get("characters").getAsInt());
+		var prompt = state().prompt();
+		assertEquals(0, prompt.max());
+		assertEquals(1, prompt.characters());
 		assertNull(pending(1), "nothing is worked out ahead: the choice is theirs");
 		// Entered by the Storyteller (they said it aloud), by the character's id.
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[],\"characters\":[\"po\"]}");
 		assertEquals(List.of("Place \"Drunk\" on Player4 (for 3 days)"), toApply());
-		assertTrue(step("character:1").get("done").getAsBoolean());
+		assertTrue(step("character:1").done());
 	}
 
 	@Test
 	void whatADeadMoonchildChoseIsTheStorytellersToEnter() {
 		bmrNightTwo("moonchild", "assassin", "chambermaid", "po", "pacifist");
-		assertFalse(step("character:1").get("wakes").getAsBoolean(), "alive, their step is passed by");
+		assertFalse(step("character:1").wakes(), "alive, their step is passed by");
 		controller.next(host);
 		controller.kill(host, "Player1");
 		controller.next(host);
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		JsonObject prompt = state().getAsJsonObject("prompt");
-		assertFalse(prompt.get("ask").getAsBoolean(), "they chose aloud, by day: nobody is asked tonight");
+		var prompt = state().prompt();
+		assertFalse(prompt.ask(), "they chose aloud, by day: nobody is asked tonight");
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[3]}");
 		assertEquals(List.of("Kill Player3"), toApply());
 	}
@@ -399,18 +400,18 @@ class NightHelperTest {
 		controller.next(host); // day 1
 		controller.handleAction(host, "{\"a\":\"mark\",\"seat\":3}");
 		controller.next(host); // dusk would execute Player3
-		JsonObject warning = state().getAsJsonObject("warning");
-		assertEquals("Player3 wouldn't normally die: Devil's Advocate.", warning.getAsJsonArray("lines").get(0).getAsString());
-		assertEquals("day", state().get("phase").getAsString(), "nothing has happened");
-		assertTrue(seat(3).get("alive").getAsBoolean());
+		var warning = state().warning();
+		assertEquals("Player3 wouldn't normally die: Devil's Advocate.", warning.lines().get(0));
+		assertEquals(Phase.DAY, state().phase(), "nothing has happened");
+		assertTrue(seat(3).alive());
 
 		// The Storyteller has them executed, and live.
 		controller.handleAction(host, "{\"a\":\"warning.dismiss\"}");
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":3,\"survives\":true}");
-		assertFalse(state().has("warning"), "no warning for an execution they live through");
-		assertTrue(seat(3).get("alive").getAsBoolean());
+		assertNull(state().warning(), "no warning for an execution they live through");
+		assertTrue(seat(3).alive());
 		controller.next(host);
-		assertEquals("night", state().get("phase").getAsString());
+		assertEquals(Phase.NIGHT, state().phase());
 	}
 
 	@Test
@@ -423,7 +424,7 @@ class NightHelperTest {
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[3]}");
 		commands.clear();
 		apply("Revive Player3");
-		assertTrue(seat(3).get("alive").getAsBoolean());
+		assertTrue(seat(3).alive());
 		controller.tick();
 		assertFalse(commands.isEmpty(), "the revival is staged, as when the Storyteller revives someone");
 	}
@@ -436,9 +437,9 @@ class NightHelperTest {
 		controller.addToken(host, "Player3", "Abnormal", "none", "mathematician");
 		controller.addToken(host, "Player5", "Abnormal", "none", "mathematician");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		JsonObject answer = pending(1);
-		assertEquals("2", answer.get("brief").getAsString(), "there already, to send as it is");
-		assertEquals("[\"Vortox: must be false\"]", answer.getAsJsonArray("caveats").toString(), "and what to tell them is still the Storyteller's");
+		var answer = pending(1);
+		assertEquals("2", answer.brief(), "there already, to send as it is");
+		assertEquals(List.of("Vortox: must be false"), answer.caveats(), "and what to tell them is still the Storyteller's");
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":1}");
 		assertEquals("You learn: 2", chat.texts(players.get(0).id(), Line.Kind.PRIVATE).getLast());
 		controller.next(host);
@@ -454,15 +455,15 @@ class NightHelperTest {
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":2,\"card\":\"make_a_choice\",\"items\":[]}");
 		controller.handleAction(players.get(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"3\"},{\"k\":\"character\",\"v\":\"sage\"}]}");
 		assertEquals(List.of("Player3 becomes the Sage"), toApply());
-		assertEquals("dreamer", seat(3).getAsJsonObject("char").get("id").getAsString(), "nothing has changed yet");
+		assertEquals("dreamer", seat(3).character().id(), "nothing has changed yet");
 
 		apply("Player3 becomes the Sage");
-		assertEquals("sage", seat(3).getAsJsonObject("char").get("id").getAsString());
-		assertEquals("dreamer", chat.lastState(players.get(2).id()).getAsJsonObject("me").getAsJsonObject("char").get("id").getAsString(),
+		assertEquals("sage", seat(3).character().id());
+		assertEquals("dreamer", chat.lastState(players.get(2).id()).me().character().id(),
 			"quietly: their own screen still says Dreamer");
 		assertEquals(List.of("Tell Player3 who they are"), toApply());
 		apply("Tell Player3 who they are");
-		assertEquals("sage", chat.lastState(players.get(2).id()).getAsJsonObject("me").getAsJsonObject("char").get("id").getAsString());
+		assertEquals("sage", chat.lastState(players.get(2).id()).me().character().id());
 		assertEquals("You are: Sage, good", chat.texts(players.get(2).id(), Line.Kind.PRIVATE).getLast());
 	}
 
@@ -470,7 +471,7 @@ class NightHelperTest {
 	void theEvilTwinsStepIsTheStorytellersChoiceOfTwinAndACardForEach() {
 		begin("snv", "clockmaker", "eviltwin", "dreamer", "vortox", "oracle");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
-		assertFalse(state().getAsJsonObject("prompt").get("ask").getAsBoolean(), "nobody is asked: the twin is the Storyteller's choice");
+		assertFalse(state().prompt().ask(), "nobody is asked: the twin is the Storyteller's choice");
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
 		assertEquals(List.of("Place \"Twin\" on Player3", "Show Player2: This player is, Player3, Dreamer",
 			"Show Player3: This player is, Player2, Evil Twin"), toApply());
@@ -483,9 +484,9 @@ class NightHelperTest {
 	void theSpysGrimoireCarriesNoWordAboutWhoMightReadAsWhat() {
 		begin("tb", "washerwoman", "spy", "recluse", "imp", "empath");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
-		assertEquals(0, pending(2).getAsJsonArray("caveats").size(), "the Grimoire shows the Recluse as the Recluse");
+		assertEquals(0, pending(2).caveats().size(), "the Grimoire shows the Recluse as the Recluse");
 		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:5\"}");
-		assertTrue(pending(5).getAsJsonArray("caveats").toString().contains("Recluse"), "while the Empath's number may well depend on them");
+		assertTrue(pending(5).caveats().toString().contains("Recluse"), "while the Empath's number may well depend on them");
 	}
 
 	@Test
@@ -495,14 +496,14 @@ class NightHelperTest {
 		controller.next(host); // night 2
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":4,\"targets\":[4]}");
 		apply("Kill Player4");
-		assertEquals("good", state().getAsJsonObject("pendingWin").get("team").getAsString(), "the win waits, as at any Demon's death");
+		assertEquals(Team.GOOD, state().pendingWin().team(), "the win waits, as at any Demon's death");
 		assertEquals(List.of("Player2 (Poisoner) becomes the Imp", "Or Player5 (Baron) becomes the Imp"), toApply());
 		apply("Or Player5 (Baron) becomes the Imp");
-		assertFalse(state().has("pendingWin"), "dismissed with it");
+		assertNull(state().pendingWin(), "dismissed with it");
 		assertEquals(List.of("Tell Player5 who they are"), toApply());
 		apply("Tell Player5 who they are");
-		assertEquals("imp", chat.lastState(players.get(4).id()).getAsJsonObject("me").getAsJsonObject("char").get("id").getAsString());
-		assertFalse(step("character:5").get("wakes").getAsBoolean(), "the new Imp doesn't act tonight");
+		assertEquals("imp", chat.lastState(players.get(4).id()).me().character().id());
+		assertFalse(step("character:5").wakes(), "the new Imp doesn't act tonight");
 	}
 
 	@Test
@@ -515,15 +516,15 @@ class NightHelperTest {
 		assertNull(pending(1), "her answer waits for the mark");
 		apply(marking.getFirst());
 		int marked = -1;
-		for (var e : state().getAsJsonArray("seats")) {
-			for (var token : e.getAsJsonObject().getAsJsonArray("tokens")) {
-				if (token.getAsJsonObject().get("label").getAsString().equals("Grandchild")) {
-					marked = e.getAsJsonObject().get("id").getAsInt();
+		for (var e : state().seats()) {
+			for (var token : e.tokens()) {
+				if (token.label().equals("Grandchild")) {
+					marked = e.id();
 				}
 			}
 		}
-		assertEquals(seat(marked).get("name").getAsString() + ", " + seat(marked).getAsJsonObject("char").get("name").getAsString(),
-			pending(1).get("brief").getAsString(), "the player with the mark, and their character");
+		assertEquals(seat(marked).name() + ", " + seat(marked).character().name(),
+			pending(1).brief(), "the player with the mark, and their character");
 	}
 
 	@Test

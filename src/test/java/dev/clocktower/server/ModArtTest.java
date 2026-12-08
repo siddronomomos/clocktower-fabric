@@ -2,7 +2,6 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -69,10 +68,10 @@ class ModArtTest {
 		controller.addPlayer(host, player.id(), player.name());
 		controller.handleAction(host, "{\"a\":\"token.add\",\"seat\":1,\"label\":\"Outsider\",\"effect\":\"none\",\"source\":\"Librarian\"}");
 		controller.handleAction(host, "{\"a\":\"token.add\",\"seat\":1,\"label\":\"claims Ravenkeeper\",\"effect\":\"none\",\"source\":\"\"}");
-		var tokens = chat.lastState(host.id()).getAsJsonArray("seats").get(0).getAsJsonObject().getAsJsonArray("tokens");
-		JsonObject first = tokens.get(0).getAsJsonObject();
-		assertEquals("librarian", first.get("source").getAsString(), "found by name, stored by id");
-		assertEquals("", tokens.get(1).getAsJsonObject().get("source").getAsString(), "a custom token belongs to no character");
+		var tokens = chat.lastState(host.id()).seats().get(0).tokens();
+		var first = tokens.get(0);
+		assertEquals("librarian", first.source(), "found by name, stored by id");
+		assertEquals("", tokens.get(1).source(), "a custom token belongs to no character");
 		controller.handleAction(host, "{\"a\":\"token.add\",\"seat\":1,\"label\":\"X\",\"effect\":\"none\",\"source\":\"nobody\"}");
 		assertEquals("Unknown character \"nobody\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}

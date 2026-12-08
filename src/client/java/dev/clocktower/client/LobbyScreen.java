@@ -1,8 +1,11 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
-import java.util.List;
 import dev.clocktower.client.ui.CtMenu;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * For people outside the game: hosts can start one; while one runs, anyone can watch it, see who sits
@@ -24,28 +27,28 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected String roleName() {
-		return "none";
+	protected Snapshot.Role role() {
+		return Snapshot.Role.NONE;
 	}
 
 	/** There is only the INFO panel to read here, so it opens by itself. */
 	@Override
-	protected String attention(JsonObject state) {
-		return "lobby" + (ClientState.obj(state, "game") == null ? "" : ":game");
+	protected String attention(Snapshot state) {
+		return "lobby" + (state.game() == null ? "" : ":game");
 	}
 
 	@Override
 	protected void cogMenu(CtMenu m) {
-		if (ClientState.bool(ClientState.state(), "canHost")) {
+		if (ClientState.state().canHost()) {
 			m.add("Settings…", () -> SettingsScreen.open(this));
 		}
 	}
 
 	@Override
-	protected void buildPanel(JsonObject state) {
+	protected void buildPanel(Snapshot state) {
 		heading("Clocktower");
-		boolean canHost = ClientState.bool(state, "canHost");
-		JsonObject game = ClientState.obj(state, "game");
+		boolean canHost = state.canHost();
+		Snapshot.RunningGame game = state.game();
 		if (game == null) {
 			text("No game is running.", WHITE);
 			if (canHost) {
@@ -56,30 +59,29 @@ final class LobbyScreen extends GrimoireScreen {
 			}
 			return;
 		}
-		String storyteller = ClientState.str(game, "storyteller", "Someone");
-		String script = ClientState.str(game, "script", null);
-		String phase = ClientState.str(game, "phase", "");
-		String when = switch (phase) {
-			case "setup" -> "setting up";
-			case "first_night", "night" -> "night " + ClientState.integer(game, "night", 0);
-			case "day" -> "day " + ClientState.integer(game, "day", 0);
-			default -> "game over";
+		String storyteller = game.storyteller();
+		String script = game.script();
+		String when = switch (game.phase()) {
+			case SETUP -> "setting up";
+			case FIRST_NIGHT, NIGHT -> "night " + game.night();
+			case DAY -> "day " + game.day();
+			case null, default -> "game over";
 		};
-		int count = ClientState.integer(game, "players", 0);
+		int count = game.players();
 		text(storyteller + " is running a game" + (script == null ? "" : " of " + script) + ": " + when + ", "
 			+ count + " player" + (count == 1 ? "" : "s") + ".", WHITE);
 		text("You aren't in it. Click an empty seat to take it, or ask the Storyteller to add you.", GREY);
-		boolean watching = ClientState.bool(state, "watching");
+		boolean watching = state.watching();
 		button(watching ? "Stop watching" : "Watch this game", () -> ClientState.act("watch"));
 		text(watching ? "You hear the public announcements, here and in chat."
 			: "Watching lets you hear the public announcements.", GREY);
 		text("Click a player in the circle to follow them: they glow for you.", GREY);
-		if (canHost && !ClientState.bool(game, "storytellerOnline")) {
+		if (canHost && !game.storytellerOnline()) {
 			gap(4);
 			text(storyteller + " is offline.", GOLD);
 			button("Take over as Storyteller", () -> ClientState.act("takeover"));
 		}
-		if (canHost && phase.equals("ended")) {
+		if (canHost && game.phase() == Phase.ENDED) {
 			gap(4);
 			newGameButton();
 		}
@@ -92,7 +94,7 @@ final class LobbyScreen extends GrimoireScreen {
 
 	@Override
 	protected boolean hasSettingsGear() {
-		return ClientState.bool(ClientState.state(), "canHost");
+		return ClientState.state().canHost();
 	}
 
 	private void newGameButton() {
@@ -101,66 +103,66 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected int seatColor(JsonObject seat) {
-		JsonObject revealed = ClientState.obj(seat, "revealed");
-		return revealed == null ? NEUTRAL : "evil".equals(ClientState.str(revealed, "team", "")) ? EVIL : GOOD;
+	protected int seatColor(Snapshot.Seat seat) {
+		Snapshot.Revealed revealed = seat.revealed();
+		return revealed == null ? NEUTRAL : revealed.team() == Team.EVIL ? EVIL : GOOD;
 	}
 
 	@Override
-	protected String seatLabel(JsonObject seat) {
-		JsonObject revealed = ClientState.obj(seat, "revealed");
+	protected String seatLabel(Snapshot.Seat seat) {
+		Snapshot.Revealed revealed = seat.revealed();
 		return revealed == null ? "" : PlayerScreen.revealedText(revealed);
 	}
 
 	/** After the game, people watching see who was who too, as the Storyteller reveals them. */
 	@Override
-	protected JsonObject seatCharacter(JsonObject seat) {
-		return ClientState.obj(ClientState.obj(seat, "revealed"), "char");
+	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
+		return seat.revealed() == null ? null : seat.revealed().character();
 	}
 
 	@Override
-	protected String seatTeam(JsonObject seat) {
-		return ClientState.str(ClientState.obj(seat, "revealed"), "team", null);
+	protected Team seatTeam(Snapshot.Seat seat) {
+		return seat.revealed() == null ? null : seat.revealed().team();
 	}
 
 	@Override
-	protected List<Chip> chipsFor(JsonObject seat) {
+	protected List<Chip> chipsFor(Snapshot.Seat seat) {
 		return List.of();
 	}
 
 	@Override
-	protected void seatClicked(JsonObject seat, boolean onTop) {
-		if (ClientState.bool(seat, "empty")) {
+	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
+		if (seat.empty()) {
 			// An empty seat is anyone's to take.
-			ClientState.act("seat.claim", "seat", ClientState.integer(seat, "id", -1));
+			ClientState.act("seat.claim", "seat", seat.id());
 			return;
 		}
-		ClientState.act("follow", "seat", ClientState.integer(seat, "id", -1));
+		ClientState.act("follow", "seat", seat.id());
 	}
 
 	@Override
-	protected void seatMiddleClicked(JsonObject seat) {
+	protected void seatMiddleClicked(Snapshot.Seat seat) {
 		seatClicked(seat, false);
 	}
 
 	@Override
-	protected void seatMenu(JsonObject seat, CtMenu m) {
-		int id = ClientState.integer(seat, "id", -1);
-		if (ClientState.bool(seat, "empty")) {
+	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
+		int id = seat.id();
+		if (seat.empty()) {
 			// Nobody to follow: the seat is there to be taken.
 			m.add("Take this seat", () -> ClientState.act("seat.claim", "seat", id));
 			return;
 		}
-		m.add(ClientState.integer(ClientState.state(), "following", -1) == id ? "Stop following" : "Follow",
+		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
 			() -> ClientState.act("follow", "seat", id));
 	}
 
 	@Override
-	protected List<String> seatHints(JsonObject seat, boolean onTop) {
-		if (ClientState.bool(seat, "empty")) {
+	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
+		if (seat.empty()) {
 			return List.of("Click: take this seat");
 		}
-		return List.of(ClientState.integer(ClientState.state(), "following", -1) == ClientState.integer(seat, "id", -1)
+		return List.of(Objects.equals(ClientState.state().following(), seat.id())
 			? "Click: stop following" : "Click: follow (they glow for you)");
 	}
 

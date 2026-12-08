@@ -4,9 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.mc.ClocktowerNetwork;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -26,7 +27,7 @@ public final class ClientState {
 	public record Card(String title, String detail, long shownAt) {
 	}
 
-	private static JsonObject state = new JsonObject();
+	private static Snapshot state = SnapshotJson.read("{}");
 	private static int version;
 	private static final Deque<LogLine> log = new ArrayDeque<>();
 	private static Card card;
@@ -40,22 +41,20 @@ public final class ClientState {
 
 	static void update(String json) {
 		try {
-			JsonElement parsed = JsonParser.parseString(json);
-			if (parsed.isJsonObject()) {
-				state = parsed.getAsJsonObject();
-				version++;
-				JsonObject clock = obj(obj(state, "vote"), "clock");
-				String key = clock == null ? "" : integer(clock, "from", -1) + ">" + integer(clock, "to", -1) + "/" + integer(clock, "countdown", 0);
-				if (!key.equals(clockKey)) {
-					clockKey = key;
-					clockChangedAt = System.currentTimeMillis();
-				}
-				// The server's number is what's left right now, so the local countdown restarts from every state.
-				dayTimerChangedAt = System.currentTimeMillis();
-			}
+			state = SnapshotJson.read(json);
 		} catch (RuntimeException e) {
 			ClocktowerMod.LOGGER.warn("Clocktower: ignored an unreadable grimoire state", e);
+			return;
 		}
+		version++;
+		Snapshot.Clock clock = state.vote() == null ? null : state.vote().clock();
+		String key = clock == null ? "" : clock.from() + ">" + clock.to() + "/" + clock.countdown();
+		if (!key.equals(clockKey)) {
+			clockKey = key;
+			clockChangedAt = System.currentTimeMillis();
+		}
+		// The server's number is what's left right now, so the local countdown restarts from every state.
+		dayTimerChangedAt = System.currentTimeMillis();
 	}
 
 	/** Something the screens draw changed without a new state (e.g. icons arrived): rebuild them. */
@@ -85,8 +84,7 @@ public final class ClientState {
 	 * the server sent; -1 for no time limit or outside the day.
 	 */
 	public static int daySecondsLeft() {
-		JsonObject day = obj(state, "dayTimer");
-		int seconds = integer(day, "seconds", -1);
+		int seconds = state.dayTimer() == null ? -1 : state.dayTimer().seconds();
 		if (seconds < 0) {
 			return -1;
 		}
@@ -97,26 +95,26 @@ public final class ClientState {
 	 * The state the screens draw: this client's own, or, while a screen is looking through another one (the Grimoire
 	 * the Storyteller is showing a Spy), that one.
 	 */
-	public static JsonObject state() {
+	public static Snapshot state() {
 		return lens != null ? lens : state;
 	}
 
 	/** This client's own state, whatever is being looked through. */
-	static JsonObject ownState() {
+	static Snapshot ownState() {
 		return state;
 	}
 
 	/** Whether the server has this player in a show now: in its audience, or as the one it is about. */
 	public static boolean inAShow() {
 		// (Only a player is ever in one. Someone outside the game has a "watching" of their own: that they follow it.)
-		return "player".equals(str(state, "role", "none")) && bool(state, "watching");
+		return state instanceof Snapshot.Player player && player.watching();
 	}
 
-	private static JsonObject lens;
+	private static Snapshot lens;
 
 	/** Runs {@code body} with every read of the state going to {@code other} instead of this client's own. */
-	static <T> T through(JsonObject other, Supplier<T> body) {
-		JsonObject before = lens;
+	static <T> T through(Snapshot other, Supplier<T> body) {
+		Snapshot before = lens;
 		lens = other;
 		try {
 			return body.get();
@@ -133,18 +131,23 @@ public final class ClientState {
 		if (followedVersion != version) {
 			followedVersion = version;
 			followed = null;
-			int seat = integer(state, "following", -1);
-			for (JsonObject s : objects(state, "seats")) {
-				if (seat >= 0 && integer(s, "id", -2) == seat) {
-					try {
-						followed = UUID.fromString(str(s, "uuid", ""));
-					} catch (IllegalArgumentException e) {
-						followed = null; // a test seat with a made-up id
-					}
+			Integer seat = state.following();
+			for (Snapshot.Seat s : state.seats()) {
+				if (seat != null && s.id() == seat) {
+					followed = uuid(s.uuid());
 				}
 			}
 		}
 		return followed;
+	}
+
+	/** The Minecraft UUID a state gives as text; null for none, and for an empty seat's id, which is one of the server's own. */
+	static UUID uuid(String id) {
+		try {
+			return id == null ? null : UUID.fromString(id);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	/** Changes whenever new state or log lines arrive, so screens know to rebuild. */
@@ -178,14 +181,14 @@ public final class ClientState {
 
 	/** True while a night card the player hasn't looked at is waiting (and the night it came in isn't over). */
 	public static boolean unreadCards() {
-		if (unreadCards && objects(state, "nightCards").isEmpty()) {
+		if (unreadCards && state.nightCards().isEmpty()) {
 			unreadCards = false;
 		}
 		return unreadCards;
 	}
 
-	public static String role() {
-		return str(state(), "role", "none");
+	public static Snapshot.Role role() {
+		return state().role();
 	}
 
 	/** Sends an action to the server. */
@@ -226,7 +229,7 @@ public final class ClientState {
 		send(o);
 	}
 
-	// ------------------------------------------------------ json helpers
+	// ------------------------------------------------------ json helpers (the settings are the config file's own)
 
 	public static String str(JsonObject o, String key, String fallback) {
 		JsonElement e = o == null ? null : o.get(key);
@@ -246,40 +249,5 @@ public final class ClientState {
 	public static JsonObject obj(JsonObject o, String key) {
 		JsonElement e = o == null ? null : o.get(key);
 		return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
-	}
-
-	public static List<JsonObject> objects(JsonObject o, String key) {
-		List<JsonObject> out = new ArrayList<>();
-		JsonElement e = o == null ? null : o.get(key);
-		if (e != null && e.isJsonArray()) {
-			for (JsonElement item : e.getAsJsonArray()) {
-				if (item.isJsonObject()) {
-					out.add(item.getAsJsonObject());
-				}
-			}
-		}
-		return out;
-	}
-
-	public static List<String> strings(JsonObject o, String key) {
-		List<String> out = new ArrayList<>();
-		JsonElement e = o == null ? null : o.get(key);
-		if (e != null && e.isJsonArray()) {
-			for (JsonElement item : e.getAsJsonArray()) {
-				out.add(item.getAsString());
-			}
-		}
-		return out;
-	}
-
-	public static List<Integer> ints(JsonObject o, String key) {
-		List<Integer> out = new ArrayList<>();
-		JsonElement e = o == null ? null : o.get(key);
-		if (e != null && e.isJsonArray()) {
-			for (JsonElement item : e.getAsJsonArray()) {
-				out.add(item.getAsInt());
-			}
-		}
-		return out;
 	}
 }

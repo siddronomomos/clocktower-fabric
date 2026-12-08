@@ -2,13 +2,13 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Phase;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +63,7 @@ class LobbyAndPeopleTest {
 		controller.handleAction(who, json);
 	}
 
-	private JsonObject state(Actor who) {
+	private Snapshot state(Actor who) {
 		return chat.lastState(who.id());
 	}
 
@@ -83,30 +83,31 @@ class LobbyAndPeopleTest {
 	void withNoGameTheLobbySaysSoAndWhoMayHost() {
 		controller.requestState(host);
 		controller.requestState(passerby);
-		assertEquals("none", state(host).get("role").getAsString());
-		assertTrue(state(host).get("canHost").getAsBoolean());
-		assertFalse(state(passerby).get("canHost").getAsBoolean());
-		assertFalse(state(host).has("game"));
+		assertEquals(Snapshot.Role.NONE, state(host).role());
+		assertTrue(state(host).canHost());
+		assertFalse(state(passerby).canHost());
+		assertNull(state(host).game());
 	}
 
 	@Test
 	void peopleOutsideARunningGameSeeOnlyPublicFactsAboutIt() {
 		startedGame();
 		controller.requestState(passerby);
-		JsonObject lobby = state(passerby);
-		assertEquals("none", lobby.get("role").getAsString());
-		JsonObject game = lobby.getAsJsonObject("game");
-		assertEquals("Host", game.get("storyteller").getAsString());
-		assertEquals("first_night", game.get("phase").getAsString());
-		assertEquals(5, game.get("players").getAsInt());
-		assertEquals("Trouble Brewing", game.get("script").getAsString());
-		String text = lobby.toString().toLowerCase();
+		var lobby = state(passerby);
+		assertEquals(Snapshot.Role.NONE, lobby.role());
+		var game = lobby.game();
+		assertEquals("Host", game.storyteller());
+		assertEquals(Phase.FIRST_NIGHT, game.phase());
+		assertEquals(5, game.players());
+		assertEquals("Trouble Brewing", game.script());
+		String text = SnapshotJson.write(lobby).toLowerCase();
 		for (String secret : List.of("empath", "poisoner", "imp", "tokens", "team")) {
 			assertFalse(text.contains(secret), "the lobby must not mention \"" + secret + "\"");
 		}
 		// Who sits where is public (everyone sees the players in the world), so people watching can follow them.
-		for (JsonElement seat : lobby.getAsJsonArray("seats")) {
-			assertEquals(Set.of("id", "name", "alive", "ghost", "connected", "traveller", "uuid", "empty"), seat.getAsJsonObject().keySet());
+		for (var seat : lobby.seats()) {
+			assertInstanceOf(Snapshot.PublicSeat.class, seat);
+			assertNull(seat.revealed(), "nobody's character is shown before the game is over");
 		}
 	}
 
@@ -115,20 +116,20 @@ class LobbyAndPeopleTest {
 		startedGame();
 		controller.requestState(passerby);
 		controller.next(host);
-		assertEquals("day", state(passerby).getAsJsonObject("game").get("phase").getAsString(), "kept up to date");
-		assertFalse(state(passerby).get("watching").getAsBoolean());
+		assertEquals(Phase.DAY, state(passerby).game().phase(), "kept up to date");
+		assertFalse(state(passerby).watching());
 		controller.announce(host, "Before watching");
 		assertFalse(chat.received(passerby.id(), "Before watching"), "the town's news is for the people in the game");
 		act(passerby, "{\"a\":\"watch\"}");
-		assertTrue(state(passerby).get("watching").getAsBoolean());
+		assertTrue(state(passerby).watching());
 		controller.announce(host, "Hello town");
 		assertTrue(chat.texts(passerby.id(), Line.Kind.PUBLIC).contains("Hello town"), "and for whoever watches");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Hello town"));
 		assertTrue(chat.texts(host.id(), Line.Kind.PUBLIC).contains("Hello town"));
 		act(passerby, "{\"a\":\"watch\"}");
-		assertFalse(state(passerby).get("watching").getAsBoolean());
+		assertFalse(state(passerby).watching());
 		controller.endGame(host);
-		assertFalse(state(passerby).has("game"));
+		assertNull(state(passerby).game());
 	}
 
 	// --------------------------------------------------------- take over
@@ -137,24 +138,24 @@ class LobbyAndPeopleTest {
 	void anotherHostTakesOverFromTheLobbyOnlyWhileTheStorytellerIsOffline() {
 		startedGame();
 		controller.requestState(backup);
-		assertTrue(state(backup).getAsJsonObject("game").get("storytellerOnline").getAsBoolean());
+		assertTrue(state(backup).game().storytellerOnline());
 		act(backup, "{\"a\":\"takeover\"}");
 		assertTrue(chat.texts(backup.id(), Line.Kind.ERROR).getLast().startsWith("Host is online"));
 
 		controller.playerLeft(host.id());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().anyMatch(t -> t.startsWith("The Storyteller has disconnected")));
-		assertFalse(state(backup).getAsJsonObject("game").get("storytellerOnline").getAsBoolean());
+		assertFalse(state(backup).game().storytellerOnline());
 		act(passerby, "{\"a\":\"takeover\"}");
 		assertTrue(chat.texts(passerby.id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
 		act(backup, "{\"a\":\"takeover\"}");
-		assertEquals("storyteller", state(backup).get("role").getAsString());
+		assertEquals(Snapshot.Role.STORYTELLER, state(backup).role());
 		controller.next(backup);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Day 1 begins."), "and runs the game from now on");
 
 		controller.playerJoined(host.id(), host.name());
 		controller.requestState(host);
-		assertEquals("none", state(host).get("role").getAsString(), "the old Storyteller is now outside the game");
-		assertEquals("Backup", state(host).getAsJsonObject("game").get("storyteller").getAsString());
+		assertEquals(Snapshot.Role.NONE, state(host).role(), "the old Storyteller is now outside the game");
+		assertEquals("Backup", state(host).game().storyteller());
 	}
 
 	// ------------------------------------------------------------ people
@@ -178,10 +179,10 @@ class LobbyAndPeopleTest {
 	void aTravellerJoinsMidGameFromTheGrimoire() {
 		startedGame();
 		act(host, "{\"a\":\"traveller\",\"player\":\"Passerby\",\"character\":\"scapegoat\",\"team\":\"evil\"}");
-		assertEquals("player", state(passerby).get("role").getAsString());
-		assertEquals("Scapegoat", state(p(1)).getAsJsonArray("seats").get(5).getAsJsonObject().get("traveller").getAsString(),
+		assertEquals(Snapshot.Role.PLAYER, state(passerby).role());
+		assertEquals("Scapegoat", state(p(1)).seats().get(5).traveller(),
 			"a Traveller's character is public");
-		assertFalse(state(p(1)).getAsJsonArray("seats").get(5).getAsJsonObject().has("team"), "their alignment is not");
+		assertNull(state(p(1)).seats().get(5).team(), "their alignment is not");
 		act(host, "{\"a\":\"traveller\",\"player\":\"Backup\",\"character\":\"empath\",\"team\":\"good\"}");
 		assertEquals("Empath is not a Traveller.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
@@ -190,8 +191,8 @@ class LobbyAndPeopleTest {
 	void aSubstituteTakesASeatWithItsCharacterAndTheOldPlayerIsOut() {
 		startedGame();
 		act(host, "{\"a\":\"substitute\",\"seat\":2,\"player\":\"Passerby\"}");
-		assertEquals("poisoner", state(passerby).getAsJsonObject("me").getAsJsonObject("char").get("id").getAsString());
-		assertEquals("none", state(p(2)).get("role").getAsString());
+		assertEquals("poisoner", state(passerby).me().character().id());
+		assertEquals(Snapshot.Role.NONE, state(p(2)).role());
 		assertTrue(chat.received(p(1).id(), "Passerby takes over Player2's seat."));
 
 		act(host, "{\"a\":\"substitute\",\"seat\":1,\"player\":\"Host\"}");
@@ -231,8 +232,8 @@ class LobbyAndPeopleTest {
 	void theDayTimerStopsBeingSentOnceTheGameEnds() {
 		startedGame();
 		controller.next(host);
-		assertTrue(state(p(1)).get("dayTimer").isJsonObject());
+		assertNotNull(state(p(1)).dayTimer());
 		controller.declareWinner(host, "good", null);
-		assertFalse(state(p(1)).get("dayTimer").isJsonObject(), "no countdown on screen after the game is over");
+		assertNull(state(p(1)).dayTimer(), "no countdown on screen after the game is over");
 	}
 }

@@ -2,9 +2,8 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Phase;
+import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -70,18 +69,18 @@ class FifthPlayTestTest {
 		return players.get(n - 1);
 	}
 
-	private JsonObject state() {
+	private Snapshot state() {
 		return chat.lastState(host.id());
 	}
 
-	private String phase() {
-		return state().get("phase").getAsString();
+	private Phase phase() {
+		return state().phase();
 	}
 
 	private int seatOf(int n) {
-		for (JsonElement seat : state().getAsJsonArray("seats")) {
-			if (seat.getAsJsonObject().get("name").getAsString().equals("Player" + n)) {
-				return seat.getAsJsonObject().get("id").getAsInt();
+		for (var seat : state().seats()) {
+			if (seat.name().equals("Player" + n)) {
+				return seat.id();
 			}
 		}
 		throw new AssertionError("no Player" + n);
@@ -89,17 +88,12 @@ class FifthPlayTestTest {
 
 	/** The warning waiting in the Storyteller's grimoire, as one text; "" when there is none. */
 	private String warning() {
-		JsonElement warning = state().get("warning");
-		if (warning == null || !warning.isJsonObject()) {
-			return "";
-		}
-		List<String> lines = new ArrayList<>();
-		warning.getAsJsonObject().getAsJsonArray("lines").forEach(line -> lines.add(line.getAsString()));
-		return String.join(" ", lines);
+		var warning = state().warning();
+		return warning == null ? "" : String.join(" ", warning.lines());
 	}
 
 	private void doItAnyway() {
-		controller.handleAction(host, "{\"a\":\"confirm\",\"id\":" + state().getAsJsonObject("warning").get("id").getAsInt() + "}");
+		controller.handleAction(host, "{\"a\":\"confirm\",\"id\":" + state().warning().id() + "}");
 	}
 
 	private long toldInChat(Actor who, String text) {
@@ -109,10 +103,10 @@ class FifthPlayTestTest {
 	/** Tonight's cards on a player's screen, each as "card: item, item". */
 	private List<String> cardsOf(Actor who) {
 		List<String> out = new ArrayList<>();
-		for (JsonElement card : chat.lastState(who.id()).getAsJsonArray("nightCards")) {
+		for (var card : chat.lastState(who.id()).nightCards()) {
 			List<String> items = new ArrayList<>();
-			card.getAsJsonObject().getAsJsonArray("items").forEach(item -> items.add(item.getAsJsonObject().get("label").getAsString()));
-			out.add(card.getAsJsonObject().get("card").getAsString() + ": " + String.join(", ", items));
+			card.items().forEach(item -> items.add(item.label()));
+			out.add(card.card() + ": " + String.join(", ", items));
 		}
 		return out;
 	}
@@ -125,12 +119,12 @@ class FifthPlayTestTest {
 		seated("empath", "baron", "washerwoman", "imp", "investigator", "chef", "librarian");
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.handleAction(host, "{\"a\":\"start\"}");
-		assertEquals("setup", phase(), "nothing has happened yet");
+		assertEquals(Phase.SETUP, phase(), "nothing has happened yet");
 		assertTrue(warning().contains("Expected 2 Outsiders for 7 players, found 0."), warning());
 		assertTrue(warning().contains("Expected 3 Townsfolk for 7 players, found 5."), warning());
 		assertFalse(chat.received(p(1).id(), "You are the"), "nobody has been told a character");
 		doItAnyway();
-		assertEquals("first_night", phase(), "the Storyteller's to decide");
+		assertEquals(Phase.FIRST_NIGHT, phase(), "the Storyteller's to decide");
 		assertTrue(chat.received(p(1).id(), "You are the Empath."));
 		assertTrue(chat.received(host.id(), "The game has started."));
 	}
@@ -139,10 +133,10 @@ class FifthPlayTestTest {
 	void aGameWithNoCircleBuiltSaysSoBeforeItStarts() {
 		seated("empath", "poisoner", "washerwoman", "imp", "investigator", "chef", "librarian");
 		controller.handleAction(host, "{\"a\":\"start\"}");
-		assertEquals("setup", phase());
+		assertEquals(Phase.SETUP, phase());
 		assertTrue(warning().contains("No circle is built in this world"), warning());
 		doItAnyway();
-		assertEquals("first_night", phase());
+		assertEquals(Phase.FIRST_NIGHT, phase());
 	}
 
 	@Test
@@ -150,18 +144,18 @@ class FifthPlayTestTest {
 		seated("empath", "poisoner", "washerwoman", "imp", "investigator", "chef", "librarian");
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.handleAction(host, "{\"a\":\"start\"}");
-		assertEquals("first_night", phase());
+		assertEquals(Phase.FIRST_NIGHT, phase());
 		assertEquals("", warning());
 	}
 
 	@Test
 	void theScreenThatChoosesTheCharactersKnowsWhoChangesTheNumbers() {
 		seated("empath", "poisoner", "washerwoman", "imp", "investigator", "chef", "librarian");
-		JsonObject changes = state().getAsJsonObject("setupChanges");
-		assertEquals(2, changes.get("baron").getAsInt(), "the Baron: two more Outsiders");
-		assertFalse(changes.has("poisoner"));
+		var changes = state().setupChanges();
+		assertEquals(2, changes.get("baron"), "the Baron: two more Outsiders");
+		assertFalse(changes.containsKey("poisoner"));
 		controller.start(host);
-		assertEquals(0, state().getAsJsonObject("setupChanges").size(), "only while the characters are being chosen");
+		assertEquals(0, state().setupChanges().size(), "only while the characters are being chosen");
 	}
 
 	@Test
@@ -219,8 +213,8 @@ class FifthPlayTestTest {
 		assertTrue(chat.opened.contains(p(4).id() + " cards -1"));
 		assertEquals(1, toldInChat(p(4), "These characters are not in play: Soldier, Mayor, Monk."));
 		// Shown a card, they aren't left "awake" for the Storyteller to put to sleep again.
-		for (JsonElement seat : state().getAsJsonArray("seats")) {
-			assertFalse(seat.getAsJsonObject().get("awake").getAsBoolean(), seat.toString());
+		for (var seat : state().seats()) {
+			assertFalse(seat.awake(), seat.toString());
 		}
 	}
 
@@ -234,8 +228,8 @@ class FifthPlayTestTest {
 
 		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"" + seatOf(3) + "\"}]}");
 		assertTrue(chat.received(p(1).id(), "Sent to the Storyteller: Player3"));
-		JsonArray told = chat.lastState(p(1).id()).getAsJsonArray("inbox");
-		assertEquals("You answered: Player3", told.get(told.size() - 1).getAsString(), "kept with what they were told");
+		var told = chat.lastState(p(1).id()).inbox();
+		assertEquals("You answered: Player3", told.getLast(), "kept with what they were told");
 		assertEquals(0, toldInChat(p(1), "You answered"), "without saying it to them again");
 		assertFalse(chat.received(host.id(), "[to Player1] You answered"), "or to the Storyteller, who has the answer");
 	}
@@ -268,25 +262,25 @@ class FifthPlayTestTest {
 
 	private List<String> seatNames() {
 		List<String> names = new ArrayList<>();
-		state().getAsJsonArray("seats").forEach(s -> names.add(s.getAsJsonObject().get("name").getAsString()));
+		state().seats().forEach(s -> names.add(s.name()));
 		return names;
 	}
 
 	@Test
 	void theLastGamesPlayersCanBeSeatedAgainAsTheySat() {
 		started();
-		assertNull(state().get("lastCircle"), "nothing to offer in a game that is under way");
+		assertNull(state().lastCircle(), "nothing to offer in a game that is under way");
 		controller.endGame(host);
 		controller.newGame(host, "tb");
 		assertEquals(List.of(), seatNames(), "a new game has an empty circle");
-		assertEquals(7, state().get("lastCircle").getAsInt(), "and offers the seven who just played");
+		assertEquals(7, state().lastCircle(), "and offers the seven who just played");
 		chat.clear();
 		controller.handleAction(host, "{\"a\":\"seat.again\"}");
 		assertEquals(List.of("Player1", "Player2", "Player3", "Player4", "Player5", "Player6", "Player7"), seatNames());
 		assertTrue(chat.received(host.id(), "7 players seated as in the last game."), chat.texts(host.id()).toString());
-		assertNull(state().get("lastCircle"), "offered for an empty circle only");
-		for (JsonElement seat : state().getAsJsonArray("seats")) {
-			assertTrue(seat.getAsJsonObject().get("char").isJsonNull(), "nobody keeps a character: " + seat);
+		assertNull(state().lastCircle(), "offered for an empty circle only");
+		for (var seat : state().seats()) {
+			assertNull(seat.character(), "nobody keeps a character: " + seat);
 		}
 		// Once only: the circle has to be empty.
 		controller.handleAction(host, "{\"a\":\"seat.again\"}");
@@ -299,17 +293,17 @@ class FifthPlayTestTest {
 		controller.endGame(host);
 		Actor next = new Actor(p(3).id(), "Player3", true);
 		controller.newGame(next, "tb");
-		assertEquals(6, chat.lastState(next.id()).get("lastCircle").getAsInt());
+		assertEquals(6, chat.lastState(next.id()).lastCircle());
 		controller.handleAction(next, "{\"a\":\"seat.again\"}");
 		List<String> names = new ArrayList<>();
-		chat.lastState(next.id()).getAsJsonArray("seats").forEach(s -> names.add(s.getAsJsonObject().get("name").getAsString()));
+		chat.lastState(next.id()).seats().forEach(s -> names.add(s.name()));
 		assertEquals(List.of("Player1", "Player2", "Player4", "Player5", "Player6", "Player7"), names);
 	}
 
 	@Test
 	void withNoGameBeforeThereIsNobodyToSeatAgain() {
 		controller.newGame(host, "tb");
-		assertEquals(0, state().get("lastCircle").getAsInt());
+		assertEquals(0, state().lastCircle());
 		controller.handleAction(host, "{\"a\":\"seat.again\"}");
 		assertTrue(chat.texts(host.id()).getLast().contains("No game was played before this one."), chat.texts(host.id()).getLast());
 	}
@@ -319,7 +313,7 @@ class FifthPlayTestTest {
 		controller.newGame(host, "tb");
 		controller.handleAction(host, "{\"a\":\"seat.add\"}");
 		controller.handleAction(host, "{\"a\":\"seat.add\"}");
-		controller.handleAction(host, "{\"a\":\"remove\",\"seat\":" + state().getAsJsonArray("seats").get(0).getAsJsonObject().get("id").getAsInt() + "}");
+		controller.handleAction(host, "{\"a\":\"remove\",\"seat\":" + state().seats().get(0).id() + "}");
 		assertEquals(List.of("Seat 1"), seatNames(), "the one seat left is the first");
 		Actor ann = new Actor(UUID.randomUUID(), "Ann", false);
 		controller.addPlayer(host, ann.id(), ann.name());
@@ -341,9 +335,9 @@ class FifthPlayTestTest {
 
 	/** The step the night helper is on; null when it is on none. */
 	private String current() {
-		for (JsonElement e : state().getAsJsonArray("nightSheet")) {
-			if (e.getAsJsonObject().get("current").getAsBoolean()) {
-				return e.getAsJsonObject().get("key").getAsString();
+		for (var e : state().nightSheet()) {
+			if (e.current()) {
+				return e.key();
 			}
 		}
 		return null;
@@ -357,20 +351,20 @@ class FifthPlayTestTest {
 		controller.next(host);
 		controller.execute(host, "Player5", true);
 		controller.next(host);
-		assertEquals("night", phase());
+		assertEquals(Phase.NIGHT, phase());
 		String step = current();
 		assertNotNull(step, "the second night has someone to wake");
 		int evilWins = -1;
-		for (JsonElement s : state().getAsJsonArray("suggestions")) {
-			if (s.getAsJsonObject().get("text").getAsString().contains("The Saint was executed")) {
-				evilWins = s.getAsJsonObject().get("id").getAsInt();
+		for (var s : state().suggestions()) {
+			if (s.text().contains("The Saint was executed")) {
+				evilWins = s.id();
 			}
 		}
 		assertTrue(evilWins >= 0, "the Saint's execution is still waiting to be applied");
 		controller.applySuggestion(host, evilWins);
-		assertEquals("ended", phase());
+		assertEquals(Phase.ENDED, phase());
 		controller.cancelReveal(host);
-		assertEquals("night", phase());
+		assertEquals(Phase.NIGHT, phase());
 		assertEquals(step, current(), "the night goes on with the step it was on, not with everyone seen to");
 	}
 
@@ -381,19 +375,19 @@ class FifthPlayTestTest {
 		controller.start(host);
 		// The Poisoner's token: a suggestion like any other, and the space bar's.
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[1]}");
-		assertFalse(state().getAsJsonArray("suggestions").isEmpty());
-		for (JsonElement s : state().getAsJsonArray("suggestions")) {
-			assertFalse(s.getAsJsonObject().get("ends").getAsBoolean(), s.toString());
+		assertFalse(state().suggestions().isEmpty());
+		for (var s : state().suggestions()) {
+			assertFalse(s.ends(), s.toString());
 		}
 		controller.next(host);
 		controller.execute(host, "Player5", true);
 		controller.next(host);
-		assertEquals("night", phase());
+		assertEquals(Phase.NIGHT, phase());
 		// The Saint's execution waits into the night, where the space bar is the first button: but never this one's.
 		int wins = 0;
-		for (JsonElement s : state().getAsJsonArray("suggestions")) {
-			boolean win = s.getAsJsonObject().get("text").getAsString().contains("The Saint was executed");
-			assertEquals(win, s.getAsJsonObject().get("ends").getAsBoolean(), s.toString());
+		for (var s : state().suggestions()) {
+			boolean win = s.text().contains("The Saint was executed");
+			assertEquals(win, s.ends(), s.toString());
 			wins += win ? 1 : 0;
 		}
 		assertEquals(1, wins);

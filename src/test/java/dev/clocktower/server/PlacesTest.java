@@ -147,14 +147,14 @@ class PlacesTest {
 	@Test
 	void theStorytellerAndPeopleWatchingFollowAPlayerButPlayersCant() {
 		controller.handleAction(host, "{\"a\":\"follow\",\"seat\":2}");
-		assertEquals(2, chat.lastState(host.id()).get("following").getAsInt());
+		assertEquals(2, chat.lastState(host.id()).following());
 		assertTrue(chat.received(host.id(), "You're following Player2. They glow for you."));
-		assertEquals(p(2).id().toString(), chat.lastState(host.id()).getAsJsonArray("seats").get(1).getAsJsonObject().get("uuid").getAsString(),
+		assertEquals(p(2).id().toString(), chat.lastState(host.id()).seats().get(1).uuid(),
 			"the client finds the player to make glow by their UUID");
-		assertEquals(p(3).id().toString(), chat.lastState(p(1).id()).getAsJsonArray("seats").get(2).getAsJsonObject().get("uuid").getAsString(),
+		assertEquals(p(3).id().toString(), chat.lastState(p(1).id()).seats().get(2).uuid(),
 			"players see who sits where too, for the faces");
 		controller.handleAction(host, "{\"a\":\"follow\",\"seat\":2}");
-		assertTrue(chat.lastState(host.id()).get("following").isJsonNull(), "the same seat again stops");
+		assertNull(chat.lastState(host.id()).following(), "the same seat again stops");
 
 		controller.handleAction(p(1), "{\"a\":\"follow\",\"seat\":2}");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("Players can't follow others"));
@@ -162,7 +162,7 @@ class PlacesTest {
 		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
 		controller.requestState(passerby);
 		controller.handleAction(passerby, "{\"a\":\"follow\",\"seat\":4}");
-		assertEquals(4, chat.lastState(passerby.id()).get("following").getAsInt());
-		assertEquals(5, chat.lastState(passerby.id()).getAsJsonArray("seats").size(), "the lobby shows the circle");
+		assertEquals(4, chat.lastState(passerby.id()).following());
+		assertEquals(5, chat.lastState(passerby.id()).seats().size(), "the lobby shows the circle");
 	}
 }

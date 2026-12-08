@@ -9,6 +9,8 @@ import dev.clocktower.server.Players;
 import dev.clocktower.server.ServerData;
 import dev.clocktower.server.Settings;
 import dev.clocktower.server.VoiceGroups;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -182,10 +184,10 @@ public final class ClocktowerServer {
 			}
 
 			@Override
-			public void state(UUID player, String json) {
+			public void state(UUID player, Snapshot state) {
 				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
 				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
-					ServerPlayNetworking.send(online, new ClocktowerNetwork.StatePayload(json));
+					ServerPlayNetworking.send(online, new ClocktowerNetwork.StatePayload(SnapshotJson.write(state)));
 				}
 			}
 		}, new SecureRandom(), (message, error) -> ClocktowerMod.LOGGER.error(message, error));

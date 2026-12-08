@@ -2,9 +2,10 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
 import dev.clocktower.core.Distribution;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.core.VoteClock;
+import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,8 +42,8 @@ class HudTest {
 		controller.start(host);
 	}
 
-	private JsonObject hud(Actor who) {
-		return chat.lastState(who.id()).getAsJsonObject("hud");
+	private Snapshot.Hud hud(Actor who) {
+		return chat.lastState(who.id()).hud();
 	}
 
 	private void ticks(int n) {
@@ -54,21 +55,21 @@ class HudTest {
 	@Test
 	void theBarShowsOnlyWhileATimerRuns() {
 		assertNull(controller.timerBar(), "no timer at night");
-		assertFalse(hud(host).get("timer").getAsBoolean());
+		assertFalse(hud(host).timer());
 		controller.next(host);
 		controller.setDayTimer(host, 120);
 		Controller.Bar bar = controller.timerBar();
 		assertEquals("Discussion 2:00", bar.title());
 		assertEquals("discussion", bar.kind());
 		assertEquals(1f, bar.progress(), 0.001);
-		assertTrue(hud(players.getFirst()).get("timer").getAsBoolean(), "the client knows to draw the count under it");
+		assertTrue(hud(players.getFirst()).timer(), "the client knows to draw the count under it");
 		ticks(60 * VoteClock.TICKS_PER_SECOND);
 		assertEquals("Discussion 1:00", controller.timerBar().title());
 		assertEquals(0.5f, controller.timerBar().progress(), 0.01);
 
 		controller.setDayTimer(host, 0);
 		assertNull(controller.timerBar(), "no time limit, no bar");
-		assertFalse(hud(host).get("timer").getAsBoolean());
+		assertFalse(hud(host).timer());
 	}
 
 	@Test
@@ -106,8 +107,8 @@ class HudTest {
 	@Test
 	void everyoneSeesTheBaseSetupCount() {
 		assertEquals(Distribution.forPlayerCount(5), controller.setupCount());
-		assertEquals("[3,0,1,1]", hud(players.getFirst()).get("count").toString());
-		assertEquals("[3,0,1,1]", hud(host).get("count").toString());
+		assertEquals(List.of(3, 0, 1, 1), hud(players.getFirst()).count());
+		assertEquals(List.of(3, 0, 1, 1), hud(host).count());
 	}
 
 	@Test
@@ -115,52 +116,52 @@ class HudTest {
 		assertTrue(controller.hudViewers().contains(players.getFirst().id()));
 		controller.handleAction(players.getFirst(), "{\"a\":\"hud.toggle\",\"part\":\"hud\"}");
 		assertFalse(controller.hudViewers().contains(players.getFirst().id()), "no boss bar for them");
-		assertFalse(hud(players.getFirst()).get("shown").getAsBoolean());
+		assertFalse(hud(players.getFirst()).shown());
 		assertTrue(controller.hudViewers().contains(players.get(1).id()), "only for them");
 		controller.handleAction(players.getFirst(), "{\"a\":\"hud.toggle\",\"part\":\"hud\"}");
-		assertTrue(hud(players.getFirst()).get("shown").getAsBoolean());
+		assertTrue(hud(players.getFirst()).shown());
 
 		controller.handleAction(host, "{\"a\":\"hud.toggle\",\"part\":\"night\"}");
-		assertFalse(hud(host).get("night").getAsBoolean());
+		assertFalse(hud(host).night());
 		controller.handleAction(host, "{\"a\":\"hud.toggle\",\"part\":\"clock\"}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no \"clock\" on the HUD"));
 	}
 
 	@Test
 	void theStorytellerTicksOffTonightsStepsAndANewNightStartsAfresh() {
-		JsonObject step = firstCharacterStep();
-		String key = step.get("key").getAsString();
-		assertFalse(step.get("done").getAsBoolean());
+		var step = firstCharacterStep();
+		String key = step.key();
+		assertFalse(step.done());
 		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"" + key + "\",\"done\":true}");
-		assertTrue(stepWithKey(key).get("done").getAsBoolean());
+		assertTrue(stepWithKey(key).done());
 		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"" + key + "\",\"done\":false}");
-		assertFalse(stepWithKey(key).get("done").getAsBoolean());
+		assertFalse(stepWithKey(key).done());
 
-		int seat = step.get("seat").getAsInt();
+		int seat = step.seat();
 		controller.handleAction(host, "{\"a\":\"tell\",\"seat\":" + seat + ",\"text\":\"You learn nothing.\"}");
-		assertTrue(stepWithKey(key).get("done").getAsBoolean(), "telling them their information ticks their step off");
+		assertTrue(stepWithKey(key).done(), "telling them their information ticks their step off");
 
 		controller.next(host); // day
 		controller.next(host); // night 2
-		JsonObject sheet = chat.lastState(host.id());
-		for (var e : sheet.getAsJsonArray("nightSheet")) {
-			assertFalse(e.getAsJsonObject().get("done").getAsBoolean(), "a new night starts with nothing done");
+		var sheet = chat.lastState(host.id());
+		for (var e : sheet.nightSheet()) {
+			assertFalse(e.done(), "a new night starts with nothing done");
 		}
 	}
 
-	private JsonObject firstCharacterStep() {
-		for (var e : chat.lastState(host.id()).getAsJsonArray("nightSheet")) {
-			if (e.getAsJsonObject().get("kind").getAsString().equals("character")) {
-				return e.getAsJsonObject();
+	private Snapshot.SheetStep firstCharacterStep() {
+		for (var e : chat.lastState(host.id()).nightSheet()) {
+			if (e.kind() == NightStep.Kind.CHARACTER) {
+				return e;
 			}
 		}
 		throw new AssertionError("no character wakes tonight");
 	}
 
-	private JsonObject stepWithKey(String key) {
-		for (var e : chat.lastState(host.id()).getAsJsonArray("nightSheet")) {
-			if (e.getAsJsonObject().get("key").getAsString().equals(key)) {
-				return e.getAsJsonObject();
+	private Snapshot.SheetStep stepWithKey(String key) {
+		for (var e : chat.lastState(host.id()).nightSheet()) {
+			if (e.key().equals(key)) {
+				return e;
 			}
 		}
 		throw new AssertionError("no step " + key);

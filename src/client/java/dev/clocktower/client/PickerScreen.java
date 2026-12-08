@@ -12,7 +12,8 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.snapshot.Snapshot;
 
 /**
  * A grid of choices (characters, cards, scripts...). Picking one returns to the grimoire. Choices that say which
@@ -32,23 +33,22 @@ final class PickerScreen extends Screen {
 	 * @param tokenSource for a reminder token: the character it belongs to (its icon is shown), else null
 	 * @param tab         the tab this option is listed under, or null: it is listed under every tab
 	 */
-	record Option(String id, String label, String tooltip, JsonObject character, String tokenSource, String tab) {
+	record Option(String id, String label, String tooltip, Snapshot.Character character, String tokenSource, String tab) {
 		Option(String id, String label, String tooltip) {
 			this(id, label, tooltip, null, null, null);
 		}
 
-		Option(String id, String label, String tooltip, JsonObject character) {
+		Option(String id, String label, String tooltip, Snapshot.Character character) {
 			this(id, label, tooltip, character, null, null);
 		}
 
-		Option(String id, String label, String tooltip, JsonObject character, String tokenSource) {
+		Option(String id, String label, String tooltip, Snapshot.Character character, String tokenSource) {
 			this(id, label, tooltip, character, tokenSource, null);
 		}
 
 		/** A character to choose from a list of characters: it goes in the tab of its kind. */
-		static Option character(JsonObject character, String tooltip) {
-			return new Option(ClientState.str(character, "id", ""), ClientState.str(character, "name", ""), tooltip, character, null,
-				tabOf(ClientState.str(character, "type", "")));
+		static Option character(Snapshot.Character character, String tooltip) {
+			return new Option(character.id(), character.name(), tooltip, character, null, tabOf(character.type()));
 		}
 
 		boolean hasPicture() {
@@ -57,11 +57,11 @@ final class PickerScreen extends Screen {
 	}
 
 	/** The tab a character of this type is listed under. */
-	static String tabOf(String type) {
-		return switch (type) {
-			case "traveller" -> TRAVELLERS;
-			case "fabled" -> FABLED;
-			case "loric" -> LORIC;
+	static String tabOf(CharacterType type) {
+		return type == null ? CHARACTERS : switch (type) {
+			case TRAVELLER -> TRAVELLERS;
+			case FABLED -> FABLED;
+			case LORIC -> LORIC;
 			default -> CHARACTERS;
 		};
 	}

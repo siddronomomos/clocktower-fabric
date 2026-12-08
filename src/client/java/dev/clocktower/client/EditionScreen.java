@@ -1,6 +1,6 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import java.util.ArrayList;
@@ -46,7 +46,7 @@ final class EditionScreen extends Screen {
 	/** The box, over the grimoire as in the app: x, y, w, h. */
 	private int[] box() {
 		int w = Math.min(width - 16, 560);
-		int rows = Math.max(1, ClientState.objects(ClientState.state(), "scripts").size());
+		int rows = Math.max(1, ClientState.state().scripts().size());
 		int h = Math.min(height - 12, 21 + rows * ROW + 26);
 		return new int[] {(width - w) / 2, (height - h) / 2, w, h};
 	}
@@ -80,21 +80,21 @@ final class EditionScreen extends Screen {
 		Ui.box(g, b[0], b[1], b[2], b[3], "Select an edition");
 		swatches.clear();
 		lines.clear();
-		JsonObject state = ClientState.state();
-		String current = ClientState.str(state, "script", "");
-		String table = GrimoireScreen.tableBlock(ClientState.str(state, "table", null), current);
-		List<String> tables = ClientState.strings(state, "tables");
+		Snapshot state = ClientState.state();
+		String current = state.script() == null ? "" : state.script();
+		String table = GrimoireScreen.tableBlock(state.table(), current);
+		List<String> tables = state.tables();
 		int w = b[2] - 12;
 		int left = b[0] + 6;
 		int top = listTop();
 		int bottom = listBottom();
-		List<JsonObject> scripts = ClientState.objects(state, "scripts");
+		List<Snapshot.ScriptChoice> scripts = state.scripts();
 		scroll = Math.clamp(scroll, 0, Math.max(0, scripts.size() * ROW - (bottom - top)));
 		g.enableScissor(left, top, left + w, bottom);
 		int y = top - scroll;
-		for (JsonObject script : scripts) {
-			String key = ClientState.str(script, "key", "");
-			String name = ClientState.str(script, "name", key);
+		for (Snapshot.ScriptChoice script : scripts) {
+			String key = script.key();
+			String name = script.name();
 			boolean playing = name.equals(current);
 			boolean hover = my >= top && my < bottom && Ui.inside(mx, my, left, y, w, ROW - 4);
 			g.fill(left, y, left + w, y + ROW - 4, playing ? 0x60806020 : hover ? 0x40FFFFFF : 0x30000000);

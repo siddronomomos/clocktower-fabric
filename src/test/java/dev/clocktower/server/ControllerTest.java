@@ -8,8 +8,9 @@ import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 
 class ControllerTest {
 	private FakeMessenger chat;
@@ -116,8 +117,8 @@ class ControllerTest {
 	void storytellerResolvesAnAbilityAndSendsTheSuggestedInformationOrTheirOwn() {
 		fixedFivePlayerGame();
 		controller.act(host, "Player1", List.of());
-		assertEquals("1 of your living neighbours is evil.", chat.lastState(host.id()).getAsJsonArray("pendingInfo")
-			.get(0).getAsJsonObject().get("text").getAsString(), "the Storyteller's grimoire offers it; nothing is sent yet");
+		assertEquals("1 of your living neighbours is evil.", chat.lastState(host.id()).pendingInfo()
+			.get(0).text(), "the Storyteller's grimoire offers it; nothing is sent yet");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.contains("neighbours")));
 		// Sent, it is a night card with the answer on it and nothing more: they know what their own ability tells them.
 		controller.sendInfo(host, "Player1");
@@ -145,7 +146,7 @@ class ControllerTest {
 		}
 		chat.clear();
 		controller.start(host);
-		assertTrue(chat.lastState(host.id()).getAsJsonArray("nightSheet").size() > 2, "the night sheet is in the grimoire state");
+		assertTrue(chat.lastState(host.id()).nightSheet().size() > 2, "the night sheet is in the grimoire state");
 		controller.prompt(host, "Player2");
 		controller.act(host, "Player2", List.of("Player1"));
 		controller.next(host);
@@ -181,7 +182,7 @@ class ControllerTest {
 		controller.nominate(host, "Player3", "Player2");
 		assertEquals(List.of("Player2 has already been nominated today."), chat.texts(host.id(), Line.Kind.WARNING).subList(0, 1));
 		assertFalse(chat.texts(p(5).id()).stream().anyMatch(t -> t.contains("nominates")), "nothing happened yet");
-		int id = chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt();
+		int id = chat.lastState(host.id()).warning().id();
 		controller.confirm(host, id);
 		assertTrue(chat.texts(p(5).id(), Line.Kind.PUBLIC).contains("Player3 nominates Player2."));
 		controller.confirm(host, id);
@@ -196,7 +197,7 @@ class ControllerTest {
 		chat.clear();
 		controller.act(host, "Player4", List.of("Player3")); // Imp
 		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).contains("Suggested: Kill Player3"));
-		int suggestion = chat.lastState(host.id()).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt();
+		int suggestion = chat.lastState(host.id()).suggestions().get(0).id();
 		controller.next(host);
 		assertFalse(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 died last night."), "not applied, so nobody died");
 		controller.applySuggestion(host, suggestion);
@@ -238,41 +239,41 @@ class ControllerTest {
 		fixedFivePlayerGame();
 		controller.next(host);
 		controller.execute(host, "Player4", true); // the Imp
-		assertEquals("good", chat.lastState(host.id()).getAsJsonObject("pendingWin").get("team").getAsString());
+		assertEquals(Team.GOOD, chat.lastState(host.id()).pendingWin().team());
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before it's confirmed");
 		controller.confirmWin(host);
 		// The game has ended for everyone. Who won is the Storyteller's to show, as in the app: until then only they know.
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The game has ended."));
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before the Storyteller shows the result");
-		assertFalse(chat.lastState(p(1).id()).has("result"));
-		assertFalse(chat.lastState(host.id()).getAsJsonObject("result").get("announced").getAsBoolean());
+		assertNull(chat.lastState(p(1).id()).result());
+		assertFalse(chat.lastState(host.id()).result().announced());
 		controller.showResult(host);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The Good team has won!"));
-		assertEquals("good", chat.lastState(p(1).id()).getAsJsonObject("result").get("team").getAsString());
-		assertTrue(chat.lastState(host.id()).getAsJsonObject("result").get("announced").getAsBoolean());
+		assertEquals(Team.GOOD, chat.lastState(p(1).id()).result().team());
+		assertTrue(chat.lastState(host.id()).result().announced());
 		controller.showResult(host);
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("told who won already"));
 		assertTrue(chat.texts(p(1).id()).stream().noneMatch(t -> t.contains(" was the ")), "nobody is revealed until the Storyteller does it");
-		assertFalse(seatOf(chat.lastState(p(1).id()), 4).has("revealed"));
+		assertNull(seatOf(chat.lastState(p(1).id()), 4).revealed());
 
 		// A click on a player in the Storyteller's grimoire: everyone sees who they were in their own grimoire (and at
 		// their seat). Nothing about it is written in the chat.
 		int said = chat.texts(p(1).id()).size();
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
 		// The token turns over in the grimoires when it does over the seat: when the reveal's light lands there.
-		assertFalse(seatOf(chat.lastState(p(1).id()), 4).has("revealed"), "not before it turns over at their seat");
-		assertTrue(seatOf(chat.lastState(host.id()), 4).get("revealing").getAsBoolean());
-		assertFalse(seatOf(chat.lastState(host.id()), 4).get("shownToAll").getAsBoolean());
+		assertNull(seatOf(chat.lastState(p(1).id()), 4).revealed(), "not before it turns over at their seat");
+		assertTrue(seatOf(chat.lastState(host.id()), 4).revealing());
+		assertFalse(seatOf(chat.lastState(host.id()), 4).shownToAll());
 		ticks(Controller.REVEAL_TURNS - 1);
-		assertFalse(seatOf(chat.lastState(p(1).id()), 4).has("revealed"));
+		assertNull(seatOf(chat.lastState(p(1).id()), 4).revealed());
 		ticks(1);
-		assertFalse(seatOf(chat.lastState(host.id()), 4).get("revealing").getAsBoolean());
+		assertFalse(seatOf(chat.lastState(host.id()), 4).revealing());
 		assertEquals(said, chat.texts(p(1).id()).size(), "a reveal says nothing in the chat: " + chat.texts(p(1).id()));
-		JsonObject revealed = seatOf(chat.lastState(p(1).id()), 4).getAsJsonObject("revealed");
-		assertEquals("imp", revealed.getAsJsonObject("char").get("id").getAsString());
-		assertEquals("evil", revealed.get("team").getAsString());
-		assertFalse(seatOf(chat.lastState(p(1).id()), 1).has("revealed"), "only the one who was clicked");
-		assertTrue(seatOf(chat.lastState(host.id()), 4).get("shownToAll").getAsBoolean());
+		var revealed = seatOf(chat.lastState(p(1).id()), 4).revealed();
+		assertEquals("imp", revealed.character().id());
+		assertEquals(Team.EVIL, revealed.team());
+		assertNull(seatOf(chat.lastState(p(1).id()), 1).revealed(), "only the one who was clicked");
+		assertTrue(seatOf(chat.lastState(host.id()), 4).shownToAll());
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
 
@@ -309,14 +310,14 @@ class ControllerTest {
 	void theStorytellerCanTakeAnEndingBackUntilAnyOfItIsShown() {
 		fixedFivePlayerGame();
 		controller.next(host);
-		String phase = chat.lastState(host.id()).get("phase").getAsString();
+		Phase phase = chat.lastState(host.id()).phase();
 		controller.handleAction(host, "{\"a\":\"win.declare\",\"team\":\"evil\"}");
-		assertEquals("ended", chat.lastState(p(1).id()).get("phase").getAsString());
+		assertEquals(Phase.ENDED, chat.lastState(p(1).id()).phase());
 		// A wrong click: Cancel, as in the app. The game goes on from where it was, and nobody learnt anything.
 		controller.handleAction(host, "{\"a\":\"show.cancel\"}");
-		assertEquals(phase, chat.lastState(host.id()).get("phase").getAsString());
-		assertEquals(phase, chat.lastState(p(1).id()).get("phase").getAsString());
-		assertFalse(chat.lastState(host.id()).has("result"));
+		assertEquals(phase, chat.lastState(host.id()).phase());
+		assertEquals(phase, chat.lastState(p(1).id()).phase());
+		assertNull(chat.lastState(host.id()).result());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The game goes on."));
 		assertTrue(chat.texts(p(1).id()).stream().noneMatch(t -> t.contains("has won")), chat.texts(p(1).id()).toString());
 		controller.handleAction(host, "{\"a\":\"show.cancel\"}");
@@ -327,7 +328,7 @@ class ControllerTest {
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
 		controller.handleAction(host, "{\"a\":\"show.cancel\"}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("can't be taken back"), chat.texts(host.id(), Line.Kind.ERROR).getLast());
-		assertEquals("ended", chat.lastState(host.id()).get("phase").getAsString());
+		assertEquals(Phase.ENDED, chat.lastState(host.id()).phase());
 	}
 
 	@Test
@@ -351,20 +352,20 @@ class ControllerTest {
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("when the game is over"), "not while it is being played");
 		controller.handleAction(host, "{\"a\":\"win.declare\",\"team\":\"evil\"}");
-		assertEquals("evil", chat.lastState(host.id()).getAsJsonObject("result").get("team").getAsString());
-		assertFalse(chat.lastState(p(1).id()).has("result"), "the players aren't told who won until the Storyteller shows it");
+		assertEquals(Team.EVIL, chat.lastState(host.id()).result().team());
+		assertNull(chat.lastState(p(1).id()).result(), "the players aren't told who won until the Storyteller shows it");
 		controller.handleAction(host, "{\"a\":\"show.result\"}");
-		assertEquals("evil", chat.lastState(p(1).id()).getAsJsonObject("result").get("team").getAsString());
+		assertEquals(Team.EVIL, chat.lastState(p(1).id()).result().team());
 		assertTrue(chat.received(p(1).id(), "The Evil team has won!"));
 		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
 		ticks(Controller.REVEAL_TURNS);
-		assertTrue(seatOf(chat.lastState(p(2).id()), 1).has("revealed"));
+		assertNotNull(seatOf(chat.lastState(p(2).id()), 1).revealed());
 		// "Remaining players": the rest turn over one after another round the circle, as in the app, each once. (Seat 1
 		// was shown already, and isn't shown again.)
 		controller.handleAction(host, "{\"a\":\"show.characters\"}");
 		for (int seat = 2; seat <= 5; seat++) {
-			assertTrue(seatOf(chat.lastState(host.id()), seat).get("revealing").getAsBoolean(), "seat " + seat + " is on its way");
-			assertFalse(seatOf(chat.lastState(p(2).id()), seat).has("revealed"), "seat " + seat + " hasn't turned over yet");
+			assertTrue(seatOf(chat.lastState(host.id()), seat).revealing(), "seat " + seat + " is on its way");
+			assertNull(seatOf(chat.lastState(p(2).id()), seat).revealed(), "seat " + seat + " hasn't turned over yet");
 		}
 		int errors = chat.texts(host.id(), Line.Kind.ERROR).size();
 		controller.handleAction(host, "{\"a\":\"show.characters\"}");
@@ -372,18 +373,18 @@ class ControllerTest {
 		assertEquals(errors + 1, chat.texts(host.id(), Line.Kind.ERROR).size());
 		ticks(Controller.REVEAL_TURNS);
 		for (int seat = 2; seat <= 5; seat++) {
-			assertEquals(seat == 2, seatOf(chat.lastState(p(2).id()), seat).has("revealed"), "only the first of them yet: seat " + seat);
+			assertEquals(seat == 2, seatOf(chat.lastState(p(2).id()), seat).revealed() != null, "only the first of them yet: seat " + seat);
 		}
 		ticks(Controller.REVEAL_GAP_TICKS);
 		for (int seat = 2; seat <= 5; seat++) {
-			assertEquals(seat <= 3, seatOf(chat.lastState(p(2).id()), seat).has("revealed"), "then the next: seat " + seat);
-			assertEquals(seat <= 3, seatOf(chat.lastState(host.id()), seat).get("shownToAll").getAsBoolean());
-			assertEquals(seat > 3, seatOf(chat.lastState(host.id()), seat).get("revealing").getAsBoolean());
+			assertEquals(seat <= 3, seatOf(chat.lastState(p(2).id()), seat).revealed() != null, "then the next: seat " + seat);
+			assertEquals(seat <= 3, seatOf(chat.lastState(host.id()), seat).shownToAll());
+			assertEquals(seat > 3, seatOf(chat.lastState(host.id()), seat).revealing());
 		}
 		ticks(2 * Controller.REVEAL_GAP_TICKS);
 		// Everyone is revealed in everyone's grimoire now; none of it is written in the chat.
 		assertTrue(chat.texts(p(2).id()).stream().noneMatch(t -> t.contains(" was the ")), chat.texts(p(2).id()).toString());
-		chat.lastState(p(2).id()).getAsJsonArray("seats").forEach(seat -> assertTrue(seat.getAsJsonObject().has("revealed")));
+		chat.lastState(p(2).id()).seats().forEach(seat -> assertNotNull(seat.revealed()));
 		controller.handleAction(host, "{\"a\":\"show.characters\"}");
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
 		// Closed now, nothing was left unshown.
@@ -408,16 +409,16 @@ class ControllerTest {
 		controller.handleAction(host, "{\"a\":\"win.declare\",\"team\":\"evil\"}");
 		ticks(5 * Controller.REVEAL_GAP_TICKS);
 		for (int seat = 1; seat <= 5; seat++) {
-			assertFalse(seatOf(chat.lastState(p(1).id()), seat).has("revealed"), "nothing of the last game's reveal: seat " + seat);
-			assertFalse(seatOf(chat.lastState(host.id()), seat).get("revealing").getAsBoolean());
-			assertFalse(seatOf(chat.lastState(host.id()), seat).get("shownToAll").getAsBoolean());
+			assertNull(seatOf(chat.lastState(p(1).id()), seat).revealed(), "nothing of the last game's reveal: seat " + seat);
+			assertFalse(seatOf(chat.lastState(host.id()), seat).revealing());
+			assertFalse(seatOf(chat.lastState(host.id()), seat).shownToAll());
 		}
 	}
 
-	private static JsonObject seatOf(JsonObject state, int seatId) {
-		for (JsonElement seat : state.getAsJsonArray("seats")) {
-			if (seat.getAsJsonObject().get("id").getAsInt() == seatId) {
-				return seat.getAsJsonObject();
+	private static Snapshot.Seat seatOf(Snapshot state, int seatId) {
+		for (var seat : state.seats()) {
+			if (seat.id() == seatId) {
+				return seat;
 			}
 		}
 		throw new AssertionError("no seat " + seatId);

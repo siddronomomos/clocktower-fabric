@@ -1,6 +1,6 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import java.util.ArrayList;
@@ -46,9 +46,9 @@ final class TownScreen extends Screen {
 		this.parent = parent;
 	}
 
-	private static JsonObject town() {
-		JsonObject town = ClientState.obj(ClientState.state(), "town");
-		return town == null ? new JsonObject() : town;
+	private static Snapshot.Town town() {
+		Snapshot.Town town = ClientState.state().town();
+		return town == null ? new Snapshot.Town(false, null, null, List.of(), List.of()) : town;
 	}
 
 	private int listTop() {
@@ -81,16 +81,17 @@ final class TownScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		g.fill(0, 0, width, height, 0xD0080810);
 		hits.clear();
-		JsonObject town = town();
+		Snapshot.Town town = town();
 		int w = Math.min(width - 16, 470);
 		int left = (width - w) / 2;
 		g.centeredText(font, "The town", width / 2, 6, Ui.GOLD);
 		Ui.centred(g, "Kept with this world: the same for every Storyteller here. Stand at a spot, then press its button.",
 			width / 2, 18, width < 480 ? 0.5f : 0.75f, Ui.TEXT_DIM, false);
-		String circle = ClientState.bool(town, "placed")
-			? "Circle: built at " + ClientState.str(ClientState.obj(town, "centre"), "at", "?") + " (" + shortDimension(ClientState.str(town, "dimension", "")) + ")"
+		String circle = town.placed()
+			? "Circle: built at " + (town.centre() == null ? "?" : town.centre().at()) + " ("
+				+ shortDimension(town.dimension() == null ? "" : town.dimension()) + ")"
 			: "Circle: not built yet. Stand in the town square and press \"Build circle here\".";
-		g.text(font, Ui.fit(circle, w), left, 31, ClientState.bool(town, "placed") ? Ui.TEXT : Ui.GOLD, false);
+		g.text(font, Ui.fit(circle, w), left, 31, town.placed() ? Ui.TEXT : Ui.GOLD, false);
 
 		int top = listTop();
 		int bottom = listBottom();
@@ -107,22 +108,26 @@ final class TownScreen extends Screen {
 		g.text(font, "Home spot", x0 + cell, y + 2, Ui.GOLD, false);
 		g.text(font, "Door", x0 + 2 * cell, y + 2, Ui.GOLD, false);
 		y += ROW;
-		List<JsonObject> rows = ClientState.objects(town, "seats");
-		List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+		List<Snapshot.TownRow> rows = town.seats();
+		List<? extends Snapshot.Seat> seats = ClientState.state().seats();
 		int count = Math.min(MAX_SEATS, Math.max(rows.size(), seats.size()) + extraRows);
 		boolean inside = my >= top && my < bottom;
 		for (int i = 0; i < count; i++) {
-			JsonObject row = i < rows.size() ? rows.get(i) : new JsonObject();
-			String who = i < seats.size() && !ClientState.bool(seats.get(i), "empty") ? ClientState.str(seats.get(i), "name", "") : "";
+			Snapshot.TownRow row = i < rows.size() ? rows.get(i) : new Snapshot.TownRow(null, null, null);
+			String who = i < seats.size() && !seats.get(i).empty() ? seats.get(i).name() : "";
 			if (i % 2 == 1) {
 				g.fill(left - 2, y - 1, left + w + 2, y + ROW - 1, 0x18FFFFFF);
 			}
 			g.text(font, Ui.fit((i + 1) + (who.isEmpty() ? "" : "  " + who), nameW - 4), left, y + 2, who.isEmpty() ? Ui.TEXT_DIM : Ui.TEXT, false);
-			cell(g, x0, y, cell - 4, mx, my, inside, "seat", i, ClientState.obj(row, "seat"),
+			Snapshot.Home home = row.home();
+			Snapshot.Door door = row.door();
+			cell(g, x0, y, cell - 4, mx, my, inside, "seat", i, row.seat() == null ? null : row.seat().at(), "",
 				"On the circle", "Seat " + (i + 1) + " sits where you stand, instead of on the circle");
-			cell(g, x0 + cell, y, cell - 4, mx, my, inside, "home", i, ClientState.obj(row, "home"),
+			cell(g, x0 + cell, y, cell - 4, mx, my, inside, "home", i, home == null ? null : home.at(),
+				home == null || home.looks() == null ? "" : ", looking " + home.looks(),
 				"Not set", "Where seat " + (i + 1) + "'s player is sent by \"Everyone home\": where you stand, looking the way you look");
-			cell(g, x0 + 2 * cell, y, cell - 4, mx, my, inside, "door", i, ClientState.obj(row, "door"),
+			cell(g, x0 + 2 * cell, y, cell - 4, mx, my, inside, "door", i, door == null ? null : door.at(),
+				door == null ? "" : ", the house to the " + (door.inside() == null ? "?" : door.inside()) + wide(door.width()),
 				"Not set", "The doorway of seat " + (i + 1) + "'s home: stand in it and look into the house");
 			y += ROW;
 		}
@@ -136,7 +141,7 @@ final class TownScreen extends Screen {
 		y += 6;
 		g.text(font, "Places", left, y + 2, Ui.GOLD, false);
 		y += ROW;
-		List<JsonObject> places = ClientState.objects(town, "places");
+		List<Snapshot.Place> places = town.places();
 		if (places.isEmpty()) {
 			String none = "None yet. Stand in a place's doorway, look in, and press \"Add place here\".";
 			if (font.width(none) <= w) {
@@ -151,10 +156,10 @@ final class TownScreen extends Screen {
 			}
 			y += ROW;
 		}
-		for (JsonObject place : places) {
-			String name = ClientState.str(place, "name", "?");
+		for (Snapshot.Place place : places) {
+			String name = place.name();
 			g.text(font, Ui.fit(name, nameW - 4), left, y + 2, Ui.TEXT, false);
-			g.text(font, Ui.fit("door " + ClientState.str(place, "at", "?") + ", in: " + ClientState.str(place, "inside", "?") + wide(place),
+			g.text(font, Ui.fit("door " + place.at() + ", in: " + (place.inside() == null ? "?" : place.inside()) + wide(place.width()),
 				left + w - 126 - x0), x0, y + 2, Ui.TEXT_DIM, false);
 			button(g, left + w - 122, y, 70, mx, my, inside, "Door here", Ui.TEXT, () -> here(() -> ClientState.act("place.add", "name", name)),
 				List.of("Moves " + name + "'s door to where you stand: in the doorway, looking in"));
@@ -179,8 +184,7 @@ final class TownScreen extends Screen {
 	}
 
 	/** A doorway wider than one block says so (a double door: ", 2 wide"). */
-	private static String wide(JsonObject door) {
-		int width = ClientState.integer(door, "width", 1);
+	private static String wide(int width) {
 		return width > 1 ? ", " + width + " wide" : "";
 	}
 
@@ -196,17 +200,19 @@ final class TownScreen extends Screen {
 	/**
 	 * One of a seat's three spots: a button that sets it where the Storyteller stands (with a green mark and where it
 	 * is, once set), and a cross that clears it.
+	 *
+	 * @param at    where it is, or null while it isn't set
+	 * @param about more about it once set (the way a home looks, the house a door leads into)
 	 */
-	private void cell(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean inside, String what, int index, JsonObject spot,
-	                  String unset, String how) {
-		boolean set = spot != null;
+	private void cell(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean inside, String what, int index, String at,
+	                  String about, String unset, String how) {
+		boolean set = at != null;
 		int main = set ? w - 14 : w;
-		String label = set ? ClientState.str(spot, "at", "set") : "Set here";
+		String label = set ? at : "Set here";
 		List<String> tip = new ArrayList<>();
 		tip.add(how);
 		if (set) {
-			tip.add("Now: " + ClientState.str(spot, "at", "?") + (spot.has("inside") ? ", the house to the " + ClientState.str(spot, "inside", "?") : "")
-				+ (spot.has("looks") ? ", looking " + ClientState.str(spot, "looks", "?") : "") + wide(spot) + ". Click to move it to where you stand.");
+			tip.add("Now: " + at + about + ". Click to move it to where you stand.");
 		} else {
 			tip.add(unset + ". Click to set it where you stand.");
 		}

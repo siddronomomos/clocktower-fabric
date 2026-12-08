@@ -228,9 +228,9 @@ class VoiceTest {
 
 	@Test
 	void withoutVoiceChatTheButtonsSaySo() {
-		assertTrue(chat.lastState(host.id()).get("voice").getAsBoolean());
+		assertTrue(chat.lastState(host.id()).voice());
 		controller.attachVoice(VoiceGroups.NONE);
-		assertFalse(chat.lastState(host.id()).get("voice").getAsBoolean(), "the grimoire hides the voice buttons");
+		assertFalse(chat.lastState(host.id()).voice(), "the grimoire hides the voice buttons");
 		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
 		assertEquals("Simple Voice Chat isn't running on this server.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}

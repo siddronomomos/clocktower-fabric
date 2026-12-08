@@ -2,7 +2,9 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,7 +45,7 @@ class UiSamples {
 
 	private static void write(String name, FakeMessenger chat, UUID who) throws IOException {
 		Files.createDirectories(OUT);
-		Files.writeString(OUT.resolve(name), chat.lastState(who).toString());
+		Files.writeString(OUT.resolve(name), SnapshotJson.write(chat.lastState(who)));
 	}
 
 	/**
@@ -149,35 +151,34 @@ class UiSamples {
 		n.next(host); // night 2
 		// As the night begins the helper is on its first step: the Poisoner, whose choice it waits for.
 		write("9i0-storyteller-12-official-night-helper-ask.json", nightChat, host.id());
-		JsonObject st = nightChat.lastState(host.id());
-		JsonObject poisoner = null;
-		JsonObject reader = null;
-		for (var e : st.getAsJsonArray("seats")) {
-			JsonObject seat = e.getAsJsonObject();
-			String id = seat.has("char") && seat.get("char").isJsonObject() ? seat.getAsJsonObject("char").get("id").getAsString() : "";
-			if (id.equals("poisoner") && seat.get("alive").getAsBoolean()) {
+		var st = nightChat.lastState(host.id());
+		Snapshot.Seat poisoner = null;
+		Snapshot.Seat reader = null;
+		for (var seat : st.seats()) {
+			String id = seat.character() != null ? seat.character().id() : "";
+			if (id.equals("poisoner") && seat.alive()) {
 				poisoner = seat;
 			}
-			if ((id.equals("empath") || id.equals("fortuneteller")) && seat.get("alive").getAsBoolean() && reader == null) {
+			if ((id.equals("empath") || id.equals("fortuneteller")) && seat.alive() && reader == null) {
 				reader = seat;
 			}
 		}
 		if (reader != null) {
-			int seatId = reader.get("id").getAsInt();
+			int seatId = reader.id();
 			if (poisoner != null) {
 				// The Poisoner is asked and answers on their card: the poison is there to apply, and the helper has moved on.
-				Actor poisonerPlayer = new Actor(UUID.fromString(poisoner.get("uuid").getAsString()), poisoner.get("name").getAsString(), false);
-				n.handleAction(host, "{\"a\":\"card\",\"seat\":" + poisoner.get("id").getAsInt() + ",\"card\":\"make_a_choice\",\"items\":[]}");
+				Actor poisonerPlayer = new Actor(UUID.fromString(poisoner.uuid()), poisoner.name(), false);
+				n.handleAction(host, "{\"a\":\"card\",\"seat\":" + poisoner.id() + ",\"card\":\"make_a_choice\",\"items\":[]}");
 				n.handleAction(poisonerPlayer, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":" + seatId + "}]}");
 				write("9i1-storyteller-12-official-night-helper-apply.json", nightChat, host.id());
 				n.handleAction(host, "{\"a\":\"apply\",\"id\":"
-					+ nightChat.lastState(host.id()).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt() + "}");
+					+ nightChat.lastState(host.id()).suggestions().get(0).id() + "}");
 			} else {
-				n.addToken(host, reader.get("name").getAsString(), "Poisoned", "poisoned", "poisoner");
+				n.addToken(host, reader.name(), "Poisoned", "poisoned", "poisoner");
 			}
 			// On to the player who learns something: poisoned, so the true answer comes with what may change it.
 			n.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:" + seatId + "\"}");
-			String id = reader.getAsJsonObject("char").get("id").getAsString();
+			String id = reader.character().id();
 			if (id.equals("fortuneteller")) {
 				n.handleAction(host, "{\"a\":\"act\",\"seat\":" + seatId + ",\"targets\":[1,2]}");
 			}
@@ -188,17 +189,16 @@ class UiSamples {
 		write("9t-storyteller-12-official-night-othernightswide.json", nightChat, host.id());
 
 		// Cards go back and forth with that player: what the Storyteller sees of it, and what the player sees.
-		JsonObject woken = null;
-		for (var e : nightChat.lastState(host.id()).getAsJsonArray("seats")) {
-			String id = e.getAsJsonObject().has("char") && e.getAsJsonObject().get("char").isJsonObject()
-				? e.getAsJsonObject().getAsJsonObject("char").get("id").getAsString() : "";
-			if ((id.equals("empath") || id.equals("fortuneteller")) && e.getAsJsonObject().get("alive").getAsBoolean() && woken == null) {
-				woken = e.getAsJsonObject();
+		Snapshot.Seat woken = null;
+		for (var e : nightChat.lastState(host.id()).seats()) {
+			String id = e.character() != null ? e.character().id() : "";
+			if ((id.equals("empath") || id.equals("fortuneteller")) && e.alive() && woken == null) {
+				woken = e;
 			}
 		}
 		if (woken != null) {
-			int seat = woken.get("id").getAsInt();
-			Actor player = new Actor(UUID.fromString(woken.get("uuid").getAsString()), woken.get("name").getAsString(), false);
+			int seat = woken.id();
+			Actor player = new Actor(UUID.fromString(woken.uuid()), woken.name(), false);
 			n.handleAction(host, "{\"a\":\"card\",\"seat\":" + seat + ",\"card\":\"use_your_ability\",\"items\":[]}");
 			n.handleAction(player, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"},{\"k\":\"player\",\"v\":1},{\"k\":\"player\",\"v\":2}]}");
 			n.handleAction(host, "{\"a\":\"card\",\"seat\":" + seat + ",\"card\":\"this_player_is\",\"items\":["
@@ -280,13 +280,13 @@ class UiSamples {
 		talk.controller().next(talk.host());
 		talk.controller().toggleHand(talk.players().get(2));
 		talk.controller().toggleHand(talk.players().get(4));
-		String papaIs = "good";
-		for (var e : talk.chat().lastState(talk.host().id()).getAsJsonArray("seats")) {
-			if (e.getAsJsonObject().get("name").getAsString().equals("Papa")) {
-				papaIs = e.getAsJsonObject().get("team").getAsString();
+		Team papaIs = Team.GOOD;
+		for (var e : talk.chat().lastState(talk.host().id()).seats()) {
+			if (e.name().equals("Papa")) {
+				papaIs = e.team();
 			}
 		}
-		talk.controller().setTeam(talk.host(), "Papa", papaIs.equals("good") ? "evil" : "good");
+		talk.controller().setTeam(talk.host(), "Papa", papaIs == Team.GOOD ? "evil" : "good");
 		write("8b-storyteller-5-day-hands-selected.json", talk.chat(), talk.host().id());
 		write("8e-storyteller-5-day-shortmenu-closed.json", talk.chat(), talk.host().id());
 		write("8c-player-5-day-hands.json", talk.chat(), talk.players().get(0).id());
@@ -361,11 +361,11 @@ class UiSamples {
 		c.start(host);
 		c.addToken(host, "Papa", "Poisoned", "poisoned", "poisoner");
 		Actor spy = null;
-		for (var e : chat.lastState(host.id()).getAsJsonArray("seats")) {
-			if (e.getAsJsonObject().getAsJsonObject("char").get("id").getAsString().equals("spy")) {
-				String name = e.getAsJsonObject().get("name").getAsString();
+		for (var e : chat.lastState(host.id()).seats()) {
+			if (e.character().id().equals("spy")) {
+				String name = e.name();
 				spy = players.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();
-				c.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+				c.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":" + e.id() + "}");
 			}
 		}
 		assertNotNull(spy);
@@ -429,14 +429,14 @@ class UiSamples {
 		nightStep(t, 2);
 		c.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
 		write("9i2-storyteller-9-night-helper-eitheror.json", t.chat(), host.id());
-		c.handleAction(host, "{\"a\":\"apply\",\"id\":" + t.chat().lastState(host.id()).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("id").getAsInt() + "}");
+		c.handleAction(host, "{\"a\":\"apply\",\"id\":" + t.chat().lastState(host.id()).suggestions().get(0).id() + "}");
 		// The Courtier: a character, and no player.
 		nightStep(t, 9);
 		write("9i3-storyteller-9-night-helper-character-only.json", t.chat(), host.id());
 		// The Devil's Advocate protects the Fool, who is then marked for execution: dusk warns.
 		c.handleAction(host, "{\"a\":\"act\",\"seat\":7,\"targets\":[6]}");
-		for (var e : t.chat().lastState(host.id()).getAsJsonArray("suggestions")) {
-			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+		for (var e : t.chat().lastState(host.id()).suggestions()) {
+			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
 		}
 		c.next(host);
 		c.handleAction(host, "{\"a\":\"mark\",\"seat\":6}");
@@ -446,8 +446,8 @@ class UiSamples {
 		c.handleAction(host, "{\"a\":\"mark\"}");
 		c.kill(host, NAMES[4]); // the Moonchild dies by day
 		c.next(host);
-		for (var e : t.chat().lastState(host.id()).getAsJsonArray("suggestions")) {
-			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+		for (var e : t.chat().lastState(host.id()).suggestions()) {
+			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
 		}
 		// Night 2. The Gambler: a player and a character.
 		nightStep(t, 1);
@@ -455,9 +455,9 @@ class UiSamples {
 		// The Po attacks the Fool: the kill, or the token that says their one time is spent.
 		c.handleAction(host, "{\"a\":\"act\",\"seat\":4,\"targets\":[6]}");
 		write("9i6-storyteller-9-night-helper-fool.json", t.chat(), host.id());
-		for (var e : t.chat().lastState(host.id()).getAsJsonArray("suggestions")) {
-			if (e.getAsJsonObject().get("text").getAsString().startsWith("Or ")) {
-				c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.getAsJsonObject().get("id").getAsInt() + "}");
+		for (var e : t.chat().lastState(host.id()).suggestions()) {
+			if (e.text().startsWith("Or ")) {
+				c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
 			}
 		}
 		// The dead Moonchild's step: who they chose is the Storyteller's to enter.
@@ -536,9 +536,9 @@ class UiSamples {
 			walk(c, at, players.get(2), 145.5, -62.5);
 			walk(c, at, players.get(2), 145.5, -69.5);
 			walk(c, at, players.get(6), 154.5, -62.5);
-			JsonObject visitor = chat.lastState(host.id()).getAsJsonArray("seats").get(2).getAsJsonObject();
-			assertEquals("home:6", visitor.get("inside").getAsString(), "the sample's visitor is in the sixth seat's home");
-			assertTrue(chat.lastState(host.id()).getAsJsonArray("seats").get(6).getAsJsonObject().get("inside").isJsonNull());
+			var visitor = chat.lastState(host.id()).seats().get(2);
+			assertEquals("home:6", visitor.inside(), "the sample's visitor is in the sixth seat's home");
+			assertNull(chat.lastState(host.id()).seats().get(6).inside());
 			write("9y5-storyteller-" + count + "-night-indoors-closed.json", chat, host.id());
 			if (count == 8) {
 				write("9y6-storyteller-8-night-indoors-selected.json", chat, host.id());
@@ -552,7 +552,7 @@ class UiSamples {
 			c.tick();
 			walk(c, at, players.get(0), 63.5, -30.5);
 			walk(c, at, players.get(1), 63.5, -30.1);
-			assertTrue(chat.lastState(host.id()).getAsJsonArray("seats").get(0).getAsJsonObject().get("private").getAsBoolean(), "in the church, by day");
+			assertTrue(chat.lastState(host.id()).seats().get(0).isPrivate(), "in the church, by day");
 			write("9y7-storyteller-" + count + "-day-church-closed.json", chat, host.id());
 		}
 	}

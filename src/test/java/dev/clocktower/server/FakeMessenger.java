@@ -1,26 +1,31 @@
 package dev.clocktower.server;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 
 /** Records every line sent, per player. */
 class FakeMessenger implements Messenger {
 	private final Map<UUID, List<Line>> lines = new LinkedHashMap<>();
-	private final Map<UUID, List<String>> states = new LinkedHashMap<>();
+	private final Map<UUID, List<Snapshot>> states = new LinkedHashMap<>();
 
 	@Override
 	public void send(UUID player, Line line) {
 		lines.computeIfAbsent(player, k -> new ArrayList<>()).add(line);
 	}
 
+	/** Every state is sent as it would be over the network, and must read back as it was. */
 	@Override
-	public void state(UUID player, String json) {
-		states.computeIfAbsent(player, k -> new ArrayList<>()).add(json);
+	public void state(UUID player, Snapshot state) {
+		String json = SnapshotJson.write(state);
+		assertEquals(state, SnapshotJson.read(json), json);
+		states.computeIfAbsent(player, k -> new ArrayList<>()).add(state);
 	}
 
 	/**
@@ -43,10 +48,10 @@ class FakeMessenger implements Messenger {
 		opened.add(player + " " + screen + " " + seat);
 	}
 
-	/** The latest grimoire state sent to this player, parsed. */
-	JsonObject lastState(UUID player) {
-		List<String> sent = states.get(player);
-		return sent == null || sent.isEmpty() ? null : JsonParser.parseString(sent.getLast()).getAsJsonObject();
+	/** The latest grimoire state sent to this player, or null. */
+	Snapshot lastState(UUID player) {
+		List<Snapshot> sent = states.get(player);
+		return sent == null || sent.isEmpty() ? null : sent.getLast();
 	}
 
 	int stateCount(UUID player) {

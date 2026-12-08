@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,10 +15,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import com.google.gson.JsonObject;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.mc.Talking;
 import dev.clocktower.server.IconPack;
+import dev.clocktower.snapshot.Snapshot;
 
 /**
  * Development only: when Minecraft is started with {@code -Dclocktower.uitest=<folder>}
@@ -114,15 +115,9 @@ final class UiScreenshots {
 		talking.clear();
 		if (file.contains("-talking")) {
 			// The Storyteller, and the players in the second and fifth seats.
-			List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
-			for (String id : List.of(ClientState.str(ClientState.state(), "storytellerId", ""), seats.size() > 1 ? ClientState.str(seats.get(1), "uuid", "") : "",
-				seats.size() > 4 ? ClientState.str(seats.get(4), "uuid", "") : "")) {
-				try {
-					talking.add(UUID.fromString(id));
-				} catch (IllegalArgumentException e) {
-					// Nobody real sits there.
-				}
-			}
+			List<? extends Snapshot.Seat> seats = ClientState.state().seats();
+			Stream.of(ClientState.state().storytellerId(), seats.size() > 1 ? seats.get(1).uuid() : null,
+				seats.size() > 4 ? seats.get(4).uuid() : null).map(ClientState::uuid).filter(Objects::nonNull).forEach(talking::add);
 		}
 		GrimoireScreen.setDrawerOpen(!file.contains("-closed"));
 		StorytellerScreen.setSeatsMode(file.contains("-seatsmode"));
@@ -168,12 +163,12 @@ final class UiScreenshots {
 		if (file.contains("-nightcard") && screen instanceof StorytellerScreen storyteller) {
 			// The night card of the player the night helper is on (the Empath, in the sample); with "-exchange", of the
 			// player the most cards have gone back and forth with tonight.
-			List<JsonObject> waiting = ClientState.objects(ClientState.state(), "pendingInfo");
-			int seat = waiting.isEmpty() ? 3 : ClientState.integer(waiting.getFirst(), "seat", 3);
+			List<Snapshot.PendingInfo> waiting = ClientState.state().pendingInfo();
+			int seat = waiting.isEmpty() ? 3 : waiting.getFirst().seat();
 			if (file.contains("-exchange")) {
-				seat = ClientState.objects(ClientState.state(), "seats").stream()
-					.max(Comparator.comparingInt(s -> ClientState.objects(s, "exchange").size()))
-					.map(s -> ClientState.integer(s, "id", 3)).orElse(seat);
+				seat = ClientState.state().seats().stream()
+					.max(Comparator.comparingInt(s -> s.exchange().size()))
+					.map(s -> s.id()).orElse(seat);
 			}
 			storyteller.openCard(seat);
 		} else if (file.contains("-mycards")) {

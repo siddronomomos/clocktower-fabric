@@ -1,6 +1,6 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.mc.Talking;
 import java.util.List;
@@ -42,12 +42,9 @@ final class TalkingCues {
 	}
 
 	/** The seat's player's, or 0 for a seat nobody real sits in. */
-	static float level(JsonObject seat) {
-		try {
-			return level(UUID.fromString(ClientState.str(seat, "uuid", "")));
-		} catch (IllegalArgumentException e) {
-			return 0;
-		}
+	static float level(Snapshot.Seat seat) {
+		UUID who = ClientState.uuid(seat.uuid());
+		return who == null ? 0 : level(who);
 	}
 
 	/** The ring round a picture (x, y, size): two pixels of the app's orange, and a faint glow outside them. */
@@ -171,13 +168,14 @@ final class TalkingCues {
 	/** A talker's name: as the game they are in has it, or as the server lists them. */
 	private static String name(Minecraft client, UUID who) {
 		String id = who.toString();
-		for (JsonObject seat : ClientState.objects(ClientState.ownState(), "seats")) {
-			if (id.equals(ClientState.str(seat, "uuid", ""))) {
-				return ClientState.str(seat, "name", "?");
+		Snapshot own = ClientState.ownState();
+		for (Snapshot.Seat seat : own.seats()) {
+			if (id.equals(seat.uuid())) {
+				return seat.name();
 			}
 		}
-		if (id.equals(ClientState.str(ClientState.ownState(), "storytellerId", ""))) {
-			return ClientState.str(ClientState.ownState(), "storyteller", "Storyteller");
+		if (id.equals(own.storytellerId())) {
+			return own.storyteller() == null ? "Storyteller" : own.storyteller();
 		}
 		PlayerInfo info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(who);
 		return info == null ? "?" : info.getProfile().name();

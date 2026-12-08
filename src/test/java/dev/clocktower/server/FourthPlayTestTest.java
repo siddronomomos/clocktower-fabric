@@ -2,8 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,10 +75,10 @@ class FourthPlayTestTest {
 		return commands.stream().filter(c -> c.contains(text)).toList();
 	}
 
-	private static JsonObject seat(JsonObject state, int id) {
-		for (JsonElement seat : state.getAsJsonArray("seats")) {
-			if (seat.getAsJsonObject().get("id").getAsInt() == id) {
-				return seat.getAsJsonObject();
+	private static Snapshot.Seat seat(Snapshot state, int id) {
+		for (var seat : state.seats()) {
+			if (seat.id() == id) {
+				return seat;
 			}
 		}
 		throw new AssertionError("no seat " + id);
@@ -87,7 +86,7 @@ class FourthPlayTestTest {
 
 	/** Whether this person's grimoire has the player in that seat alive. */
 	private boolean alive(Actor who, int seatId) {
-		return seat(chat.lastState(who.id()), seatId).get("alive").getAsBoolean();
+		return seat(chat.lastState(who.id()), seatId).alive();
 	}
 
 	private int seatOf(int n) {
@@ -95,9 +94,9 @@ class FourthPlayTestTest {
 	}
 
 	private int seatOf(String name) {
-		for (JsonElement seat : chat.lastState(host.id()).getAsJsonArray("seats")) {
-			if (seat.getAsJsonObject().get("name").getAsString().equals(name)) {
-				return seat.getAsJsonObject().get("id").getAsInt();
+		for (var seat : chat.lastState(host.id()).seats()) {
+			if (seat.name().equals(name)) {
+				return seat.id();
 			}
 		}
 		throw new AssertionError("no " + name);
@@ -108,15 +107,15 @@ class FourthPlayTestTest {
 	@Test
 	void aDeathInTheNightIsTheTownsToLearnAtDawn() {
 		int seat = seatOf(2);
-		int threshold = chat.lastState(p(1).id()).get("threshold").getAsInt();
+		int threshold = chat.lastState(p(1).id()).threshold();
 		commands.clear();
 		controller.kill(host, "Player2");
 		ticks(2);
 		assertFalse(alive(host, seat), "the Grimoire has them dead");
-		assertEquals(threshold - 1, chat.lastState(host.id()).get("threshold").getAsInt(), "and counts the votes without them");
+		assertEquals(threshold - 1, chat.lastState(host.id()).threshold(), "and counts the votes without them");
 		assertTrue(alive(p(1), seat), "another player doesn't see it");
 		assertTrue(alive(p(2), seat), "nor do they themself: they wake up dead");
-		assertEquals(threshold, chat.lastState(p(1).id()).get("threshold").getAsInt(), "the votes needed don't give it away");
+		assertEquals(threshold, chat.lastState(p(1).id()).threshold(), "the votes needed don't give it away");
 		assertTrue(matching("ct_cushion,tag=ct_s" + seat).isEmpty() && matching("ct_label,tag=ct_s" + seat).isEmpty(),
 			"their seat in the world stays as it was: " + commands);
 		chat.clear();
@@ -128,7 +127,7 @@ class FourthPlayTestTest {
 		controller.next(host); // dawn
 		assertFalse(alive(p(1), seat), "at dawn everyone knows");
 		assertFalse(alive(p(2), seat));
-		assertEquals(threshold - 1, chat.lastState(p(1).id()).get("threshold").getAsInt());
+		assertEquals(threshold - 1, chat.lastState(p(1).id()).threshold());
 		assertTrue(chat.received(p(1).id(), "Player2 died last night."));
 		// Their seat turns in the death's show, not before: it keeps its look until the reaper strikes.
 		assertTrue(matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "not yet: " + matching("ct_cushion,tag=ct_s" + seat));
@@ -179,7 +178,7 @@ class FourthPlayTestTest {
 		assertTrue(matching("\"ct_revive_" + seat + "\"").isEmpty(), "the revival waits for it");
 		ticks(Controller.NIGHT_DEATH_TICKS);
 		assertFalse(matching("\"ct_revive_" + seat + "\"").isEmpty(), "then they are seen coming back");
-		assertEquals("[\"Player2\"]", chat.lastState(host.id()).get("nightRevivals").toString());
+		assertEquals(List.of("Player2"), chat.lastState(host.id()).nightRevivals());
 	}
 
 	@Test
@@ -188,10 +187,10 @@ class FourthPlayTestTest {
 		controller.next(host); // day 1
 		controller.kill(host, "Player2");
 		controller.next(host); // night 2
-		boolean ghost = seat(chat.lastState(p(1).id()), seat).get("ghost").getAsBoolean();
+		boolean ghost = seat(chat.lastState(p(1).id()), seat).ghost();
 		controller.revive(host, "Player2");
 		ticks(2);
-		assertEquals(ghost, seat(chat.lastState(p(1).id()), seat).get("ghost").getAsBoolean(), "their ghost vote looks as it did");
+		assertEquals(ghost, seat(chat.lastState(p(1).id()), seat).ghost(), "their ghost vote looks as it did");
 		controller.kill(host, "Player2");
 		ticks(2);
 		assertFalse(alive(p(1), seat));
@@ -202,7 +201,7 @@ class FourthPlayTestTest {
 		assertTrue(chat.received(p(1).id(), "Nobody died last night."), chat.texts(p(1).id()).toString());
 		assertFalse(chat.received(p(1).id(), "come back to life"));
 		assertTrue(matching("ct_night").isEmpty() && matching("ct_revive").isEmpty(), "nothing to show");
-		assertEquals("[]", chat.lastState(host.id()).get("nightDeaths").toString());
+		assertEquals(List.of(), chat.lastState(host.id()).nightDeaths());
 	}
 
 	// ------------------------------------------------------------ joining a game that is under way
@@ -285,11 +284,11 @@ class FourthPlayTestTest {
 		int seat = seatOf(2);
 		controller.kill(host, "Player2");
 		ticks(2);
-		JsonObject lobby = chat.lastState(watcher.id());
+		var lobby = chat.lastState(watcher.id());
 		assertNotNull(lobby, "the watcher has the lobby's state");
-		assertTrue(seat(lobby, seat).get("alive").getAsBoolean(), "alive until dawn");
+		assertTrue(seat(lobby, seat).alive(), "alive until dawn");
 		controller.next(host);
 		ticks(2);
-		assertFalse(seat(chat.lastState(watcher.id()), seat).get("alive").getAsBoolean());
+		assertFalse(seat(chat.lastState(watcher.id()), seat).alive());
 	}
 }

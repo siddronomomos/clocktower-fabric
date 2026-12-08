@@ -1,5 +1,7 @@
 package dev.clocktower.server;
 
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Team;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -162,13 +164,13 @@ public final class IconPack {
 	 * The icon keys to try for a character, best first: its own icon in the wanted
 	 * alignment, its own in any alignment, then the fallbacks for its type.
 	 *
-	 * @param type the character type in lower case ("townsfolk", "demon", "fabled" ...), or null
-	 * @param team "good", "evil", or anything else for neutral
+	 * @param type the character type, or null
+	 * @param team the alignment, or null for neutral
 	 */
-	public static List<String> candidates(String characterId, String type, String team) {
-		String wanted = "good".equals(team) ? "g" : "evil".equals(team) ? "e" : "n";
+	public static List<String> candidates(String characterId, CharacterType type, Team team) {
+		String wanted = team == Team.GOOD ? "g" : team == Team.EVIL ? "e" : "n";
 		List<String> keys = new ArrayList<>();
-		for (String base : new String[] {characterId, type == null ? null : "_" + type, "_custom"}) {
+		for (String base : new String[] {characterId, type == null ? null : "_" + type.name().toLowerCase(Locale.ROOT), "_custom"}) {
 			if (base == null || base.isEmpty()) {
 				continue;
 			}

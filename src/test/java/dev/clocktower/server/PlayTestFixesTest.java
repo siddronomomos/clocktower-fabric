@@ -2,7 +2,8 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,14 +48,14 @@ class PlayTestFixesTest {
 		return players.get(n - 1);
 	}
 
-	private JsonObject me(int n) {
-		return chat.lastState(p(n).id()).getAsJsonObject("me");
+	private Snapshot.Me me(int n) {
+		return chat.lastState(p(n).id()).me();
 	}
 
-	private JsonObject seatForHost(int id) {
-		for (var seat : chat.lastState(host.id()).getAsJsonArray("seats")) {
-			if (seat.getAsJsonObject().get("id").getAsInt() == id) {
-				return seat.getAsJsonObject();
+	private Snapshot.Seat seatForHost(int id) {
+		for (var seat : chat.lastState(host.id()).seats()) {
+			if (seat.id() == id) {
+				return seat;
 			}
 		}
 		throw new AssertionError("no seat " + id);
@@ -65,32 +66,32 @@ class PlayTestFixesTest {
 		int heard = chat.lines(p(1).id()).size();
 		controller.handleAction(host, "{\"a\":\"assign\",\"seat\":1,\"character\":\"investigator\"}");
 		assertEquals(heard, chat.lines(p(1).id()).size(), "the player hears nothing");
-		assertEquals("empath", me(1).getAsJsonObject("char").get("id").getAsString(), "and their own screen still shows what they knew");
-		assertEquals("investigator", seatForHost(1).getAsJsonObject("char").get("id").getAsString(), "the grimoire has changed");
-		assertEquals("empath", seatForHost(1).getAsJsonObject("believes").get("id").getAsString(), "and shows what they still believe");
+		assertEquals("empath", me(1).character().id(), "and their own screen still shows what they knew");
+		assertEquals("investigator", seatForHost(1).character().id(), "the grimoire has changed");
+		assertEquals("empath", seatForHost(1).believes().id(), "and shows what they still believe");
 		assertTrue(chat.texts(host.id()).getLast().contains("haven't been told"));
 
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"you_are\",\"players\":[],\"characters\":[\"investigator\"]}");
-		assertEquals("investigator", me(1).getAsJsonObject("char").get("id").getAsString(), "the card told them");
-		assertTrue(seatForHost(1).get("believes").isJsonNull());
+		assertEquals("investigator", me(1).character().id(), "the card told them");
+		assertNull(seatForHost(1).believes());
 		assertTrue(chat.lines(p(1).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You are") && l.detail().equals("Investigator")));
 
 		// A changed alignment, too, is quiet until a card says it.
 		heard = chat.lines(p(1).id()).size();
 		controller.handleAction(host, "{\"a\":\"team\",\"seat\":1,\"team\":\"evil\"}");
 		assertEquals(heard, chat.lines(p(1).id()).size(), "the player hears nothing");
-		assertTrue(me(1).get("team").isJsonNull(), "their screen shows no alignment: a Empath thinks they are good");
-		assertEquals("evil", seatForHost(1).get("team").getAsString());
-		assertEquals("good", seatForHost(1).get("thinksTeam").getAsString(), "the grimoire knows they haven't been told");
+		assertNull(me(1).team(), "their screen shows no alignment: a Empath thinks they are good");
+		assertEquals(Team.EVIL, seatForHost(1).team());
+		assertEquals(Team.GOOD, seatForHost(1).thinksTeam(), "the grimoire knows they haven't been told");
 
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"your_alignment\",\"players\":[],\"characters\":[],\"text\":\"Evil\"}");
-		assertEquals("evil", me(1).get("team").getAsString());
-		assertEquals("evil", seatForHost(1).get("thinksTeam").getAsString());
+		assertEquals(Team.EVIL, me(1).team());
+		assertEquals(Team.EVIL, seatForHost(1).thinksTeam());
 
 		// "Tell them who they are" does both at once, with a card.
 		controller.handleAction(host, "{\"a\":\"assign\",\"seat\":2,\"character\":\"washerwoman\"}");
 		controller.handleAction(host, "{\"a\":\"reveal\",\"seat\":2}");
-		assertEquals("washerwoman", me(2).getAsJsonObject("char").get("id").getAsString());
+		assertEquals("washerwoman", me(2).character().id());
 		Line card = chat.lines(p(2).id()).stream().filter(l -> l.kind() == Line.Kind.CARD).reduce((a, b) -> b).orElseThrow();
 		assertEquals("You are", card.text());
 		assertEquals("Washerwoman, evil", card.detail(), "Player2 was the evil Poisoner: a new character does not change their alignment");
@@ -133,22 +134,22 @@ class PlayTestFixesTest {
 		controller.next(host); // day
 		commands.clear();
 		controller.handleAction(p(3), "{\"a\":\"hand\"}");
-		assertTrue(seatForHost(3).get("hand").getAsBoolean(), "highlighted in the Storyteller's grimoire");
-		assertFalse(seatForHost(2).get("hand").getAsBoolean());
+		assertTrue(seatForHost(3).hand(), "highlighted in the Storyteller's grimoire");
+		assertFalse(seatForHost(2).hand());
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Hand raised")), "and over their seat");
 		Line told = chat.lines(host.id()).stream().filter(l -> l.text().contains("Player3 raised their hand")).findFirst().orElseThrow();
 		assertEquals("/clocktower st tp 3", told.buttons().getFirst().command());
 
 		// The Storyteller can lower it; so can they; and a nomination lowers every hand: from then on a hand is a vote.
 		controller.handleAction(host, "{\"a\":\"hand.lower\",\"seat\":3}");
-		assertFalse(seatForHost(3).get("hand").getAsBoolean());
+		assertFalse(seatForHost(3).hand());
 		controller.handleAction(p(3), "{\"a\":\"hand\"}");
 		controller.handleAction(p(4), "{\"a\":\"hand\"}");
 		controller.nominate(host, "Player1", "Player2");
-		assertFalse(seatForHost(3).get("hand").getAsBoolean());
-		assertEquals(0, chat.lastState(host.id()).getAsJsonObject("vote").getAsJsonArray("hands").size(), "nobody has voted yet");
+		assertFalse(seatForHost(3).hand());
+		assertEquals(0, chat.lastState(host.id()).vote().hands().size(), "nobody has voted yet");
 		controller.handleAction(p(4), "{\"a\":\"hand\"}");
-		assertEquals("[4]", chat.lastState(host.id()).getAsJsonObject("vote").getAsJsonArray("hands").toString(), "now the same item votes");
+		assertEquals(List.of(4), chat.lastState(host.id()).vote().hands(), "now the same item votes");
 	}
 
 	@Test
@@ -185,7 +186,7 @@ class PlayTestFixesTest {
 
 		// Using one: the hand raises a hand, the grimoire and the bell open a screen.
 		controller.useItem(p(2), "hand");
-		assertTrue(seatForHost(2).get("hand").getAsBoolean());
+		assertTrue(seatForHost(2).hand());
 		controller.useItem(p(2), "grimoire");
 		controller.useItem(p(2), "ping");
 		assertEquals(List.of(p(2).id() + "  -1", p(2).id() + " ping -1"), chat.opened);

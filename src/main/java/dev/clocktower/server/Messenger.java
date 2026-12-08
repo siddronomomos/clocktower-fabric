@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.snapshot.Snapshot;
 import java.util.UUID;
 
 /** Delivers output to one player. Anything for players who aren't online is dropped. */
@@ -17,10 +18,10 @@ public interface Messenger {
 	}
 
 	/**
-	 * The player's latest grimoire state as JSON (see {@link Snapshots}), for the
-	 * grimoire screens. Players without the client mod can ignore it.
+	 * The player's latest state (see {@link Snapshots}), for the grimoire screens. Players without the client mod can
+	 * ignore it.
 	 */
-	default void state(UUID player, String json) {
+	default void state(UUID player, Snapshot state) {
 	}
 
 	/**

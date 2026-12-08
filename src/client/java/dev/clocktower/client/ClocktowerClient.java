@@ -72,7 +72,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			wasInAShow = inAShow;
 			if (grimoireWaiting) {
 				Screen current = client.gui.screen();
-				if (ClientState.obj(ClientState.ownState(), "grimoire") == null || current instanceof ShownGrimoireScreen) {
+				if (ClientState.ownState().grimoire() == null || current instanceof ShownGrimoireScreen) {
 					// Taken away again before they were free to look, or opened by themselves meanwhile.
 					grimoireWaiting = false;
 				} else if (!inAShow && (current == null || current instanceof GrimoireScreen)) {

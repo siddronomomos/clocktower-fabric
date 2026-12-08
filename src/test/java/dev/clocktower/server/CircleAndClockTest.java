@@ -2,7 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -71,13 +71,13 @@ class CircleAndClockTest {
 		controller.vote(p(4), true); // in time
 		controller.vote(p(1), true); // in time
 		controller.handleAction(host, "{\"a\":\"clock\"}");
-		JsonObject clock = chat.lastState(p(2).id()).getAsJsonObject("vote").getAsJsonObject("clock");
-		assertEquals(3, clock.get("countdown").getAsInt());
-		assertEquals("[4,5,1,2,3]", clock.getAsJsonArray("order").toString(), "starts after the nominee, ends with them");
+		var clock = chat.lastState(p(2).id()).vote().clock();
+		assertEquals(3, clock.countdown());
+		assertEquals(List.of(4, 5, 1, 2, 3), clock.order(), "starts after the nominee, ends with them");
 
 		int perPlayer = controller.settings().vote().ticksPerPlayer();
 		ticks(60 + perPlayer + 1); // countdown, then the hand reaches Player4
-		assertTrue(chat.lastState(p(4).id()).getAsJsonObject("vote").get("myVoteLocked").getAsBoolean());
+		assertTrue(chat.lastState(p(4).id()).vote().myVoteLocked());
 		controller.vote(p(4), false);
 		assertTrue(chat.texts(p(4).id(), Line.Kind.ERROR).getLast().contains("locked in"));
 
@@ -87,9 +87,9 @@ class CircleAndClockTest {
 		controller.vote(p(2), true); // the hand hasn't reached Player2 yet
 
 		ticks(perPlayer * 3 + 1);
-		assertFalse(chat.lastState(host.id()).get("vote").isJsonObject(), "the vote is counted when the hand is back at the nominee");
+		assertNull(chat.lastState(host.id()).vote(), "the vote is counted when the hand is back at the nominee");
 		assertTrue(chat.received(p(1).id(), "Player3 received 3 votes"));
-		assertEquals(3, chat.lastState(p(1).id()).get("aboutToDie").getAsInt());
+		assertEquals(3, chat.lastState(p(1).id()).aboutToDie());
 	}
 
 	@Test
@@ -110,7 +110,7 @@ class CircleAndClockTest {
 	void theClockCanStartAtOnceAndCancellingStopsIt() {
 		controller.nominate(host, "Player1", "Player2");
 		controller.handleAction(host, "{\"a\":\"clock\",\"now\":true}");
-		assertEquals(0, chat.lastState(host.id()).getAsJsonObject("vote").getAsJsonObject("clock").get("countdown").getAsInt(),
+		assertEquals(0, chat.lastState(host.id()).vote().clock().countdown(),
 			"\"Start\": the hand sets off at once");
 		ticks(30);
 		controller.cancelVote(host);
@@ -221,7 +221,7 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("team join ct_marked @e[tag=ct_cushion,tag=ct_s3]"), "its glow is red: the colour of its team");
 		assertTrue(commands.contains("team join ct_marked @e[tag=ct_pad,tag=ct_s3]"), "the back of the chair glows red with it");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Marked for execution")));
-		assertTrue(chat.lastState(p(1).id()).get("aboutToDie").getAsInt() == 3, "players' screens show it too");
+		assertTrue(chat.lastState(p(1).id()).aboutToDie() == 3, "players' screens show it too");
 		// Player2 voted from the grave: the vote is spent, and its token is off their label without anyone taking it.
 		String label = commandsMatching("ct_label,tag=ct_s2").getLast();
 		assertTrue(label.contains("☠ Dead") && !label.contains(voteToken), label);
@@ -287,33 +287,33 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s5,limit=1] {text:{text:\"1\",color:\"green\",bold:1b}}"));
 		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s1,limit=1] {text:{text:\"2\",color:\"green\",bold:1b}}"));
 		assertFalse(commands.stream().anyMatch(c -> c.contains("ct_count,tag=ct_s4") && c.contains("green")), "no number without a vote");
-		JsonObject counts = chat.lastState(p(2).id()).getAsJsonObject("voteCounts");
-		assertEquals(1, counts.get("5").getAsInt(), "screens show the same numbers, after the vote too");
-		assertEquals(2, counts.get("1").getAsInt());
+		var counts = chat.lastState(p(2).id()).voteCounts();
+		assertEquals(1, counts.get(5), "screens show the same numbers, after the vote too");
+		assertEquals(2, counts.get(1));
 		commands.clear();
 		controller.nominate(host, "Player2", "Player4");
 		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s5,limit=1] {text:\"\"}"), "cleared at the next nomination");
-		assertEquals(0, chat.lastState(p(2).id()).getAsJsonObject("voteCounts").size());
+		assertEquals(0, chat.lastState(p(2).id()).voteCounts().size());
 	}
 
 	/** The clock's speed is only in settings.json; a reload changes it, even for a clock that is counting. */
 	@Test
 	void theClockSpeedComesFromSettingsAndAReloadChangesItWhileRunning() throws IOException {
-		assertFalse(chat.lastState(host.id()).has("clockSpeed"), "not in the grimoire");
+		assertFalse(SnapshotJson.write(chat.lastState(host.id())).contains("clockSpeed"), "not in the grimoire");
 		controller.handleAction(host, "{\"a\":\"clock.speed\",\"move\":1.5,\"pause\":1}");
 		assertEquals("Unknown action \"clock.speed\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 
 		controller.nominate(host, "Player1", "Player3");
 		controller.startClock(host);
 		ticks(61);
-		JsonObject clock = chat.lastState(p(1).id()).getAsJsonObject("vote").getAsJsonObject("clock");
-		assertEquals(12, clock.get("move").getAsInt(), "0.6 seconds by default");
+		var clock = chat.lastState(p(1).id()).vote().clock();
+		assertEquals(12, clock.move(), "0.6 seconds by default");
 
 		Path folder = Files.createDirectories(config.resolve("reload"));
 		Files.writeString(folder.resolve(Settings.FILE_NAME), "{\"vote\": {\"moveSeconds\": 1.5, \"pauseSeconds\": 1}}");
 		controller.reload(host, () -> ServerData.load(folder));
 		ticks(25); // the hand finishes this move and stop, then takes the new speed
-		assertEquals(30, chat.lastState(p(1).id()).getAsJsonObject("vote").getAsJsonObject("clock").get("move").getAsInt());
+		assertEquals(30, chat.lastState(p(1).id()).vote().clock().move());
 	}
 
 	@Test
@@ -364,7 +364,7 @@ class CircleAndClockTest {
 		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
 		// How it ends is the show's to tell: the chat says it only once the axe has stopped.
 		assertFalse(chat.received(p(1).id(), "Player2 does not die."), "the chat doesn't give the ending away");
-		assertTrue(chat.lastState(p(1).id()).getAsJsonArray("seats").get(1).getAsJsonObject().get("alive").getAsBoolean());
+		assertTrue(chat.lastState(p(1).id()).seats().get(1).alive());
 		ticks(Execution.AXE_CHOP - 1);
 		assertFalse(chat.received(p(1).id(), "Player2 does not die."));
 		ticks(1);
@@ -386,9 +386,9 @@ class CircleAndClockTest {
 
 	@Test
 	void theStorytellerChangesTheSettingsInGameAndTheyAreSaved() throws IOException {
-		JsonObject shown = chat.lastState(host.id()).getAsJsonObject("settings");
+		var shown = chat.lastState(host.id()).settings();
 		assertEquals(0.6, shown.getAsJsonObject("vote").get("moveSeconds").getAsDouble(), 1e-9, "the grimoire gets the settings");
-		assertFalse(chat.lastState(p(1).id()).has("settings"), "players don't");
+		assertNull(chat.lastState(p(1).id()).settings(), "players don't");
 
 		controller.nominate(host, "Player1", "Player3");
 		controller.startClock(host);
@@ -397,7 +397,7 @@ class CircleAndClockTest {
 			+ "\"execution\":{\"style\":\"pyre\"},\"circle\":{\"x\":999,\"radius\":6}}}");
 		assertTrue(chat.received(host.id(), "Settings saved."));
 		ticks(25);
-		assertEquals(30, chat.lastState(p(1).id()).getAsJsonObject("vote").getAsJsonObject("clock").get("move").getAsInt(),
+		assertEquals(30, chat.lastState(p(1).id()).vote().clock().move(),
 			"a running clock takes the new speed");
 		Settings saved = Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>());
 		assertEquals(1.5, saved.vote().moveSeconds(), 1e-9, "saved to settings.json");

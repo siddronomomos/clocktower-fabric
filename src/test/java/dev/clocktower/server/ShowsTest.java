@@ -118,8 +118,8 @@ class ShowsTest {
 	@Test
 	void judgementSwapsTheBodyAndItsBonesBySizeAndMovesNeither() {
 		controller.execute(host, "Player2", true, "judgement");
-		if (chat.lastState(host.id()).has("warning")) {
-			controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+		if (chat.lastState(host.id()).warning() != null) {
+			controller.confirm(host, chat.lastState(host.id()).warning().id());
 		}
 		ticks(Execution.END + 5);
 		// The bones wait inside the body, too small to see; each flash swaps their sizes. Nothing is whisked off and
@@ -185,7 +185,7 @@ class ShowsTest {
 		commands.clear();
 		controller.revive(host, "Player2");
 		controller.execute(host, "Player2", false, "guillotine");
-		controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+		controller.confirm(host, chat.lastState(host.id()).warning().id());
 		// They get up only once slid out of the lunette, and aren't moved while they get up: a mannequin takes a while to
 		// stand up from lying down, and moved meanwhile it would fly out of the guillotine half lying. But the moment they
 		// are on their feet they are put back exactly where they lay: getting up, the game itself moves a figure to
@@ -260,8 +260,8 @@ class ShowsTest {
 		for (String style : List.of("pyre", "judgement")) {
 			commands.clear();
 			controller.execute(host, "Player3", true, style);
-			if (chat.lastState(host.id()).has("warning")) {
-				controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+			if (chat.lastState(host.id()).warning() != null) {
+				controller.confirm(host, chat.lastState(host.id()).warning().id());
 			}
 			ticks(Execution.END + 5);
 			List<String> bones = matching("\"ct_bones\"");
@@ -407,8 +407,8 @@ class ShowsTest {
 	private void execute(String style, boolean dies) {
 		commands.clear();
 		controller.execute(host, "Player3", dies, style);
-		if (chat.lastState(host.id()).has("warning")) {
-			controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+		if (chat.lastState(host.id()).warning() != null) {
+			controller.confirm(host, chat.lastState(host.id()).warning().id());
 		}
 		ticks(Execution.END + 5);
 	}
@@ -822,8 +822,8 @@ class ShowsTest {
 			"impalement", "boiling", "burial")) {
 			commands.clear();
 			controller.execute(host, "Player3", false, style);
-			if (chat.lastState(host.id()).has("warning")) {
-				controller.confirm(host, chat.lastState(host.id()).getAsJsonObject("warning").get("id").getAsInt());
+			if (chat.lastState(host.id()).warning() != null) {
+				controller.confirm(host, chat.lastState(host.id()).warning().id());
 			}
 			ticks(Execution.END + 5);
 			List<String> lit = matching("run data merge entity @s {brightness:{sky:15,block:0}}");
@@ -997,15 +997,15 @@ class ShowsTest {
 	@Test
 	void whoeverIsInAShowIsToldSoForTheShowsLens() {
 		// The mod on a player's computer shows a show through the lens it was staged for: it has to know they are in one.
-		assertFalse(chat.lastState(p(1).id()).get("watching").getAsBoolean());
+		assertFalse(chat.lastState(p(1).id()).watching());
 		controller.execute(host, "Player2", true, "axe");
 		ticks(2);
-		assertTrue(chat.lastState(p(1).id()).get("watching").getAsBoolean(), "one of its audience");
-		assertTrue(chat.lastState(p(2).id()).get("watching").getAsBoolean(), "the one it is about");
-		assertFalse(chat.lastState(host.id()).has("watching"), "the Storyteller watches as they like");
+		assertTrue(chat.lastState(p(1).id()).watching(), "one of its audience");
+		assertTrue(chat.lastState(p(2).id()).watching(), "the one it is about");
+		assertFalse(chat.lastState(host.id()).watching(), "the Storyteller watches as they like");
 		ticks(Execution.END + 5);
-		assertFalse(chat.lastState(p(1).id()).get("watching").getAsBoolean(), "told again when it is over");
-		assertFalse(chat.lastState(p(2).id()).get("watching").getAsBoolean());
+		assertFalse(chat.lastState(p(1).id()).watching(), "told again when it is over");
+		assertFalse(chat.lastState(p(2).id()).watching());
 	}
 
 	@Test
@@ -1022,7 +1022,7 @@ class ShowsTest {
 		assertEquals(0.5, Double.parseDouble(at[0]), 0.01, placed);
 		assertEquals(64 + Ending.OWN_SEAT_EYE - Show.EYE, Double.parseDouble(at[1]), 0.01, placed);
 		assertEquals(0.5 - 3 + Ending.OWN_SEAT_BEFORE, Double.parseDouble(at[2]), 0.01, placed);
-		assertTrue(chat.lastState(p(1).id()).get("watching").getAsBoolean(), "through the show's lens until the game is closed");
+		assertTrue(chat.lastState(p(1).id()).watching(), "through the show's lens until the game is closed");
 
 		// A reveal: everyone else is turned to the seat from wherever they are (they are free to fly round: not moved).
 		ticks(Ending.tokensSettled(5));

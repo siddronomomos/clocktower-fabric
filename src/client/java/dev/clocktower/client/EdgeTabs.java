@@ -1,9 +1,14 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -33,8 +38,9 @@ final class EdgeTabs {
 	static final String INFO = "info";
 	private static final String[][] LEFT = {{"text", "TEXT"}, {"npcs", "NPCS"}, {"bluffs", "BLUFFS"}};
 	private static final String[][] RIGHT = {{INFO, "INFO"}, {"characters", "CHARACTERS"}, {"first", "FIRST NIGHT"}, {"other", "OTHER NIGHTS"}};
-	private static final String[][] TYPES = {{"townsfolk", "Townsfolk"}, {"outsider", "Outsiders"}, {"minion", "Minions"}, {"demon", "Demons"},
-		{"traveller", "Travellers"}};
+	private static final List<Group> TYPES = List.of(new Group(CharacterType.TOWNSFOLK, "Townsfolk"),
+		new Group(CharacterType.OUTSIDER, "Outsiders"), new Group(CharacterType.MINION, "Minions"),
+		new Group(CharacterType.DEMON, "Demons"), new Group(CharacterType.TRAVELLER, "Travellers"));
 	/** The players who have a character, under its name on a night sheet: purple ink. */
 	private static final int IN_PLAY = 0xFF6A2AA0;
 
@@ -47,8 +53,12 @@ final class EdgeTabs {
 	private record Tab(String id, boolean leftSide, int x, int y, int h) {
 	}
 
+	/** A group of the character sheet: a type of character, and what more than one of them are called. */
+	private record Group(CharacterType type, String name) {
+	}
+
 	/** Something in a panel that can be hovered or clicked. */
-	record Hit(int x, int y, int w, int h, Runnable onClick, Runnable onRightClick, List<String> tip, JsonObject tipCharacter) {
+	record Hit(int x, int y, int w, int h, Runnable onClick, Runnable onRightClick, List<String> tip, Snapshot.Character tipCharacter) {
 		boolean over(double mx, double my) {
 			return mx >= x && mx < x + w && my >= y && my < y + h;
 		}
@@ -290,7 +300,7 @@ final class EdgeTabs {
 
 	private int drawNpcs(GuiGraphicsExtractor g, int x, int y, int w) {
 		y = heading(g, "Fabled and Loric", x, y, Ui.GOLD);
-		List<JsonObject> npcs = ClientState.objects(ClientState.state(), "fabled");
+		List<Snapshot.Character> npcs = ClientState.state().fabled();
 		int tile = 30;
 		int columns = Math.max(1, (w + 4) / (tile + 4));
 		int shown = npcs.size() + (host.canAddNpc() ? 1 : 0);
@@ -307,10 +317,10 @@ final class EdgeTabs {
 				hits.add(new Hit(tx, ty, tile, tile, host::addNpc, null, List.of("Add a Fabled or Loric"), null));
 				continue;
 			}
-			JsonObject npc = npcs.get(i);
+			Snapshot.Character npc = npcs.get(i);
 			token(g, npc, null, tx, ty, tile);
-			Ui.centred(g, Ui.fit(ClientState.str(npc, "name", "?"), (int) ((tile + 2) / 0.5f)), tx + tile / 2, ty + tile + 2, 0.5f, Ui.TEXT, false);
-			List<String> tip = new ArrayList<>(List.of(ClientState.str(npc, "name", "?"), ClientState.str(npc, "ability", "")));
+			Ui.centred(g, Ui.fit(npc.name(), (int) ((tile + 2) / 0.5f)), tx + tile / 2, ty + tile + 2, 0.5f, Ui.TEXT, false);
+			List<String> tip = new ArrayList<>(List.of(npc.name(), npc.ability()));
 			if (host.canAddNpc()) {
 				tip.add("Click to take it out of the game");
 			}
@@ -325,16 +335,16 @@ final class EdgeTabs {
 		for (int i = 0; i < 3; i++) {
 			int slot = i;
 			int tx = x + i * (tile + 4);
-			JsonObject character = host.bluffAt(i);
+			Snapshot.Character character = host.bluffAt(i);
 			if (character == null) {
 				Ui.sprite(g, "seat", tx, y, tile, tile, 0xFF8A8A8A);
 				g.centeredText(Ui.font(), "?", tx + tile / 2, y + tile / 2 - 4, 0xFF4A3A2A);
 			} else {
 				token(g, character, Icons.usualTeam(character), tx, y, tile);
-				Ui.centred(g, Ui.fit(ClientState.str(character, "name", "?"), (int) ((tile + 2) / 0.5f)), tx + tile / 2, y + tile + 2, 0.5f, Ui.TEXT, false);
+				Ui.centred(g, Ui.fit(character.name(), (int) ((tile + 2) / 0.5f)), tx + tile / 2, y + tile + 2, 0.5f, Ui.TEXT, false);
 			}
 			List<String> tip = character == null ? List.of("Click to choose a character")
-				: List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", ""), "Click to change it; right-click to empty it");
+				: List.of(character.name(), character.ability(), "Click to change it; right-click to empty it");
 			hits.add(new Hit(tx, y, tile, tile + 8, () -> host.bluffClicked(slot, false), () -> host.bluffClicked(slot, true), tip, character));
 		}
 		y += tile + 12;
@@ -342,7 +352,7 @@ final class EdgeTabs {
 	}
 
 	/** A character token: the square tile with the character's icon on it. */
-	private static void token(GuiGraphicsExtractor g, JsonObject character, String team, int x, int y, int size) {
+	private static void token(GuiGraphicsExtractor g, Snapshot.Character character, Team team, int x, int y, int size) {
 		Ui.sprite(g, "seat", x, y, size, size);
 		int icon = Icons.crispSize((int) (size * 0.6));
 		Icons.draw(g, character, team, x + (size - icon) / 2, y + (size - icon) / 2, icon, Ui.WHITE);
@@ -353,26 +363,26 @@ final class EdgeTabs {
 	 * beside it, and each character's icon and name in its team's colour.
 	 */
 	private int drawCharacters(GuiGraphicsExtractor g, int x, int y, int w) {
-		String script = ClientState.str(ClientState.state(), "script", null);
+		String script = ClientState.state().script();
 		y = heading(g, Ui.fit(script == null ? "Characters" : script, w), x, y, 0xFF8E1E1E);
-		List<JsonObject> all = ClientState.objects(ClientState.state(), "characters");
+		List<Snapshot.Character> all = ClientState.state().characters();
 		int stripX = x - 3 - STRIP;
-		for (String[] type : TYPES) {
-			List<JsonObject> ofType = all.stream().filter(c -> type[0].equals(ClientState.str(c, "type", ""))).toList();
+		for (Group type : TYPES) {
+			List<Snapshot.Character> ofType = all.stream().filter(c -> c.type() == type.type()).toList();
 			if (ofType.isEmpty()) {
 				continue;
 			}
 			int groupTop = y;
-			for (JsonObject character : ofType) {
+			for (Snapshot.Character character : ofType) {
 				Icons.draw(g, character, Icons.usualTeam(character), x, y, 12, Ui.WHITE);
-				g.text(Ui.font(), Ui.fit(ClientState.str(character, "name", "?"), w - 16), x + 15, y + 2, GrimoireScreen.typeColor(type[0]), false);
+				g.text(Ui.font(), Ui.fit(character.name(), w - 16), x + 15, y + 2, GrimoireScreen.typeColor(type.type()), false);
 				hits.add(new Hit(x, y, w, 13, null, null,
-					List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", "")), character));
+					List.of(character.name(), character.ability()), character));
 				y += 14;
 			}
 			// One of a type is named as one ("Demon"); and a group is at least as tall as its name is long, so that
 			// the name is never cut short.
-			String label = (ofType.size() == 1 && type[1].endsWith("s") ? type[1].substring(0, type[1].length() - 1) : type[1])
+			String label = (ofType.size() == 1 && type.name().endsWith("s") ? type.name().substring(0, type.name().length() - 1) : type.name())
 				.toUpperCase(Locale.ROOT);
 			y = Math.max(y, groupTop + (int) Math.ceil(Ui.font().width(label) * 0.5f) + 2);
 			upward(g, label, stripX, groupTop, y - groupTop);
@@ -402,34 +412,33 @@ final class EdgeTabs {
 	 */
 	private int drawNight(GuiGraphicsExtractor g, int x, int y, int w, boolean first) {
 		Font font = Ui.font();
-		JsonObject state = ClientState.state();
+		Snapshot state = ClientState.state();
 		y = heading(g, first ? "First night" : "Other nights", x, y, 0xFF8E1E1E);
 		int stripX = x - 3 - STRIP;
-		Map<String, List<JsonObject>> inPlay = host.marksInPlay() ? inPlay(state) : Map.of();
-		String phase = ClientState.str(state, "phase", "");
-		boolean tonight = host.marksInPlay() && (first ? phase.equals("first_night") : phase.equals("night"));
-		List<JsonObject> steps = tonight ? ClientState.objects(state, "nightSheet") : List.of();
+		Map<String, List<Snapshot.Seat>> inPlay = host.marksInPlay() ? inPlay(state) : Map.of();
+		boolean tonight = host.marksInPlay() && state.phase() == (first ? Phase.FIRST_NIGHT : Phase.NIGHT);
+		List<Snapshot.SheetStep> steps = tonight ? state.nightSheet() : List.of();
 		int nameW = nightWide ? Math.min(96, w / 3) : w - 16;
-		for (JsonObject entry : ClientState.objects(ClientState.obj(state, "nightOrder"), first ? "first" : "other")) {
-			String kind = ClientState.str(entry, "kind", "character");
-			String id = ClientState.str(entry, "id", "");
-			String name = ClientState.str(entry, "name", "?");
-			String reminder = reminderText(ClientState.str(entry, "reminder", ""));
-			List<JsonObject> players = kind.equals("character") ? inPlay.getOrDefault(id, List.of()) : List.of();
+		Snapshot.NightOrder order = state.nightOrder();
+		for (Snapshot.NightOrderEntry entry : order == null ? List.<Snapshot.NightOrderEntry>of() : first ? order.first() : order.other()) {
+			NightStep.Kind kind = entry.kind();
+			String id = entry.id();
+			String name = entry.name();
+			String reminder = reminderText(entry.reminder());
+			List<Snapshot.Seat> players = kind == NightStep.Kind.CHARACTER ? inPlay.getOrDefault(id, List.of()) : List.of();
 			// Tonight's steps for this line: a marker's own, or one for each player with the character.
-			List<JsonObject> mine = new ArrayList<>();
-			for (JsonObject step : steps) {
-				String stepKind = ClientState.str(step, "kind", "");
-				if (kind.equals("character") ? stepKind.equals("character") && players.stream().anyMatch(p ->
-					ClientState.integer(p, "id", -1) == ClientState.integer(step, "seat", -2)) : stepKind.equals(kind)) {
+			List<Snapshot.SheetStep> mine = new ArrayList<>();
+			for (Snapshot.SheetStep step : steps) {
+				if (kind == NightStep.Kind.CHARACTER ? step.kind() == NightStep.Kind.CHARACTER && players.stream().anyMatch(p ->
+					p.id() == step.seat()) : step.kind() == kind) {
 					mine.add(step);
 				}
 			}
-			boolean done = !mine.isEmpty() && mine.stream().allMatch(s -> ClientState.bool(s, "done"));
-			boolean sleeps = !mine.isEmpty() && mine.stream().noneMatch(s -> ClientState.bool(s, "wakes"));
+			boolean done = !mine.isEmpty() && mine.stream().allMatch(s -> s.done());
+			boolean sleeps = !mine.isEmpty() && mine.stream().noneMatch(s -> s.wakes());
 			boolean marked = !players.isEmpty();
 			List<FormattedCharSequence> text = nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
-			List<String> who = players.stream().map(p -> ClientState.str(p, "name", "?")).toList();
+			List<String> who = players.stream().map(p -> p.name()).toList();
 			int rowH = Math.max(14 + (nightWide && marked ? 6 : 0), text.size() * 8 + 4);
 
 			int top = y;
@@ -438,15 +447,15 @@ final class EdgeTabs {
 				g.fill(stripX + 3, y + 4, stripX + STRIP - 3, y + 9, Ui.TEXT);
 				g.fill(stripX + 4, y + 3, stripX + STRIP - 4, y + 10, Ui.TEXT);
 			}
-			int colour = done || sleeps ? FADED : kind.equals("character") ? GrimoireScreen.typeColor(ClientState.str(entry, "type", "")) : Ui.INK;
-			if (kind.equals("character")) {
-				JsonObject character = Icons.characterById(id);
+			int colour = done || sleeps ? FADED : kind == NightStep.Kind.CHARACTER ? GrimoireScreen.typeColor(entry.type()) : Ui.INK;
+			if (kind == NightStep.Kind.CHARACTER) {
+				Snapshot.Character character = Icons.characterById(id);
 				Icons.draw(g, character, Icons.usualTeam(character), x + 1, y + 1, 12, done || sleeps ? 0xFFA09888 : Ui.WHITE);
 			} else {
 				g.centeredText(font, switch (kind) {
-					case "dusk" -> "☾";
-					case "dawn" -> "☀";
-					case "minion_info" -> "M";
+					case DUSK -> "☾";
+					case DAWN -> "☀";
+					case MINION_INFO -> "M";
 					default -> "D";
 				}, x + 7, y + 3, colour);
 			}
@@ -470,9 +479,9 @@ final class EdgeTabs {
 			if (!reminder.isEmpty()) {
 				tip.add(reminder);
 			}
-			for (JsonObject step : mine) {
-				if (!ClientState.bool(step, "wakes") && !ClientState.str(step, "why", "").isEmpty()) {
-					tip.add("Won't wake: " + ClientState.str(step, "why", ""));
+			for (Snapshot.SheetStep step : mine) {
+				if (!step.wakes() && !step.why().isEmpty()) {
+					tip.add("Won't wake: " + step.why());
 				}
 			}
 			Runnable click = null;
@@ -484,7 +493,7 @@ final class EdgeTabs {
 					host.openMenu(menu);
 				};
 			}
-			hits.add(new Hit(x, top, w, rowH, click, null, tip, kind.equals("character") ? Icons.characterById(id) : null));
+			hits.add(new Hit(x, top, w, rowH, click, null, tip, kind == NightStep.Kind.CHARACTER ? Icons.characterById(id) : null));
 		}
 		return y;
 	}
@@ -494,17 +503,16 @@ final class EdgeTabs {
 	 * out, and its "place a reminder token" mark shown as a dot.
 	 */
 	static String reminderText(String raw) {
-		return raw.replace("*", "").replace(":reminder:", "●").replaceAll("\\s+", " ").trim();
+		return raw == null ? "" : raw.replace("*", "").replace(":reminder:", "●").replaceAll("\\s+", " ").trim();
 	}
 
 	/** Which players have which character (the one they truly are, and the one they believe they are). */
-	private static Map<String, List<JsonObject>> inPlay(JsonObject state) {
-		Map<String, List<JsonObject>> out = new LinkedHashMap<>();
-		for (JsonObject seat : ClientState.objects(state, "seats")) {
-			for (String key : List.of("char", "believes")) {
-				JsonObject character = ClientState.obj(seat, key);
+	private static Map<String, List<Snapshot.Seat>> inPlay(Snapshot state) {
+		Map<String, List<Snapshot.Seat>> out = new LinkedHashMap<>();
+		for (Snapshot.Seat seat : state.seats()) {
+			for (Snapshot.Character character : Arrays.asList(seat.character(), seat.believes())) {
 				if (character != null) {
-					List<JsonObject> seats = out.computeIfAbsent(ClientState.str(character, "id", ""), k -> new ArrayList<>());
+					List<Snapshot.Seat> seats = out.computeIfAbsent(character.id(), k -> new ArrayList<>());
 					if (!seats.contains(seat)) {
 						seats.add(seat);
 					}

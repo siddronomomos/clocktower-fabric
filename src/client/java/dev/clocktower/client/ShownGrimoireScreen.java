@@ -1,8 +1,8 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,7 +18,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  */
 final class ShownGrimoireScreen extends StorytellerScreen {
 	private final Screen parent;
-	private JsonObject shown;
+	private Snapshot.ShownGrimoire shown;
 	private int shownVersion = -1;
 
 	ShownGrimoireScreen(Screen parent) {
@@ -26,16 +26,11 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	/** The Grimoire being shown, or null once it has been taken away. */
-	private JsonObject shown() {
+	private Snapshot.ShownGrimoire shown() {
 		if (shownVersion != ClientState.version() || shown == null) {
 			shownVersion = ClientState.version();
-			JsonObject own = ClientState.ownState();
-			shown = ClientState.obj(own, "grimoire");
-			if (shown != null) {
-				// What everyone has already: the script's characters and the order they wake in.
-				shown.add("characters", own.get("characters"));
-				shown.add("nightOrder", own.get("nightOrder"));
-			}
+			Snapshot own = ClientState.ownState();
+			shown = own.grimoire() == null ? null : own.grimoire().seenWith(own);
 		}
 		return shown;
 	}
@@ -114,7 +109,7 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	// ------------------------------------------------- looked at, never changed
 
 	@Override
-	protected void buildPanel(JsonObject s) {
+	protected void buildPanel(Snapshot s) {
 		heading("The Grimoire");
 		text("The Storyteller is showing you the Grimoire: every player's character, alignment and reminder tokens, as they are now.", WHITE);
 		text("It closes when the Storyteller takes it away, or when day comes. The Demon's bluffs aren't part of it.", GREY);
@@ -123,7 +118,7 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	@Override
-	protected String attention(JsonObject s) {
+	protected String attention(Snapshot s) {
 		return "";
 	}
 
@@ -134,19 +129,19 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	@Override
-	protected void seatClicked(JsonObject seat, boolean onTop) {
+	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
 	}
 
 	@Override
-	protected void seatMenu(JsonObject seat, CtMenu m) {
+	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
 	}
 
 	@Override
-	protected void seatMiddleClicked(JsonObject seat) {
+	protected void seatMiddleClicked(Snapshot.Seat seat) {
 	}
 
 	@Override
-	protected List<String> seatHints(JsonObject seat, boolean onTop) {
+	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
 		return List.of();
 	}
 
@@ -178,17 +173,17 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	@Override
-	protected boolean canAddTokens(JsonObject seat) {
+	protected boolean canAddTokens(Snapshot.Seat seat) {
 		return false;
 	}
 
 	@Override
-	protected boolean pointedAt(JsonObject seat) {
+	protected boolean pointedAt(Snapshot.Seat seat) {
 		return false;
 	}
 
 	@Override
-	protected boolean voteTokenClicked(JsonObject seat) {
+	protected boolean voteTokenClicked(Snapshot.Seat seat) {
 		return false;
 	}
 
@@ -212,6 +207,6 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	@Override
-	void nightRowMenu(List<JsonObject> steps, CtMenu m) {
+	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu m) {
 	}
 }

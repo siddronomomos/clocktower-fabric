@@ -1,13 +1,16 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,15 +35,15 @@ final class CharactersScreen extends Screen {
 	 * for words on dark, as on the HUD), and the glow round a chosen token, a darker one of the same hue.
 	 */
 	private static final List<Type> TYPES = List.of(
-		new Type("townsfolk", "Townsfolk", Ui.TOWNSFOLK, 0xFF4D7BB3),
-		new Type("outsider", "Outsiders", Ui.OUTSIDER, 0xFF3DBBCC),
-		new Type("minion", "Minions", Ui.MINION, 0xFFBE6F4F),
-		new Type("demon", "Demons", Ui.DEMON, 0xFFBE3F39));
+		new Type(CharacterType.TOWNSFOLK, "Townsfolk", Ui.TOWNSFOLK, 0xFF4D7BB3),
+		new Type(CharacterType.OUTSIDER, "Outsiders", Ui.OUTSIDER, 0xFF3DBBCC),
+		new Type(CharacterType.MINION, "Minions", Ui.MINION, 0xFFBE6F4F),
+		new Type(CharacterType.DEMON, "Demons", Ui.DEMON, 0xFFBE3F39));
 
-	private record Type(String id, String label, int words, int glow) {
+	private record Type(CharacterType type, String label, int words, int glow) {
 	}
 
-	private record Tile(JsonObject character, int x, int y, int size) {
+	private record Tile(Snapshot.Character character, int x, int y, int size) {
 	}
 
 	private final Screen parent;
@@ -53,14 +56,14 @@ final class CharactersScreen extends Screen {
 		super(Component.literal("Characters"));
 		this.parent = parent;
 		// What is on the table already is what is chosen to begin with.
-		for (JsonObject seat : ClientState.objects(ClientState.state(), "seats")) {
-			JsonObject character = ClientState.obj(seat, "char");
-			if (character != null && !"traveller".equals(ClientState.str(character, "type", ""))) {
-				chosen.add(ClientState.str(character, "id", ""));
+		for (Snapshot.Seat seat : ClientState.state().seats()) {
+			Snapshot.Character character = seat.character();
+			if (character != null && character.type() != CharacterType.TRAVELLER) {
+				chosen.add(character.id());
 			}
 			// A character that isn't dealt (the Drunk) is on the table as its reminder token.
-			for (JsonObject token : ClientState.objects(seat, "tokens")) {
-				String source = ClientState.str(token, "source", "");
+			for (Snapshot.Token token : seat.tokens()) {
+				String source = token.source();
 				if (notDealt(source)) {
 					chosen.add(source);
 				}
@@ -69,32 +72,32 @@ final class CharactersScreen extends Screen {
 	}
 
 	private static boolean notDealt(String id) {
-		return ClientState.objects(ClientState.state(), "characters").stream()
-			.anyMatch(c -> id.equals(ClientState.str(c, "id", "")) && ClientState.bool(c, "notDealt"));
+		return ClientState.state().characters().stream()
+			.anyMatch(c -> c.id().equals(id) && c.notDealt());
 	}
 
 	/** How many of the chosen characters aren't dealt: each needs one more Townsfolk in its place. */
 	private int notDealtChosen() {
-		return (int) ClientState.objects(ClientState.state(), "characters").stream()
-			.filter(c -> ClientState.bool(c, "notDealt") && chosen.contains(ClientState.str(c, "id", ""))).count();
+		return (int) ClientState.state().characters().stream()
+			.filter(c -> c.notDealt() && chosen.contains(c.id())).count();
 	}
 
 	private static int players() {
-		return (int) ClientState.objects(ClientState.state(), "seats").stream()
-			.filter(s -> !"traveller".equals(ClientState.str(ClientState.obj(s, "char"), "type", ""))).count();
+		return (int) ClientState.state().seats().stream()
+			.filter(s -> s.character() == null || s.character().type() != CharacterType.TRAVELLER).count();
 	}
 
-	private List<JsonObject> ofType(String type) {
-		List<JsonObject> list = new ArrayList<>(ClientState.objects(ClientState.state(), "characters").stream()
-			.filter(c -> type.equals(ClientState.str(c, "type", ""))).toList());
+	private List<Snapshot.Character> ofType(CharacterType type) {
+		List<Snapshot.Character> list = new ArrayList<>(ClientState.state().characters().stream()
+			.filter(c -> c.type() == type).toList());
 		if (sorted) {
-			list.sort(Comparator.comparing(c -> ClientState.str(c, "name", "")));
+			list.sort(Comparator.comparing(c -> c.name()));
 		}
 		return list;
 	}
 
-	private int chosenOf(String type) {
-		return (int) ofType(type).stream().filter(c -> chosen.contains(ClientState.str(c, "id", ""))).count();
+	private int chosenOf(CharacterType type) {
+		return (int) ofType(type).stream().filter(c -> chosen.contains(c.id())).count();
 	}
 
 	/**
@@ -102,24 +105,27 @@ final class CharactersScreen extends Screen {
 	 * two more; fewer, below 0).
 	 */
 	private int outsiderShift() {
-		JsonObject changes = ClientState.obj(ClientState.state(), "setupChanges");
+		Map<String, Integer> changes = ClientState.state().setupChanges();
 		int shift = 0;
 		for (String id : chosen) {
-			shift += ClientState.integer(changes, id, 0);
+			shift += changes.getOrDefault(id, 0);
 		}
 		return shift;
 	}
 
 	/** How many of a type the game needs, with what the chosen characters change. */
-	private int needed(String type) {
-		JsonObject usual = ClientState.obj(ClientState.state(), "distribution");
-		int townsfolk = ClientState.integer(usual, "townsfolk", 0);
-		int outsiders = ClientState.integer(usual, "outsider", 0);
+	private int needed(CharacterType type) {
+		// (None, for a table too small or too large for the table of numbers.)
+		Snapshot.Counts usual = Objects.requireNonNullElse(ClientState.state().distribution(), new Snapshot.Counts(0, 0, 0, 0));
+		int townsfolk = usual.townsfolk();
+		int outsiders = usual.outsider();
 		int changed = Math.clamp(outsiders + outsiderShift(), 0, townsfolk + outsiders);
 		return switch (type) {
-			case "townsfolk" -> townsfolk + outsiders - changed + notDealtChosen();
-			case "outsider" -> changed;
-			default -> ClientState.integer(usual, type, 0);
+			case TOWNSFOLK -> townsfolk + outsiders - changed + notDealtChosen();
+			case OUTSIDER -> changed;
+			case MINION -> usual.minion();
+			case DEMON -> usual.demon();
+			default -> 0;
 		};
 	}
 
@@ -143,7 +149,7 @@ final class CharactersScreen extends Screen {
 			perRow = Math.max(1, (perRowRoom + 4) / (tile + 4));
 			gridH = 0;
 			for (Type type : TYPES) {
-				int count = ofType(type.id()).size();
+				int count = ofType(type.type()).size();
 				gridH += Math.max(1, (count + perRow - 1) / perRow) * (tile + 4) + 4;
 			}
 			if (gridH + 21 + FOOTER + 8 <= height - 12) {
@@ -163,7 +169,7 @@ final class CharactersScreen extends Screen {
 	private int maxRow() {
 		int most = 1;
 		for (Type type : TYPES) {
-			most = Math.max(most, ofType(type.id()).size());
+			most = Math.max(most, ofType(type.type()).size());
 		}
 		return most;
 	}
@@ -219,19 +225,19 @@ final class CharactersScreen extends Screen {
 	private void shuffle() {
 		chosen.clear();
 		Random random = new Random();
-		for (String type : List.of("demon", "minion", "outsider", "townsfolk")) {
-			List<JsonObject> list = ofType(type);
+		for (CharacterType type : List.of(CharacterType.DEMON, CharacterType.MINION, CharacterType.OUTSIDER, CharacterType.TOWNSFOLK)) {
+			List<Snapshot.Character> list = ofType(type);
 			Collections.shuffle(list, random);
-			list.stream().limit(needed(type)).forEach(c -> chosen.add(ClientState.str(c, "id", "")));
+			list.stream().limit(needed(type)).forEach(c -> chosen.add(c.id()));
 		}
 		// The Drunk came up: one more Townsfolk goes in its place.
-		List<JsonObject> townsfolk = ofType("townsfolk");
+		List<Snapshot.Character> townsfolk = ofType(CharacterType.TOWNSFOLK);
 		Collections.shuffle(townsfolk, random);
-		for (JsonObject c : townsfolk) {
-			if (chosenOf("townsfolk") >= needed("townsfolk")) {
+		for (Snapshot.Character c : townsfolk) {
+			if (chosenOf(CharacterType.TOWNSFOLK) >= needed(CharacterType.TOWNSFOLK)) {
 				break;
 			}
-			chosen.add(ClientState.str(c, "id", ""));
+			chosen.add(c.id());
 		}
 		refreshAssign();
 	}
@@ -245,8 +251,8 @@ final class CharactersScreen extends Screen {
 		int tile = b.tile();
 		int y = b.top();
 		for (Type kind : TYPES) {
-			String type = kind.id();
-			List<JsonObject> list = ofType(type);
+			CharacterType type = kind.type();
+			List<Snapshot.Character> list = ofType(type);
 			int rows = Math.max(1, (list.size() + b.perRow() - 1) / b.perRow());
 			int have = chosenOf(type);
 			int want = needed(type);
@@ -255,14 +261,14 @@ final class CharactersScreen extends Screen {
 			Ui.centred(g, kind.label(), b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, kind.words(), false);
 			Ui.centred(g, have + " / " + want, b.x() + 6 + COUNTS_W / 2, countsY + 8, 1f, have == want ? 0xFF9FE0A0 : Ui.TEXT, false);
 			for (int i = 0; i < list.size(); i++) {
-				JsonObject character = list.get(i);
+				Snapshot.Character character = list.get(i);
 				int row = i / b.perRow();
 				int inRow = Math.min(b.perRow(), list.size() - row * b.perRow());
 				// Each row in the middle, as the app's.
 				int rowX = b.gridX() + (Math.min(b.perRow(), maxRow()) - inRow) * (tile + 4) / 2;
 				int x = rowX + (i % b.perRow()) * (tile + 4);
 				int ty = y + row * (tile + 4);
-				boolean picked = chosen.contains(ClientState.str(character, "id", ""));
+				boolean picked = chosen.contains(character.id());
 				boolean hover = Ui.inside(mx, my, x, ty, tile, tile);
 				int glow = kind.glow();
 				if (picked) {
@@ -278,8 +284,8 @@ final class CharactersScreen extends Screen {
 				// The name across the token's foot: all of it, on two lines where it has two words and one is too few
 				// (a token too small for two lines under its picture has it on one, cut short).
 				int room = (int) ((tile - 2) / 0.5f);
-				List<String> name = tile >= 28 ? Ui.nameLines(ClientState.str(character, "name", "?"), room)
-					: List.of(Ui.fit(ClientState.str(character, "name", "?"), room));
+				List<String> name = tile >= 28 ? Ui.nameLines(character.name(), room)
+					: List.of(Ui.fit(character.name(), room));
 				int band = ty + tile - 3 - name.size() * 5;
 				g.fill(x + 1, band, x + tile - 1, ty + tile - 2, 0xC0241A10);
 				for (int line = 0; line < name.size(); line++) {
@@ -297,9 +303,9 @@ final class CharactersScreen extends Screen {
 		}
 	}
 
-	private void tooltip(GuiGraphicsExtractor g, JsonObject character, int mx, int my) {
-		List<String> text = new ArrayList<>(List.of(ClientState.str(character, "name", "?"), ClientState.str(character, "ability", "")));
-		if (ClientState.bool(character, "notDealt")) {
+	private void tooltip(GuiGraphicsExtractor g, Snapshot.Character character, int mx, int my) {
+		List<String> text = new ArrayList<>(List.of(character.name(), character.ability()));
+		if (character.notDealt()) {
 			text.add("Nobody is dealt this token: choose one more Townsfolk. One of the Townsfolk gets its reminder token.");
 		}
 		Ui.tooltip(g, text, 200, mx, my, width, height);
@@ -318,7 +324,7 @@ final class CharactersScreen extends Screen {
 		}
 		for (Tile tile : tiles) {
 			if (Ui.inside(event.x(), event.y(), tile.x(), tile.y(), tile.size(), tile.size())) {
-				String id = ClientState.str(tile.character(), "id", "");
+				String id = tile.character().id();
 				if (!chosen.remove(id)) {
 					chosen.add(id);
 				}

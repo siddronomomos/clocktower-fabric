@@ -3,6 +3,7 @@ package dev.clocktower.client;
 import com.google.gson.JsonObject;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +40,8 @@ final class SettingsScreen extends Screen {
 
 	private final Screen parent;
 	private final JsonObject settings;
-	private final List<JsonObject> styles;
-	private final List<JsonObject> deathStyles;
+	private final List<Snapshot.Style> styles;
+	private final List<Snapshot.Style> deathStyles;
 	private final List<Label> labels = new ArrayList<>();
 	private final List<Swatch> swatches = new ArrayList<>();
 	private final List<Runnable> collect = new ArrayList<>();
@@ -62,7 +63,7 @@ final class SettingsScreen extends Screen {
 	private int noteX;
 	private int noteY;
 
-	SettingsScreen(Screen parent, JsonObject settings, List<JsonObject> styles, List<JsonObject> deathStyles) {
+	SettingsScreen(Screen parent, JsonObject settings, List<Snapshot.Style> styles, List<Snapshot.Style> deathStyles) {
 		super(Component.literal("Clocktower settings"));
 		this.parent = parent;
 		this.settings = settings == null ? new JsonObject() : settings;
@@ -237,29 +238,29 @@ final class SettingsScreen extends Screen {
 	}
 
 	/** The label of a style ("random" or one from the list). */
-	private static String label(List<JsonObject> list, String id) {
-		for (JsonObject s : list) {
-			if (id.equals(ClientState.str(s, "id", ""))) {
-				return ClientState.str(s, "label", id);
+	private static String label(List<Snapshot.Style> list, String id) {
+		for (Snapshot.Style s : list) {
+			if (id.equals(s.id())) {
+				return s.label();
 			}
 		}
 		return "Random";
 	}
 
-	private static String description(List<JsonObject> list, String id) {
-		for (JsonObject s : list) {
-			if (id.equals(ClientState.str(s, "id", ""))) {
-				return ClientState.str(s, "description", "");
+	private static String description(List<Snapshot.Style> list, String id) {
+		for (Snapshot.Style s : list) {
+			if (id.equals(s.id())) {
+				return s.description();
 			}
 		}
 		return "A different style each time.";
 	}
 
 	/** Random, then each style in turn. */
-	private static String next(List<JsonObject> list, String id) {
+	private static String next(List<Snapshot.Style> list, String id) {
 		List<String> ids = new ArrayList<>();
 		ids.add("random");
-		list.forEach(s -> ids.add(ClientState.str(s, "id", "")));
+		list.forEach(s -> ids.add(s.id()));
 		return ids.get((ids.indexOf(id) + 1) % ids.size());
 	}
 
@@ -304,9 +305,9 @@ final class SettingsScreen extends Screen {
 
 	/** Opens the settings for the current state, if it has them (Storytellers and hosts). */
 	static void open(Screen parent) {
-		JsonObject state = ClientState.state();
-		Minecraft.getInstance().setScreenAndShow(new SettingsScreen(parent, ClientState.obj(state, "settings"),
-			ClientState.objects(state, "executionStyles"), ClientState.objects(state, "nightDeathStyles")));
+		Snapshot state = ClientState.state();
+		Minecraft.getInstance().setScreenAndShow(new SettingsScreen(parent, state.settings(), state.executionStyles(),
+			state.nightDeathStyles()));
 	}
 
 	/** Numbers without trailing zeros: 0.6, 1, 2.5. */

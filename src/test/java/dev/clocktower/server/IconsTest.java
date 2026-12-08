@@ -2,6 +2,8 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Team;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -86,9 +88,9 @@ class IconsTest {
 	@Test
 	void theBestIconForACharacterIsTriedFirst() {
 		assertEquals(List.of("imp_e", "imp_n", "imp_g", "_demon_e", "_demon_n", "_demon_g", "_custom_e", "_custom_n", "_custom_g"),
-			IconPack.candidates("imp", "demon", "evil"));
-		assertEquals("chef_n", IconPack.candidates("chef", "townsfolk", null).getFirst(), "unknown alignment: the neutral icon");
-		assertEquals("_townsfolk_g", IconPack.candidates("empath", "townsfolk", "good").get(3), "then the type's icon");
+			IconPack.candidates("imp", CharacterType.DEMON, Team.EVIL));
+		assertEquals("chef_n", IconPack.candidates("chef", CharacterType.TOWNSFOLK, null).getFirst(), "unknown alignment: the neutral icon");
+		assertEquals("_townsfolk_g", IconPack.candidates("empath", CharacterType.TOWNSFOLK, Team.GOOD).get(3), "then the type's icon");
 	}
 
 	@Test

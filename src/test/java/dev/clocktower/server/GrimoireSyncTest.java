@@ -2,8 +2,11 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -37,33 +40,34 @@ class GrimoireSyncTest {
 		return players.get(n - 1);
 	}
 
-	private JsonObject stateOf(Actor actor) {
+	private Snapshot stateOf(Actor actor) {
 		return chat.lastState(actor.id());
 	}
 
 	@Test
 	void playersDontSeeTheirCharacterBeforeTheGameStarts() {
-		JsonObject me = stateOf(p(1)).getAsJsonObject("me");
-		assertTrue(me.get("char").isJsonNull());
+		var me = stateOf(p(1)).me();
+		assertNull(me.character());
 		controller.start(host);
-		assertEquals("empath", stateOf(p(1)).getAsJsonObject("me").getAsJsonObject("char").get("id").getAsString());
+		assertEquals("empath", stateOf(p(1)).me().character().id());
 	}
 
 	@Test
 	void playerStateHasNoOtherCharactersAlignmentsOrPrivateTokens() {
 		controller.start(host);
 		controller.addToken(host, "Player2", "Poisoned", "poisoned");
-		JsonObject state = stateOf(p(1));
-		assertEquals("player", state.get("role").getAsString());
-		for (JsonElement seat : state.getAsJsonArray("seats")) {
-			JsonObject s = seat.getAsJsonObject();
+		var state = stateOf(p(1));
+		assertEquals(Snapshot.Role.PLAYER, state.role());
+		assertEquals(0, state.publicTokens().size(), "private tokens stay private");
+		// What goes over the network to them:
+		JsonObject sent = JsonParser.parseString(SnapshotJson.write(state)).getAsJsonObject();
+		for (var seat : sent.getAsJsonArray("seats")) {
 			for (String hidden : List.of("char", "believes", "team", "tokens", "awake")) {
-				assertFalse(s.has(hidden), "a player's seat list must not include \"" + hidden + "\"");
+				assertFalse(seat.getAsJsonObject().has(hidden), "a player's seat list must not include \"" + hidden + "\"");
 			}
 		}
-		assertEquals(0, state.getAsJsonArray("publicTokens").size(), "private tokens stay private");
 		for (String key : List.of("suggestions", "nightSheet", "bluffs", "pendingInfo", "prompt", "warning", "scripts")) {
-			assertFalse(state.has(key), "player state must not include \"" + key + "\"");
+			assertFalse(sent.has(key), "player state must not include \"" + key + "\"");
 		}
 	}
 
@@ -72,49 +76,49 @@ class GrimoireSyncTest {
 	void publicTokensReachPlayersWithTheirCharacter() {
 		controller.start(host);
 		controller.addToken(host, "Player3", "Poisoned", "poisoned", "poisoner");
-		JsonObject st = stateOf(host);
-		int tokenId = st.getAsJsonArray("seats").get(2).getAsJsonObject().getAsJsonArray("tokens").get(0).getAsJsonObject().get("id").getAsInt();
+		var st = stateOf(host);
+		int tokenId = st.seats().get(2).tokens().get(0).id();
 		controller.handleAction(host, "{\"a\":\"token.public\",\"id\":" + tokenId + ",\"public\":true}");
-		JsonObject token = stateOf(p(1)).getAsJsonArray("publicTokens").get(0).getAsJsonObject();
-		assertEquals("Poisoned", token.get("label").getAsString());
-		assertEquals(3, token.get("seat").getAsInt());
-		assertEquals("poisoner", token.get("source").getAsString());
+		var token = stateOf(p(1)).publicTokens().get(0);
+		assertEquals("Poisoned", token.label());
+		assertEquals(3, token.seat());
+		assertEquals("poisoner", token.source());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The Storyteller places a \"Poisoned\" token by Player3."));
 		controller.handleAction(host, "{\"a\":\"token.public\",\"id\":" + tokenId + ",\"public\":false}");
-		assertEquals(0, stateOf(p(1)).getAsJsonArray("publicTokens").size(), "only while the Storyteller says so");
+		assertEquals(0, stateOf(p(1)).publicTokens().size(), "only while the Storyteller says so");
 		assertTrue(chat.received(host.id(), "\"Poisoned\" is now private."));
 	}
 
 	@Test
 	void storytellerStateHasTheWholeGrimoire() {
 		controller.start(host);
-		JsonObject st = stateOf(host);
-		assertEquals("storyteller", st.get("role").getAsString());
-		JsonObject seat2 = st.getAsJsonArray("seats").get(1).getAsJsonObject();
-		assertEquals("poisoner", seat2.getAsJsonObject("char").get("id").getAsString());
-		assertEquals("evil", seat2.get("team").getAsString());
-		assertTrue(st.getAsJsonArray("nightSheet").size() > 2);
-		assertEquals("tb", st.getAsJsonArray("scripts").get(0).getAsJsonObject().get("key").getAsString());
+		var st = stateOf(host);
+		assertEquals(Snapshot.Role.STORYTELLER, st.role());
+		var seat2 = st.seats().get(1);
+		assertEquals("poisoner", seat2.character().id());
+		assertEquals(Team.EVIL, seat2.team());
+		assertTrue(st.nightSheet().size() > 2);
+		assertEquals("tb", st.scripts().get(0).key());
 	}
 
 	@Test
 	void openPromptAndWarningsAreInTheStorytellersState() {
 		controller.start(host);
 		controller.handleAction(host, "{\"a\":\"prompt\",\"seat\":2}");
-		JsonObject prompt = stateOf(host).getAsJsonObject("prompt");
-		assertEquals(2, prompt.get("seat").getAsInt());
-		assertEquals(1, prompt.get("max").getAsInt());
+		var prompt = stateOf(host).prompt();
+		assertEquals(2, prompt.seat());
+		assertEquals(1, prompt.max());
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[1]}");
-		assertTrue(!stateOf(host).has("prompt") || stateOf(host).getAsJsonObject("prompt").get("seat").getAsInt() != 2,
+		assertTrue(stateOf(host).prompt() == null || stateOf(host).prompt().seat() != 2,
 			"closed once worked out (the night helper may have the next player's open)");
 		assertEquals("Place \"Poisoned\" on Player1 (until dusk)",
-			stateOf(host).getAsJsonArray("suggestions").get(0).getAsJsonObject().get("text").getAsString());
+			stateOf(host).suggestions().get(0).text());
 
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
-		JsonObject warning = stateOf(host).getAsJsonObject("warning");
-		assertEquals("Player2 has already acted tonight.", warning.getAsJsonArray("lines").get(0).getAsString());
-		controller.handleAction(host, "{\"a\":\"confirm\",\"id\":" + warning.get("id").getAsInt() + "}");
-		assertFalse(stateOf(host).has("warning"));
+		var warning = stateOf(host).warning();
+		assertEquals("Player2 has already acted tonight.", warning.lines().get(0));
+		controller.handleAction(host, "{\"a\":\"confirm\",\"id\":" + warning.id() + "}");
+		assertNull(stateOf(host).warning());
 	}
 
 	/** A player's guesses and reminder tokens (from a character, or their own words) are theirs alone, and kept. */
@@ -125,29 +129,29 @@ class GrimoireSyncTest {
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"Poisoned\",\"source\":\"Poisoner\"}");
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":3,\"label\":\"claims Ravenkeeper\",\"source\":\"\"}");
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":5,\"label\":\"trust\"}");
-		JsonObject mine = stateOf(p(1));
-		assertEquals("poisoner", mine.getAsJsonObject("guesses").get("2").getAsString());
-		var notes = mine.getAsJsonArray("notes");
+		var mine = stateOf(p(1));
+		assertEquals("poisoner", mine.guesses().get(2));
+		var notes = mine.notes();
 		assertEquals(3, notes.size());
-		assertEquals("poisoner", notes.get(0).getAsJsonObject().get("source").getAsString(), "a character's token shows its icon");
-		assertEquals("", notes.get(1).getAsJsonObject().get("source").getAsString(), "a custom token is text");
-		assertEquals("claims Ravenkeeper", notes.get(1).getAsJsonObject().get("label").getAsString());
-		assertEquals(0, stateOf(p(3)).getAsJsonArray("notes").size());
-		assertFalse(stateOf(host).toString().contains("claims Ravenkeeper"), "not even the Storyteller sees them");
+		assertEquals("poisoner", notes.get(0).source(), "a character's token shows its icon");
+		assertEquals("", notes.get(1).source(), "a custom token is text");
+		assertEquals("claims Ravenkeeper", notes.get(1).label());
+		assertEquals(0, stateOf(p(3)).notes().size());
+		assertFalse(SnapshotJson.write(stateOf(host)).contains("claims Ravenkeeper"), "not even the Storyteller sees them");
 
-		int id = notes.get(0).getAsJsonObject().get("id").getAsInt();
+		int id = notes.get(0).id();
 		controller.handleAction(p(1), "{\"a\":\"note.move\",\"id\":" + id + ",\"seat\":4}");
-		JsonObject moved = stateOf(p(1)).getAsJsonArray("notes").get(0).getAsJsonObject();
-		assertEquals(4, moved.get("seat").getAsInt());
-		assertEquals("poisoner", moved.get("source").getAsString(), "moving keeps its character");
+		var moved = stateOf(p(1)).notes().get(0);
+		assertEquals(4, moved.seat());
+		assertEquals("poisoner", moved.source(), "moving keeps its character");
 		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"X\",\"source\":\"nobody\"}");
 		assertEquals("Unknown character \"nobody\".", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
 
 		controller.playerLeft(p(1).id());
 		controller.playerJoined(p(1).id(), p(1).name());
-		assertEquals("trust", stateOf(p(1)).getAsJsonArray("notes").get(2).getAsJsonObject().get("label").getAsString(), "kept through a reconnect");
+		assertEquals("trust", stateOf(p(1)).notes().get(2).label(), "kept through a reconnect");
 		controller.handleAction(p(1), "{\"a\":\"note.remove\",\"id\":" + id + "}");
-		assertEquals(2, stateOf(p(1)).getAsJsonArray("notes").size());
+		assertEquals(2, stateOf(p(1)).notes().size());
 	}
 
 	@Test
@@ -155,12 +159,12 @@ class GrimoireSyncTest {
 		controller.start(host);
 		controller.next(host);
 		controller.nominate(host, "Player1", "Player2");
-		JsonObject vote = stateOf(p(3)).getAsJsonObject("vote");
-		assertTrue(vote.get("canVote").getAsBoolean());
-		assertFalse(vote.get("myHand").getAsBoolean());
+		var vote = stateOf(p(3)).vote();
+		assertTrue(vote.canVote());
+		assertFalse(vote.myHand());
 		controller.handleAction(p(3), "{\"a\":\"vote\",\"raised\":true}");
-		assertTrue(stateOf(p(3)).getAsJsonObject("vote").get("myHand").getAsBoolean());
-		assertEquals(1, stateOf(p(5)).getAsJsonObject("vote").getAsJsonArray("hands").size());
+		assertTrue(stateOf(p(3)).vote().myHand());
+		assertEquals(1, stateOf(p(5)).vote().hands().size());
 	}
 
 	@Test
@@ -190,7 +194,7 @@ class GrimoireSyncTest {
 	void endingTheGameClearsEveryonesGrimoire() {
 		controller.start(host);
 		controller.endGame(host);
-		assertEquals("none", stateOf(p(1)).get("role").getAsString());
-		assertEquals("none", stateOf(host).get("role").getAsString());
+		assertEquals(Snapshot.Role.NONE, stateOf(p(1)).role());
+		assertEquals(Snapshot.Role.NONE, stateOf(host).role());
 	}
 }

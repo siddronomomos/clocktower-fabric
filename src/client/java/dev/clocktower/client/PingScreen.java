@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -12,12 +13,12 @@ final class PingScreen {
 	}
 
 	static void open(Minecraft client) {
-		int own = ClientState.integer(ClientState.state(), "seatId", -1);
+		int own = ClientState.state().seatId();
 		List<PickerScreen.Option> options = new ArrayList<>();
-		for (var seat : ClientState.objects(ClientState.state(), "seats")) {
-			int id = ClientState.integer(seat, "id", -1);
+		for (Snapshot.Seat seat : ClientState.state().seats()) {
+			int id = seat.id();
 			if (id != own) {
-				options.add(new PickerScreen.Option(String.valueOf(id), ClientState.str(seat, "name", "?"), "Tells them you want to talk to them"));
+				options.add(new PickerScreen.Option(String.valueOf(id), seat.name(), "Tells them you want to talk to them"));
 			}
 		}
 		options.add(new PickerScreen.Option(STORYTELLER, "The Storyteller", "Tells the Storyteller you want to talk to them"));

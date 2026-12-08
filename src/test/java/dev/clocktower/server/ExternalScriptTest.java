@@ -2,9 +2,8 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Phase;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.script.Script;
 import java.io.IOException;
@@ -100,16 +99,15 @@ class ExternalScriptTest {
 		// The Storyteller finds it in their list, chooses it, and is shown its own rule.
 		act(controller, "{\"a\":\"new\"}");
 		List<String> listed = new ArrayList<>();
-		for (JsonElement e : chat.lastState(host.id()).getAsJsonArray("scripts")) {
-			JsonObject s = e.getAsJsonObject();
-			listed.add(s.get("key").getAsString() + "=" + s.get("name").getAsString());
+		for (var s : chat.lastState(host.id()).scripts()) {
+			listed.add(s.key() + "=" + s.name());
 		}
 		assertTrue(listed.contains("nightmarket=Night Market"), listed::toString);
 		act(controller, "{\"a\":\"script\",\"script\":\"nightmarket\"}");
 		assertTrue(chat.received(host.id(), "Using the script Night Market."));
 		assertTrue(chat.received(host.id(), "A rule of this script: The Stallholder is considered an Outsider."));
-		assertEquals("Night Market", chat.lastState(host.id()).get("script").getAsString());
-		assertEquals("doomsayer", chat.lastState(host.id()).getAsJsonArray("fabled").get(0).getAsJsonObject().get("id").getAsString(),
+		assertEquals("Night Market", chat.lastState(host.id()).script());
+		assertEquals("doomsayer", chat.lastState(host.id()).fabled().get(0).id(),
 			"the script's Fabled joins the game");
 
 		// And a game is dealt from it and started.
@@ -119,10 +117,10 @@ class ExternalScriptTest {
 		act(controller, "{\"a\":\"deal\"}");
 		controller.start(host);
 		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR));
-		JsonObject state = chat.lastState(host.id());
-		assertEquals("first_night", state.get("phase").getAsString());
-		for (JsonElement e : state.getAsJsonArray("seats")) {
-			String id = e.getAsJsonObject().getAsJsonObject("char").get("id").getAsString();
+		var state = chat.lastState(host.id());
+		assertEquals(Phase.FIRST_NIGHT, state.phase());
+		for (var e : state.seats()) {
+			String id = e.character().id();
 			assertTrue(ids.contains(id), id + " is on the script");
 		}
 		assertEquals(2, chat.texts(host.id()).stream().filter(t -> t.contains("A rule of this script:")).count(),

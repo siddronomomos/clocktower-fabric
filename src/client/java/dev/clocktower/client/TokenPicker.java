@@ -1,6 +1,6 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,10 +34,10 @@ final class TokenPicker {
 	 * @param here   the characters whose tokens are shown first
 	 * @param others every character, to list under "Other…" (those in {@code here} are left out)
 	 */
-	static void open(Screen parent, String title, List<JsonObject> here, List<JsonObject> others, Picked onPick) {
+	static void open(Screen parent, String title, List<Snapshot.Character> here, List<Snapshot.Character> others, Picked onPick) {
 		List<PickerScreen.Option> options = new ArrayList<>(tokens(here, Set.of()));
 		Set<String> hereIds = new LinkedHashSet<>();
-		here.forEach(c -> hereIds.add(ClientState.str(c, "id", "")));
+		here.forEach(c -> hereIds.add(c.id()));
 		List<PickerScreen.Option> rest = tokens(others, hereIds);
 		if (!rest.isEmpty()) {
 			options.add(new PickerScreen.Option(OTHER, "Other…", "Tokens of characters not listed here"));
@@ -61,18 +61,18 @@ final class TokenPicker {
 	}
 
 	/** Each character's reminder tokens (once each), skipping characters in {@code skip}. */
-	private static List<PickerScreen.Option> tokens(List<JsonObject> characters, Set<String> skip) {
+	private static List<PickerScreen.Option> tokens(List<Snapshot.Character> characters, Set<String> skip) {
 		Set<String> seen = new LinkedHashSet<>();
 		List<PickerScreen.Option> options = new ArrayList<>();
-		for (JsonObject owner : characters) {
-			String source = ClientState.str(owner, "id", "");
+		for (Snapshot.Character owner : characters) {
+			String source = owner.id();
 			if (source.isEmpty() || skip.contains(source)) {
 				continue;
 			}
-			for (String label : ClientState.strings(owner, "reminders")) {
+			for (String label : owner.reminders()) {
 				if (seen.add(source + "|" + label)) {
 					options.add(new PickerScreen.Option(source + "|" + label, label,
-						"From the " + ClientState.str(owner, "name", source), null, source));
+						"From the " + (owner.name() == null ? source : owner.name()), null, source));
 				}
 			}
 		}

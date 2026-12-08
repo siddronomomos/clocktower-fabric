@@ -92,8 +92,8 @@ class NightDeathTest {
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 		ticks(Controller.NIGHT_DEATH_TICKS);
 		assertTrue(commands.contains("kill @e[tag=ct_night_3]"));
-		assertTrue(chat.lastState(host.id()).get("nightDeathsShown").getAsBoolean());
-		assertEquals("[\"Player2\",\"Player3\"]", chat.lastState(host.id()).get("nightDeaths").toString());
+		assertTrue(chat.lastState(host.id()).nightDeathsShown());
+		assertEquals(List.of("Player2", "Player3"), chat.lastState(host.id()).nightDeaths());
 	}
 
 	@Test
@@ -142,11 +142,11 @@ class NightDeathTest {
 		controller.next(host);
 		ticks(200);
 		assertTrue(matching("ct_night").isEmpty(), "nothing at dawn");
-		assertFalse(chat.lastState(host.id()).get("nightDeathsShown").getAsBoolean(), "the grimoire offers the button");
+		assertFalse(chat.lastState(host.id()).nightDeathsShown(), "the grimoire offers the button");
 		controller.handleAction(host, "{\"a\":\"nightdeaths.show\"}");
 		ticks(5);
 		assertEquals(1, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size());
-		assertTrue(chat.lastState(host.id()).get("nightDeathsShown").getAsBoolean());
+		assertTrue(chat.lastState(host.id()).nightDeathsShown());
 	}
 
 	@Test
@@ -185,7 +185,7 @@ class NightDeathTest {
 	@Test
 	void deathsByDayAreNotNightDeathsAndAQuietNightShowsNothing() {
 		controller.next(host); // dawn: nobody died
-		assertEquals("[]", chat.lastState(host.id()).get("nightDeaths").toString());
+		assertEquals(List.of(), chat.lastState(host.id()).nightDeaths());
 		controller.handleAction(host, "{\"a\":\"nightdeaths.show\"}");
 		assertEquals("Nobody died last night.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		controller.kill(host, "Player1"); // by day
@@ -199,7 +199,7 @@ class NightDeathTest {
 	void everyStyleTagsItsPropsAndClearsThemAway() {
 		for (NightDeathStyle style : NightDeathStyle.values()) {
 			settings("{\"nightDeaths\":{\"style\":\"" + style.id() + "\"}}");
-			while (!chat.lastState(host.id()).get("phase").getAsString().contains("night")) {
+			while (!chat.lastState(host.id()).phase().isNight()) {
 				controller.next(host);
 			}
 			controller.kill(host, "Player2");

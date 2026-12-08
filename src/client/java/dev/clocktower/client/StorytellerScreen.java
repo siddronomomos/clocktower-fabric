@@ -1,18 +1,24 @@
 package dev.clocktower.client;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.clocktower.client.ui.CtButton;
+import dev.clocktower.client.ui.CtMenu;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import dev.clocktower.client.ui.CtButton;
-import dev.clocktower.client.ui.CtMenu;
 
 /**
  * The Storyteller's grimoire: every seat with its true character, believed
@@ -51,45 +57,50 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected String roleName() {
-		return "storyteller";
+	protected Snapshot.Role role() {
+		return Snapshot.Role.STORYTELLER;
+	}
+
+	/** The game's phase: setup, for a state that has none. */
+	private static Phase phase() {
+		return Objects.requireNonNullElse(ClientState.state().phase(), Phase.SETUP);
 	}
 
 	// ------------------------------------------------------------ panel
 
 	@Override
-	protected void buildPanel(JsonObject s) {
-		String phase = ClientState.str(s, "phase", "setup");
+	protected void buildPanel(Snapshot s) {
+		Phase phase = phase();
 		nightMain = null;
 
-		JsonObject warning = ClientState.obj(s, "warning");
+		Snapshot.Warning warning = s.warning();
 		if (warning != null) {
 			heading("Warning");
-			ClientState.strings(warning, "lines").forEach(line -> text(line, GOLD));
-			int id = ClientState.integer(warning, "id", 0);
+			warning.lines().forEach(line -> text(line, GOLD));
+			int id = warning.id();
 			buttons("Do it anyway", () -> ClientState.act("confirm", "id", id), "Cancel", () -> ClientState.act("warning.dismiss"));
 		}
 
-		JsonObject win = ClientState.obj(s, "pendingWin");
+		Snapshot.Result win = s.pendingWin();
 		if (win != null) {
 			heading("Win condition met");
-			text(capital(ClientState.str(win, "team", "")) + " wins? " + ClientState.str(win, "reason", ""), WHITE);
+			text(capital(win.team().displayName()) + " wins? " + win.reason(), WHITE);
 			buttons("Confirm win", () -> ClientState.act("win.confirm"), "Dismiss", () -> ClientState.act("win.dismiss"));
 		}
-		JsonObject result = ClientState.obj(s, "result");
-		if (result != null && phase.equals("ended")) {
+		Snapshot.Result result = s.result();
+		if (result != null && phase == Phase.ENDED) {
 			// The grimoire's reveal, as the app has it: a box in the middle of the table with its three buttons. Who won and
 			// who was who are the Storyteller's to show, in any order; what has been done is greyed.
-			boolean announced = ClientState.bool(result, "announced");
+			boolean announced = result.announced();
 			long hidden = unrevealed(s);
-			long dealt = ClientState.objects(s, "seats").stream().filter(seat -> ClientState.obj(seat, "char") != null).count();
+			long dealt = s.seats().stream().filter(seat -> seat.character() != null).count();
 			// Until anything has been shown the ending can be taken back (a wrong click); after that the box closes the game.
 			boolean untouched = !announced && hidden == dealt;
 			revealBox("Reveal Grimoire", "Reveal the game result and each player by clicking on their token. You can mouse over the token"
-				+ " to peek at their character.", "You chose: " + capital(ClientState.str(result, "team", "")) + " won");
+				+ " to peek at their character.", "You chose: " + capital(result.team().displayName()) + " won");
 			centre("Game result", CtButton.Style.PRIMARY, announced ? null : () -> ClientState.act("show.result"),
 				announced ? "Everyone has been shown who won" : "Shows everyone who won");
-			boolean turning = ClientState.objects(s, "seats").stream().anyMatch(seat -> ClientState.bool(seat, "revealing"));
+			boolean turning = s.seats().stream().anyMatch(seat -> seat.revealing());
 			centre("Remaining players", CtButton.Style.NORMAL, hidden == 0 ? null : () -> ClientState.act("show.characters"),
 				hidden > 0 ? "Reveals everyone who is still hidden, one after another"
 					: turning ? "They are being revealed, one after another" : "Everyone has been revealed");
@@ -101,7 +112,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 
 		handsSection(s);
-		if (phase.equals("first_night") || phase.equals("night")) {
+		if (phase.isNight()) {
 			// Tonight: what waits to be applied comes first (a later answer may depend on it), then the night helper.
 			suggestionSection(s);
 			tonightSection(s);
@@ -115,12 +126,12 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** The next step of the game, always under the circle. */
-	private void quickBar(JsonObject s, String phase) {
-		JsonObject vote = ClientState.obj(s, "vote");
+	private void quickBar(Snapshot s, Phase phase) {
+		Snapshot.Vote vote = s.vote();
 		if (vote != null) {
 			// The vote is run from the middle of the table, as in the app: the clock with its countdown or at once,
 			// then the count as it stands, or no vote at all.
-			if (ClientState.obj(vote, "clock") == null) {
+			if (vote.clock() == null) {
 				centre("Countdown", CtButton.Style.PRIMARY, () -> ClientState.act("clock"));
 				centre("Start", CtButton.Style.NORMAL, () -> ClientState.act("clock", "now", true));
 				centre("Count now", CtButton.Style.NORMAL, () -> ClientState.act("close"));
@@ -129,7 +140,7 @@ class StorytellerScreen extends GrimoireScreen {
 			return;
 		}
 		switch (phase) {
-			case "setup" -> {
+			case SETUP -> {
 				// Setup, as in the app: the seats, the edition, the Fabled and Loric, the characters; then send them out.
 				// (And the town, which the app has no need of: where the circle is built, the homes and the doors.)
 				quick(seatsMode ? "Seats ✔ (1)" : "Seats (1)", CtButton.Style.NORMAL, this::toggleSeatsMode);
@@ -138,10 +149,10 @@ class StorytellerScreen extends GrimoireScreen {
 				quick("NPCs (4)", CtButton.Style.NORMAL, this::pickFabled);
 				quick("Characters (5)", CtButton.Style.NORMAL, () -> minecraft.setScreenAndShow(new CharactersScreen(this)));
 				quick("Send characters", CtButton.Style.PRIMARY, () -> ClientState.act("start"));
-				if (ClientState.objects(s, "seats").isEmpty()) {
+				if (s.seats().isEmpty()) {
 					// An empty circle says how to fill it: whoever played the last game, as they sat; everyone who is
 					// online; or seats for people to take themselves.
-					int again = ClientState.integer(s, "lastCircle", 0);
+					int again = Objects.requireNonNullElse(s.lastCircle(), 0);
 					if (again > 0) {
 						centre("Same players again (" + again + ")", CtButton.Style.PRIMARY, () -> ClientState.act("seat.again"));
 					}
@@ -158,14 +169,14 @@ class StorytellerScreen extends GrimoireScreen {
 					centre("Clear all", CtButton.Style.DANGER, () -> ClientState.act("seat.clear", "all", true));
 				}
 			}
-			case "first_night", "night" -> quick("Dawn", CtButton.Style.PRIMARY, () -> ClientState.act("next"));
-			case "day" -> {
-				List<String> deaths = ClientState.strings(s, "nightDeaths");
-				List<String> revivals = ClientState.strings(s, "nightRevivals");
+			case FIRST_NIGHT, NIGHT -> quick("Dawn", CtButton.Style.PRIMARY, () -> ClientState.act("next"));
+			case DAY -> {
+				List<String> deaths = s.nightDeaths();
+				List<String> revivals = s.nightRevivals();
 				// The day's next step is the one that stands out: the night's deaths while they are still to be shown,
 				// then the nominations while the town is still talking, then dusk.
-				boolean toShow = !(deaths.isEmpty() && revivals.isEmpty()) && !ClientState.bool(s, "nightDeathsShown");
-				boolean talking = "discussion".equals(ClientState.str(ClientState.obj(s, "dayTimer"), "part", ""));
+				boolean toShow = !(deaths.isEmpty() && revivals.isEmpty()) && !s.nightDeathsShown();
+				boolean talking = s.dayTimer() != null && s.dayTimer().part() == Snapshot.DayTimer.Part.DISCUSSION;
 				if (toShow) {
 					// Only someone back from the dead last night: the button says so.
 					quick(deaths.isEmpty() ? "Show the revival" : "Show night deaths", CtButton.Style.PRIMARY, () -> ClientState.act("nightdeaths.show"));
@@ -173,7 +184,7 @@ class StorytellerScreen extends GrimoireScreen {
 				if (talking) {
 					quick("Start nominations", toShow ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("nominations"));
 				}
-				int marked = ClientState.integer(s, "aboutToDie", -1);
+				int marked = Objects.requireNonNullElse(s.aboutToDie(), -1);
 				quick(marked >= 0 ? "Dusk: execute " + seatName(marked) : "Dusk", toShow || talking ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY,
 					() -> ClientState.act("next"));
 			}
@@ -204,42 +215,42 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** After the game: how many players' characters haven't been shown to everyone yet. */
-	private static long unrevealed(JsonObject s) {
-		return ClientState.objects(s, "seats").stream()
-			.filter(seat -> ClientState.obj(seat, "char") != null && !ClientState.bool(seat, "shownToAll") && !ClientState.bool(seat, "revealing")).count();
+	private static long unrevealed(Snapshot s) {
+		return s.seats().stream()
+			.filter(seat -> seat.character() != null && !seat.shownToAll() && !seat.revealing()).count();
 	}
 
 	private static boolean ended() {
-		return "ended".equals(ClientState.str(ClientState.state(), "phase", ""));
+		return phase() == Phase.ENDED;
 	}
 
 	@Override
-	protected String attention(JsonObject s) {
+	protected String attention(Snapshot s) {
 		StringBuilder b = new StringBuilder();
-		JsonObject warning = ClientState.obj(s, "warning");
+		Snapshot.Warning warning = s.warning();
 		if (warning != null) {
-			b.append("w").append(ClientState.integer(warning, "id", 0));
+			b.append("w").append(warning.id());
 		}
-		if (ClientState.obj(s, "pendingWin") != null) {
+		if (s.pendingWin() != null) {
 			b.append("win");
 		}
-		if (ClientState.obj(s, "result") != null) {
+		if (s.result() != null) {
 			b.append("over");
 		}
-		JsonObject prompt = ClientState.obj(s, "prompt");
+		Snapshot.Prompt prompt = s.prompt();
 		if (prompt != null) {
-			b.append("p").append(ClientState.integer(prompt, "seat", -1)).append(ClientState.str(prompt, "label", ""));
+			b.append("p").append(prompt.seat()).append(prompt.label());
 		}
-		for (JsonObject info : ClientState.objects(s, "pendingInfo")) {
-			b.append("i").append(ClientState.integer(info, "seat", -1)).append(ClientState.str(info, "text", ""));
+		for (Snapshot.PendingInfo info : s.pendingInfo()) {
+			b.append("i").append(info.seat()).append(info.text());
 		}
-		for (JsonObject suggestion : ClientState.objects(s, "suggestions")) {
-			b.append("s").append(ClientState.integer(suggestion, "id", 0));
+		for (Snapshot.Suggestion suggestion : s.suggestions()) {
+			b.append("s").append(suggestion.id());
 		}
 		// The step the night helper is on: something to do, even where the mod has nothing to work out for it.
-		for (JsonObject step : ClientState.objects(s, "nightSheet")) {
-			if (ClientState.bool(step, "current")) {
-				b.append("n").append(ClientState.str(step, "key", ""));
+		for (Snapshot.SheetStep step : s.nightSheet()) {
+			if (step.current()) {
+				b.append("n").append(step.key());
 			}
 		}
 		// (A vote is shown in the middle of the table, so it doesn't open the panel.)
@@ -247,30 +258,30 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** By day: an ability a player has announced, open to be worked out. */
-	private void promptSection(JsonObject s) {
-		JsonObject prompt = ClientState.obj(s, "prompt");
+	private void promptSection(Snapshot s) {
+		Snapshot.Prompt prompt = s.prompt();
 		if (prompt == null) {
 			targets.clear();
 			chosenCharacter = null;
 			targetsForPromptSeat = -1;
 			return;
 		}
-		int seat = ClientState.integer(prompt, "seat", -1);
+		int seat = prompt.seat();
 		if (seat != targetsForPromptSeat) {
 			targets.clear();
 			chosenCharacter = null;
 			targetsForPromptSeat = seat;
 		}
-		heading(ClientState.str(prompt, "label", "Ability"));
-		List<String> warnings = ClientState.strings(prompt, "warnings");
+		heading(prompt.label());
+		List<String> warnings = prompt.warnings();
 		if (!warnings.isEmpty()) {
 			text(String.join(" · ", warnings), GOLD);
 		}
-		text(ClientState.str(prompt, "instruction", ""), GREY);
-		int max = ClientState.integer(prompt, "max", 0);
-		if (ClientState.bool(prompt, "automatic")) {
+		text(prompt.instruction(), GREY);
+		int max = prompt.max();
+		if (prompt.automatic()) {
 			if (max > 0) {
-				text((ClientState.integer(prompt, "min", 0) == 0 ? "May pick " : "Picks ") + max
+				text((prompt.min() == 0 ? "May pick " : "Picks ") + max
 					+ (targets.isEmpty() ? "" : ": " + String.join(", ", targets.stream().map(GrimoireScreen::seatName).toList())), targets.isEmpty() ? GREY : WHITE);
 			}
 			mainButtons("Work it out", () -> ClientState.act("act", "seat", seat, "targets", List.copyOf(targets)),
@@ -281,9 +292,9 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** By day: true answers that wait to be sent. */
-	private void infoSection(JsonObject s) {
-		for (JsonObject item : ClientState.objects(s, "pendingInfo")) {
-			int seat = ClientState.integer(item, "seat", -1);
+	private void infoSection(Snapshot s) {
+		for (Snapshot.PendingInfo item : s.pendingInfo()) {
+			int seat = item.seat();
 			heading(seatName(seat));
 			answer(item, seat);
 		}
@@ -297,18 +308,18 @@ class StorytellerScreen extends GrimoireScreen {
 	 * It names players and answers; it doesn't say how a character works. Nothing is told to a player, and nothing
 	 * changes in the grimoire, but by a button here.
 	 */
-	private void tonightSection(JsonObject s) {
-		List<JsonObject> steps = ClientState.objects(s, "nightSheet").stream()
-			.filter(step -> !Set.of("dusk", "dawn").contains(ClientState.str(step, "kind", ""))).toList();
-		JsonObject prompt = ClientState.obj(s, "prompt");
-		int promptSeat = prompt == null ? -1 : ClientState.integer(prompt, "seat", -1);
+	private void tonightSection(Snapshot s) {
+		List<Snapshot.SheetStep> steps = s.nightSheet().stream()
+			.filter(step -> step.kind() != NightStep.Kind.DUSK && step.kind() != NightStep.Kind.DAWN).toList();
+		Snapshot.Prompt prompt = s.prompt();
+		int promptSeat = prompt == null ? -1 : prompt.seat();
 		if (promptSeat != targetsForPromptSeat) {
 			targets.clear();
 			chosenCharacter = null;
 			targetsForPromptSeat = promptSeat;
 		}
-		JsonObject current = steps.stream().filter(step -> ClientState.bool(step, "current")).findFirst().orElse(null);
-		int currentSeat = current == null ? -1 : ClientState.integer(current, "seat", -1);
+		Snapshot.SheetStep current = steps.stream().filter(step -> step.current()).findFirst().orElse(null);
+		int currentSeat = current == null ? -1 : current.seat();
 		if (current != null) {
 			currentStep(s, current, prompt);
 		} else {
@@ -316,21 +327,21 @@ class StorytellerScreen extends GrimoireScreen {
 			text(steps.isEmpty() ? "Nobody wakes tonight." : "Everyone has been seen to.", GREY);
 		}
 		// An answer worked out for someone the helper isn't on: still the Storyteller's to send, or to leave.
-		for (JsonObject info : ClientState.objects(s, "pendingInfo")) {
-			int seat = ClientState.integer(info, "seat", -1);
+		for (Snapshot.PendingInfo info : s.pendingInfo()) {
+			int seat = info.seat();
 			if (seat != currentSeat) {
 				heading(seatName(seat));
 				answer(info, seat);
 			}
 		}
 		gap(6);
-		for (JsonObject step : steps) {
-			boolean here = ClientState.bool(step, "current");
-			boolean done = ClientState.bool(step, "done");
-			boolean wakes = ClientState.bool(step, "wakes");
-			String why = ClientState.str(step, "why", "");
-			String key = ClientState.str(step, "key", "");
-			listRow((done ? "✔ " : here ? "▶ " : "· ") + ClientState.str(step, "label", "") + (wakes || why.isEmpty() ? "" : " · " + why),
+		for (Snapshot.SheetStep step : steps) {
+			boolean here = step.current();
+			boolean done = step.done();
+			boolean wakes = step.wakes();
+			String why = step.why();
+			String key = step.key();
+			listRow((done ? "✔ " : here ? "▶ " : "· ") + step.label() + (wakes || why.isEmpty() ? "" : " · " + why),
 				here ? GOLD : done ? GREY : wakes ? WHITE : ASLEEP, () -> ClientState.act("night.go", "key", key));
 		}
 		if (nightMain != null && nightMain != CLICK_ONLY) {
@@ -340,18 +351,18 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** The step the night helper is on. */
-	private void currentStep(JsonObject s, JsonObject step, JsonObject prompt) {
-		String kind = ClientState.str(step, "kind", "");
-		String key = ClientState.str(step, "key", "");
-		int seat = ClientState.integer(step, "seat", -1);
+	private void currentStep(Snapshot s, Snapshot.SheetStep step, Snapshot.Prompt prompt) {
+		NightStep.Kind kind = step.kind();
+		String key = step.key();
+		int seat = step.seat();
 		Runnable skip = () -> ClientState.act("night.done", "key", key, "done", true);
-		heading("▶ " + ClientState.str(step, "label", ""));
-		if (kind.equals("minion_info") || kind.equals("demon_info")) {
-			stepButtons("Give", () -> ClientState.act(kind.equals("minion_info") ? "minioninfo" : "demoninfo"), "Skip", skip);
+		heading("▶ " + step.label());
+		if (kind == NightStep.Kind.MINION_INFO || kind == NightStep.Kind.DEMON_INFO) {
+			stepButtons("Give", () -> ClientState.act(kind == NightStep.Kind.MINION_INFO ? "minioninfo" : "demoninfo"), "Skip", skip);
 			return;
 		}
-		JsonObject info = ClientState.objects(s, "pendingInfo").stream().filter(i -> ClientState.integer(i, "seat", -1) == seat).findFirst().orElse(null);
-		boolean mine = prompt != null && ClientState.integer(prompt, "seat", -1) == seat && ClientState.bool(prompt, "automatic");
+		Snapshot.PendingInfo info = s.pendingInfo().stream().filter(i -> i.seat() == seat).findFirst().orElse(null);
+		boolean mine = prompt != null && prompt.seat() == seat && prompt.automatic();
 		if (info != null) {
 			boolean first = nightMain == null;
 			if (first) {
@@ -359,16 +370,16 @@ class StorytellerScreen extends GrimoireScreen {
 			}
 			answer(info, seat, first);
 		} else if (mine) {
-			List<String> warnings = ClientState.strings(prompt, "warnings");
+			List<String> warnings = prompt.warnings();
 			if (!warnings.isEmpty()) {
 				text(String.join(" · ", warnings), GOLD);
 			}
-			text(ClientState.str(prompt, "instruction", ""), GREY);
-			int min = ClientState.integer(prompt, "min", 0);
-			int max = ClientState.integer(prompt, "max", 0);
-			int characters = ClientState.integer(prompt, "characters", 0);
+			text(prompt.instruction(), GREY);
+			int min = prompt.min();
+			int max = prompt.max();
+			int characters = prompt.characters();
 			// (Asked of the player, unless the choice is one the Storyteller enters: what a dead player chose aloud, say.)
-			boolean asks = ClientState.bool(prompt, "ask");
+			boolean asks = prompt.ask();
 			if (max > 0 || characters > 0) {
 				// Their choice: what they answer with on their card is taken as it; or click the players in the circle.
 				List<String> chosen = new ArrayList<>(targets.stream().map(GrimoireScreen::seatName).toList());
@@ -434,12 +445,18 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** Whether the last card between the Storyteller and this player tonight is a question they haven't answered. */
 	private boolean waitingForAnswer(int seat) {
-		List<JsonObject> exchange = ClientState.objects(seatJson(seat), "exchange");
+		List<Snapshot.NightCard> exchange = exchange(seat);
 		if (exchange.isEmpty()) {
 			return false;
 		}
-		JsonObject last = exchange.getLast();
-		return !"player".equals(ClientState.str(last, "from", "")) && ASKING_CARDS.contains(ClientState.str(last, "card", ""));
+		Snapshot.NightCard last = exchange.getLast();
+		return last.from() != Snapshot.NightCard.From.PLAYER && ASKING_CARDS.contains(last.card());
+	}
+
+	/** Tonight's night cards between the Storyteller and this player, the latest last. */
+	private static List<Snapshot.NightCard> exchange(int seat) {
+		Snapshot.Seat found = seatById(seat);
+		return found == null ? List.of() : found.exchange();
 	}
 
 	/** What a prompt asks for, in a few words: "Picks 2", "May pick 1", "Picks 1 and a character", "Pick 1" (the Storyteller's own). */
@@ -457,9 +474,9 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	private static String characterName(String id) {
-		for (JsonObject c : ClientState.objects(ClientState.state(), "characters")) {
-			if (id.equals(ClientState.str(c, "id", ""))) {
-				return ClientState.str(c, "name", id);
+		for (Snapshot.Character c : ClientState.state().characters()) {
+			if (id.equals(c.id())) {
+				return c.name();
 			}
 		}
 		return id;
@@ -467,38 +484,38 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** Whether they have been asked tonight, and what they last answered: under their choice, while it is awaited. */
 	private void asked(int seat) {
-		List<JsonObject> exchange = ClientState.objects(seatJson(seat), "exchange");
+		List<Snapshot.NightCard> exchange = exchange(seat);
 		if (exchange.isEmpty()) {
 			return;
 		}
-		JsonObject last = exchange.getLast();
-		if ("player".equals(ClientState.str(last, "from", ""))) {
-			text("Answered: " + String.join(", ", ClientState.objects(last, "items").stream().map(i -> ClientState.str(i, "label", "")).toList()), WHITE);
+		Snapshot.NightCard last = exchange.getLast();
+		if (last.from() == Snapshot.NightCard.From.PLAYER) {
+			text("Answered: " + String.join(", ", last.items().stream().map(i -> i.label()).toList()), WHITE);
 		} else if (waitingForAnswer(seat)) {
 			text("Asked, no answer yet", GREY);
 		}
 	}
 
 	/** A true answer that waits to be sent: what may change it in a few words, the answer, and Send (or something else). */
-	private void answer(JsonObject info, int seat) {
+	private void answer(Snapshot.PendingInfo info, int seat) {
 		answer(info, seat, true);
 	}
 
 	/** {@code first}: its Send is the first button (the one the space bar presses); otherwise an ordinary one. */
-	private void answer(JsonObject info, int seat, boolean first) {
-		List<String> caveats = ClientState.strings(info, "caveats");
+	private void answer(Snapshot.PendingInfo info, int seat, boolean first) {
+		List<String> caveats = info.caveats();
 		if (!caveats.isEmpty()) {
 			text(String.join(" · ", caveats), GOLD);
 		}
-		String brief = ClientState.str(info, "brief", ClientState.str(info, "text", ""));
+		String brief = info.brief();
 		// The answer is the thing to read: large, unless it is a sentence (more than two lines of it, written large).
 		if (font.width(brief) <= panelWidth()) {
 			bigText(brief, PRIVATE);
 		} else {
 			text(brief, PRIVATE);
 		}
-		List<JsonObject> parts = ClientState.objects(info, "parts");
-		if (parts.stream().anyMatch(part -> "grimoire".equals(ClientState.str(part, "kind", "")))) {
+		List<Snapshot.Shown> parts = info.parts();
+		if (parts.stream().anyMatch(part -> "grimoire".equals(part.kind()))) {
 			// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
 			mainButtons("Show", () -> ClientState.act("sendinfo", "seat", seat), "Other…", () -> openCard(seat));
 			return;
@@ -513,23 +530,22 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	private void suggestionSection(JsonObject s) {
-		List<JsonObject> suggestions = ClientState.objects(s, "suggestions");
+	private void suggestionSection(Snapshot s) {
+		List<Snapshot.Suggestion> suggestions = s.suggestions();
 		if (suggestions.isEmpty()) {
 			return;
 		}
 		heading("To apply");
-		String phase = ClientState.str(s, "phase", "");
-		boolean night = phase.equals("night") || phase.equals("first_night");
-		for (JsonObject suggestion : suggestions) {
-			int id = ClientState.integer(suggestion, "id", 0);
-			text(capital(ClientState.str(suggestion, "text", "")), WHITE);
+		boolean night = phase().isNight();
+		for (Snapshot.Suggestion suggestion : suggestions) {
+			int id = suggestion.id();
+			text(capital(suggestion.text()), WHITE);
 			Runnable apply = () -> ClientState.act("apply", "id", id);
 			if (night && nightMain == null) {
 				// In the night this comes before the step below it (a later answer may depend on it): it is the first
 				// button, and the space bar's. Unless it ends the game: that is too much for a key pressed once too
 				// often, so the space bar waits there until it has been clicked, or dismissed.
-				boolean ends = ClientState.bool(suggestion, "ends");
+				boolean ends = suggestion.ends();
 				nightMain = ends ? CLICK_ONLY : apply;
 				mainButtons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
 				if (ends) {
@@ -551,75 +567,77 @@ class StorytellerScreen extends GrimoireScreen {
 			});
 			return;
 		}
-		if (selectedSeat == null || seatJson(selectedSeat) == null) {
+		if (selectedSeat == null || seatById(selectedSeat) == null) {
 			return;
 		}
 		int id = selectedSeat;
-		JsonObject seat = seatJson(id);
-		JsonObject character = ClientState.obj(seat, "char");
-		JsonObject believes = ClientState.obj(seat, "believes");
-		heading(ClientState.str(seat, "name", "?"));
-		icon(character, ClientState.str(seat, "team", null));
-		text((character == null ? "No character" : ClientState.str(character, "name", "?"))
-			+ (believes == null ? "" : " (believes " + ClientState.str(believes, "name", "?") + ")")
-			+ (ClientState.str(seat, "team", null) == null ? "" : ", " + ClientState.str(seat, "team", "")), WHITE);
+		Snapshot.Seat seat = seatById(id);
+		Snapshot.Character character = seat.character();
+		Snapshot.Character believes = seat.believes();
+		Team team = seat.team();
+		heading(seat.name());
+		icon(character, team);
+		text((character == null ? "No character" : character.name())
+			+ (believes == null ? "" : " (believes " + believes.name() + ")")
+			+ (team == null ? "" : ", " + team.displayName()), WHITE);
 		if (character != null) {
-			text(ClientState.str(character, "ability", ""), GREY);
+			text(character.ability(), GREY);
 		}
 		// A change the Storyteller made that the player hasn't been told of.
-		String thinks = ClientState.str(seat, "thinksTeam", null);
-		if (believes != null || (thinks != null && !thinks.equals(ClientState.str(seat, "team", thinks)))) {
-			text("Not told yet" + (thinks == null || thinks.equals(ClientState.str(seat, "team", thinks)) ? "" : ": they think they are " + thinks) + ".", GOLD);
+		Team thinks = seat.thinksTeam();
+		boolean misled = thinks != null && team != null && thinks != team;
+		if (believes != null || misled) {
+			text("Not told yet" + (misled ? ": they think they are " + thinks.displayName() : "") + ".", GOLD);
 			button("Tell them who they are", () -> ClientState.act("reveal", "seat", id));
 		}
 		// Their seat's home (where whoever sits there is sent) and its door (walking through it at night is its private
 		// voice group). They are the seat's, by its number: the Town screen sets them.
-		int number = ClientState.objects(ClientState.state(), "seats").indexOf(seat) + 1;
-		text("Seat " + number + "'s home: " + (ClientState.bool(seat, "home") ? "set" : "not set") + ". Door: "
-			+ (ClientState.bool(seat, "door") ? "set" : "not set") + ".", GREY);
-		String inside = ClientState.str(seat, "inside", null);
+		int number = ClientState.state().seats().indexOf(seat) + 1;
+		text("Seat " + number + "'s home: " + (seat.home() ? "set" : "not set") + ". Door: "
+			+ (seat.door() ? "set" : "not set") + ".", GREY);
+		String inside = seat.inside();
 		if (inside != null) {
 			text("Inside " + placeName(inside) + ".", 0xFFC8C8FF);
 		}
-		if (ClientState.bool(seat, "hand")) {
+		if (seat.hand()) {
 			text("✋ Their hand is up.", GOLD);
 			button("Lower their hand", () -> ClientState.act("hand.lower", "seat", id));
 		}
-		for (JsonObject token : ClientState.objects(seat, "tokens")) {
-			int tokenId = ClientState.integer(token, "id", 0);
-			boolean isPublic = ClientState.bool(token, "public");
-			text("Token: " + ClientState.str(token, "label", "") + (isPublic ? " (public)" : ""), 0xFFC8C8FF);
+		for (Snapshot.Token token : seat.tokens()) {
+			int tokenId = token.id();
+			boolean isPublic = token.isPublic();
+			text("Token: " + token.label() + (isPublic ? " (public)" : ""), 0xFFC8C8FF);
 			buttons(isPublic ? "Make private" : "Make public", () -> ClientState.act("token.public", "id", tokenId, "public", !isPublic),
 				"Remove", () -> ClientState.act("token.remove", "id", tokenId));
 		}
 	}
 
 	/** Who has a hand up to speak (outside a vote): the Storyteller sees it at the top of the drawer. */
-	private void handsSection(JsonObject s) {
-		List<String> up = ClientState.objects(s, "seats").stream().filter(seat -> ClientState.bool(seat, "hand"))
-			.map(seat -> ClientState.str(seat, "name", "?")).toList();
+	private void handsSection(Snapshot s) {
+		List<String> up = s.seats().stream().filter(seat -> seat.hand())
+			.map(seat -> seat.name()).toList();
 		if (!up.isEmpty()) {
 			text("✋ Hand up: " + String.join(", ", up), GOLD);
 		}
 	}
 
 	/** By day with no vote open, a second click on another player records a nomination. */
-	private static boolean canNominate(String phase) {
-		return phase.equals("day") && ClientState.obj(ClientState.state(), "vote") == null;
+	private static boolean canNominate(Phase phase) {
+		return phase == Phase.DAY && ClientState.state().vote() == null;
 	}
 
 	// ------------------------------------------------------------ the seat menu
 
 	@Override
-	protected void seatMenu(JsonObject seat, CtMenu m) {
-		int id = ClientState.integer(seat, "id", -1);
-		String phase = ClientState.str(ClientState.state(), "phase", "setup");
-		boolean setup = phase.equals("setup");
-		boolean night = phase.equals("first_night") || phase.equals("night");
-		boolean day = phase.equals("day");
-		boolean alive = ClientState.bool(seat, "alive");
+	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
+		int id = seat.id();
+		Phase phase = phase();
+		boolean setup = phase == Phase.SETUP;
+		boolean night = phase.isNight();
+		boolean day = phase == Phase.DAY;
+		boolean alive = seat.alive();
 
-		if (ClientState.bool(seat, "empty")) {
+		if (seat.empty()) {
 			// Nobody sits here: only what can be done with a seat. (There is nobody to follow, tell or go to.)
 			m.heading("Empty seat");
 			m.add("Seat a player here…", () -> pickNewcomer("Who takes " + seatName(id) + "?",
@@ -642,7 +660,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (!setup) {
 			m.heading(night ? "Tonight" : day ? "Today" : "Game");
 			if (night) {
-				if (ClientState.bool(seat, "awake")) {
+				if (seat.awake()) {
 					m.add("Put to sleep", () -> ClientState.act("sleep", "seat", id));
 				} else {
 					m.add("Wake", () -> ClientState.act("wake", "seat", id));
@@ -657,7 +675,7 @@ class StorytellerScreen extends GrimoireScreen {
 			}
 			if (day) {
 				// The count of a vote marks by the rules; this is for when you decide otherwise.
-				if (ClientState.integer(ClientState.state(), "aboutToDie", -1) == id) {
+				if (Objects.equals(ClientState.state().aboutToDie(), id)) {
 					m.add("Clear the mark", () -> ClientState.act("mark"));
 				} else {
 					m.add("Mark for execution", () -> ClientState.act("mark", "seat", id));
@@ -673,7 +691,7 @@ class StorytellerScreen extends GrimoireScreen {
 			}
 		}
 		m.heading("Player");
-		m.add(ClientState.integer(ClientState.state(), "following", -1) == id ? "Stop following" : "Follow",
+		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
 			() -> ClientState.act("follow", "seat", id));
 		m.add("Tell…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(id), "Private message", "",
 			t -> ClientState.act("tell", "seat", id, "text", t))));
@@ -681,13 +699,13 @@ class StorytellerScreen extends GrimoireScreen {
 		m.add("Teleport to them", () -> ClientState.act("tp", "seat", id));
 		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
 		m.add("Town: seats, homes, doors… (3)", () -> minecraft.setScreenAndShow(new TownScreen(this)));
-		if (ClientState.bool(ClientState.state(), "voice")) {
+		if (ClientState.state().voice()) {
 			m.add("Join their voice group", () -> ClientState.act("voice.join", "seat", id));
 			m.add("Let someone into their group…", () -> pickVisitor(id));
 		}
 		m.add("Substitute…", () -> pickNewcomer("Who takes " + seatName(id) + "'s seat?",
 			n -> ClientState.act("substitute", "seat", id, "player", n)));
-		if (ClientState.str(seat, "traveller", null) != null && !setup) {
+		if (seat.traveller() != null && !setup) {
 			m.add("Traveller leaves", () -> ClientState.act("leave", "seat", id));
 		}
 		if (setup) {
@@ -700,10 +718,10 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** Chooses a player to put into {@code host}'s voice group (a visit at night, say). */
 	private void pickVisitor(int host) {
-		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "seats").stream()
-			.filter(seat -> ClientState.integer(seat, "id", -1) != host)
-			.map(seat -> new PickerScreen.Option(String.valueOf(ClientState.integer(seat, "id", -1)), ClientState.str(seat, "name", "?"),
-				"Puts them in " + seatName(host) + "'s voice group", ClientState.obj(seat, "char")))
+		List<PickerScreen.Option> options = ClientState.state().seats().stream()
+			.filter(seat -> seat.id() != host)
+			.map(seat -> new PickerScreen.Option(String.valueOf(seat.id()), seat.name(),
+				"Puts them in " + seatName(host) + "'s voice group", seat.character()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "Who joins " + seatName(host) + "'s voice group?", options,
 			o -> ClientState.act("voice.bring", "seat", Integer.parseInt(o.id()), "to", host)));
@@ -728,12 +746,12 @@ class StorytellerScreen extends GrimoireScreen {
 	private void pickDeath(int seat) {
 		List<PickerScreen.Option> options = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
-		for (JsonObject c : charactersInPlay()) {
-			String source = ClientState.str(c, "id", "");
-			for (String label : ClientState.strings(c, "reminders")) {
+		for (Snapshot.Character c : charactersInPlay()) {
+			String source = c.id();
+			for (String label : c.reminders()) {
 				if (DEATH.matcher(label).find() && seen.add(source + "|" + label)) {
 					options.add(new PickerScreen.Option(source + "|" + label, label,
-						"From the " + ClientState.str(c, "name", source), null, source));
+						"From the " + c.name(), null, source));
 				}
 			}
 		}
@@ -750,18 +768,18 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** Every seat's true and believed character, and the Fabled and Loric in play. */
-	private static List<JsonObject> charactersInPlay() {
-		JsonObject s = ClientState.state();
-		List<JsonObject> inPlay = new ArrayList<>();
-		for (JsonObject other : ClientState.objects(s, "seats")) {
-			for (String key : List.of("char", "believes")) {
-				JsonObject c = ClientState.obj(other, key);
-				if (c != null) {
-					inPlay.add(c);
-				}
+	private static List<Snapshot.Character> charactersInPlay() {
+		Snapshot s = ClientState.state();
+		List<Snapshot.Character> inPlay = new ArrayList<>();
+		for (Snapshot.Seat other : s.seats()) {
+			if (other.character() != null) {
+				inPlay.add(other.character());
+			}
+			if (other.believes() != null) {
+				inPlay.add(other.believes());
 			}
 		}
-		inPlay.addAll(ClientState.objects(s, "fabled"));
+		inPlay.addAll(s.fabled());
 		return inPlay;
 	}
 
@@ -771,10 +789,10 @@ class StorytellerScreen extends GrimoireScreen {
 	 */
 	@Override
 	protected void cogMenu(CtMenu m) {
-		JsonObject s = ClientState.state();
-		String phase = ClientState.str(s, "phase", "setup");
-		boolean setup = phase.equals("setup");
-		boolean playing = !setup && !phase.equals("ended");
+		Snapshot s = ClientState.state();
+		Phase phase = phase();
+		boolean setup = phase == Phase.SETUP;
+		boolean playing = !setup && phase != Phase.ENDED;
 		// Three pages, as the app's menu: a new game, during the game, and the app (here, the server's settings).
 		m.page("New game", "+");
 		if (setup) {
@@ -783,14 +801,14 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 		// The circle, each seat's place, home spot and door, and the public places: all in one screen, kept with the world.
 		m.add("The town: seats, homes, doors…", "3", () -> minecraft.setScreenAndShow(new TownScreen(this)));
-		if (!phase.equals("ended")) {
+		if (phase != Phase.ENDED) {
 			m.add("Add Fabled or Loric", "4", this::pickFabled);
 		}
 		if (setup) {
 			m.add("Select characters", "5", () -> minecraft.setScreenAndShow(new CharactersScreen(this)));
 			m.add("Choose script…", () -> {
-				List<PickerScreen.Option> options = ClientState.objects(s, "scripts").stream()
-					.map(o -> new PickerScreen.Option(ClientState.str(o, "key", ""), ClientState.str(o, "name", ""), null)).toList();
+				List<PickerScreen.Option> options = s.scripts().stream()
+					.map(o -> new PickerScreen.Option(o.key(), o.name(), null)).toList();
 				minecraft.setScreenAndShow(new PickerScreen(this, "Script", options, o -> ClientState.act("script", "script", o.id())));
 			});
 			m.add("Add everyone online", () -> ClientState.act("addall"));
@@ -805,30 +823,30 @@ class StorytellerScreen extends GrimoireScreen {
 			// As in the app: ending a game is revealing its grimoire, and that asks who won.
 			m.add("Reveal Grimoire", this::endGame);
 		}
-		m.danger("Close the game", phase.equals("ended") || setup ? () -> ClientState.act("end") : this::closeGame);
+		m.danger("Close the game", phase == Phase.ENDED || setup ? () -> ClientState.act("end") : this::closeGame);
 
 		m.page("During game", "☾");
-		if (phase.equals("day") || phase.equals("night") || phase.equals("first_night")) {
-			m.add(phase.equals("day") ? "Go to the night" : "Go to the day", "N", () -> ClientState.act("next"));
+		if (phase == Phase.DAY || phase.isNight()) {
+			m.add(phase == Phase.DAY ? "Go to the night" : "Go to the day", "N", () -> ClientState.act("next"));
 		}
 		m.add("Character sheet", "C", () -> openSheet("characters"));
-		m.add("Night order sheet", "O", () -> openSheet(phase.equals("first_night") || setup ? "first" : "other"));
-		if (phase.equals("first_night")) {
+		m.add("Night order sheet", "O", () -> openSheet(phase == Phase.FIRST_NIGHT || setup ? "first" : "other"));
+		if (phase == Phase.FIRST_NIGHT) {
 			m.add("Give Minion info", () -> ClientState.act("minioninfo"));
 			m.add("Give Demon info", () -> ClientState.act("demoninfo"));
 			m.add("Demon bluffs…", this::pickBluffs);
 		}
-		if (phase.equals("first_night") || phase.equals("night")) {
+		if (phase.isNight()) {
 			m.add("Night order to chat", () -> ClientState.act("night.chat"));
 		}
-		if (phase.equals("day")) {
+		if (phase == Phase.DAY) {
 			m.add("Set timer…", "Z", this::setTime);
 			m.add("Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
 				"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
 				name -> ClientState.act("timer.name", "name", name))));
-			if (!ClientState.strings(s, "nightDeaths").isEmpty()) {
+			if (!s.nightDeaths().isEmpty()) {
 				m.add("Show night deaths again", () -> ClientState.act("nightdeaths.show"));
-			} else if (!ClientState.strings(s, "nightRevivals").isEmpty()) {
+			} else if (!s.nightRevivals().isEmpty()) {
 				m.add("Show the revival again", () -> ClientState.act("nightdeaths.show"));
 			}
 		}
@@ -843,7 +861,7 @@ class StorytellerScreen extends GrimoireScreen {
 		m.page("Server", "⚙");
 		m.add("Settings…", "Q", () -> SettingsScreen.open(this));
 		m.add("Reload config files", () -> ClientState.act("reload"));
-		if (ClientState.bool(s, "voice")) {
+		if (s.voice()) {
 			m.add("Leave my voice group", () -> ClientState.act("voice.leave"));
 		}
 	}
@@ -905,10 +923,10 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** For the screenshots: a player clicked, with the menu that brings. */
 	void pickUp(int seatId) {
-		JsonObject seat = seatJson(seatId);
+		Snapshot.Seat seat = seatById(seatId);
 		if (seat != null) {
 			selectedSeat = seatId;
-			openShortMenu(seat, ClientState.str(ClientState.state(), "phase", "setup"));
+			openShortMenu(seat, phase());
 		}
 	}
 
@@ -918,7 +936,7 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	private static boolean inSetup() {
-		return "setup".equals(ClientState.str(ClientState.state(), "phase", "setup"));
+		return phase() == Phase.SETUP;
 	}
 
 	@Override
@@ -951,9 +969,9 @@ class StorytellerScreen extends GrimoireScreen {
 	 */
 	@Override
 	protected boolean hotkey(int key) {
-		String phase = ClientState.str(ClientState.state(), "phase", "setup");
-		boolean setup = phase.equals("setup");
-		if (key == InputConstants.KEY_SPACE && nightMain != null && (phase.equals("night") || phase.equals("first_night"))) {
+		Phase phase = phase();
+		boolean setup = phase == Phase.SETUP;
+		if (key == InputConstants.KEY_SPACE && nightMain != null && phase.isNight()) {
 			// The space bar is the first button of the step the night helper is on: Send, Ask, Work it out, Give.
 			// (Nothing, while what waits first would end the game.)
 			nightMain.run();
@@ -970,7 +988,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 		if (key == InputConstants.KEY_O) {
 			// The first night's order before and during it; every other time, the other nights' (as the cog menu has it).
-			String night = phase.equals("first_night") || setup ? "first" : "other";
+			String night = phase == Phase.FIRST_NIGHT || setup ? "first" : "other";
 			if (EdgeTabs.rightOpen().equals(night)) {
 				EdgeTabs.closeRight();
 				rebuildWidgets();
@@ -987,11 +1005,11 @@ class StorytellerScreen extends GrimoireScreen {
 			ClientState.act("everyone.square");
 			return true;
 		}
-		if (key == InputConstants.KEY_Z && phase.equals("day")) {
+		if (key == InputConstants.KEY_Z && phase == Phase.DAY) {
 			setTime();
 			return true;
 		}
-		if (key == InputConstants.KEY_4 && !phase.equals("ended")) {
+		if (key == InputConstants.KEY_4 && phase != Phase.ENDED) {
 			pickFabled();
 			return true;
 		}
@@ -1012,8 +1030,8 @@ class StorytellerScreen extends GrimoireScreen {
 			minecraft.setScreenAndShow(new CharactersScreen(this));
 			return true;
 		}
-		if (key == InputConstants.KEY_N && (phase.equals("day") || phase.equals("night") || phase.equals("first_night"))
-			&& ClientState.obj(ClientState.state(), "vote") == null) {
+		if (key == InputConstants.KEY_N && (phase == Phase.DAY || phase.isNight())
+			&& ClientState.state().vote() == null) {
 			ClientState.act("next");
 			return true;
 		}
@@ -1024,7 +1042,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	boolean canAddNpc() {
-		return !"ended".equals(ClientState.str(ClientState.state(), "phase", ""));
+		return phase() != Phase.ENDED;
 	}
 
 	@Override
@@ -1033,10 +1051,10 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	void npcClicked(JsonObject npc) {
-		String name = ClientState.str(npc, "name", "?");
+	void npcClicked(Snapshot.Character npc) {
+		String name = npc.name();
 		CtMenu m = new CtMenu(name);
-		m.danger("Remove from the game", () -> ClientState.act("fabled.remove", "character", ClientState.str(npc, "id", "")));
+		m.danger("Remove from the game", () -> ClientState.act("fabled.remove", "character", npc.id()));
 		openMenuInTheMiddle(m);
 	}
 
@@ -1056,15 +1074,15 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	JsonObject bluffAt(int slot) {
-		List<JsonObject> bluffs = ClientState.objects(ClientState.state(), "bluffs");
+	Snapshot.Character bluffAt(int slot) {
+		List<Snapshot.Character> bluffs = ClientState.state().bluffs();
 		return slot < bluffs.size() ? bluffs.get(slot) : null;
 	}
 
 	/** A bluff place was clicked: choose a good character for it, or (right click) take it out. */
 	@Override
 	void bluffClicked(int slot, boolean clear) {
-		List<String> now = new ArrayList<>(ClientState.objects(ClientState.state(), "bluffs").stream().map(c -> ClientState.str(c, "id", "")).toList());
+		List<String> now = new ArrayList<>(ClientState.state().bluffs().stream().map(c -> c.id()).toList());
 		if (clear) {
 			if (slot < now.size()) {
 				now.remove(slot);
@@ -1088,20 +1106,20 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** A line of tonight's order was clicked: what can be done for its players, or for Minion and Demon info. */
 	@Override
-	void nightRowMenu(List<JsonObject> steps, CtMenu m) {
-		for (JsonObject step : steps) {
-			String kind = ClientState.str(step, "kind", "");
-			int seat = ClientState.integer(step, "seat", -1);
-			boolean done = ClientState.bool(step, "done");
-			String key = kind + ":" + seat;
-			if (kind.equals("character") && seat >= 0) {
+	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu m) {
+		for (Snapshot.SheetStep step : steps) {
+			NightStep.Kind kind = step.kind();
+			int seat = step.seat();
+			boolean done = step.done();
+			String key = step.key();
+			if (kind == NightStep.Kind.CHARACTER && seat >= 0) {
 				m.heading(seatName(seat));
 				m.add("Night card…", () -> openCard(seat));
 				m.add("Their ability tonight", () -> ClientState.act("prompt", "seat", seat));
 				m.add("Teleport to them", () -> ClientState.act("tp", "seat", seat));
-			} else if (kind.equals("minion_info")) {
+			} else if (kind == NightStep.Kind.MINION_INFO) {
 				m.add("Give Minion info", () -> ClientState.act("minioninfo"));
-			} else if (kind.equals("demon_info")) {
+			} else if (kind == NightStep.Kind.DEMON_INFO) {
 				m.add("Give Demon info", () -> ClientState.act("demoninfo"));
 			}
 			m.add(done ? "Not done yet" : "Done", () -> ClientState.act("night.done", "key", key, "done", !done));
@@ -1110,7 +1128,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	// ----------------------------------------------------------- pickers
 
-	private static final Set<String> ADDED_TO_GAME = Set.of("fabled", "loric");
+	private static final Set<CharacterType> ADDED_TO_GAME = EnumSet.of(CharacterType.FABLED, CharacterType.LORIC);
 
 	/**
 	 * Characters a player can have: everything except Fabled and Loric. The Travellers are in a tab of their own,
@@ -1122,15 +1140,15 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** {@code fabled}: the characters that are added to the game instead, the Fabled in one tab and the Loric in another. */
 	private void pickCharacter(String title, boolean fabled, Consumer<String> onPick) {
-		List<PickerScreen.Option> options = ClientState.objects(ClientState.state(), "characters").stream()
-			.filter(c -> ADDED_TO_GAME.contains(ClientState.str(c, "type", "")) == fabled)
-			.map(c -> PickerScreen.Option.character(c, capital(ClientState.str(c, "type", "")) + ": " + ClientState.str(c, "ability", "")))
+		List<PickerScreen.Option> options = ClientState.state().characters().stream()
+			.filter(c -> ADDED_TO_GAME.contains(c.type()) == fabled)
+			.map(c -> PickerScreen.Option.character(c, typeName(c.type()) + ": " + c.ability()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, o -> onPick.accept(o.id())));
 	}
 
-	private static String names(List<JsonObject> characters) {
-		return String.join(", ", characters.stream().map(c -> ClientState.str(c, "name", "?")).toList());
+	private static String names(List<Snapshot.Character> characters) {
+		return String.join(", ", characters.stream().map(c -> c.name()).toList());
 	}
 
 	void pickFabled() {
@@ -1139,9 +1157,9 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** Asks for an online player, a Traveller character and an alignment, then adds them to the circle. */
 	private void addTraveller() {
-		List<PickerScreen.Option> travellers = ClientState.objects(ClientState.state(), "characters").stream()
-			.filter(c -> "traveller".equals(ClientState.str(c, "type", "")))
-			.map(c -> new PickerScreen.Option(ClientState.str(c, "id", ""), ClientState.str(c, "name", ""), ClientState.str(c, "ability", ""), c))
+		List<PickerScreen.Option> travellers = ClientState.state().characters().stream()
+			.filter(c -> c.type() == CharacterType.TRAVELLER)
+			.map(c -> new PickerScreen.Option(c.id(), c.name(), c.ability(), c))
 			.toList();
 		if (travellers.isEmpty()) {
 			ClientState.log("error", "This script has no Traveller characters.");
@@ -1163,9 +1181,9 @@ class StorytellerScreen extends GrimoireScreen {
 		if (minecraft.player != null) {
 			taken.add(minecraft.player.getGameProfile().name().toLowerCase(Locale.ROOT));
 		}
-		for (JsonObject seat : ClientState.objects(ClientState.state(), "seats")) {
-			if (!ClientState.bool(seat, "empty")) {
-				taken.add(ClientState.str(seat, "name", "").toLowerCase(Locale.ROOT));
+		for (Snapshot.Seat seat : ClientState.state().seats()) {
+			if (!seat.empty()) {
+				taken.add(seat.name().toLowerCase(Locale.ROOT));
 			}
 		}
 		List<PickerScreen.Option> options = new ArrayList<>();
@@ -1199,23 +1217,23 @@ class StorytellerScreen extends GrimoireScreen {
 	 * ones in play are kept apart, in a tab of their own: still there to choose, but never by mistake.
 	 */
 	private static List<PickerScreen.Option> bluffOptions(Collection<String> chosen) {
-		JsonObject s = ClientState.state();
+		Snapshot s = ClientState.state();
 		Set<String> inPlay = new HashSet<>();
-		for (JsonObject seat : ClientState.objects(s, "seats")) {
-			JsonObject character = ClientState.obj(seat, "char");
+		for (Snapshot.Seat seat : s.seats()) {
+			Snapshot.Character character = seat.character();
 			if (character != null) {
-				inPlay.add(ClientState.str(character, "id", ""));
+				inPlay.add(character.id());
 			}
 		}
 		List<PickerScreen.Option> free = new ArrayList<>();
 		List<PickerScreen.Option> played = new ArrayList<>();
-		for (JsonObject c : ClientState.objects(s, "characters")) {
-			String id = ClientState.str(c, "id", "");
-			if (!Set.of("townsfolk", "outsider").contains(ClientState.str(c, "type", "")) || chosen.contains(id)) {
+		for (Snapshot.Character c : s.characters()) {
+			String id = c.id();
+			if (c.type() != CharacterType.TOWNSFOLK && c.type() != CharacterType.OUTSIDER || chosen.contains(id)) {
 				continue;
 			}
 			boolean taken = inPlay.contains(id);
-			(taken ? played : free).add(new PickerScreen.Option(id, ClientState.str(c, "name", ""), ClientState.str(c, "ability", ""), c, null,
+			(taken ? played : free).add(new PickerScreen.Option(id, c.name(), c.ability(), c, null,
 				taken ? "In play" : "Not in play"));
 		}
 		free.addAll(played);
@@ -1244,9 +1262,9 @@ class StorytellerScreen extends GrimoireScreen {
 	 * script (the bluffs among them), then "Custom…".
 	 */
 	void pickToken(int seat) {
-		JsonObject s = ClientState.state();
-		List<JsonObject> everyone = new ArrayList<>(ClientState.objects(s, "bluffs"));
-		everyone.addAll(ClientState.objects(s, "characters"));
+		Snapshot s = ClientState.state();
+		List<Snapshot.Character> everyone = new ArrayList<>(s.bluffs());
+		everyone.addAll(s.characters());
 		TokenPicker.open(this, "Token for " + seatName(seat), charactersInPlay(), everyone, (source, label) -> addToken(seat, source, label));
 	}
 
@@ -1266,10 +1284,10 @@ class StorytellerScreen extends GrimoireScreen {
 	/** Asks how long is left of this part of the day: "5" (minutes), "2:30", or "0" for no limit. */
 	private void setTime() {
 		// Discussion has no timer until one is set here: the settings' discussion time is offered to begin with.
-		JsonObject state = ClientState.state();
-		boolean untimed = "discussion".equals(ClientState.str(ClientState.obj(state, "dayTimer"), "part", ""))
-			&& ClientState.integer(ClientState.obj(state, "dayTimer"), "seconds", -1) < 0;
-		int usual = ClientState.integer(ClientState.obj(ClientState.obj(state, "settings"), "day"), "discussionMinutes", -1);
+		Snapshot state = ClientState.state();
+		Snapshot.DayTimer day = state.dayTimer();
+		boolean untimed = day != null && day.part() == Snapshot.DayTimer.Part.DISCUSSION && day.seconds() < 0;
+		int usual = ClientState.integer(ClientState.obj(state.settings(), "day"), "discussionMinutes", -1);
 		String offered = untimed && usual > 0 ? String.valueOf(usual) : "";
 		minecraft.setScreenAndShow(new TextScreen(this, "Time left", "Minutes, e.g. 5 or 2:30 (0 = no limit)", offered, text -> {
 			Integer seconds = parseTime(text);
@@ -1305,31 +1323,31 @@ class StorytellerScreen extends GrimoireScreen {
 	// ------------------------------------------------------------ circle
 
 	@Override
-	protected int seatColor(JsonObject seat) {
-		String team = ClientState.str(seat, "team", null);
-		return "good".equals(team) ? GOOD : "evil".equals(team) ? EVIL : NEUTRAL;
+	protected int seatColor(Snapshot.Seat seat) {
+		Team team = seat.team();
+		return team == Team.GOOD ? GOOD : team == Team.EVIL ? EVIL : NEUTRAL;
 	}
 
 	@Override
-	protected int seatOutline(JsonObject seat) {
-		int id = ClientState.integer(seat, "id", -1);
+	protected int seatOutline(Snapshot.Seat seat) {
+		int id = seat.id();
 		if (targets.contains(id)) {
 			return 0xFF40FF40;
 		}
 		// A hand up to speak: a gold ring, until the Storyteller lowers it or a vote opens.
-		if (ClientState.bool(seat, "hand")) {
+		if (seat.hand()) {
 			return 0xFFFFB020;
 		}
 		if (ended()) {
 			return 0;
 		}
-		return ClientState.bool(seat, "awake") ? 0xFFFFFF40 : 0;
+		return seat.awake() ? 0xFFFFFF40 : 0;
 	}
 
 	/** During the reveal a token lies face down until it has been shown to everyone, as in the app. */
 	@Override
-	protected boolean faceDown(JsonObject seat) {
-		return ended() && ClientState.obj(seat, "char") != null && !ClientState.bool(seat, "shownToAll");
+	protected boolean faceDown(Snapshot.Seat seat) {
+		return ended() && seat.character() != null && !seat.shownToAll();
 	}
 
 	/** The Storyteller's mouse over a face-down token shows what it is. */
@@ -1339,9 +1357,9 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected String shownResult() {
-		JsonObject result = ClientState.obj(ClientState.state(), "result");
-		return result != null && ClientState.bool(result, "announced") ? ClientState.str(result, "team", null) : null;
+	protected Team shownResult() {
+		Snapshot.Result result = ClientState.state().result();
+		return result != null && result.announced() ? result.team() : null;
 	}
 
 	@Override
@@ -1351,13 +1369,13 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	protected boolean canShroud() {
-		String phase = ClientState.str(ClientState.state(), "phase", "setup");
-		return !phase.equals("setup") && !phase.equals("ended");
+		Phase phase = phase();
+		return phase != Phase.SETUP && phase != Phase.ENDED;
 	}
 
 	/** Clicking a dead player's vote token takes it, or gives it back. */
 	@Override
-	protected boolean voteTokenClicked(JsonObject seat) {
+	protected boolean voteTokenClicked(Snapshot.Seat seat) {
 		if (!canShroud()) {
 			return false;
 		}
@@ -1365,106 +1383,106 @@ class StorytellerScreen extends GrimoireScreen {
 		return true;
 	}
 
-	private static void toggleVoteToken(JsonObject seat) {
-		ClientState.act(ClientState.bool(seat, "ghost") ? "ghostvote.take" : "ghostvote.give", "seat", ClientState.integer(seat, "id", -1));
+	private static void toggleVoteToken(Snapshot.Seat seat) {
+		ClientState.act(seat.ghost() ? "ghostvote.take" : "ghostvote.give", "seat", seat.id());
 	}
 
 	/** A dead player's vote token, in both of their menus: taken, or given back. */
-	private static void voteTokenItem(JsonObject seat, CtMenu m) {
-		m.add(ClientState.bool(seat, "ghost") ? "Remove vote token" : "Give back vote token", () -> toggleVoteToken(seat));
+	private static void voteTokenItem(Snapshot.Seat seat, CtMenu m) {
+		m.add(seat.ghost() ? "Remove vote token" : "Give back vote token", () -> toggleVoteToken(seat));
 	}
 
 	/** A player's character and alignment, in both of their menus. */
-	private void characterItems(JsonObject seat, CtMenu m) {
-		int id = ClientState.integer(seat, "id", -1);
-		String other = "evil".equals(ClientState.str(seat, "team", "good")) ? "good" : "evil";
+	private void characterItems(Snapshot.Seat seat, CtMenu m) {
+		int id = seat.id();
+		String other = seat.team() == Team.EVIL ? "good" : "evil";
 		m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.act("assign", "seat", id, "character", c)));
 		m.add("Make " + other, () -> ClientState.act("team", "seat", id, "team", other));
 	}
 
 	@Override
-	protected String voteTokenHint(JsonObject seat) {
+	protected String voteTokenHint(Snapshot.Seat seat) {
 		if (!canShroud()) {
 			return null;
 		}
-		return ClientState.bool(seat, "ghost") ? "Click: remove their vote token" : "Click: give back their vote token";
+		return seat.ghost() ? "Click: remove their vote token" : "Click: give back their vote token";
 	}
 
 	@Override
-	protected JsonObject seatCharacter(JsonObject seat) {
-		return ClientState.obj(seat, "char");
+	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
+		return seat.character();
 	}
 
 	@Override
-	protected JsonObject seatSecondCharacter(JsonObject seat) {
-		return ClientState.obj(seat, "believes");
+	protected Snapshot.Character seatSecondCharacter(Snapshot.Seat seat) {
+		return seat.believes();
 	}
 
 	@Override
-	protected String seatTeam(JsonObject seat) {
-		return ClientState.str(seat, "team", null);
+	protected Team seatTeam(Snapshot.Seat seat) {
+		return seat.team();
 	}
 
 	@Override
-	protected String seatLabel(JsonObject seat) {
-		JsonObject c = ClientState.obj(seat, "char");
-		JsonObject b = ClientState.obj(seat, "believes");
+	protected String seatLabel(Snapshot.Seat seat) {
+		Snapshot.Character c = seat.character();
+		Snapshot.Character b = seat.believes();
 		if (c == null && b == null) {
 			// No character yet: a blank token, with a blank token's faint question mark.
 			return "";
 		}
-		String name = c == null ? "?" : ClientState.str(c, "name", "?");
-		return b == null ? name : name + " (believes " + ClientState.str(b, "name", "?") + ")";
+		String name = c == null ? "?" : c.name();
+		return b == null ? name : name + " (believes " + b.name() + ")";
 	}
 
 	@Override
-	protected List<String> seatHints(JsonObject seat, boolean onTop) {
-		String phase = ClientState.str(ClientState.state(), "phase", "setup");
-		int id = ClientState.integer(seat, "id", -1);
+	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
+		Phase phase = phase();
+		int id = seat.id();
 		List<String> hints = new ArrayList<>();
 		if (ended()) {
-			return List.of(ClientState.bool(seat, "shownToAll") ? "Everyone has been shown their character"
-				: ClientState.bool(seat, "revealing") ? "Being revealed…" : "Click: reveal them to everyone");
+			return List.of(seat.shownToAll() ? "Everyone has been shown their character"
+				: seat.revealing() ? "Being revealed…" : "Click: reveal them to everyone");
 		}
 		if (pointedAt(seat)) {
-			hints.add("Click: " + seatName(selectedSeat) + " nominates " + ClientState.str(seat, "name", "?"));
+			hints.add("Click: " + seatName(selectedSeat) + " nominates " + seat.name());
 		} else if (onTop && canShroud()) {
-			hints.add(ClientState.bool(seat, "alive") ? (phase.equals("day") ? "Click: shroud (kill)" : "Click: shroud (choose how they died)")
+			hints.add(seat.alive() ? (phase == Phase.DAY ? "Click: shroud (kill)" : "Click: shroud (choose how they died)")
 				: "Click: remove the shroud (revive)");
 			hints.add("Shift-click: the same, silently (no show, nothing said)");
 		} else {
-			hints.add(phase.equals("day") ? "Click: character, alignment, nominate" : "Click: character and alignment" + (phase.equals("setup") ? "" : ", night card"));
+			hints.add(phase == Phase.DAY ? "Click: character, alignment, nominate" : "Click: character and alignment" + (phase == Phase.SETUP ? "" : ", night card"));
 		}
 		hints.add("Right-click: everything else. Middle-click: follow");
 		return hints;
 	}
 
 	@Override
-	protected List<Chip> chipsFor(JsonObject seat) {
-		int id = ClientState.integer(seat, "id", -1);
+	protected List<Chip> chipsFor(Snapshot.Seat seat) {
+		int id = seat.id();
 		List<Chip> chips = new ArrayList<>();
-		for (JsonObject t : ClientState.objects(seat, "tokens")) {
-			boolean isPublic = ClientState.bool(t, "public");
-			chips.add(new Chip("token", ClientState.integer(t, "id", 0), id, ClientState.str(t, "label", ""),
-				isPublic ? 0xFF8A6A1A : 0xFF3A3A5A, ClientState.str(t, "source", ""), isPublic));
+		for (Snapshot.Token t : seat.tokens()) {
+			boolean isPublic = t.isPublic();
+			chips.add(new Chip("token", t.id(), id, t.label(),
+				isPublic ? 0xFF8A6A1A : 0xFF3A3A5A, t.source(), isPublic));
 		}
 		return chips;
 	}
 
 	@Override
-	protected void seatClicked(JsonObject seat, boolean onTop) {
-		int id = ClientState.integer(seat, "id", -1);
-		JsonObject state = ClientState.state();
-		String phase = ClientState.str(state, "phase", "setup");
-		JsonObject prompt = ClientState.obj(state, "prompt");
+	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
+		int id = seat.id();
+		Snapshot state = ClientState.state();
+		Phase phase = phase();
+		Snapshot.Prompt prompt = state.prompt();
 		if (mode == Mode.EXILE) {
 			ClientState.act("exile", "caller", modeFrom, "traveller", id);
 			mode = Mode.NORMAL;
 			return;
 		}
-		if (phase.equals("ended")) {
+		if (phase == Phase.ENDED) {
 			// After the game a click on a player shows everyone who they were.
-			if (!ClientState.bool(seat, "shownToAll") && !ClientState.bool(seat, "revealing")) {
+			if (!seat.shownToAll() && !seat.revealing()) {
 				ClientState.act("show.character", "seat", id);
 			}
 			return;
@@ -1478,19 +1496,19 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 		if (onTop && canShroud()) {
 			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
-			if (!ClientState.bool(seat, "alive")) {
+			if (!seat.alive()) {
 				ClientState.act("revive", "seat", id, "quiet", shiftHeld);
 			} else if (shiftHeld) {
 				ClientState.act("kill", "seat", id, "quiet", true);
 			} else {
-				killFromMenu(id, !phase.equals("day"));
+				killFromMenu(id, phase != Phase.DAY);
 			}
 			return;
 		}
-		if (prompt != null && ClientState.bool(prompt, "automatic") && ClientState.integer(prompt, "max", 0) > 0) {
+		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
 			if (targets.contains(id)) {
 				targets.remove(Integer.valueOf(id));
-			} else if (targets.size() < ClientState.integer(prompt, "max", 0)) {
+			} else if (targets.size() < prompt.max()) {
 				targets.add(id);
 			}
 			return;
@@ -1512,10 +1530,10 @@ class StorytellerScreen extends GrimoireScreen {
 	 * token can be taken or given back. Everything else about a player is on the right-click menu, where the same
 	 * things have the same names.
 	 */
-	private void openShortMenu(JsonObject seat, String phase) {
-		int id = ClientState.integer(seat, "id", -1);
-		boolean night = phase.equals("first_night") || phase.equals("night");
-		CtMenu m = new CtMenu(ClientState.str(seat, "name", "?"));
+	private void openShortMenu(Snapshot.Seat seat, Phase phase) {
+		int id = seat.id();
+		boolean night = phase.isNight();
+		CtMenu m = new CtMenu(seat.name());
 		if (night) {
 			m.add("Night card…", () -> openCard(id));
 		}
@@ -1527,7 +1545,7 @@ class StorytellerScreen extends GrimoireScreen {
 				selectedSeat = null;
 			});
 		}
-		if (!phase.equals("setup") && !ClientState.bool(seat, "alive")) {
+		if (phase != Phase.SETUP && !seat.alive()) {
 			voteTokenItem(seat, m);
 		}
 		openMenuInTheMiddle(m);
@@ -1537,37 +1555,37 @@ class StorytellerScreen extends GrimoireScreen {
 	 * Showing the Grimoire: only for a player whose character looks at it (the Spy, the Widow). They see it on their
 	 * screen, as it is, until it is taken away or day comes.
 	 */
-	private static void grimoireItem(JsonObject seat, CtMenu m) {
-		int id = ClientState.integer(seat, "id", -1);
-		if (ClientState.bool(seat, "grimoireShown")) {
+	private static void grimoireItem(Snapshot.Seat seat, CtMenu m) {
+		int id = seat.id();
+		if (seat.grimoireShown()) {
 			m.add("Take the Grimoire away", () -> ClientState.act("grimoire.show", "seat", id, "off", true));
-		} else if (ClientState.bool(seat, "seesGrimoire") && !"setup".equals(ClientState.str(ClientState.state(), "phase", ""))) {
+		} else if (seat.seesGrimoire() && ClientState.state().phase() != Phase.SETUP) {
 			m.add("Show the Grimoire", () -> ClientState.act("grimoire.show", "seat", id));
 		}
 	}
 
 	/** Reminder tokens are added from the faint purple token on the inner side of a player's token. */
 	@Override
-	protected boolean canAddTokens(JsonObject seat) {
+	protected boolean canAddTokens(Snapshot.Seat seat) {
 		return true;
 	}
 
 	@Override
-	protected void addTokenClicked(JsonObject seat) {
-		pickToken(ClientState.integer(seat, "id", -1));
+	protected void addTokenClicked(Snapshot.Seat seat) {
+		pickToken(seat.id());
 	}
 
 	/** While a player is picked up by day, the others carry a pointing hand: click one, and they are nominated. */
 	@Override
-	protected boolean pointedAt(JsonObject seat) {
-		String phase = ClientState.str(ClientState.state(), "phase", "setup");
-		return mode == Mode.NORMAL && selectedSeat != null && selectedSeat != ClientState.integer(seat, "id", -1) && canNominate(phase)
-			&& ClientState.obj(ClientState.state(), "prompt") == null;
+	protected boolean pointedAt(Snapshot.Seat seat) {
+		Phase phase = phase();
+		return mode == Mode.NORMAL && selectedSeat != null && selectedSeat != seat.id() && canNominate(phase)
+			&& ClientState.state().prompt() == null;
 	}
 
 	@Override
-	protected void seatMiddleClicked(JsonObject seat) {
-		ClientState.act("follow", "seat", ClientState.integer(seat, "id", -1));
+	protected void seatMiddleClicked(Snapshot.Seat seat) {
+		ClientState.act("follow", "seat", seat.id());
 	}
 
 	@Override

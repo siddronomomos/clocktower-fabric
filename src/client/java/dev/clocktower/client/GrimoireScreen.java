@@ -1,10 +1,15 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.core.Nomination;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -12,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -104,7 +110,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A character icon in the drawer. */
-	private record PanelIcon(int y, JsonObject character, String team, int size) {
+	private record PanelIcon(int y, Snapshot.Character character, Team team, int size) {
 	}
 
 	/** A clickable row of text (e.g. the night sheet); {@code onRightClick} may be null. */
@@ -271,33 +277,33 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		super(Component.literal(title));
 	}
 
-	/** The role this screen is for ("storyteller", "player" or "none"). */
-	protected abstract String roleName();
+	/** The role this screen is for. */
+	protected abstract Snapshot.Role role();
 
 	/** Adds the drawer's buttons and text, and the bar's buttons, for the current state. */
-	protected abstract void buildPanel(JsonObject state);
+	protected abstract void buildPanel(Snapshot state);
 
 	/** The colour of the ring round a seat's token (the alignment shown), or 0 for none. */
-	protected abstract int seatColor(JsonObject seat);
+	protected abstract int seatColor(Snapshot.Seat seat);
 
 	/** The seat's character (or guess) as text: shown in the tooltip, and on the token when there's no icon. */
-	protected abstract String seatLabel(JsonObject seat);
+	protected abstract String seatLabel(Snapshot.Seat seat);
 
 	/** The chips shown by a seat. */
-	protected abstract List<Chip> chipsFor(JsonObject seat);
+	protected abstract List<Chip> chipsFor(Snapshot.Seat seat);
 
 	/**
 	 * A left click on a seat.
 	 *
 	 * @param onTop true if the click was on the top quarter of the token, where the shroud goes
 	 */
-	protected abstract void seatClicked(JsonObject seat, boolean onTop);
+	protected abstract void seatClicked(Snapshot.Seat seat, boolean onTop);
 
 	/** A right click on a seat: fills its menu. */
-	protected abstract void seatMenu(JsonObject seat, CtMenu menu);
+	protected abstract void seatMenu(Snapshot.Seat seat, CtMenu menu);
 
 	/** A middle click on a seat. */
-	protected void seatMiddleClicked(JsonObject seat) {
+	protected void seatMiddleClicked(Snapshot.Seat seat) {
 	}
 
 	/** A chip was dropped on a seat. */
@@ -307,12 +313,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected boolean shiftHeld;
 
 	/** The vote token of a dead player was clicked. True if that did something. */
-	protected boolean voteTokenClicked(JsonObject seat) {
+	protected boolean voteTokenClicked(Snapshot.Seat seat) {
 		return false;
 	}
 
 	/** What a click on a dead player's vote token does, as a line of their tooltip; null where it does nothing. */
-	protected String voteTokenHint(JsonObject seat) {
+	protected String voteTokenHint(Snapshot.Seat seat) {
 		return null;
 	}
 
@@ -323,12 +329,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * What needs attention now (a prompt, information to send, a vote...), as text that changes when something new
 	 * comes up; "" for nothing. When it changes, the drawer opens by itself.
 	 */
-	protected String attention(JsonObject state) {
+	protected String attention(Snapshot state) {
 		return "";
 	}
 
 	/** Something new to read but nothing to do (a message from the Storyteller): opens the drawer, no "!" on its tab. */
-	protected String news(JsonObject state) {
+	protected String news(Snapshot state) {
 		return "";
 	}
 
@@ -336,17 +342,17 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * The character whose icon a seat shows (from the grimoire state), or null for none.
 	 * The Storyteller sees the true character; a player sees their own, and their guesses for others.
 	 */
-	protected JsonObject seatCharacter(JsonObject seat) {
+	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
 		return null;
 	}
 
 	/** A second, smaller icon on the token: the character the player believes they are, for the Storyteller. */
-	protected JsonObject seatSecondCharacter(JsonObject seat) {
+	protected Snapshot.Character seatSecondCharacter(Snapshot.Seat seat) {
 		return null;
 	}
 
-	/** "good", "evil" or null (neutral): which version of the seat's icon to show. */
-	protected String seatTeam(JsonObject seat) {
+	/** Which version of the seat's icon to show: the good one, the evil one, or (null) the neutral one. */
+	protected Team seatTeam(Snapshot.Seat seat) {
 		return null;
 	}
 
@@ -368,7 +374,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * the middle is kept for who won.
 	 */
 	protected static boolean revealing() {
-		return "ended".equals(ClientState.str(ClientState.state(), "phase", ""));
+		return ClientState.state().phase() == Phase.ENDED;
 	}
 
 	/** True while the tabs down both edges are away. */
@@ -382,7 +388,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Whether a seat's token lies face down: during the reveal, until the Storyteller turns it over. */
-	protected boolean faceDown(JsonObject seat) {
+	protected boolean faceDown(Snapshot.Seat seat) {
 		return false;
 	}
 
@@ -391,8 +397,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return false;
 	}
 
-	/** Who won, once everyone has been shown: "good" or "evil". Null until then. */
-	protected String shownResult() {
+	/** Who won, once everyone has been shown. Null until then. */
+	protected Team shownResult() {
 		return null;
 	}
 
@@ -524,9 +530,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 */
 	private void drawReveal(GuiGraphicsExtractor g, Layout l) {
 		RevealBox box = revealHeading == null ? null : revealBoxAt(l);
-		String won = shownResult();
+		Team won = shownResult();
 		if (won != null) {
-			boolean evil = "evil".equals(won);
+			boolean evil = won == Team.EVIL;
 			String side = evil ? "EVIL" : "GOOD";
 			float big = resultScale(l);
 			int top = resultTop(l, box == null ? 0 : box.h());
@@ -577,15 +583,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private static final int DEAD_PLATE = 0xFFA1A1A1;
 
 	/** Extra ring colour for a seat (e.g. chosen as a target, awake), or 0. */
-	protected int seatOutline(JsonObject seat) {
+	protected int seatOutline(Snapshot.Seat seat) {
 		return 0;
 	}
 
 	static Screen forRole() {
 		return switch (ClientState.role()) {
-			case "storyteller" -> new StorytellerScreen();
-			case "player" -> new PlayerScreen();
-			default -> new LobbyScreen();
+			case STORYTELLER -> new StorytellerScreen();
+			case PLAYER -> new PlayerScreen();
+			case NONE -> new LobbyScreen();
 		};
 	}
 
@@ -596,7 +602,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	@Override
 	public void tick() {
-		if (!ClientState.role().equals(roleName())) {
+		if (ClientState.role() != role()) {
 			minecraft.setScreenAndShow(forRole());
 			return;
 		}
@@ -609,7 +615,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected void init() {
 		Icons.refresh();
 		seenVersion = ClientState.version();
-		JsonObject state = ClientState.state();
+		Snapshot state = ClientState.state();
 		String attention = attention(state);
 		String news = news(state);
 		if (!attention.isEmpty() && !attention.equals(seenAttention) || !news.isEmpty() && !news.equals(seenNews)) {
@@ -629,14 +635,14 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		revealText = null;
 		revealNote = null;
 		buildPanel(state);
-		int seatCount = ClientState.objects(state, "seats").size();
+		int seatCount = state.seats().size();
 		if (revealHeading != null && !revealBoxFits(layout(seatCount), seatCount)) {
 			// No room for the reveal's box among the tokens: its buttons go under the table.
 			quick.addAll(centreButtons);
 			centreButtons.clear();
 			revealHeading = null;
 		}
-		JsonObject vote = ClientState.obj(state, "vote");
+		Snapshot.Vote vote = state.vote();
 		if (vote != null && revealHeading == null && !centreButtons.isEmpty() && voteButtonsBelow(state, vote, seatCount)) {
 			// No room for the vote's buttons among the tokens (a small window, a large GUI scale): they go under the
 			// table, whole, and the box in the middle keeps its two lines.
@@ -664,7 +670,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (centreButtons.isEmpty()) {
 			return;
 		}
-		Layout l = layout(ClientState.objects(ClientState.state(), "seats").size());
+		Layout l = layout(ClientState.state().seats().size());
 		if (revealHeading != null) {
 			// The reveal's buttons, in its box. (What has been done already stays where it was, greyed, as in the app.)
 			RevealBox box = revealBoxAt(l);
@@ -697,9 +703,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * those they are two to a row and as narrow as they must be; and of the ways that all lie over a token, the one
 	 * that covers the least is taken.
 	 */
-	private CentreBox centreBoxAt(Layout l, JsonObject state) {
-		JsonObject vote = ClientState.obj(state, "vote");
-		int seats = ClientState.objects(state, "seats").size();
+	private CentreBox centreBoxAt(Layout l, Snapshot state) {
+		Snapshot.Vote vote = state.vote();
+		int seats = state.seats().size();
 		int words = 0;
 		for (Quick q : centreButtons) {
 			words = Math.max(words, font.width(q.label()) + 10);
@@ -796,22 +802,22 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 	}
 
-	private VoteLines voteLines(JsonObject state, JsonObject vote) {
-		int threshold = ClientState.integer(state, "threshold", 0);
-		JsonObject clock = ClientState.obj(vote, "clock");
-		boolean exile = "exile".equals(ClientState.str(vote, "kind", ""));
+	private VoteLines voteLines(Snapshot state, Snapshot.Vote vote) {
+		int threshold = state.threshold();
+		Snapshot.Clock clock = vote.clock();
+		boolean exile = vote.kind() == Nomination.Kind.EXILE;
 		int votes = 0;
-		Set<Integer> locked = new HashSet<>(ClientState.ints(vote, "locked"));
-		List<Integer> hands = ClientState.ints(vote, "hands");
+		Set<Integer> locked = new HashSet<>(vote.locked());
+		List<Integer> hands = vote.hands();
 		for (int raised : hands) {
 			if (clock == null || locked.contains(raised)) {
 				votes++;
 			}
 		}
 		return new VoteLines("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"),
-			seatName(ClientState.integer(vote, "nominator", -1)),
+			seatName(vote.nominator()),
 			exile ? " exiles " : " nominated ",
-			seatName(ClientState.integer(vote, "nominee", -1)),
+			seatName(vote.nominee()),
 			"  ✋ " + (clock == null ? hands.size() : votes));
 	}
 
@@ -954,11 +960,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A Fabled or Loric in the NPCS tab was clicked by someone who may add them. */
-	void npcClicked(JsonObject npc) {
+	void npcClicked(Snapshot.Character npc) {
 	}
 
 	/** The character in one of this grimoire's three bluff places, or null. */
-	JsonObject bluffAt(int slot) {
+	Snapshot.Character bluffAt(int slot) {
 		return null;
 	}
 
@@ -980,7 +986,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Fills the menu of a line of tonight's order: {@code steps} are tonight's steps for that line. */
-	void nightRowMenu(List<JsonObject> steps, CtMenu menu) {
+	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu menu) {
 	}
 
 	/** A key pressed in the grimoire (no text box has the focus): its own shortcuts. True if it did something. */
@@ -1071,7 +1077,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A large character icon in the drawer, if the server has icons (takes no room otherwise). */
-	protected void icon(JsonObject character, String team) {
+	protected void icon(Snapshot.Character character, Team team) {
 		if (character != null && Icons.any()) {
 			panelIcons.add(new PanelIcon(panelY, character, team, 2 * Icons.SIZE));
 			panelY += 2 * Icons.SIZE + 3;
@@ -1268,8 +1274,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * Whether a vote's buttons go under the table: when no way of laying them out in the middle lies clear of every
 	 * token. Decided once for a vote on a table, so that they stay where they are while the hands go up.
 	 */
-	private boolean voteButtonsBelow(JsonObject state, JsonObject vote, int seats) {
-		String key = ClientState.integer(vote, "nominator", -1) + ">" + ClientState.integer(vote, "nominee", -1) + " " + seats
+	private boolean voteButtonsBelow(Snapshot state, Snapshot.Vote vote, int seats) {
+		String key = vote.nominator() + ">" + vote.nominee() + " " + seats
 			+ " " + width + "x" + height + " " + circleLeft() + "-" + circleRight();
 		if (!key.equals(placedVote)) {
 			placedVote = key;
@@ -1357,8 +1363,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		moreMarks.clear();
 		addSpots.clear();
 		voteBox = null;
-		JsonObject state = ClientState.state();
-		List<JsonObject> seats = ClientState.objects(state, "seats");
+		Snapshot state = ClientState.state();
+		List<? extends Snapshot.Seat> seats = state.seats();
 		int n = seats.size();
 		seatsShown = n;
 		Layout l = layout(n);
@@ -1367,12 +1373,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			g.centeredText(font, emptyText(), l.cx(), centreButtons.isEmpty() ? l.cy() : l.cy() - 22, GREY);
 			return;
 		}
-		JsonObject vote = ClientState.obj(state, "vote");
-		Set<Integer> hands = new HashSet<>(ClientState.ints(vote, "hands"));
-		Set<Integer> locked = new HashSet<>(ClientState.ints(vote, "locked"));
-		int marked = ClientState.integer(state, "aboutToDie", -1);
-		int nominee = ClientState.integer(vote, "nominee", -1);
-		int following = ClientState.integer(state, "following", -1);
+		Snapshot.Vote vote = state.vote();
+		Set<Integer> hands = vote == null ? Set.of() : new HashSet<>(vote.hands());
+		Set<Integer> locked = vote == null ? Set.of() : new HashSet<>(vote.locked());
+		int marked = Objects.requireNonNullElse(state.aboutToDie(), -1);
+		int nominee = vote == null ? -1 : vote.nominee();
+		int following = Objects.requireNonNullElse(state.following(), -1);
 
 		boolean reveal = revealing();
 		if (!reveal) {
@@ -1383,19 +1389,20 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			drawCentre(g, l, state, vote != null);
 		}
 		// The Storyteller's tokens carry their place in each night's order, counted among the characters in play.
-		Map<String, Integer> firstRank = marksInPlay() && !reveal ? nightRanks(state, seats, "first") : Map.of();
-		Map<String, Integer> otherRank = marksInPlay() && !reveal ? nightRanks(state, seats, "other") : Map.of();
+		Snapshot.NightOrder order = marksInPlay() && !reveal ? state.nightOrder() : null;
+		Map<String, Integer> firstRank = order == null ? Map.of() : nightRanks(order.first(), seats);
+		Map<String, Integer> otherRank = order == null ? Map.of() : nightRanks(order.other(), seats);
 
 		for (int i = 0; i < n; i++) {
-			JsonObject seat = seats.get(i);
-			int id = ClientState.integer(seat, "id", -1);
+			Snapshot.Seat seat = seats.get(i);
+			int id = seat.id();
 			double angle = angle(i, n);
 			int size = l.token();
 			int cx = l.x(angle, 0);
 			int cy = l.y(angle, 0);
 			int x = cx - size / 2;
 			int y = cy - size / 2;
-			boolean alive = ClientState.bool(seat, "alive");
+			boolean alive = seat.alive();
 
 			// The player's picture, on the outer ring: their face (or, for an empty seat, a cushion), in a frame.
 			int av = l.avatar();
@@ -1404,7 +1411,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			int ax = acx - av / 2;
 			int ay = acy - av / 2;
 			// The name plate lies across the picture's outer edge: over it at the top of the table, under it below.
-			String name = ClientState.str(seat, "name", "?");
+			String name = seat.name();
 			double direction = l.direction(angle);
 			boolean above = Math.sin(direction) < -0.05;
 			// In seats mode each plate also carries the cross that removes the seat.
@@ -1412,7 +1419,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			int bannerW = Math.clamp(font.width(name) + 8 + cross, av - 4, Math.max(av - 4, Math.min(l.ring() - 4, av + 24)));
 			int bannerX = acx - bannerW / 2;
 			// An empty seat's plate says so under its name, small, as the app's says "Click to claim": a line taller.
-			boolean empty = ClientState.bool(seat, "empty");
+			boolean empty = seat.empty();
 			int bannerH = empty ? BANNER_TWO_H : BANNER_H;
 			int bannerY = above ? ay - bannerH / 2 - 1 : ay + av - bannerH / 2 + 1;
 			SeatSpot spot = new SeatSpot(cx, cy, size, bannerX, bannerY, bannerW, bannerH, ax, ay, av);
@@ -1449,10 +1456,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 
 			// The character's icon in the middle, a little low so the shroud doesn't hide it.
-			JsonObject character = down ? null : seatCharacter(seat);
+			Snapshot.Character character = down ? null : seatCharacter(seat);
 			// Icons are 16x16 pixel art: drawn at a size where every one of their pixels is the same size on screen.
 			// The character's name runs along the bottom of the token, as on the tokens of the game.
-			String written = character == null ? null : ClientState.str(character, "name", null);
+			String written = character == null ? null : character.name();
 			boolean strip = written != null && size >= 26;
 			int iconSize = Icons.crispSize((int) (size * (strip ? 0.56 : 0.66)));
 			int iconY = strip ? y + (size - NAME_STRIP - iconSize) / 2 + 1 : cy - iconSize / 2 + size / 14;
@@ -1460,7 +1467,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				alive || reveal ? WHITE : 0xFF9A9A9A);
 			if (down) {
 				// Face down: nothing of its face.
-			} else if (!drawn && ClientState.bool(seat, "empty")) {
+			} else if (!drawn && seat.empty()) {
 				// Nobody sits here yet: a blank token (the picture says so).
 			} else if (!drawn && (seatLabel(seat) == null || seatLabel(seat).isBlank())) {
 				// Nothing known about this player: a faint question mark, as on a blank token.
@@ -1475,7 +1482,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.fill(x + 2, y + size - NAME_STRIP - 1, x + size - 2, y + size - 2, 0xC0241A10);
 				drawLines(g, List.of(fit(written, (int) ((size - 6) / 0.5f))), cx, y + size - NAME_STRIP + 1, 0.5f, alive ? Ui.TEXT : 0xFFB0A898, false);
 			}
-			JsonObject second = down ? null : seatSecondCharacter(seat);
+			Snapshot.Character second = down ? null : seatSecondCharacter(seat);
 			if (second != null) {
 				int small = Icons.crispSize(Math.max(8, (int) (size * 0.4)));
 				Icons.draw(g, second, null, x + size - small, y + size - small - NAME_STRIP - 1, small, alive ? WHITE : 0xFF9A9A9A);
@@ -1492,9 +1499,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 			// The vote token of the dead lies on their shroud, its centre piece, and is gone once the vote is spent. Where
 			// it is spent, the Storyteller still sees its place (faint), to give it back.
-			if (!reveal && !alive && (ClientState.bool(seat, "ghost") || canShroud())) {
+			if (!reveal && !alive && (seat.ghost() || canShroud())) {
 				Ui.sprite(g, "vote_token", spot.voteX(), spot.voteY(), spot.voteSize(), spot.voteSize(),
-					ClientState.bool(seat, "ghost") ? WHITE : 0x50FFFFFF);
+					seat.ghost() ? WHITE : 0x50FFFFFF);
 			}
 
 			Ui.sprite(g, "banner", bannerX, bannerY, bannerW, bannerH, alive ? WHITE : DEAD_PLATE);
@@ -1503,7 +1510,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			float nameScale = !empty && font.width(name) <= nameRoom ? 1f : 0.75f;
 			String shownName = fit(name, (int) (nameRoom / nameScale));
 			// (Dim while they are away; but on a dead player's greyed plate no dimmer ink could be read.)
-			int nameColour = empty ? 0xFF5A4630 : alive && !ClientState.bool(seat, "connected") ? 0xFF7A6A5A : Ui.INK;
+			int nameColour = empty ? 0xFF5A4630 : alive && !seat.connected() ? 0xFF7A6A5A : Ui.INK;
 			// ...and their name in orange.
 			nameColour = TalkingCues.nameColour(nameColour, TalkingCues.level(seat));
 			g.pose().pushMatrix();
@@ -1519,7 +1526,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 
 			if (character != null && size >= 24) {
-				String characterId = ClientState.str(character, "id", "");
+				String characterId = character.id();
 				nightNumber(g, x - 3, cy - 6, firstRank.get(characterId), Ui.GOLD_FILL);
 				nightNumber(g, x + size - 6, cy - 6, otherRank.get(characterId), 0xFF7A3AC8);
 			}
@@ -1552,7 +1559,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.centeredText(font, "☠", x + 3, y + size - 11, WHITE);
 			}
 			// The clock's count: the number it reached with each voter, kept until the next nomination.
-			int number = ClientState.integer(ClientState.obj(state, "voteCounts"), String.valueOf(id), 0);
+			int number = state.voteCounts().getOrDefault(id, 0);
 			// (These are on the token's top right corner. On a table so small that the vote's box lies over that
 			// corner, they are on the top left one, or, with the box over both, on the bottom right one: whose hand
 			// is up is never under the box.)
@@ -1577,8 +1584,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.fill(vx, vy, vx + 13, vy + 13, 0xFF3A2C10);
 				g.blit(RenderPipelines.GUI_TEXTURED, HAND_UP, vx, vy, 0f, 0f, 13, 13, 1, 1, 1, 1, WHITE);
 			}
-			String traveller = ClientState.str(seat, "traveller", null);
-			if (traveller != null && !roleName().equals("storyteller")) {
+			String traveller = seat.traveller();
+			if (traveller != null && role() != Snapshot.Role.STORYTELLER) {
 				drawLines(g, List.of(fit(traveller, (int) ((av + 20) / 0.75f))), acx, above ? bannerY - 8 : bannerY + bannerH + 1, 0.75f, 0xFFE0C080, true);
 			}
 
@@ -1664,9 +1671,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * by day), as a little house on the edge of their picture. At home it is a quiet one. In someone else's home it is
 	 * a gold one with that player's face under its roof; in a public place, with the place's first letter.
 	 */
-	private void drawIndoors(GuiGraphicsExtractor g, JsonObject seat, int index, List<JsonObject> seats, int ax, int ay, int av, double direction) {
-		String inside = ClientState.str(seat, "inside", null);
-		if (inside == null || !ClientState.bool(seat, "private")) {
+	private void drawIndoors(GuiGraphicsExtractor g, Snapshot.Seat seat, int index, List<? extends Snapshot.Seat> seats, int ax, int ay, int av, double direction) {
+		String inside = seat.inside();
+		if (inside == null || !seat.isPrivate()) {
 			return;
 		}
 		// On the picture's outer edge, half-way up: clear of the name plate (along its top or bottom) and of the token
@@ -1677,8 +1684,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			pixels(g, HOUSE, edge - 4, middle - 4, HOME_ROOF, HOME_WALL);
 			return;
 		}
-		JsonObject host = homeSeat(inside, seats);
-		boolean nobodys = inside.startsWith("home:") && (host == null || ClientState.bool(host, "empty"));
+		Snapshot.Seat host = homeSeat(inside, seats);
+		boolean nobodys = inside.startsWith("home:") && (host == null || host.empty());
 		if (av < 22 || nobodys) {
 			// A picture too small to carry more, or the home of a seat nobody sits in: the gold house says "not at
 			// home", the tooltip says where.
@@ -1690,7 +1697,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		pixels(g, HOUSE_WITH_WINDOW, x, y, AWAY_ROOF, AWAY_WALL);
 		if (host == null || !drawFace(g, host, x + 2, y + 4, 8, WHITE)) {
 			// In the window: a public place's first letter (or the host's, where they have no face to show).
-			String name = host == null ? placeName(inside) : ClientState.str(host, "name", "?");
+			String name = host == null ? placeName(inside) : host.name();
 			String letter = name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
 			g.centeredText(font, letter, x + 6, y + 4, WHITE);
 		}
@@ -1719,7 +1726,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** The seat whose home this is ("home:3" is the third seat's), or null: a public place, or no such seat. */
-	private static JsonObject homeSeat(String place, List<JsonObject> seats) {
+	private static Snapshot.Seat homeSeat(String place, List<? extends Snapshot.Seat> seats) {
 		if (!place.startsWith("home:")) {
 			return null;
 		}
@@ -1733,24 +1740,24 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return "seat " + key.substring(5) + "'s home";
 		}
 		String wanted = key.substring(key.indexOf(':') + 1);
-		return ClientState.strings(ClientState.state(), "places").stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
+		return ClientState.state().places().stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
 	}
 
 	/**
 	 * Where a player is, in a few words, while it is somewhere private: "At home", "Inside Kat's home", "Inside
 	 * Graveyard". Null otherwise, and in every grimoire but the Storyteller's (nobody else is told).
 	 */
-	private static String whereabouts(JsonObject seat) {
-		String inside = ClientState.str(seat, "inside", null);
-		if (inside == null || !ClientState.bool(seat, "private")) {
+	private static String whereabouts(Snapshot.Seat seat) {
+		String inside = seat.inside();
+		if (inside == null || !seat.isPrivate()) {
 			return null;
 		}
-		List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+		List<? extends Snapshot.Seat> seats = ClientState.state().seats();
 		if (inside.equals("home:" + (seats.indexOf(seat) + 1))) {
 			return "At home";
 		}
-		JsonObject host = homeSeat(inside, seats);
-		return host != null && !ClientState.bool(host, "empty") ? "Inside " + ClientState.str(host, "name", "?") + "'s home" : "Inside " + placeName(inside);
+		Snapshot.Seat host = homeSeat(inside, seats);
+		return host != null && !host.empty() ? "Inside " + host.name() + "'s home" : "Inside " + placeName(inside);
 	}
 
 	/** An empty seat's picture: Minecraft's cushion, like the ones of the circle in the world. */
@@ -1798,11 +1805,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * A seat's picture, where the app shows each player's camera or avatar: the player's face in a dark frame, greyed
 	 * when they are dead and dim while they are away. An empty seat shows a cushion, waiting to be sat on.
 	 */
-	private void drawAvatar(GuiGraphicsExtractor g, JsonObject seat, int x, int y, int size, boolean alive, boolean hover) {
+	private void drawAvatar(GuiGraphicsExtractor g, Snapshot.Seat seat, int x, int y, int size, boolean alive, boolean hover) {
 		g.fill(x, y, x + size, y + size, 0xC0140E18);
 		g.outline(x - 1, y - 1, size + 2, size + 2, 0xC0000000);
 		g.outline(x, y, size, size, hover ? 0xFFD0B4F4 : 0xFF8A62C0);
-		if (ClientState.bool(seat, "empty")) {
+		if (seat.empty()) {
 			ItemStack item = cushion();
 			if (item == null) {
 				drawCushionPixels(g, x + size / 2, y + size / 2, Math.max(1, (size - 8) / 12));
@@ -1821,7 +1828,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int fx = x + (size - face) / 2;
 		int fy = y + (size - face) / 2;
 		// Both at once when both: a dead player's plate can't show that they are away.
-		boolean away = !ClientState.bool(seat, "connected");
+		boolean away = !seat.connected();
 		int tint = !alive ? (away ? 0xFF424242 : 0xFF6E6E6E) : away ? 0xFF9A9A9A : WHITE;
 		if (!drawFace(g, seat, fx, fy, face, tint)) {
 			g.fill(fx, fy, fx + face, fy + face, 0xFF3A3040);
@@ -1832,11 +1839,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** The player's face from their skin, if the seat has a real Minecraft player; false if there's none. */
-	private boolean drawFace(GuiGraphicsExtractor g, JsonObject seat, int x, int y, int size, int tint) {
-		UUID uuid;
-		try {
-			uuid = UUID.fromString(ClientState.str(seat, "uuid", ""));
-		} catch (IllegalArgumentException e) {
+	private boolean drawFace(GuiGraphicsExtractor g, Snapshot.Seat seat, int x, int y, int size, int tint) {
+		UUID uuid = ClientState.uuid(seat.uuid());
+		if (uuid == null) {
 			return false;
 		}
 		drawFace(g, uuid, x, y, size, tint);
@@ -1877,10 +1882,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** The table under the tokens: a block of the game, darkened, a different one for each edition. */
 	private void drawBackground(GuiGraphicsExtractor g) {
-		JsonObject state = ClientState.state();
+		Snapshot state = ClientState.state();
 		// (Someone looking on from outside a game is told its script with the game, not with their own state.)
-		String block = tableBlock(ClientState.str(state, "table", null),
-			ClientState.str(state, "script", ClientState.str(ClientState.obj(state, "game"), "script", "")));
+		String block = tableBlock(state.table(), state.game() != null ? state.game().script() : state.script());
 		Identifier texture = Identifier.withDefaultNamespace("textures/block/" + block + ".png");
 		int tile = 32;
 		for (int y = 0; y < height; y += tile) {
@@ -1947,14 +1951,14 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** In the bottom right corner of the table: the phase, how many are alive, and how many votes there are. */
 	private void drawStatus(GuiGraphicsExtractor g) {
-		List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+		List<? extends Snapshot.Seat> seats = ClientState.state().seats();
 		if (seats.isEmpty()) {
 			return;
 		}
 		// Players only, as in the app: an empty seat is nobody alive and nobody's vote.
-		List<JsonObject> players = seats.stream().filter(s -> !ClientState.bool(s, "empty")).toList();
-		int alive = (int) players.stream().filter(s -> ClientState.bool(s, "alive")).count();
-		int votes = alive + (int) players.stream().filter(s -> !ClientState.bool(s, "alive") && ClientState.bool(s, "ghost")).count();
+		List<? extends Snapshot.Seat> players = seats.stream().filter(s -> !s.empty()).toList();
+		int alive = (int) players.stream().filter(s -> s.alive()).count();
+		int votes = alive + (int) players.stream().filter(s -> !s.alive() && s.ghost()).count();
 		List<String> lines = List.of(centerText(), alive + " / " + players.size() + " alive", votes + " vote" + (votes == 1 ? "" : "s"));
 		int right = circleRight() - 4;
 		int y = height - (quick.isEmpty() ? 4 : QUICK_H + 8) - lines.size() * 8;
@@ -2194,8 +2198,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private CtMenu cog() {
 		CtMenu m = new CtMenu("Game");
 		cogMenu(m);
-		String phase = ClientState.str(ClientState.state(), "phase", "");
-		if (!phase.equals(cogPhase)) {
+		Phase phase = ClientState.state().phase();
+		if (phase != cogPhase) {
 			cogPhase = phase;
 			cogPage = -1;
 		}
@@ -2205,7 +2209,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The cog's menu as it was last opened (so a click on one of its tabs is remembered), and the page it was left on. */
 	private CtMenu cogMenuOpen;
 	private static int cogPage = -1;
-	private static String cogPhase = "";
+	private static Phase cogPhase;
 
 	/** The page of the cog's menu it opens on when none was chosen this phase. */
 	protected int cogDefaultPage() {
@@ -2239,7 +2243,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	// ------------------------------------------------------------ the middle
 
 	/** The phase in the middle, plus the vote count or the countdown: with a {@code halo} while a vote is on (see middleText). */
-	private void drawCentre(GuiGraphicsExtractor g, Layout l, JsonObject state, boolean halo) {
+	private void drawCentre(GuiGraphicsExtractor g, Layout l, Snapshot state, boolean halo) {
 		int y = l.cy() - PHASE_ABOVE;
 		// (Each line gives way to a token lying in its rows: it is smaller there, or says less.)
 		String timer = dayTimerText();
@@ -2253,7 +2257,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		} else {
 			centreLine(g, l, y, 0xFFD8CCB0, halo, centerText());
 		}
-		String script = ClientState.str(state, "script", null);
+		String script = state.script();
 		if (script != null) {
 			// The script's name, where the edition's logo is on the table of the game: only where all of it is clear.
 			String name = fit(script, (int) (l.radius() * 1.6 / 0.75f));
@@ -2265,7 +2269,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (timerLine) {
 			centreLine(g, l, y - 11, timerColor, halo, timer, shortTimerText());
 		}
-		int marked = ClientState.integer(state, "aboutToDie", -1);
+		int marked = Objects.requireNonNullElse(state.aboutToDie(), -1);
 		if (marked >= 0) {
 			// (As wide as the table is between the tokens at its sides: a long name isn't cut short.)
 			int room = Math.max((int) (l.radius() * 1.5), 2 * (int) (l.rx() * 0.85 - l.token() / 2.0) - 6);
@@ -2282,7 +2286,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * under them the buttons of whoever's grimoire this is (see centreBoxAt). Drawn after the seats: on a table too
 	 * small to leave it room, it is the tokens that are covered, not what the vote says.
 	 */
-	private void drawVoteBox(GuiGraphicsExtractor g, Layout l, JsonObject state, JsonObject vote) {
+	private void drawVoteBox(GuiGraphicsExtractor g, Layout l, Snapshot state, Snapshot.Vote vote) {
 		if (voteBox == null) {
 			return;
 		}
@@ -2290,8 +2294,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int top = box.y();
 		g.fill(box.x(), top, box.x() + box.w(), top + box.h(), 0xD0100C0A);
 		g.outline(box.x(), top, box.w(), box.h(), 0xFF6A5030);
-		JsonObject clock = ClientState.obj(vote, "clock");
-		int countdown = ClientState.integer(clock, "countdown", 0);
+		Snapshot.Clock clock = vote.clock();
+		int countdown = clock == null ? 0 : clock.countdown();
 		if (countdown > 0) {
 			g.pose().pushMatrix();
 			g.pose().translate(l.cx(), top + 13);
@@ -2320,9 +2324,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * points at the nominator and the long hand at the nominee. While the votes are counted, the long
 	 * hand moves from player to player and stops at each, in step with the server.
 	 */
-	private void drawClockHands(GuiGraphicsExtractor g, Layout l, JsonObject vote, List<JsonObject> seats) {
+	private void drawClockHands(GuiGraphicsExtractor g, Layout l, Snapshot.Vote vote, List<? extends Snapshot.Seat> seats) {
 		if (vote != null) {
-			int nominator = indexOf(seats, ClientState.integer(vote, "nominator", -1));
+			int nominator = indexOf(seats, vote.nominator());
 			if (nominator >= 0) {
 				double a = angle(nominator, seats.size());
 				// The nominator's hand: grey, and nearly as long as the gold one that points at the nominee.
@@ -2349,27 +2353,27 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private static final Identifier HAND_UP = Identifier.fromNamespaceAndPath("clocktower", "textures/item/ui_hand.png");
 
 	/** Where the long hand points: at the nominee, or on its way round while the votes are counted. */
-	private Double minuteAngle(JsonObject vote, List<JsonObject> seats) {
-		JsonObject clock = ClientState.obj(vote, "clock");
+	private Double minuteAngle(Snapshot.Vote vote, List<? extends Snapshot.Seat> seats) {
+		Snapshot.Clock clock = vote.clock();
 		if (clock == null) {
-			int nominee = indexOf(seats, ClientState.integer(vote, "nominee", -1));
+			int nominee = indexOf(seats, vote.nominee());
 			return nominee < 0 ? null : angle(nominee, seats.size());
 		}
-		int from = indexOf(seats, ClientState.integer(clock, "from", -1));
-		int to = indexOf(seats, ClientState.integer(clock, "to", -1));
+		int from = indexOf(seats, clock.from());
+		int to = indexOf(seats, clock.to());
 		if (from < 0 || to < 0) {
 			return null;
 		}
 		double a1 = angle(from, seats.size());
 		double a2 = angle(to, seats.size());
-		if (ClientState.integer(clock, "countdown", 0) > 0 || from == to) {
+		if (clock.countdown() > 0 || from == to) {
 			return a2;
 		}
 		if (a2 <= a1) {
 			a2 += 2 * Math.PI;
 		}
 		// The hand moves over "move" ticks, then stays on the player until the next step.
-		double ms = Math.max(1, ClientState.integer(clock, "move", ClientState.integer(clock, "ticks", 20)) * 50.0);
+		double ms = Math.max(1, clock.move() * 50.0);
 		double progress = Math.min(1.0, (System.currentTimeMillis() - ClientState.clockChangedAt()) / ms);
 		return a1 + (a2 - a1) * progress;
 	}
@@ -2385,21 +2389,21 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/**
-	 * Each character in play's place in a night's order ("first" or "other"): 1 for the first of them to wake, and
-	 * so on. Characters that don't wake that night aren't in it.
+	 * Each character in play's place in a night's order: 1 for the first of them to wake, and so on. Characters that
+	 * don't wake that night aren't in it.
 	 */
-	private static Map<String, Integer> nightRanks(JsonObject state, List<JsonObject> seats, String night) {
+	private static Map<String, Integer> nightRanks(List<Snapshot.NightOrderEntry> night, List<? extends Snapshot.Seat> seats) {
 		Set<String> inPlay = new HashSet<>();
-		for (JsonObject seat : seats) {
-			JsonObject character = ClientState.obj(seat, "char");
+		for (Snapshot.Seat seat : seats) {
+			Snapshot.Character character = seat.character();
 			if (character != null) {
-				inPlay.add(ClientState.str(character, "id", ""));
+				inPlay.add(character.id());
 			}
 		}
 		Map<String, Integer> ranks = new LinkedHashMap<>();
-		for (JsonObject entry : ClientState.objects(ClientState.obj(state, "nightOrder"), night)) {
-			String id = ClientState.str(entry, "id", "");
-			if ("character".equals(ClientState.str(entry, "kind", "")) && inPlay.contains(id)) {
+		for (Snapshot.NightOrderEntry entry : night) {
+			String id = entry.id();
+			if (entry.kind() == NightStep.Kind.CHARACTER && inPlay.contains(id)) {
 				ranks.put(id, ranks.size() + 1);
 			}
 		}
@@ -2426,9 +2430,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		g.centeredText(font, text, x + w / 2 + 1, y + 2, WHITE);
 	}
 
-	private static int indexOf(List<JsonObject> seats, int seatId) {
+	private static int indexOf(List<? extends Snapshot.Seat> seats, int seatId) {
 		for (int i = 0; i < seats.size(); i++) {
-			if (ClientState.integer(seats.get(i), "id", -1) == seatId) {
+			if (seats.get(i).id() == seatId) {
 				return i;
 			}
 		}
@@ -2470,9 +2474,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	private static String characterName(String id) {
-		for (JsonObject c : ClientState.objects(ClientState.state(), "characters")) {
-			if (id.equals(ClientState.str(c, "id", ""))) {
-				return ClientState.str(c, "name", id);
+		for (Snapshot.Character c : ClientState.state().characters()) {
+			if (id.equals(c.id())) {
+				return c.name();
 			}
 		}
 		return null;
@@ -2484,12 +2488,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (id == null) {
 			return;
 		}
-		JsonObject seat = seatJson(id);
+		Snapshot.Seat seat = seatById(id);
 		if (seat == null) {
 			return;
 		}
 		List<String> lines = new ArrayList<>();
-		lines.add(ClientState.str(seat, "name", "?") + (ClientState.bool(seat, "connected") ? "" : " (offline)"));
+		lines.add(seat.name() + (seat.connected() ? "" : " (offline)"));
 		// A token that lies face down says nothing of itself (but to whoever may peek).
 		boolean down = faceDown(seat) && !peeks();
 		String label = down ? null : seatLabel(seat);
@@ -2501,10 +2505,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			drawTooltip(g, lines, mx, my, null, null);
 			return;
 		}
-		if (!ClientState.bool(seat, "alive")) {
-			lines.add(ClientState.bool(seat, "ghost") ? "Dead, has a ghost vote" : "Dead, ghost vote used");
+		if (!seat.alive()) {
+			lines.add(seat.ghost() ? "Dead, has a ghost vote" : "Dead, ghost vote used");
 		}
-		if (ClientState.integer(ClientState.state(), "aboutToDie", -1) == id) {
+		if (Objects.equals(ClientState.state().aboutToDie(), id)) {
 			lines.add("Marked for execution");
 		}
 		String where = whereabouts(seat);
@@ -2512,23 +2516,23 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			lines.add(where);
 		}
 		SeatSpot spot = spots.get(id);
-		String onVoteToken = !ClientState.bool(seat, "alive") && spot.onVoteToken(mx, my) ? voteTokenHint(seat) : null;
+		String onVoteToken = !seat.alive() && spot.onVoteToken(mx, my) ? voteTokenHint(seat) : null;
 		lines.addAll(onVoteToken == null ? seatHints(seat, spot.onTop(mx, my)) : List.of(onVoteToken));
 		drawTooltip(g, lines, mx, my, seatCharacter(seat), seatTeam(seat));
 	}
 
 	/** Grey lines at the end of a seat's tooltip saying what the mouse buttons do. */
-	protected List<String> seatHints(JsonObject seat, boolean onTop) {
+	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
 		return List.of();
 	}
 
 	/** "Discussion 4:31", "Nominations 1:05", "Nominations: time's up", or null outside the day. */
 	protected static String dayTimerText() {
-		JsonObject day = ClientState.obj(ClientState.state(), "dayTimer");
+		Snapshot.DayTimer day = ClientState.state().dayTimer();
 		if (day == null) {
 			return null;
 		}
-		String part = "discussion".equals(ClientState.str(day, "part", "")) ? "Discussion" : "Nominations";
+		String part = day.part() == Snapshot.DayTimer.Part.DISCUSSION ? "Discussion" : "Nominations";
 		int left = ClientState.daySecondsLeft();
 		if (left < 0) {
 			return part;
@@ -2539,6 +2543,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** With its first letter a capital: "good" as "Good". */
 	protected static String capital(String s) {
 		return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+	}
+
+	/** A type of character as a word: "Townsfolk", "Demon"; "" for none. */
+	protected static String typeName(CharacterType type) {
+		return type == null ? "" : capital(type.name().toLowerCase(Locale.ROOT));
 	}
 
 	/** "1 hand up", "3 hands up". */
@@ -2557,7 +2566,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A tooltip box; with a character, its large icon is drawn to the left of the text. */
-	private void drawTooltip(GuiGraphicsExtractor g, List<String> lines, int mx, int my, JsonObject character, String team) {
+	private void drawTooltip(GuiGraphicsExtractor g, List<String> lines, int mx, int my, Snapshot.Character character, Team team) {
 		int textW = 0;
 		for (String line : lines) {
 			textW = Math.max(textW, font.width(line));
@@ -2584,14 +2593,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** Text in the middle of the circle. */
 	protected String centerText() {
-		JsonObject s = ClientState.state();
-		String phase = ClientState.str(s, "phase", "");
-		return switch (phase) {
-			case "setup" -> "Setting up";
-			case "first_night", "night" -> "Night " + ClientState.integer(s, "night", 0);
-			case "day" -> "Day " + ClientState.integer(s, "day", 0);
-			case "ended" -> "Grimoire reveal";
-			default -> "";
+		Snapshot s = ClientState.state();
+		return switch (s.phase()) {
+			case SETUP -> "Setting up";
+			case FIRST_NIGHT, NIGHT -> "Night " + s.night();
+			case DAY -> "Day " + s.day();
+			case ENDED -> "Grimoire reveal";
+			case null -> "";
 		};
 	}
 
@@ -2674,7 +2682,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			menu = null;
 			return;
 		}
-		Layout l = layout(ClientState.objects(ClientState.state(), "seats").size());
+		Layout l = layout(ClientState.state().seats().size());
 		newMenu.openAt(0, 0, width, height);
 		int w = newMenu.width();
 		int h = newMenu.height();
@@ -2711,19 +2719,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private boolean menuLetsClicksThrough;
 
 	/** True if this grimoire can put reminder tokens by this seat (the Storyteller's tokens, a player's own notes). */
-	protected boolean canAddTokens(JsonObject seat) {
+	protected boolean canAddTokens(Snapshot.Seat seat) {
 		return false;
 	}
 
 	/** The faint token on the inner side of a seat was clicked: choose a reminder token to put there. */
-	protected void addTokenClicked(JsonObject seat) {
+	protected void addTokenClicked(Snapshot.Seat seat) {
 	}
 
 	/** Where the "add a reminder token" spot of each seat was drawn this frame: x, y, size. */
 	private final Map<Integer, int[]> addSpots = new LinkedHashMap<>();
 
 	/** True for a seat that should carry a pointing hand (it can be clicked to be nominated). */
-	protected boolean pointedAt(JsonObject seat) {
+	protected boolean pointedAt(Snapshot.Seat seat) {
 		return false;
 	}
 
@@ -2736,9 +2744,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** For the screenshots: opens a seat's menu as if it had been right-clicked. */
 	void openSeatMenu(int seatId) {
-		JsonObject seat = seatJson(seatId);
+		Snapshot.Seat seat = seatById(seatId);
 		if (seat != null) {
-			CtMenu m = new CtMenu(ClientState.str(seat, "name", "?"));
+			CtMenu m = new CtMenu(seat.name());
 			seatMenu(seat, m);
 			mouseX = width / 3.0;
 			mouseY = height / 4.0;
@@ -2803,7 +2811,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (button == LEFT) {
 			for (Map.Entry<Integer, int[]> add : addSpots.entrySet()) {
 				int[] at = add.getValue();
-				JsonObject seat = seatJson(add.getKey());
+				Snapshot.Seat seat = seatById(add.getKey());
 				if (seat != null && Ui.inside(x, y, at[0], at[1], at[2], at[2])) {
 					addTokenClicked(seat);
 					return true;
@@ -2835,17 +2843,17 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return true;
 		}
 		if (seatId != null) {
-			JsonObject seat = seatJson(seatId);
+			Snapshot.Seat seat = seatById(seatId);
 			if (seat != null) {
 				shiftHeld = event.hasShiftDown();
 				// A dead player's vote token lies on their shroud: a click on it is for it, not for the shroud under it.
-				if (button == LEFT && !ClientState.bool(seat, "alive") && spots.get(seatId).onVoteToken(x, y) && voteTokenClicked(seat)) {
+				if (button == LEFT && !seat.alive() && spots.get(seatId).onVoteToken(x, y) && voteTokenClicked(seat)) {
 					return true;
 				}
 				switch (button) {
 					case LEFT -> seatClicked(seat, spots.get(seatId).onTop(x, y));
 					case RIGHT -> {
-						CtMenu m = new CtMenu(ClientState.str(seat, "name", "?"));
+						CtMenu m = new CtMenu(seat.name());
 						seatMenu(seat, m);
 						openMenu(m);
 					}
@@ -2871,11 +2879,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			int moved = movingSeat;
 			movingSeat = null;
 			Integer target = seatAt(event.x(), event.y());
-			List<JsonObject> seats = ClientState.objects(ClientState.state(), "seats");
+			List<? extends Snapshot.Seat> seats = ClientState.state().seats();
 			if (target != null && target != moved) {
 				seatMoved(moved, indexOf(seats, target));
-			} else if (target != null && seatJson(moved) != null) {
-				seatClicked(seatJson(moved), spots.get(moved).onTop(event.x(), event.y()));
+			} else if (target != null && seatById(moved) != null) {
+				seatClicked(seatById(moved), spots.get(moved).onTop(event.x(), event.y()));
 			}
 			rebuildWidgets();
 			return true;
@@ -2962,9 +2970,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return null;
 	}
 
-	protected static JsonObject seatJson(int seatId) {
-		for (JsonObject seat : ClientState.objects(ClientState.state(), "seats")) {
-			if (ClientState.integer(seat, "id", -1) == seatId) {
+	protected static Snapshot.Seat seatById(int seatId) {
+		for (Snapshot.Seat seat : ClientState.state().seats()) {
+			if (seat.id() == seatId) {
 				return seat;
 			}
 		}
@@ -2972,19 +2980,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	protected static String seatName(int seatId) {
-		JsonObject seat = seatJson(seatId);
-		return seat == null ? "?" : ClientState.str(seat, "name", "?");
+		Snapshot.Seat seat = seatById(seatId);
+		return seat == null ? "?" : seat.name();
 	}
 
 	/** A type's colour, as ink on the parchment sheets. */
-	protected static int typeColor(String type) {
-		return switch (type == null ? "" : type) {
-			case "townsfolk" -> 0xFF2E6FB0;
-			case "outsider" -> 0xFF00647D;
-			case "minion" -> 0xFFA8442E;
-			case "demon" -> 0xFF8E1E1E;
-			case "traveller" -> 0xFF7A5AA8;
-			default -> 0xFF6A5B17;
+	protected static int typeColor(CharacterType type) {
+		return switch (type) {
+			case TOWNSFOLK -> 0xFF2E6FB0;
+			case OUTSIDER -> 0xFF00647D;
+			case MINION -> 0xFFA8442E;
+			case DEMON -> 0xFF8E1E1E;
+			case TRAVELLER -> 0xFF7A5AA8;
+			case null, default -> 0xFF6A5B17;
 		};
 	}
 }

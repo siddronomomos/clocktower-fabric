@@ -17,7 +17,7 @@ import net.minecraft.server.permissions.PermissionLevel;
  * The messages between the server and the Clocktower client mod.
  *
  * <ul>
- *   <li>{@link StatePayload} (server to client): the player's grimoire state as JSON.</li>
+ *   <li>{@link StatePayload} (server to client): the player's state, as {@link dev.clocktower.snapshot.SnapshotJson} writes it.</li>
  *   <li>{@link CardPayload} (server to client): an info card to show on screen.</li>
  *   <li>{@link LinePayload} (server to client): a feedback line, shown inside open screens.</li>
  *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower} and the grimoire item),
