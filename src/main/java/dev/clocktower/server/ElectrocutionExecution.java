@@ -40,6 +40,7 @@ final class ElectrocutionExecution extends Execution {
 	private static final double CAP_DOWN = SEATED + 1.875 + 0.01 - 2.0 / 16;
 	private static final double CAP_LIFT = 0.3;
 	private static final String CAP = "ct_cap";
+	private static final String CHAIR = "ct_electric_chair";
 	/** Spared, they get up out of the chair at this tick. */
 	static final int CHAIR_UP = RISE_FROM + 4;
 	/**
@@ -85,30 +86,30 @@ final class ElectrocutionExecution extends Execution {
 		String rides = "ct_rides";
 		List<String> start = new ArrayList<>();
 		// What they sit on: a seated figure is drawn sitting on whatever it rides, and goes where that goes.
-		start.add(in() + "summon minecraft:item_display " + xyz(c.x(), c.y() + CHAIR_RIDE + below, c.z()) + " {Tags:[" + tags(EXEC, "ct_chair", rides)
+		start.add(in() + "summon minecraft:item_display " + xyz(c.x(), c.y() + CHAIR_RIDE + below, c.z()) + " {Tags:[" + tags(EXEC, CHAIR, rides)
 			+ "],teleport_duration:20}");
 		start.add(standIn(xyz(c.x(), c.y() + SEATED + below, c.z()), 0, seat, dies ? BODY_CHAIR_DIES : BODY_CHAIR_SURVIVES, EXEC, CONDEMNED));
 		start.add("ride @e[tag=" + CONDEMNED + ",limit=1] mount @e[tag=" + rides + ",limit=1]");
 		start.add(nameOver(seat, 2.95));
-		start.add(model("chair", c.x(), c.y() + below, c.z(), 20, EXEC, "ct_chair"));
-		start.add(model("chair_cap", c.x(), c.y() + CAP_DOWN + CAP_LIFT + below, c.z(), 20, EXEC, "ct_chair", CAP));
+		start.add(model("chair", c.x(), c.y() + below, c.z(), 20, EXEC, CHAIR));
+		start.add(model("chair_cap", c.x(), c.y() + CAP_DOWN + CAP_LIFT + below, c.z(), 20, EXEC, CHAIR, CAP));
 		for (double[] strap : STRAPS) {
-			start.add(band("strap", c.x(), c.y() + below, c.z(), strap[0], strap[1], strap[2], strap[3], strap[4], strap[5], 20, EXEC, "ct_chair", "ct_strap"));
+			start.add(band("strap", c.x(), c.y() + below, c.z(), strap[0], strap[1], strap[2], strap[3], strap[4], strap[5], 20, EXEC, CHAIR, "ct_strap"));
 		}
 		for (double[] cable : cables()) {
-			start.add(band("cable", c.x(), c.y() + below, c.z(), cable[0], cable[1], cable[2], cable[3], cable[4], cable[5], 20, EXEC, "ct_chair"));
+			start.add(band("cable", c.x(), c.y() + below, c.z(), cable[0], cable[1], cable[2], cable[3], cable[4], cable[5], 20, EXEC, CHAIR));
 		}
 		// The switchboard: its lamps (dark), its meter's needle (at nothing), and the great switch's lever (up).
-		start.add(model("switchboard", bx, c.y() + below, bz, 20, EXEC, "ct_chair"));
+		start.add(model("switchboard", bx, c.y() + below, bz, 20, EXEC, CHAIR));
 		for (int i = 0; i < 3; i++) {
 			start.add(prop(bx, c.y() + below, bz, "\"minecraft:redstone_lamp\"", (-4.75 + 3.75 * i) / 16, 35.25 / 16, 1.5 / 16, 2.0 / 16, 2.0 / 16, 1.0 / 16, 20,
-				SKY_LIGHT, EXEC, "ct_chair", "ct_lamp" + i));
+				SKY_LIGHT, EXEC, CHAIR, "ct_lamp" + i));
 		}
-		start.add(model("needle", bx, c.y() + 28.5 / 16 + below, bz, needle(0), 20, EXEC, "ct_chair", "ct_needle"));
-		start.add(model("knife_switch", bx, c.y() + SWITCH_UP + below, bz, lever(LEVER_READY), 20, EXEC, "ct_chair", LEVER));
+		start.add(model("needle", bx, c.y() + 28.5 / 16 + below, bz, needle(0), 20, EXEC, CHAIR, "ct_needle"));
+		start.add(model("knife_switch", bx, c.y() + SWITCH_UP + below, bz, lever(LEVER_READY), 20, EXEC, CHAIR, LEVER));
 		start.addAll(executioner(dies ? "Executioner.switch.dies" : "Executioner.switch.survives", null, ex, ez, -90));
 		at(0, start);
-		outOfTheFloor(0, 2, "ct_chair", -below, 20);
+		outOfTheFloor(0, 2, CHAIR, -below, 20);
 		at(2, in() + "playsound minecraft:block.wood.place master @a " + centre(0) + " 2 0.5");
 		at(24, in() + "playsound minecraft:item.armor.equip_leather master @a " + centre(1) + " 2 0.7");
 		// With the first toll the cap comes down onto their head.
@@ -134,7 +135,7 @@ final class ElectrocutionExecution extends Execution {
 			// The current: they go rigid and shake, and their bones show through, again and again. (The bones wait inside
 			// them, too small to see, seated as they are; the two swap sizes.)
 			String rides2 = "ct_rides2";
-			at(ZAP_FROM - 3, in() + "summon minecraft:item_display " + xyz(c.x(), c.y() + CHAIR_RIDE, c.z()) + " {Tags:[" + tags(EXEC, "ct_chair", rides2)
+			at(ZAP_FROM - 3, in() + "summon minecraft:item_display " + xyz(c.x(), c.y() + CHAIR_RIDE, c.z()) + " {Tags:[" + tags(EXEC, CHAIR, rides2)
 					+ "],teleport_duration:20}",
 				bones(xyz(c.x(), c.y() + SEATED, c.z()), 0, false, TINY),
 				"ride @e[tag=ct_bones,limit=1] mount @e[tag=" + rides2 + ",limit=1]");
@@ -210,7 +211,7 @@ final class ElectrocutionExecution extends Execution {
 			}
 		}
 		// The chair sinks back into the floor, and takes whoever still sits in it along.
-		intoTheFloor(LEAVE, "ct_chair", below, 20);
+		intoTheFloor(LEAVE, CHAIR, below, 20);
 		at(LEAVE, in() + "playsound minecraft:block.wood.break master @a " + centre(0) + " 2 0.5");
 		executionerLeaves(END - 4, ex, ez);
 	}

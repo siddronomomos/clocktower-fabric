@@ -690,7 +690,7 @@ class ShowsTest {
 		assertTrue(commands.contains("kill @e[tag=ct_strap]"));
 		int up = commands.indexOf("execute as @e[tag=ct_condemned,limit=1] run ride @s dismount");
 		assertTrue(up > commands.indexOf("kill @e[tag=ct_strap]"), "unstrapped first");
-		assertTrue(up < commands.indexOf("execute as @e[tag=ct_chair] at @s run tp @s ~ ~-3.5 ~"), "and out of it before it sinks");
+		assertTrue(up < commands.indexOf("execute as @e[tag=ct_electric_chair] at @s run tp @s ~ ~-3.5 ~"), "and out of it before it sinks");
 	}
 
 	@Test
