@@ -92,8 +92,8 @@ public final class Snapshots {
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table,
 			Controller.TABLES, settings.town().places().stream().map(Settings.Place::name).toList(), town(settings),
 			scriptChoices, seats, characters(game.demonBluffs()), distribution(game), setupChanges(game, pool),
-			vote(session, null), settingsJson(settings), executionStyles(), nightDeathStyles(), voteCounts(session),
-			dayTimer(session), deaths, revivals, session.nightDeathsShown, session.nightHelper.sheet(), suggestions(session),
+			vote(session, null), settingsJson(settings), executionStyles(), nightDeathStyles(), session.day.voteNumbers(),
+			session.day.timer(), deaths, revivals, session.nightDeathsShown, session.nightHelper.sheet(), suggestions(session),
 			session.nightHelper.waitingAnswers(), session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
@@ -108,8 +108,8 @@ public final class Snapshots {
 		Game game = session.game;
 		return new Snapshot.ShownGrimoire(game.phase(), game.day(), game.night(), game.currentThreshold(), List.of(),
 			scriptName(game), characters(game.fabled()), null, aboutToDie(game), session.table,
-			game.seats().stream().map(seat -> grimoireSeat(session, seat)).toList(), vote(session, null), voteCounts(session),
-			dayTimer(session));
+			game.seats().stream().map(seat -> grimoireSeat(session, seat)).toList(), vote(session, null), session.day.voteNumbers(),
+			session.day.timer());
 	}
 
 	/**
@@ -140,7 +140,7 @@ public final class Snapshots {
 		return new Snapshot.Player(game.phase(), game.day(), game.night(), game.publicCurrentThreshold(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, view.seatId(),
 			session.storytellerName, session.storyteller.toString(), me, seats, tokens(view.publicTokens()), notes.guesses(),
-			playerNotes, notes.bluffs(), vote(session, seat), voteCounts(session), dayTimer(session),
+			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.timer(),
 			session.nightHelper.cards(seat.id()),
 			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
 			result, hud, watching);
@@ -161,7 +161,7 @@ public final class Snapshots {
 		return new Snapshot.GrimoireSeat(seat.id(), seat.name(), seat.isAlive(), seat.hasGhostVote(), seat.isConnected(),
 			traveller(seat), seat.playerId(), seat.isEmpty(), seat.hasRole() ? character(seat.trueRole()) : null,
 			misled ? character(seat.shownRole()) : null, seat.team(), seat.hasRole() ? seat.knownTeam() : null,
-			session.wantsToSpeak.contains(seat.id()), tokens(session.game.remindersOn(seat.id())));
+			session.day.wantsToSpeak(seat.id()), tokens(session.game.remindersOn(seat.id())));
 	}
 
 	/** A seat in the Storyteller's grimoire: the Grimoire's, with their home and where they are, and tonight's cards. */
@@ -376,7 +376,7 @@ public final class Snapshots {
 		if (vote == null) {
 			return null;
 		}
-		VoteClock clock = session.clock;
+		VoteClock clock = session.day.voteClock();
 		Snapshot.Clock hand = clock == null ? null : new Snapshot.Clock(clock.countdownLeft(), clock.fromSeat(),
 			clock.toSeat(), clock.moveTicks() + clock.pauseTicks(), clock.moveTicks(), clock.order());
 		boolean myHand = viewer != null && vote.raisedHands().contains(viewer.id());
@@ -385,26 +385,6 @@ public final class Snapshots {
 		boolean myVoteLocked = viewer != null && vote.isLocked(viewer.id());
 		return new Snapshot.Vote(vote.kind(), vote.nominatorSeatId(), vote.nomineeSeatId(), List.copyOf(vote.raisedHands()),
 			List.copyOf(vote.lockedHands()), hand, myHand, canVote, myVoteLocked);
-	}
-
-	/**
-	 * The number above each voter the clock counted: the vote being counted, or the last one, until the next
-	 * nomination. Public, like raised hands.
-	 */
-	private static Map<Integer, Integer> voteCounts(Controller.Session session) {
-		return session.game.currentVote().map(Controller::voteNumbers).orElse(session.lastCount);
-	}
-
-	/** The part of the day and its timer (-1 seconds: no limit); null outside the day. */
-	private static Snapshot.DayTimer dayTimer(Controller.Session session) {
-		if (session.dayPart == null || session.game.phase() != Phase.DAY) {
-			return null;
-		}
-		Snapshot.DayTimer.Part part = switch (session.dayPart) {
-			case DISCUSSION -> Snapshot.DayTimer.Part.DISCUSSION;
-			case NOMINATIONS -> Snapshot.DayTimer.Part.NOMINATIONS;
-		};
-		return new Snapshot.DayTimer(part, Controller.secondsLeft(session));
 	}
 
 	// ------------------------------------------------------------ parts

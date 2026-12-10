@@ -103,15 +103,6 @@ public final class Controller {
 	/** Who sat in the circle of the game that closed last, in its order: offered again when the next one is set up. */
 	private List<Players.Person> lastCircle = List.of();
 
-	/**
-	 * The day goes: discussion (players walk around and talk, privately or publicly), then
-	 * nominations (everyone stays seated), then dusk, when the player marked for execution is executed.
-	 */
-	enum DayPart {
-		DISCUSSION,
-		NOMINATIONS
-	}
-
 	/** One running game. Package-private so {@link Snapshots} can read it. */
 	static final class Session {
 		final Game game;
@@ -137,23 +128,12 @@ public final class Controller {
 		final Set<Integer> revealing = new LinkedHashSet<>();
 		/** False while the Storyteller is disconnected; another host may then take over. */
 		boolean storytellerOnline = true;
-		/** The voting clock, while it runs. */
-		VoteClock clock;
-		/**
-		 * The numbers the clock showed above each voter, kept after the vote is counted so everyone
-		 * can see who voted, until the next nomination or the end of the day.
-		 */
-		Map<Integer, Integer> lastCount = Map.of();
 		/** Who is inside which home or place, who follows whom, and the voice groups that go with them. */
 		final Town town;
-		/** The timer's name in the boss bar, set by the Storyteller; null for "Discussion" / "Nominations". */
-		String timerName;
-		/** How long the day's timer was set for, in ticks, for the boss bar's progress. */
-		int timerTotal = -1;
+		/** The part of the day and its timer, the voting clock, and the hands raised to speak. */
+		final Day day;
 		/** The table everyone's grimoire is laid on (one of {@link #TABLES}); null for the script's own. */
 		String table;
-		/** Players whose hand is up while no vote is open: they want to speak. The Storyteller sees it. */
-		final Set<Integer> wantsToSpeak = new LinkedHashSet<>();
 		/** When each player last pinged someone (in server ticks), so pings can't be spammed. */
 		final Map<UUID, Long> lastPing = new HashMap<>();
 		/** Who died last night, in seating order, until the next night. */
@@ -165,24 +145,19 @@ public final class Controller {
 		/** Whether the Storyteller has been told, in this game, that Minecraft's locator bar is on. */
 		boolean locatorBarSaid;
 
-		/** The part of the day; null at night and before the game starts. */
-		DayPart dayPart;
-		/** Ticks left on the day's timer: -1 for no time limit, 0 once the time is up. */
-		int timerTicks = -1;
-		/** Ticks since this part of the day began. */
-		int dayTicks;
-
 		PlayerNotes notesOf(UUID player) {
 			return notes.computeIfAbsent(player, k -> new PlayerNotes());
 		}
 
-		Session(Game game, AbilityRunner runner, UUID storyteller, String storytellerName, Town town, NightHelper nightHelper) {
+		Session(Game game, AbilityRunner runner, UUID storyteller, String storytellerName, Town town, NightHelper nightHelper,
+			Day day) {
 			this.game = game;
 			this.runner = runner;
 			this.storyteller = storyteller;
 			this.storytellerName = storytellerName;
 			this.town = town;
 			this.nightHelper = nightHelper;
+			this.day = day;
 		}
 	}
 
@@ -438,26 +413,7 @@ public final class Controller {
 	 */
 	public Bar timerBar() {
 		Session s = session;
-		if (s == null || s.game.phase() != Phase.DAY) {
-			return null;
-		}
-		Nomination vote = s.game.currentVote().orElse(null);
-		if (s.clock != null && vote != null) {
-			String nominee = s.game.seat(vote.nomineeSeatId()).name();
-			if (s.clock.countdownLeft() > 0) {
-				return new Bar("Vote on " + nominee + " in " + s.clock.countdownLeft(), 1f, "vote");
-			}
-			int counted = (int) vote.raisedHands().stream().filter(vote::isLocked).count();
-			int size = Math.max(1, s.clock.order().size());
-			return new Bar("Vote on " + nominee + ": " + counted + " vote" + (counted == 1 ? "" : "s") + ", "
-				+ s.game.currentThreshold() + " needed", 1f - Math.min(size, s.clock.index()) / (float) size, "vote");
-		}
-		if (s.dayPart == null || s.timerTicks <= 0) {
-			return null;
-		}
-		String name = s.timerName != null ? s.timerName : s.dayPart == DayPart.DISCUSSION ? "Discussion" : "Nominations";
-		return new Bar(name + " " + clock(secondsLeft(s)), s.timerTotal > 0 ? s.timerTicks / (float) s.timerTotal : 1f,
-			s.dayPart == DayPart.DISCUSSION ? "discussion" : "nominations");
+		return s == null ? null : s.day.bar();
 	}
 
 	/**
@@ -503,12 +459,8 @@ public final class Controller {
 	public void nameTimer(Actor actor, String name) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			String trimmed = name == null ? "" : name.strip();
-			if (trimmed.length() > 40) {
-				throw new GameRuleException("Keep the timer's name under 40 letters.");
-			}
-			session.timerName = trimmed.isEmpty() ? null : trimmed;
-			reply(actor, Line.Kind.FEEDBACK, trimmed.isEmpty() ? "The timer has its usual name again." : "The timer is called \"" + trimmed + "\".");
+			String named = session.day.nameTimer(name);
+			reply(actor, Line.Kind.FEEDBACK, named == null ? "The timer has its usual name again." : "The timer is called \"" + named + "\".");
 		});
 	}
 
@@ -542,14 +494,13 @@ public final class Controller {
 			Seat nominator = seat(nominatorId);
 			Seat nominee = seat(nomineeId);
 			List<String> warnings = new ArrayList<>(session.game.nominationWarnings(nominator, nominee));
-			if (session.dayPart == DayPart.NOMINATIONS && session.timerTicks == 0) {
+			if (session.day.nominationTimeIsUp()) {
 				warnings.addFirst("The time for nominations is up.");
 			}
 			RuleWarning.check(warnings, override);
 			session.game.nominate(nominator.id(), nominee.id(), true);
-			session.lastCount = Map.of();
-			if (session.dayPart == DayPart.DISCUSSION) {
-				beginNominations(settings.day().nominationSeconds(), false);
+			if (session.day.nominated()) {
+				seatForNominations();
 			}
 			afterVoteOpened();
 			flush();
@@ -563,7 +514,7 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			session.game.callForExile(callerId, travellerId, override);
-			session.lastCount = Map.of();
+			session.day.exileCalled();
 			afterVoteOpened();
 		});
 	}
@@ -693,7 +644,7 @@ public final class Controller {
 			AbilityRunner runner = new AbilityRunner(game, random);
 			Session created = new Session(game, runner, actor.id(), actor.name(),
 				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks),
-				new NightHelper(game, runner, this::character));
+				new NightHelper(game, runner, this::character), new Day(game, () -> settings));
 
 
 			if (scriptKey != null && !scriptKey.isBlank()) {
@@ -829,8 +780,8 @@ public final class Controller {
 			data = loaded;
 			settings = withWorldPart(loaded.settings());
 			// A clock that is counting votes takes the new speed from the hand's next move.
-			if (session != null && session.clock != null) {
-				session.clock.setTiming(settings.vote().moveTicks(), settings.vote().pauseTicks());
+			if (session != null) {
+				session.day.settingsChanged();
 			}
 			// Clients that already have icons get the new set at once (an empty one if the icons are gone).
 			packedIcons = loaded.icons().isEmpty() ? null : IconPack.pack(loaded.icons());
@@ -1688,11 +1639,10 @@ public final class Controller {
 				game.announce(seat.name() + (raised ? " lowers their hand." : " raises their hand."));
 				return;
 			}
-			if (session.wantsToSpeak.remove(seat.id())) {
+			if (!session.day.toggleHand(seat.id())) {
 				reply(actor, Line.Kind.FEEDBACK, "Your hand is down.");
 				return;
 			}
-			session.wantsToSpeak.add(seat.id());
 			reply(actor, Line.Kind.FEEDBACK, "Your hand is up: the Storyteller can see it.");
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "✋ " + seat.name() + " raised their hand.")
 				.button("[TP]", CMD + " st tp " + seat.id(), "Go to them").button("[Lower]", CMD + " st lower " + seat.id(), "Lower their hand"));
@@ -1704,7 +1654,7 @@ public final class Controller {
 	public void lowerHand(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.wantsToSpeak.remove(seat(seatId).id());
+			session.day.lowerHand(seat(seatId).id());
 		});
 	}
 
@@ -1855,7 +1805,7 @@ public final class Controller {
 			reply(actor, Line.Kind.FEEDBACK, "Done.");
 			if (executed.isPresent()) {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
-				session.clock = null;
+				session.day.stopClock();
 				ExecutionStyle shown = executionStyle(null);
 				holdPublicLines(stage.executionOutcomeTicks(shown));
 				flush();
@@ -1903,18 +1853,9 @@ public final class Controller {
 			if (executing.isPresent() && game.executedToday()) {
 				holdPublicLines(stage.executionOutcomeTicks(shown));
 			}
-			session.wantsToSpeak.clear();
 			// The night helper starts each phase afresh (and by day, the night's cards and a Grimoire being shown go).
 			session.nightHelper.newPhase();
-			session.clock = null;
-			session.lastCount = Map.of();
-			if (game.phase() == Phase.DAY && before != Phase.DAY) {
-				// Discussion has no timer of its own: the Storyteller starts one (Set time) when they want one.
-				beginDiscussion(0);
-			} else if (game.phase() != Phase.DAY) {
-				session.dayPart = null;
-				session.timerTicks = -1;
-			}
+			session.day.newPhase(before);
 			if (game.phase() == Phase.DAY && before.isNight()) {
 				dawn();
 			} else if (game.phase().isNight()) {
@@ -2087,140 +2028,77 @@ public final class Controller {
 	public void closeVote(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.clock = null;
-			session.game.closeVote();
+			session.day.closeVote();
 		});
 	}
 
 	public void cancelVote(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.clock = null;
-			session.game.cancelVote();
+			session.day.cancelVote();
 		});
 	}
 
 	// ======================================================= the day
 
-	/** The day begins with discussion, timed if {@code seconds} > 0. */
-	private void beginDiscussion(int seconds) {
-		session.dayPart = DayPart.DISCUSSION;
-		session.timerTicks = seconds > 0 ? seconds * VoteClock.TICKS_PER_SECOND : -1;
-		session.timerTotal = session.timerTicks;
-		session.timerName = null;
-		session.dayTicks = 0;
-		session.game.announce("Talk to anyone, privately or publicly" + (seconds > 0 ? " (" + duration(seconds) + ")." : "."));
-	}
-
-	/** Nominations open: everyone is seated, and kept seated until dusk. */
-	private void beginNominations(int seconds, boolean announce) {
-		session.dayPart = DayPart.NOMINATIONS;
-		session.timerTicks = seconds > 0 ? seconds * VoteClock.TICKS_PER_SECOND : -1;
-		session.timerTotal = session.timerTicks;
-		session.timerName = null;
-		session.dayTicks = 0;
-		if (announce) {
-			session.game.announce("Nominations are open" + (seconds > 0 ? " (" + duration(seconds) + ")" : "") + ". Take your seats.");
-			soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
-		}
-		stage.seatEveryone(seatViews());
-		session.town.toTownSquare(session.storyteller);
-	}
-
 	/** The Storyteller ends the discussion early. */
 	public void startNominations(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			if (session.game.phase() != Phase.DAY) {
-				throw new GameRuleException("Nominations happen during the day.");
-			}
-			if (session.dayPart == DayPart.NOMINATIONS) {
-				throw new GameRuleException("Nominations are already open.");
-			}
-			beginNominations(settings.day().nominationSeconds(), true);
+			session.day.startNominations();
+			soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
+			seatForNominations();
 		});
+	}
+
+	/** Nominations are open: everyone takes their seat, out of the houses, and is kept there until dusk. */
+	private void seatForNominations() {
+		stage.seatEveryone(seatViews());
+		session.town.toTownSquare(session.storyteller);
 	}
 
 	/** Sets how long is left of this part of the day (0 = no time limit). */
 	public void setDayTimer(Actor actor, int seconds) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			if (session.game.phase() != Phase.DAY || session.dayPart == null) {
-				throw new GameRuleException("The timer is for the day.");
-			}
-			if (seconds < 0 || seconds > 3600) {
-				throw new GameRuleException("Choose a time from 0 to 60 minutes.");
-			}
-			session.timerTicks = seconds == 0 ? -1 : seconds * VoteClock.TICKS_PER_SECOND;
-			session.timerTotal = session.timerTicks;
-			String part = session.dayPart == DayPart.DISCUSSION ? "discussion" : "nominations";
-			session.game.announce(seconds == 0 ? "No time limit for " + part + "." : duration(seconds) + " left for " + part + ".");
+			session.day.setTimer(seconds);
 		});
 	}
 
-	/** Runs the day's timer and keeps players seated during nominations. */
-	private void tickDay(Session s) {
-		if (s.dayPart == null || s.game.phase() != Phase.DAY) {
-			return;
-		}
-		s.dayTicks++;
-		if (s.timerTicks > 0) {
-			s.timerTicks--;
-			if (s.timerTicks == 10 * VoteClock.TICKS_PER_SECOND) {
-				soundToEveryone(Stage.Sound.TIMER_WARNING);
-			}
-			if (s.timerTicks == 0) {
-				soundToEveryone(Stage.Sound.TIME_UP);
-				if (s.dayPart == DayPart.DISCUSSION) {
-					s.game.announce("Time's up.");
-					beginNominations(settings.day().nominationSeconds(), true);
-				} else {
-					s.game.announce("The time for nominations is up.");
+	/** Plays what the day did in a tick: the timer's bells, the seating for nominations, the clock's sounds. */
+	private void playDay(List<Day.Event> events) {
+		for (Day.Event event : events) {
+			switch (event) {
+				case Day.Event.TenSecondsLeft t -> soundToEveryone(Stage.Sound.TIMER_WARNING);
+				case Day.Event.TimeUp up -> {
+					soundToEveryone(Stage.Sound.TIME_UP);
+					if (up.nominationsOpen()) {
+						soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
+						seatForNominations();
+					}
+					flush();
 				}
-				flush();
-				return;
+				case Day.Event.Second second -> {
+					if (session.day.nominationsOpen() && !session.town.atHome()) {
+						stage.keepSeated(seatViews());
+					}
+					showStage();
+				}
+				case Day.Event.Countdown c -> soundToEveryone(Stage.Sound.COUNTDOWN);
+				case Day.Event.HandMoves m -> {
+					if (m.index() == 0) {
+						soundToEveryone(Stage.Sound.COUNTDOWN_GO);
+					}
+				}
+				case Day.Event.Locked l -> soundToEveryone(l.counted() ? Stage.Sound.VOTE_COUNTED : Stage.Sound.VOTE_NOT_COUNTED);
+				case Day.Event.Counted c -> soundToEveryone(Stage.Sound.CLOCK_DONE);
+				case Day.Event.Stopped s -> {
+				}
 			}
 		}
-		if (s.dayTicks % VoteClock.TICKS_PER_SECOND == 0) {
-			if (s.dayPart == DayPart.NOMINATIONS && !s.town.atHome()) {
-				stage.keepSeated(seatViews());
-			}
-			Stage.View view = stageView();
-			if (!view.equals(lastView)) {
-				lastView = view;
-				stage.show(view);
-			}
+		if (events.stream().anyMatch(Day.Event.Clock.class::isInstance)) {
+			flush();
 		}
-	}
-
-	/** "Discussion 4:32", "Nominations 1:05", "Nominations: time's up" or "Day 2". */
-	private String dayText() {
-		Session s = session;
-		if (s.dayPart == null) {
-			return "Day " + s.game.day();
-		}
-		String part = s.dayPart == DayPart.DISCUSSION ? "Discussion" : "Nominations";
-		if (s.timerTicks < 0) {
-			return part;
-		}
-		return s.timerTicks == 0 ? part + ": time's up" : part + " " + clock(secondsLeft(s));
-	}
-
-	/** Whole seconds left on the day's timer (rounded up), or -1 for no limit. */
-	static int secondsLeft(Session s) {
-		return s.timerTicks < 0 ? -1 : (s.timerTicks + VoteClock.TICKS_PER_SECOND - 1) / VoteClock.TICKS_PER_SECOND;
-	}
-
-	static String clock(int seconds) {
-		return seconds / 60 + ":" + String.format(Locale.ROOT, "%02d", seconds % 60);
-	}
-
-	private static String duration(int seconds) {
-		if (seconds % 60 == 0) {
-			int minutes = seconds / 60;
-			return minutes + " minute" + (minutes == 1 ? "" : "s");
-		}
-		return clock(seconds);
 	}
 
 	/** Starts the voting clock: a countdown, then the hand goes round from the player after the nominee. */
@@ -2242,17 +2120,7 @@ public final class Controller {
 	public void startClock(Actor actor, boolean countdown) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Game game = session.game;
-			if (game.currentVote().isEmpty()) {
-				throw new GameRuleException("Nobody has been nominated.");
-			}
-			if (session.clock != null) {
-				throw new GameRuleException("The clock is already running.");
-			}
-			Settings.Vote vote = settings.vote();
-			session.clock = new VoteClock(game.votingOrder(), vote.moveTicks(), vote.pauseTicks(), countdown ? vote.countdownSeconds() : 0);
-			game.announce("The vote begins. The clock hand starts at " + game.seat(game.currentVote().get().nomineeSeatId()).name()
-				+ " and goes clockwise; raise your hand before it reaches you.");
+			session.day.startClock(countdown);
 			stage.seatEveryone(seatViews());
 		});
 	}
@@ -2293,48 +2161,14 @@ public final class Controller {
 					pushStates();
 				}
 			}
-			tickDay(s);
+			playDay(s.day.tick());
 			if (s.town.tick(s.storytellerOnline ? s.storyteller : null)) {
 				// Who is inside what is marked on the Storyteller's grimoire: it is told as someone walks in or out.
 				pushStates();
 			}
-			if (s.clock == null) {
-				return;
-			}
-			Nomination vote = s.game.currentVote().orElse(null);
-			if (vote == null) {
-				s.clock = null;
-				flush();
-				return;
-			}
-			List<VoteClock.Event> events = s.clock.tick(seatId -> vote.raisedHands().contains(seatId));
-			if (events.isEmpty()) {
-				return;
-			}
-			for (VoteClock.Event event : events) {
-				switch (event) {
-					case VoteClock.Event.Countdown c -> soundToEveryone(Stage.Sound.COUNTDOWN);
-					case VoteClock.Event.Moving m -> {
-						if (m.index() == 0) {
-							soundToEveryone(Stage.Sound.COUNTDOWN_GO);
-						}
-					}
-					case VoteClock.Event.Locked l -> {
-						s.game.lockHand(l.seatId());
-						soundToEveryone(l.counted() ? Stage.Sound.VOTE_COUNTED : Stage.Sound.VOTE_NOT_COUNTED);
-					}
-					case VoteClock.Event.Finished f -> {
-						s.lastCount = voteNumbers(vote);
-						s.clock = null;
-						soundToEveryone(Stage.Sound.CLOCK_DONE);
-						s.game.closeVote();
-					}
-				}
-			}
-			flush();
 		} catch (RuntimeException e) {
 			if (session != null) {
-				session.clock = null;
+				session.day.stopClock();
 				messenger.send(session.storyteller, Line.of(Line.Kind.ERROR, "The voting clock stopped: " + e.getMessage()));
 			}
 			errorLog.accept("Clocktower voting clock failed", e);
@@ -2383,8 +2217,8 @@ public final class Controller {
 			}
 			stage.settingsChanged(settings);
 			lastView = null;
-			if (session != null && session.clock != null) {
-				session.clock.setTiming(settings.vote().moveTicks(), settings.vote().pauseTicks());
+			if (session != null) {
+				session.day.settingsChanged();
 			}
 			reply(actor, Line.Kind.FEEDBACK, "Settings saved.");
 		});
@@ -2988,6 +2822,13 @@ public final class Controller {
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
 
 		pushStates();
+		showStage();
+	}
+
+	// ======================================================= stage
+
+	/** Shows the circle anew, if anything on it changed. */
+	private void showStage() {
 		Stage.View view = stageView();
 		if (!view.equals(lastView)) {
 			lastView = view;
@@ -2995,33 +2836,12 @@ public final class Controller {
 		}
 	}
 
-	// ======================================================= stage
-
-	/**
-	 * The count the clock reached with each voter it counted: the first raised hand it passed is 1,
-	 * the next 2, and so on. Players whose hand was down have no number.
-	 */
-	static Map<Integer, Integer> voteNumbers(Nomination vote) {
-		Map<Integer, Integer> numbers = new LinkedHashMap<>();
-		for (int seatId : vote.lockedHands()) {
-			if (vote.raisedHands().contains(seatId)) {
-				numbers.put(seatId, numbers.size() + 1);
-			}
-		}
-		return numbers;
-	}
-
-	/** The numbers above voters' heads now: the vote being counted, or the last one counted by the clock. */
-	Map<Integer, Integer> shownVoteNumbers() {
-		return session.game.currentVote().map(Controller::voteNumbers).orElse(session.lastCount);
-	}
-
 	private Stage.SeatView seatView(Seat seat) {
 		Game game = session.game;
 		Nomination vote = game.currentVote().orElse(null);
 		// A hand is up for the vote, or (when there is none) because they want to speak.
-		boolean raised = vote != null ? vote.raisedHands().contains(seat.id()) : session.wantsToSpeak.contains(seat.id());
-		int counted = shownVoteNumbers().getOrDefault(seat.id(), 0);
+		boolean raised = vote != null ? vote.raisedHands().contains(seat.id()) : session.day.wantsToSpeak(seat.id());
+		int counted = session.day.voteNumbers().getOrDefault(seat.id(), 0);
 		boolean marked = game.aboutToDie().map(s -> s.id() == seat.id()).orElse(false);
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
@@ -3037,7 +2857,7 @@ public final class Controller {
 	private Stage.View stageView() {
 		Game game = session.game;
 		Stage.ClockView clock = null;
-		VoteClock c = session.clock;
+		VoteClock c = session.day.voteClock();
 		if (c != null) {
 			int counted = game.currentVote().map(v -> (int) v.raisedHands().stream().filter(v::isLocked).count()).orElse(0);
 			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(), counted,
@@ -3046,7 +2866,7 @@ public final class Controller {
 		String centre = switch (game.phase()) {
 			case SETUP -> "";
 			case FIRST_NIGHT, NIGHT -> "Night " + game.night();
-			case DAY -> game.currentVote().map(v -> game.seat(v.nomineeSeatId()).name() + " is nominated").orElse(dayText());
+			case DAY -> game.currentVote().map(v -> game.seat(v.nomineeSeatId()).name() + " is nominated").orElse(session.day.text());
 			case ENDED -> "Game over";
 		};
 		Nomination vote = game.currentVote().orElse(null);
@@ -3145,8 +2965,6 @@ public final class Controller {
 	}
 
 	private void afterVoteOpened() {
-		// Hands that were up to speak come down: from now on a raised hand is a vote.
-		session.wantsToSpeak.clear();
 		flush();
 		Game game = session.game;
 		game.currentVote().ifPresent(vote -> {

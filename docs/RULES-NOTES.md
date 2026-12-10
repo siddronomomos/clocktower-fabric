@@ -195,7 +195,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     When it reaches a player, their hand as it is then is locked in: raised counts, lowered doesn't, and it can't change afterwards. A
     hand raised after the clock has passed doesn't count. (`VoteClock`, `Game.lockHand`)
 51. **When the hand is back at the nominee, the vote is counted automatically**, with the usual rules (#14–16). The
-    Storyteller can still *Count now* without the clock, or cancel the vote at any time. (`Controller.tick`)
+    Storyteller can still *Count now* without the clock, or cancel the vote at any time. (`Day.tick`)
 52. **Seats in the world go clockwise seen from above, starting north of the centre**, the same order as the grimoire
     screens, so the hand points at the same player in both. Players are seated when the game starts, at every
     nomination and at dusk, and the Storyteller can *Seat everyone* at any time. (`CircleStage`)
@@ -207,7 +207,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     instead. The same goes for deaths in the night and revivals: the game has already changed when the show starts.
 55. **The day has two parts: discussion, then nominations.** Each has a timer the Storyteller sets (defaults in
     `settings.json`; 0 = no limit). When the discussion time is up, nominations open by themselves; the Storyteller can
-    open them early, and recording a nomination opens them too. (`Controller.DayPart`)
+    open them early, and recording a nomination opens them too. (`Day`)
 56. **During nominations everyone stays seated.** Once a second, anyone not riding their own seat is sat back down.
     A player a show is about (they are watching it as a spectator) is left alone until it ends.
     (`CircleStage.keepSeated`)
@@ -254,7 +254,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     stand-in keeps its head. (`Show` and the classes made from it, `client/mixin/SoulTintMixin`, and the pack in `resourcepack/`)
 69. **The clock's short hand points at the nominator and its long hand at the nominee** as soon as the nomination is
     recorded. Each counted voter gets a number over their head (1 for the first vote counted, 2 for the second ...), kept
-    until the next nomination or dusk, so everyone can see who voted. (`CircleStage.moveHands`, `Controller.voteNumbers`)
+    until the next nomination or dusk, so everyone can see who voted. (`CircleStage.moveHands`, `Day.voteNumbers`)
 70. **The clock's speed is a server setting** (`settings.json`). The Storyteller changes it, and the other settings, with
     the settings gear, which saves the file; a running clock uses the new speed from the hand's next move. Only the
     Storyteller of a running game can change settings, and the circle's position only moves with *Build circle here*.
