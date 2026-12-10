@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.Audience;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
-import dev.clocktower.core.NightHelper;
+import dev.clocktower.core.Caveats;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
@@ -287,7 +287,7 @@ class SectsAndVioletsTest {
 		assertTrue(t.game().abilityIsBroken(3));
 		assertTrue(t.game().abilityIsBroken(6));
 		assertFalse(t.game().abilityIsBroken(1));
-		assertEquals(List.of("Poisoned (No Dashii)"), NightHelper.ownState(t.game(), t.seat(3)));
+		assertEquals(List.of("Poisoned (No Dashii)"), Caveats.ownState(t.game(), t.seat(3)));
 		t.next().next();
 		assertEquals(List.of(), waiting(t), "not just until dusk");
 		assertEquals(List.of("Kill P3"), texts(t.nightApplied(4, 3)), "its kill poisons nobody");

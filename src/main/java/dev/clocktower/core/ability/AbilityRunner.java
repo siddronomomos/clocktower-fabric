@@ -6,6 +6,7 @@ import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameListener;
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.ReminderToken;
@@ -142,6 +143,11 @@ public final class AbilityRunner implements GameListener {
 		return Wake.YES;
 	}
 
+	/** Whether a step of tonight's order wakes its player (see {@link #wakeTonight(int)}); a step with no player always does. */
+	public Wake wakeTonight(NightStep step) {
+		return step.seatId() < 0 ? Wake.YES : wakeTonight(step.seatId());
+	}
+
 	/** Whether a player wakes tonight, and if not, why. */
 	public record Wake(boolean wakes, String why) {
 		public static final Wake YES = new Wake(true, "");
@@ -152,7 +158,7 @@ public final class AbilityRunner implements GameListener {
 		Seat seat = game.seat(seatId);
 		List<String> warnings = new ArrayList<>();
 		if (!seat.isAlive() && !lookingDead.contains(seatId) && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
-			warnings.add(seat.name() + " is dead; dead players normally don't act.");
+			warnings.add(seat.name() + " is dead.");
 		}
 		if (game.phase().isNight() && actedTonight.contains(seatId)) {
 			warnings.add(seat.name() + " has already acted tonight.");
@@ -230,10 +236,10 @@ public final class AbilityRunner implements GameListener {
 	public AbilityResult resolveDay(int seatId, List<Integer> targetSeatIds, boolean override) {
 		Seat seat = game.seat(seatId);
 		AbilityPrompt prompt = dayPrompt(seatId).orElseThrow(() -> new GameRuleException(
-			seat.name() + " has no day ability for the mod to work out (they may be bluffing)."));
+			seat.name() + " has no day ability."));
 		List<String> warnings = new ArrayList<>();
 		if (!seat.isAlive() && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
-			warnings.add(seat.name() + " is dead; dead players normally can't use abilities.");
+			warnings.add(seat.name() + " is dead.");
 		}
 		List<Seat> targets = checkTargets(seat, prompt, targetSeatIds, warnings, override);
 		AbilityResult result = collect(() -> actingAbility(seat).orElseThrow().day(actingContext(seat), targets));

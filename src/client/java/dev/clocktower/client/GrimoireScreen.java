@@ -145,8 +145,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	private static final Pattern KEY_IN_BRACKETS = Pattern.compile("(.+) \\(\\S{1,6}\\)");
 
-	/** Where a seat was drawn this frame: its token's centre and size, its name plate, and its picture (x, y, size). */
-	private record SeatSpot(int cx, int cy, int size, int bannerX, int bannerY, int bannerW, int bannerH, int ax, int ay, int avatar) {
+	/**
+	 * Where a seat was drawn this frame: its token's centre and size, the size of its icon, its name plate, and its
+	 * picture (x, y, size).
+	 */
+	private record SeatSpot(int cx, int cy, int size, int icon, int bannerX, int bannerY, int bannerW, int bannerH, int ax, int ay,
+		int avatar) {
 		boolean onToken(double mx, double my) {
 			return Math.abs(mx - cx) <= size / 2.0 && Math.abs(my - cy) <= size / 2.0;
 		}
@@ -169,29 +173,22 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return onToken(mx, my) && my < cy - size / 4.0;
 		}
 
-		/** How big a dead player's vote token is drawn: a size at which every pixel of it is the same size on screen. */
-		int voteSize() {
-			return Icons.crispSize(size / 4);
-		}
-
-		/** The vote token's left edge: it is the shroud's centre piece, and the shroud hangs from the middle of the top. */
-		int voteX() {
-			return cx - voteSize() / 2;
-		}
-
-		/** Its top: in the middle of the shroud above its two tails, and never over the token's top edge. */
-		int voteY() {
-			return cy - size / 2 + Math.max(1, (size * SHROUD_BODY / SHROUD_PICTURE - voteSize()) / 2);
-		}
-
+		/** On the vote token's place in the shroud's middle, or the pixel round it (never less than 8 across, to aim at). */
 		boolean onVoteToken(double mx, double my) {
-			return Ui.inside(mx, my, voteX(), voteY(), voteSize(), voteSize());
+			int aim = Math.max(8, icon / 2);
+			return Ui.inside(mx, my, cx - aim / 2, cy - size / 2 + icon / 16, aim, aim);
 		}
 	}
 
-	/** Of the shroud's picture, as many pixels high as the token is, this many from the top are whole: its tails begin there. */
-	private static final int SHROUD_PICTURE = 64;
-	private static final int SHROUD_BODY = 15;
+	/** Whether the character's name runs along the bottom of a token this size: there is one, and room for it. */
+	private static boolean nameStrip(Snapshot.Character character, int size) {
+		return character != null && character.name() != null && size >= 26;
+	}
+
+	/** How big a token's icon is drawn: its 16 by 16 pixels each whole on screen, smaller over the character's name. */
+	private static int iconSize(int size, Snapshot.Character character) {
+		return Icons.crispSize((int) (size * (nameStrip(character, size) ? 0.56 : 0.66)));
+	}
 
 	/**
 	 * Where the circle is drawn this frame: an oval like a table, wider than tall when the screen is, so the
@@ -312,12 +309,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Whether Shift was held for the click being handled (see {@link #seatClicked}). */
 	protected boolean shiftHeld;
 
-	/** The vote token of a dead player was clicked. True if that did something. */
+	/** The vote token's place on a dead player's shroud was clicked. True if that did something. */
 	protected boolean voteTokenClicked(Snapshot.Seat seat) {
 		return false;
 	}
 
-	/** What a click on a dead player's vote token does, as a line of their tooltip; null where it does nothing. */
+	/**
+	 * What a click on the vote token's place on a dead player's shroud does, as a line of their tooltip; null where it
+	 * does nothing (and no faint vote token shows there then).
+	 */
 	protected String voteTokenHint(Snapshot.Seat seat) {
 		return null;
 	}
@@ -1422,7 +1422,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			boolean empty = seat.empty();
 			int bannerH = empty ? BANNER_TWO_H : BANNER_H;
 			int bannerY = above ? ay - bannerH / 2 - 1 : ay + av - bannerH / 2 + 1;
-			SeatSpot spot = new SeatSpot(cx, cy, size, bannerX, bannerY, bannerW, bannerH, ax, ay, av);
+			SeatSpot spot = new SeatSpot(cx, cy, size, iconSize(size, seatCharacter(seat)), bannerX, bannerY, bannerW, bannerH, ax,
+				ay, av);
 			spots.put(id, spot);
 			drawAvatar(g, seat, ax, ay, av, alive, menu == null && spot.on(mx, my));
 
@@ -1460,8 +1461,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// Icons are 16x16 pixel art: drawn at a size where every one of their pixels is the same size on screen.
 			// The character's name runs along the bottom of the token, as on the tokens of the game.
 			String written = character == null ? null : character.name();
-			boolean strip = written != null && size >= 26;
-			int iconSize = Icons.crispSize((int) (size * (strip ? 0.56 : 0.66)));
+			boolean strip = nameStrip(character, size);
+			int iconSize = iconSize(size, character);
 			int iconY = strip ? y + (size - NAME_STRIP - iconSize) / 2 + 1 : cy - iconSize / 2 + size / 14;
 			boolean drawn = character != null && Icons.draw(g, character, seatTeam(seat), cx - iconSize / 2, iconY, iconSize,
 				alive || reveal ? WHITE : 0xFF9A9A9A);
@@ -1489,19 +1490,22 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 
 			// The shroud: on the dead, and as a faint preview where the Storyteller would click to put it on. (Not during
-			// the reveal: the tokens are laid bare, as in the app.)
+			// the reveal: the tokens are laid bare, as in the app.) It hangs from the middle of the token's top, as big as
+			// the icon, and the vote token on it half as big, so their pixels are the icon's.
+			int shroud = spot.icon();
 			if (reveal) {
 				// Nothing over a token.
 			} else if (!alive) {
-				Ui.sprite(g, "shroud", x, y, size, size);
+				Ui.sprite(g, "shroud", cx - shroud / 2, y, shroud, shroud);
 			} else if (canShroud() && menu == null && dragging == null && spot.onTop(mx, my) && !pointedAt(seat)) {
-				Ui.sprite(g, "shroud", x, y, size, size, 0x70FFFFFF);
+				Ui.sprite(g, "shroud", cx - shroud / 2, y, shroud, shroud, 0x70FFFFFF);
 			}
-			// The vote token of the dead lies on their shroud, its centre piece, and is gone once the vote is spent. Where
-			// it is spent, the Storyteller still sees its place (faint), to give it back.
-			if (!reveal && !alive && (seat.ghost() || canShroud())) {
-				Ui.sprite(g, "vote_token", spot.voteX(), spot.voteY(), spot.voteSize(), spot.voteSize(),
-					seat.ghost() ? WHITE : 0x50FFFFFF);
+			// A vote token on the shroud, its centre piece: the dead player's ghost vote is spent. Where it is still theirs,
+			// pointing there shows the Storyteller where a click puts it (faintly), as with the shroud.
+			boolean votePreview = seat.ghost() && menu == null && dragging == null && spot.onVoteToken(mx, my)
+				&& voteTokenHint(seat) != null;
+			if (!reveal && !alive && (!seat.ghost() || votePreview)) {
+				Ui.sprite(g, "vote_token", cx - shroud / 4, y + shroud / 8, shroud / 2, shroud / 2, votePreview ? 0x70FFFFFF : WHITE);
 			}
 
 			Ui.sprite(g, "banner", bannerX, bannerY, bannerW, bannerH, alive ? WHITE : DEAD_PLATE);
@@ -2846,7 +2850,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			Snapshot.Seat seat = seatById(seatId);
 			if (seat != null) {
 				shiftHeld = event.hasShiftDown();
-				// A dead player's vote token lies on their shroud: a click on it is for it, not for the shroud under it.
+				// A click on the vote token's place on a dead player's shroud is for it, not for the shroud under it.
 				if (button == LEFT && !seat.alive() && spots.get(seatId).onVoteToken(x, y) && voteTokenClicked(seat)) {
 					return true;
 				}

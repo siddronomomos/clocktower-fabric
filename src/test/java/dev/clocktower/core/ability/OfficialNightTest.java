@@ -8,7 +8,7 @@ import dev.clocktower.core.BehaviourSpec;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
-import dev.clocktower.core.NightHelper;
+import dev.clocktower.core.Caveats;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
@@ -220,18 +220,12 @@ class OfficialNightTest {
 		Table t = table("washerwoman", "vortox", "drunk", "spy", "recluse");
 		t.game().setBelievedCharacter(3, role("chef"));
 		t.game().placeReminder("poisoner", "Poisoned", 1, TokenEffect.POISONED);
-		List<String> caveats = NightHelper.caveats(t.game(), t.seat(1));
-		// A few words each: the Storyteller knows what they mean.
-		assertTrue(caveats.stream().anyMatch(c -> c.startsWith("Poisoned")), caveats.toString());
-		assertTrue(caveats.contains("Vortox: must be false"), caveats.toString());
-		assertTrue(caveats.contains("Spy (P4) may read as good"), caveats.toString());
-		assertTrue(caveats.contains("Recluse (P5) may read as evil"), caveats.toString());
-		assertTrue(caveats.stream().allMatch(c -> c.length() <= 40), "none of them explains a rule: " + caveats);
-		List<String> drunk = NightHelper.caveats(t.game(), t.seat(3));
-		assertTrue(drunk.contains("Really the Drunk"),
-			drunk.toString());
-		assertFalse(drunk.stream().anyMatch(c -> c.contains("Vortox")), "the Drunk isn't a Townsfolk: the Vortox doesn't change their answer");
+		// A word or two each, naming what may change the answer: the Storyteller knows what it does.
+		assertEquals(List.of("Poisoned", "Vortox", "Spy", "Recluse"), Caveats.of(t.game(), t.seat(1)));
+		// Who is really what is the Storyteller's to remember; and the Drunk isn't a Townsfolk, so the Vortox doesn't
+		// change their answer.
+		assertEquals(List.of("Spy", "Recluse"), Caveats.of(t.game(), t.seat(3)));
 		t.game().kill(4, DeathCause.NIGHT_KILL);
-		assertFalse(NightHelper.caveats(t.game(), t.seat(1)).stream().anyMatch(c -> c.contains("Spy")), "a dead Spy registers no more");
+		assertFalse(Caveats.of(t.game(), t.seat(1)).stream().anyMatch(c -> c.contains("Spy")), "a dead Spy registers no more");
 	}
 }

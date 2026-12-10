@@ -18,8 +18,8 @@ The grimoire is laid out like the table of the game, and like the online app for
   its outer edge (an empty seat's says "Click to claim" under its name). Further in, over the picture's inner side,
   their **token**: a square tile with the character's icon, the character's name along its bottom, and a frame in the
   alignment's colour (white when picked up, yellow when awake, green when chosen for an ability, gold with a hand up).
-  A dead player has a black **shroud** hanging over their token and, while they still have their vote, a purple
-  **vote token** on the shroud: it comes off by itself when they use the vote. The Storyteller's tokens also carry
+  A dead player has a black **shroud** hanging over their token and, once they have used their one vote, a purple
+  **vote token** on the shroud: it goes on by itself when they use the vote. The Storyteller's tokens also carry
   their place in each night's order: a gold number on the left for the first night, a purple one on the right for the
   other nights.
 - **Reminder tokens** lie on the inner side of their seat, each showing its character's icon. Custom tokens are text
@@ -84,11 +84,11 @@ the icons.
 
 | Click | What it does |
 |---|---|
-| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*), *Nominates themselves*. At night: *Night card…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Remove vote token* / *Give back vote token*. Click the table to put them down. |
+| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*), *Nominates themselves*. At night: *Night card…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
 | Left, on another player | By day, with no vote open: **the player you picked up nominates this one** (the others carry a pointing hand while someone is picked up). It counts wherever on their token or name you click, also where the picked-up player's menu lies over them; the menu moves out of the players' way when it can. |
 | Left, on the top quarter | Puts the shroud on: by day the player dies; at night you first choose how (the "Dead" / "Killed" reminder tokens of the characters in play, or none). On a shroud, takes it off (revives). Hovering shows the shroud faintly first. |
-| **Shift** + left, on the top quarter | The same, **silently**: no death or revival show, and nothing said to the town (at night, not one of "last night's deaths" either). For putting the grimoire right. Shroud off and on again this way gives a dead player their vote token back. |
-| Left, on the vote token on a dead player's shroud | Removes the vote token (their ghost vote is spent), or gives it back. Where it is spent you still see its place on the shroud, faintly. |
+| **Shift** + left, on the top quarter | The same, **silently**: no death or revival show, and nothing said to the town (at night, not one of "last night's deaths" either). For putting the grimoire right. Shroud off and on again this way gives a dead player their ghost vote back. |
+| Left, on the middle of a dead player's shroud | Puts the vote token on (their ghost vote is spent), or takes it off (they have it back). Hovering shows the token faintly first. |
 | Right | Everything else about the player (below). |
 | Middle | **Follow** the player: they glow for you, through walls. Again to stop. |
 
@@ -101,7 +101,7 @@ the icons.
 - by day: *Day ability…*, *Nominates themselves*, *Calls for an exile…* (then click the Traveller)
 - by day: *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is for when you decide
   otherwise)
-- *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, and for a dead player *Remove vote token* / *Give back vote token*
+- *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*
 - *Follow*, *Tell…*, *Teleport to them*, *Seat, home and door…* (opens the Town screen, below), *Substitute…*,
   *Traveller leaves*, and in setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online
   and not in the game, to click; *Someone else…* takes a name.)
@@ -260,7 +260,8 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
   - **Someone who chooses** (a Poisoner, a Fortune Teller, the Demon): *Ask* shows them a *Make a choice* card. The
     players they answer with are taken as their choice and worked out at once. Or click the players in the circle
     yourself (they said it aloud) and press *Work it out*. What they learn is then there to *Send*; what it does is
-    under **To apply**, each with *Apply* or *Dismiss*.
+    under **To apply**, each with *Apply* or *Dismiss*. Until they answer, the step says *Asked*, with *Ask again*,
+    whichever card asked them (*Use your ability?*, *Make a choice*, *Choose a player*, *Choose a character*).
   - **Someone who chooses a character** (a Gambler, a Courtier, a Pit-Hag): the same, and their answer needs the
     character on it too. To enter it yourself, *Character…* picks it.
   - **A choice nobody is asked for tonight** (who a dead Moonchild chose by day, who the Sweetheart makes drunk, the
@@ -268,13 +269,15 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
     and press *Work it out*, or *Nobody*.
   - **The Spy**: *The Grimoire*, and *Show* opens it on their screen.
   - **A character you run by hand** (the mod has no behaviour for it): *Card…* and *Done*.
+  - **A player whose character you changed without telling them** is woken as the one they believe they are. Who
+    they really are is yours to remember. Once a *You are* card tells them, their new character's step comes in its
+    own place in the night.
   - **Minion info, Demon info**: *Give*. They get it as night cards (*This is the Demon*, *These are your Minions*,
     *These characters are not in play*) and as a line in their chat. With fewer than three bluffs chosen it says so
     first, and waits for *Do it anyway*.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
-- **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Really the Lunatic*, *Vortox: must
-  be false*, *Spy (name) may read as good*, *Recluse (name) may read as evil*. The answer shown is always the true one;
-  what you tell them is yours to decide.
+- **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Vortox*, *Spy*, *Recluse*. The
+  answer shown is always the true one; what you tell them is yours to decide.
 - **To apply** comes first in the panel: the answer of a later step may depend on it (who the Demon killed), so that
   answer isn't worked out until you have applied or dismissed what waits.
   - A line that begins *Or …* is another way of the one before it (the Sailor is drunk, *or* the player they chose;
@@ -290,7 +293,7 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
   own (*Send*, *Show*, *Ask*, *Work it out*, *Give*). A choice that is yours to enter has no first button until you
   have clicked the players.
 - **The space bar never ends the game.** While what waits to be applied would end it (*Evil wins: The Saint was
-  executed*), the space bar does nothing, and a line under the buttons says so: click *Apply* or *Dismiss* yourself.
+  executed*), the space bar does nothing: click *Apply* or *Dismiss* yourself.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
 chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**

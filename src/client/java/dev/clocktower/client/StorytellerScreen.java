@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
  *       nominated the second;</li>
  *   <li>left click on the top quarter puts the shroud on (kills; at night, first asks how they died) or
  *       takes it off (revives);</li>
- *   <li>left click on the vote token that lies on a dead player's shroud removes it, or gives it back;</li>
+ *   <li>left click on the middle of a dead player's shroud puts the vote token on (their ghost vote is spent), or
+ *       takes it off;</li>
  *   <li>right click opens a menu of everything else; middle click follows them (they glow for you).</li>
  * </ul>
  * Drag a reminder token to another seat to move it; right-click it to make it public or private;
@@ -324,7 +325,7 @@ class StorytellerScreen extends GrimoireScreen {
 			currentStep(s, current, prompt);
 		} else {
 			heading("Tonight");
-			text(steps.isEmpty() ? "Nobody wakes tonight." : "Everyone has been seen to.", GREY);
+			text(steps.isEmpty() ? "Nobody wakes tonight." : "All done.", GREY);
 		}
 		// An answer worked out for someone the helper isn't on: still the Storyteller's to send, or to leave.
 		for (Snapshot.PendingInfo info : s.pendingInfo()) {
@@ -343,10 +344,6 @@ class StorytellerScreen extends GrimoireScreen {
 			String key = step.key();
 			listRow((done ? "✔ " : here ? "▶ " : "· ") + step.label() + (wakes || why.isEmpty() ? "" : " · " + why),
 				here ? GOLD : done ? GREY : wakes ? WHITE : ASLEEP, () -> ClientState.act("night.go", "key", key));
-		}
-		if (nightMain != null && nightMain != CLICK_ONLY) {
-			gap(2);
-			text("Space: the first button", ASLEEP);
 		}
 	}
 
@@ -440,9 +437,6 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** The cards that ask a player for a choice. */
-	private static final Set<String> ASKING_CARDS = Set.of("make_a_choice", "use_your_ability");
-
 	/** Whether the last card between the Storyteller and this player tonight is a question they haven't answered. */
 	private boolean waitingForAnswer(int seat) {
 		List<Snapshot.NightCard> exchange = exchange(seat);
@@ -450,7 +444,8 @@ class StorytellerScreen extends GrimoireScreen {
 			return false;
 		}
 		Snapshot.NightCard last = exchange.getLast();
-		return last.from() != Snapshot.NightCard.From.PLAYER && ASKING_CARDS.contains(last.card());
+		return last.from() != Snapshot.NightCard.From.PLAYER
+			&& ClientState.state().cards().stream().anyMatch(card -> card.asks() && card.id().equals(last.card()));
 	}
 
 	/** Tonight's night cards between the Storyteller and this player, the latest last. */
@@ -492,7 +487,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (last.from() == Snapshot.NightCard.From.PLAYER) {
 			text("Answered: " + String.join(", ", last.items().stream().map(i -> i.label()).toList()), WHITE);
 		} else if (waitingForAnswer(seat)) {
-			text("Asked, no answer yet", GREY);
+			text("Asked", GREY);
 		}
 	}
 
@@ -545,12 +540,8 @@ class StorytellerScreen extends GrimoireScreen {
 				// In the night this comes before the step below it (a later answer may depend on it): it is the first
 				// button, and the space bar's. Unless it ends the game: that is too much for a key pressed once too
 				// often, so the space bar waits there until it has been clicked, or dismissed.
-				boolean ends = suggestion.ends();
-				nightMain = ends ? CLICK_ONLY : apply;
+				nightMain = suggestion.ends() ? CLICK_ONLY : apply;
 				mainButtons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
-				if (ends) {
-					text("Space won't end the game: click Apply", ASLEEP);
-				}
 			} else {
 				buttons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
 			}
@@ -1373,23 +1364,31 @@ class StorytellerScreen extends GrimoireScreen {
 		return phase != Phase.SETUP && phase != Phase.ENDED;
 	}
 
-	/** Clicking a dead player's vote token takes it, or gives it back. */
+	/** A click on a dead player's vote token's place: it goes on (their ghost vote is spent), or comes off (given back). */
 	@Override
 	protected boolean voteTokenClicked(Snapshot.Seat seat) {
-		if (!canShroud()) {
+		if (!voteTokenClickable(seat)) {
 			return false;
 		}
 		toggleVoteToken(seat);
 		return true;
 	}
 
+	/**
+	 * Whether a click on the vote token's place is for it: not where the click on that player is for something else
+	 * (nominating or exiling them), as with the shroud under it.
+	 */
+	private boolean voteTokenClickable(Snapshot.Seat seat) {
+		return canShroud() && mode == Mode.NORMAL && !pointedAt(seat);
+	}
+
 	private static void toggleVoteToken(Snapshot.Seat seat) {
 		ClientState.act(seat.ghost() ? "ghostvote.take" : "ghostvote.give", "seat", seat.id());
 	}
 
-	/** A dead player's vote token, in both of their menus: taken, or given back. */
+	/** A dead player's ghost vote, in both of their menus: marked used (a vote token goes on their shroud), or given back. */
 	private static void voteTokenItem(Snapshot.Seat seat, CtMenu m) {
-		m.add(seat.ghost() ? "Remove vote token" : "Give back vote token", () -> toggleVoteToken(seat));
+		m.add(seat.ghost() ? "Mark ghost vote used" : "Give back ghost vote", () -> toggleVoteToken(seat));
 	}
 
 	/** A player's character and alignment, in both of their menus. */
@@ -1402,10 +1401,10 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	protected String voteTokenHint(Snapshot.Seat seat) {
-		if (!canShroud()) {
+		if (!voteTokenClickable(seat)) {
 			return null;
 		}
-		return seat.ghost() ? "Click: remove their vote token" : "Click: give back their vote token";
+		return seat.ghost() ? "Click: mark their ghost vote used" : "Click: give back their ghost vote";
 	}
 
 	@Override
@@ -1526,8 +1525,8 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/**
 	 * What a click on a player offers, as in the app: by day their character, their alignment and nominating themselves
-	 * (clicking another player instead makes this one nominate them); at night their night card. A dead player's vote
-	 * token can be taken or given back. Everything else about a player is on the right-click menu, where the same
+	 * (clicking another player instead makes this one nominate them); at night their night card. A dead player's ghost
+	 * vote can be marked used or given back. Everything else about a player is on the right-click menu, where the same
 	 * things have the same names.
 	 */
 	private void openShortMenu(Snapshot.Seat seat, Phase phase) {

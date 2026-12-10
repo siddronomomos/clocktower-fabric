@@ -18,7 +18,7 @@ import java.util.function.Function;
  * <ul>
  *   <li>a cushion per seat, which the player sits on: Minecraft's own cushion (grey when dead, glowing red when
  *       marked for execution),</li>
- *   <li>a label above each seat (☠ dead, with their vote token while they have their vote; ⚖ marked for execution;
+ *   <li>a label above each seat (☠ dead, with a vote token once their ghost vote is spent; ⚖ marked for execution;
  *       ✋ hand raised),</li>
  *   <li>a big number over each voter's head once the clock has counted them (1, 2, 3 ...),</li>
  *   <li>a clock in the middle. While nobody is nominated it ticks like any clock. A nomination sends its hands
@@ -604,9 +604,9 @@ public final class CircleStage implements Stage {
 		}
 		if (!seat.alive()) {
 			String dead = component("☠ Dead", "gray", false);
-			// While they still have their vote, its token is beside the word: the purple piece that lies on their shroud
-			// in the grimoire. It goes when the vote is spent.
-			parts.add(seat.ghostVote() ? dead + ",{text:\" \"}," + Tokens.voteToken().written(null) : dead);
+			// Once their ghost vote is spent, its token is beside the word: the purple piece that goes on their shroud in
+			// the grimoire.
+			parts.add(seat.ghostVote() ? dead : dead + ",{text:\" \"}," + Tokens.voteToken().written(null));
 		}
 		if (seat.handRaised() && !seat.voteCounted()) {
 			parts.add(component("✋ Hand raised", "yellow", true));

@@ -166,9 +166,11 @@ class UiSamples {
 		if (reader != null) {
 			int seatId = reader.id();
 			if (poisoner != null) {
-				// The Poisoner is asked and answers on their card: the poison is there to apply, and the helper has moved on.
+				// The Poisoner is asked (the "Choose a player" card, from the list): the helper waits for their answer. They
+				// answer on their card: the poison is there to apply, and the helper has moved on.
 				Actor poisonerPlayer = new Actor(UUID.fromString(poisoner.uuid()), poisoner.name(), false);
-				n.handleAction(host, "{\"a\":\"card\",\"seat\":" + poisoner.id() + ",\"card\":\"make_a_choice\",\"items\":[]}");
+				n.handleAction(host, "{\"a\":\"card\",\"seat\":" + poisoner.id() + ",\"card\":\"choose_a_player\",\"items\":[]}");
+				write("9i0b-storyteller-12-official-night-helper-asked.json", nightChat, host.id());
 				n.handleAction(poisonerPlayer, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":" + seatId + "}]}");
 				write("9i1-storyteller-12-official-night-helper-apply.json", nightChat, host.id());
 				n.handleAction(host, "{\"a\":\"apply\",\"id\":"
@@ -177,7 +179,7 @@ class UiSamples {
 				n.addToken(host, reader.name(), "Poisoned", "poisoned", "poisoner");
 			}
 			// On to the player who learns something: poisoned, so the true answer comes with what may change it.
-			n.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:" + seatId + "\"}");
+			n.handleAction(host, "{\"a\":\"night.go\",\"key\":\"" + stepKey(nightChat.lastState(host.id()), seatId) + "\"}");
 			String id = reader.character().id();
 			if (id.equals("fortuneteller")) {
 				n.handleAction(host, "{\"a\":\"act\",\"seat\":" + seatId + ",\"targets\":[1,2]}");
@@ -411,7 +413,12 @@ class UiSamples {
 	}
 
 	private static void nightStep(Table t, int seat) {
-		t.controller().handleAction(t.host(), "{\"a\":\"night.go\",\"key\":\"character:" + seat + "\"}");
+		t.controller().handleAction(t.host(), "{\"a\":\"night.go\",\"key\":\"" + stepKey(t.chat().lastState(t.host().id()), seat) + "\"}");
+	}
+
+	/** The key of a player's step in tonight's order, as the night helper's list has it. */
+	private static String stepKey(Snapshot storyteller, int seat) {
+		return storyteller.nightSheet().stream().filter(step -> step.seat() == seat).findFirst().orElseThrow().key();
 	}
 
 	/**

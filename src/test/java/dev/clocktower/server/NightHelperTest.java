@@ -108,7 +108,7 @@ class NightHelperTest {
 	/** Tonight: the Poisoner (Player2), the Washerwoman (Player3), the Investigator (Player5), the Empath (Player1). */
 	@Test
 	void theHelperGoesThroughTheNightAStepAtATimeAndTellsNobodyAnythingByItself() {
-		assertEquals("character:2", current(), "the Poisoner is first tonight");
+		assertEquals("character:2:poisoner", current(), "the Poisoner is first tonight");
 		assertEquals(2, state().prompt().seat(), "their prompt is open: they choose a player");
 		assertEquals("", state().prompt().instruction(), "and it doesn't explain the Poisoner");
 		assertEquals(0, state().pendingInfo().size());
@@ -116,7 +116,7 @@ class NightHelperTest {
 		// The Poisoner's choice is worked out: their step is done and the helper is on the Washerwoman. Her answer
 		// waits for the poison to be applied or dismissed first (it could change what she is told).
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
-		assertEquals("character:3", current());
+		assertEquals("character:3:washerwoman", current());
 		assertNull(pending(3), "not while a suggestion waits");
 		int poison = state().suggestions().get(0).id();
 		controller.handleAction(host, "{\"a\":\"apply\",\"id\":" + poison + "}");
@@ -128,14 +128,14 @@ class NightHelperTest {
 		assertTrue(chat.texts(players.get(2).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.startsWith("You learn")),
 			"nothing is told until the Storyteller sends it");
 		String before = answer.brief();
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:3\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:3:washerwoman\"}");
 		assertEquals(before, pending(3).brief(), "and it stays as it is while it waits");
 
 		// Sent: a night card on her screen, her step done, the helper on the Investigator.
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":3}");
 		assertEquals("You learn: " + before, chat.texts(players.get(2).id(), Line.Kind.PRIVATE).getLast());
 		assertTrue(chat.opened.contains(players.get(2).id() + " cards -1"), chat.opened.toString());
-		assertEquals("character:5", current());
+		assertEquals("character:5:investigator", current());
 		for (var e : state().seats()) {
 			if (e.id() == 3) {
 				assertFalse(e.awake(), "her step is done: nobody has to put her to sleep by hand");
@@ -143,13 +143,13 @@ class NightHelperTest {
 		}
 
 		// The Storyteller can turn to any step: the Empath's answer is 1 (the Poisoner sits beside them).
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
-		assertEquals("character:1", current());
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:empath\"}");
+		assertEquals("character:1:empath", current());
 		assertEquals("1", pending(1).brief());
 		// Done without telling them: the answer is dropped, and the helper is back on the first step still to do.
-		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"character:1\",\"done\":true}");
+		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"character:1:empath\",\"done\":true}");
 		assertNull(pending(1));
-		assertEquals("character:5", current());
+		assertEquals("character:5:investigator", current());
 		assertTrue(chat.texts(players.get(0).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.startsWith("You learn")));
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":5}");
 		assertNull(current(), "the night's steps are done: dawn is the Storyteller's to call");
@@ -159,11 +159,11 @@ class NightHelperTest {
 	@Test
 	void aPlayersAnswerIsWorkedOutButItsEffectIsStillTheStorytellersToApply() {
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":2,\"card\":\"make_a_choice\",\"items\":[]}");
-		assertEquals("character:2", current(), "asking them isn't their step done");
+		assertEquals("character:2:poisoner", current(), "asking them isn't their step done");
 		controller.handleAction(players.get(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"1\"}]}");
 		assertEquals("Place \"Poisoned\" on Player1 (until dusk)",
 			state().suggestions().get(0).text());
-		assertEquals("character:3", current(), "the helper moves on");
+		assertEquals("character:3:washerwoman", current(), "the helper moves on");
 		Snapshot.Seat empath = null;
 		for (var e : state().seats()) {
 			if (e.id() == 1) {
@@ -173,26 +173,89 @@ class NightHelperTest {
 		assertEquals(0, empath.tokens().size(), "nobody is poisoned until the Storyteller applies it");
 
 		// An answer that isn't what was asked for (no player, or too many) is left to the Storyteller.
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2:poisoner\"}");
 		int suggestions = state().suggestions().size();
 		controller.handleAction(players.get(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Got it\"}]}");
 		assertEquals(suggestions, state().suggestions().size());
-		assertEquals("character:2", current());
+		assertEquals("character:2:poisoner", current());
 	}
 
 	/** Showing them something else than the answer that was waiting is the Storyteller's choice, and closes their step. */
 	@Test
 	void aCardOfTheStorytellersOwnReplacesTheAnswerThatWasWaiting() {
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:empath\"}");
 		assertEquals("1", pending(1).brief());
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"you_learn\",\"items\":[{\"k\":\"word\",\"v\":\"2\"}]}");
 		assertNull(pending(1));
 		assertEquals("You learn: 2", chat.texts(players.get(0).id(), Line.Kind.PRIVATE).getLast());
 		for (var e : state().nightSheet()) {
-			if (e.key().equals("character:1")) {
+			if (e.key().equals("character:1:empath")) {
 				assertTrue(e.done());
 			}
 		}
+	}
+
+	/**
+	 * A card that asks is a question, not an answer: the answer that was waiting stays. The grimoire is told which cards
+	 * ask, so it shows the player as asked until they reply.
+	 */
+	@Test
+	void aCardThatAsksLeavesTheAnswerWaitingAndTheGrimoireKnowsItAsks() {
+		assertEquals(List.of("use_your_ability", "make_a_choice", "choose_a_player", "choose_a_character"),
+			state().cards().stream().filter(Snapshot.InfoCard::asks).map(Snapshot.InfoCard::id).toList());
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:empath\"}");
+		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"choose_a_player\",\"items\":[]}");
+		assertEquals("1", pending(1).brief(), "their answer still waits");
+		assertFalse(step("character:1:empath").done());
+	}
+
+	/**
+	 * A player whose character the Storyteller changed quietly is woken as the character they believe they are, and only
+	 * as that: who they really are is the Storyteller's to remember. Each [Done] in chat ticks off its own step.
+	 */
+	@Test
+	void aPlayerChangedQuietlyWakesAsWhoTheyBelieveTheyAre() {
+		controller.next(host);
+		controller.next(host); // night 2: the Poisoner, the Imp, the Empath
+		controller.assign(host, "Player2", "imp");
+		List<String> steps = List.of("character:2:poisoner", "character:4:imp", "character:1:empath");
+		assertEquals(steps, state().nightSheet().stream().filter(step -> step.seat() >= 0).map(Snapshot.SheetStep::key).toList());
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2:poisoner\"}");
+		assertEquals(2, state().prompt().seat(), "their choice as the Poisoner is open");
+		assertEquals(List.of(), state().prompt().warnings(), "and nothing says who they really are");
+		int before = chat.lines(host.id()).size();
+		controller.nightOrderToChat(host);
+		assertEquals(steps.stream().map(key -> Controller.CMD + " st done " + key).toList(),
+			chat.lines(host.id()).subList(before, chat.lines(host.id()).size()).stream().flatMap(line -> line.buttons().stream())
+				.filter(button -> button.label().equals("[Done]")).map(Line.Button::command).toList());
+	}
+
+	/**
+	 * Told on their own step that they are a new character, a player's step as the one they believed they were leaves
+	 * the night: the helper goes on in the night's order, and comes to their new character's step in its place.
+	 */
+	@Test
+	void aPlayerToldANewCharacterActsInThatCharactersPlace() {
+		begin("tb", "empath", "poisoner", "monk", "imp", "investigator");
+		controller.next(host);
+		controller.next(host); // night 2: the Poisoner, the Monk, the Imp, the Empath
+		controller.assign(host, "Player2", "imp");
+		assertEquals("character:2:poisoner", current());
+		controller.handleAction(host, "{\"a\":\"card\",\"seat\":2,\"card\":\"you_are\",\"items\":[{\"k\":\"character\",\"v\":\"imp\"}]}");
+		assertEquals("character:3:monk", current(), "the Monk protects before the Demon kills");
+		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"character:3:monk\",\"done\":true}");
+		assertEquals("character:2:imp", current());
+		assertEquals(2, state().prompt().seat(), "their choice as the Imp is open");
+	}
+
+	/** Each Fabled who wakes tonight has a step of their own, ticked off by itself. */
+	@Test
+	void eachFabledHasAStepOfTheirOwn() {
+		controller.addFabled(host, "angel");
+		controller.addFabled(host, "buddhist");
+		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"character:-1:angel\",\"done\":true}");
+		assertTrue(step("character:-1:angel").done());
+		assertFalse(step("character:-1:buddhist").done());
 	}
 
 	@Test
@@ -250,7 +313,7 @@ class NightHelperTest {
 	@Test
 	void theSpyIsShownTheGrimoireItselfWithOneButton() {
 		begin("tb", "washerwoman", "spy", "chef", "imp", "empath");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2:spy\"}");
 		var answer = pending(2);
 		assertNotNull(answer, "there already, like any answer that needs no choice");
 		assertEquals("The Grimoire", answer.brief());
@@ -264,14 +327,14 @@ class NightHelperTest {
 			.character().id(), "the Storyteller's grimoire, characters and all");
 		assertTrue(chat.texts(players.get(1).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.startsWith("You learn")), "and not a card of words");
 		assertTrue(seat(2).grimoireShown());
-		assertTrue(step("character:2").done(), "their step is done");
+		assertTrue(step("character:2:spy").done(), "their step is done");
 		assertNull(chat.lastState(players.get(0).id()).grimoire(), "nobody else sees it");
 	}
 
 	@Test
 	void theButlersStepIsAChoiceAndAToken() {
 		begin("tb", "butler", "poisoner", "washerwoman", "imp", "empath");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:butler\"}");
 		var prompt = state().prompt();
 		assertEquals(1, prompt.seat(), "not \"by hand\": they choose a player");
 		assertEquals(1, prompt.max());
@@ -279,7 +342,7 @@ class NightHelperTest {
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"make_a_choice\",\"items\":[]}");
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"3\"}]}");
 		assertEquals(List.of("Place \"Master\" on Player3 (until dusk)"), toApply());
-		assertTrue(step("character:1").done());
+		assertTrue(step("character:1:butler").done());
 		assertEquals(0, seat(3).tokens().size(), "nothing is placed until the Storyteller applies it");
 		apply("Place \"Master\" on Player3 (until dusk)");
 		assertEquals("Master", seat(3).tokens().get(0).label());
@@ -332,25 +395,25 @@ class NightHelperTest {
 	@Test
 	void theDemonTheExorcistChoseIsShownACardAndTheHelperPassesThemBy() {
 		bmrNightTwo("exorcist", "assassin", "chambermaid", "po", "pacifist");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:exorcist\"}");
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"make_a_choice\",\"items\":[]}");
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"4\"}]}");
 		assertEquals(List.of("Place \"Chosen\" on Player4 (until dawn)", "Show Player4: This character selected you, Exorcist, Player1"), toApply());
-		assertTrue(step("character:4").wakes(), "nothing has changed yet");
+		assertTrue(step("character:4:po").wakes(), "nothing has changed yet");
 
 		apply("Show Player4: This character selected you, Exorcist, Player1");
 		assertEquals("This character selected you: Exorcist, Player1", chat.texts(players.get(3).id(), Line.Kind.PRIVATE).getLast());
 		assertTrue(chat.opened.contains(players.get(3).id() + " cards -1"), "as a night card on the Demon's screen: " + chat.opened);
 		apply("Place \"Chosen\" on Player4 (until dawn)");
-		assertFalse(step("character:4").wakes());
-		assertEquals("Exorcist", step("character:4").why(), "greyed, with whose doing it is");
-		assertNotEquals("character:4", current(), "and the helper doesn't stop at the Demon");
+		assertFalse(step("character:4:po").wakes());
+		assertEquals("Exorcist", step("character:4:po").why(), "greyed, with whose doing it is");
+		assertNotEquals("character:4:po", current(), "and the helper doesn't stop at the Demon");
 	}
 
 	@Test
 	void aGamblersAnswerWithAPlayerAndACharacterIsWorkedOut() {
 		bmrNightTwo("gambler", "assassin", "chambermaid", "po", "pacifist");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:gambler\"}");
 		var prompt = state().prompt();
 		assertEquals(1, prompt.characters(), "the grimoire knows a character is asked for too");
 		assertTrue(prompt.ask());
@@ -358,16 +421,16 @@ class NightHelperTest {
 		// A player alone isn't the whole answer: it waits for the Storyteller.
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"2\"}]}");
 		assertEquals(List.of(), toApply());
-		assertEquals("character:1", current());
+		assertEquals("character:1:gambler", current());
 		controller.handleAction(players.get(0), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"2\"},{\"k\":\"character\",\"v\":\"godfather\"}]}");
 		assertEquals(List.of("Kill Player1"), toApply(), "the Assassin is no Godfather");
-		assertTrue(step("character:1").done());
+		assertTrue(step("character:1:gambler").done());
 	}
 
 	@Test
 	void theCourtierChoosesACharacterAndNoPlayer() {
 		begin("bmr", "courtier", "assassin", "chambermaid", "po", "pacifist");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:courtier\"}");
 		var prompt = state().prompt();
 		assertEquals(0, prompt.max());
 		assertEquals(1, prompt.characters());
@@ -375,17 +438,17 @@ class NightHelperTest {
 		// Entered by the Storyteller (they said it aloud), by the character's id.
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[],\"characters\":[\"po\"]}");
 		assertEquals(List.of("Place \"Drunk\" on Player4 (for 3 days)"), toApply());
-		assertTrue(step("character:1").done());
+		assertTrue(step("character:1:courtier").done());
 	}
 
 	@Test
 	void whatADeadMoonchildChoseIsTheStorytellersToEnter() {
 		bmrNightTwo("moonchild", "assassin", "chambermaid", "po", "pacifist");
-		assertFalse(step("character:1").wakes(), "alive, their step is passed by");
+		assertFalse(step("character:1:moonchild").wakes(), "alive, their step is passed by");
 		controller.next(host);
 		controller.kill(host, "Player1");
 		controller.next(host);
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:moonchild\"}");
 		var prompt = state().prompt();
 		assertFalse(prompt.ask(), "they chose aloud, by day: nobody is asked tonight");
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[3]}");
@@ -420,7 +483,7 @@ class NightHelperTest {
 		controller.next(host);
 		controller.kill(host, "Player3");
 		controller.next(host);
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:professor\"}");
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":1,\"targets\":[3]}");
 		commands.clear();
 		apply("Revive Player3");
@@ -436,10 +499,10 @@ class NightHelperTest {
 		begin("snv", "mathematician", "witch", "dreamer", "vortox", "oracle");
 		controller.addToken(host, "Player3", "Abnormal", "none", "mathematician");
 		controller.addToken(host, "Player5", "Abnormal", "none", "mathematician");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:mathematician\"}");
 		var answer = pending(1);
 		assertEquals("2", answer.brief(), "there already, to send as it is");
-		assertEquals(List.of("Vortox: must be false"), answer.caveats(), "and what to tell them is still the Storyteller's");
+		assertEquals(List.of("Vortox"), answer.caveats(), "and what to tell them is still the Storyteller's");
 		controller.handleAction(host, "{\"a\":\"sendinfo\",\"seat\":1}");
 		assertEquals("You learn: 2", chat.texts(players.get(0).id(), Line.Kind.PRIVATE).getLast());
 		controller.next(host);
@@ -451,7 +514,7 @@ class NightHelperTest {
 		begin("snv", "clockmaker", "pithag", "dreamer", "vortox", "oracle");
 		controller.next(host);
 		controller.next(host);
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2:pithag\"}");
 		controller.handleAction(host, "{\"a\":\"card\",\"seat\":2,\"card\":\"make_a_choice\",\"items\":[]}");
 		controller.handleAction(players.get(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"3\"},{\"k\":\"character\",\"v\":\"sage\"}]}");
 		assertEquals(List.of("Player3 becomes the Sage"), toApply());
@@ -470,7 +533,7 @@ class NightHelperTest {
 	@Test
 	void theEvilTwinsStepIsTheStorytellersChoiceOfTwinAndACardForEach() {
 		begin("snv", "clockmaker", "eviltwin", "dreamer", "vortox", "oracle");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2:eviltwin\"}");
 		assertFalse(state().prompt().ask(), "nobody is asked: the twin is the Storyteller's choice");
 		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
 		assertEquals(List.of("Place \"Twin\" on Player3", "Show Player2: This player is, Player3, Dreamer",
@@ -483,9 +546,9 @@ class NightHelperTest {
 	@Test
 	void theSpysGrimoireCarriesNoWordAboutWhoMightReadAsWhat() {
 		begin("tb", "washerwoman", "spy", "recluse", "imp", "empath");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:2:spy\"}");
 		assertEquals(0, pending(2).caveats().size(), "the Grimoire shows the Recluse as the Recluse");
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:5\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:5:empath\"}");
 		assertTrue(pending(5).caveats().toString().contains("Recluse"), "while the Empath's number may well depend on them");
 	}
 
@@ -503,7 +566,7 @@ class NightHelperTest {
 		assertEquals(List.of("Tell Player5 who they are"), toApply());
 		apply("Tell Player5 who they are");
 		assertEquals("imp", chat.lastState(players.get(4).id()).me().character().id());
-		assertFalse(step("character:5").wakes(), "the new Imp doesn't act tonight");
+		assertFalse(step("character:5:imp").wakes(), "the new Imp doesn't act tonight");
 	}
 
 	@Test
@@ -512,7 +575,7 @@ class NightHelperTest {
 		List<String> marking = toApply();
 		assertEquals(1, marking.size());
 		assertTrue(marking.getFirst().startsWith("Place \"Grandchild\" on Player"), marking.toString());
-		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1\"}");
+		controller.handleAction(host, "{\"a\":\"night.go\",\"key\":\"character:1:grandmother\"}");
 		assertNull(pending(1), "her answer waits for the mark");
 		apply(marking.getFirst());
 		int marked = -1;

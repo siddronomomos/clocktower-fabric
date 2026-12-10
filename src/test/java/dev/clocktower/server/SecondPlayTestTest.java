@@ -68,7 +68,7 @@ class SecondPlayTestTest {
 	// ------------------------------------------------------------ vote tokens
 
 	@Test
-	void theStorytellerTakesAVoteTokenAndGivesItBack() {
+	void theStorytellerMarksAGhostVoteUsedAndGivesItBack() {
 		controller.next(host);
 		controller.kill(host, "Player1");
 		assertTrue(seatForHost(1).ghost(), "the dead keep one vote");
@@ -76,10 +76,10 @@ class SecondPlayTestTest {
 		assertEquals("Player1 still has their ghost vote.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		controller.handleAction(host, "{\"a\":\"ghostvote.take\",\"seat\":1}");
 		assertFalse(seatForHost(1).ghost());
-		assertTrue(chat.received(p(2).id(), "Player1 has no ghost vote any more"), "the town can see a vote token go");
+		assertTrue(chat.received(p(2).id(), "Player1 has no ghost vote any more"), "the town sees a vote token go on");
 		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
 		assertTrue(seatForHost(1).ghost());
-		assertTrue(chat.received(p(2).id(), "Player1 has their ghost vote back."), "and come back");
+		assertTrue(chat.received(p(2).id(), "Player1 has their ghost vote back."), "and come off");
 
 		// Spent by voting, it can be given back too.
 		controller.nominate(host, "Player2", "Player3");

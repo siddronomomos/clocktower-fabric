@@ -199,9 +199,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 52. **Seats in the world go clockwise seen from above, starting north of the centre**, the same order as the grimoire
     screens, so the hand points at the same player in both. Players are seated when the game starts, at every
     nomination and at dusk, and the Storyteller can *Seat everyone* at any time. (`CircleStage`)
-53. **Only public things are shown in the world:** dead players (grey cushion, ☠, and their vote token while they still have a ghost vote),
-    the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote count. Characters
-    and tokens never appear there. (`CircleStage.label`)
+53. **Only public things are shown in the world:** dead players (grey cushion, ☠, and a vote token once their ghost
+    vote is spent), the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote
+    count. Characters and tokens never appear there. (`CircleStage.label`)
 54. **The execution animation is only a show.** The game state (death, ghost vote) changes when the Storyteller clicks
     *Execute* or goes to dusk; the bell, the blow and the soul fire follow. A player who survives gets a totem effect
     instead. The same goes for deaths in the night and revivals: the game has already changed when the show starts.
@@ -270,11 +270,12 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     (`Settings.Circle`, `CircleStage.seatPlace`, `Controller.everyoneHome`)
 74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)
 75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as
-    evil), the Vortox's false information, and broken abilities (poisoned, drunk, or only believing a character) are
-    never applied by the mod: they are named in a few words over the true answer, and the Storyteller chooses what
-    is told. An answer that needs no choice is worked out ahead, with dice of its own, and recorded only when it is
-    sent; it waits while anything is still to be applied (a kill it may depend on). (`core/NightHelper`,
-    `AbilityRunner.previewNight`, `Controller.advanceNight`)
+    evil), the Vortox's false information, and broken abilities (poisoned, drunk) are never applied by the mod: they
+    are named in a word or two over the true answer, and the Storyteller chooses what is told. Who only believes
+    they have their character is the Storyteller's to remember: such a player is woken as that character, with no
+    note and no step for the true one. An answer that needs no choice is worked out ahead, with dice of its own, and
+    recorded only when it is sent; it waits while anything is still to be applied (a kill it may depend on).
+    (`Caveats`, `AbilityRunner.previewNight`, `NightHelper.readyStep`)
 76. **Who wakes is a guide, not a rule.** A player is greyed out on the night sheet when they're dead (unless their
     ability works on the night they die: the Ravenkeeper, the Sage), when their ability has nothing to do tonight, or
     when it's used up. Characters the mod can't run are assumed to wake if alive. Greyed players can still be woken.

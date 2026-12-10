@@ -81,7 +81,7 @@ final class Tokens {
 		return LETTERS.get(MARK);
 	}
 
-	/** A dead player's vote token: the purple piece that lies on their shroud until their vote is spent. */
+	/** A dead player's vote token: the purple piece that goes on their shroud once their ghost vote is spent. */
 	static Letter voteToken() {
 		return LETTERS.get(VOTE_TOKEN);
 	}

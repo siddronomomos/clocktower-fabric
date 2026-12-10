@@ -82,11 +82,12 @@ class NightOrderTest {
 	}
 
 	@Test
-	void trueCharacterThatAlsoWakesGetsItsOwnStep() {
+	void aMisledPlayersTrueCharacterGetsNoStep() {
 		Game game = seatedGame(7);
 		game.setBelievedCharacter(6, SOLDIER); // the Poisoner believes they are the Soldier
 		game.start();
-		assertTrue(labels(game).contains("Poisoner (P6, true character)"));
+		assertEquals(List.of(), labels(game).stream().filter(label -> label.contains("P6")).toList(),
+			"the Soldier doesn't wake, and their true character is the Storyteller's to remember");
 	}
 
 	@Test

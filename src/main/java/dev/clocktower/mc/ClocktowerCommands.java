@@ -69,8 +69,8 @@ public final class ClocktowerCommands {
 				.then(literal("tp").then(seat().executes(c -> action(c, "{\"a\":\"tp\",\"seat\":" + seatOf(c) + "}"))))
 				.then(literal("card").then(seat().executes(c -> action(c, "{\"a\":\"card.open\",\"seat\":" + seatOf(c) + "}"))))
 				.then(literal("lower").then(seat().executes(c -> action(c, "{\"a\":\"hand.lower\",\"seat\":" + seatOf(c) + "}"))))
-				.then(literal("done").then(argument("kind", StringArgumentType.word()).then(seat().executes(c -> action(c,
-					"{\"a\":\"night.done\",\"key\":\"" + StringArgumentType.getString(c, "kind") + ":" + seatOf(c) + "\",\"done\":true}")))))
+				.then(literal("done").then(argument("step", StringArgumentType.greedyString()).executes(c -> act(c,
+					(ctl, a) -> ctl.markNightStep(a, StringArgumentType.getString(c, "step"), true)))))
 				.then(literal("minioninfo").executes(c -> action(c, "{\"a\":\"minioninfo\"}")))
 				.then(literal("demoninfo").executes(c -> action(c, "{\"a\":\"demoninfo\"}"))))
 			.then(literal("reload")

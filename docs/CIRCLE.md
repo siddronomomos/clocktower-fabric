@@ -78,7 +78,8 @@ the first world that is opened, once.)
 
 | In the world | In the grimoire | Meaning |
 |---|---|---|
-| Grey cushion, "☠ Dead" above the seat, and beside it a purple vote token | Greyed token under a black shroud, the purple vote token on the shroud | Dead. The vote token is there while they can still vote once, and goes by itself when they use that vote |
+| Grey cushion, "☠ Dead" above the seat | Greyed token under a black shroud | Dead, with one vote left for the rest of the game |
+| The same, and beside "☠ Dead" a purple vote token | The same, and the purple vote token on the shroud | Dead, and that one vote is spent. The token comes by itself when they use the vote |
 | Glowing red cushion, "⚖ Marked for execution" | Red double outline, ⚖ badge, line in the middle | The player who will be executed at the end of the day if nothing changes |
 | "✋ Hand raised" | Yellow ✋ badge | Hand up in the current vote (not counted yet) |
 | A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... It stays until the next nomination or the end of the day |

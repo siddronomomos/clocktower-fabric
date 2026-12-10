@@ -111,7 +111,8 @@ class PlayTestFixesTest {
 		assertEquals(List.of("[TP]", "[Card]", "[Done]"), step.buttons().stream().map(Line.Button::label).toList());
 		String seat = step.buttons().getFirst().command().substring("/clocktower st tp ".length());
 		assertEquals("/clocktower st card " + seat, step.buttons().get(1).command());
-		assertEquals("/clocktower st done character " + seat, step.buttons().get(2).command());
+		assertEquals("/clocktower st done character:" + seat + ":" + CHARACTERS[Integer.parseInt(seat) - 1], step.buttons().get(2).command(),
+			"[Done] ticks off that step, by its key");
 
 		// [Card] opens the night card for that player on the Storyteller's screen; only the Storyteller may.
 		controller.handleAction(host, "{\"a\":\"card.open\",\"seat\":" + seat + "}");

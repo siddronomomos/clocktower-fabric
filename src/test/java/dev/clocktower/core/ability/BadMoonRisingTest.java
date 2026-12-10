@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
-import dev.clocktower.core.NightHelper;
+import dev.clocktower.core.Caveats;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
@@ -325,7 +325,7 @@ class BadMoonRisingTest {
 		assertFalse(t.game().abilityIsBroken(1), "not the Minstrel");
 		assertFalse(t.game().abilityIsBroken(7), "nor a Traveller");
 		assertTrue(t.game().abilityIsBroken(3));
-		assertEquals(List.of("Drunk (Minstrel)"), NightHelper.ownState(t.game(), t.seat(3)));
+		assertEquals(List.of("Drunk (Minstrel)"), Caveats.ownState(t.game(), t.seat(3)));
 		AbilityResult drunkDemon = t.night(4, 5);
 		assertFalse(drunkDemon.worked(), "the Demon too");
 		assertEquals(List.of(), texts(drunkDemon));

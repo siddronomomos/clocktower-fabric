@@ -842,7 +842,7 @@ public final class Game {
 		seat(seatId).setGhostVote(false);
 	}
 
-	/** The Storyteller takes a dead player's vote token: their ghost vote is spent. Public. */
+	/** The Storyteller marks a dead player's ghost vote spent (a vote token goes on their shroud). Public. */
 	public void takeGhostVote(int seatId) {
 		requireInProgress();
 		Seat seat = seat(seatId);

@@ -202,11 +202,12 @@ class CircleAndClockTest {
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s2") && c.contains("color:\"gray\"")), "a dead player's cushion is grey");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_pad,tag=ct_s2") && c.contains("block_state:\"minecraft:gray_wool\"")),
 			"and so is the padded back of their chair");
-		// Their vote token is beside the word: a letter of the mod's token font, painted purple.
+		// While they still have their vote, nothing is beside the word. (A vote token is a letter of the mod's token font,
+		// painted purple.)
 		String voteToken = Tokens.voteToken().written(null);
 		assertTrue(voteToken.contains("font:\"clocktower:token\""), voteToken);
-		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s2") && c.contains("☠ Dead") && c.contains(voteToken)),
-			"a dead player's label carries their vote token while they have their vote");
+		String dead = commandsMatching("ct_label,tag=ct_s2").getLast();
+		assertTrue(dead.contains("☠ Dead") && !dead.contains(voteToken), dead);
 		assertFalse(commands.stream().anyMatch(c -> c.contains("ghost vote")), "in no words");
 
 		commands.clear();
@@ -222,9 +223,9 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("team join ct_marked @e[tag=ct_pad,tag=ct_s3]"), "the back of the chair glows red with it");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Marked for execution")));
 		assertTrue(chat.lastState(p(1).id()).aboutToDie() == 3, "players' screens show it too");
-		// Player2 voted from the grave: the vote is spent, and its token is off their label without anyone taking it.
+		// Player2 voted from the grave: the vote is spent, and its token is beside the word without anyone putting it there.
 		String label = commandsMatching("ct_label,tag=ct_s2").getLast();
-		assertTrue(label.contains("☠ Dead") && !label.contains(voteToken), label);
+		assertTrue(label.contains("☠ Dead") && label.contains(voteToken), label);
 	}
 
 	@Test

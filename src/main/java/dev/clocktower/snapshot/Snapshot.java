@@ -764,8 +764,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		}
 	}
 
-	/** An info card the Storyteller can show. */
-	record InfoCard(String id, String title) {
+	/**
+	 * An info card the Storyteller can show. {@code asks}: it asks the player something and tells them nothing, so the
+	 * night helper waits for their answer.
+	 */
+	record InfoCard(String id, String title, boolean asks) {
 	}
 
 	/**

@@ -14,9 +14,9 @@ import java.util.List;
  *
  * <p>Characters are woken as the character the player <em>believes</em> they are
  * (so a player misled about their character is still woken and given an
- * ability prompt). If the true character also wakes, it gets its own step.
- * Dead players are kept in the list but flagged, because some abilities still
- * work after death and that is the Storyteller's call.
+ * ability prompt). Their true character is the Storyteller's to remember: it gets
+ * no step. Dead players are kept in the list but flagged, because some abilities
+ * still work after death and that is the Storyteller's call.
  */
 public final class NightOrder {
 	/** Minion and Demon info are only given in games with this many non-Traveller players or more. */
@@ -79,10 +79,6 @@ public final class NightOrder {
 			}
 			addCharacter(ranked, sheet, firstNight, dawnSlot, seat.shownRole(),
 				seat.shownRole().name() + " (" + seat.name() + ")", seat.id(), !seat.isAlive(), position);
-			if (!seat.trueRole().id().equals(seat.shownRole().id())) {
-				addCharacter(ranked, sheet, firstNight, dawnSlot, seat.trueRole(),
-					seat.trueRole().name() + " (" + seat.name() + ", true character)", seat.id(), !seat.isAlive(), position);
-			}
 		}
 
 		ranked.sort(Comparator.comparingInt(Ranked::slot)

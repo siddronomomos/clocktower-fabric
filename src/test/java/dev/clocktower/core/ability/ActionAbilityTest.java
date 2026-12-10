@@ -197,7 +197,7 @@ class ActionAbilityTest {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start().next();
 		t.game().kill(1, DeathCause.DAY_KILL);
 		t.next();
-		assertEquals(List.of("P1 is dead; dead players normally don't act."), t.runner().wakeWarnings(1));
+		assertEquals(List.of("P1 is dead."), t.runner().wakeWarnings(1));
 		assertThrows(RuleWarning.class, () -> t.night(1));
 		assertNotNull(t.runner().resolveNight(1, List.of(), true).suggestedInfo());
 	}

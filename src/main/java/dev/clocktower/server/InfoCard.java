@@ -33,6 +33,14 @@ public enum InfoCard {
 		return title;
 	}
 
+	/** Whether the card asks the player something, and tells them nothing: the Storyteller waits for their answer. */
+	public boolean asks() {
+		return switch (this) {
+			case USE_YOUR_ABILITY, MAKE_A_CHOICE, CHOOSE_A_PLAYER, CHOOSE_A_CHARACTER -> true;
+			default -> false;
+		};
+	}
+
 	/** The id used in commands and network messages, e.g. {@code this_is_the_demon}. */
 	public String id() {
 		return name().toLowerCase(Locale.ROOT);

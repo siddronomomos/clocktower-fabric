@@ -18,8 +18,6 @@ import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.Abilities;
-import dev.clocktower.core.ability.AbilityPrompt;
-import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -95,8 +93,8 @@ public final class Snapshots {
 			Controller.TABLES, settings.town().places().stream().map(Settings.Place::name).toList(), town(settings),
 			scriptChoices, seats, characters(game.demonBluffs()), distribution(game), setupChanges(game, pool),
 			vote(session, null), settingsJson(settings), executionStyles(), nightDeathStyles(), voteCounts(session),
-			dayTimer(session), deaths, revivals, session.nightDeathsShown, nightSheet(session), suggestions(session),
-			pendingInfo(session), session.openPrompt, warning(session),
+			dayTimer(session), deaths, revivals, session.nightDeathsShown, session.nightHelper.sheet(), suggestions(session),
+			session.nightHelper.waitingAnswers(), session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
 			infoCards(), session.town.following(session.storyteller), lastCircle, hud, voice);
@@ -143,8 +141,8 @@ public final class Snapshots {
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, view.seatId(),
 			session.storytellerName, session.storyteller.toString(), me, seats, tokens(view.publicTokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), voteCounts(session), dayTimer(session),
-			session.nightCards.getOrDefault(seat.id(), List.of()),
-			session.grimoireShownTo.contains(seat.id()) ? shownGrimoire(session) : null, inbox,
+			session.nightHelper.cards(seat.id()),
+			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
 			result, hud, watching);
 	}
 
@@ -173,8 +171,8 @@ public final class Snapshots {
 		String inside = Controller.playerUuid(seat).flatMap(session.town::insideOf).orElse(null);
 		return new Snapshot.StorytellerSeat(g.id(), g.name(), g.alive(), g.ghost(), g.connected(), g.traveller(), g.uuid(),
 			g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(), g.hand(), g.tokens(),
-			session.awake.contains(seat.id()), session.nightCards.getOrDefault(seat.id(), List.of()), session.revealedSeats.contains(seat.id()),
-			session.revealing.contains(seat.id()), Controller.seesGrimoire(seat), session.grimoireShownTo.contains(seat.id()),
+			session.nightHelper.isAwake(seat.id()), session.nightHelper.cards(seat.id()), session.revealedSeats.contains(seat.id()),
+			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,
 			inside != null && session.town.isPrivate(inside));
 	}
@@ -295,26 +293,6 @@ public final class Snapshots {
 		return new Snapshot.NightOrderEntry(kind, null, name, null, reminder);
 	}
 
-	/**
-	 * Tonight's order for the night helper, step by step: whether each step's player wakes tonight (if not, why not:
-	 * greyed in the grimoire), which the Storyteller has done, and the one the helper is on.
-	 */
-	private static List<Snapshot.SheetStep> nightSheet(Controller.Session session) {
-		Set<String> done = session.nightDone();
-		if (!session.game.phase().isNight()) {
-			return List.of();
-		}
-		List<Snapshot.SheetStep> sheet = new ArrayList<>();
-		for (NightStep step : NightOrder.tonight(session.game)) {
-			AbilityRunner.Wake wake = step.kind() == NightStep.Kind.CHARACTER && step.seatId() >= 0
-				? session.runner.wakeTonight(step.seatId()) : AbilityRunner.Wake.YES;
-			String key = Controller.key(step);
-			sheet.add(new Snapshot.SheetStep(step.kind(), step.label(), step.seatId(), step.seatDead(), step.reminder(),
-				wake.wakes(), wake.why(), key, done.contains(key), key.equals(session.nightStep)));
-		}
-		return sheet;
-	}
-
 	// ------------------------------------------------------------ the Storyteller's work
 
 	/** What the mod suggests the Storyteller does now. */
@@ -323,30 +301,14 @@ public final class Snapshots {
 			.map(s -> new Snapshot.Suggestion(s.id(), s.text(), s.effect() instanceof Suggestion.DeclareWin)).toList();
 	}
 
-	/** The information worked out for each player, in a few words and piece by piece, as it goes on a night card. */
-	private static List<Snapshot.PendingInfo> pendingInfo(Controller.Session session) {
-		List<Snapshot.PendingInfo> info = new ArrayList<>();
-		session.suggestions.forEach((seatId, text) -> {
-			List<Snapshot.Shown> shown = session.infoShown.getOrDefault(seatId, List.of());
-			String brief = shown.isEmpty() ? text : String.join(", ", shown.stream().map(Snapshot.Shown::label).toList());
-			info.add(new Snapshot.PendingInfo(seatId, text, brief, shown, session.infoCaveats.getOrDefault(seatId, List.of())));
-		});
-		return info;
-	}
-
-	/** The prompt the Storyteller has open for an ability the mod runs. */
-	static Snapshot.Prompt prompt(int seatId, AbilityPrompt p, List<String> warnings) {
-		return new Snapshot.Prompt(seatId, p.label(), p.instruction(), p.minTargets(), p.maxTargets(), p.allowSelf(), true,
-			p.characters(), !p.byStoryteller(), warnings);
-	}
-
 	private static Snapshot.Warning warning(Controller.Session session) {
 		return session.warning.isEmpty() ? null : new Snapshot.Warning(session.warningId, session.warning);
 	}
 
 	private static List<Snapshot.InfoCard> infoCards() {
 		return Arrays.stream(InfoCard.values())
-			.map(card -> new Snapshot.InfoCard(card.id(), card == InfoCard.CUSTOM ? "Custom text" : card.title())).toList();
+			.map(card -> new Snapshot.InfoCard(card.id(), card == InfoCard.CUSTOM ? "Custom text" : card.title(), card.asks()))
+			.toList();
 	}
 
 	/** How many of each type a game of this size has, for choosing the characters to deal. */

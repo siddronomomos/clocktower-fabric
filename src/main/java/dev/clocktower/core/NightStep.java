@@ -1,5 +1,7 @@
 package dev.clocktower.core;
 
+import java.util.Locale;
+
 /**
  * One line of the Storyteller's night sheet.
  *
@@ -18,5 +20,23 @@ public record NightStep(int position, Kind kind, String label, String roleId, in
 		DEMON_INFO,
 		CHARACTER,
 		DAWN
+	}
+
+	/**
+	 * The step's id tonight, the same each time tonight's order is built: its kind, seat and character
+	 * ("character:3:imp"). No two steps share one, not even two Fabled; a player told a new character in the night has
+	 * a new step.
+	 */
+	public String key() {
+		return key(kind, seatId, roleId);
+	}
+
+	/** The id of a player's step as this character (see {@link #key()}). */
+	public static String characterKey(int seatId, String roleId) {
+		return key(Kind.CHARACTER, seatId, roleId);
+	}
+
+	private static String key(Kind kind, int seatId, String roleId) {
+		return kind.name().toLowerCase(Locale.ROOT) + ":" + seatId + ":" + roleId;
 	}
 }

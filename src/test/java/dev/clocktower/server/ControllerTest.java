@@ -212,7 +212,7 @@ class ControllerTest {
 		controller.next(host); // night 2
 		chat.clear();
 		controller.wake(host, "Player1");
-		assertTrue(chat.texts(host.id(), Line.Kind.WARNING).contains("Player1 is dead; dead players normally don't act."));
+		assertTrue(chat.texts(host.id(), Line.Kind.WARNING).contains("Player1 is dead."));
 		assertTrue(chat.texts(p(1).id()).isEmpty());
 		controller.wake(host, "Player2");
 		assertEquals("Wake up", chat.lines(p(2).id()).getFirst().text());
