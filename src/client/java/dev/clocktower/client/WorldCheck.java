@@ -1,6 +1,7 @@
 package dev.clocktower.client;
 
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Phase;
 import dev.clocktower.mc.ClocktowerServer;
 import dev.clocktower.server.Actor;
@@ -24,8 +25,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 
 /**
@@ -60,6 +59,12 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 	private final List<Actor> bots = new ArrayList<>();
 	/** Whether the six others are Carpet's fake players, with bodies in the world: else they are names who aren't online. */
 	private boolean fakePlayers;
+	/** Seats are numbered in the order players are added: the real player's is 1, and BotN's is N + 1. */
+	private static final int MY_SEAT = 1;
+
+	private static int seatOfBot(int n) {
+		return MY_SEAT + n;
+	}
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -158,9 +163,9 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			}
 			// Fixed characters, so the executions below never execute the Demon (which would end the game).
 			String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator", "librarian", "chef"};
-			c.assign(STORYTELLER, me.name(), characters[0]);
+			c.assign(STORYTELLER, MY_SEAT, characters[0]);
 			for (int i = 0; i < bots.size(); i++) {
-				c.assign(STORYTELLER, bots.get(i).name(), characters[i + 1]);
+				c.assign(STORYTELLER, seatOfBot(i + 1), characters[i + 1]);
 			}
 			c.setCircle(STORYTELLER, "minecraft:overworld", x, y, z);
 			c.start(STORYTELLER);
@@ -182,8 +187,8 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 	private void theDay() {
 		onController(c -> {
 			c.next(STORYTELLER);
-			c.kill(STORYTELLER, "Bot2");
-			c.nominate(STORYTELLER, "Bot1", "Bot4");
+			c.kill(STORYTELLER, seatOfBot(2));
+			c.nominate(STORYTELLER, seatOfBot(1), seatOfBot(4));
 			c.vote(me, true);
 			for (Actor bot : List.of(bots.get(0), bots.get(2), bots.get(4), bots.get(5))) {
 				c.vote(bot, true);
@@ -217,7 +222,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 
 		// The voting clock: countdown, then the hand goes round.
 		onController(c -> {
-			c.nominate(STORYTELLER, "Bot3", "Bot5");
+			c.nominate(STORYTELLER, seatOfBot(3), seatOfBot(5));
 			c.vote(me, true);
 			c.vote(bots.get(0), true);
 			c.startClock(STORYTELLER);
@@ -301,7 +306,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		for (Take take : styles) {
 			onController(c -> {
 				c.next(STORYTELLER);
-				c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":6,\"survives\":" + !take.dies() + ",\"style\":\"" + take.style() + "\"}");
+				c.handleAction(STORYTELLER, new Action.Execute(seatOfBot(5), !take.dies(), take.style()));
 			});
 			command(camera);
 			context.waitTicks(20);
@@ -318,7 +323,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 				expectMode(bots.get(4), "adventure", "after their " + take.style() + " execution");
 				expectSeated(bots.get(4), true, "back in their seat after their " + take.style() + " execution");
 			}
-			quietRevive("Bot5");
+			quietRevive(seatOfBot(5));
 			onController(c -> c.next(STORYTELLER));
 			number++;
 		}
@@ -347,7 +352,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		for (Take death : deaths) {
 			onController(c -> {
 				c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"nightDeaths\":{\"automatic\":true,\"style\":\"" + death.style() + "\"}}}");
-				c.kill(STORYTELLER, "Bot6");
+				c.kill(STORYTELLER, seatOfBot(6));
 				c.next(STORYTELLER); // dawn
 			});
 			command(death.style().equals("clock") ? towerCamera : seatCamera);
@@ -363,7 +368,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 				expectSeated(bots.get(5), true, "back in their seat after their " + death.style() + " death in the night");
 			}
 			if (deathShot == 24) {
-				onController(c -> c.revive(STORYTELLER, "Bot6"));
+				onController(c -> c.revive(STORYTELLER, seatOfBot(6)));
 				// The last show sat this player down again: the camera goes back across the circle, out of their seat.
 				command("ride " + me.name() + " dismount");
 				command(seatCamera);
@@ -378,7 +383,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 					expectSeated(bots.get(5), true, "back in their seat after their revival");
 				}
 			} else {
-				quietRevive("Bot6");
+				quietRevive(seatOfBot(6));
 			}
 			onController(c -> c.next(STORYTELLER)); // night again
 			deathShot++;
@@ -391,8 +396,8 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 	 */
 	private void twoDeathsInOneNight() {
 		onController(c -> {
-			c.kill(STORYTELLER, "Bot1");
-			c.kill(STORYTELLER, "Bot6");
+			c.kill(STORYTELLER, seatOfBot(1));
+			c.kill(STORYTELLER, seatOfBot(6));
 			c.next(STORYTELLER); // dawn
 		});
 		command("tp " + me.id() + " " + (x + 0.5) + " " + (y + 10) + " " + (z + 0.5) + " 180 90");
@@ -413,8 +418,8 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 				expectSeated(bot, true, "back in their seat after two deaths in one night");
 			}
 		}
-		quietRevive("Bot1");
-		quietRevive("Bot6");
+		quietRevive(seatOfBot(1));
+		quietRevive(seatOfBot(6));
 		onController(c -> c.next(STORYTELLER)); // night again
 	}
 
@@ -426,11 +431,11 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		server.runCommand("gamemode adventure @a");
 		onController(c -> {
 			c.next(STORYTELLER); // day
-			c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}");
+			c.handleAction(STORYTELLER, new Action.SeatEveryone());
 		});
 		context.waitTicks(20);
 		expectSeated(me, true, "seated before their execution");
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"execute\",\"seat\":1,\"style\":\"guillotine\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.Execute(MY_SEAT, false, "guillotine")));
 		context.waitTicks(20);
 		expectMode(me, "spectator", "during their own execution");
 		// The show put them at its camera (over the front of their own seat, which stands empty) and turned them to
@@ -440,7 +445,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		film("29-my-own-execution", 150, 40, 78);
 		expectMode(me, "adventure", "after their execution");
 		expectSeated(me, true, "back in their seat after their execution");
-		onController(c -> c.revive(STORYTELLER, me.name()));
+		onController(c -> c.revive(STORYTELLER, MY_SEAT));
 		context.waitTicks(20);
 		expectMode(me, "spectator", "during their own revival");
 		film("29-my-own-revival", 95, 30, 44);
@@ -473,7 +478,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 				throw new IllegalStateException(e);
 			}
 			c.reload(STORYTELLER, ClocktowerServer::loadData);
-			c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}");
+			c.handleAction(STORYTELLER, new Action.SeatEveryone());
 		});
 		context.waitTicks(20);
 		expectNear(me, x + 7.5, y + 3, z - 0.5, "sitting on seat 1, placed on a platform off the circle");
@@ -483,7 +488,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		context.waitTicks(30);
 		shot("30-custom-seats-from-above");
 		command("gamemode adventure " + me.name());
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.home\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.EveryoneHome()));
 		context.waitTicks(10);
 		expectNear(me, x - 8.5, y, z - 8.5, "sent home");
 		// They looked north and straight down a moment ago: the home turned them to its door.
@@ -524,7 +529,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			if (server.computeOnServer(s -> ClocktowerServer.voiceGroupOf(me.id())).isPresent()) {
 				findings.add("after walking out of their home's door, the player was still in its voice group");
 			}
-			onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"doors.show\"}"));
+			onController(c -> c.handleAction(STORYTELLER, new Action.ShowDoors()));
 			context.waitTicks(5);
 			shot("33-voice-doors-shown");
 			for (double step : new double[] {5.5, 6.5, 7.5, 8.5}) {
@@ -536,7 +541,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			}
 			context.waitTicks(CircleStage.DOOR_SHOWN_TICKS);
 		}
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"everyone.square\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.SeatEveryone()));
 		context.waitTicks(10);
 		expectNear(me, x + 7.5, y + 3, z - 0.5, "back in their seat from the town square");
 		if (withVoice && server.computeOnServer(s -> ClocktowerServer.voiceGroupOf(me.id())).isPresent()) {
@@ -609,12 +614,12 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		int seated = bots.size() + 1;
 		// A wrong click first, as the app's Cancel undoes: the ending is taken back before anything of it was shown.
 		// Everything of it goes from the square, the game goes on, and the player sits in their seat again.
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"win.declare\",\"team\":\"evil\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.DeclareWinner("evil", null)));
 		context.waitTicks(80);
 		if (countTagged("ct_book") == 0) {
 			findings.add("the game ended, but no grimoire came up in the middle of the circle");
 		}
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"show.cancel\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.CancelReveal()));
 		context.waitTicks(30);
 		if (countTagged("ct_ending") != 0) {
 			findings.add("the ending was taken back, but " + countTagged("ct_ending") + " of its things are still in the square");
@@ -625,7 +630,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		}
 		expectMode(me, "adventure", "after the ending was taken back");
 		expectSeated(me, true, "in their seat again after the ending was taken back");
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"win.declare\",\"team\":\"good\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.DeclareWinner("good", null)));
 		context.waitTicks(CircleStage.tokensSettled(seated) + 10);
 		// A face, what is on it, and the name under it.
 		if (countTagged("ct_seat_token") != seated * 3) {
@@ -640,7 +645,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			findings.add("who won was written over the circle before the Storyteller showed it");
 		}
 		context.takeScreenshot("32-ending-tokens");
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"show.result\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.ShowResult()));
 		context.waitTicks(30);
 		// Two lines of it, as the app writes it: the side, and "HAS WON!" under it.
 		if (countTagged("ct_ending_banner") != 2) {
@@ -649,7 +654,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		if (revealedInGrimoire(1)) {
 			findings.add("the player's grimoire shows the first seat's character before the Storyteller clicked it");
 		}
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"show.character\",\"seat\":1}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.RevealCharacter(1)));
 		context.waitTicks(CircleStage.REVEAL_TICKS / 2);
 		if (countTagged("ct_ending_s1_figure") != 1 || countTagged("ct_standin_s1") != 0) {
 			findings.add("the first seat's character was shown, but its figure isn't on its feet in place of its stand-in");
@@ -660,7 +665,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 				+ revealedInGrimoire(1) + ", the second: " + revealedInGrimoire(2) + ")");
 		}
 		context.takeScreenshot("33-ending-reveal");
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"show.characters\"}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.RevealAll()));
 		// "Remaining players": one after another, in the grimoires as in the square. (The first of them turns over
 		// when its light lands; a busy computer may take a little longer to say so.)
 		int firstTurned = 0;
@@ -759,7 +764,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		int mySeat = context.computeOnClient(client -> ClientState.ownState().seatId());
 		int other = context.computeOnClient(client -> ClientState.ownState().seats().stream()
 			.mapToInt(seat -> seat.id()).filter(id -> id != mySeat).findFirst().orElse(-1));
-		onController(c -> c.handleAction(STORYTELLER, "{\"a\":\"card\",\"seat\":" + mySeat + ",\"card\":\"make_a_choice\",\"items\":[]}"));
+		onController(c -> c.handleAction(STORYTELLER, new Action.ShowCard(mySeat, "make_a_choice", List.of())));
 		context.waitTicks(10);
 		int cards = context.computeOnClient(client -> ClientState.ownState().nightCards().size());
 		if (cards == 0) {
@@ -768,14 +773,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		if (!context.computeOnClient(client -> client.gui.screen() instanceof NightCardScreen)) {
 			findings.add("the Storyteller's night card didn't open on the player's screen");
 		}
-		context.runOnClient(client -> {
-			JsonObject answer = new JsonObject();
-			answer.addProperty("k", "player");
-			answer.addProperty("v", String.valueOf(other));
-			JsonArray items = new JsonArray();
-			items.add(answer);
-			ClientState.act("card.reply", "items", items);
-		});
+		context.runOnClient(client -> ClientState.send(new Action.ReplyToCard(List.of(Action.CardItem.player(other)))));
 		context.waitTicks(10);
 		List<String> told = context.computeOnClient(client -> ClientState.ownState().inbox());
 		if (told.isEmpty() || !told.getLast().startsWith("You answered: ")) {

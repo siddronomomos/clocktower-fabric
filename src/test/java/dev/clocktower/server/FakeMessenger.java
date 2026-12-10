@@ -26,6 +26,21 @@ class FakeMessenger implements Messenger {
 		String json = SnapshotJson.write(state);
 		assertEquals(state, SnapshotJson.read(json), json);
 		states.computeIfAbsent(player, k -> new ArrayList<>()).add(state);
+		if (!state.seats().isEmpty()) {
+			seated = state;
+		}
+	}
+
+	/** The newest state sent to anyone that has seats in it: who sits where now. */
+	private Snapshot seated;
+
+	/** The seat a player sits in now, by their name. */
+	int seat(String name) {
+		if (seated == null) {
+			throw new AssertionError("No seats have been sent to anyone yet");
+		}
+		return seated.seats().stream().filter(seat -> seat.name().equalsIgnoreCase(name)).findFirst()
+			.orElseThrow(() -> new AssertionError("Nobody called " + name + " is seated: " + seated.seats())).id();
 	}
 
 	/**

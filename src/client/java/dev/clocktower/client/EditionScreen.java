@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
@@ -179,8 +180,8 @@ final class EditionScreen extends Screen {
 		}
 		for (Swatch swatch : swatches) {
 			if (Ui.inside(x, y, swatch.x(), swatch.y(), 18, 10)) {
-				ClientState.act("script", "script", swatch.script());
-				ClientState.act("table", "table", swatch.table());
+				ClientState.send(new Action.UseScript(swatch.script()));
+				ClientState.send(new Action.SetTable(swatch.table()));
 				onClose();
 				return true;
 			}
@@ -190,8 +191,8 @@ final class EditionScreen extends Screen {
 		for (Line line : lines) {
 			if (Ui.inside(x, y, left, line.y(), w, ROW - 4)) {
 				// Its own table comes with it.
-				ClientState.act("script", "script", line.script());
-				ClientState.act("table", "table", null);
+				ClientState.send(new Action.UseScript(line.script()));
+				ClientState.send(new Action.SetTable(null));
 				onClose();
 				return true;
 			}

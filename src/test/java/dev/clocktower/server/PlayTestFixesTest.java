@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
@@ -39,7 +40,7 @@ class PlayTestFixesTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.start(host);
 	}
@@ -64,33 +65,33 @@ class PlayTestFixesTest {
 	@Test
 	void aChangedCharacterOrAlignmentIsNotToldUntilTheStorytellerShowsACard() {
 		int heard = chat.lines(p(1).id()).size();
-		controller.handleAction(host, "{\"a\":\"assign\",\"seat\":1,\"character\":\"investigator\"}");
+		controller.handleAction(host, new Action.Assign(1, "investigator"));
 		assertEquals(heard, chat.lines(p(1).id()).size(), "the player hears nothing");
 		assertEquals("empath", me(1).character().id(), "and their own screen still shows what they knew");
 		assertEquals("investigator", seatForHost(1).character().id(), "the grimoire has changed");
 		assertEquals("empath", seatForHost(1).believes().id(), "and shows what they still believe");
 		assertTrue(chat.texts(host.id()).getLast().contains("haven't been told"));
 
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"you_are\",\"players\":[],\"characters\":[\"investigator\"]}");
+		controller.handleAction(host, new Action.ShowCard(1, "you_are", List.of(Action.CardItem.character("investigator"))));
 		assertEquals("investigator", me(1).character().id(), "the card told them");
 		assertNull(seatForHost(1).believes());
 		assertTrue(chat.lines(p(1).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You are") && l.detail().equals("Investigator")));
 
 		// A changed alignment, too, is quiet until a card says it.
 		heard = chat.lines(p(1).id()).size();
-		controller.handleAction(host, "{\"a\":\"team\",\"seat\":1,\"team\":\"evil\"}");
+		controller.handleAction(host, new Action.SetTeam(1, "evil"));
 		assertEquals(heard, chat.lines(p(1).id()).size(), "the player hears nothing");
 		assertNull(me(1).team(), "their screen shows no alignment: a Empath thinks they are good");
 		assertEquals(Team.EVIL, seatForHost(1).team());
 		assertEquals(Team.GOOD, seatForHost(1).thinksTeam(), "the grimoire knows they haven't been told");
 
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"your_alignment\",\"players\":[],\"characters\":[],\"text\":\"Evil\"}");
+		controller.handleAction(host, new Action.ShowCard(1, "your_alignment", List.of(Action.CardItem.word("Evil"))));
 		assertEquals(Team.EVIL, me(1).team());
 		assertEquals(Team.EVIL, seatForHost(1).thinksTeam());
 
 		// "Tell them who they are" does both at once, with a card.
-		controller.handleAction(host, "{\"a\":\"assign\",\"seat\":2,\"character\":\"washerwoman\"}");
-		controller.handleAction(host, "{\"a\":\"reveal\",\"seat\":2}");
+		controller.handleAction(host, new Action.Assign(2, "washerwoman"));
+		controller.handleAction(host, new Action.TellWhoTheyAre(2));
 		assertEquals("washerwoman", me(2).character().id());
 		Line card = chat.lines(p(2).id()).stream().filter(l -> l.kind() == Line.Kind.CARD).reduce((a, b) -> b).orElseThrow();
 		assertEquals("You are", card.text());
@@ -115,9 +116,9 @@ class PlayTestFixesTest {
 			"[Done] ticks off that step, by its key");
 
 		// [Card] opens the night card for that player on the Storyteller's screen; only the Storyteller may.
-		controller.handleAction(host, "{\"a\":\"card.open\",\"seat\":" + seat + "}");
+		controller.handleAction(host, new Action.OpenCard(Integer.parseInt(seat)));
 		assertEquals(host.id() + " card " + seat, chat.opened.getLast());
-		controller.handleAction(p(1), "{\"a\":\"card.open\",\"seat\":" + seat + "}");
+		controller.handleAction(p(1), new Action.OpenCard(Integer.parseInt(seat)));
 		assertEquals(1, chat.opened.size());
 
 		// The next night's order is sent when that night begins.
@@ -125,7 +126,7 @@ class PlayTestFixesTest {
 		controller.next(host);
 		assertTrue(chat.lines(host.id()).stream().anyMatch(l -> l.text().equals("Night 2: the night order")));
 		chat.clear();
-		controller.handleAction(host, "{\"a\":\"night.chat\"}");
+		controller.handleAction(host, new Action.NightOrderToChat());
 		assertEquals("Night 2: the night order", chat.lines(host.id()).getFirst().text(), "and again when asked");
 	}
 
@@ -134,7 +135,7 @@ class PlayTestFixesTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.next(host); // day
 		commands.clear();
-		controller.handleAction(p(3), "{\"a\":\"hand\"}");
+		controller.handleAction(p(3), new Action.ToggleHand());
 		assertTrue(seatForHost(3).hand(), "highlighted in the Storyteller's grimoire");
 		assertFalse(seatForHost(2).hand());
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Hand raised")), "and over their seat");
@@ -142,36 +143,36 @@ class PlayTestFixesTest {
 		assertEquals("/clocktower st tp 3", told.buttons().getFirst().command());
 
 		// The Storyteller can lower it; so can they; and a nomination lowers every hand: from then on a hand is a vote.
-		controller.handleAction(host, "{\"a\":\"hand.lower\",\"seat\":3}");
+		controller.handleAction(host, new Action.LowerHand(3));
 		assertFalse(seatForHost(3).hand());
-		controller.handleAction(p(3), "{\"a\":\"hand\"}");
-		controller.handleAction(p(4), "{\"a\":\"hand\"}");
-		controller.nominate(host, "Player1", "Player2");
+		controller.handleAction(p(3), new Action.ToggleHand());
+		controller.handleAction(p(4), new Action.ToggleHand());
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		assertFalse(seatForHost(3).hand());
 		assertEquals(0, chat.lastState(host.id()).vote().hands().size(), "nobody has voted yet");
-		controller.handleAction(p(4), "{\"a\":\"hand\"}");
+		controller.handleAction(p(4), new Action.ToggleHand());
 		assertEquals(List.of(4), chat.lastState(host.id()).vote().hands(), "now the same item votes");
 	}
 
 	@Test
 	void aPlayerCanPingAnotherOrTheStorytellerButNotAllTheTime() {
-		controller.handleAction(p(1), "{\"a\":\"ping\",\"seat\":2}");
+		controller.handleAction(p(1), new Action.Ping(2));
 		assertEquals("Player1 wants to talk to you.", chat.lines(p(2).id()).getLast().text());
 		assertEquals(Line.Kind.PRIVATE, chat.lines(p(2).id()).getLast().kind());
 		assertTrue(chat.received(host.id(), "Player1 pinged Player2."), "the Storyteller sees every ping");
 
 		int heard = chat.lines(p(3).id()).size();
-		controller.handleAction(p(1), "{\"a\":\"ping\",\"seat\":3}");
+		controller.handleAction(p(1), new Action.Ping(3));
 		assertEquals(heard, chat.lines(p(3).id()).size(), "too soon after the last one");
 		assertEquals("Wait a moment before you ping again.", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
 		for (int i = 0; i < Controller.PING_COOLDOWN_TICKS; i++) {
 			controller.tick();
 		}
-		controller.handleAction(p(1), "{\"a\":\"ping\",\"storyteller\":true}");
+		controller.handleAction(p(1), new Action.Ping(null));
 		Line toHost = chat.lines(host.id()).getLast();
 		assertEquals("Player1 wants to talk to you.", toHost.text());
 		assertEquals("/clocktower st tp 1", toHost.buttons().getFirst().command());
-		controller.handleAction(p(2), "{\"a\":\"ping\",\"seat\":2}");
+		controller.handleAction(p(2), new Action.Ping(2));
 		assertEquals("That's you.", chat.texts(p(2).id(), Line.Kind.ERROR).getLast());
 	}
 

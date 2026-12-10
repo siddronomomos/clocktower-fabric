@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Phase;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -59,8 +60,8 @@ class LobbyAndPeopleTest {
 		return players.get(n - 1);
 	}
 
-	private void act(Actor who, String json) {
-		controller.handleAction(who, json);
+	private void act(Actor who, Action action) {
+		controller.handleAction(who, action);
 	}
 
 	private Snapshot state(Actor who) {
@@ -68,11 +69,11 @@ class LobbyAndPeopleTest {
 	}
 
 	private void startedGame() {
-		act(host, "{\"a\":\"new\",\"script\":\"tb\"}");
+		act(host, new Action.NewGame("tb"));
 		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 		for (int i = 1; i <= 5; i++) {
-			act(host, "{\"a\":\"add\",\"player\":\"player" + i + "\"}");
-			controller.assign(host, "Player" + i, characters[i - 1]);
+			act(host, new Action.AddOnline("player" + i));
+			controller.assign(host, chat.seat("Player" + i), characters[i - 1]);
 		}
 		controller.start(host);
 	}
@@ -120,13 +121,13 @@ class LobbyAndPeopleTest {
 		assertFalse(state(passerby).watching());
 		controller.announce(host, "Before watching");
 		assertFalse(chat.received(passerby.id(), "Before watching"), "the town's news is for the people in the game");
-		act(passerby, "{\"a\":\"watch\"}");
+		act(passerby, new Action.Watch());
 		assertTrue(state(passerby).watching());
 		controller.announce(host, "Hello town");
 		assertTrue(chat.texts(passerby.id(), Line.Kind.PUBLIC).contains("Hello town"), "and for whoever watches");
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Hello town"));
 		assertTrue(chat.texts(host.id(), Line.Kind.PUBLIC).contains("Hello town"));
-		act(passerby, "{\"a\":\"watch\"}");
+		act(passerby, new Action.Watch());
 		assertFalse(state(passerby).watching());
 		controller.endGame(host);
 		assertNull(state(passerby).game());
@@ -139,15 +140,15 @@ class LobbyAndPeopleTest {
 		startedGame();
 		controller.requestState(backup);
 		assertTrue(state(backup).game().storytellerOnline());
-		act(backup, "{\"a\":\"takeover\"}");
+		act(backup, new Action.TakeOver());
 		assertTrue(chat.texts(backup.id(), Line.Kind.ERROR).getLast().startsWith("Host is online"));
 
 		controller.playerLeft(host.id());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().anyMatch(t -> t.startsWith("The Storyteller has disconnected")));
 		assertFalse(state(backup).game().storytellerOnline());
-		act(passerby, "{\"a\":\"takeover\"}");
+		act(passerby, new Action.TakeOver());
 		assertTrue(chat.texts(passerby.id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
-		act(backup, "{\"a\":\"takeover\"}");
+		act(backup, new Action.TakeOver());
 		assertEquals(Snapshot.Role.STORYTELLER, state(backup).role());
 		controller.next(backup);
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Day 1 begins."), "and runs the game from now on");
@@ -162,42 +163,42 @@ class LobbyAndPeopleTest {
 
 	@Test
 	void playersAreAddedByNameOrAllAtOnce() {
-		act(host, "{\"a\":\"new\",\"script\":\"tb\"}");
-		act(host, "{\"a\":\"add\",\"player\":\"PLAYER2\"}");
+		act(host, new Action.NewGame("tb"));
+		act(host, new Action.AddOnline("PLAYER2"));
 		assertEquals(List.of("Player2"), controller.seatNames());
-		act(host, "{\"a\":\"add\",\"player\":\"Nobody\"}");
+		act(host, new Action.AddOnline("Nobody"));
 		assertEquals("Nobody isn't online.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-		act(host, "{\"a\":\"addall\"}");
+		act(host, new Action.AddAllOnline());
 		assertEquals(7, controller.seatNames().size(), "everyone online except the Storyteller, nobody twice");
 		assertFalse(controller.seatNames().contains("Host"));
 		assertTrue(chat.received(host.id(), "6 players added."));
-		act(p(1), "{\"a\":\"addall\"}");
+		act(p(1), new Action.AddAllOnline());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("Only the Storyteller"));
 	}
 
 	@Test
 	void aTravellerJoinsMidGameFromTheGrimoire() {
 		startedGame();
-		act(host, "{\"a\":\"traveller\",\"player\":\"Passerby\",\"character\":\"scapegoat\",\"team\":\"evil\"}");
+		act(host, new Action.AddTraveller("Passerby", "scapegoat", "evil"));
 		assertEquals(Snapshot.Role.PLAYER, state(passerby).role());
 		assertEquals("Scapegoat", state(p(1)).seats().get(5).traveller(),
 			"a Traveller's character is public");
 		assertNull(state(p(1)).seats().get(5).team(), "their alignment is not");
-		act(host, "{\"a\":\"traveller\",\"player\":\"Backup\",\"character\":\"empath\",\"team\":\"good\"}");
+		act(host, new Action.AddTraveller("Backup", "empath", "good"));
 		assertEquals("Empath is not a Traveller.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
 	@Test
 	void aSubstituteTakesASeatWithItsCharacterAndTheOldPlayerIsOut() {
 		startedGame();
-		act(host, "{\"a\":\"substitute\",\"seat\":2,\"player\":\"Passerby\"}");
+		act(host, new Action.Substitute(2, "Passerby"));
 		assertEquals("poisoner", state(passerby).me().character().id());
 		assertEquals(Snapshot.Role.NONE, state(p(2)).role());
 		assertTrue(chat.received(p(1).id(), "Passerby takes over Player2's seat."));
 
-		act(host, "{\"a\":\"substitute\",\"seat\":1,\"player\":\"Host\"}");
+		act(host, new Action.Substitute(1, "Host"));
 		assertEquals("The Storyteller can't also play.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-		act(host, "{\"a\":\"substitute\",\"seat\":1,\"player\":\"Player3\"}");
+		act(host, new Action.Substitute(1, "Player3"));
 		assertEquals("Player3 is already in the game.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
@@ -205,24 +206,24 @@ class LobbyAndPeopleTest {
 
 	@Test
 	void hostsReloadFromTheGrimoireAndOthersCant() {
-		act(host, "{\"a\":\"reload\"}");
+		act(host, new Action.Reload());
 		assertEquals(1, reloads);
 		assertTrue(chat.texts(host.id(), Line.Kind.FEEDBACK).getLast().startsWith("Reloaded: "));
-		act(passerby, "{\"a\":\"reload\"}");
+		act(passerby, new Action.Reload());
 		assertEquals(1, reloads);
 		assertTrue(chat.texts(passerby.id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
 	}
 
 	@Test
 	void theCircleIsBuiltWhereTheStorytellerStands() {
-		act(host, "{\"a\":\"circle.here\"}");
+		act(host, new Action.BuildCircleHere());
 		Settings.Circle circle = controller.settings().circle();
 		assertTrue(circle.placed());
 		assertEquals("minecraft:the_nether", circle.dimension());
 		assertEquals(8.5, circle.x());
 		assertEquals(70.0, circle.y());
 		assertEquals(-3.5, circle.z());
-		act(backup, "{\"a\":\"circle.here\"}");
+		act(backup, new Action.BuildCircleHere());
 		assertEquals("Couldn't tell where you are standing.", chat.texts(backup.id(), Line.Kind.ERROR).getLast());
 	}
 

@@ -1,7 +1,7 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonArray;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.core.CharacterType;
@@ -79,14 +79,14 @@ class StorytellerScreen extends GrimoireScreen {
 			heading("Warning");
 			warning.lines().forEach(line -> text(line, GOLD));
 			int id = warning.id();
-			buttons("Do it anyway", () -> ClientState.act("confirm", "id", id), "Cancel", () -> ClientState.act("warning.dismiss"));
+			buttons("Do it anyway", () -> ClientState.send(new Action.Confirm(id)), "Cancel", () -> ClientState.send(new Action.DismissWarning()));
 		}
 
 		Snapshot.Result win = s.pendingWin();
 		if (win != null) {
 			heading("Win condition met");
 			text(capital(win.team().displayName()) + " wins? " + win.reason(), WHITE);
-			buttons("Confirm win", () -> ClientState.act("win.confirm"), "Dismiss", () -> ClientState.act("win.dismiss"));
+			buttons("Confirm win", () -> ClientState.send(new Action.ConfirmWin()), "Dismiss", () -> ClientState.send(new Action.DismissWin()));
 		}
 		Snapshot.Result result = s.result();
 		if (result != null && phase == Phase.ENDED) {
@@ -99,14 +99,14 @@ class StorytellerScreen extends GrimoireScreen {
 			boolean untouched = !announced && hidden == dealt;
 			revealBox("Reveal Grimoire", "Reveal the game result and each player by clicking on their token. You can mouse over the token"
 				+ " to peek at their character.", "You chose: " + capital(result.team().displayName()) + " won");
-			centre("Game result", CtButton.Style.PRIMARY, announced ? null : () -> ClientState.act("show.result"),
+			centre("Game result", CtButton.Style.PRIMARY, announced ? null : () -> ClientState.send(new Action.ShowResult()),
 				announced ? "Everyone has been shown who won" : "Shows everyone who won");
 			boolean turning = s.seats().stream().anyMatch(seat -> seat.revealing());
-			centre("Remaining players", CtButton.Style.NORMAL, hidden == 0 ? null : () -> ClientState.act("show.characters"),
+			centre("Remaining players", CtButton.Style.NORMAL, hidden == 0 ? null : () -> ClientState.send(new Action.RevealAll()),
 				hidden > 0 ? "Reveals everyone who is still hidden, one after another"
 					: turning ? "They are being revealed, one after another" : "Everyone has been revealed");
 			if (untouched) {
-				centre("Cancel", CtButton.Style.NORMAL, () -> ClientState.act("show.cancel"), "Takes the ending back: the game goes on");
+				centre("Cancel", CtButton.Style.NORMAL, () -> ClientState.send(new Action.CancelReveal()), "Takes the ending back: the game goes on");
 			} else {
 				centre("Close", CtButton.Style.NORMAL, () -> closeReveal(announced, hidden), "Closes the game");
 			}
@@ -133,11 +133,11 @@ class StorytellerScreen extends GrimoireScreen {
 			// The vote is run from the middle of the table, as in the app: the clock with its countdown or at once,
 			// then the count as it stands, or no vote at all.
 			if (vote.clock() == null) {
-				centre("Countdown", CtButton.Style.PRIMARY, () -> ClientState.act("clock"));
-				centre("Start", CtButton.Style.NORMAL, () -> ClientState.act("clock", "now", true));
-				centre("Count now", CtButton.Style.NORMAL, () -> ClientState.act("close"));
+				centre("Countdown", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.StartClock(false)));
+				centre("Start", CtButton.Style.NORMAL, () -> ClientState.send(new Action.StartClock(true)));
+				centre("Count now", CtButton.Style.NORMAL, () -> ClientState.send(new Action.CloseVote()));
 			}
-			centre("Cancel vote", CtButton.Style.DANGER, () -> ClientState.act("cancel"));
+			centre("Cancel vote", CtButton.Style.DANGER, () -> ClientState.send(new Action.CancelVote()));
 			return;
 		}
 		switch (phase) {
@@ -149,28 +149,28 @@ class StorytellerScreen extends GrimoireScreen {
 				quick("Town (3)", CtButton.Style.NORMAL, () -> minecraft.setScreenAndShow(new TownScreen(this)));
 				quick("NPCs (4)", CtButton.Style.NORMAL, this::pickFabled);
 				quick("Characters (5)", CtButton.Style.NORMAL, () -> minecraft.setScreenAndShow(new CharactersScreen(this)));
-				quick("Send characters", CtButton.Style.PRIMARY, () -> ClientState.act("start"));
+				quick("Send characters", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.Start()));
 				if (s.seats().isEmpty()) {
 					// An empty circle says how to fill it: whoever played the last game, as they sat; everyone who is
 					// online; or seats for people to take themselves.
 					int again = Objects.requireNonNullElse(s.lastCircle(), 0);
 					if (again > 0) {
-						centre("Same players again (" + again + ")", CtButton.Style.PRIMARY, () -> ClientState.act("seat.again"));
+						centre("Same players again (" + again + ")", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.SameSeatsAgain()));
 					}
-					centre("Add everyone online", again > 0 ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("addall"));
+					centre("Add everyone online", again > 0 ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.send(new Action.AddAllOnline()));
 					// (Whoever adds a seat goes on with the seats: their buttons stay where this one was.)
 					centre("Add seat", CtButton.Style.NORMAL, () -> {
 						seatsMode = true;
-						ClientState.act("seat.add");
+						ClientState.send(new Action.AddSeat());
 					});
 				} else if (seatsMode) {
-					centre("Add seat", CtButton.Style.PRIMARY, () -> ClientState.act("seat.add"));
-					centre("Shuffle", CtButton.Style.NORMAL, () -> ClientState.act("seat.shuffle"));
-					centre("Clear empty", CtButton.Style.NORMAL, () -> ClientState.act("seat.clear"));
-					centre("Clear all", CtButton.Style.DANGER, () -> ClientState.act("seat.clear", "all", true));
+					centre("Add seat", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.AddSeat()));
+					centre("Shuffle", CtButton.Style.NORMAL, () -> ClientState.send(new Action.ShuffleSeats()));
+					centre("Clear empty", CtButton.Style.NORMAL, () -> ClientState.send(new Action.ClearSeats(false)));
+					centre("Clear all", CtButton.Style.DANGER, () -> ClientState.send(new Action.ClearSeats(true)));
 				}
 			}
-			case FIRST_NIGHT, NIGHT -> quick("Dawn", CtButton.Style.PRIMARY, () -> ClientState.act("next"));
+			case FIRST_NIGHT, NIGHT -> quick("Dawn", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.Next()));
 			case DAY -> {
 				List<String> deaths = s.nightDeaths();
 				List<String> revivals = s.nightRevivals();
@@ -180,14 +180,14 @@ class StorytellerScreen extends GrimoireScreen {
 				boolean talking = s.dayTimer() != null && s.dayTimer().part() == Snapshot.DayTimer.Part.DISCUSSION;
 				if (toShow) {
 					// Only someone back from the dead last night: the button says so.
-					quick(deaths.isEmpty() ? "Show the revival" : "Show night deaths", CtButton.Style.PRIMARY, () -> ClientState.act("nightdeaths.show"));
+					quick(deaths.isEmpty() ? "Show the revival" : "Show night deaths", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.ShowNightDeaths()));
 				}
 				if (talking) {
-					quick("Start nominations", toShow ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("nominations"));
+					quick("Start nominations", toShow ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.send(new Action.StartNominations()));
 				}
 				int marked = Objects.requireNonNullElse(s.aboutToDie(), -1);
 				quick(marked >= 0 ? "Dusk: execute " + seatName(marked) : "Dusk", toShow || talking ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY,
-					() -> ClientState.act("next"));
+					() -> ClientState.send(new Action.Next()));
 			}
 			default -> {
 				// (The reveal's buttons are in its box, in the middle of the table.)
@@ -201,7 +201,7 @@ class StorytellerScreen extends GrimoireScreen {
 	 */
 	private void closeReveal(boolean announced, long hidden) {
 		if (announced && hidden == 0) {
-			ClientState.act("end");
+			ClientState.send(new Action.EndGame());
 			return;
 		}
 		String left = hidden == 0 ? "The game result hasn't been shown on the table"
@@ -210,7 +210,7 @@ class StorytellerScreen extends GrimoireScreen {
 			new PickerScreen.Option("close", "Close the game", left),
 			new PickerScreen.Option("back", "Back to the reveal", "Nothing is closed")), way -> {
 				if (way.id().equals("close")) {
-					ClientState.act("end");
+					ClientState.send(new Action.EndGame());
 				}
 			}));
 	}
@@ -285,10 +285,10 @@ class StorytellerScreen extends GrimoireScreen {
 				text((prompt.min() == 0 ? "May pick " : "Picks ") + max
 					+ (targets.isEmpty() ? "" : ": " + String.join(", ", targets.stream().map(GrimoireScreen::seatName).toList())), targets.isEmpty() ? GREY : WHITE);
 			}
-			mainButtons("Work it out", () -> ClientState.act("act", "seat", seat, "targets", List.copyOf(targets)),
-				"Close", () -> ClientState.act("prompt.close"));
+			mainButtons("Work it out", () -> ClientState.send(new Action.WorkOut(seat, List.copyOf(targets), List.of())),
+				"Close", () -> ClientState.send(new Action.ClosePrompt()));
 		} else {
-			button("Close", () -> ClientState.act("prompt.close"));
+			button("Close", () -> ClientState.send(new Action.ClosePrompt()));
 		}
 	}
 
@@ -343,7 +343,7 @@ class StorytellerScreen extends GrimoireScreen {
 			String why = step.why();
 			String key = step.key();
 			listRow((done ? "✔ " : here ? "▶ " : "· ") + step.label() + (wakes || why.isEmpty() ? "" : " · " + why),
-				here ? GOLD : done ? GREY : wakes ? WHITE : ASLEEP, () -> ClientState.act("night.go", "key", key));
+				here ? GOLD : done ? GREY : wakes ? WHITE : ASLEEP, () -> ClientState.send(new Action.GoToNightStep(key)));
 		}
 	}
 
@@ -352,10 +352,10 @@ class StorytellerScreen extends GrimoireScreen {
 		NightStep.Kind kind = step.kind();
 		String key = step.key();
 		int seat = step.seat();
-		Runnable skip = () -> ClientState.act("night.done", "key", key, "done", true);
+		Runnable skip = () -> ClientState.send(new Action.MarkNightStep(key, true));
 		heading("▶ " + step.label());
 		if (kind == NightStep.Kind.MINION_INFO || kind == NightStep.Kind.DEMON_INFO) {
-			stepButtons("Give", () -> ClientState.act(kind == NightStep.Kind.MINION_INFO ? "minioninfo" : "demoninfo"), "Skip", skip);
+			stepButtons("Give", () -> ClientState.send(kind == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo()), "Skip", skip);
 			return;
 		}
 		Snapshot.PendingInfo info = s.pendingInfo().stream().filter(i -> i.seat() == seat).findFirst().orElse(null);
@@ -363,7 +363,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (info != null) {
 			boolean first = nightMain == null;
 			if (first) {
-				nightMain = () -> ClientState.act("sendinfo", "seat", seat);
+				nightMain = () -> ClientState.send(new Action.SendInfo(seat));
 			}
 			answer(info, seat, first);
 		} else if (mine) {
@@ -384,8 +384,8 @@ class StorytellerScreen extends GrimoireScreen {
 					chosen.add(characterName(chosenCharacter));
 				}
 				text(choiceLine(min, max, characters, asks) + (chosen.isEmpty() ? "" : ": " + String.join(", ", chosen)), chosen.isEmpty() ? GREY : WHITE);
-				Runnable ask = () -> ClientState.act("card", "seat", seat, "card", min == 0 ? "use_your_ability" : "make_a_choice", "items", new JsonArray());
-				Runnable work = () -> ClientState.act("act", "seat", seat, "targets", List.copyOf(targets), "characters", chosenCharacters());
+				Runnable ask = () -> ClientState.send(new Action.ShowCard(seat, min == 0 ? "use_your_ability" : "make_a_choice", List.of()));
+				Runnable work = () -> ClientState.send(new Action.WorkOut(seat, List.copyOf(targets), chosenCharacters()));
 				Runnable card = () -> openCard(seat);
 				if (asks) {
 					asked(seat);
@@ -413,15 +413,15 @@ class StorytellerScreen extends GrimoireScreen {
 			} else {
 				// No choice to make, yet not worked out ahead: something above waits to be applied first, or it is unusual
 				// (a dead player), and so the Storyteller's to ask for.
-				stepButtons("Work it out", () -> ClientState.act("act", "seat", seat, "targets", List.of()), "Card…", () -> openCard(seat));
+				stepButtons("Work it out", () -> ClientState.send(new Action.WorkOut(seat, List.of(), List.of())), "Card…", () -> openCard(seat));
 			}
 		} else {
 			// A character the Storyteller runs by hand.
 			mainButtons("Card…", () -> openCard(seat), "Done", skip);
-			button("Go to them", () -> ClientState.act("tp", "seat", seat));
+			button("Go to them", () -> ClientState.send(new Action.TeleportTo(seat)));
 			return;
 		}
-		buttons("Go to them", () -> ClientState.act("tp", "seat", seat), "Skip", skip);
+		buttons("Go to them", () -> ClientState.send(new Action.TeleportTo(seat)), "Skip", skip);
 	}
 
 	/**
@@ -512,16 +512,16 @@ class StorytellerScreen extends GrimoireScreen {
 		List<Snapshot.Shown> parts = info.parts();
 		if (parts.stream().anyMatch(part -> "grimoire".equals(part.kind()))) {
 			// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
-			mainButtons("Show", () -> ClientState.act("sendinfo", "seat", seat), "Other…", () -> openCard(seat));
+			mainButtons("Show", () -> ClientState.send(new Action.SendInfo(seat)), "Other…", () -> openCard(seat));
 			return;
 		}
 		Runnable other = () -> minecraft.setScreenAndShow(parts.isEmpty()
-			? new TextScreen(this, "Tell " + seatName(seat), "What they learn", brief, t -> ClientState.act("tell", "seat", seat, "text", t))
+			? new TextScreen(this, "Tell " + seatName(seat), "What they learn", brief, t -> ClientState.send(new Action.Tell(seat, t)))
 			: NightCardScreen.forStoryteller(this, seat, "you_learn", parts));
 		if (first) {
-			mainButtons("Send", () -> ClientState.act("sendinfo", "seat", seat), "Other…", other);
+			mainButtons("Send", () -> ClientState.send(new Action.SendInfo(seat)), "Other…", other);
 		} else {
-			buttons("Send", () -> ClientState.act("sendinfo", "seat", seat), "Other…", other);
+			buttons("Send", () -> ClientState.send(new Action.SendInfo(seat)), "Other…", other);
 		}
 	}
 
@@ -535,15 +535,15 @@ class StorytellerScreen extends GrimoireScreen {
 		for (Snapshot.Suggestion suggestion : suggestions) {
 			int id = suggestion.id();
 			text(capital(suggestion.text()), WHITE);
-			Runnable apply = () -> ClientState.act("apply", "id", id);
+			Runnable apply = () -> ClientState.send(new Action.ApplySuggestion(id));
 			if (night && nightMain == null) {
 				// In the night this comes before the step below it (a later answer may depend on it): it is the first
 				// button, and the space bar's. Unless it ends the game: that is too much for a key pressed once too
 				// often, so the space bar waits there until it has been clicked, or dismissed.
 				nightMain = suggestion.ends() ? CLICK_ONLY : apply;
-				mainButtons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
+				mainButtons("Apply", apply, "Dismiss", () -> ClientState.send(new Action.DismissSuggestion(id)));
 			} else {
-				buttons("Apply", apply, "Dismiss", () -> ClientState.act("dismiss", "id", id));
+				buttons("Apply", apply, "Dismiss", () -> ClientState.send(new Action.DismissSuggestion(id)));
 			}
 		}
 	}
@@ -579,7 +579,7 @@ class StorytellerScreen extends GrimoireScreen {
 		boolean misled = thinks != null && team != null && thinks != team;
 		if (believes != null || misled) {
 			text("Not told yet" + (misled ? ": they think they are " + thinks.displayName() : "") + ".", GOLD);
-			button("Tell them who they are", () -> ClientState.act("reveal", "seat", id));
+			button("Tell them who they are", () -> ClientState.send(new Action.TellWhoTheyAre(id)));
 		}
 		// Their seat's home (where whoever sits there is sent) and its door (walking through it at night is its private
 		// voice group). They are the seat's, by its number: the Town screen sets them.
@@ -592,14 +592,14 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 		if (seat.hand()) {
 			text("✋ Their hand is up.", GOLD);
-			button("Lower their hand", () -> ClientState.act("hand.lower", "seat", id));
+			button("Lower their hand", () -> ClientState.send(new Action.LowerHand(id)));
 		}
 		for (Snapshot.Token token : seat.tokens()) {
 			int tokenId = token.id();
 			boolean isPublic = token.isPublic();
 			text("Token: " + token.label() + (isPublic ? " (public)" : ""), 0xFFC8C8FF);
-			buttons(isPublic ? "Make private" : "Make public", () -> ClientState.act("token.public", "id", tokenId, "public", !isPublic),
-				"Remove", () -> ClientState.act("token.remove", "id", tokenId));
+			buttons(isPublic ? "Make private" : "Make public", () -> ClientState.send(new Action.SetTokenPublic(tokenId, !isPublic)),
+				"Remove", () -> ClientState.send(new Action.RemoveToken(tokenId)));
 		}
 	}
 
@@ -632,14 +632,14 @@ class StorytellerScreen extends GrimoireScreen {
 			// Nobody sits here: only what can be done with a seat. (There is nobody to follow, tell or go to.)
 			m.heading("Empty seat");
 			m.add("Seat a player here…", () -> pickNewcomer("Who takes " + seatName(id) + "?",
-				n -> ClientState.act("substitute", "seat", id, "player", n)));
+				n -> ClientState.send(new Action.Substitute(id, n))));
 			if (setup) {
-				m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.act("assign", "seat", id, "character", c)));
+				m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.send(new Action.Assign(id, c))));
 			}
 			m.add("Town: seats, homes, doors… (3)", () -> minecraft.setScreenAndShow(new TownScreen(this)));
 			if (setup) {
 				m.danger("Remove from game", () -> {
-					ClientState.act("remove", "seat", id);
+					ClientState.send(new Action.RemovePlayer(id));
 					selectedSeat = null;
 				});
 			}
@@ -652,56 +652,56 @@ class StorytellerScreen extends GrimoireScreen {
 			m.heading(night ? "Tonight" : day ? "Today" : "Game");
 			if (night) {
 				if (seat.awake()) {
-					m.add("Put to sleep", () -> ClientState.act("sleep", "seat", id));
+					m.add("Put to sleep", () -> ClientState.send(new Action.Sleep(id)));
 				} else {
-					m.add("Wake", () -> ClientState.act("wake", "seat", id));
+					m.add("Wake", () -> ClientState.send(new Action.Wake(id)));
 				}
-				m.add("Their ability tonight", () -> ClientState.act("prompt", "seat", id));
+				m.add("Their ability tonight", () -> ClientState.send(new Action.OpenPrompt(id)));
 			}
 			m.add("Night card…", () -> openCard(id));
 			if (day) {
-				m.add("Day ability…", () -> ClientState.act("prompt", "seat", id));
-				m.add("Nominates themselves", () -> ClientState.act("nominate", "nominator", id, "nominee", id));
+				m.add("Day ability…", () -> ClientState.send(new Action.OpenPrompt(id)));
+				m.add("Nominates themselves", () -> ClientState.send(new Action.Nominate(id, id)));
 				m.add("Calls for an exile…", () -> startMode(Mode.EXILE, id));
 			}
 			if (day) {
 				// The count of a vote marks by the rules; this is for when you decide otherwise.
 				if (Objects.equals(ClientState.state().aboutToDie(), id)) {
-					m.add("Clear the mark", () -> ClientState.act("mark"));
+					m.add("Clear the mark", () -> ClientState.send(new Action.Mark(null)));
 				} else {
-					m.add("Mark for execution", () -> ClientState.act("mark", "seat", id));
+					m.add("Mark for execution", () -> ClientState.send(new Action.Mark(id)));
 				}
 			}
-			m.danger("Execute (dies)", () -> ClientState.act("execute", "seat", id));
-			m.add("Execute (survives)", () -> ClientState.act("execute", "seat", id, "survives", true));
+			m.danger("Execute (dies)", () -> ClientState.send(new Action.Execute(id, false, null)));
+			m.add("Execute (survives)", () -> ClientState.send(new Action.Execute(id, true, null)));
 			if (alive) {
 				m.danger("Kill", () -> killFromMenu(id, night));
 			} else {
-				m.add("Revive", () -> ClientState.act("revive", "seat", id));
+				m.add("Revive", () -> ClientState.send(new Action.Revive(id, false)));
 				voteTokenItem(seat, m);
 			}
 		}
 		m.heading("Player");
 		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
-			() -> ClientState.act("follow", "seat", id));
+			() -> ClientState.send(new Action.Follow(id)));
 		m.add("Tell…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(id), "Private message", "",
-			t -> ClientState.act("tell", "seat", id, "text", t))));
+			t -> ClientState.send(new Action.Tell(id, t)))));
 		grimoireItem(seat, m);
-		m.add("Teleport to them", () -> ClientState.act("tp", "seat", id));
+		m.add("Teleport to them", () -> ClientState.send(new Action.TeleportTo(id)));
 		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
 		m.add("Town: seats, homes, doors… (3)", () -> minecraft.setScreenAndShow(new TownScreen(this)));
 		if (ClientState.state().voice()) {
-			m.add("Join their voice group", () -> ClientState.act("voice.join", "seat", id));
+			m.add("Join their voice group", () -> ClientState.send(new Action.JoinVoiceGroup(id)));
 			m.add("Let someone into their group…", () -> pickVisitor(id));
 		}
 		m.add("Substitute…", () -> pickNewcomer("Who takes " + seatName(id) + "'s seat?",
-			n -> ClientState.act("substitute", "seat", id, "player", n)));
+			n -> ClientState.send(new Action.Substitute(id, n))));
 		if (seat.traveller() != null && !setup) {
-			m.add("Traveller leaves", () -> ClientState.act("leave", "seat", id));
+			m.add("Traveller leaves", () -> ClientState.send(new Action.TravellerLeaves(id)));
 		}
 		if (setup) {
 			m.danger("Remove from game", () -> {
-				ClientState.act("remove", "seat", id);
+				ClientState.send(new Action.RemovePlayer(id));
 				selectedSeat = null;
 			});
 		}
@@ -715,14 +715,14 @@ class StorytellerScreen extends GrimoireScreen {
 				"Puts them in " + seatName(host) + "'s voice group", seat.character()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "Who joins " + seatName(host) + "'s voice group?", options,
-			o -> ClientState.act("voice.bring", "seat", Integer.parseInt(o.id()), "to", host)));
+			o -> ClientState.send(new Action.BringIntoVoiceGroup(Integer.parseInt(o.id()), host))));
 	}
 
 	private void killFromMenu(int id, boolean night) {
 		if (night) {
 			pickDeath(id);
 		} else {
-			ClientState.act("kill", "seat", id);
+			ClientState.send(new Action.Kill(id, false));
 		}
 	}
 
@@ -754,7 +754,7 @@ class StorytellerScreen extends GrimoireScreen {
 			if (!label.isEmpty()) {
 				addToken(seat, source, label);
 			}
-			ClientState.act("kill", "seat", seat);
+			ClientState.send(new Action.Kill(seat, false));
 		}));
 	}
 
@@ -800,11 +800,11 @@ class StorytellerScreen extends GrimoireScreen {
 			m.add("Choose script…", () -> {
 				List<PickerScreen.Option> options = s.scripts().stream()
 					.map(o -> new PickerScreen.Option(o.key(), o.name(), null)).toList();
-				minecraft.setScreenAndShow(new PickerScreen(this, "Script", options, o -> ClientState.act("script", "script", o.id())));
+				minecraft.setScreenAndShow(new PickerScreen(this, "Script", options, o -> ClientState.send(new Action.UseScript(o.id()))));
 			});
-			m.add("Add everyone online", () -> ClientState.act("addall"));
-			m.add("Add player…", () -> pickNewcomer("Add a player", n -> ClientState.act("add", "player", n)));
-			m.add("Deal characters", () -> ClientState.act("deal"));
+			m.add("Add everyone online", () -> ClientState.send(new Action.AddAllOnline()));
+			m.add("Add player…", () -> pickNewcomer("Add a player", n -> ClientState.send(new Action.AddOnline(n))));
+			m.add("Deal characters", () -> ClientState.send(new Action.Deal()));
 			m.add("Demon bluffs…", this::pickBluffs);
 		}
 		if (setup || playing) {
@@ -814,46 +814,46 @@ class StorytellerScreen extends GrimoireScreen {
 			// As in the app: ending a game is revealing its grimoire, and that asks who won.
 			m.add("Reveal Grimoire", this::endGame);
 		}
-		m.danger("Close the game", phase == Phase.ENDED || setup ? () -> ClientState.act("end") : this::closeGame);
+		m.danger("Close the game", phase == Phase.ENDED || setup ? () -> ClientState.send(new Action.EndGame()) : this::closeGame);
 
 		m.page("During game", "☾");
 		if (phase == Phase.DAY || phase.isNight()) {
-			m.add(phase == Phase.DAY ? "Go to the night" : "Go to the day", "N", () -> ClientState.act("next"));
+			m.add(phase == Phase.DAY ? "Go to the night" : "Go to the day", "N", () -> ClientState.send(new Action.Next()));
 		}
 		m.add("Character sheet", "C", () -> openSheet("characters"));
 		m.add("Night order sheet", "O", () -> openSheet(phase == Phase.FIRST_NIGHT || setup ? "first" : "other"));
 		if (phase == Phase.FIRST_NIGHT) {
-			m.add("Give Minion info", () -> ClientState.act("minioninfo"));
-			m.add("Give Demon info", () -> ClientState.act("demoninfo"));
+			m.add("Give Minion info", () -> ClientState.send(new Action.MinionInfo()));
+			m.add("Give Demon info", () -> ClientState.send(new Action.DemonInfo()));
 			m.add("Demon bluffs…", this::pickBluffs);
 		}
 		if (phase.isNight()) {
-			m.add("Night order to chat", () -> ClientState.act("night.chat"));
+			m.add("Night order to chat", () -> ClientState.send(new Action.NightOrderToChat()));
 		}
 		if (phase == Phase.DAY) {
 			m.add("Set timer…", "Z", this::setTime);
 			m.add("Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
 				"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
-				name -> ClientState.act("timer.name", "name", name))));
+				name -> ClientState.send(new Action.NameTimer(name)))));
 			if (!s.nightDeaths().isEmpty()) {
-				m.add("Show night deaths again", () -> ClientState.act("nightdeaths.show"));
+				m.add("Show night deaths again", () -> ClientState.send(new Action.ShowNightDeaths()));
 			} else if (!s.nightRevivals().isEmpty()) {
-				m.add("Show the revival again", () -> ClientState.act("nightdeaths.show"));
+				m.add("Show the revival again", () -> ClientState.send(new Action.ShowNightDeaths()));
 			}
 		}
 		if (!setup) {
 			m.add("Announce…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Announce to everyone", "Announcement", "",
-				t -> ClientState.act("announce", "text", t))));
+				t -> ClientState.send(new Action.Announce(t)))));
 		}
-		m.add("Recall to the town square", "R", () -> ClientState.act("everyone.square"));
-		m.add("Everyone home", () -> ClientState.act("everyone.home"));
-		m.add("Seats on circle", () -> ClientState.act("place.auto"));
+		m.add("Recall to the town square", "R", () -> ClientState.send(new Action.SeatEveryone()));
+		m.add("Everyone home", () -> ClientState.send(new Action.EveryoneHome()));
+		m.add("Seats on circle", () -> ClientState.send(new Action.SeatsOnCircle()));
 
 		m.page("Server", "⚙");
 		m.add("Settings…", "Q", () -> SettingsScreen.open(this));
-		m.add("Reload config files", () -> ClientState.act("reload"));
+		m.add("Reload config files", () -> ClientState.send(new Action.Reload()));
 		if (s.voice()) {
-			m.add("Leave my voice group", () -> ClientState.act("voice.leave"));
+			m.add("Leave my voice group", () -> ClientState.send(new Action.LeaveVoiceGroup()));
 		}
 	}
 
@@ -883,7 +883,7 @@ class StorytellerScreen extends GrimoireScreen {
 			new PickerScreen.Option("cancel", "Cancel", "The game goes on"));
 		minecraft.setScreenAndShow(new PickerScreen(this, "Reveal Grimoire: this will end the game. Who won?", ways, way -> {
 			if (!way.id().equals("cancel")) {
-				ClientState.act("win.declare", "team", way.id());
+				ClientState.send(new Action.DeclareWinner(way.id(), null));
 			}
 		}));
 	}
@@ -894,7 +894,7 @@ class StorytellerScreen extends GrimoireScreen {
 			new PickerScreen.Option("close", "Close the game", "No winner, and nobody is revealed"),
 			new PickerScreen.Option("back", "Cancel", "The game goes on")), way -> {
 				if (way.id().equals("close")) {
-					ClientState.act("end");
+					ClientState.send(new Action.EndGame());
 				}
 			}));
 	}
@@ -937,12 +937,12 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	protected void seatMoved(int seatId, int toIndex) {
-		ClientState.act("seat.move", "seat", seatId, "index", toIndex);
+		ClientState.send(new Action.MoveSeat(seatId, toIndex));
 	}
 
 	@Override
 	protected void seatRemoved(int seatId) {
-		ClientState.act("remove", "seat", seatId);
+		ClientState.send(new Action.RemovePlayer(seatId));
 		if (selectedSeat != null && selectedSeat == seatId) {
 			selectedSeat = null;
 		}
@@ -993,7 +993,7 @@ class StorytellerScreen extends GrimoireScreen {
 			return true;
 		}
 		if (key == InputConstants.KEY_R) {
-			ClientState.act("everyone.square");
+			ClientState.send(new Action.SeatEveryone());
 			return true;
 		}
 		if (key == InputConstants.KEY_Z && phase == Phase.DAY) {
@@ -1023,7 +1023,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 		if (key == InputConstants.KEY_N && (phase == Phase.DAY || phase.isNight())
 			&& ClientState.state().vote() == null) {
-			ClientState.act("next");
+			ClientState.send(new Action.Next());
 			return true;
 		}
 		return false;
@@ -1045,7 +1045,7 @@ class StorytellerScreen extends GrimoireScreen {
 	void npcClicked(Snapshot.Character npc) {
 		String name = npc.name();
 		CtMenu m = new CtMenu(name);
-		m.danger("Remove from the game", () -> ClientState.act("fabled.remove", "character", npc.id()));
+		m.danger("Remove from the game", () -> ClientState.send(new Action.RemoveFabled(npc.id())));
 		openMenuInTheMiddle(m);
 	}
 
@@ -1077,7 +1077,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (clear) {
 			if (slot < now.size()) {
 				now.remove(slot);
-				ClientState.act("bluffs", "characters", now);
+				ClientState.send(new Action.Bluffs(now));
 			}
 			return;
 		}
@@ -1091,7 +1091,7 @@ class StorytellerScreen extends GrimoireScreen {
 			} else {
 				now.add(o.id());
 			}
-			ClientState.act("bluffs", "characters", now);
+			ClientState.send(new Action.Bluffs(now));
 		}));
 	}
 
@@ -1106,14 +1106,14 @@ class StorytellerScreen extends GrimoireScreen {
 			if (kind == NightStep.Kind.CHARACTER && seat >= 0) {
 				m.heading(seatName(seat));
 				m.add("Night card…", () -> openCard(seat));
-				m.add("Their ability tonight", () -> ClientState.act("prompt", "seat", seat));
-				m.add("Teleport to them", () -> ClientState.act("tp", "seat", seat));
+				m.add("Their ability tonight", () -> ClientState.send(new Action.OpenPrompt(seat)));
+				m.add("Teleport to them", () -> ClientState.send(new Action.TeleportTo(seat)));
 			} else if (kind == NightStep.Kind.MINION_INFO) {
-				m.add("Give Minion info", () -> ClientState.act("minioninfo"));
+				m.add("Give Minion info", () -> ClientState.send(new Action.MinionInfo()));
 			} else if (kind == NightStep.Kind.DEMON_INFO) {
-				m.add("Give Demon info", () -> ClientState.act("demoninfo"));
+				m.add("Give Demon info", () -> ClientState.send(new Action.DemonInfo()));
 			}
-			m.add(done ? "Not done yet" : "Done", () -> ClientState.act("night.done", "key", key, "done", !done));
+			m.add(done ? "Not done yet" : "Done", () -> ClientState.send(new Action.MarkNightStep(key, !done)));
 		}
 	}
 
@@ -1143,7 +1143,7 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	void pickFabled() {
-		pickCharacter("Add a Fabled or Loric", true, c -> ClientState.act("fabled", "character", c));
+		pickCharacter("Add a Fabled or Loric", true, c -> ClientState.send(new Action.AddFabled(c)));
 	}
 
 	/** Asks for an online player, a Traveller character and an alignment, then adds them to the circle. */
@@ -1160,7 +1160,7 @@ class StorytellerScreen extends GrimoireScreen {
 		pickNewcomer("Add a Traveller",
 			name -> minecraft.setScreenAndShow(new PickerScreen(this, name + " travels as", travellers,
 				character -> minecraft.setScreenAndShow(new PickerScreen(this, name + " the " + character.label() + " is", teams,
-					team -> ClientState.act("traveller", "player", name, "character", character.id(), "team", team.id()))))));
+					team -> ClientState.send(new Action.AddTraveller(name, character.id(), team.id())))))));
 	}
 
 	/**
@@ -1237,7 +1237,7 @@ class StorytellerScreen extends GrimoireScreen {
 			if (pendingBluffs.size() < 3) {
 				pickNextBluff();
 			} else {
-				ClientState.act("bluffs", "characters", List.copyOf(pendingBluffs));
+				ClientState.send(new Action.Bluffs(List.copyOf(pendingBluffs)));
 			}
 		}));
 	}
@@ -1269,7 +1269,7 @@ class StorytellerScreen extends GrimoireScreen {
 			case "everyone is drunk" -> "others_drunk";
 			default -> "none";
 		};
-		ClientState.act("token.add", "seat", seat, "label", label, "effect", effect, "source", source);
+		ClientState.send(new Action.AddToken(seat, label, effect, source));
 	}
 
 	/** Asks how long is left of this part of the day: "5" (minutes), "2:30", or "0" for no limit. */
@@ -1285,7 +1285,7 @@ class StorytellerScreen extends GrimoireScreen {
 			if (seconds == null) {
 				ClientState.log("error", "\"" + text + "\" isn't a time. Use minutes like 5 or 2:30.");
 			} else {
-				ClientState.act("timer", "seconds", seconds);
+				ClientState.send(new Action.SetDayTimer(seconds));
 			}
 		}).replacing());
 	}
@@ -1383,7 +1383,7 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	private static void toggleVoteToken(Snapshot.Seat seat) {
-		ClientState.act(seat.ghost() ? "ghostvote.take" : "ghostvote.give", "seat", seat.id());
+		ClientState.send(seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id()));
 	}
 
 	/** A dead player's ghost vote, in both of their menus: marked used (a vote token goes on their shroud), or given back. */
@@ -1395,8 +1395,8 @@ class StorytellerScreen extends GrimoireScreen {
 	private void characterItems(Snapshot.Seat seat, CtMenu m) {
 		int id = seat.id();
 		String other = seat.team() == Team.EVIL ? "good" : "evil";
-		m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.act("assign", "seat", id, "character", c)));
-		m.add("Make " + other, () -> ClientState.act("team", "seat", id, "team", other));
+		m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.send(new Action.Assign(id, c))));
+		m.add("Make " + other, () -> ClientState.send(new Action.SetTeam(id, other)));
 	}
 
 	@Override
@@ -1475,30 +1475,30 @@ class StorytellerScreen extends GrimoireScreen {
 		Phase phase = phase();
 		Snapshot.Prompt prompt = state.prompt();
 		if (mode == Mode.EXILE) {
-			ClientState.act("exile", "caller", modeFrom, "traveller", id);
+			ClientState.send(new Action.CallForExile(modeFrom, id));
 			mode = Mode.NORMAL;
 			return;
 		}
 		if (phase == Phase.ENDED) {
 			// After the game a click on a player shows everyone who they were.
 			if (!seat.shownToAll() && !seat.revealing()) {
-				ClientState.act("show.character", "seat", id);
+				ClientState.send(new Action.RevealCharacter(id));
 			}
 			return;
 		}
 		if (pointedAt(seat)) {
 			// Someone is picked up and this player carries the pointing hand: wherever on their token the click lands,
 			// they are nominated (never shrouded by mistake).
-			ClientState.act("nominate", "nominator", selectedSeat, "nominee", id);
+			ClientState.send(new Action.Nominate(selectedSeat, id));
 			selectedSeat = null;
 			return;
 		}
 		if (onTop && canShroud()) {
 			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
 			if (!seat.alive()) {
-				ClientState.act("revive", "seat", id, "quiet", shiftHeld);
+				ClientState.send(new Action.Revive(id, shiftHeld));
 			} else if (shiftHeld) {
-				ClientState.act("kill", "seat", id, "quiet", true);
+				ClientState.send(new Action.Kill(id, true));
 			} else {
 				killFromMenu(id, phase != Phase.DAY);
 			}
@@ -1513,7 +1513,7 @@ class StorytellerScreen extends GrimoireScreen {
 			return;
 		}
 		if (selectedSeat != null && selectedSeat != id && canNominate(phase)) {
-			ClientState.act("nominate", "nominator", selectedSeat, "nominee", id);
+			ClientState.send(new Action.Nominate(selectedSeat, id));
 			selectedSeat = null;
 			return;
 		}
@@ -1540,7 +1540,7 @@ class StorytellerScreen extends GrimoireScreen {
 		grimoireItem(seat, m);
 		if (canNominate(phase)) {
 			m.add("Nominates themselves", () -> {
-				ClientState.act("nominate", "nominator", id, "nominee", id);
+				ClientState.send(new Action.Nominate(id, id));
 				selectedSeat = null;
 			});
 		}
@@ -1557,9 +1557,9 @@ class StorytellerScreen extends GrimoireScreen {
 	private static void grimoireItem(Snapshot.Seat seat, CtMenu m) {
 		int id = seat.id();
 		if (seat.grimoireShown()) {
-			m.add("Take the Grimoire away", () -> ClientState.act("grimoire.show", "seat", id, "off", true));
+			m.add("Take the Grimoire away", () -> ClientState.send(new Action.ShowGrimoire(id, true)));
 		} else if (seat.seesGrimoire() && ClientState.state().phase() != Phase.SETUP) {
-			m.add("Show the Grimoire", () -> ClientState.act("grimoire.show", "seat", id));
+			m.add("Show the Grimoire", () -> ClientState.send(new Action.ShowGrimoire(id, false)));
 		}
 	}
 
@@ -1584,20 +1584,20 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
-		ClientState.act("follow", "seat", seat.id());
+		ClientState.send(new Action.Follow(seat.id()));
 	}
 
 	@Override
 	protected void chipMoved(Chip chip, int toSeat) {
-		ClientState.act("token.move", "id", chip.id(), "seat", toSeat);
+		ClientState.send(new Action.MoveToken(chip.id(), toSeat));
 	}
 
 	@Override
 	protected void chipAltClicked(Chip chip, boolean shift) {
 		if (shift) {
-			ClientState.act("token.remove", "id", chip.id());
+			ClientState.send(new Action.RemoveToken(chip.id()));
 		} else {
-			ClientState.act("token.public", "id", chip.id(), "public", !chip.isPublic());
+			ClientState.send(new Action.SetTokenPublic(chip.id(), !chip.isPublic()));
 		}
 	}
 }

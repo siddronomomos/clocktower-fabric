@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
@@ -214,7 +215,7 @@ final class CharactersScreen extends Screen {
 	}
 
 	private void assign() {
-		ClientState.act("deal.chosen", "characters", new ArrayList<>(chosen));
+		ClientState.send(new Action.DealChosen(new ArrayList<>(chosen)));
 		onClose();
 	}
 

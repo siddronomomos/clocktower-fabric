@@ -2,6 +2,7 @@ package dev.clocktower.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.action.Action;
 import dev.clocktower.mc.ClocktowerNetwork;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -92,7 +93,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 	/** Turns part of the HUD off or on: "hud" (the timer and the count) or "night" (the Storyteller's night row). */
 	private static void toggleHud(String part) {
 		if (ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
-			ClientState.act("hud.toggle", "part", part);
+			ClientState.send(new Action.ToggleHud(part));
 		}
 	}
 
@@ -157,7 +158,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			return;
 		}
 		// Ask for fresh state; the screen switches itself if the role turns out different.
-		ClientState.act("state");
+		ClientState.send(new Action.RequestState());
 		client.setScreenAndShow(GrimoireScreen.forRole());
 	}
 }

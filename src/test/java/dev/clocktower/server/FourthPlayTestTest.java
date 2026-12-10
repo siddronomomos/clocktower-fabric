@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ class FourthPlayTestTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"nightDeaths\":{\"style\":\"reaper\"}}}");
@@ -109,7 +110,7 @@ class FourthPlayTestTest {
 		int seat = seatOf(2);
 		int threshold = chat.lastState(p(1).id()).threshold();
 		commands.clear();
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		ticks(2);
 		assertFalse(alive(host, seat), "the Grimoire has them dead");
 		assertEquals(threshold - 1, chat.lastState(host.id()).threshold(), "and counts the votes without them");
@@ -138,7 +139,7 @@ class FourthPlayTestTest {
 	@Test
 	void aQuietKillInTheNightPutsTheGrimoireRightForEveryoneAtOnce() {
 		int seat = seatOf(3);
-		controller.kill(host, "Player3", true);
+		controller.kill(host, chat.seat("Player3"), true);
 		ticks(2);
 		assertFalse(alive(host, seat));
 		assertFalse(alive(p(1), seat), "nothing to wait for: it was never the night's doing");
@@ -154,14 +155,14 @@ class FourthPlayTestTest {
 	void backToLifeInTheNightIsToldAndShownAtDawnAfterTheDeaths() {
 		int seat = seatOf(2);
 		controller.next(host); // day 1
-		controller.kill(host, "Player2"); // by day: everyone sees it at once
+		controller.kill(host, chat.seat("Player2")); // by day: everyone sees it at once
 		ticks(2);
 		assertFalse(alive(p(1), seat));
 		controller.next(host); // night 2
 		commands.clear();
 		chat.clear();
-		controller.revive(host, "Player2");
-		controller.kill(host, "Player5");
+		controller.revive(host, chat.seat("Player2"));
+		controller.kill(host, chat.seat("Player5"));
 		ticks(Revival.REVIVE_END + 20);
 		assertTrue(alive(host, seat), "the Grimoire has them alive");
 		assertFalse(alive(p(1), seat), "the town still takes them for dead");
@@ -185,13 +186,13 @@ class FourthPlayTestTest {
 	void deadAtDuskRevivedAndKilledAgainIsNoneOfTheTownsBusiness() {
 		int seat = seatOf(2);
 		controller.next(host); // day 1
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		controller.next(host); // night 2
 		boolean ghost = seat(chat.lastState(p(1).id()), seat).ghost();
-		controller.revive(host, "Player2");
+		controller.revive(host, chat.seat("Player2"));
 		ticks(2);
 		assertEquals(ghost, seat(chat.lastState(p(1).id()), seat).ghost(), "their ghost vote looks as it did");
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		ticks(2);
 		assertFalse(alive(p(1), seat));
 		chat.clear();
@@ -232,7 +233,7 @@ class FourthPlayTestTest {
 	void aSubstituteGetsTheItemsAndTheSeatAndWhoeverLeftKeepsNothing() {
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
 		commands.clear();
-		controller.substitute(host, "Player3", newcomer.id(), newcomer.name());
+		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
 		assertEquals(3, matching("execute as " + p(3).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
 		assertEquals(3, matching("execute as " + newcomer.id() + " unless items entity @s container.*").size());
 		assertTrue(commands.contains("execute as " + newcomer.id() + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seatOf("Newcomer") + ",limit=1]"),
@@ -250,7 +251,7 @@ class FourthPlayTestTest {
 	void whoeverIsTakenOutOfASeatGivesBackTheItemsAndWhoeverTakesItGetsThemAndTheSeat() {
 		int seat = seatOf(5);
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":" + seat + "}");
+		controller.handleAction(host, new Action.VacateSeat(seat));
 		assertEquals(3, matching("execute as " + p(5).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
 		commands.clear();
 		controller.claimSeat(watcher, seat);
@@ -265,7 +266,7 @@ class FourthPlayTestTest {
 		Actor tess = new Actor(UUID.randomUUID(), "Tess", false);
 		controller.addTraveller(host, tess.id(), tess.name(), "scapegoat", "good");
 		commands.clear();
-		controller.travellerLeaves(host, "Tess");
+		controller.travellerLeaves(host, chat.seat("Tess"));
 		assertEquals(3, matching("execute as " + tess.id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size());
 	}
 
@@ -273,7 +274,7 @@ class FourthPlayTestTest {
 	void whoeverIsTakenOutOfASeatGetsUpFromIt() {
 		int seat = seatOf(5);
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":" + seat + "}");
+		controller.handleAction(host, new Action.VacateSeat(seat));
 		ticks(2);
 		String up = "execute as " + p(5).id() + " on vehicle if entity @s[tag=ct_seat,tag=ct_s" + seat + "] run ride " + p(5).id() + " dismount";
 		assertTrue(commands.contains(up), "the seat is empty, and nobody sits in it: " + commands);
@@ -282,7 +283,7 @@ class FourthPlayTestTest {
 	@Test
 	void someoneWatchingSeesWhatTheTownSees() {
 		int seat = seatOf(2);
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		ticks(2);
 		var lobby = chat.lastState(watcher.id());
 		assertNotNull(lobby, "the watcher has the lobby's state");

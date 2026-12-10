@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
@@ -53,7 +54,7 @@ final class LobbyScreen extends GrimoireScreen {
 			text("No game is running.", WHITE);
 			if (canHost) {
 				newGameButton();
-				button("Reload config files", () -> ClientState.act("reload"));
+				button("Reload config files", () -> ClientState.send(new Action.Reload()));
 			} else {
 				text("Ask a Storyteller to start one.", GREY);
 			}
@@ -72,14 +73,14 @@ final class LobbyScreen extends GrimoireScreen {
 			+ count + " player" + (count == 1 ? "" : "s") + ".", WHITE);
 		text("You aren't in it. Click an empty seat to take it, or ask the Storyteller to add you.", GREY);
 		boolean watching = state.watching();
-		button(watching ? "Stop watching" : "Watch this game", () -> ClientState.act("watch"));
+		button(watching ? "Stop watching" : "Watch this game", () -> ClientState.send(new Action.Watch()));
 		text(watching ? "You hear the public announcements, here and in chat."
 			: "Watching lets you hear the public announcements.", GREY);
 		text("Click a player in the circle to follow them: they glow for you.", GREY);
 		if (canHost && !game.storytellerOnline()) {
 			gap(4);
 			text(storyteller + " is offline.", GOLD);
-			button("Take over as Storyteller", () -> ClientState.act("takeover"));
+			button("Take over as Storyteller", () -> ClientState.send(new Action.TakeOver()));
 		}
 		if (canHost && game.phase() == Phase.ENDED) {
 			gap(4);
@@ -98,7 +99,7 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	private void newGameButton() {
-		button("Start a new game", () -> ClientState.act("new", "script", "tb"));
+		button("Start a new game", () -> ClientState.send(new Action.NewGame("tb")));
 		text("You become the Storyteller. Choose a different script from your grimoire afterwards.", GREY);
 	}
 
@@ -134,10 +135,10 @@ final class LobbyScreen extends GrimoireScreen {
 	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
 		if (seat.empty()) {
 			// An empty seat is anyone's to take.
-			ClientState.act("seat.claim", "seat", seat.id());
+			ClientState.send(new Action.ClaimSeat(seat.id()));
 			return;
 		}
-		ClientState.act("follow", "seat", seat.id());
+		ClientState.send(new Action.Follow(seat.id()));
 	}
 
 	@Override
@@ -150,11 +151,11 @@ final class LobbyScreen extends GrimoireScreen {
 		int id = seat.id();
 		if (seat.empty()) {
 			// Nobody to follow: the seat is there to be taken.
-			m.add("Take this seat", () -> ClientState.act("seat.claim", "seat", id));
+			m.add("Take this seat", () -> ClientState.send(new Action.ClaimSeat(id)));
 			return;
 		}
 		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
-			() -> ClientState.act("follow", "seat", id));
+			() -> ClientState.send(new Action.Follow(id)));
 	}
 
 	@Override

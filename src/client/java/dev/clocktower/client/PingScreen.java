@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,9 +25,9 @@ final class PingScreen {
 		options.add(new PickerScreen.Option(STORYTELLER, "The Storyteller", "Tells the Storyteller you want to talk to them"));
 		client.setScreenAndShow(new PickerScreen(null, "Who do you want to talk to?", options, picked -> {
 			if (picked.id().equals(STORYTELLER)) {
-				ClientState.act("ping", "storyteller", true);
+				ClientState.send(new Action.Ping(null));
 			} else {
-				ClientState.act("ping", "seat", Integer.parseInt(picked.id()));
+				ClientState.send(new Action.Ping(Integer.parseInt(picked.id())));
 			}
 		}));
 	}

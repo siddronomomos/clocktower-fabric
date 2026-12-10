@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Audience;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
@@ -535,11 +536,11 @@ public final class Controller {
 	}
 
 	/** The Storyteller records a nomination that was made out loud. */
-	public void nominate(Actor actor, String nominatorName, String nomineeName) {
+	public void nominate(Actor actor, int nominatorId, int nomineeId) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			Seat nominator = seatNamed(nominatorName);
-			Seat nominee = seatNamed(nomineeName);
+			Seat nominator = seat(nominatorId);
+			Seat nominee = seat(nomineeId);
 			List<String> warnings = new ArrayList<>(session.game.nominationWarnings(nominator, nominee));
 			if (session.dayPart == DayPart.NOMINATIONS && session.timerTicks == 0) {
 				warnings.addFirst("The time for nominations is up.");
@@ -558,10 +559,10 @@ public final class Controller {
 	}
 
 	/** The Storyteller records a call for a Traveller's exile. */
-	public void callForExile(Actor actor, String callerName, String travellerName) {
+	public void callForExile(Actor actor, int callerId, int travellerId) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			session.game.callForExile(seatNamed(callerName).id(), seatNamed(travellerName).id(), override);
+			session.game.callForExile(callerId, travellerId, override);
 			session.lastCount = Map.of();
 			afterVoteOpened();
 		});
@@ -651,16 +652,29 @@ public final class Controller {
 		run(actor, () -> reply(actor, Line.Kind.ERROR, text));
 	}
 
-	/** Runs an action sent by a grimoire screen. */
+	/** Runs an action a screen sent, as it came over the network. */
 	public void handleAction(Actor actor, String json) {
+		Action action;
+		try {
+			action = ActionDispatcher.read(json);
+		} catch (GameRuleException e) {
+			lobby.put(actor.id(), actor.canHost());
+			run(actor, () -> reply(actor, Line.Kind.ERROR, e.getMessage()));
+			return;
+		}
+		handleAction(actor, action);
+	}
+
+	/** Runs an action a screen sent. */
+	public void handleAction(Actor actor, Action action) {
 		lobby.put(actor.id(), actor.canHost());
 		try {
-			ActionDispatcher.dispatch(this, actor, json);
+			ActionDispatcher.dispatch(this, actor, action);
 		} catch (GameRuleException | DataValidationException e) {
 			run(actor, () -> reply(actor, Line.Kind.ERROR, e.getMessage()));
 		} catch (RuntimeException e) {
 			errorLog.accept("Clocktower screen action failed for " + actor.name(), e);
-			run(actor, () -> reply(actor, Line.Kind.ERROR, "That action couldn't be read; it has been logged."));
+			run(actor, () -> reply(actor, Line.Kind.ERROR, "Something went wrong with that action; it has been logged for the server owner."));
 		}
 	}
 
@@ -915,10 +929,10 @@ public final class Controller {
 	}
 
 	/** The Storyteller empties a seat: the player is out, the seat stays for someone else. */
-	public void vacateSeat(Actor actor, String name) {
+	public void vacateSeat(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			String who = seat.name();
 			Optional<UUID> leaving = playerUuid(seat);
 			session.game.vacateSeat(seat.id());
@@ -928,10 +942,10 @@ public final class Controller {
 	}
 
 	/** Moves a seat to another place in the circle ({@code index} 0 is the first). */
-	public void moveSeat(Actor actor, String name, int index) {
+	public void moveSeat(Actor actor, int seatId, int index) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.game.moveSeat(seatNamed(name).id(), index);
+			session.game.moveSeat(seatId, index);
 		});
 	}
 
@@ -1001,10 +1015,10 @@ public final class Controller {
 		});
 	}
 
-	public void removePlayer(Actor actor, String name) {
+	public void removePlayer(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			session.game.removePlayer(seat.id());
 			reply(actor, Line.Kind.FEEDBACK, seat.name() + " leaves the circle.");
 		});
@@ -1027,10 +1041,10 @@ public final class Controller {
 		});
 	}
 
-	public void assign(Actor actor, String name, String character) {
+	public void assign(Actor actor, int seatId, String character) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			RoleDefinition role = character(character);
 			boolean setup = session.game.phase() == Phase.SETUP;
 			if (role.neverDealt()) {
@@ -1059,20 +1073,10 @@ public final class Controller {
 		});
 	}
 
-	public void believe(Actor actor, String name, String character) {
+	public void setTeam(Actor actor, int seatId, String team) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
-			RoleDefinition role = character(character);
-			session.game.setBelievedCharacter(seat.id(), role);
-			reply(actor, Line.Kind.FEEDBACK, seat.name() + " believes they are the " + role.name() + ".");
-		});
-	}
-
-	public void setTeam(Actor actor, String name, String team) {
-		run(actor, () -> {
-			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			Team parsed = team(team);
 			// Only the grimoire changes. The player hears of it when the Storyteller shows them a card that says so.
 			session.game.setTeam(seat.id(), parsed, false);
@@ -1136,10 +1140,10 @@ public final class Controller {
 		session.town.leftTheGame(person);
 	}
 
-	public void travellerLeaves(Actor actor, String name) {
+	public void travellerLeaves(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			Optional<UUID> leaving = playerUuid(seat);
 			session.game.travellerLeaves(seat.id());
 			leaving.ifPresent(this::leavesTheGame);
@@ -1185,22 +1189,22 @@ public final class Controller {
 	}
 
 	/** Gives a seat to an online player who isn't in the game. */
-	public void substituteNamed(Actor actor, String seatName, String playerName) {
+	public void substituteNamed(Actor actor, int seatId, String playerName) {
 		Optional<Players.Person> person = players.named(playerName);
 		if (person.isEmpty()) {
 			error(actor, playerName + " isn't online.");
 			return;
 		}
-		substitute(actor, seatName, person.get().id(), person.get().name());
+		substitute(actor, seatId, person.get().id(), person.get().name());
 	}
 
-	public void substitute(Actor actor, String seatName, UUID newPlayer, String newName) {
+	public void substitute(Actor actor, int seatId, UUID newPlayer, String newName) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			if (newPlayer.equals(session.storyteller)) {
 				throw new GameRuleException("The Storyteller can't also play.");
 			}
-			Seat seat = seatNamed(seatName);
+			Seat seat = seat(seatId);
 			Optional<UUID> leaving = playerUuid(seat).filter(was -> !was.equals(newPlayer));
 			session.game.substitutePlayer(seat.id(), newPlayer.toString(), newName);
 			leaving.ifPresent(this::leavesTheGame);
@@ -1223,10 +1227,10 @@ public final class Controller {
 	 * are (it follows the Storyteller's changes while it is open). Only for a character whose ability looks at the
 	 * Grimoire. It stays until the Storyteller takes it away, or day comes.
 	 */
-	public void showGrimoire(Actor actor, String name, boolean show) {
+	public void showGrimoire(Actor actor, int seatId, boolean show) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			if (!show) {
 				if (session.nightHelper.hideGrimoireFrom(seat.id())) {
 					reply(actor, Line.Kind.FEEDBACK, seat.name() + " no longer sees the Grimoire.");
@@ -1299,10 +1303,10 @@ public final class Controller {
 	// ==================================================== running
 
 	/** Shows what a player's ability asks for right now. */
-	public void prompt(Actor actor, String name) {
+	public void prompt(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			Snapshot.Prompt p = session.nightHelper.open(seat);
 			if (!p.automatic()) {
 				// A character the mod doesn't run: the Storyteller does, by hand.
@@ -1329,28 +1333,23 @@ public final class Controller {
 	}
 
 	/**
-	 * Works out a player's ability (at night, or a day ability they announced)
-	 * with the players they chose. Shows the Storyteller the true information and
-	 * any suggested changes; nothing is told or changed until the Storyteller decides.
+	 * Works out a player's ability (at night, or a day ability they announced) with the players they chose, and the
+	 * characters (a Gambler's guess, a Pit-Hag's wish). Shows the Storyteller the true information and any suggested
+	 * changes; nothing is told or changed until the Storyteller decides.
 	 */
-	public void act(Actor actor, String name, List<String> targetNames) {
-		act(actor, name, targetNames, List.of());
-	}
-
-	/** As {@link #act(Actor, String, List)}, with the character they chose as well (a Gambler's guess, a Pit-Hag's wish). */
-	public void act(Actor actor, String name, List<String> targetNames, List<String> characters) {
+	public void workOut(Actor actor, int seatId, List<Integer> targets, List<String> characters) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
-			session.nightHelper.workOut(seat, targetNames.stream().map(n -> seatNamed(n).id()).toList(),
+			Seat seat = seat(seatId);
+			session.nightHelper.workOut(seat, targets.stream().map(target -> seat(target).id()).toList(),
 				characters.stream().map(this::character).toList(), override);
 		});
 	}
 
-	public void sendInfo(Actor actor, String name) {
+	public void sendInfo(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			NightHelper.Answer answer = session.nightHelper.answer(seat.id()).orElseThrow(() ->
 				new GameRuleException("There is no suggested information waiting for " + seat.name() + "."));
 			if (answer.isGrimoire()) {
@@ -1368,10 +1367,10 @@ public final class Controller {
 		});
 	}
 
-	public void tell(Actor actor, String name, String text) {
+	public void tell(Actor actor, int seatId, String text) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			session.game.sendPrivate(seat.id(), requireText(text));
 			session.nightHelper.told(seat);
 		});
@@ -1445,11 +1444,11 @@ public final class Controller {
 	// --------------------------------------------------- waking
 
 	/** Wakes a player: they see that they're awake; waking a dead player is a warning to override. */
-	public void wake(Actor actor, String name) {
+	public void wake(Actor actor, int seatId) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Game game = session.game;
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			List<String> warnings = new ArrayList<>(session.runner.wakeWarnings(seat.id()));
 			if (!game.phase().isNight()) {
 				warnings.add("It is not night.");
@@ -1464,41 +1463,28 @@ public final class Controller {
 		});
 	}
 
-	public void sleep(Actor actor, String name) {
+	public void sleep(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			session.nightHelper.sleep(seat.id());
 			playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card("Close your eyes", "")));
 			reply(actor, Line.Kind.FEEDBACK, seat.name() + " goes back to sleep.");
 		});
 	}
 
-	/**
-	 * Shows a woken player an info card: a title, plus whatever players,
-	 * characters or text the Storyteller picks. It is also kept in their notes.
-	 */
-	public void showCard(Actor actor, String name, String cardId, List<String> players, List<String> characters, String text) {
-		List<CardItem> items = new ArrayList<>();
-		players.forEach(p -> items.add(new CardItem("player", p)));
-		characters.forEach(c -> items.add(new CardItem("character", c)));
-		if (text != null && !text.isBlank()) {
-			items.add(new CardItem("word", text.strip()));
-		}
-		showCard(actor, name, cardId, items);
-	}
-
-	/** Something on a night card, or in an answer to one: a "player" (their name), a "character" (its id) or a "word". */
-	public record CardItem(String kind, String value) {
-	}
-
 	/** Reads what was put on a card, in the order it was put there. */
-	private List<Shown> shown(List<CardItem> items) {
+	private List<Shown> shown(List<Action.CardItem> items) {
 		List<Shown> out = new ArrayList<>();
-		for (CardItem item : items) {
+		for (Action.CardItem item : items) {
 			switch (item.kind()) {
 				case "player" -> {
-					Seat seat = seatNamed(item.value());
+					Seat seat;
+					try {
+						seat = seat(Integer.parseInt(item.value()));
+					} catch (NumberFormatException e) {
+						throw new GameRuleException("A player on a card is given by seat number.");
+					}
 					out.add(new Shown("player", String.valueOf(seat.id()), seat.name()));
 				}
 				case "character" -> {
@@ -1506,7 +1492,7 @@ public final class Controller {
 					out.add(new Shown("character", role.id(), role.name()));
 				}
 				default -> {
-					String word = item.value() == null ? "" : item.value().strip();
+					String word = item.value().strip();
 					if (!word.isEmpty()) {
 						out.add(new Shown("word", word, word.length() > 80 ? word.substring(0, 80) : word));
 					}
@@ -1520,10 +1506,10 @@ public final class Controller {
 	 * Shows a woken player a card with what the Storyteller put on it, in that order. The player's game opens it; it
 	 * stays with them for the night (see {@link #replyToCard}), and is kept in their notes.
 	 */
-	public void showCard(Actor actor, String name, String cardId, List<CardItem> items) {
+	public void showCard(Actor actor, int seatId, String cardId, List<Action.CardItem> items) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			InfoCard card = InfoCard.byId(cardId).orElseThrow(() -> new GameRuleException("Unknown card \"" + cardId
 				+ "\". Cards: " + Arrays.stream(InfoCard.values()).map(InfoCard::id).collect(Collectors.joining(", ")) + "."));
 			List<Shown> shown = shown(items);
@@ -1565,7 +1551,7 @@ public final class Controller {
 	 * A player answers the Storyteller's card: a nod, yes or no, a player, a character, a number, a few words. The
 	 * Storyteller is told at once, and it is kept with tonight's cards.
 	 */
-	public void replyToCard(Actor actor, List<CardItem> items) {
+	public void replyToCard(Actor actor, List<Action.CardItem> items) {
 		run(actor, () -> {
 			Seat seat = requireSeat(actor);
 			if (session.nightHelper.cards(seat.id()).isEmpty()) {
@@ -1591,35 +1577,6 @@ public final class Controller {
 		});
 	}
 
-	/**
-	 * Card from typed words: each word that is a player's name becomes a player,
-	 * each character id or name a character, and anything else is text.
-	 */
-	public void showCardFromWords(Actor actor, String name, String cardId, List<String> words) {
-		List<String> players = new ArrayList<>();
-		List<String> characters = new ArrayList<>();
-		List<String> text = new ArrayList<>();
-		for (String word : words) {
-			if (session != null && session.game.seats().stream().anyMatch(s -> s.name().equalsIgnoreCase(word))) {
-				players.add(word);
-			} else if (isCharacter(word)) {
-				characters.add(word);
-			} else {
-				text.add(word);
-			}
-		}
-		showCard(actor, name, cardId, players, characters, String.join(" ", text));
-	}
-
-	private boolean isCharacter(String word) {
-		try {
-			character(word);
-			return true;
-		} catch (GameRuleException e) {
-			return false;
-		}
-	}
-
 	/** "Good" or "Evil" among the words the Storyteller put on a card, if either is there. */
 	private static Optional<Team> alignmentIn(String text) {
 		for (String word : text.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
@@ -1637,10 +1594,10 @@ public final class Controller {
 	 * Tells a player who they really are now, in one go: a "You are" card with their true character and alignment.
 	 * For after a change the Storyteller made quietly.
 	 */
-	public void tellWhoTheyAre(Actor actor, String name) {
+	public void tellWhoTheyAre(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			tellWho(seatNamed(name));
+			tellWho(seat(seatId));
 		});
 	}
 
@@ -1660,10 +1617,10 @@ public final class Controller {
 	}
 
 	/** Opens the night card for a player on the Storyteller's screen (the [Card] button of the night order in chat). */
-	public void openCard(Actor actor, String name) {
+	public void openCard(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			messenger.open(actor.id(), "card", seatNamed(name).id());
+			messenger.open(actor.id(), "card", seat(seatId).id());
 		});
 	}
 
@@ -1744,10 +1701,10 @@ public final class Controller {
 	}
 
 	/** The Storyteller lowers a hand that was up to speak. */
-	public void lowerHand(Actor actor, String name) {
+	public void lowerHand(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.wantsToSpeak.remove(seatNamed(name).id());
+			session.wantsToSpeak.remove(seat(seatId).id());
 		});
 	}
 
@@ -1792,16 +1749,16 @@ public final class Controller {
 	}
 
 	/**
-	 * A player pings another player, or the Storyteller ({@code target} "storyteller"): the one pinged is told that
-	 * they want to talk, with a sound. The Storyteller sees every ping.
+	 * A player pings another player, or the Storyteller ({@code seatId} null): the one pinged is told that they want to
+	 * talk, with a sound. The Storyteller sees every ping.
 	 */
-	public void ping(Actor actor, String target) {
+	public void ping(Actor actor, Integer seatId) {
 		run(actor, () -> {
 			Seat from = requireSeat(actor);
 			if (ticks - session.lastPing.getOrDefault(actor.id(), -1000L) < PING_COOLDOWN_TICKS) {
 				throw new GameRuleException("Wait a moment before you ping again.");
 			}
-			if (target.equalsIgnoreCase("storyteller")) {
+			if (seatId == null) {
 				session.lastPing.put(actor.id(), ticks);
 				messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, from.name() + " wants to talk to you.")
 					.button("[TP]", CMD + " st tp " + from.id(), "Go to them"));
@@ -1809,7 +1766,7 @@ public final class Controller {
 				reply(actor, Line.Kind.FEEDBACK, "You pinged the Storyteller.");
 				return;
 			}
-			Seat to = seatNamed(target);
+			Seat to = seat(seatId);
 			if (to.id() == from.id()) {
 				throw new GameRuleException("That's you.");
 			}
@@ -1982,8 +1939,8 @@ public final class Controller {
 		});
 	}
 
-	public void kill(Actor actor, String name) {
-		kill(actor, name, false);
+	public void kill(Actor actor, int seatId) {
+		kill(actor, seatId, false);
 	}
 
 	/**
@@ -1991,27 +1948,27 @@ public final class Controller {
 	 * {@code quiet} (Shift held) is for putting the grimoire right: the town sees them dead at once, with no show at
 	 * dawn and nothing said; only the Storyteller hears of it.
 	 */
-	public void kill(Actor actor, String name, boolean quiet) {
+	public void kill(Actor actor, int seatId, boolean quiet) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Game game = session.game;
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			game.kill(seat.id(), game.phase().isNight() ? DeathCause.NIGHT_KILL : DeathCause.STORYTELLER, quiet);
 		});
 	}
 
-	public void revive(Actor actor, String name) {
-		revive(actor, name, false);
+	public void revive(Actor actor, int seatId) {
+		revive(actor, seatId, false);
 	}
 
 	/**
 	 * The Storyteller takes the shroud off a player. In the night the town doesn't see it: it learns at dawn who came
 	 * back, and sees it then. {@code quiet} (Shift held): no angel, nothing said to the town, alive at once.
 	 */
-	public void revive(Actor actor, String name, boolean quiet) {
+	public void revive(Actor actor, int seatId, boolean quiet) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			boolean wasDead = !seat.isAlive();
 			session.game.revive(seat.id(), quiet);
 			if (wasDead && seat.isAlive() && !quiet && !session.game.phase().isNight()) {
@@ -2022,22 +1979,22 @@ public final class Controller {
 		});
 	}
 
-	public void execute(Actor actor, String name, boolean dies) {
-		execute(actor, name, dies, null);
+	public void execute(Actor actor, int seatId, boolean dies) {
+		execute(actor, seatId, dies, null);
 	}
 
 	/**
 	 * Executes a player. {@code style} picks the animation (see {@link ExecutionStyle});
 	 * null uses the server's setting, which is usually "random".
 	 */
-	public void execute(Actor actor, String name, boolean dies, String style) {
+	public void execute(Actor actor, int seatId, boolean dies, String style) {
 		if (style != null && !style.isBlank() && ExecutionStyle.byId(style).isEmpty()) {
 			error(actor, "There is no execution style \"" + style + "\". Choose one of: " + String.join(", ", ExecutionStyle.settingValues()) + ".");
 			return;
 		}
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			boolean wasAlive = seat.isAlive();
 			if (dies) {
 				// Something says they shouldn't die of it (a Devil's Advocate, a Sailor): a warning, and theirs to decide.
@@ -2271,11 +2228,11 @@ public final class Controller {
 		startClock(actor, true);
 	}
 
-	/** The Storyteller marks a player for execution, or (with a blank name) clears the mark. */
-	public void mark(Actor actor, String name) {
+	/** The Storyteller marks a player for execution, or (seat null) clears the mark. */
+	public void mark(Actor actor, Integer seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.game.markForExecution(name == null || name.isBlank() ? null : seatNamed(name).id());
+			session.game.markForExecution(seatId);
 		});
 	}
 
@@ -2469,31 +2426,6 @@ public final class Controller {
 		return session.game.seats().indexOf(seat);
 	}
 
-	/** Seat N (in the circle's order) sits where the Storyteller stands: on any map, not only on the circle. */
-	public void placeSeat(Actor actor, String name) {
-		run(actor, () -> {
-			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
-			int index = seatIndex(seat);
-			applySettings(settings.withCircle(settings.circle().withSeat(index, standingAt(actor, "A seat").blockMiddle())));
-			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + " is here now (" + seat.name() + " sits in it).");
-			flush();
-			stage.seatEveryone(seatViews());
-		});
-	}
-
-	/** The home of seat N's player is where the Storyteller stands. */
-	public void placeHome(Actor actor, String name) {
-		run(actor, () -> {
-			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
-			int index = seatIndex(seat);
-			applySettings(settings.withCircle(settings.circle().withHome(index, homeHere(actor))));
-			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + "'s home spot is here: whoever sits in seat " + (index + 1)
-				+ " is sent here, looking the way you look now.");
-		});
-	}
-
 	/**
 	 * The Town screen's buttons: seat N's own place, its player's home spot, or that home's door, set where the
 	 * Storyteller stands (a door: in the doorway, looking into the house) or cleared. By the seat's number in the
@@ -2583,28 +2515,6 @@ public final class Controller {
 		return door.width() > 1 ? ", " + door.width() + " wide" : "";
 	}
 
-	/** The door of seat N's home is where the Storyteller stands, with the house on the side they are looking at. */
-	public void placeDoor(Actor actor, String name) {
-		run(actor, () -> {
-			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
-			int index = seatIndex(seat);
-			Settings.Door door = Doors.doorway(players, standingAt(actor, "A door"));
-			applySettings(settings.withTown(settings.town().withDoor(index, door)));
-			reply(actor, Line.Kind.FEEDBACK, "Seat " + (index + 1) + "'s door is here" + wide(door) + "; the home is to the " + door.inside()
-				+ ". Whoever walks in at night is in its private voice group.");
-		});
-	}
-
-	public void removeDoor(Actor actor, String name) {
-		run(actor, () -> {
-			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
-			applySettings(settings.withTown(settings.town().withDoor(seatIndex(seat), null)));
-			reply(actor, Line.Kind.FEEDBACK, "Seat " + (seatIndex(seat) + 1) + "'s home has no door now.");
-		});
-	}
-
 	/** A public place (a graveyard, a church...): its door is where the Storyteller stands, looking in. */
 	public void addPlace(Actor actor, String placeName) {
 		run(actor, () -> {
@@ -2663,10 +2573,10 @@ public final class Controller {
 	// ======================================================= voice chat
 
 	/** The Storyteller joins the voice group a player is in, to listen in on their home. */
-	public void joinVoiceGroupOf(Actor actor, String name) {
+	public void joinVoiceGroupOf(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			reply(actor, Line.Kind.FEEDBACK, session.town.joinGroupOf(actor.id(), seatNamed(name)));
+			reply(actor, Line.Kind.FEEDBACK, session.town.joinGroupOf(actor.id(), seat(seatId)));
 		});
 	}
 
@@ -2679,10 +2589,10 @@ public final class Controller {
 	}
 
 	/** The Storyteller lets one player into another's voice group (two players talking at night, say). */
-	public void bringIntoVoiceGroup(Actor actor, String guestName, String hostName) {
+	public void bringIntoVoiceGroup(Actor actor, int guestId, int hostId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			reply(actor, Line.Kind.FEEDBACK, session.town.bringInto(seatNamed(guestName), seatNamed(hostName)));
+			reply(actor, Line.Kind.FEEDBACK, session.town.bringInto(seat(guestId), seat(hostId)));
 		});
 	}
 
@@ -2707,10 +2617,10 @@ public final class Controller {
 	 * The Storyteller teleports to a player, to wake them or talk to them: to where they are if they're online,
 	 * otherwise to their home, otherwise to their seat.
 	 */
-	public void teleportTo(Actor actor, String name) {
+	public void teleportTo(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			reply(actor, Line.Kind.FEEDBACK, session.town.visit(actor.id(), seat, seatView(seat)));
 		});
 	}
@@ -2718,18 +2628,18 @@ public final class Controller {
 	// ======================================================= ghost votes
 
 	/** The Storyteller marks a dead player's ghost vote spent: a vote token goes on their shroud. */
-	public void takeGhostVote(Actor actor, String name) {
+	public void takeGhostVote(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.game.takeGhostVote(seatNamed(name).id());
+			session.game.takeGhostVote(seatId);
 		});
 	}
 
 	/** The Storyteller gives a dead player back their ghost vote. */
-	public void giveGhostVote(Actor actor, String name) {
+	public void giveGhostVote(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.game.giveGhostVote(seatNamed(name).id());
+			session.game.giveGhostVote(seatId);
 		});
 	}
 
@@ -2763,18 +2673,18 @@ public final class Controller {
 
 	// ======================================================= reminder tokens
 
-	public void addToken(Actor actor, String name, String label, String effect) {
-		addToken(actor, name, label, effect, null);
+	public void addToken(Actor actor, int seatId, String label, String effect) {
+		addToken(actor, seatId, label, effect, null);
 	}
 
 	/**
 	 * Places a reminder token by a player. {@code source} is the character the token belongs to
 	 * (its picture comes from that character), or null/empty for a custom token (any text).
 	 */
-	public void addToken(Actor actor, String name, String label, String effect, String source) {
+	public void addToken(Actor actor, int seatId, String label, String effect, String source) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			String sourceId = source == null || source.isBlank() ? "" : character(source).id();
 			ReminderToken token = session.game.placeReminder(sourceId, requireText(label), seat.id(), effect(effect));
 			reply(actor, Line.Kind.FEEDBACK, "Token " + token.id() + " \"" + token.label() + "\" placed on " + seat.name() + ".");
@@ -2789,10 +2699,10 @@ public final class Controller {
 		});
 	}
 
-	public void moveToken(Actor actor, int tokenId, String seatName) {
+	public void moveToken(Actor actor, int tokenId, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.game.moveReminder(tokenId, seatNamed(seatName).id());
+			session.game.moveReminder(tokenId, seatId);
 		});
 	}
 
@@ -2890,11 +2800,11 @@ public final class Controller {
 	}
 
 	/** After the game: shows everyone a player's character (the Storyteller clicked them in the grimoire). */
-	public void reveal(Actor actor, String name) {
+	public void reveal(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			requireEnded();
-			Seat seat = seatNamed(name);
+			Seat seat = seat(seatId);
 			if (!revealSeat(seat, 0)) {
 				throw new GameRuleException(seat.name() + "'s character has been shown already.");
 			}
@@ -3039,11 +2949,6 @@ public final class Controller {
 
 	public List<String> scriptKeys() {
 		return List.copyOf(data.scripts().keySet());
-	}
-
-	/** The name of the player in a seat, for screens that send seat ids. */
-	public String seatNameOf(int seatId) {
-		return requireGame().seat(seatId).name();
 	}
 
 	public boolean isStoryteller(UUID playerId) {
@@ -3296,23 +3201,9 @@ public final class Controller {
 		}
 	}
 
-	/** A seat by player name: exact (ignoring case), or a unique beginning of a name. */
-	private Seat seatNamed(String name) {
-		Game game = requireGame();
-		String wanted = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
-		List<Seat> exact = game.seats().stream().filter(s -> s.name().toLowerCase(Locale.ROOT).equals(wanted)).toList();
-		if (exact.size() == 1) {
-			return exact.getFirst();
-		}
-		List<Seat> prefix = game.seats().stream().filter(s -> s.name().toLowerCase(Locale.ROOT).startsWith(wanted)).toList();
-		if (!wanted.isEmpty() && prefix.size() == 1) {
-			return prefix.getFirst();
-		}
-		if (prefix.size() > 1) {
-			throw new GameRuleException("\"" + name + "\" matches more than one player: "
-				+ prefix.stream().map(Seat::name).collect(Collectors.joining(", ")) + ".");
-		}
-		throw new GameRuleException("There is no player called \"" + name + "\" in the game.");
+	/** A seat by its id. */
+	private Seat seat(int seatId) {
+		return requireGame().seat(seatId);
 	}
 
 	/** A character by id or name, preferring the game's script. */

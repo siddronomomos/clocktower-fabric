@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
@@ -64,14 +65,14 @@ final class TownScreen extends Screen {
 		int bw = Math.min(112, (width - 24) / 4);
 		int x = width / 2 - (4 * bw + 12) / 2;
 		int y = height - 24;
-		addRenderableWidget(new CtButton(x, y, bw, 20, "Build circle here", () -> here(() -> ClientState.act("place.centre")))
+		addRenderableWidget(new CtButton(x, y, bw, 20, "Build circle here", () -> here(() -> ClientState.send(new Action.BuildCircleHere())))
 			.tooltip("The middle of the circle of seats is where you stand"));
 		addRenderableWidget(new CtButton(x + bw + 4, y, bw, 20, "Add place here…", () -> minecraft.setScreenAndShow(
 			new TextScreen(this, "A place's name (stand in its doorway, looking in)", "Graveyard, Church…", "",
-				name -> here(() -> ClientState.act("place.add", "name", name)))))
+				name -> here(() -> ClientState.send(new Action.AddPlace(name))))))
 			.tooltip("A public place with a door: by day, whoever walks in talks privately there. Stand in its doorway and look inside."));
 		addRenderableWidget(new CtButton(x + 2 * (bw + 4), y, bw, 20, "Show the doors", () -> {
-			ClientState.act("doors.show");
+			ClientState.send(new Action.ShowDoors());
 			minecraft.setScreenAndShow(null);
 		}).tooltip("Closes this and marks every door in the world for ten seconds"));
 		addRenderableWidget(new CtButton(x + 3 * (bw + 4), y, bw, 20, "Back", this::onClose));
@@ -161,9 +162,9 @@ final class TownScreen extends Screen {
 			g.text(font, Ui.fit(name, nameW - 4), left, y + 2, Ui.TEXT, false);
 			g.text(font, Ui.fit("door " + place.at() + ", in: " + (place.inside() == null ? "?" : place.inside()) + wide(place.width()),
 				left + w - 126 - x0), x0, y + 2, Ui.TEXT_DIM, false);
-			button(g, left + w - 122, y, 70, mx, my, inside, "Door here", Ui.TEXT, () -> here(() -> ClientState.act("place.add", "name", name)),
+			button(g, left + w - 122, y, 70, mx, my, inside, "Door here", Ui.TEXT, () -> here(() -> ClientState.send(new Action.AddPlace(name))),
 				List.of("Moves " + name + "'s door to where you stand: in the doorway, looking in"));
-			button(g, left + w - 48, y, 48, mx, my, inside, "Remove", 0xFFE08080, () -> ClientState.act("place.remove", "name", name),
+			button(g, left + w - 48, y, 48, mx, my, inside, "Remove", 0xFFE08080, () -> ClientState.send(new Action.RemovePlace(name)),
 				List.of("Removes " + name + " and its door"));
 			y += ROW;
 		}
@@ -217,10 +218,10 @@ final class TownScreen extends Screen {
 			tip.add(unset + ". Click to set it where you stand.");
 		}
 		button(g, x, y, main, mx, my, inside, label, set ? GREEN : Ui.TEXT_DIM,
-			() -> here(() -> ClientState.act("town.set", "what", what, "index", index)), tip);
+			() -> here(() -> ClientState.send(new Action.SetTownSpot(what, index, false))), tip);
 		if (set) {
 			button(g, x + main + 2, y, 12, mx, my, inside, "×", 0xFFE08080,
-				() -> ClientState.act("town.set", "what", what, "index", index, "clear", true), List.of("Clear it"));
+				() -> ClientState.send(new Action.SetTownSpot(what, index, true)), List.of("Clear it"));
 		}
 	}
 

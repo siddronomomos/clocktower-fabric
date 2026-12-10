@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -32,7 +33,7 @@ class GrimoireSyncTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 	}
 
@@ -55,7 +56,7 @@ class GrimoireSyncTest {
 	@Test
 	void playerStateHasNoOtherCharactersAlignmentsOrPrivateTokens() {
 		controller.start(host);
-		controller.addToken(host, "Player2", "Poisoned", "poisoned");
+		controller.addToken(host, chat.seat("Player2"), "Poisoned", "poisoned");
 		var state = stateOf(p(1));
 		assertEquals(Snapshot.Role.PLAYER, state.role());
 		assertEquals(0, state.publicTokens().size(), "private tokens stay private");
@@ -75,16 +76,16 @@ class GrimoireSyncTest {
 	@Test
 	void publicTokensReachPlayersWithTheirCharacter() {
 		controller.start(host);
-		controller.addToken(host, "Player3", "Poisoned", "poisoned", "poisoner");
+		controller.addToken(host, chat.seat("Player3"), "Poisoned", "poisoned", "poisoner");
 		var st = stateOf(host);
 		int tokenId = st.seats().get(2).tokens().get(0).id();
-		controller.handleAction(host, "{\"a\":\"token.public\",\"id\":" + tokenId + ",\"public\":true}");
+		controller.handleAction(host, new Action.SetTokenPublic(tokenId, true));
 		var token = stateOf(p(1)).publicTokens().get(0);
 		assertEquals("Poisoned", token.label());
 		assertEquals(3, token.seat());
 		assertEquals("poisoner", token.source());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("The Storyteller places a \"Poisoned\" token by Player3."));
-		controller.handleAction(host, "{\"a\":\"token.public\",\"id\":" + tokenId + ",\"public\":false}");
+		controller.handleAction(host, new Action.SetTokenPublic(tokenId, false));
 		assertEquals(0, stateOf(p(1)).publicTokens().size(), "only while the Storyteller says so");
 		assertTrue(chat.received(host.id(), "\"Poisoned\" is now private."));
 	}
@@ -104,20 +105,20 @@ class GrimoireSyncTest {
 	@Test
 	void openPromptAndWarningsAreInTheStorytellersState() {
 		controller.start(host);
-		controller.handleAction(host, "{\"a\":\"prompt\",\"seat\":2}");
+		controller.handleAction(host, new Action.OpenPrompt(2));
 		var prompt = stateOf(host).prompt();
 		assertEquals(2, prompt.seat());
 		assertEquals(1, prompt.max());
-		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[1]}");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(1), List.of()));
 		assertTrue(stateOf(host).prompt() == null || stateOf(host).prompt().seat() != 2,
 			"closed once worked out (the night helper may have the next player's open)");
 		assertEquals("Place \"Poisoned\" on Player1 (until dusk)",
 			stateOf(host).suggestions().get(0).text());
 
-		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
 		var warning = stateOf(host).warning();
 		assertEquals("Player2 has already acted tonight.", warning.lines().get(0));
-		controller.handleAction(host, "{\"a\":\"confirm\",\"id\":" + warning.id() + "}");
+		controller.handleAction(host, new Action.Confirm(warning.id()));
 		assertNull(stateOf(host).warning());
 	}
 
@@ -125,10 +126,10 @@ class GrimoireSyncTest {
 	@Test
 	void playersNotesAndTokensAreTheirsAloneAndSurviveAReconnect() {
 		controller.start(host);
-		controller.handleAction(p(1), "{\"a\":\"guess\",\"seat\":2,\"character\":\"Poisoner\"}");
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"Poisoned\",\"source\":\"Poisoner\"}");
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":3,\"label\":\"claims Ravenkeeper\",\"source\":\"\"}");
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":5,\"label\":\"trust\"}");
+		controller.handleAction(p(1), new Action.Guess(2, "Poisoner"));
+		controller.handleAction(p(1), new Action.AddNote(2, "Poisoned", "Poisoner"));
+		controller.handleAction(p(1), new Action.AddNote(3, "claims Ravenkeeper", ""));
+		controller.handleAction(p(1), new Action.AddNote(5, "trust", null));
 		var mine = stateOf(p(1));
 		assertEquals("poisoner", mine.guesses().get(2));
 		var notes = mine.notes();
@@ -140,17 +141,17 @@ class GrimoireSyncTest {
 		assertFalse(SnapshotJson.write(stateOf(host)).contains("claims Ravenkeeper"), "not even the Storyteller sees them");
 
 		int id = notes.get(0).id();
-		controller.handleAction(p(1), "{\"a\":\"note.move\",\"id\":" + id + ",\"seat\":4}");
+		controller.handleAction(p(1), new Action.MoveNote(id, 4));
 		var moved = stateOf(p(1)).notes().get(0);
 		assertEquals(4, moved.seat());
 		assertEquals("poisoner", moved.source(), "moving keeps its character");
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"X\",\"source\":\"nobody\"}");
+		controller.handleAction(p(1), new Action.AddNote(2, "X", "nobody"));
 		assertEquals("Unknown character \"nobody\".", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
 
 		controller.playerLeft(p(1).id());
 		controller.playerJoined(p(1).id(), p(1).name());
 		assertEquals("trust", stateOf(p(1)).notes().get(2).label(), "kept through a reconnect");
-		controller.handleAction(p(1), "{\"a\":\"note.remove\",\"id\":" + id + "}");
+		controller.handleAction(p(1), new Action.RemoveNote(id));
 		assertEquals(2, stateOf(p(1)).notes().size());
 	}
 
@@ -158,11 +159,11 @@ class GrimoireSyncTest {
 	void playersVoteFromTheirGrimoire() {
 		controller.start(host);
 		controller.next(host);
-		controller.nominate(host, "Player1", "Player2");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		var vote = stateOf(p(3)).vote();
 		assertTrue(vote.canVote());
 		assertFalse(vote.myHand());
-		controller.handleAction(p(3), "{\"a\":\"vote\",\"raised\":true}");
+		controller.handleAction(p(3), new Action.Vote(true));
 		assertTrue(stateOf(p(3)).vote().myHand());
 		assertEquals(1, stateOf(p(5)).vote().hands().size());
 	}
@@ -170,7 +171,7 @@ class GrimoireSyncTest {
 	@Test
 	void screensCantDoMoreThanCommands() {
 		controller.start(host);
-		controller.handleAction(p(1), "{\"a\":\"kill\",\"seat\":2}");
+		controller.handleAction(p(1), new Action.Kill(2, false));
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("Only the Storyteller"));
 		controller.handleAction(p(1), "{\"a\":\"teleport\"}");
 		assertEquals("Unknown action \"teleport\".", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());

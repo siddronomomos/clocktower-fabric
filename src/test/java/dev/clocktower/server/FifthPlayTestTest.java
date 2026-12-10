@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Phase;
 import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
@@ -54,7 +55,7 @@ class FifthPlayTestTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), characters[i - 1]);
+			controller.assign(host, chat.seat(p.name()), characters[i - 1]);
 		}
 	}
 
@@ -93,7 +94,7 @@ class FifthPlayTestTest {
 	}
 
 	private void doItAnyway() {
-		controller.handleAction(host, "{\"a\":\"confirm\",\"id\":" + state().warning().id() + "}");
+		controller.handleAction(host, new Action.Confirm(state().warning().id()));
 	}
 
 	private long toldInChat(Actor who, String text) {
@@ -118,7 +119,7 @@ class FifthPlayTestTest {
 		// A Baron with five Townsfolk and no Outsiders: he wants two Outsiders in place of two Townsfolk.
 		seated("empath", "baron", "washerwoman", "imp", "investigator", "chef", "librarian");
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, "{\"a\":\"start\"}");
+		controller.handleAction(host, new Action.Start());
 		assertEquals(Phase.SETUP, phase(), "nothing has happened yet");
 		assertTrue(warning().contains("Expected 2 Outsiders for 7 players, found 0."), warning());
 		assertTrue(warning().contains("Expected 3 Townsfolk for 7 players, found 5."), warning());
@@ -132,7 +133,7 @@ class FifthPlayTestTest {
 	@Test
 	void aGameWithNoCircleBuiltSaysSoBeforeItStarts() {
 		seated("empath", "poisoner", "washerwoman", "imp", "investigator", "chef", "librarian");
-		controller.handleAction(host, "{\"a\":\"start\"}");
+		controller.handleAction(host, new Action.Start());
 		assertEquals(Phase.SETUP, phase());
 		assertTrue(warning().contains("No circle is built in this world"), warning());
 		doItAnyway();
@@ -143,7 +144,7 @@ class FifthPlayTestTest {
 	void theUsualNumbersInACircleStartAtOnce() {
 		seated("empath", "poisoner", "washerwoman", "imp", "investigator", "chef", "librarian");
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, "{\"a\":\"start\"}");
+		controller.handleAction(host, new Action.Start());
 		assertEquals(Phase.FIRST_NIGHT, phase());
 		assertEquals("", warning());
 	}
@@ -161,7 +162,7 @@ class FifthPlayTestTest {
 	@Test
 	void theDemonIsToldNothingUntilTheStorytellerHasSeenThatTheBluffsAreMissing() {
 		started();
-		controller.handleAction(host, "{\"a\":\"demoninfo\"}");
+		controller.handleAction(host, new Action.DemonInfo());
 		assertTrue(warning().contains("No bluffs are chosen for the Demon"), warning());
 		assertEquals(0, toldInChat(p(4), "Your Minions are"), "nothing has been told yet");
 		doItAnyway();
@@ -172,8 +173,8 @@ class FifthPlayTestTest {
 	@Test
 	void twoBluffsOfThreeAreSaidToo() {
 		started();
-		controller.handleAction(host, "{\"a\":\"bluffs\",\"characters\":[\"soldier\",\"mayor\"]}");
-		controller.handleAction(host, "{\"a\":\"demoninfo\"}");
+		controller.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor")));
+		controller.handleAction(host, new Action.DemonInfo());
 		assertTrue(warning().contains("Only 2 of the 3 bluffs are chosen for the Demon."), warning());
 		assertEquals(0, toldInChat(p(4), "Your Minions are"));
 	}
@@ -181,7 +182,7 @@ class FifthPlayTestTest {
 	@Test
 	void choosingNoBluffsIsSaidInWords() {
 		started();
-		controller.handleAction(host, "{\"a\":\"bluffs\",\"characters\":[]}");
+		controller.handleAction(host, new Action.Bluffs(List.of()));
 		assertTrue(chat.received(host.id(), "No Demon bluffs are chosen now."));
 		assertFalse(chat.received(host.id(), "Demon bluffs: ."));
 	}
@@ -199,16 +200,16 @@ class FifthPlayTestTest {
 	@Test
 	void minionAndDemonInfoAreNightCardsToo() {
 		started();
-		controller.handleAction(host, "{\"a\":\"bluffs\",\"characters\":[\"soldier\",\"mayor\",\"monk\"]}");
+		controller.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor", "monk")));
 		chat.opened.clear();
-		controller.handleAction(host, "{\"a\":\"minioninfo\"}");
+		controller.handleAction(host, new Action.MinionInfo());
 		assertEquals(List.of("this_is_the_demon: Player4"), cardsOf(p(2)), "the Minion's card shows the Demon");
 		assertTrue(chat.opened.contains(p(2).id() + " cards -1"), "and it opens on their screen");
 		assertTrue(chat.cards.contains(p(2).id() + ": This is the Demon: Player4"), chat.cards.toString());
 		assertEquals(1, toldInChat(p(2), "The Demon is: Player4."), "told in words once");
 		assertEquals(0, toldInChat(p(2), "This is the Demon"), "and not a second time for the card");
 
-		controller.handleAction(host, "{\"a\":\"demoninfo\"}");
+		controller.handleAction(host, new Action.DemonInfo());
 		assertEquals(List.of("these_are_your_minions: Player2", "not_in_play: Soldier, Mayor, Monk"), cardsOf(p(4)));
 		assertTrue(chat.opened.contains(p(4).id() + " cards -1"));
 		assertEquals(1, toldInChat(p(4), "These characters are not in play: Soldier, Mayor, Monk."));
@@ -222,11 +223,11 @@ class FifthPlayTestTest {
 	void aNightCardIsInTheChatOnceAndTheAnswerIsKeptWithIt() {
 		started();
 		int first = seatOf(1);
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":" + first + ",\"card\":\"make_a_choice\",\"items\":[]}");
+		controller.handleAction(host, new Action.ShowCard(first, "make_a_choice", List.of()));
 		assertEquals(1, toldInChat(p(1), "Make a choice"), "the card's words, once");
 		assertTrue(chat.cards.contains(p(1).id() + ": Make a choice"), "the card itself goes on their screen: " + chat.cards);
 
-		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":\"" + seatOf(3) + "\"}]}");
+		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.player(seatOf(3)))));
 		assertTrue(chat.received(p(1).id(), "Sent to the Storyteller: Player3"));
 		var told = chat.lastState(p(1).id()).inbox();
 		assertEquals("You answered: Player3", told.getLast(), "kept with what they were told");
@@ -249,12 +250,12 @@ class FifthPlayTestTest {
 	void aDeadPlayerIsToldTheirHandIsTheirOneVote() {
 		started();
 		controller.next(host); // day 1
-		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":" + seatOf(3) + "}");
-		controller.nominate(host, "Player1", "Player2");
+		controller.handleAction(host, new Action.Kill(seatOf(3), false));
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		chat.clear();
-		controller.handleAction(p(5), "{\"a\":\"vote\",\"raised\":true}");
+		controller.handleAction(p(5), new Action.Vote(true));
 		assertFalse(chat.received(p(5).id(), "your one vote"), "the living vote as often as they like");
-		controller.handleAction(p(3), "{\"a\":\"vote\",\"raised\":true}");
+		controller.handleAction(p(3), new Action.Vote(true));
 		assertTrue(chat.received(p(3).id(), "You are dead: this is your one vote."), chat.texts(p(3).id()).toString());
 	}
 
@@ -275,7 +276,7 @@ class FifthPlayTestTest {
 		assertEquals(List.of(), seatNames(), "a new game has an empty circle");
 		assertEquals(7, state().lastCircle(), "and offers the seven who just played");
 		chat.clear();
-		controller.handleAction(host, "{\"a\":\"seat.again\"}");
+		controller.handleAction(host, new Action.SameSeatsAgain());
 		assertEquals(List.of("Player1", "Player2", "Player3", "Player4", "Player5", "Player6", "Player7"), seatNames());
 		assertTrue(chat.received(host.id(), "7 players seated as in the last game."), chat.texts(host.id()).toString());
 		assertNull(state().lastCircle(), "offered for an empty circle only");
@@ -283,7 +284,7 @@ class FifthPlayTestTest {
 			assertNull(seat.character(), "nobody keeps a character: " + seat);
 		}
 		// Once only: the circle has to be empty.
-		controller.handleAction(host, "{\"a\":\"seat.again\"}");
+		controller.handleAction(host, new Action.SameSeatsAgain());
 		assertTrue(chat.texts(host.id()).getLast().contains("The circle has seats already"), chat.texts(host.id()).getLast());
 	}
 
@@ -294,7 +295,7 @@ class FifthPlayTestTest {
 		Actor next = new Actor(p(3).id(), "Player3", true);
 		controller.newGame(next, "tb");
 		assertEquals(6, chat.lastState(next.id()).lastCircle());
-		controller.handleAction(next, "{\"a\":\"seat.again\"}");
+		controller.handleAction(next, new Action.SameSeatsAgain());
 		List<String> names = new ArrayList<>();
 		chat.lastState(next.id()).seats().forEach(s -> names.add(s.name()));
 		assertEquals(List.of("Player1", "Player2", "Player4", "Player5", "Player6", "Player7"), names);
@@ -304,16 +305,16 @@ class FifthPlayTestTest {
 	void withNoGameBeforeThereIsNobodyToSeatAgain() {
 		controller.newGame(host, "tb");
 		assertEquals(0, state().lastCircle());
-		controller.handleAction(host, "{\"a\":\"seat.again\"}");
+		controller.handleAction(host, new Action.SameSeatsAgain());
 		assertTrue(chat.texts(host.id()).getLast().contains("No game was played before this one."), chat.texts(host.id()).getLast());
 	}
 
 	@Test
 	void whoTakesASeatIsSaidByItsPlaceInTheCircle() {
 		controller.newGame(host, "tb");
-		controller.handleAction(host, "{\"a\":\"seat.add\"}");
-		controller.handleAction(host, "{\"a\":\"seat.add\"}");
-		controller.handleAction(host, "{\"a\":\"remove\",\"seat\":" + state().seats().get(0).id() + "}");
+		controller.handleAction(host, new Action.AddSeat());
+		controller.handleAction(host, new Action.AddSeat());
+		controller.handleAction(host, new Action.RemovePlayer(state().seats().get(0).id()));
 		assertEquals(List.of("Seat 1"), seatNames(), "the one seat left is the first");
 		Actor ann = new Actor(UUID.randomUUID(), "Ann", false);
 		controller.addPlayer(host, ann.id(), ann.name());
@@ -349,7 +350,7 @@ class FifthPlayTestTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
 		controller.next(host);
-		controller.execute(host, "Player5", true);
+		controller.execute(host, chat.seat("Player5"), true);
 		controller.next(host);
 		assertEquals(Phase.NIGHT, phase());
 		String step = current();
@@ -374,13 +375,13 @@ class FifthPlayTestTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
 		// The Poisoner's token: a suggestion like any other, and the space bar's.
-		controller.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[1]}");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(1), List.of()));
 		assertFalse(state().suggestions().isEmpty());
 		for (var s : state().suggestions()) {
 			assertFalse(s.ends(), s.toString());
 		}
 		controller.next(host);
-		controller.execute(host, "Player5", true);
+		controller.execute(host, chat.seat("Player5"), true);
 		controller.next(host);
 		assertEquals(Phase.NIGHT, phase());
 		// The Saint's execution waits into the night, where the space bar is the first button: but never this one's.

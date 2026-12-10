@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -68,7 +69,7 @@ class UiSamples {
 		c.deal(host);
 		c.start(host);
 		c.next(host);
-		c.kill(host, "Grumm");
+		c.kill(host, chat.seat("Grumm"));
 		Actor jeb = players.get(3);
 		String[] guesses = {"imp", "washerwoman", "poisoner", null, "empath", "butler", "slayer", "baron"};
 		for (int i = 0; i < guesses.length; i++) {
@@ -76,14 +77,14 @@ class UiSamples {
 				c.guess(jeb, i + 1, guesses[i]);
 			}
 		}
-		c.addToken(host, "Papa", "Poisoned", "poisoned", "poisoner");
-		c.addToken(host, "Moo", "Red herring", "none", "fortuneteller");
-		c.addToken(host, "Kat", "Is the Drunk", "drunk", "drunk");
-		c.addToken(host, "Kat", "said they're the Chef", "none", null);
-		c.addToken(host, "Steve", "Safe", "protected", "monk");
-		c.addToken(host, "Steve", "Townsfolk", "none", "washerwoman");
-		c.addToken(host, "Steve", "Wrong", "none", "washerwoman");
-		c.nominate(host, "Notch", "Papa");
+		c.addToken(host, chat.seat("Papa"), "Poisoned", "poisoned", "poisoner");
+		c.addToken(host, chat.seat("Moo"), "Red herring", "none", "fortuneteller");
+		c.addToken(host, chat.seat("Kat"), "Is the Drunk", "drunk", "drunk");
+		c.addToken(host, chat.seat("Kat"), "said they're the Chef", "none", null);
+		c.addToken(host, chat.seat("Steve"), "Safe", "protected", "monk");
+		c.addToken(host, chat.seat("Steve"), "Townsfolk", "none", "washerwoman");
+		c.addToken(host, chat.seat("Steve"), "Wrong", "none", "washerwoman");
+		c.nominate(host, chat.seat("Notch"), chat.seat("Papa"));
 		for (Actor voter : players.subList(4, 9)) {
 			c.vote(voter, true);
 		}
@@ -115,8 +116,8 @@ class UiSamples {
 		write("9n-storyteller-12-official-npcs-closed.json", chat, host.id());
 		write("9o-storyteller-12-official-bluffs-scriptsheet.json", chat, host.id());
 		write("9p-storyteller-12-official-text-closed-cog.json", chat, host.id());
-		c.handleAction(jeb, "{\"a\":\"mybluff\",\"slot\":0,\"character\":\"washerwoman\"}");
-		c.handleAction(jeb, "{\"a\":\"mybluff\",\"slot\":2,\"character\":\"soldier\"}");
+		c.handleAction(jeb, new Action.MyBluff(0, "washerwoman"));
+		c.handleAction(jeb, new Action.MyBluff(2, "soldier"));
 		write("9q-player-12-official-bluffs-firstnightwide.json", chat, jeb.id());
 		write("9r-player-12-official-closed.json", chat, jeb.id());
 
@@ -127,8 +128,8 @@ class UiSamples {
 		for (int i = 0; i < 7; i++) {
 			setup.addPlayer(host, UUID.randomUUID(), NAMES[i]);
 		}
-		setup.handleAction(host, "{\"a\":\"seat.add\"}");
-		setup.handleAction(host, "{\"a\":\"seat.add\"}");
+		setup.handleAction(host, new Action.AddSeat());
+		setup.handleAction(host, new Action.AddSeat());
 		write("9u-storyteller-setup-seatsmode-closed.json", setupChat, host.id());
 		write("9v-storyteller-setup-charpick.json", setupChat, host.id());
 		write("9w-storyteller-setup-edition.json", setupChat, host.id());
@@ -147,7 +148,7 @@ class UiSamples {
 		n.deal(host);
 		n.start(host);
 		n.next(host);
-		n.kill(host, NAMES[7]); // with this deal, the Monk: greyed tonight, "dead"
+		n.kill(host, nightChat.seat(NAMES[7])); // with this deal, the Monk: greyed tonight, "dead"
 		n.next(host); // night 2
 		// As the night begins the helper is on its first step: the Poisoner, whose choice it waits for.
 		write("9i0-storyteller-12-official-night-helper-ask.json", nightChat, host.id());
@@ -169,20 +170,19 @@ class UiSamples {
 				// The Poisoner is asked (the "Choose a player" card, from the list): the helper waits for their answer. They
 				// answer on their card: the poison is there to apply, and the helper has moved on.
 				Actor poisonerPlayer = new Actor(UUID.fromString(poisoner.uuid()), poisoner.name(), false);
-				n.handleAction(host, "{\"a\":\"card\",\"seat\":" + poisoner.id() + ",\"card\":\"choose_a_player\",\"items\":[]}");
+				n.handleAction(host, new Action.ShowCard(poisoner.id(), "choose_a_player", List.of()));
 				write("9i0b-storyteller-12-official-night-helper-asked.json", nightChat, host.id());
-				n.handleAction(poisonerPlayer, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":" + seatId + "}]}");
+				n.handleAction(poisonerPlayer, new Action.ReplyToCard(List.of(Action.CardItem.player(seatId))));
 				write("9i1-storyteller-12-official-night-helper-apply.json", nightChat, host.id());
-				n.handleAction(host, "{\"a\":\"apply\",\"id\":"
-					+ nightChat.lastState(host.id()).suggestions().get(0).id() + "}");
+				n.handleAction(host, new Action.ApplySuggestion(nightChat.lastState(host.id()).suggestions().get(0).id()));
 			} else {
-				n.addToken(host, reader.name(), "Poisoned", "poisoned", "poisoner");
+				n.addToken(host, nightChat.seat(reader.name()), "Poisoned", "poisoned", "poisoner");
 			}
 			// On to the player who learns something: poisoned, so the true answer comes with what may change it.
-			n.handleAction(host, "{\"a\":\"night.go\",\"key\":\"" + stepKey(nightChat.lastState(host.id()), seatId) + "\"}");
+			n.handleAction(host, new Action.GoToNightStep(stepKey(nightChat.lastState(host.id()), seatId)));
 			String id = reader.character().id();
 			if (id.equals("fortuneteller")) {
-				n.handleAction(host, "{\"a\":\"act\",\"seat\":" + seatId + ",\"targets\":[1,2]}");
+				n.handleAction(host, new Action.WorkOut(seatId, List.of(1, 2), List.of()));
 			}
 		}
 		write("9i-storyteller-12-official-night-helper.json", nightChat, host.id());
@@ -201,10 +201,9 @@ class UiSamples {
 		if (woken != null) {
 			int seat = woken.id();
 			Actor player = new Actor(UUID.fromString(woken.uuid()), woken.name(), false);
-			n.handleAction(host, "{\"a\":\"card\",\"seat\":" + seat + ",\"card\":\"use_your_ability\",\"items\":[]}");
-			n.handleAction(player, "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"},{\"k\":\"player\",\"v\":1},{\"k\":\"player\",\"v\":2}]}");
-			n.handleAction(host, "{\"a\":\"card\",\"seat\":" + seat + ",\"card\":\"this_player_is\",\"items\":["
-				+ "{\"k\":\"player\",\"v\":1},{\"k\":\"character\",\"v\":\"imp\"},{\"k\":\"word\",\"v\":\"Evil\"}]}");
+			n.handleAction(host, new Action.ShowCard(seat, "use_your_ability", List.of()));
+			n.handleAction(player, new Action.ReplyToCard(List.of(Action.CardItem.word("Yes"), Action.CardItem.player(1), Action.CardItem.player(2))));
+			n.handleAction(host, new Action.ShowCard(seat, "this_player_is", List.of(Action.CardItem.player(1), Action.CardItem.character("imp"), Action.CardItem.word("Evil"))));
 			write("9k-storyteller-12-official-nightcard-exchange.json", nightChat, host.id());
 			write("9l-player-12-official-mycards.json", nightChat, player.id());
 		}
@@ -217,19 +216,19 @@ class UiSamples {
 		Controller c = big.controller();
 		c.deal(big.host());
 		c.start(big.host());
-		c.addToken(big.host(), "Papa", "Poisoned", "poisoned");
-		c.addToken(big.host(), "Papa", "Is the Demon", "none");
-		c.addToken(big.host(), "Papa", "Red herring", "none");
-		c.addToken(big.host(), "Notch", "Protected", "protected");
+		c.addToken(big.host(), big.chat().seat("Papa"), "Poisoned", "poisoned");
+		c.addToken(big.host(), big.chat().seat("Papa"), "Is the Demon", "none");
+		c.addToken(big.host(), big.chat().seat("Papa"), "Red herring", "none");
+		c.addToken(big.host(), big.chat().seat("Notch"), "Protected", "protected");
 		c.next(big.host());
-		c.kill(big.host(), "Alex");
-		c.kill(big.host(), "Lily");
-		c.nominate(big.host(), "Notch", "Papa");
+		c.kill(big.host(), big.chat().seat("Alex"));
+		c.kill(big.host(), big.chat().seat("Lily"));
+		c.nominate(big.host(), big.chat().seat("Notch"), big.chat().seat("Papa"));
 		for (String voter : List.of("jeb_", "Dinnerbone", "Steve", "Grumm", "Moo", "Kat", "Alex", "Bo", "TheChosenOne")) {
 			c.vote(big.players().stream().filter(p -> p.name().equals(voter)).findFirst().orElseThrow(), true);
 		}
 		c.closeVote(big.host());
-		c.nominate(big.host(), "TheOneAndOnly", "Kat");
+		c.nominate(big.host(), big.chat().seat("TheOneAndOnly"), big.chat().seat("Kat"));
 		for (String voter : List.of("jeb_", "Dinnerbone", "Moo")) {
 			c.vote(big.players().stream().filter(p -> p.name().equals(voter)).findFirst().orElseThrow(), true);
 		}
@@ -252,9 +251,9 @@ class UiSamples {
 		Controller n = night.controller();
 		n.deal(night.host());
 		n.start(night.host());
-		n.handleAction(night.host(), "{\"a\":\"prompt\",\"seat\":2}");
-		n.kill(night.host(), "Papa");
-		n.handleAction(night.host(), "{\"a\":\"wake\",\"seat\":3}");
+		n.handleAction(night.host(), new Action.OpenPrompt(2));
+		n.kill(night.host(), night.chat().seat("Papa"));
+		n.handleAction(night.host(), new Action.Wake(3));
 		write("3-storyteller-9-night.json", night.chat(), night.host().id());
 		write("6-storyteller-9-night-selected.json", night.chat(), night.host().id());
 
@@ -272,7 +271,7 @@ class UiSamples {
 		small.controller().start(small.host());
 		small.controller().next(small.host());
 		write("5-player-5-day.json", small.chat(), small.players().get(0).id());
-		small.controller().nominate(small.host(), "Notch", "Papa");
+		small.controller().nominate(small.host(), small.chat().seat("Notch"), small.chat().seat("Papa"));
 		write("8-storyteller-5-day-selected.json", small.chat(), small.host().id());
 
 		// A day with two hands up to speak, one of them a player whose alignment changed without their being told.
@@ -288,7 +287,7 @@ class UiSamples {
 				papaIs = e.team();
 			}
 		}
-		talk.controller().setTeam(talk.host(), "Papa", papaIs == Team.GOOD ? "evil" : "good");
+		talk.controller().setTeam(talk.host(), talk.chat().seat("Papa"), papaIs == Team.GOOD ? "evil" : "good");
 		write("8b-storyteller-5-day-hands-selected.json", talk.chat(), talk.host().id());
 		write("8e-storyteller-5-day-shortmenu-closed.json", talk.chat(), talk.host().id());
 		write("8c-player-5-day-hands.json", talk.chat(), talk.players().get(0).id());
@@ -333,41 +332,40 @@ class UiSamples {
 			at[2] = -70;
 			yaw[0] = 180;
 			if (i != 3) {
-				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":" + i + "}");
+				c.handleAction(host, new Action.SetTownSpot("home", i, false));
 			}
 			at[2] = -66;
 			if (i != 3 && i != 4) {
-				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":" + i + "}");
+				c.handleAction(host, new Action.SetTownSpot("door", i, false));
 			}
 		}
 		at[0] = 126;
 		at[2] = -40;
-		c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"seat\",\"index\":2}");
+		c.handleAction(host, new Action.SetTownSpot("seat", 2, false));
 		at[0] = 88;
 		at[2] = -20;
 		yaw[0] = 90;
-		c.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Graveyard\"}");
+		c.handleAction(host, new Action.AddPlace("Graveyard"));
 		at[0] = 140;
 		yaw[0] = 270;
-		c.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Church\"}");
+		c.handleAction(host, new Action.AddPlace("Church"));
 		write("9y-storyteller-setup-town.json", chat, host.id());
 
 		// The chooser with the Drunk chosen: it is an Outsider of the town, and one more Townsfolk is dealt.
-		c.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[\"washerwoman\",\"librarian\",\"chef\",\"empath\",\"monk\",\"slayer\","
-			+ "\"spy\",\"imp\",\"drunk\"]}");
+		c.handleAction(host, new Action.DealChosen(List.of("washerwoman", "librarian", "chef", "empath", "monk", "slayer", "spy", "imp", "drunk")));
 		write("9y2-storyteller-setup-charpick-drunk.json", chat, host.id());
 		write("9y3-storyteller-setup-drunk-token-closed.json", chat, host.id());
 
 		// A night: the Storyteller shows the Spy the Grimoire.
-		c.handleAction(host, "{\"a\":\"bluffs\",\"characters\":[\"soldier\",\"mayor\",\"ravenkeeper\"]}");
+		c.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor", "ravenkeeper")));
 		c.start(host);
-		c.addToken(host, "Papa", "Poisoned", "poisoned", "poisoner");
+		c.addToken(host, chat.seat("Papa"), "Poisoned", "poisoned", "poisoner");
 		Actor spy = null;
 		for (var e : chat.lastState(host.id()).seats()) {
 			if (e.character().id().equals("spy")) {
 				String name = e.name();
 				spy = players.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();
-				c.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":" + e.id() + "}");
+				c.handleAction(host, new Action.ShowGrimoire(e.id(), false));
 			}
 		}
 		assertNotNull(spy);
@@ -380,7 +378,7 @@ class UiSamples {
 		write("9z0-storyteller-ended-reveal-begins-closed.json", chat, host.id());
 		write("9z1-player-ended-reveal-begins-closed.json", chat, players.get(0).id());
 		for (int seat : new int[] {2, 5, 7}) {
-			c.handleAction(host, "{\"a\":\"show.character\",\"seat\":" + seat + "}");
+			c.handleAction(host, new Action.RevealCharacter(seat));
 		}
 		// (A token turns over in the grimoires when its reveal's light lands on the seat.)
 		for (int i = 0; i < Controller.REVEAL_TURNS; i++) {
@@ -389,7 +387,7 @@ class UiSamples {
 		write("9za-storyteller-ended-reveal.json", chat, host.id());
 		write("9zb-storyteller-ended-reveal-closed.json", chat, host.id());
 		write("9zc-player-ended-reveal-closed.json", chat, players.get(0).id());
-		c.handleAction(host, "{\"a\":\"show.result\"}");
+		c.handleAction(host, new Action.ShowResult());
 		write("9zd-storyteller-ended-reveal-result-closed.json", chat, host.id());
 		write("9ze-player-ended-reveal-result-closed.json", chat, players.get(0).id());
 		assertTrue(Files.exists(OUT.resolve("9ze-player-ended-reveal-result-closed.json")));
@@ -406,14 +404,14 @@ class UiSamples {
 			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), characters[i]);
+			controller.assign(host, chat.seat(p.name()), characters[i]);
 		}
 		controller.start(host);
 		return new Table(controller, chat, host, players);
 	}
 
 	private static void nightStep(Table t, int seat) {
-		t.controller().handleAction(t.host(), "{\"a\":\"night.go\",\"key\":\"" + stepKey(t.chat().lastState(t.host().id()), seat) + "\"}");
+		t.controller().handleAction(t.host(), new Action.GoToNightStep(stepKey(t.chat().lastState(t.host().id()), seat)));
 	}
 
 	/** The key of a player's step in tonight's order, as the night helper's list has it. */
@@ -434,37 +432,37 @@ class UiSamples {
 		Actor host = t.host();
 		// The first night: the Sailor drinks with the Chambermaid; either may be the drunk one.
 		nightStep(t, 2);
-		c.handleAction(host, "{\"a\":\"act\",\"seat\":2,\"targets\":[3]}");
+		c.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
 		write("9i2-storyteller-9-night-helper-eitheror.json", t.chat(), host.id());
-		c.handleAction(host, "{\"a\":\"apply\",\"id\":" + t.chat().lastState(host.id()).suggestions().get(0).id() + "}");
+		c.handleAction(host, new Action.ApplySuggestion(t.chat().lastState(host.id()).suggestions().get(0).id()));
 		// The Courtier: a character, and no player.
 		nightStep(t, 9);
 		write("9i3-storyteller-9-night-helper-character-only.json", t.chat(), host.id());
 		// The Devil's Advocate protects the Fool, who is then marked for execution: dusk warns.
-		c.handleAction(host, "{\"a\":\"act\",\"seat\":7,\"targets\":[6]}");
+		c.handleAction(host, new Action.WorkOut(7, List.of(6), List.of()));
 		for (var e : t.chat().lastState(host.id()).suggestions()) {
-			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
+			c.handleAction(host, new Action.ApplySuggestion(e.id()));
 		}
 		c.next(host);
-		c.handleAction(host, "{\"a\":\"mark\",\"seat\":6}");
+		c.handleAction(host, new Action.Mark(6));
 		c.next(host);
 		write("9i4-storyteller-9-night-helper-execution-warning.json", t.chat(), host.id());
-		c.handleAction(host, "{\"a\":\"warning.dismiss\"}");
-		c.handleAction(host, "{\"a\":\"mark\"}");
-		c.kill(host, NAMES[4]); // the Moonchild dies by day
+		c.handleAction(host, new Action.DismissWarning());
+		c.handleAction(host, new Action.Mark(null));
+		c.kill(host, t.chat().seat(NAMES[4])); // the Moonchild dies by day
 		c.next(host);
 		for (var e : t.chat().lastState(host.id()).suggestions()) {
-			c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
+			c.handleAction(host, new Action.ApplySuggestion(e.id()));
 		}
 		// Night 2. The Gambler: a player and a character.
 		nightStep(t, 1);
 		write("9i5-storyteller-9-night-helper-character.json", t.chat(), host.id());
 		// The Po attacks the Fool: the kill, or the token that says their one time is spent.
-		c.handleAction(host, "{\"a\":\"act\",\"seat\":4,\"targets\":[6]}");
+		c.handleAction(host, new Action.WorkOut(4, List.of(6), List.of()));
 		write("9i6-storyteller-9-night-helper-fool.json", t.chat(), host.id());
 		for (var e : t.chat().lastState(host.id()).suggestions()) {
 			if (e.text().startsWith("Or ")) {
-				c.handleAction(host, "{\"a\":\"apply\",\"id\":" + e.id() + "}");
+				c.handleAction(host, new Action.ApplySuggestion(e.id()));
 			}
 		}
 		// The dead Moonchild's step: who they chose is the Storyteller's to enter.
@@ -481,7 +479,7 @@ class UiSamples {
 		// (the space bar is the night helper's, and doesn't end a game).
 		Table saint = seated("tb", "empath", "poisoner", "washerwoman", "imp", "saint", "chef", "librarian");
 		saint.controller().next(saint.host());
-		saint.controller().execute(saint.host(), NAMES[4], true);
+		saint.controller().execute(saint.host(), saint.chat().seat(NAMES[4]), true);
 		saint.controller().next(saint.host());
 		write("9i9-storyteller-7-night-helper-ends-game.json", saint.chat(), saint.host().id());
 	}
@@ -521,18 +519,18 @@ class UiSamples {
 			// A row of houses to the north: each home's spot, and its door four blocks south of it (the house to the north).
 			for (int i = 0; i < count; i++) {
 				at.put(host.id(), new Players.Location("minecraft:overworld", 100.5 + i * 9, 64, -70.5, 180));
-				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":" + i + "}");
+				c.handleAction(host, new Action.SetTownSpot("home", i, false));
 				at.put(host.id(), new Players.Location("minecraft:overworld", 100.5 + i * 9, 64, -66.5, 180));
-				c.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":" + i + "}");
+				c.handleAction(host, new Action.SetTownSpot("door", i, false));
 			}
 			// The church, further south, its door looking east.
 			at.put(host.id(), new Players.Location("minecraft:overworld", 60.5, 64, -30.5, 270));
-			c.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Church\"}");
+			c.handleAction(host, new Action.AddPlace("Church"));
 			at.put(host.id(), new Players.Location("minecraft:overworld", 0.5, 64, 0.5));
 			c.deal(host);
 			c.start(host);
 			c.tick();
-			c.handleAction(host, "{\"a\":\"everyone.home\"}");
+			c.handleAction(host, new Action.EveryoneHome());
 			for (int i = 0; i < count; i++) {
 				at.put(players.get(i).id(), new Players.Location("minecraft:overworld", 100.5 + i * 9, 64, -70.5));
 			}

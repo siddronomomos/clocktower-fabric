@@ -10,6 +10,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.action.Action;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
 import java.util.UUID;
@@ -66,13 +67,13 @@ public final class ClocktowerCommands {
 			// The buttons of the Storyteller's chat lines (the night order, a raised hand, a ping) run these. The controller
 			// refuses them from anyone who isn't the Storyteller.
 			.then(literal("st")
-				.then(literal("tp").then(seat().executes(c -> action(c, "{\"a\":\"tp\",\"seat\":" + seatOf(c) + "}"))))
-				.then(literal("card").then(seat().executes(c -> action(c, "{\"a\":\"card.open\",\"seat\":" + seatOf(c) + "}"))))
-				.then(literal("lower").then(seat().executes(c -> action(c, "{\"a\":\"hand.lower\",\"seat\":" + seatOf(c) + "}"))))
-				.then(literal("done").then(argument("step", StringArgumentType.greedyString()).executes(c -> act(c,
-					(ctl, a) -> ctl.markNightStep(a, StringArgumentType.getString(c, "step"), true)))))
-				.then(literal("minioninfo").executes(c -> action(c, "{\"a\":\"minioninfo\"}")))
-				.then(literal("demoninfo").executes(c -> action(c, "{\"a\":\"demoninfo\"}"))))
+				.then(literal("tp").then(seat().executes(c -> action(c, new Action.TeleportTo(seatOf(c))))))
+				.then(literal("card").then(seat().executes(c -> action(c, new Action.OpenCard(seatOf(c))))))
+				.then(literal("lower").then(seat().executes(c -> action(c, new Action.LowerHand(seatOf(c))))))
+				.then(literal("done").then(argument("step", StringArgumentType.greedyString()).executes(c -> action(c,
+					new Action.MarkNightStep(StringArgumentType.getString(c, "step"), true)))))
+				.then(literal("minioninfo").executes(c -> action(c, new Action.MinionInfo())))
+				.then(literal("demoninfo").executes(c -> action(c, new Action.DemonInfo()))))
 			.then(literal("reload")
 				.requires(PermissionPredicates.require(STORYTELLER, PermissionLevel.GAMEMASTERS))
 				.executes(ClocktowerCommands::reload)));
@@ -86,9 +87,9 @@ public final class ClocktowerCommands {
 		return IntegerArgumentType.getInteger(c, "seat");
 	}
 
-	/** Runs a grimoire action for whoever typed (or clicked) the command. */
-	private static int action(CommandContext<CommandSourceStack> c, String json) throws CommandSyntaxException {
-		return act(c, (controller, actor) -> controller.handleAction(actor, json));
+	/** Runs a screen's action for whoever typed (or clicked) the command. */
+	private static int action(CommandContext<CommandSourceStack> c, Action action) throws CommandSyntaxException {
+		return act(c, (controller, actor) -> controller.handleAction(actor, action));
 	}
 
 	/** Opens the grimoire for players with the client mod; others get a summary in chat. */

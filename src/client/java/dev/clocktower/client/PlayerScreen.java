@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.core.CharacterType;
@@ -63,7 +64,7 @@ final class PlayerScreen extends GrimoireScreen {
 	/** The cog: the things the hotbar items do, for a player who would rather click. */
 	@Override
 	protected void cogMenu(CtMenu m) {
-		m.add("Raise or lower my hand", () -> ClientState.act("hand"));
+		m.add("Raise or lower my hand", () -> ClientState.send(new Action.ToggleHand()));
 		m.add("Ping a player…", () -> PingScreen.open(minecraft));
 		if (!ClientState.state().nightCards().isEmpty()) {
 			m.add("Night cards", () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
@@ -81,13 +82,13 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	void bluffClicked(int slot, boolean clear) {
 		if (clear) {
-			ClientState.act("mybluff", "slot", slot, "character", null);
+			ClientState.send(new Action.MyBluff(slot, null));
 			return;
 		}
 		List<PickerScreen.Option> options = ClientState.state().characters().stream()
 			.map(c -> PickerScreen.Option.character(c, c.ability())).toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "Bluff " + (slot + 1) + " of 3", options,
-			o -> ClientState.act("mybluff", "slot", slot, "character", o.id())));
+			o -> ClientState.send(new Action.MyBluff(slot, o.id()))));
 	}
 
 	@Override
@@ -166,8 +167,8 @@ final class PlayerScreen extends GrimoireScreen {
 			} else if (canVote) {
 				// The two hands in the middle of the table, as in the app: the one that is yours now stands out.
 				boolean up = vote.myHand();
-				centre("✋ Down", up ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.act("vote", "raised", false));
-				centre("✋ Up", up ? CtButton.Style.PRIMARY : CtButton.Style.NORMAL, () -> ClientState.act("vote", "raised", true));
+				centre("✋ Down", up ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.send(new Action.Vote(false)));
+				centre("✋ Up", up ? CtButton.Style.PRIMARY : CtButton.Style.NORMAL, () -> ClientState.send(new Action.Vote(true)));
 				text("Raise or lower your hand with the two ✋ buttons by the table (or your hand item).", GREY);
 				boolean dead = s.seats().stream().anyMatch(seat -> seat.id() == mySeat() && !seat.alive());
 				if (dead && !exile) {
@@ -196,7 +197,7 @@ final class PlayerScreen extends GrimoireScreen {
 			.map(c -> PickerScreen.Option.character(c, c.ability()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "What is " + seatName(seat) + "?", options,
-			o -> ClientState.act("guess", "seat", seat, "character", o.id())));
+			o -> ClientState.send(new Action.Guess(seat, o.id()))));
 	}
 
 	/** The character this player guessed for a seat, from the script's list, or null. */
@@ -270,7 +271,7 @@ final class PlayerScreen extends GrimoireScreen {
 			}
 		}
 		TokenPicker.open(this, "Token for " + seatName(seat), inMyGrimoire, s.characters(),
-			(source, label) -> ClientState.act("note.add", "seat", seat, "label", label, "source", source));
+			(source, label) -> ClientState.send(new Action.AddNote(seat, label, source)));
 	}
 
 	private static String guessName(int seatId) {
@@ -358,7 +359,7 @@ final class PlayerScreen extends GrimoireScreen {
 		if (id != mySeat()) {
 			m.add("Guess their character…", () -> pickGuess(id));
 			if (guessName(id) != null) {
-				m.add("Clear guess", () -> ClientState.act("guess", "seat", id, "character", null));
+				m.add("Clear guess", () -> ClientState.send(new Action.Guess(id, null)));
 			}
 		}
 		// (The same as the faint purple token on the inner side of theirs.)
@@ -404,14 +405,14 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	protected void chipMoved(Chip chip, int toSeat) {
 		if (chip.kind().equals("note")) {
-			ClientState.act("note.move", "id", chip.id(), "seat", toSeat);
+			ClientState.send(new Action.MoveNote(chip.id(), toSeat));
 		}
 	}
 
 	@Override
 	protected void chipAltClicked(Chip chip, boolean shift) {
 		if (chip.kind().equals("note")) {
-			ClientState.act("note.remove", "id", chip.id());
+			ClientState.send(new Action.RemoveNote(chip.id()));
 		}
 	}
 }

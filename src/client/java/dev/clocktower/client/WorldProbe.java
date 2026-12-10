@@ -101,10 +101,10 @@ abstract class WorldProbe {
 	}
 
 	/** Brings a dead player back without the revival show, so the next show isn't played over it. */
-	void quietRevive(String name) {
+	void quietRevive(int seat) {
 		onController(c -> {
 			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":false}}}");
-			c.revive(STORYTELLER, name);
+			c.revive(STORYTELLER, seat);
 			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":true}}}");
 		});
 	}

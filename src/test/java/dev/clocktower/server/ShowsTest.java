@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +46,7 @@ class ShowsTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
@@ -74,7 +75,7 @@ class ShowsTest {
 	@Test
 	void thePlayerWatchesTheirOwnExecutionAsASpectatorAndGetsTheirGameModeBack() {
 		String uuid = p(2).id().toString();
-		controller.execute(host, "Player2", true, "anvil");
+		controller.execute(host, chat.seat("Player2"), true, "anvil");
 		ticks(1);
 		// The voting clock lies at the centre, where the execution happens: it is out of sight until the show is over.
 		List<String> clock = List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre");
@@ -117,7 +118,7 @@ class ShowsTest {
 
 	@Test
 	void judgementSwapsTheBodyAndItsBonesBySizeAndMovesNeither() {
-		controller.execute(host, "Player2", true, "judgement");
+		controller.execute(host, chat.seat("Player2"), true, "judgement");
 		if (chat.lastState(host.id()).warning() != null) {
 			controller.confirm(host, chat.lastState(host.id()).warning().id());
 		}
@@ -140,7 +141,7 @@ class ShowsTest {
 
 	@Test
 	void theStandInIsRemovedWithoutADeathSceneOfItsOwn() {
-		controller.execute(host, "Player2", false, "anvil");
+		controller.execute(host, chat.seat("Player2"), false, "anvil");
 		ticks(Execution.END + 5);
 		// A survivor's stand-in mustn't fall over and puff into smoke when the show ends: it's whisked away first (too small
 		// to see, and far overhead), before the show's props are cleared away, and it with them.
@@ -158,7 +159,7 @@ class ShowsTest {
 
 	@Test
 	void theGuillotineTakesTheirHeadOffAndItRollsAway() {
-		controller.execute(host, "Player2", true, "guillotine");
+		controller.execute(host, chat.seat("Player2"), true, "guillotine");
 		ticks(Execution.END + 5);
 		String standIn = matching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).findFirst().orElseThrow();
 		assertTrue(standIn.contains("pose:\"swimming\""), "laid on the plank: " + standIn);
@@ -183,8 +184,8 @@ class ShowsTest {
 		assertEquals(1, matching("\"ct_pool\"").stream().filter(c -> c.contains("summon")).count());
 
 		commands.clear();
-		controller.revive(host, "Player2");
-		controller.execute(host, "Player2", false, "guillotine");
+		controller.revive(host, chat.seat("Player2"));
+		controller.execute(host, chat.seat("Player2"), false, "guillotine");
 		controller.confirm(host, chat.lastState(host.id()).warning().id());
 		// They get up only once slid out of the lunette, and aren't moved while they get up: a mannequin takes a while to
 		// stand up from lying down, and moved meanwhile it would fly out of the guillotine half lying. But the moment they
@@ -233,7 +234,7 @@ class ShowsTest {
 	void theBladeIsToldHowFastToFallATickBeforeItFalls() {
 		// A client only uses a display's new glide time for moves it hears of afterwards. Set in the same tick as the
 		// move, the blade would fall as slowly as the guillotine rose, and land long after the head had dropped.
-		controller.execute(host, "Player2", true, "guillotine");
+		controller.execute(host, chat.seat("Player2"), true, "guillotine");
 		int told = -1;
 		int falls = -1;
 		int head = -1;
@@ -259,7 +260,7 @@ class ShowsTest {
 	void fireAndLightLeaveOnlyCharredBonesThatCrumble() {
 		for (String style : List.of("pyre", "judgement")) {
 			commands.clear();
-			controller.execute(host, "Player3", true, style);
+			controller.execute(host, chat.seat("Player3"), true, style);
 			if (chat.lastState(host.id()).warning() != null) {
 				controller.confirm(host, chat.lastState(host.id()).warning().id());
 			}
@@ -271,7 +272,7 @@ class ShowsTest {
 			assertTrue(bones.getFirst().contains("CustomName:\"" + Execution.BONES_NAME + "\""), "named, so no player's skin is looked up");
 			assertTrue(commands.contains(gone("ct_bones")), style + ": the bones crumble");
 			assertEquals(1, matching("\"ct_ash\"").size(), style + ": to ash");
-			controller.revive(host, "Player3");
+			controller.revive(host, chat.seat("Player3"));
 			ticks(Revival.REVIVE_END + 5);
 		}
 	}
@@ -280,7 +281,7 @@ class ShowsTest {
 	void anOfflinePlayersStandInStillPlaysButNobodyIsMadeASpectator() {
 		controller.playerLeft(p(4).id());
 		commands.clear();
-		controller.execute(host, "Player4", false, "axe");
+		controller.execute(host, chat.seat("Player4"), false, "axe");
 		ticks(Execution.END + 5);
 		List<String> standIns = matching("\"ct_condemned\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).toList();
 		assertEquals(1, standIns.size());
@@ -300,14 +301,14 @@ class ShowsTest {
 			controller.addPlayer(host, p(i).id(), p(i).name());
 		}
 		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
-		controller.assign(host, odd.name(), characters[0]);
+		controller.assign(host, chat.seat(odd.name()), characters[0]);
 		for (int i = 1; i <= 4; i++) {
-			controller.assign(host, p(i).name(), characters[i]);
+			controller.assign(host, chat.seat(p(i).name()), characters[i]);
 		}
 		controller.start(host);
 		controller.next(host);
 		commands.clear();
-		controller.execute(host, odd.name(), true, "guillotine");
+		controller.execute(host, chat.seat(odd.name()), true, "guillotine");
 		ticks(Execution.END + 5);
 		String standIn = matching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).findFirst().orElseThrow();
 		assertFalse(standIn.contains("profile") || standIn.contains("Quote"), standIn);
@@ -319,9 +320,9 @@ class ShowsTest {
 	@Test
 	void aRevivedPlayerComesBackWithAnAngel() {
 		String uuid = p(2).id().toString();
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
-		controller.revive(host, "Player2");
+		controller.revive(host, chat.seat("Player2"));
 		ticks(1);
 		assertTrue(commands.contains("execute as " + uuid + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
 		String angel = matching("CustomName:\"" + CircleStage.ANGEL_NAME + "\"").getFirst();
@@ -406,7 +407,7 @@ class ShowsTest {
 
 	private void execute(String style, boolean dies) {
 		commands.clear();
-		controller.execute(host, "Player3", dies, style);
+		controller.execute(host, chat.seat("Player3"), dies, style);
 		if (chat.lastState(host.id()).warning() != null) {
 			controller.confirm(host, chat.lastState(host.id()).warning().id());
 		}
@@ -414,7 +415,7 @@ class ShowsTest {
 	}
 
 	private void bringBack() {
-		controller.revive(host, "Player3");
+		controller.revive(host, chat.seat("Player3"));
 		ticks(Revival.REVIVE_END + 5);
 	}
 
@@ -821,7 +822,7 @@ class ShowsTest {
 		for (String style : List.of("axe", "guillotine", "pyre", "hanging", "drowning", "crucifixion", "gas_chamber", "firing_squad", "electrocution",
 			"impalement", "boiling", "burial")) {
 			commands.clear();
-			controller.execute(host, "Player3", false, style);
+			controller.execute(host, chat.seat("Player3"), false, style);
 			if (chat.lastState(host.id()).warning() != null) {
 				controller.confirm(host, chat.lastState(host.id()).warning().id());
 			}
@@ -924,32 +925,32 @@ class ShowsTest {
 		assertTrue(names.contains("Executioner.axe.dies") && names.contains(AxeExecution.BODY_AXE_DIES), names.toString());
 		assertEquals(22 + 5 + 2 * ExecutionStyle.values().length + 1, names.size(),
 			"two parts for each of the executioner's eleven jobs, five for the riflemen, two for the stand-in in each style, and the watchers' in the other seats: " + names);
-		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":3,\"style\":\"catapult\"}");
+		controller.handleAction(host, new Action.Execute(3, false, "catapult"));
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no execution style \"catapult\""));
 	}
 
 	@Test
 	void noRevivalShowWithAnimationsOffOrForSomeoneAlive() {
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":false}}}");
 		commands.clear();
-		controller.revive(host, "Player2");
+		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
 		assertTrue(matching("ct_revive").isEmpty(), "animations are off");
 
 		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":true}}}");
 		commands.clear();
-		controller.revive(host, "Player2");
+		controller.revive(host, chat.seat("Player2"));
 		assertTrue(matching("ct_revive").isEmpty(), "they are alive already");
 	}
 
 	@Test
 	void seatingEveryoneLeavesEveryoneWatchingARunningShow() {
 		String uuid = p(2).id().toString();
-		controller.execute(host, "Player2", true, "pyre");
+		controller.execute(host, chat.seat("Player2"), true, "pyre");
 		ticks(20);
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		controller.handleAction(host, new Action.SeatEveryone());
 		assertTrue(matching("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "not sat down in the middle of their own execution");
 		assertFalse(commands.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"),
 			"and still a spectator");
@@ -963,7 +964,7 @@ class ShowsTest {
 	void everyoneWatchesAShowAsASpectatorWithAStandInInTheirSeat() {
 		String watcher = p(1).id().toString();
 		commands.clear();
-		controller.execute(host, "Player2", true, "axe");
+		controller.execute(host, chat.seat("Player2"), true, "axe");
 		ticks(2);
 		// Everyone but the condemned: spectator mode, lifted up behind their own seat, and their game mode remembered.
 		assertTrue(commands.contains("execute as " + watcher + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
@@ -998,7 +999,7 @@ class ShowsTest {
 	void whoeverIsInAShowIsToldSoForTheShowsLens() {
 		// The mod on a player's computer shows a show through the lens it was staged for: it has to know they are in one.
 		assertFalse(chat.lastState(p(1).id()).watching());
-		controller.execute(host, "Player2", true, "axe");
+		controller.execute(host, chat.seat("Player2"), true, "axe");
 		ticks(2);
 		assertTrue(chat.lastState(p(1).id()).watching(), "one of its audience");
 		assertTrue(chat.lastState(p(2).id()).watching(), "the one it is about");
@@ -1027,7 +1028,7 @@ class ShowsTest {
 		// A reveal: everyone else is turned to the seat from wherever they are (they are free to fly round: not moved).
 		ticks(Ending.tokensSettled(5));
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
+		controller.handleAction(host, new Action.RevealCharacter(4));
 		ticks(12);
 		String turned = "execute as " + p(1).id() + forAShow + "at @s anchored eyes run tp @s ~ ~ ~ facing ";
 		assertEquals(1, matching(turned).size(), "turned to the seat, not moved");
@@ -1047,7 +1048,7 @@ class ShowsTest {
 
 		// The result: everyone looks up at it, and back down when the rockets have burst.
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"show.result\"}");
+		controller.handleAction(host, new Action.ShowResult());
 		ticks(6);
 		assertTrue(commands.contains(turned + "0.5 " + CircleStage.num(64 + Ending.RESULT_LOOKS_AT) + " 0.5"), "up at the winner's name");
 		ticks(Ending.RESULT_TICKS);
@@ -1123,7 +1124,7 @@ class ShowsTest {
 
 		// The Storyteller shows the result: across everyone's screen, and over the circle.
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"show.result\"}");
+		controller.handleAction(host, new Action.ShowResult());
 		ticks(3);
 		// As the app writes it over its table: the side in great letters of its colour, and "HAS WON!" under it.
 		for (int seat = 1; seat <= 5; seat++) {
@@ -1147,7 +1148,7 @@ class ShowsTest {
 		// stand-in makes room for the player's figure, on its feet in front of the seat. The animation pack picks the
 		// figure's emote by its name (the character's), and its side's flourish by its health (an evil figure has less).
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":4}");
+		controller.handleAction(host, new Action.RevealCharacter(4));
 		ticks(Ending.REVEAL_TICKS + 2);
 		assertEquals(1, matching("minecraft:white_stained_glass").size());
 		String figure = matching("\"ct_ending_s4_figure\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
@@ -1192,7 +1193,7 @@ class ShowsTest {
 
 		// A good one: Player1 is the Empath.
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
+		controller.handleAction(host, new Action.RevealCharacter(1));
 		ticks(Ending.REVEAL_TICKS + 2);
 		String good = matching("\"ct_ending_s1_figure\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
 		assertTrue(good.contains("CustomName:\"ct.body.reveal.empath\"") && good.contains("Health:19f"), "good, and it won: " + good);
@@ -1201,20 +1202,20 @@ class ShowsTest {
 		assertEquals(1, matching("minecraft:light_blue_stained_glass").size(), "Player1 is the Empath: good");
 		assertTrue(commands.contains("team join ct_good @e[tag=ct_ending_s1_figure]"));
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_ending_s1_name") && c.contains("{text:\"Empath\",color:\"aqua\"}")));
-		controller.handleAction(host, "{\"a\":\"show.character\",\"seat\":1}");
+		controller.handleAction(host, new Action.RevealCharacter(1));
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
 
 		// The remaining players, one after another round the circle: each one's light comes down as the one before
 		// finishes acting, so every emote has its moment.
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"show.characters\"}");
+		controller.handleAction(host, new Action.RevealAll());
 		ticks(2 * Controller.REVEAL_GAP_TICKS + Ending.REVEAL_TICKS + 2);
 		List<String> lights = matching("minecraft:white_stained_glass");
 		assertEquals(3, lights.size(), "seats 2, 3 and 5");
 		assertTrue(lights.get(0).contains("ct_ending_s2_beam") && lights.get(1).contains("ct_ending_s3_beam") && lights.get(2).contains("ct_ending_s5_beam"),
 			lights.toString());
 		assertTrue(Controller.REVEAL_GAP_TICKS + Ending.EMOTE_FROM >= Ending.EMOTE_TO, "the next figure starts to act when this one's emote has ended");
-		controller.handleAction(host, "{\"a\":\"show.characters\"}");
+		controller.handleAction(host, new Action.RevealAll());
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
 
 		// The curtain call: everyone has been shown, and who won, so when the last of them has had its moment they all
@@ -1271,7 +1272,7 @@ class ShowsTest {
 	@Test
 	void endingTheGameDuringAShowGivesTheGameModeBack() {
 		String uuid = p(2).id().toString();
-		controller.execute(host, "Player2", true, "pyre");
+		controller.execute(host, chat.seat("Player2"), true, "pyre");
 		ticks(20);
 		commands.clear();
 		controller.endGame(host);
@@ -1287,7 +1288,7 @@ class ShowsTest {
 	@Test
 	void someoneWhoComesBackAfterAShowGetsTheirGameModeBackAtOnce() {
 		String restore = "execute as " + p(2).id() + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s";
-		controller.execute(host, "Player2", true, "anvil");
+		controller.execute(host, chat.seat("Player2"), true, "anvil");
 		ticks(20);
 		commands.clear();
 		controller.playerJoined(p(2).id(), "Player2");
@@ -1307,7 +1308,7 @@ class ShowsTest {
 		// A player who left during a show comes back as a spectator with the tag; seating everyone restores them.
 		String uuid = p(1).id().toString();
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		controller.handleAction(host, new Action.SeatEveryone());
 		int restore = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
 		assertTrue(restore >= 0 && restore < commands.indexOf("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s1,limit=1]"));
 	}

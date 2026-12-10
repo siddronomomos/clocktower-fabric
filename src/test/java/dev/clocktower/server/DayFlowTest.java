@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,7 +67,7 @@ class DayFlowTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
@@ -103,7 +104,7 @@ class DayFlowTest {
 		ticks(100);
 		assertEquals(0, keepSeatedChecks(), "nobody is kept seated during the discussion");
 
-		controller.handleAction(host, "{\"a\":\"timer\",\"seconds\":300}");
+		controller.handleAction(host, new Action.SetDayTimer(300));
 		assertEquals(300, day(p(1)).seconds());
 		ticks(100);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_centre") && c.contains("Discussion 4:55")),
@@ -120,7 +121,7 @@ class DayFlowTest {
 
 	@Test
 	void whenTheDiscussionTimeIsUpNominationsOpenAndEveryoneIsSeatedAndKeptSeated() {
-		controller.handleAction(host, "{\"a\":\"timer\",\"seconds\":2}");
+		controller.handleAction(host, new Action.SetDayTimer(2));
 		assertTrue(chat.received(p(1).id(), "0:02 left for discussion."));
 		ticks(40);
 		assertTrue(sounds.contains(Stage.Sound.TIME_UP));
@@ -137,7 +138,7 @@ class DayFlowTest {
 
 	@Test
 	void theStorytellerCanOpenNominationsEarlyAndANominationAlsoOpensThem() {
-		controller.handleAction(host, "{\"a\":\"nominations\"}");
+		controller.handleAction(host, new Action.StartNominations());
 		assertEquals(Snapshot.DayTimer.Part.NOMINATIONS, day(p(2)).part());
 		controller.startNominations(host);
 		assertEquals("Nominations are already open.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
@@ -145,7 +146,7 @@ class DayFlowTest {
 		controller.next(host); // dusk
 		controller.next(host); // day 2
 		assertEquals(Snapshot.DayTimer.Part.DISCUSSION, day(p(2)).part());
-		controller.nominate(host, "Player1", "Player2");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		assertEquals(Snapshot.DayTimer.Part.NOMINATIONS, day(p(2)).part(), "a nomination ends the discussion");
 	}
 
@@ -156,7 +157,7 @@ class DayFlowTest {
 		ticks(20);
 		assertTrue(chat.received(p(1).id(), "The time for nominations is up."));
 		assertTrue(day(p(1)).seconds() == 0);
-		controller.nominate(host, "Player1", "Player2");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		var warning = chat.lastState(host.id()).warning();
 		assertEquals("The time for nominations is up.", warning.lines().get(0));
 		controller.confirm(host, warning.id());
@@ -165,7 +166,7 @@ class DayFlowTest {
 
 	@Test
 	void atDuskTheMarkedPlayerIsExecutedWithTheAnimationAndNightStarts() {
-		controller.nominate(host, "Player1", "Player2");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		for (int i = 1; i <= 5; i++) {
 			controller.vote(p(i), true);
 		}

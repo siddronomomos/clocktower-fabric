@@ -159,7 +159,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     dawn or dusk) is a **suggestion** the Storyteller applies or dismisses. Applying "becomes the Demon" also dismisses
     the waiting "the Demon is dead" win. (`AbilityRunner.apply`, `Suggestion`)
 45. **Information is never sent by the mod.** The Storyteller sees the true answer and sends it, or anything else they
-    choose. (`Controller.act`, `sendInfo`, `tell`)
+    choose. (`Controller.workOut`, `sendInfo`, `tell`)
 46. **Rules on Storyteller actions are warnings, not blocks.** The action waits and the Storyteller can click *[Do it
     anyway]*. This covers:
     - nominating after an execution
@@ -218,7 +218,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 ## Screens and people
 
 59. **Everything the Storyteller does is in the grimoire.** Chat only carries announcements, private information and a
-    log. The few commands left are for players without the client mod, and `reload`. (`ActionDispatcher`,
+    log. The few commands left are for players without the client mod, and `reload`. (`Action`, `ActionDispatcher`,
     `ClocktowerCommands`)
 60. **People outside the game see only public facts about it:** who the Storyteller is and whether they're online, the
     phase, the number of players and the script. (`Snapshots.lobby`)

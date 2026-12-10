@@ -1,10 +1,10 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.action.Action;
+import dev.clocktower.action.ActionJson;
 import dev.clocktower.mc.ClocktowerNetwork;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -192,41 +192,12 @@ public final class ClientState {
 	}
 
 	/** Sends an action to the server. */
-	public static void send(JsonObject action) {
+	public static void send(Action action) {
 		if (ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
-			ClientPlayNetworking.send(new ClocktowerNetwork.ActionPayload(action.toString()));
+			ClientPlayNetworking.send(new ClocktowerNetwork.ActionPayload(ActionJson.write(action)));
 		} else {
 			log("error", "This server doesn't have Clocktower installed.");
 		}
-	}
-
-	/** Builds and sends {@code {"a": action, key1: value1, ...}}. */
-	public static void act(String action, Object... keyValues) {
-		JsonObject o = new JsonObject();
-		o.addProperty("a", action);
-		for (int i = 0; i + 1 < keyValues.length; i += 2) {
-			String key = (String) keyValues[i];
-			Object value = keyValues[i + 1];
-			switch (value) {
-				case null -> o.add(key, JsonNull.INSTANCE);
-				case Number n -> o.addProperty(key, n);
-				case Boolean b -> o.addProperty(key, b);
-				case JsonElement element -> o.add(key, element);
-				case List<?> list -> {
-					JsonArray array = new JsonArray();
-					for (Object item : list) {
-						if (item instanceof Number n) {
-							array.add(n);
-						} else {
-							array.add(String.valueOf(item));
-						}
-					}
-					o.add(key, array);
-				}
-				default -> o.addProperty(key, value.toString());
-			}
-		}
-		send(o);
 	}
 
 	// ------------------------------------------------------ json helpers (the settings are the config file's own)

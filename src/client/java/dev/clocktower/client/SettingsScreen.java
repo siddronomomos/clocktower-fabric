@@ -1,6 +1,7 @@
 package dev.clocktower.client;
 
 import com.google.gson.JsonObject;
+import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.snapshot.Snapshot;
@@ -179,7 +180,7 @@ final class SettingsScreen extends Screen {
 			sectionOf(changes, "clock").addProperty("drawn", drawnClock);
 			sectionOf(changes, "circle").addProperty("cushion", cushion);
 			sectionOf(changes, "circle").addProperty("deadCushion", deadCushion);
-			ClientState.act("settings", "changes", changes);
+			ClientState.send(new Action.UpdateSettings(changes));
 			minecraft.setScreenAndShow(parent);
 		}).style(CtButton.Style.PRIMARY));
 		addRenderableWidget(new CtButton(width / 2 + 2, buttonsY, 100, fieldH, "Cancel", () -> minecraft.setScreenAndShow(parent)));

@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.RoleDefinition;
@@ -52,8 +53,8 @@ class ExternalScriptTest {
 	private final FakeMessenger chat = new FakeMessenger();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 
-	private void act(Controller controller, String json) {
-		controller.handleAction(host, json);
+	private void act(Controller controller, Action action) {
+		controller.handleAction(host, action);
 	}
 
 	@Test
@@ -75,7 +76,7 @@ class ExternalScriptTest {
 
 		// The file is dropped in; its name becomes the script's key.
 		Files.writeString(config.resolve("scripts").resolve("Night-Market.json"), EXPORTED);
-		act(controller, "{\"a\":\"reload\"}");
+		act(controller, new Action.Reload());
 		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR), "nothing in it is refused");
 		assertTrue(chat.received(host.id(), "4 scripts"), chat.texts(host.id())::toString);
 		assertTrue(chat.received(host.id(), "Night-Market.json: Entry 1 (\"_meta\"): unknown field \"isOfficial\" was ignored."),
@@ -97,13 +98,13 @@ class ExternalScriptTest {
 		assertEquals("You start knowing a character that is not in play.", own.ability());
 
 		// The Storyteller finds it in their list, chooses it, and is shown its own rule.
-		act(controller, "{\"a\":\"new\"}");
+		act(controller, new Action.NewGame(null));
 		List<String> listed = new ArrayList<>();
 		for (var s : chat.lastState(host.id()).scripts()) {
 			listed.add(s.key() + "=" + s.name());
 		}
 		assertTrue(listed.contains("nightmarket=Night Market"), listed::toString);
-		act(controller, "{\"a\":\"script\",\"script\":\"nightmarket\"}");
+		act(controller, new Action.UseScript("nightmarket"));
 		assertTrue(chat.received(host.id(), "Using the script Night Market."));
 		assertTrue(chat.received(host.id(), "A rule of this script: The Stallholder is considered an Outsider."));
 		assertEquals("Night Market", chat.lastState(host.id()).script());
@@ -114,7 +115,7 @@ class ExternalScriptTest {
 		for (int i = 1; i <= 9; i++) {
 			controller.addPlayer(host, UUID.randomUUID(), "Player" + i);
 		}
-		act(controller, "{\"a\":\"deal\"}");
+		act(controller, new Action.Deal());
 		controller.start(host);
 		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR));
 		var state = chat.lastState(host.id());

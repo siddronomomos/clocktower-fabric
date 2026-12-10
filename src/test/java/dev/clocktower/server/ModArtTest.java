@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -66,13 +67,13 @@ class ModArtTest {
 		Actor player = new Actor(UUID.randomUUID(), "Player1", false);
 		controller.newGame(host, "tb");
 		controller.addPlayer(host, player.id(), player.name());
-		controller.handleAction(host, "{\"a\":\"token.add\",\"seat\":1,\"label\":\"Outsider\",\"effect\":\"none\",\"source\":\"Librarian\"}");
-		controller.handleAction(host, "{\"a\":\"token.add\",\"seat\":1,\"label\":\"claims Ravenkeeper\",\"effect\":\"none\",\"source\":\"\"}");
+		controller.handleAction(host, new Action.AddToken(1, "Outsider", "none", "Librarian"));
+		controller.handleAction(host, new Action.AddToken(1, "claims Ravenkeeper", "none", ""));
 		var tokens = chat.lastState(host.id()).seats().get(0).tokens();
 		var first = tokens.get(0);
 		assertEquals("librarian", first.source(), "found by name, stored by id");
 		assertEquals("", tokens.get(1).source(), "a custom token belongs to no character");
-		controller.handleAction(host, "{\"a\":\"token.add\",\"seat\":1,\"label\":\"X\",\"effect\":\"none\",\"source\":\"nobody\"}");
+		controller.handleAction(host, new Action.AddToken(1, "X", "none", "nobody"));
 		assertEquals("Unknown character \"nobody\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 }

@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.nio.file.Path;
@@ -40,7 +41,7 @@ class SecondPlayTestTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
@@ -70,29 +71,29 @@ class SecondPlayTestTest {
 	@Test
 	void theStorytellerMarksAGhostVoteUsedAndGivesItBack() {
 		controller.next(host);
-		controller.kill(host, "Player1");
+		controller.kill(host, chat.seat("Player1"));
 		assertTrue(seatForHost(1).ghost(), "the dead keep one vote");
-		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
+		controller.handleAction(host, new Action.GiveGhostVote(1));
 		assertEquals("Player1 still has their ghost vote.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-		controller.handleAction(host, "{\"a\":\"ghostvote.take\",\"seat\":1}");
+		controller.handleAction(host, new Action.TakeGhostVote(1));
 		assertFalse(seatForHost(1).ghost());
 		assertTrue(chat.received(p(2).id(), "Player1 has no ghost vote any more"), "the town sees a vote token go on");
-		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
+		controller.handleAction(host, new Action.GiveGhostVote(1));
 		assertTrue(seatForHost(1).ghost());
 		assertTrue(chat.received(p(2).id(), "Player1 has their ghost vote back."), "and come off");
 
 		// Spent by voting, it can be given back too.
-		controller.nominate(host, "Player2", "Player3");
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
 		controller.vote(p(1), true);
 		controller.closeVote(host);
 		assertFalse(seatForHost(1).ghost(), "used by voting");
-		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":1}");
+		controller.handleAction(host, new Action.GiveGhostVote(1));
 		assertTrue(seatForHost(1).ghost());
 
 		// Only the dead have one.
-		controller.handleAction(host, "{\"a\":\"ghostvote.take\",\"seat\":2}");
+		controller.handleAction(host, new Action.TakeGhostVote(2));
 		assertTrue(chat.texts(host.id()).getLast().contains("alive"), chat.texts(host.id()).getLast());
-		controller.handleAction(host, "{\"a\":\"ghostvote.give\",\"seat\":2}");
+		controller.handleAction(host, new Action.GiveGhostVote(2));
 		assertEquals("Player2 is alive; only dead players have a ghost vote.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
@@ -102,7 +103,7 @@ class SecondPlayTestTest {
 	void aSilentShroudByDaySaysNothingToTheTown() {
 		controller.next(host);
 		int heard = chat.lines(p(2).id()).size();
-		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":1,\"quiet\":true}");
+		controller.handleAction(host, new Action.Kill(1, true));
 		assertFalse(seatForHost(1).alive());
 		assertEquals(heard, chat.lines(p(2).id()).size(), "nobody is told");
 		assertTrue(chat.texts(host.id()).stream().anyMatch(t -> t.contains("Player1 died") && t.contains("quietly")), "but the Storyteller is");
@@ -111,22 +112,22 @@ class SecondPlayTestTest {
 	@Test
 	void takingAShroudOffSilentlyPlaysNoShowAndHandsTheGhostVoteBack() {
 		controller.next(host);
-		controller.kill(host, "Player1");
-		controller.handleAction(host, "{\"a\":\"ghostvote.take\",\"seat\":1}");
+		controller.kill(host, chat.seat("Player1"));
+		controller.handleAction(host, new Action.TakeGhostVote(1));
 		int heard = chat.lines(p(2).id()).size();
 		commands.clear();
 		// The app's trick for giving a vote token back: shroud off, shroud on. With Shift held, nobody sees a thing.
-		controller.handleAction(host, "{\"a\":\"revive\",\"seat\":1,\"quiet\":true}");
+		controller.handleAction(host, new Action.Revive(1, true));
 		ticks(Revival.REVIVE_END + 5);
 		assertTrue(commands.stream().noneMatch(c -> c.contains(CircleStage.ANGEL_NAME)), "no angel comes");
 		assertTrue(seatForHost(1).alive());
-		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":1,\"quiet\":true}");
+		controller.handleAction(host, new Action.Kill(1, true));
 		assertFalse(seatForHost(1).alive());
 		assertTrue(seatForHost(1).ghost(), "dead again, with their vote");
 		assertEquals(heard, chat.lines(p(2).id()).size(), "and the town heard nothing of it");
 
 		// Without Shift, the angel comes as before.
-		controller.handleAction(host, "{\"a\":\"revive\",\"seat\":1}");
+		controller.handleAction(host, new Action.Revive(1, false));
 		ticks(5);
 		assertTrue(commands.stream().anyMatch(c -> c.contains(CircleStage.ANGEL_NAME)));
 	}
@@ -135,8 +136,8 @@ class SecondPlayTestTest {
 	void aSilentShroudAtNightIsNotOneOfTheNightsDeaths() {
 		controller.next(host); // day 1
 		controller.next(host); // night 2
-		controller.handleAction(host, "{\"a\":\"kill\",\"seat\":1,\"quiet\":true}");
-		controller.kill(host, "Player2");
+		controller.handleAction(host, new Action.Kill(1, true));
+		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host); // dawn
 		var deaths = chat.lastState(host.id()).nightDeaths();
@@ -154,8 +155,7 @@ class SecondPlayTestTest {
 
 	@Test
 	void aNightCardStaysWithThePlayerInTheOrderItWasPutTogether() {
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"this_player_is\",\"items\":["
-			+ "{\"k\":\"player\",\"v\":2},{\"k\":\"character\",\"v\":\"poisoner\"},{\"k\":\"word\",\"v\":\"Evil\"}]}");
+		controller.handleAction(host, new Action.ShowCard(1, "this_player_is", List.of(Action.CardItem.player(2), Action.CardItem.character("poisoner"), Action.CardItem.word("Evil"))));
 		var cards = myCards(1);
 		assertEquals(1, cards.size());
 		var card = cards.get(0);
@@ -175,11 +175,11 @@ class SecondPlayTestTest {
 
 	@Test
 	void thePlayerAnswersAndTheStorytellerIsToldAtOnce() {
-		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}");
+		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.word("Yes"))));
 		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't shown you a card"), "nothing to answer yet");
 
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"make_a_choice\",\"items\":[]}");
-		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":3},{\"k\":\"word\",\"v\":\"Got it\"}]}");
+		controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
+		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.player(3), Action.CardItem.word("Got it"))));
 		Line told = chat.lines(host.id()).stream().filter(l -> l.text().contains("Player1 answers")).findFirst().orElseThrow();
 		assertTrue(told.text().contains("Player3, Got it"), told.text());
 		assertTrue(told.buttons().stream().anyMatch(b -> b.label().equals("[Card]") && b.command().endsWith("st card 1")), "with a way back to their card");
@@ -187,29 +187,28 @@ class SecondPlayTestTest {
 		assertEquals(Snapshot.NightCard.From.PLAYER, myCards(1).get(1).from());
 		assertEquals(2, seatForHost(1).exchange().size());
 		// Someone else's seat is not a way to speak for them, and an empty answer says nothing.
-		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[]}");
+		controller.handleAction(p(1), new Action.ReplyToCard(List.of()));
 		assertEquals(2, myCards(1).size());
 	}
 
 	@Test
 	void theNightsCardsAreGoneWhenDayComes() {
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"use_your_ability\",\"items\":[]}");
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"custom\",\"items\":[{\"k\":\"word\",\"v\":\"3\"}]}");
+		controller.handleAction(host, new Action.ShowCard(1, "use_your_ability", List.of()));
+		controller.handleAction(host, new Action.ShowCard(1, "custom", List.of(Action.CardItem.word("3"))));
 		assertEquals(2, myCards(1).size(), "words alone are a card too");
 		assertEquals("", myCards(1).get(1).card());
 		controller.next(host);
 		assertEquals(0, myCards(1).size());
 		assertEquals(0, seatForHost(1).exchange().size());
-		controller.handleAction(p(1), "{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}");
+		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.word("Yes"))));
 		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't shown you a card"));
 	}
 
 	@Test
 	void aYouAreCardPutTogetherInTheQueueStillTellsThePlayerWhoTheyAre() {
-		controller.handleAction(host, "{\"a\":\"assign\",\"seat\":1,\"character\":\"investigator\"}");
-		controller.handleAction(host, "{\"a\":\"team\",\"seat\":1,\"team\":\"evil\"}");
-		controller.handleAction(host, "{\"a\":\"card\",\"seat\":1,\"card\":\"you_are\",\"items\":["
-			+ "{\"k\":\"word\",\"v\":\"Evil\"},{\"k\":\"character\",\"v\":\"investigator\"}]}");
+		controller.handleAction(host, new Action.Assign(1, "investigator"));
+		controller.handleAction(host, new Action.SetTeam(1, "evil"));
+		controller.handleAction(host, new Action.ShowCard(1, "you_are", List.of(Action.CardItem.word("Evil"), Action.CardItem.character("investigator"))));
 		var me = chat.lastState(p(1).id()).me();
 		assertEquals("investigator", me.character().id());
 		assertEquals(Team.EVIL, me.team());
@@ -242,38 +241,38 @@ class SecondPlayTestTest {
 		FakeMessenger messenger = new FakeMessenger();
 		Controller c = setup(messenger);
 		for (int i = 0; i < 5; i++) {
-			c.handleAction(host, "{\"a\":\"seat.add\"}");
+			c.handleAction(host, new Action.AddSeat());
 		}
 		assertEquals(List.of("Seat 1", "Seat 2", "Seat 3", "Seat 4", "Seat 5"), names(messenger, host.id()));
 		assertTrue(messenger.lastState(host.id()).seats().get(0).empty());
 
 		Actor ann = new Actor(UUID.randomUUID(), "Ann", false);
 		Actor bob = new Actor(UUID.randomUUID(), "Bob", false);
-		c.handleAction(ann, "{\"a\":\"seat.claim\",\"seat\":2}");
+		c.handleAction(ann, new Action.ClaimSeat(2));
 		assertEquals(List.of("Seat 1", "Ann", "Seat 3", "Seat 4", "Seat 5"), names(messenger, host.id()));
 		assertEquals(Snapshot.Role.PLAYER, messenger.lastState(ann.id()).role(), "they are in the game now");
 		// A taken seat can't be taken again, nobody sits twice, and the Storyteller doesn't play.
-		c.handleAction(bob, "{\"a\":\"seat.claim\",\"seat\":2}");
+		c.handleAction(bob, new Action.ClaimSeat(2));
 		assertTrue(messenger.texts(bob.id()).getLast().contains("already sits there"));
-		c.handleAction(ann, "{\"a\":\"seat.claim\",\"seat\":3}");
+		c.handleAction(ann, new Action.ClaimSeat(3));
 		assertEquals(List.of("Seat 1", "Ann", "Seat 3", "Seat 4", "Seat 5"), names(messenger, host.id()));
-		c.handleAction(host, "{\"a\":\"seat.claim\",\"seat\":3}");
+		c.handleAction(host, new Action.ClaimSeat(3));
 		assertTrue(messenger.texts(host.id()).getLast().contains("can't also play"));
 
 		// The game can't start round an empty seat; the empty ones can be cleared away.
-		c.handleAction(host, "{\"a\":\"start\"}");
+		c.handleAction(host, new Action.Start());
 		assertTrue(messenger.texts(host.id()).getLast().contains("is empty"), messenger.texts(host.id()).getLast());
-		c.handleAction(host, "{\"a\":\"seat.clear\"}");
+		c.handleAction(host, new Action.ClearSeats(false));
 		assertEquals(List.of("Ann"), names(messenger, host.id()));
-		c.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":2}");
+		c.handleAction(host, new Action.VacateSeat(2));
 		assertEquals(List.of("Seat 1"), names(messenger, host.id()), "an empty seat is called by its place in the circle");
 		// ...whatever was added or taken away before it.
-		c.handleAction(host, "{\"a\":\"seat.add\"}");
-		c.handleAction(host, "{\"a\":\"seat.add\"}");
+		c.handleAction(host, new Action.AddSeat());
+		c.handleAction(host, new Action.AddSeat());
 		assertEquals(List.of("Seat 1", "Seat 2", "Seat 3"), names(messenger, host.id()));
-		c.handleAction(host, "{\"a\":\"remove\",\"seat\":" + seatIds(messenger, host.id()).get(0) + "}");
+		c.handleAction(host, new Action.RemovePlayer(seatIds(messenger, host.id()).get(0)));
 		assertEquals(List.of("Seat 1", "Seat 2"), names(messenger, host.id()));
-		c.handleAction(host, "{\"a\":\"seat.clear\",\"all\":true}");
+		c.handleAction(host, new Action.ClearSeats(true));
 		assertEquals(List.of(), names(messenger, host.id()));
 	}
 
@@ -284,19 +283,19 @@ class SecondPlayTestTest {
 		for (String name : List.of("Ann", "Bob", "Cy", "Di", "Ed")) {
 			c.addPlayer(host, UUID.randomUUID(), name);
 		}
-		c.handleAction(host, "{\"a\":\"seat.move\",\"seat\":1,\"index\":3}");
+		c.handleAction(host, new Action.MoveSeat(1, 3));
 		assertEquals(List.of("Bob", "Cy", "Di", "Ann", "Ed"), names(messenger, host.id()));
-		c.handleAction(host, "{\"a\":\"seat.shuffle\"}");
+		c.handleAction(host, new Action.ShuffleSeats());
 		List<String> shuffled = names(messenger, host.id());
 		assertEquals(5, shuffled.size());
 		assertTrue(shuffled.containsAll(List.of("Ann", "Bob", "Cy", "Di", "Ed")));
-		c.assign(host, "Ann", "empath");
-		c.assign(host, "Bob", "poisoner");
-		c.assign(host, "Cy", "washerwoman");
-		c.assign(host, "Di", "imp");
-		c.assign(host, "Ed", "investigator");
+		c.assign(host, messenger.seat("Ann"), "empath");
+		c.assign(host, messenger.seat("Bob"), "poisoner");
+		c.assign(host, messenger.seat("Cy"), "washerwoman");
+		c.assign(host, messenger.seat("Di"), "imp");
+		c.assign(host, messenger.seat("Ed"), "investigator");
 		c.start(host);
-		c.handleAction(host, "{\"a\":\"seat.shuffle\"}");
+		c.handleAction(host, new Action.ShuffleSeats());
 		assertEquals(shuffled, names(messenger, host.id()), "the circle is fixed once the game has begun");
 	}
 
@@ -329,14 +328,14 @@ class SecondPlayTestTest {
 	@Test
 	void theStorytellerMarksAPlayerForExecutionOrClearsTheMark() {
 		controller.next(host);
-		controller.handleAction(host, "{\"a\":\"mark\",\"seat\":3}");
+		controller.handleAction(host, new Action.Mark(3));
 		assertEquals(3, chat.lastState(host.id()).aboutToDie());
 		assertTrue(chat.received(p(1).id(), "Player3 is marked for execution."));
-		controller.handleAction(host, "{\"a\":\"mark\"}");
+		controller.handleAction(host, new Action.Mark(null));
 		assertNull(chat.lastState(host.id()).aboutToDie());
 		assertTrue(chat.received(p(1).id(), "Nobody is marked for execution now."));
 		// Marked by hand, they are the one executed at dusk.
-		controller.handleAction(host, "{\"a\":\"mark\",\"seat\":4}");
+		controller.handleAction(host, new Action.Mark(4));
 		controller.next(host);
 		assertFalse(seatForHost(4).alive());
 	}

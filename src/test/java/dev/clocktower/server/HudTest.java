@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.VoteClock;
@@ -36,7 +37,7 @@ class HudTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
@@ -76,14 +77,14 @@ class HudTest {
 	void theStorytellerNamesTheTimerUntilThePartOfTheDayChanges() {
 		controller.next(host);
 		controller.setDayTimer(host, 90);
-		controller.handleAction(host, "{\"a\":\"timer.name\",\"name\":\"Town meeting\"}");
+		controller.handleAction(host, new Action.NameTimer("Town meeting"));
 		assertEquals("Town meeting 1:30", controller.timerBar().title());
-		controller.handleAction(players.getFirst(), "{\"a\":\"timer.name\",\"name\":\"Mine\"}");
+		controller.handleAction(players.getFirst(), new Action.NameTimer("Mine"));
 		assertEquals("Town meeting 1:30", controller.timerBar().title(), "only the Storyteller names it");
-		controller.handleAction(host, "{\"a\":\"timer.name\",\"name\":\"\"}");
+		controller.handleAction(host, new Action.NameTimer(""));
 		assertEquals("Discussion 1:30", controller.timerBar().title());
 
-		controller.handleAction(host, "{\"a\":\"timer.name\",\"name\":\"Town meeting\"}");
+		controller.handleAction(host, new Action.NameTimer("Town meeting"));
 		controller.startNominations(host);
 		controller.setDayTimer(host, 60);
 		assertEquals("Nominations 1:00", controller.timerBar().title(), "a new part of the day has its usual name");
@@ -93,7 +94,7 @@ class HudTest {
 	@Test
 	void theVotingClockShowsInTheBar() {
 		controller.next(host);
-		controller.nominate(host, "Player1", "Player2"); // opens nominations, with their usual timer
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2")); // opens nominations, with their usual timer
 		controller.setDayTimer(host, 0);
 		assertNull(controller.timerBar(), "a nomination alone isn't timed");
 		controller.startClock(host);
@@ -114,16 +115,16 @@ class HudTest {
 	@Test
 	void eachPersonTurnsTheirHudOffAndOn() {
 		assertTrue(controller.hudViewers().contains(players.getFirst().id()));
-		controller.handleAction(players.getFirst(), "{\"a\":\"hud.toggle\",\"part\":\"hud\"}");
+		controller.handleAction(players.getFirst(), new Action.ToggleHud("hud"));
 		assertFalse(controller.hudViewers().contains(players.getFirst().id()), "no boss bar for them");
 		assertFalse(hud(players.getFirst()).shown());
 		assertTrue(controller.hudViewers().contains(players.get(1).id()), "only for them");
-		controller.handleAction(players.getFirst(), "{\"a\":\"hud.toggle\",\"part\":\"hud\"}");
+		controller.handleAction(players.getFirst(), new Action.ToggleHud("hud"));
 		assertTrue(hud(players.getFirst()).shown());
 
-		controller.handleAction(host, "{\"a\":\"hud.toggle\",\"part\":\"night\"}");
+		controller.handleAction(host, new Action.ToggleHud("night"));
 		assertFalse(hud(host).night());
-		controller.handleAction(host, "{\"a\":\"hud.toggle\",\"part\":\"clock\"}");
+		controller.handleAction(host, new Action.ToggleHud("clock"));
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("There is no \"clock\" on the HUD"));
 	}
 
@@ -132,13 +133,13 @@ class HudTest {
 		var step = firstCharacterStep();
 		String key = step.key();
 		assertFalse(step.done());
-		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"" + key + "\",\"done\":true}");
+		controller.handleAction(host, new Action.MarkNightStep(key, true));
 		assertTrue(stepWithKey(key).done());
-		controller.handleAction(host, "{\"a\":\"night.done\",\"key\":\"" + key + "\",\"done\":false}");
+		controller.handleAction(host, new Action.MarkNightStep(key, false));
 		assertFalse(stepWithKey(key).done());
 
 		int seat = step.seat();
-		controller.handleAction(host, "{\"a\":\"tell\",\"seat\":" + seat + ",\"text\":\"You learn nothing.\"}");
+		controller.handleAction(host, new Action.Tell(seat, "You learn nothing."));
 		assertTrue(stepWithKey(key).done(), "telling them their information ticks their step off");
 
 		controller.next(host); // day

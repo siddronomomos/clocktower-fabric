@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.SnapshotJson;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -36,7 +37,7 @@ class CircleAndClockTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.start(host);
 		controller.next(host); // day 1
@@ -67,10 +68,10 @@ class CircleAndClockTest {
 
 	@Test
 	void theClockCountsClockwiseFromThePlayerAfterTheNomineeAndLocksHands() {
-		controller.nominate(host, "Player1", "Player3");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
 		controller.vote(p(4), true); // in time
 		controller.vote(p(1), true); // in time
-		controller.handleAction(host, "{\"a\":\"clock\"}");
+		controller.handleAction(host, new Action.StartClock(false));
 		var clock = chat.lastState(p(2).id()).vote().clock();
 		assertEquals(3, clock.countdown());
 		assertEquals(List.of(4, 5, 1, 2, 3), clock.order(), "starts after the nominee, ends with them");
@@ -96,7 +97,7 @@ class CircleAndClockTest {
 	void theClockPlaysSoundsToEveryone() {
 		RecordingStage stage = new RecordingStage();
 		controller.attachStage(stage, null);
-		controller.nominate(host, "Player1", "Player2");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		assertEquals(6, stage.sounds(Stage.Sound.NOMINATION), "five players and the Storyteller");
 		controller.startClock(host);
 		ticks(400);
@@ -108,15 +109,15 @@ class CircleAndClockTest {
 
 	@Test
 	void theClockCanStartAtOnceAndCancellingStopsIt() {
-		controller.nominate(host, "Player1", "Player2");
-		controller.handleAction(host, "{\"a\":\"clock\",\"now\":true}");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
+		controller.handleAction(host, new Action.StartClock(true));
 		assertEquals(0, chat.lastState(host.id()).vote().clock().countdown(),
 			"\"Start\": the hand sets off at once");
 		ticks(30);
 		controller.cancelVote(host);
 		ticks(400);
 		assertFalse(chat.received(p(1).id(), "received"));
-		controller.nominate(host, "Player3", "Player4");
+		controller.nominate(host, chat.seat("Player3"), chat.seat("Player4"));
 		controller.startClock(host);
 		controller.startClock(host);
 		assertEquals("The clock is already running.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
@@ -162,8 +163,8 @@ class CircleAndClockTest {
 	@Test
 	void blocksAreWrittenTheWayMinecraft26Reads() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.kill(host, "Player2");
-		controller.execute(host, "Player3", true, "anvil");
+		controller.kill(host, chat.seat("Player2"));
+		controller.execute(host, chat.seat("Player3"), true, "anvil");
 		ticks(5);
 		List<String> withBlocks = commandsMatching("block_state");
 		assertTrue(withBlocks.size() >= 1, "the anvil and its chain (the cushions are entities, the clock is drawn with items)");
@@ -198,7 +199,7 @@ class CircleAndClockTest {
 	void deadAndMarkedPlayersAreShownOnTheirCushionAndLabel() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_cushion,tag=ct_s2") && c.contains("color:\"gray\"")), "a dead player's cushion is grey");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_pad,tag=ct_s2") && c.contains("block_state:\"minecraft:gray_wool\"")),
 			"and so is the padded back of their chair");
@@ -211,7 +212,7 @@ class CircleAndClockTest {
 		assertFalse(commands.stream().anyMatch(c -> c.contains("ghost vote")), "in no words");
 
 		commands.clear();
-		controller.nominate(host, "Player1", "Player3");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
 		for (int i = 1; i <= 5; i++) {
 			controller.vote(p(i), true);
 		}
@@ -251,7 +252,7 @@ class CircleAndClockTest {
 		assertTrue(commandsMatching("ct_hub").getFirst().contains("\"minecraft:item_model\":\"clocktower:clock_hub\""));
 		commands.clear();
 		// Both hands point north at first. A nomination sends them round clockwise.
-		controller.nominate(host, "Player2", "Player3");
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
 		ticks(30);
 		List<String> shortHand = commandsMatching("tp @e[tag=ct_hour");
 		assertEquals(1, shortHand.size());
@@ -278,7 +279,7 @@ class CircleAndClockTest {
 	@Test
 	void eachVoterGetsANumberOverTheirHeadThatStaysAfterTheCount() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.nominate(host, "Player1", "Player3");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
 		controller.vote(p(5), true);
 		controller.vote(p(1), true);
 		commands.clear();
@@ -292,7 +293,7 @@ class CircleAndClockTest {
 		assertEquals(1, counts.get(5), "screens show the same numbers, after the vote too");
 		assertEquals(2, counts.get(1));
 		commands.clear();
-		controller.nominate(host, "Player2", "Player4");
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player4"));
 		assertTrue(commands.contains("data merge entity @e[tag=ct_count,tag=ct_s5,limit=1] {text:\"\"}"), "cleared at the next nomination");
 		assertEquals(0, chat.lastState(p(2).id()).voteCounts().size());
 	}
@@ -304,7 +305,7 @@ class CircleAndClockTest {
 		controller.handleAction(host, "{\"a\":\"clock.speed\",\"move\":1.5,\"pause\":1}");
 		assertEquals("Unknown action \"clock.speed\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 
-		controller.nominate(host, "Player1", "Player3");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
 		controller.startClock(host);
 		ticks(61);
 		var clock = chat.lastState(p(1).id()).vote().clock();
@@ -321,7 +322,7 @@ class CircleAndClockTest {
 	void anExecutionIsStagedAtTheCentreAndThePlayerReturnsToTheirSeat() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
-		controller.execute(host, "Player2", true, "axe");
+		controller.execute(host, chat.seat("Player2"), true, "axe");
 		ticks(1);
 		String uuid = p(2).id().toString();
 		// The player watches as a spectator; a stand-in with their skin takes their place at the centre.
@@ -362,7 +363,7 @@ class CircleAndClockTest {
 	void whenTheExecutedPlayerSurvivesTheAxeIsStoppedShort() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"execute\",\"seat\":2,\"survives\":true,\"style\":\"axe\"}");
+		controller.handleAction(host, new Action.Execute(2, true, "axe"));
 		// How it ends is the show's to tell: the chat says it only once the axe has stopped.
 		assertFalse(chat.received(p(1).id(), "Player2 does not die."), "the chat doesn't give the ending away");
 		assertTrue(chat.lastState(p(1).id()).seats().get(1).alive());
@@ -391,7 +392,7 @@ class CircleAndClockTest {
 		assertEquals(0.6, shown.getAsJsonObject("vote").get("moveSeconds").getAsDouble(), 1e-9, "the grimoire gets the settings");
 		assertNull(chat.lastState(p(1).id()).settings(), "players don't");
 
-		controller.nominate(host, "Player1", "Player3");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
 		controller.startClock(host);
 		ticks(61);
 		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":1.5,\"pauseSeconds\":1},"

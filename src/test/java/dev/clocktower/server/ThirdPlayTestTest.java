@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.clocktower.action.Action;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
@@ -101,13 +102,13 @@ class ThirdPlayTestTest {
 	@Test
 	void dealingNeverChoosesTheDemonsBluffs() {
 		game("tb", 9);
-		controller.handleAction(host, "{\"a\":\"deal\"}");
+		controller.handleAction(host, new Action.Deal());
 		assertEquals(0, state().bluffs().size(), "a random deal leaves the bluffs to the Storyteller");
 		var needed = state().distribution();
 		assertEquals(5, needed.townsfolk(), "the chooser is told what nine players need");
 		assertEquals(1, needed.demon());
 		List<String> chosen = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "saint", "recluse", "poisoner", "imp");
-		controller.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[\"" + String.join("\",\"", chosen) + "\"]}");
+		controller.handleAction(host, new Action.DealChosen(chosen));
 		List<String> dealt = new ArrayList<>();
 		state().seats().forEach(s -> dealt.add(s.character().id()));
 		assertEquals(chosen.stream().sorted().toList(), dealt.stream().sorted().toList(), "each chosen character is dealt once");
@@ -121,11 +122,10 @@ class ThirdPlayTestTest {
 		game("tb", 8);
 		// Eight players: 5 Townsfolk, 1 Outsider, 1 Minion, 1 Demon. The Drunk is the Outsider:
 		// it isn't dealt, so six Townsfolk are, and one of them gets its token.
-		String six = "\"empath\",\"chef\",\"washerwoman\",\"investigator\",\"librarian\",\"fortuneteller\"";
-		controller.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[\"empath\",\"chef\",\"washerwoman\",\"investigator\","
-			+ "\"librarian\",\"poisoner\",\"imp\",\"drunk\"]}");
+		List<String> sixAndTheDrunk = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "fortuneteller", "poisoner", "imp", "drunk");
+		controller.handleAction(host, new Action.DealChosen(List.of("empath", "chef", "washerwoman", "investigator", "librarian", "poisoner", "imp", "drunk")));
 		assertTrue(lastError().contains("7 characters were chosen to deal to 8 players") && lastError().contains("isn't dealt"), lastError());
-		controller.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[" + six + ",\"poisoner\",\"imp\",\"drunk\"]}");
+		controller.handleAction(host, new Action.DealChosen(sixAndTheDrunk));
 
 		int drunks = 0;
 		for (var s : state().seats()) {
@@ -141,7 +141,7 @@ class ThirdPlayTestTest {
 		}
 		assertEquals(1, drunks);
 		// Dealing again takes the old token away with the old deal.
-		controller.handleAction(host, "{\"a\":\"deal.chosen\",\"characters\":[" + six + ",\"poisoner\",\"imp\",\"drunk\"]}");
+		controller.handleAction(host, new Action.DealChosen(sixAndTheDrunk));
 		long tokens = 0;
 		for (var e : state().seats()) {
 			tokens += e.tokens().size();
@@ -159,15 +159,15 @@ class ThirdPlayTestTest {
 		game("tb", 5);
 		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 		for (int i = 1; i <= 5; i++) {
-			controller.assign(host, p(i).name(), characters[i - 1]);
+			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
 		}
-		controller.assign(host, "Player2", "drunk");
+		controller.assign(host, chat.seat("Player2"), "drunk");
 		assertTrue(lastError().startsWith("The Drunk isn't handed out: give Player2 a Townsfolk"), lastError());
-		controller.assign(host, "Player1", "drunk");
+		controller.assign(host, chat.seat("Player1"), "drunk");
 		assertEquals("empath", seat(state(), 1).character().id(), "they keep their Townsfolk");
 		assertEquals("drunk", seat(state(), 1).tokens().get(0).source());
 		// Chosen for someone else, the token moves: there is one Drunk.
-		controller.assign(host, "Player3", "drunk");
+		controller.assign(host, chat.seat("Player3"), "drunk");
 		assertEquals(0, seat(state(), 1).tokens().size());
 		assertEquals(1, seat(state(), 3).tokens().size());
 		// The chooser is told which characters aren't dealt.
@@ -191,10 +191,10 @@ class ThirdPlayTestTest {
 		controller.addFabled(host, "angel");
 		controller.addFabled(host, "doomsayer");
 		assertEquals(2, state().fabled().size());
-		controller.handleAction(host, "{\"a\":\"fabled.remove\",\"character\":\"angel\"}");
+		controller.handleAction(host, new Action.RemoveFabled("angel"));
 		assertEquals(1, state().fabled().size());
 		assertEquals("doomsayer", state().fabled().get(0).id());
-		controller.handleAction(host, "{\"a\":\"fabled.remove\",\"character\":\"angel\"}");
+		controller.handleAction(host, new Action.RemoveFabled("angel"));
 		assertEquals("That character isn't in play.", lastError());
 	}
 
@@ -205,19 +205,19 @@ class ThirdPlayTestTest {
 		game("tb", 5);
 		String[] characters = {"washerwoman", "spy", "chef", "imp", "empath"};
 		for (int i = 1; i <= 5; i++) {
-			controller.assign(host, p(i).name(), characters[i - 1]);
+			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
 		}
-		controller.handleAction(host, "{\"a\":\"bluffs\",\"characters\":[\"soldier\",\"mayor\",\"monk\"]}");
+		controller.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor", "monk")));
 		controller.start(host);
 		assertTrue(seat(state(), 2).seesGrimoire(), "the Spy sees the Grimoire");
 		assertFalse(seat(state(), 1).seesGrimoire(), "the Washerwoman doesn't");
 
-		controller.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":1}");
+		controller.handleAction(host, new Action.ShowGrimoire(1, false));
 		assertTrue(lastError().contains("doesn't look at the Grimoire"), lastError());
 		assertNull(chat.lastState(p(1).id()).grimoire());
 
-		controller.addToken(host, "Player3", "Poisoned", null);
-		controller.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":2}");
+		controller.addToken(host, chat.seat("Player3"), "Poisoned", null);
+		controller.handleAction(host, new Action.ShowGrimoire(2, false));
 		assertTrue(chat.opened.contains(p(2).id() + " grimoire -1"), "it opens on their screen: " + chat.opened);
 		var shown = chat.lastState(p(2).id()).grimoire();
 		assertEquals("imp", seat(shown, 4).character().id(), "every character");
@@ -234,16 +234,16 @@ class ThirdPlayTestTest {
 		assertNull(chat.lastState(p(1).id()).grimoire(), "nobody else sees it");
 
 		// It follows the Storyteller's changes while it is shown, and goes when day comes.
-		controller.addToken(host, "Player5", "Drunk", null);
+		controller.addToken(host, chat.seat("Player5"), "Drunk", null);
 		assertEquals(1, seat(chat.lastState(p(2).id()).grimoire(), 5).tokens().size());
 		controller.next(host);
 		assertNull(chat.lastState(p(2).id()).grimoire(), "day has come");
 
 		// Taken away by hand.
 		controller.next(host);
-		controller.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":2}");
+		controller.handleAction(host, new Action.ShowGrimoire(2, false));
 		assertNotNull(chat.lastState(p(2).id()).grimoire());
-		controller.handleAction(host, "{\"a\":\"grimoire.show\",\"seat\":2,\"off\":true}");
+		controller.handleAction(host, new Action.ShowGrimoire(2, true));
 		assertNull(chat.lastState(p(2).id()).grimoire());
 	}
 
@@ -261,13 +261,13 @@ class ThirdPlayTestTest {
 		controller.setCircle(host, "minecraft:overworld", 10, 64, 10);
 		// Seat 9: nobody sits there yet, but the town can be laid out for them.
 		standAt(40.2, 70, 12.7, 135);
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":8}");
+		controller.handleAction(host, new Action.SetTownSpot("home", 8, false));
 		standAt(40.2, 70, 9.4, 0);
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":8}");
+		controller.handleAction(host, new Action.SetTownSpot("door", 8, false));
 		standAt(3.5, 64, 3.5, 0);
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"seat\",\"index\":1}");
+		controller.handleAction(host, new Action.SetTownSpot("seat", 1, false));
 		standAt(-12, 64, 30, 270);
-		controller.handleAction(host, "{\"a\":\"place.add\",\"name\":\"Graveyard\"}");
+		controller.handleAction(host, new Action.AddPlace("Graveyard"));
 
 		// The Town screen is told all of it.
 		var town = state().town();
@@ -310,17 +310,17 @@ class ThirdPlayTestTest {
 		// Clearing a spot takes it out of the world's file.
 		controller = later;
 		game("tb", 5);
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":8,\"clear\":true}");
+		controller.handleAction(host, new Action.SetTownSpot("door", 8, true));
 		assertNull(controller.settings().town().door(8));
 		assertFalse(Files.readString(world).contains("\"inside\": \"south\""));
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":40}");
+		controller.handleAction(host, new Action.SetTownSpot("door", 40, false));
 		assertTrue(lastError().startsWith("There are seats 1 to 30"), lastError());
-		// So do a seat's door and a place taken away from a player's menu.
+		// So do a seat's door and a place, taken away again.
 		standAt(20.5, 64, 17.5, 0);
-		controller.handleAction(host, "{\"a\":\"place.door\",\"seat\":1}");
+		controller.handleAction(host, new Action.SetTownSpot("door", 0, false));
 		assertEquals(new Settings.Door(20.5, 64, 17.5, "south", 1), controller.settings().town().door(0));
-		controller.handleAction(host, "{\"a\":\"place.door.remove\",\"seat\":1}");
-		controller.handleAction(host, "{\"a\":\"place.remove\",\"name\":\"graveyard\"}");
+		controller.handleAction(host, new Action.SetTownSpot("door", 0, true));
+		controller.handleAction(host, new Action.RemovePlace("graveyard"));
 		assertTrue(controller.settings().town().isEmpty(), controller.settings().town().toString());
 		assertFalse(Files.readString(world).contains("Graveyard"));
 	}
@@ -330,13 +330,13 @@ class ThirdPlayTestTest {
 		game("tb", 5);
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		standAt(40, 70, 12, 0);
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":0}");
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"door\",\"index\":0}");
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.SetTownSpot("door", 0, false));
 		assertEquals("Player1", state().seats().get(0).name());
 		assertTrue(state().seats().get(0).home());
 
 		// Player1 moves to the third seat: seat 1's home and door stay with seat 1, and so with Player2 who sits there now.
-		controller.handleAction(host, "{\"a\":\"seat.move\",\"seat\":1,\"index\":2}");
+		controller.handleAction(host, new Action.MoveSeat(1, 2));
 		var first = state().seats().get(0);
 		assertEquals("Player2", first.name());
 		assertTrue(first.home() && first.door());
@@ -415,19 +415,19 @@ class ThirdPlayTestTest {
 		game("tb", 5);
 		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 		for (int i = 1; i <= 5; i++) {
-			controller.assign(host, p(i).name(), characters[i - 1]);
+			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
 		standAt(30, 66, 30, 0);
-		controller.handleAction(host, "{\"a\":\"town.set\",\"what\":\"home\",\"index\":0}");
-		controller.kill(host, "Player2");
-		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.kill(host, chat.seat("Player2"));
+		controller.handleAction(host, new Action.EveryoneHome());
 		for (int i = 0; i < NightDeath.NIGHT_END + 20; i++) {
 			controller.tick();
 		}
 		commands.clear();
-		controller.revive(host, "Player2");
+		controller.revive(host, chat.seat("Player2"));
 		for (int i = 0; i < 5; i++) {
 			controller.tick();
 		}

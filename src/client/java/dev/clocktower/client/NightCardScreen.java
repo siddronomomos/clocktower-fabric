@@ -1,7 +1,6 @@
 package dev.clocktower.client;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
@@ -310,7 +309,7 @@ final class NightCardScreen extends Screen {
 			bx += 104;
 			if (awake) {
 				addRenderableWidget(new CtButton(bx, by, 100, 20, "Put to sleep", () -> {
-					ClientState.act("sleep", "seat", seat);
+					ClientState.send(new Action.Sleep(seat));
 					onClose();
 				}));
 				bx += 104;
@@ -425,19 +424,13 @@ final class NightCardScreen extends Screen {
 			note = storyteller ? "Pick a card, or add something to show." : "Pick something to answer with.";
 			return;
 		}
-		JsonArray items = new JsonArray();
-		for (Piece piece : pieces) {
-			JsonObject item = new JsonObject();
-			item.addProperty("k", piece.kind());
-			item.addProperty("v", piece.value());
-			items.add(item);
-		}
+		List<Action.CardItem> items = pieces.stream().map(piece -> new Action.CardItem(piece.kind(), piece.value())).toList();
 		if (storyteller) {
 			// With no card, the first thing added is the card's own words.
-			ClientState.act("card", "seat", seat, "card", card == null ? "custom" : card, "items", items);
+			ClientState.send(new Action.ShowCard(seat, card == null ? "custom" : card, items));
 			note = "Sent to " + GrimoireScreen.seatName(seat) + ".";
 		} else {
-			ClientState.act("card.reply", "items", items);
+			ClientState.send(new Action.ReplyToCard(items));
 			note = "Sent to the Storyteller.";
 		}
 		pieces.clear();

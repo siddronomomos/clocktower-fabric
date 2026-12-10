@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -95,7 +96,7 @@ class VoiceTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 			if (i != 5) {
 				voice.connected.add(p.id()); // Player5 doesn't use voice chat
 			}
@@ -122,29 +123,29 @@ class VoiceTest {
 				return Optional.of(new Location("minecraft:overworld", 20, 64, 20));
 			}
 		}, null);
-		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":1}");
-		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.EveryoneHome());
 	}
 
 	@Test
 	void theStorytellerListensInAndLetsPlayersVisitEachOther() {
 		everyoneHome();
 		assertTrue(chat.received(host.id(), "Each player is in their own home's voice group. Not using voice chat: Player5."));
-		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
+		controller.handleAction(host, new Action.JoinVoiceGroup(2));
 		assertEquals(voice.groupOf(p(2).id()), voice.groupOf(host.id()));
 		assertTrue(chat.received(host.id(), "You're in Player2's voice group."));
 
-		controller.handleAction(host, "{\"a\":\"voice.bring\",\"seat\":3,\"to\":1}");
+		controller.handleAction(host, new Action.BringIntoVoiceGroup(3, 1));
 		assertEquals(voice.groupOf(p(1).id()), voice.groupOf(p(3).id()), "Player3 visits Player1");
 
-		controller.handleAction(host, "{\"a\":\"voice.bring\",\"seat\":5,\"to\":1}");
+		controller.handleAction(host, new Action.BringIntoVoiceGroup(5, 1));
 		assertEquals("Player5 isn't using voice chat.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 
-		controller.handleAction(host, "{\"a\":\"voice.leave\"}");
+		controller.handleAction(host, new Action.LeaveVoiceGroup());
 		assertEquals(Optional.empty(), voice.groupOf(host.id()));
 
-		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
-		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
+		controller.handleAction(host, new Action.SeatEveryone());
+		controller.handleAction(host, new Action.JoinVoiceGroup(2));
 		assertEquals("Player2 isn't in a voice group.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
@@ -180,7 +181,7 @@ class VoiceTest {
 		controller.follow(watcher, 2);
 		assertEquals(Optional.of(other), voice.groupOf(watcher.id()));
 
-		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":4}");
+		controller.handleAction(host, new Action.VacateSeat(4));
 		controller.claimSeat(watcher, 4);
 		assertEquals(Optional.empty(), voice.groupOf(watcher.id()), "a player doesn't hear what another says privately");
 		UUID another = UUID.randomUUID();
@@ -192,7 +193,7 @@ class VoiceTest {
 	@Test
 	void whoeverIsTakenOutOfTheirSeatIsOutOfItsHomeAndWhoeverTakesItIsIn() {
 		everyoneHome();
-		controller.handleAction(host, "{\"a\":\"seat.vacate\",\"seat\":4}");
+		controller.handleAction(host, new Action.VacateSeat(4));
 		assertEquals(Optional.empty(), voice.groupOf(p(4).id()), "out of the game, out of its homes");
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
 		voice.connected.add(newcomer.id());
@@ -216,7 +217,7 @@ class VoiceTest {
 		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "by day a home is only a house: nobody is private in it");
 
 		// Sent home by day, they are in no group until night falls.
-		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		controller.handleAction(host, new Action.EveryoneHome());
 		assertEquals(Optional.empty(), voice.groupOf(p(1).id()));
 		assertTrue(chat.received(host.id(), "It is day: homes become private voice groups when night falls."));
 
@@ -231,7 +232,7 @@ class VoiceTest {
 		assertTrue(chat.lastState(host.id()).voice());
 		controller.attachVoice(VoiceGroups.NONE);
 		assertFalse(chat.lastState(host.id()).voice(), "the grimoire hides the voice buttons");
-		controller.handleAction(host, "{\"a\":\"voice.join\",\"seat\":2}");
+		controller.handleAction(host, new Action.JoinVoiceGroup(2));
 		assertEquals("Simple Voice Chat isn't running on this server.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 }

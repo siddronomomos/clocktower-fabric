@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.Action;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +46,7 @@ class NightDeathTest {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
 			players.add(p);
 			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, p.name(), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		settings("{\"nightDeaths\":{\"style\":\"reaper\"}}");
@@ -68,8 +69,8 @@ class NightDeathTest {
 
 	@Test
 	void whoeverDiedInTheNightIsShownAtTheirSeatAtDawnOneAfterAnother() {
-		controller.kill(host, "Player2");
-		controller.kill(host, "Player3"); // not Player4, the Demon: that would end the game
+		controller.kill(host, chat.seat("Player2"));
+		controller.kill(host, chat.seat("Player3")); // not Player4, the Demon: that would end the game
 		commands.clear();
 		controller.next(host); // dawn
 		ticks(45);
@@ -99,7 +100,7 @@ class NightDeathTest {
 	@Test
 	void theCrowsAreParrotsAndTheGhostIsTheirOwnBodyModel() {
 		settings("{\"nightDeaths\":{\"style\":\"crows\"}}");
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
 		ticks(45 + Controller.NIGHT_DEATH_TICKS);
@@ -121,11 +122,11 @@ class NightDeathTest {
 			"their body too");
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
 
-		controller.revive(host, "Player2");
+		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
 		controller.next(host); // dusk
 		settings("{\"nightDeaths\":{\"style\":\"ghost\"}}");
-		controller.kill(host, "Player2");
+		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
 		ticks(45 + Controller.NIGHT_DEATH_TICKS);
@@ -138,12 +139,12 @@ class NightDeathTest {
 	@Test
 	void byButtonTheyWaitForTheStoryteller() {
 		settings("{\"nightDeaths\":{\"automatic\":false}}");
-		controller.kill(host, "Player3");
+		controller.kill(host, chat.seat("Player3"));
 		controller.next(host);
 		ticks(200);
 		assertTrue(matching("ct_night").isEmpty(), "nothing at dawn");
 		assertFalse(chat.lastState(host.id()).nightDeathsShown(), "the grimoire offers the button");
-		controller.handleAction(host, "{\"a\":\"nightdeaths.show\"}");
+		controller.handleAction(host, new Action.ShowNightDeaths());
 		ticks(5);
 		assertEquals(1, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size());
 		assertTrue(chat.lastState(host.id()).nightDeathsShown());
@@ -151,13 +152,13 @@ class NightDeathTest {
 
 	@Test
 	void whenEveryoneIsAtHomeTheyWaitForTheTownSquare() {
-		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":1}");
-		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
-		controller.kill(host, "Player5");
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.EveryoneHome());
+		controller.kill(host, chat.seat("Player5"));
 		controller.next(host);
 		ticks(200);
 		assertTrue(matching("ct_night").isEmpty(), "nobody is there to see it");
-		controller.handleAction(host, "{\"a\":\"everyone.square\"}");
+		controller.handleAction(host, new Action.SeatEveryone());
 		ticks(45);
 		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""));
 	}
@@ -166,12 +167,12 @@ class NightDeathTest {
 	void sentHomeDuringTheirOwnExecutionTheyFollowWhenItEnds() {
 		// Dusk, then "Everyone home" at once: the executed player is still watching their execution as a spectator.
 		String uuid = players.get(1).id().toString();
-		controller.handleAction(host, "{\"a\":\"place.home\",\"seat\":2}");
+		controller.handleAction(host, new Action.SetTownSpot("home", 1, false));
 		controller.next(host); // day
-		controller.execute(host, "Player2", true, "pyre");
+		controller.execute(host, chat.seat("Player2"), true, "pyre");
 		ticks(20);
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"everyone.home\"}");
+		controller.handleAction(host, new Action.EveryoneHome());
 		assertTrue(matching(uuid).isEmpty(), "they are left watching");
 		ticks(Execution.END + 5);
 		int restored = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
@@ -186,9 +187,9 @@ class NightDeathTest {
 	void deathsByDayAreNotNightDeathsAndAQuietNightShowsNothing() {
 		controller.next(host); // dawn: nobody died
 		assertEquals(List.of(), chat.lastState(host.id()).nightDeaths());
-		controller.handleAction(host, "{\"a\":\"nightdeaths.show\"}");
+		controller.handleAction(host, new Action.ShowNightDeaths());
 		assertEquals("Nobody died last night.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
-		controller.kill(host, "Player1"); // by day
+		controller.kill(host, chat.seat("Player1")); // by day
 		controller.next(host); // night 2
 		controller.next(host); // dawn 2
 		ticks(200);
@@ -202,7 +203,7 @@ class NightDeathTest {
 			while (!chat.lastState(host.id()).phase().isNight()) {
 				controller.next(host);
 			}
-			controller.kill(host, "Player2");
+			controller.kill(host, chat.seat("Player2"));
 			commands.clear();
 			controller.next(host); // dawn
 			ticks(45 + Controller.NIGHT_DEATH_TICKS);
@@ -221,7 +222,7 @@ class NightDeathTest {
 				assertFalse(summon.matches(".*[{,]Name:.*") || summon.contains("Properties:"), summon);
 			}
 			assertTrue(commands.contains("kill @e[tag=ct_night_2]"), style + " clears away");
-			controller.revive(host, "Player2");
+			controller.revive(host, chat.seat("Player2"));
 		}
 	}
 }
