@@ -120,7 +120,8 @@ public interface Stage {
 
 	/**
 	 * An execution in this style is about to be shown: what the town is told of it waits until its end is seen
-	 * ({@link #chatWaits}), so that the chat doesn't give the ending away while everyone is watching it.
+	 * ({@link #chatWaits}), so that the chat doesn't give the ending away while everyone is watching it. A show that is
+	 * cut ({@link #clear}, {@link #revealCancelled}) has no end to see: nothing waits for it any more.
 	 */
 	default void executionComing(ExecutionStyle style) {
 	}
@@ -157,7 +158,8 @@ public interface Stage {
 	}
 
 	/**
-	 * The ending is taken back before anything of it was shown: everything of it goes, everyone gets their game mode
+	 * The ending is taken back before anything of it was shown: everything of it goes, and every other show still
+	 * playing with it (the execution that ended the game), so the chat waits for none; everyone gets their game mode
 	 * back, and the circle is as it was while the game was played.
 	 */
 	default void revealCancelled() {
@@ -229,7 +231,10 @@ public interface Stage {
 		return false;
 	}
 
-	/** The game ended: remove the circle's labels and the clock, and forget the tokens still to turn. */
+	/**
+	 * The game ended: remove the circle's labels and the clock, and forget the tokens still to turn. Every show still
+	 * playing is cut, so the chat waits for none ({@link #chatWaits}).
+	 */
 	default void clear() {
 	}
 

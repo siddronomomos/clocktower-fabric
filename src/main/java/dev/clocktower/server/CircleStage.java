@@ -758,8 +758,8 @@ public final class CircleStage implements Stage {
 	/** When each revealed token turns over, by this stage's ticks. */
 	private final TokenTurns turns = new TokenTurns();
 	/**
-	 * What the town is told waits until then (by this stage's ticks): the end of the execution being shown. Kept when
-	 * the game is closed, as the lines waiting for it are.
+	 * What the town is told waits until then (by this stage's ticks): the end of the execution being shown. Not once the
+	 * stage is cleared ({@link #clear}): the show is cut, and there is no end left to wait for.
 	 */
 	private long quietUntil;
 
@@ -1164,7 +1164,9 @@ public final class CircleStage implements Stage {
 		for (SeatView seat : pendingSeats.values()) {
 			Show.fromSpectator(seat.player()).forEach(this::run);
 		}
+		// Every show is cut: nothing more of it plays, so the chat has no end of an execution to wait for.
 		scheduled.clear();
+		quietUntil = 0;
 		ending.forget();
 		turns.clear();
 		removeAll();

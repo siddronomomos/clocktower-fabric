@@ -70,7 +70,10 @@ public final class Controller {
 	public static final String CMD = "/clocktower";
 	/** Server ticks since this controller started (for cooldowns). */
 	private long ticks;
-	/** What the town is told while an execution is being shown, waiting for the show to reach its end ({@link Stage#chatWaits}). */
+	/**
+	 * What the town is told while an execution is being shown, waiting for the show to reach its end ({@link Stage#chatWaits}).
+	 * A show that is cut (the game closed, its ending taken back) has no end to wait for: it is told then, to its own game.
+	 */
 	private final List<String> heldPublic = new ArrayList<>();
 
 
@@ -650,6 +653,8 @@ public final class Controller {
 			}
 			if (session != null) {
 				rememberCircle(session.game);
+				// The last game's shows are cut with it: what its town waited to hear of an execution, it hears now.
+				tellHeld();
 				stage.clear();
 				lastView = null;
 			}
@@ -677,6 +682,8 @@ public final class Controller {
 			// they didn't click stays hidden, and nobody's character is written in the chat. Only they are reminded.
 			String untold = untold(game);
 			flush();
+			// The shows are cut as the game closes: what the town waited to hear of an execution, it hears now.
+			tellHeld();
 			takeItems();
 			rememberCircle(game);
 			session = null;
@@ -1943,9 +1950,9 @@ public final class Controller {
 
 	/**
 	 * Shows an execution. What the town is told of it (that they die, or don't) waits until the show has reached its
-	 * end, so that the chat doesn't give the ending away while everyone is watching it; the circle is drawn as the
-	 * town now sees it, and the show then keeps the seat's old look until the blow falls. (Dusk keeps the same order
-	 * itself: see {@link #next}.)
+	 * end, so that the chat doesn't give the ending away while everyone is watching it (or until the show is cut: the
+	 * game closed, or its ending taken back); the circle is drawn as the town now sees it, and the show then keeps the
+	 * seat's old look until the blow falls. (Dusk keeps the same order itself: see {@link #next}.)
 	 */
 	private void showExecution(Seat seat, boolean dies, ExecutionStyle style) {
 		stage.executionComing(style);
@@ -2115,11 +2122,7 @@ public final class Controller {
 			stage.tick();
 			if (!heldPublic.isEmpty() && !stage.chatWaits()) {
 				// The show has reached its end: now the chat says it too.
-				List<String> due = List.copyOf(heldPublic);
-				heldPublic.clear();
-				if (session != null) {
-					due.forEach(text -> audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
-				}
+				tellHeld();
 			}
 			if (stage.audienceChanged()) {
 				// A show has begun or ended for someone: their computer is told, for the show's lens.
@@ -2586,6 +2589,7 @@ public final class Controller {
 			// Back in the night with the helper on no step: on the first one that is still to do.
 			session.nightHelper.resume();
 			// Everything of the ending goes from the square, everyone gets their game mode back, and the circle is laid again.
+			// An execution still being shown goes too: what the town waited to hear of it is told with what follows.
 			stage.revealCancelled();
 			flush();
 			stage.seatEveryone(session.game.seats().stream().map(this::seatView).toList());
@@ -2771,6 +2775,10 @@ public final class Controller {
 			return;
 		}
 		Game game = session.game;
+		if (!heldPublic.isEmpty() && !stage.chatWaits()) {
+			// The show was cut (its ending taken back), so the chat waits no more: what waited for it comes first.
+			tellHeld();
+		}
 		for (Message message : game.drainOutbox()) {
 			Audience audience = message.audience();
 			switch (audience.kind()) {
@@ -2792,6 +2800,15 @@ public final class Controller {
 
 		pushStates();
 		showStage();
+	}
+
+	/** Tells the town at once what waited for an execution's end, and forgets it. */
+	private void tellHeld() {
+		List<String> due = List.copyOf(heldPublic);
+		heldPublic.clear();
+		if (session != null) {
+			due.forEach(text -> audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
+		}
 	}
 
 	// ======================================================= stage

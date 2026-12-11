@@ -158,6 +158,38 @@ class StageTimeTest {
 	}
 
 	@Test
+	void anExecutionCutShortIsWaitedForNoMore() {
+		// The game is closed while the axe is raised: the show goes, and its end will never be seen.
+		CircleStage closed = circle();
+		closed.executionComing(ExecutionStyle.AXE);
+		closed.execution(seat(2), true, ExecutionStyle.AXE);
+		ticks(closed, 10);
+		assertTrue(closed.chatWaits());
+		closed.clear();
+		assertFalse(closed.chatWaits(), "the game is closed");
+		// The execution ended the game, and the ending is taken back before the axe falls: the show goes with the ending.
+		CircleStage cancelled = circle();
+		cancelled.executionComing(ExecutionStyle.AXE);
+		cancelled.execution(seat(2), true, ExecutionStyle.AXE);
+		cancelled.revealBegins(seats(), List.of());
+		ticks(cancelled, 10);
+		assertTrue(cancelled.chatWaits());
+		cancelled.revealCancelled();
+		assertFalse(cancelled.chatWaits(), "the ending is taken back");
+		// The chat only stopped waiting because nothing more of either show plays.
+		commands.clear();
+		ticks(closed, Execution.END);
+		ticks(cancelled, Execution.END);
+		assertEquals(List.of(), commands.stream().filter(command -> command.contains(Execution.EXEC)).toList());
+		// The next execution is waited for as ever.
+		cancelled.executionComing(ExecutionStyle.AXE);
+		ticks(cancelled, Execution.AXE_CHOP - 1);
+		assertTrue(cancelled.chatWaits());
+		ticks(cancelled, 1);
+		assertFalse(cancelled.chatWaits());
+	}
+
+	@Test
 	void lastNightShowsEachDeathThenEachRevivalInTurnAfterAPauseAtDawn() {
 		List<Stage.Died> deaths = List.of(new Stage.Died(seat(3), NightDeathStyle.REAPER), new Stage.Died(seat(5), NightDeathStyle.REAPER));
 		Map<String, Integer> atDawn = firstTicks(deaths, true);

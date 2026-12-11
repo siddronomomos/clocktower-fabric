@@ -57,6 +57,17 @@ class CircleAndClockTest {
 		return commands.stream().filter(c -> c.contains(text)).toList();
 	}
 
+	/** How many lines the town has told someone in the chat so far. */
+	private int heard(Actor who) {
+		return chat.texts(who.id(), Line.Kind.PUBLIC).size();
+	}
+
+	/** The lines the town has told someone in the chat since they had heard {@code before}. */
+	private List<String> heardSince(Actor who, int before) {
+		List<String> all = chat.texts(who.id(), Line.Kind.PUBLIC);
+		return all.subList(before, all.size());
+	}
+
 	/** The steps up (positive) and down by which a figure with this tag was moved, in order. */
 	private List<Double> steps(String tag) {
 		String prefix = "execute as @e[tag=" + tag + ",limit=1] at @s run tp @s ~ ~";
@@ -400,6 +411,88 @@ class CircleAndClockTest {
 		assertTrue(chat.received(p(1).id(), "Player2 is executed."), "said at the stroke");
 		assertTrue(chat.received(p(1).id(), "Player2 dies."));
 		assertTrue(chat.received(p(1).id(), "Night 2 falls."));
+	}
+
+	@Test
+	void whenTheGameIsClosedDuringAnExecutionTheTownHearsAtOnceHowItEnded() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		int before = heard(p(1));
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		ticks(Execution.AXE_CHOP - 1);
+		assertEquals(List.of(), heardSince(p(1), before), "the chat doesn't give the ending away");
+		controller.endGame(host);
+		// The show is cut with the game, and its end will never be seen: the town hears now how it ended, and then that
+		// the game is closed.
+		List<String> told = List.of("Player2 is executed.", "Player2 dies.", "The Storyteller has ended the game.");
+		assertEquals(told, heardSince(p(1), before));
+		commands.clear();
+		ticks(Execution.END);
+		assertEquals(told, heardSince(p(1), before), "once: not again when the axe would have fallen");
+		assertEquals(List.of(), commandsMatching(Execution.EXEC), "nothing more of the show is played");
+	}
+
+	@Test
+	void aGameHostedWhileTheLastOnesExecutionWasShownHearsNothingOfItAndWaitsForNothing() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		int before = heard(p(1));
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		ticks(10);
+		controller.endGame(host);
+		// Another Storyteller hosts the next game at once, with the same players, and starts it before the axe would fall.
+		Actor next = new Actor(UUID.randomUUID(), "NextHost", true);
+		controller.newGame(next, "tb");
+		controller.sameSeatsAgain(next);
+		for (int i = 1; i <= 5; i++) {
+			controller.assign(next, chat.seat("Player" + i), CHARACTERS[i - 1]);
+		}
+		controller.start(next);
+		// The last game's lines were told as it closed, and the next game's are told as they are said: nothing waits for
+		// a show that was cut.
+		List<String> lastGame = List.of("Player2 is executed.", "Player2 dies.", "The Storyteller has ended the game.");
+		List<String> told = new ArrayList<>(lastGame);
+		told.add("The game begins. Night 1 falls.");
+		assertEquals(told, heardSince(p(1), before));
+		ticks(Execution.AXE_CHOP);
+		assertEquals(told, heardSince(p(1), before), "nothing of the last game when the axe would have fallen");
+		List<String> nextHeard = chat.texts(next.id(), Line.Kind.PUBLIC);
+		assertTrue(lastGame.stream().noneMatch(nextHeard::contains), "nor for the next game's Storyteller, who wasn't in it: " + nextHeard);
+	}
+
+	@Test
+	void aGameHostedOverTheLastOnesEndingTellsThatOnesTownHowItsExecutionEnded() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		int before = heard(p(1));
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(10);
+		assertEquals(List.of(), heardSince(p(1), before), "the chat doesn't give the ending away");
+		// Over the ending, someone else hosts a game: the last one's ending goes, and the execution with it.
+		Actor next = new Actor(UUID.randomUUID(), "NextHost", true);
+		controller.newGame(next, "tb");
+		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.");
+		assertEquals(told, heardSince(p(1), before), "its town hears it now");
+		ticks(Execution.AXE_CHOP);
+		assertEquals(told, heardSince(p(1), before), "once");
+		List<String> nextHeard = chat.texts(next.id(), Line.Kind.PUBLIC);
+		assertTrue(told.stream().noneMatch(nextHeard::contains), "nothing of it reaches the next game: " + nextHeard);
+	}
+
+	@Test
+	void anEndingTakenBackDuringItsExecutionCutsTheShowAndTheTownHearsAtOnceHowItEnded() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		int before = heard(p(1));
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(10);
+		assertEquals(List.of(), heardSince(p(1), before), "the chat doesn't give the ending away");
+		controller.handleAction(host, new Action.CancelReveal());
+		// The execution goes with the ending before its end is seen: the town hears now how it ended, and what followed.
+		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The game goes on.");
+		assertEquals(told, heardSince(p(1), before));
+		commands.clear();
+		ticks(Execution.END);
+		assertEquals(told, heardSince(p(1), before), "once: not again when the axe would have fallen");
+		assertEquals(List.of(), commandsMatching(Execution.EXEC), "nothing more of the show is played");
 	}
 
 	@Test
