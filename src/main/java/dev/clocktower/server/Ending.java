@@ -2,10 +2,12 @@ package dev.clocktower.server;
 
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * The end of the game, all round the circle. The grimoire (a {@link GrimoireBook}) comes up out of the floor in the
@@ -56,6 +58,18 @@ final class Ending extends Show {
 
 	/** The light has gone back up. The figure, its token and the names stay until the game is closed. */
 	static final int REVEAL_TICKS = REVEAL_LAND + ALIGN_TO + 14;
+
+	/**
+	 * When the remaining players are revealed, each reveal starts this long after the one before: one at a time round
+	 * the circle, as in the app, but slower. A figure's light lands, and it starts to act its character out, just as
+	 * the one before finishes and shows its side: every emote has its moment.
+	 */
+	static final int REVEAL_EVERY = EMOTE_TO;
+
+	/** When the {@code nth} reveal of a run begins (the first at once). */
+	static int startsAt(int nth) {
+		return nth * REVEAL_EVERY;
+	}
 
 	/**
 	 * How a clip knows its figure's side: an evil figure is given {@link #EVIL_HEALTH}, and the pack's clips play the
@@ -277,9 +291,11 @@ final class Ending extends Show {
 	 * of the circle: a great book, shut, standing on its spine. It falls open, its pages alight, and out of it fly the
 	 * tokens, one after another, each to its place over a seat, face down, above its player's name; then a glint runs
 	 * round them twice. Who won isn't shown yet ({@link #gameOver}), and nobody's character is ({@link #reveal}): both
-	 * are the Storyteller's to show.
+	 * are the Storyteller's to show. The {@code audience} read across their screens that the game has ended, circle or
+	 * not.
 	 */
-	void revealBegins(List<SeatView> seats) {
+	void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
+		audience.forEach(id -> stage.title(id, "Grimoire reveal", "The game has ended", "gold", OVER_WORDS));
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
 			return;
@@ -351,14 +367,14 @@ final class Ending extends Show {
 	// ================================================================ who won
 
 	/** Who won, as the app's banner says it: the side, and under it these words. */
-	static final String HAS_WON = "HAS WON!";
+	private static final String HAS_WON = "HAS WON!";
 
-	static String sideWord(boolean good) {
+	private static String sideWord(boolean good) {
 		return good ? "GOOD" : "EVIL";
 	}
 
 	/** The colour of a side's name on the banner: the app's blue for good, its orange-red for evil. */
-	static String sideColour(boolean good) {
+	private static String sideColour(boolean good) {
 		return good ? "#3C96FF" : "#F04A0A";
 	}
 
@@ -374,9 +390,11 @@ final class Ending extends Show {
 	 * light and grows over the middle of the circle; rockets go up all round and burst, in the winner's colours (for
 	 * good with bells, for evil with thunder, and the book's pages turn red). Everyone who has been revealed reacts:
 	 * the winners' tokens rise and the losers' go dull, and their figures do as the animation pack has winners and
-	 * losers do. Those revealed later react when their side has shown.
+	 * losers do. Those revealed later react when their side has shown. Across the {@code audience}'s screens, circle
+	 * or not, it is written as the app writes it over its table: the side, and "HAS WON!" under it.
 	 */
-	void gameOver(boolean goodWon) {
+	void gameOver(boolean goodWon, Collection<UUID> audience) {
+		audience.forEach(id -> stage.title(id, sideWord(goodWon), HAS_WON, sideColour(goodWon), RESULT_WORDS));
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
 			return;
@@ -475,7 +493,7 @@ final class Ending extends Show {
 	static final double PLATE = 1.05;
 
 	/**
-	 * After the game: a player's character is shown to everyone at their seat.
+	 * After the game: each player's character is shown to everyone at their seat.
 	 *
 	 * <p>The book turns a page, and a spark flies from it to the player's token, to a roll of drums; a white light comes
 	 * down on the seat. When it lands, the token over the seat turns face up, swells, and settles over the character's
@@ -489,11 +507,17 @@ final class Ending extends Show {
 	 * and its token with it ({@link #gameOver}); and when the last player has been shown, and the result, they all
 	 * take their bow ({@link #curtainCall}).
 	 *
-	 * @param roleId    the character's id (the character acted out: a Drunk's is the Drunk)
-	 * @param character the character's name, as it is written over the seat
-	 * @param type      "townsfolk", "outsider", "minion", "demon" or "traveller"
+	 * <p>"Remaining players" reveals them one after another round the circle, each {@link #REVEAL_EVERY} after the one
+	 * before.
 	 */
-	void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delay) {
+	void reveal(List<Stage.Reveal> reveals) {
+		for (int i = 0; i < reveals.size(); i++) {
+			Stage.Reveal r = reveals.get(i);
+			reveal(r.seat(), r.roleId(), r.character(), r.type(), r.good(), startsAt(i));
+		}
+	}
+
+	private void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delay) {
 		Spot s = spot(seat);
 		if (s == null) {
 			return;

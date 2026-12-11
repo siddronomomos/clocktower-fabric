@@ -49,13 +49,13 @@ class ShowTagsTest {
 			shows.put(style + ", spared", stage -> stage.execution(seat, false, style));
 		}
 		for (NightDeathStyle style : NightDeathStyle.values()) {
-			shows.put(style + " in the night", stage -> stage.nightDeath(seat, style, 0));
+			shows.put(style + " in the night", stage -> stage.lastNight(List.of(new Stage.Died(seat, style)), List.of(), false));
 		}
-		shows.put("a revival", stage -> stage.revive(seat, 0));
+		shows.put("a revival", stage -> stage.revive(seat));
 		shows.put("the ending", stage -> {
-			stage.revealBegins(seats);
-			stage.gameOver(true);
-			stage.reveal(seat, "imp", "Imp", "demon", false, 0);
+			stage.revealBegins(seats, List.of());
+			stage.gameOver(true, List.of());
+			stage.reveal(List.of(new Stage.Reveal(seat, "imp", "Imp", "demon", false)));
 		});
 		shows.forEach((name, show) -> {
 			List<String> played = new ArrayList<>();

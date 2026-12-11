@@ -362,7 +362,8 @@ class NightHelperTest {
 		assertNull(state().vote(), "the vote on the Virgin is over, uncounted");
 		controller.tick();
 		assertTrue(commands.stream().anyMatch(c -> c.contains("summon") && c.contains("\"ct_exec\"")), "the execution is shown");
-		// (The chat says it once the show has reached its end.)
+		// The chat says it once the show has reached its end.
+		assertFalse(chat.received(players.get(0).id(), "Player3 is executed."), "not while everyone is watching it");
 		for (int i = 0; i < 200; i++) {
 			controller.tick();
 		}

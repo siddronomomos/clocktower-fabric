@@ -71,7 +71,7 @@ class TownTest {
 				return y < 64.5;
 			}
 		};
-		Stage stage = new Stage() {
+		Stage stage = new EmptyStage() {
 			@Override
 			public void actionBar(UUID who, String text) {
 				hotbar.add(text);

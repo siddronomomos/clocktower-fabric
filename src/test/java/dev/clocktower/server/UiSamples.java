@@ -381,7 +381,7 @@ class UiSamples {
 			c.handleAction(host, new Action.RevealCharacter(seat));
 		}
 		// (A token turns over in the grimoires when its reveal's light lands on the seat.)
-		for (int i = 0; i < Controller.REVEAL_TURNS; i++) {
+		for (int i = 0; i < Ending.REVEAL_LAND; i++) {
 			c.tick();
 		}
 		write("9za-storyteller-ended-reveal.json", chat, host.id());

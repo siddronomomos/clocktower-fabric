@@ -11,8 +11,30 @@ import java.util.List;
  * seen from. One is made for each death.
  */
 abstract class NightDeath extends Show {
-	/** When a death in the night has finished and its props are gone (less than {@link Controller#NIGHT_DEATH_TICKS}). */
+	/** When a death in the night has finished and its props are gone (less than {@link #EVERY}). */
 	static final int NIGHT_END = 92;
+
+	/** One death in the night starts this long after the one before: once that has ended, and a moment has passed. */
+	static final int EVERY = NIGHT_END + 8;
+
+	/** A pause after dawn breaks (or after the town is back in the square), before the first of last night's shows. */
+	static final int DAWN_PAUSE = 40;
+
+	/**
+	 * Last night, at the seats: each death in its style, one after another, then each player who came back to life,
+	 * after a pause or at once (see {@link Stage#lastNight}).
+	 */
+	static void lastNight(CircleStage stage, List<Stage.Died> deaths, List<SeatView> revivals, boolean afterAPause) {
+		int at = afterAPause ? DAWN_PAUSE : 0;
+		for (Stage.Died died : deaths) {
+			of(stage, died.style(), at).play(died.seat());
+			at += EVERY;
+		}
+		for (SeatView seat : revivals) {
+			new Revival(stage, at).play(seat);
+			at += Revival.EVERY;
+		}
+	}
 
 	/** Every prop of a death in the night has this tag, plus one for that death. */
 	static final String NIGHT = "ct_night";

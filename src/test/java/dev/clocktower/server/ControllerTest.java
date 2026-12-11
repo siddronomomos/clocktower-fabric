@@ -265,7 +265,7 @@ class ControllerTest {
 		assertNull(seatOf(chat.lastState(p(1).id()), 4).revealed(), "not before it turns over at their seat");
 		assertTrue(seatOf(chat.lastState(host.id()), 4).revealing());
 		assertFalse(seatOf(chat.lastState(host.id()), 4).shownToAll());
-		ticks(Controller.REVEAL_TURNS - 1);
+		ticks(Ending.REVEAL_LAND - 1);
 		assertNull(seatOf(chat.lastState(p(1).id()), 4).revealed());
 		ticks(1);
 		assertFalse(seatOf(chat.lastState(host.id()), 4).revealing());
@@ -359,7 +359,7 @@ class ControllerTest {
 		assertEquals(Team.EVIL, chat.lastState(p(1).id()).result().team());
 		assertTrue(chat.received(p(1).id(), "The Evil team has won!"));
 		controller.handleAction(host, new Action.RevealCharacter(1));
-		ticks(Controller.REVEAL_TURNS);
+		ticks(Ending.REVEAL_LAND);
 		assertNotNull(seatOf(chat.lastState(p(2).id()), 1).revealed());
 		// "Remaining players": the rest turn over one after another round the circle, as in the app, each once. (Seat 1
 		// was shown already, and isn't shown again.)
@@ -372,17 +372,17 @@ class ControllerTest {
 		controller.handleAction(host, new Action.RevealAll());
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"), "nobody is left to start revealing");
 		assertEquals(errors + 1, chat.texts(host.id(), Line.Kind.ERROR).size());
-		ticks(Controller.REVEAL_TURNS);
+		ticks(Ending.REVEAL_LAND);
 		for (int seat = 2; seat <= 5; seat++) {
 			assertEquals(seat == 2, seatOf(chat.lastState(p(2).id()), seat).revealed() != null, "only the first of them yet: seat " + seat);
 		}
-		ticks(Controller.REVEAL_GAP_TICKS);
+		ticks(Ending.REVEAL_EVERY);
 		for (int seat = 2; seat <= 5; seat++) {
 			assertEquals(seat <= 3, seatOf(chat.lastState(p(2).id()), seat).revealed() != null, "then the next: seat " + seat);
 			assertEquals(seat <= 3, seatOf(chat.lastState(host.id()), seat).shownToAll());
 			assertEquals(seat > 3, seatOf(chat.lastState(host.id()), seat).revealing());
 		}
-		ticks(2 * Controller.REVEAL_GAP_TICKS);
+		ticks(2 * Ending.REVEAL_EVERY);
 		// Everyone is revealed in everyone's grimoire now; none of it is written in the chat.
 		assertTrue(chat.texts(p(2).id()).stream().noneMatch(t -> t.contains(" was the ")), chat.texts(p(2).id()).toString());
 		chat.lastState(p(2).id()).seats().forEach(seat -> assertNotNull(seat.revealed()));
@@ -399,21 +399,47 @@ class ControllerTest {
 		controller.next(host);
 		controller.handleAction(host, new Action.DeclareWinner("good", null));
 		controller.handleAction(host, new Action.RevealAll());
-		ticks(Controller.REVEAL_TURNS);
+		ticks(Ending.REVEAL_LAND);
 		// Closed in the middle of "Remaining players": those on their way count as shown, and the next game starts clean.
 		controller.endGame(host);
 		assertEquals("The game is closed.", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast());
-		ticks(5 * Controller.REVEAL_GAP_TICKS);
+		ticks(5 * Ending.REVEAL_EVERY);
 		assertTrue(logged.isEmpty(), logged.toString());
 		fixedFivePlayerGame();
 		controller.next(host);
 		controller.handleAction(host, new Action.DeclareWinner("evil", null));
-		ticks(5 * Controller.REVEAL_GAP_TICKS);
+		ticks(5 * Ending.REVEAL_EVERY);
 		for (int seat = 1; seat <= 5; seat++) {
 			assertNull(seatOf(chat.lastState(p(1).id()), seat).revealed(), "nothing of the last game's reveal: seat " + seat);
 			assertFalse(seatOf(chat.lastState(host.id()), seat).revealing());
 			assertFalse(seatOf(chat.lastState(host.id()), seat).shownToAll());
 		}
+	}
+
+	@Test
+	void withNoCirclePlacedTheEndingIsStillWrittenOnTheScreensAndTheTokensStillTurn() {
+		// A world, but no circle in it: nothing is shown in the square, and the rest of the ending goes as anywhere.
+		List<String> commands = new ArrayList<>();
+		controller.attachStage(new CircleStage(controller.settings(), commands::add), null);
+		fixedFivePlayerGame();
+		controller.next(host);
+		controller.handleAction(host, new Action.DeclareWinner("good", null));
+		assertTrue(commands.contains("execute as " + p(1).id() + " run title @s title {text:\"Grimoire reveal\",color:\"gold\",bold:true}"), commands.toString());
+		assertTrue(commands.stream().anyMatch(c -> c.matches("execute as " + p(1).id() + " run title @s times \\d+ " + Ending.OVER_WORDS + " \\d+")),
+			"as long as the book takes to come up");
+		controller.handleAction(host, new Action.ShowResult());
+		assertTrue(commands.contains("execute as " + p(1).id() + " run title @s title {text:\"GOOD\",color:\"#3C96FF\",bold:true}"), commands.toString());
+		assertTrue(commands.stream().anyMatch(c -> c.matches("execute as " + p(1).id() + " run title @s times \\d+ " + Ending.RESULT_WORDS + " \\d+")));
+		controller.handleAction(host, new Action.RevealAll());
+		ticks(Ending.REVEAL_LAND - 1);
+		assertNull(seatOf(chat.lastState(p(2).id()), 1).revealed());
+		ticks(1);
+		assertNotNull(seatOf(chat.lastState(p(2).id()), 1).revealed(), "the first turns over when its light would have landed");
+		assertNull(seatOf(chat.lastState(p(2).id()), 2).revealed());
+		ticks(4 * Ending.REVEAL_EVERY);
+		chat.lastState(p(2).id()).seats().forEach(seat -> assertNotNull(seat.revealed(), "seat " + seat.id()));
+		assertTrue(commands.stream().noneMatch(c -> c.contains("summon")), "nothing is shown in the square: " + commands);
+		assertTrue(logged.isEmpty(), logged.toString());
 	}
 
 	private static Snapshot.Seat seatOf(Snapshot state, int seatId) {

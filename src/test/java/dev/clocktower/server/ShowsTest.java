@@ -1209,12 +1209,12 @@ class ShowsTest {
 		// finishes acting, so every emote has its moment.
 		commands.clear();
 		controller.handleAction(host, new Action.RevealAll());
-		ticks(2 * Controller.REVEAL_GAP_TICKS + Ending.REVEAL_TICKS + 2);
+		ticks(2 * Ending.REVEAL_EVERY + Ending.REVEAL_TICKS + 2);
 		List<String> lights = matching("minecraft:white_stained_glass");
 		assertEquals(3, lights.size(), "seats 2, 3 and 5");
 		assertTrue(lights.get(0).contains("ct_ending_s2_beam") && lights.get(1).contains("ct_ending_s3_beam") && lights.get(2).contains("ct_ending_s5_beam"),
 			lights.toString());
-		assertTrue(Controller.REVEAL_GAP_TICKS + Ending.EMOTE_FROM >= Ending.EMOTE_TO, "the next figure starts to act when this one's emote has ended");
+		assertTrue(Ending.REVEAL_EVERY + Ending.EMOTE_FROM >= Ending.EMOTE_TO, "the next figure starts to act when this one's emote has ended");
 		controller.handleAction(host, new Action.RevealAll());
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("shown already"));
 

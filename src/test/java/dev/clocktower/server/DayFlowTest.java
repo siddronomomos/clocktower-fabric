@@ -53,6 +53,16 @@ class DayFlowTest {
 			}
 
 			@Override
+			public void reveal(List<Reveal> reveals) {
+				circle.reveal(reveals);
+			}
+
+			@Override
+			public List<Integer> tokensTurned() {
+				return circle.tokensTurned();
+			}
+
+			@Override
 			public void tick() {
 				circle.tick();
 			}

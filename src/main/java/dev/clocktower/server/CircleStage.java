@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -754,6 +755,13 @@ public final class CircleStage implements Stage {
 	 * kept: it is one show from the moment the game is over until it is closed.
 	 */
 	private final Ending ending = new Ending(this);
+	/** When each revealed token turns over, by this stage's ticks. */
+	private final TokenTurns turns = new TokenTurns();
+	/**
+	 * What the town is told waits until then (by this stage's ticks): the end of the execution being shown. Kept when
+	 * the game is closed, as the lines waiting for it are.
+	 */
+	private long quietUntil;
 
 	@Override
 	public void execution(SeatView seat, boolean dies, ExecutionStyle style) {
@@ -761,28 +769,33 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
-	public int executionOutcomeTicks(ExecutionStyle style) {
-		return Execution.of(this, style).outcomeTicks();
+	public void executionComing(ExecutionStyle style) {
+		quietUntil = Math.max(quietUntil, now + Execution.of(this, style).outcomeTicks());
 	}
 
 	@Override
-	public void nightDeath(SeatView seat, NightDeathStyle style, int delay) {
-		NightDeath.of(this, style, delay).play(seat);
+	public boolean chatWaits() {
+		return now < quietUntil;
 	}
 
 	@Override
-	public void revive(SeatView seat, int delay) {
-		new Revival(this, delay).play(seat);
+	public void lastNight(List<Died> deaths, List<SeatView> revivals, boolean afterAPause) {
+		NightDeath.lastNight(this, deaths, revivals, afterAPause);
 	}
 
 	@Override
-	public void revealBegins(List<SeatView> seats) {
-		ending.revealBegins(seats);
+	public void revive(SeatView seat) {
+		new Revival(this, 0).play(seat);
 	}
 
 	@Override
-	public void gameOver(boolean goodWon) {
-		ending.gameOver(goodWon);
+	public void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
+		ending.revealBegins(seats, audience);
+	}
+
+	@Override
+	public void gameOver(boolean goodWon, Collection<UUID> audience) {
+		ending.gameOver(goodWon, audience);
 	}
 
 	@Override
@@ -796,17 +809,19 @@ public final class CircleStage implements Stage {
 	}
 
 	@Override
-	public void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delayTicks) {
-		ending.reveal(seat, roleId, character, type, good, delayTicks);
+	public void reveal(List<Reveal> reveals) {
+		// The tokens are to turn in the grimoires whether or not a show can be played for them.
+		turns.reveal(now, reveals);
+		ending.reveal(reveals);
 	}
 
 	@Override
-	public void title(UUID who, String title, String subtitle, String colour) {
-		title(who, title, subtitle, colour, 70);
+	public List<Integer> tokensTurned() {
+		return turns.turnedBy(now);
 	}
 
-	@Override
-	public void title(UUID who, String title, String subtitle, String colour, int stayTicks) {
+	/** Large words in the middle of someone's screen, with a smaller line under them, staying {@code stayTicks} (and a moment to come and go). */
+	void title(UUID who, String title, String subtitle, String colour, int stayTicks) {
 		String as = "execute as " + who + " run title @s ";
 		run(as + "times 10 " + stayTicks + " " + (stayTicks < 70 ? 12 : 20));
 		run(as + "subtitle {text:\"" + escape(subtitle) + "\",color:\"white\"}");
@@ -1025,6 +1040,12 @@ public final class CircleStage implements Stage {
 	/** How long a reveal at the end of the game lasts, from its light coming down to its last light going back up. */
 	public static final int REVEAL_TICKS = Ending.REVEAL_TICKS;
 
+	/** A revealed token turns over this long after its reveal begins: when the light lands on its seat. */
+	public static final int REVEAL_LAND = Ending.REVEAL_LAND;
+
+	/** When the remaining players are revealed, each reveal starts this long after the one before. */
+	public static final int REVEAL_EVERY = Ending.REVEAL_EVERY;
+
 	/** The stage's own count of ticks: what is scheduled is scheduled by it. */
 	long now() {
 		return now;
@@ -1145,6 +1166,7 @@ public final class CircleStage implements Stage {
 		}
 		scheduled.clear();
 		ending.forget();
+		turns.clear();
 		removeAll();
 		pendingSeats.clear();
 		pendingShows.clear();

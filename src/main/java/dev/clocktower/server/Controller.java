@@ -70,9 +70,8 @@ public final class Controller {
 	public static final String CMD = "/clocktower";
 	/** Server ticks since this controller started (for cooldowns). */
 	private long ticks;
-	/** What the town is told while an execution is being shown waits for the show to reach its end: the lines, and when they are due. */
+	/** What the town is told while an execution is being shown, waiting for the show to reach its end ({@link Stage#chatWaits}). */
 	private final List<String> heldPublic = new ArrayList<>();
-	private long holdPublicUntil;
 
 
 	private final Messenger messenger;
@@ -86,7 +85,7 @@ public final class Controller {
 	private final Set<UUID> nightRowHidden = new HashSet<>();
 
 	private final Map<UUID, Snapshot> lastState = new HashMap<>();
-	private Stage stage = Stage.NONE;
+	private Stage stage = new EmptyStage();
 	private Players players = Players.NONE;
 	private VoiceGroups voice = VoiceGroups.NONE;
 	private Supplier<ServerData> reloader;
@@ -120,11 +119,9 @@ public final class Controller {
 		/** After the game: the seats whose character the Storyteller has shown everyone, in the order they were shown. */
 		final Set<Integer> revealedSeats = new LinkedHashSet<>();
 		/**
-		 * After the game: the seats whose reveal has begun but whose token hasn't turned over yet, and the tick at which
-		 * it does (in the grimoires, and over the seat, at once).
+		 * After the game: the seats whose reveal has begun but whose token hasn't turned over yet (clicked, and so not to
+		 * be revealed twice). The stage says when each turns, in the grimoires as over its seat ({@link Stage#tokensTurned}).
 		 */
-		final Map<Integer, Long> revealsDue = new LinkedHashMap<>();
-		/** Those seats: clicked, and so not to be revealed twice. */
 		final Set<Integer> revealing = new LinkedHashSet<>();
 		/** False while the Storyteller is disconnected; another host may then take over. */
 		boolean storytellerOnline = true;
@@ -1806,16 +1803,13 @@ public final class Controller {
 			if (executed.isPresent()) {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
 				session.day.stopClock();
-				ExecutionStyle shown = executionStyle(null);
-				holdPublicLines(stage.executionOutcomeTicks(shown));
-				flush();
-				stage.execution(seatView(executed.get()), wasAlive && !executed.get().isAlive(), shown);
+				showExecution(executed.get(), wasAlive && !executed.get().isAlive(), executionStyle(null));
 			}
 			if (revived.isPresent() && revived.get().isAlive() && !session.game.phase().isNight()) {
 				// Back to life by an ability, by day: shown at their seat, as when the Storyteller revives someone.
 				// (In the night, the Professor's: the town learns of it at dawn, and sees it then.)
 				flush();
-				stage.revive(seatView(revived.get()), 0);
+				stage.revive(seatView(revived.get()));
 			}
 			if (!wasOver && session.game.result().isPresent()) {
 				// A win an ability called for (the Saint's execution, the Mayor's quiet day): the game ends as with any other.
@@ -1851,7 +1845,8 @@ public final class Controller {
 			game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
 			if (executing.isPresent() && game.executedToday()) {
-				holdPublicLines(stage.executionOutcomeTicks(shown));
+				// What the town hears of it waits for the show, which comes last, once everyone is seated for the night.
+				stage.executionComing(shown);
 			}
 			// The night helper starts each phase afresh (and by day, the night's cards and a Grimoire being shown go).
 			session.nightHelper.newPhase();
@@ -1915,7 +1910,7 @@ public final class Controller {
 			if (wasDead && seat.isAlive() && !quiet && !session.game.phase().isNight()) {
 				// The cushion changes colour first; then the show, at their seat.
 				flush();
-				stage.revive(seatView(seat), 0);
+				stage.revive(seatView(seat));
 			}
 		});
 	}
@@ -1942,21 +1937,20 @@ public final class Controller {
 				RuleWarning.check(session.runner.executionWarnings(seat.id()), override);
 			}
 			session.game.execute(seat.id(), dies, override);
-			ExecutionStyle shown = executionStyle(style);
-			holdPublicLines(stage.executionOutcomeTicks(shown));
-			flush();
-			stage.execution(seatView(seat), wasAlive && !seat.isAlive(), shown);
+			showExecution(seat, wasAlive && !seat.isAlive(), executionStyle(style));
 		});
 	}
 
 	/**
-	 * An execution is about to be shown: what the town is told of it (that they die, that night falls) waits until
-	 * the show has reached its end, so that the chat doesn't give the ending away while everyone is watching it.
+	 * Shows an execution. What the town is told of it (that they die, or don't) waits until the show has reached its
+	 * end, so that the chat doesn't give the ending away while everyone is watching it; the circle is drawn as the
+	 * town now sees it, and the show then keeps the seat's old look until the blow falls. (Dusk keeps the same order
+	 * itself: see {@link #next}.)
 	 */
-	private void holdPublicLines(int showTicks) {
-		if (showTicks > 0) {
-			holdPublicUntil = Math.max(holdPublicUntil, ticks + showTicks);
-		}
+	private void showExecution(Seat seat, boolean dies, ExecutionStyle style) {
+		stage.executionComing(style);
+		flush();
+		stage.execution(seatView(seat), dies, style);
 	}
 
 	// ======================================================= deaths in the night
@@ -1976,35 +1970,21 @@ public final class Controller {
 			.map(Seat::id).toList();
 		session.nightDeathsShown = session.nightDeaths.isEmpty() && session.nightRevivals.isEmpty();
 		if (!session.nightDeathsShown && settings.nightDeaths().automatic() && !session.town.atHome()) {
-			playNightDeaths(DAWN_PAUSE_TICKS);
+			playNightDeaths(true);
 		}
 	}
 
-	/** A pause after dawn breaks, before the first death is shown. */
-	private static final int DAWN_PAUSE_TICKS = 40;
-	/** How long each death in the night takes to show, so the next one starts after it. */
-	static final int NIGHT_DEATH_TICKS = NightDeath.NIGHT_END + 8;
-
-	/** How long a revival takes to show, so the next one starts after it. */
-	static final int REVIVAL_TICKS = Revival.REVIVE_END + 8;
-
-	/** Plays last night's deaths one after another, and then whoever came back to life. */
-	private void playNightDeaths(int delay) {
-		int at = delay;
-		for (int seatId : session.nightDeaths) {
-			Optional<Seat> seat = session.game.findSeat(seatId);
-			if (seat.isPresent() && !seat.get().isAlive()) {
-				stage.nightDeath(seatView(seat.get()), NightDeathStyle.choose(settings.nightDeaths().style(), random), at);
-				at += NIGHT_DEATH_TICKS;
-			}
-		}
-		for (int seatId : session.nightRevivals) {
-			Optional<Seat> seat = session.game.findSeat(seatId);
-			if (seat.isPresent() && seat.get().isAlive()) {
-				stage.revive(seatView(seat.get()), at);
-				at += REVIVAL_TICKS;
-			}
-		}
+	/**
+	 * Shows last night's deaths, each in a style of its own, and then whoever came back to life: after a pause (dawn
+	 * has just broken, or the town is back in the square), or at once.
+	 */
+	private void playNightDeaths(boolean afterAPause) {
+		List<Stage.Died> deaths = session.nightDeaths.stream().map(session.game::findSeat).flatMap(Optional::stream)
+			.filter(seat -> !seat.isAlive())
+			.map(seat -> new Stage.Died(seatView(seat), NightDeathStyle.choose(settings.nightDeaths().style(), random))).toList();
+		List<Stage.SeatView> revivals = session.nightRevivals.stream().map(session.game::findSeat).flatMap(Optional::stream)
+			.filter(Seat::isAlive).map(this::seatView).toList();
+		stage.lastNight(deaths, revivals, afterAPause);
 		session.nightDeathsShown = true;
 	}
 
@@ -2015,7 +1995,7 @@ public final class Controller {
 			if (session.game.phase() != Phase.DAY || session.nightDeaths.isEmpty() && session.nightRevivals.isEmpty()) {
 				throw new GameRuleException("Nobody died last night.");
 			}
-			playNightDeaths(0);
+			playNightDeaths(false);
 			reply(actor, Line.Kind.FEEDBACK, session.nightDeaths.isEmpty() ? "Showing who came back to life." : "Showing last night's deaths.");
 		});
 	}
@@ -2133,7 +2113,7 @@ public final class Controller {
 		try {
 			ticks++;
 			stage.tick();
-			if (!heldPublic.isEmpty() && ticks >= holdPublicUntil) {
+			if (!heldPublic.isEmpty() && !stage.chatWaits()) {
 				// The show has reached its end: now the chat says it too.
 				List<String> due = List.copyOf(heldPublic);
 				heldPublic.clear();
@@ -2149,17 +2129,15 @@ public final class Controller {
 			if (s == null) {
 				return;
 			}
-			if (!s.revealsDue.isEmpty()) {
-				List<Integer> turned = s.revealsDue.entrySet().stream().filter(due -> due.getValue() <= ticks).map(Map.Entry::getKey).toList();
-				if (!turned.isEmpty()) {
-					// A token turns over: in everyone's grimoire as over its seat.
-					turned.forEach(id -> {
-						s.revealsDue.remove(id);
-						s.revealing.remove(id);
+			List<Integer> turned = stage.tokensTurned();
+			if (!turned.isEmpty()) {
+				// A token turns over: in everyone's grimoire as over its seat.
+				turned.forEach(id -> {
+					if (s.revealing.remove(id)) {
 						s.revealedSeats.add(id);
-					});
-					pushStates();
-				}
+					}
+				});
+				pushStates();
 			}
 			playDay(s.day.tick());
 			if (s.town.tick(s.storytellerOnline ? s.storyteller : null)) {
@@ -2500,7 +2478,7 @@ public final class Controller {
 			session.town.toTownSquare(session.storyteller);
 			// Deaths that happened while everyone was at home are shown now everyone is back.
 			if (!session.nightDeathsShown && settings.nightDeaths().automatic() && session.game.phase() == Phase.DAY) {
-				playNightDeaths(DAWN_PAUSE_TICKS);
+				playNightDeaths(true);
 			}
 		});
 	}
@@ -2587,8 +2565,7 @@ public final class Controller {
 			return;
 		}
 		session.town.toTownSquare(session.storyteller);
-		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList());
-		audienceIds().forEach(id -> stage.title(id, "Grimoire reveal", "The game has ended", "gold", Ending.OVER_WORDS));
+		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList(), audienceIds());
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
 			"Reveal the game result and each player by clicking on their token in your grimoire. \"Remaining players\" shows all"
 				+ " the rest. Until you have shown anything, \"Cancel\" takes the ending back."));
@@ -2626,10 +2603,7 @@ public final class Controller {
 			}
 			flush();
 			GameResult result = session.game.result().orElseThrow();
-			boolean good = result.winner() == Team.GOOD;
-			stage.gameOver(good);
-			// Across everyone's screen as the app writes it over its table: the side, and "HAS WON!" under it.
-			audienceIds().forEach(id -> stage.title(id, Ending.sideWord(good), Ending.HAS_WON, Ending.sideColour(good), Ending.RESULT_WORDS));
+			stage.gameOver(result.winner() == Team.GOOD, audienceIds());
 		});
 	}
 
@@ -2639,9 +2613,10 @@ public final class Controller {
 			requireStoryteller(actor);
 			requireEnded();
 			Seat seat = seat(seatId);
-			if (!revealSeat(seat, 0)) {
+			if (!unrevealed(seat)) {
 				throw new GameRuleException(seat.name() + "'s character has been shown already.");
 			}
+			revealSeats(List.of(seat));
 		});
 	}
 
@@ -2650,26 +2625,13 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			requireEnded();
-			int delay = 0;
-			for (Seat seat : session.game.seats()) {
-				if (revealSeat(seat, delay)) {
-					delay += REVEAL_GAP_TICKS;
-				}
-			}
-			if (delay == 0) {
+			List<Seat> rest = session.game.seats().stream().filter(this::unrevealed).toList();
+			if (rest.isEmpty()) {
 				throw new GameRuleException("Every character has been shown already.");
 			}
+			revealSeats(rest);
 		});
 	}
-
-	/**
-	 * When the remaining players are revealed, each reveal starts this long after the one before: one at a time round
-	 * the circle, as in the app, but slower. A figure's light lands, and it starts to act its character out, just as
-	 * the one before finishes and shows its side: every emote has its moment.
-	 */
-	public static final int REVEAL_GAP_TICKS = Ending.EMOTE_TO;
-	/** A token turns over this long after its reveal begins: when the light lands on its seat. */
-	public static final int REVEAL_TURNS = Ending.REVEAL_LAND;
 
 	private void requireEnded() {
 		if (session.game.phase() != Phase.ENDED) {
@@ -2682,8 +2644,7 @@ public final class Controller {
 	 * a line, or nothing.
 	 */
 	private String untold(Game game) {
-		long hidden = game.seats().stream().filter(seat -> seat.hasRole() && !session.revealedSeats.contains(seat.id())
-			&& !session.revealing.contains(seat.id())).count();
+		long hidden = game.seats().stream().filter(this::unrevealed).count();
 		if (hidden == 0) {
 			return "";
 		}
@@ -2701,24 +2662,32 @@ public final class Controller {
 			.filter(role -> role != null && role.neverDealt()).findFirst();
 	}
 
+	/** Whether a seat's character is still to be shown after the game: it has one, and it hasn't been shown, nor is being. */
+	private boolean unrevealed(Seat seat) {
+		return seat.hasRole() && !session.revealedSeats.contains(seat.id()) && !session.revealing.contains(seat.id());
+	}
+
 	/**
-	 * Shows everyone a seat's character: in their grimoires, and with the show at the seat. Nothing is written in the
-	 * chat: a reveal is what the Storyteller clicks, there to be seen, not a list to scroll back through. False if it
-	 * was shown already (or is being).
+	 * Shows everyone these seats' characters, one after another round the circle: in their grimoires, and with the
+	 * show at each seat. Nothing is written in the chat: a reveal is what the Storyteller clicks, there to be seen, not
+	 * a list to scroll back through.
 	 *
-	 * <p>The token turns over in the grimoires when it does over the seat: when the reveal's light lands there. So
-	 * "Remaining players" turns them over one after another, as the app does, not all at once.
+	 * <p>Each token turns over in the grimoires when it does over its seat, when the reveal's light lands there
+	 * ({@link Stage#tokensTurned}). So "Remaining players" turns them over one after another, as the app does, not all
+	 * at once.
 	 */
-	private boolean revealSeat(Seat seat, int delay) {
-		if (!seat.hasRole() || session.revealedSeats.contains(seat.id()) || !session.revealing.add(seat.id())) {
-			return false;
-		}
-		session.revealsDue.put(seat.id(), (long) ticks + delay + REVEAL_TURNS);
+	private void revealSeats(List<Seat> seats) {
+		List<Stage.Reveal> reveals = seats.stream().map(this::revealOf).toList();
+		seats.forEach(seat -> session.revealing.add(seat.id()));
+		stage.reveal(reveals);
+	}
+
+	/** A seat's character as it is shown after the game. */
+	private Stage.Reveal revealOf(Seat seat) {
 		String shown = secretCharacter(seat).map(role -> role.name() + " (" + seat.trueRole().name() + ")").orElse(seat.trueRole().name());
 		// A Drunk who believed they were the Chef is shown, and acted out, as the Drunk.
 		RoleDefinition acted = secretCharacter(seat).orElse(seat.trueRole());
-		stage.reveal(seatView(seat), acted.id(), shown, acted.type().name().toLowerCase(Locale.ROOT), seat.team() == Team.GOOD, delay);
-		return true;
+		return new Stage.Reveal(seatView(seat), acted.id(), shown, acted.type().name().toLowerCase(Locale.ROOT), seat.team() == Team.GOOD);
 	}
 
 	// ================================================== connections
@@ -2806,7 +2775,7 @@ public final class Controller {
 			Audience audience = message.audience();
 			switch (audience.kind()) {
 				case EVERYONE -> {
-					if (ticks < holdPublicUntil || !heldPublic.isEmpty()) {
+					if (stage.chatWaits() || !heldPublic.isEmpty()) {
 						heldPublic.add(message.text());
 					} else {
 						audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, message.text())));

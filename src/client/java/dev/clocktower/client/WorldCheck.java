@@ -669,7 +669,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		// "Remaining players": one after another, in the grimoires as in the square. (The first of them turns over
 		// when its light lands; a busy computer may take a little longer to say so.)
 		int firstTurned = 0;
-		while (firstTurned < Controller.REVEAL_TURNS + 30 && !revealedInGrimoire(2)) {
+		while (firstTurned < CircleStage.REVEAL_LAND + 30 && !revealedInGrimoire(2)) {
 			context.waitTicks(2);
 			firstTurned += 2;
 		}
@@ -677,7 +677,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			findings.add("\"Remaining players\" should turn the tokens over in the player's grimoire one after another (just after the first of them, the"
 				+ " second seat's: " + revealedInGrimoire(2) + ", the last seat's: " + revealedInGrimoire(seated) + ")");
 		}
-		context.waitTicks((seated - 1) * Controller.REVEAL_GAP_TICKS + CircleStage.REVEAL_TICKS + 5 - firstTurned);
+		context.waitTicks((seated - 1) * CircleStage.REVEAL_EVERY + CircleStage.REVEAL_TICKS + 5 - firstTurned);
 		if (!revealedInGrimoire(seated)) {
 			findings.add("everyone's character was shown, but the player's grimoire hasn't turned the last seat's token over");
 		}

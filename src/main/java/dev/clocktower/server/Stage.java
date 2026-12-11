@@ -1,19 +1,19 @@
 package dev.clocktower.server;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * What the game looks like in the world: the circle of cushions, who is dead or
  * marked for execution, the voting clock's hand, executions and sounds. The
- * controller tells the stage what changed; {@link CircleStage} turns that into
- * vanilla commands. Tests use a stage that only records calls.
+ * controller tells the stage what changed and which shows to play; the stage
+ * keeps the shows' time, and the controller asks it what it waits for: whether
+ * the chat must wait ({@link #chatWaits}), and which tokens have turned over
+ * ({@link #tokensTurned}). {@link CircleStage} turns it all into vanilla
+ * commands; {@link EmptyStage}, with no world, keeps only the reveals' time.
  */
 public interface Stage {
-	/** A stage that shows nothing. */
-	Stage NONE = new Stage() {
-	};
-
 	/**
 	 * One seat as the whole table can see it. Nothing secret.
 	 *
@@ -43,6 +43,20 @@ public interface Stage {
 		public View(List<SeatView> seats, ClockView clock, String centre) {
 			this(seats, clock, centre, -1, -1);
 		}
+	}
+
+	/** One of last night's deaths, as the town is to see it: in the style the game chose for it. */
+	record Died(SeatView seat, NightDeathStyle style) {
+	}
+
+	/**
+	 * A player's character, shown to everyone after the game.
+	 *
+	 * @param roleId    the character's id (the one acted out: a Drunk's is the Drunk)
+	 * @param character the character's name, as it is written over the seat
+	 * @param type      "townsfolk", "outsider", "minion", "demon" or "traveller"
+	 */
+	record Reveal(SeatView seat, String roleId, String character, String type, boolean good) {
 	}
 
 	/** A sound one person hears. */
@@ -92,43 +106,54 @@ public interface Stage {
 	default void keepSeated(List<SeatView> seats) {
 	}
 
-	/** Play the execution at the circle's centre, in the given style. */
+	/**
+	 * Play the execution at the circle's centre, in the given style.
+	 *
+	 * <p>The order of the calls around it is the controller's to keep. First {@link #executionComing}, before the
+	 * town is told anything of it. Then {@link #show}, with the seat as the town now sees it. Then this, in the same
+	 * tick: the show draws the seat as it was again before anyone has seen the change, and keeps that look until the
+	 * blow falls. (A spared player's seat is drawn without its mark, and keeps that look.) At dusk the town is seated
+	 * for the night first: seating leaves alone whoever a show has already taken.
+	 */
 	default void execution(SeatView seat, boolean dies, ExecutionStyle style) {
 	}
 
 	/**
-	 * How many ticks into an execution of this style its end is seen (the condemned dies, or is spared): until then
-	 * the chat keeps quiet about it. 0 when no execution would be shown.
+	 * An execution in this style is about to be shown: what the town is told of it waits until its end is seen
+	 * ({@link #chatWaits}), so that the chat doesn't give the ending away while everyone is watching it.
 	 */
-	default int executionOutcomeTicks(ExecutionStyle style) {
-		return 0;
+	default void executionComing(ExecutionStyle style) {
+	}
+
+	/** Whether what the town is told must wait now: an execution is being shown, and its end hasn't been seen yet. */
+	default boolean chatWaits() {
+		return false;
 	}
 
 	/**
-	 * Show a death in the night at the player's seat, in the given style, starting {@code delayTicks} from now
-	 * (several deaths play one after another).
+	 * Shows last night at the seats: each death in its style, one after another, then each player who came back to
+	 * life. After a pause ({@code afterAPause}: dawn has just broken, or the town is back in the square) or at once.
+	 * At dawn it comes before {@link #show} has the seats as the town now sees them, so each keeps its old look until
+	 * its show gets there; back in the square, or at the Storyteller's button, the seats already look as they are.
 	 */
-	default void nightDeath(SeatView seat, NightDeathStyle style, int delayTicks) {
+	default void lastNight(List<Died> deaths, List<SeatView> revivals, boolean afterAPause) {
 	}
 
-	/**
-	 * Show a player coming back to life, at their seat, starting {@code delayTicks} from now (at dawn it follows the
-	 * night's deaths).
-	 */
-	default void revive(SeatView seat, int delayTicks) {
+	/** Shows a player coming back to life by day, at their seat. */
+	default void revive(SeatView seat) {
 	}
 
 	/**
 	 * The game is over, and the grimoire is about to be opened: everyone watches what follows as a spectator, with a
-	 * stand-in in each seat, and a token lies face down over each of these seats. It lasts until the game is closed
-	 * ({@link #clear}). Who won, and who was who, are shown when the Storyteller says ({@link #gameOver},
-	 * {@link #reveal}).
+	 * stand-in in each seat, and a token lies face down over each of these seats; and the {@code audience} read
+	 * across their screens that the game has ended. It lasts until the game is closed ({@link #clear}). Who won, and
+	 * who was who, are shown when the Storyteller says ({@link #gameOver}, {@link #reveal}).
 	 */
-	default void revealBegins(List<SeatView> seats) {
+	default void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
 	}
 
-	/** After the game: the winning side is shown over the middle of the circle. */
-	default void gameOver(boolean goodWon) {
+	/** After the game: the winning side is shown over the middle of the circle, and across the audience's screens. */
+	default void gameOver(boolean goodWon, Collection<UUID> audience) {
 	}
 
 	/**
@@ -139,24 +164,15 @@ public interface Stage {
 	}
 
 	/**
-	 * After the game: shows everyone a player's character at their seat, {@code delayTicks} from now. Their token
-	 * turns face up, and their stand-in gets up and acts the character out, and then shows its side.
-	 *
-	 * @param roleId    the character's id
-	 * @param character the character's name, as it is written over the seat
-	 * @param type      "townsfolk", "outsider", "minion", "demon" or "traveller"
+	 * After the game: shows everyone these characters at their seats, one after another round the circle (a single
+	 * one at once). Each token turns face up when its reveal's light lands on the seat, and the stand-in there gets up, acts
+	 * the character out, and shows its side. Every stage says when each token has turned ({@link #tokensTurned}),
+	 * whether or not it has a circle to show it on: the grimoires turn them then.
 	 */
-	default void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delayTicks) {
-	}
+	void reveal(List<Reveal> reveals);
 
-	/** As {@link #title(UUID, String, String, String)}, staying {@code stayTicks} (and a moment to come and go). */
-	default void title(UUID who, String title, String subtitle, String colour, int stayTicks) {
-		title(who, title, subtitle, colour);
-	}
-
-	/** Large words in the middle of someone's screen, with a smaller line under them. */
-	default void title(UUID who, String title, String subtitle, String colour) {
-	}
+	/** The seats whose token has turned over since this was last asked, in the order they turned. */
+	List<Integer> tokensTurned();
 
 	/** A short line over someone's hotbar (they walked into a private place, or out of it). */
 	default void actionBar(UUID who, String text) {
@@ -213,7 +229,7 @@ public interface Stage {
 		return false;
 	}
 
-	/** The game ended: remove the circle's labels and the clock. */
+	/** The game ended: remove the circle's labels and the clock, and forget the tokens still to turn. */
 	default void clear() {
 	}
 
@@ -224,7 +240,7 @@ public interface Stage {
 	default void sound(UUID player, Sound sound) {
 	}
 
-	/** Called every server tick, for animations. */
+	/** Called once every server tick: the shows' time passes. */
 	default void tick() {
 	}
 

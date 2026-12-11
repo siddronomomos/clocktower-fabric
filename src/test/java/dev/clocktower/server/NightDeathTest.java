@@ -73,14 +73,16 @@ class NightDeathTest {
 		controller.kill(host, chat.seat("Player3")); // not Player4, the Demon: that would end the game
 		commands.clear();
 		controller.next(host); // dawn
-		ticks(45);
+		ticks(NightDeath.DAWN_PAUSE - 1);
+		assertTrue(matching("ct_night").isEmpty(), "dawn breaks first");
+		ticks(6);
 		List<String> reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
 		assertEquals(1, reapers.size(), "the first death starts after a pause");
 		assertTrue(reapers.getFirst().contains("\"ct_night_2\""), "Player2's, at seat 2");
 		// The reaper is a body model in the reaper's skin, with the mod's scythe in its hand.
 		assertTrue(reapers.getFirst().contains("summon minecraft:mannequin") && reapers.getFirst().contains("texture:\"clocktower:entity/figure/reaper\"")
 			&& reapers.getFirst().contains("\"minecraft:item_model\":\"clocktower:show_scythe\""), reapers.getFirst());
-		ticks(Controller.NIGHT_DEATH_TICKS);
+		ticks(NightDeath.EVERY);
 		assertEquals(2, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
 		assertTrue(commands.contains("kill @e[tag=ct_night_2]"), "and the first one's props are gone");
 		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
@@ -91,7 +93,7 @@ class NightDeathTest {
 		assertTrue(soul.contains("summon minecraft:mannequin") && soul.contains("profile:{name:\"Player2\"}")
 			&& soul.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), soul);
 		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
-		ticks(Controller.NIGHT_DEATH_TICKS);
+		ticks(NightDeath.EVERY);
 		assertTrue(commands.contains("kill @e[tag=ct_night_3]"));
 		assertTrue(chat.lastState(host.id()).nightDeathsShown());
 		assertEquals(List.of("Player2", "Player3"), chat.lastState(host.id()).nightDeaths());
@@ -103,7 +105,7 @@ class NightDeathTest {
 		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
-		ticks(45 + Controller.NIGHT_DEATH_TICKS);
+		ticks(45 + NightDeath.EVERY);
 		List<String> crows = matching("summon minecraft:parrot");
 		assertEquals(3, crows.size());
 		// Grey parrots named "Crow" (the pack paints those black), which do nothing by themselves and drop nothing.
@@ -129,7 +131,7 @@ class NightDeathTest {
 		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
-		ticks(45 + Controller.NIGHT_DEATH_TICKS);
+		ticks(45 + NightDeath.EVERY);
 		String ghost = matching("\"ct_night_2_ghost\"").getFirst();
 		assertTrue(ghost.contains("summon minecraft:mannequin") && ghost.contains("profile:{name:\"Player2\"}")
 			&& ghost.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), ghost);
@@ -159,7 +161,9 @@ class NightDeathTest {
 		ticks(200);
 		assertTrue(matching("ct_night").isEmpty(), "nobody is there to see it");
 		controller.handleAction(host, new Action.SeatEveryone());
-		ticks(45);
+		ticks(NightDeath.DAWN_PAUSE - 1);
+		assertTrue(matching("ct_night").isEmpty(), "everyone sits down first");
+		ticks(6);
 		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""));
 	}
 
@@ -206,7 +210,7 @@ class NightDeathTest {
 			controller.kill(host, chat.seat("Player2"));
 			commands.clear();
 			controller.next(host); // dawn
-			ticks(45 + Controller.NIGHT_DEATH_TICKS);
+			ticks(45 + NightDeath.EVERY);
 			// (Reviving the player for the next round plays its own show; only this death's props are looked at.)
 			// (So are the stand-ins that sit in the others' seats while they watch.)
 			List<String> summons = matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"") && !c.contains("\"ct_standin\"")).toList();

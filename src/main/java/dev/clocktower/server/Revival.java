@@ -14,6 +14,9 @@ final class Revival extends Show {
 	static final int REVIVE_END = 104;
 	static final int REVIVE_BACK = 60;
 
+	/** At dawn, one revival starts this long after the one before: once that has ended, and a moment has passed. */
+	static final int EVERY = REVIVE_END + 8;
+
 	/** Every prop of a revival has this tag, plus one for that revival. */
 	static final String REVIVE = "ct_revive";
 

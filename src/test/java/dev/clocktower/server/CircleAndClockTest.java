@@ -387,6 +387,22 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void atDuskTheTownHearsOfTheExecutionWhenTheBlowFalls() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.handleAction(host, new Action.Mark(2));
+		controller.next(host); // dusk: Player2 is executed, and the night falls
+		assertFalse(chat.received(p(1).id(), "Player2 is executed."), "the chat doesn't give the ending away");
+		ticks(Execution.AXE_CHOP - 1);
+		assertFalse(chat.received(p(1).id(), "Player2 dies."));
+		assertFalse(chat.received(p(1).id(), "Night 2 falls."));
+		ticks(1);
+		assertTrue(chat.received(p(1).id(), "Player2 is executed."), "said at the stroke");
+		assertTrue(chat.received(p(1).id(), "Player2 dies."));
+		assertTrue(chat.received(p(1).id(), "Night 2 falls."));
+	}
+
+	@Test
 	void theStorytellerChangesTheSettingsInGameAndTheyAreSaved() throws IOException {
 		var shown = chat.lastState(host.id()).settings();
 		assertEquals(0.6, shown.getAsJsonObject("vote").get("moveSeconds").getAsDouble(), 1e-9, "the grimoire gets the settings");
@@ -463,7 +479,7 @@ class CircleAndClockTest {
 	}
 
 	/** Records sounds. */
-	private static final class RecordingStage implements Stage {
+	private static final class RecordingStage extends EmptyStage {
 		private final List<Sound> sounds = new ArrayList<>();
 
 		@Override
