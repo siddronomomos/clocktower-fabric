@@ -1950,9 +1950,9 @@ public final class Controller {
 
 	/**
 	 * Shows an execution. What the town is told of it (that they die, or don't) waits until the show has reached its
-	 * end, so that the chat doesn't give the ending away while everyone is watching it (or until the show is cut: the
-	 * game closed, or its ending taken back); the circle is drawn as the town now sees it, and the show then keeps the
-	 * seat's old look until the blow falls. (Dusk keeps the same order itself: see {@link #next}.)
+	 * end, so that the chat doesn't give the ending away while everyone is watching it; the circle is drawn as the
+	 * town now sees it, and the show then keeps the seat's old look until the blow falls. (Dusk keeps the same order
+	 * itself: see {@link #next}.)
 	 */
 	private void showExecution(Seat seat, boolean dies, ExecutionStyle style) {
 		stage.executionComing(style);
@@ -2806,9 +2806,7 @@ public final class Controller {
 	private void tellHeld() {
 		List<String> due = List.copyOf(heldPublic);
 		heldPublic.clear();
-		if (session != null) {
-			due.forEach(text -> audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
-		}
+		due.forEach(text -> audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
 	}
 
 	// ======================================================= stage

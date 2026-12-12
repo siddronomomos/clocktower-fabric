@@ -11,7 +11,7 @@ import java.util.List;
  * seen from. One is made for each death.
  */
 abstract class NightDeath extends Show {
-	/** When a death in the night has finished and its props are gone (less than {@link #EVERY}). */
+	/** When a death in the night has finished and its props are gone. */
 	static final int NIGHT_END = 92;
 
 	/** One death in the night starts this long after the one before: once that has ended, and a moment has passed. */

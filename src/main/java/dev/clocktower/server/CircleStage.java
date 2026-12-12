@@ -1164,7 +1164,6 @@ public final class CircleStage implements Stage {
 		for (SeatView seat : pendingSeats.values()) {
 			Show.fromSpectator(seat.player()).forEach(this::run);
 		}
-		// Every show is cut: nothing more of it plays, so the chat has no end of an execution to wait for.
 		scheduled.clear();
 		quietUntil = 0;
 		ending.forget();
