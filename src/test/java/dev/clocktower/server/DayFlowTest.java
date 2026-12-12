@@ -43,8 +43,8 @@ class DayFlowTest {
 			}
 
 			@Override
-			public void execution(SeatView seat, boolean dies, ExecutionStyle style) {
-				circle.execution(seat, dies, style);
+			public void play(Scene scene) {
+				circle.play(scene);
 			}
 
 			@Override
@@ -183,6 +183,8 @@ class DayFlowTest {
 		controller.closeVote(host);
 		commands.clear();
 		controller.next(host);
+		assertEquals(5, commands.stream().filter(c -> c.contains(" unless entity @s[tag=ct_seated] run ride @s mount ")).count(),
+			"everyone sits down for the night, the condemned too, before the show begins");
 		assertTrue(chat.received(p(3).id(), "Player2 is executed."));
 		assertNull(chat.lastState(p(3).id()).dayTimer(), "the day's timer is gone at night");
 		ticks(1);

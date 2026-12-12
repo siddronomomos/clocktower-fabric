@@ -174,6 +174,7 @@ class FourthPlayTestTest {
 		assertTrue(alive(p(1), seat), "at dawn everyone knows");
 		assertTrue(chat.received(p(1).id(), "Player5 died last night."));
 		assertTrue(chat.received(p(1).id(), "Player2 has come back to life."));
+		assertEquals("", SeatLooks.cushion(commands, seat), "their seat keeps its look until they are seen coming back");
 		ticks(45);
 		assertFalse(matching("\"ct_night_" + seatOf(5) + "\"").isEmpty(), "the death is shown first");
 		assertTrue(matching("\"ct_revive_" + seat + "\"").isEmpty(), "the revival waits for it");

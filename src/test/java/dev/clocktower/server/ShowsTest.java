@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import static dev.clocktower.server.SeatLooks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
@@ -315,6 +316,19 @@ class ShowsTest {
 		assertTrue(matching("\"ct_head\"").getFirst().contains("item:{id:\"minecraft:player_head\",count:1}"));
 		// Their name is still shown over the show, its quotes escaped.
 		assertTrue(matching("\"ct_name\"").getFirst().contains("text:{text:\"Sir \\\"Quote\\\" O'Brien\""), matching("\"ct_name\"").getFirst());
+	}
+
+	@Test
+	void aSeatRevivedByDayLooksDeadUntilItsPlayerIsBackInIt() {
+		int seat = chat.seat("Player2");
+		controller.kill(host, seat);
+		assertEquals(DEAD, cushion(commands, seat));
+		controller.revive(host, seat);
+		assertEquals(DEAD, cushion(commands, seat), "the show begins with the seat as it was");
+		ticks(Revival.REVIVE_BACK - 1);
+		assertEquals(DEAD, cushion(commands, seat));
+		ticks(1);
+		assertEquals(ALIVE, cushion(commands, seat), "alive once they sit in it again");
 	}
 
 	@Test

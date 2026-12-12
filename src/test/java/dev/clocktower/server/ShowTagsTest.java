@@ -35,6 +35,14 @@ class ShowTagsTest {
 		return tags;
 	}
 
+	/** A scene as the controller hands it over: the scene, then the town's view. */
+	private static Consumer<CircleStage> played(Stage.Scene scene, Stage.View view) {
+		return stage -> {
+			stage.play(scene);
+			stage.show(view);
+		};
+	}
+
 	@Test
 	void noShowSharesATagWithTheCircleButTheModsOwn() {
 		// (The mod's own is on everything it summons, so that closing the game clears all of it away.)
@@ -43,15 +51,16 @@ class ShowTagsTest {
 			seats.add(new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, 0));
 		}
 		Stage.SeatView seat = seats.get(1);
+		Stage.View view = new Stage.View(seats, null, "");
 		Map<String, Consumer<CircleStage>> shows = new LinkedHashMap<>();
 		for (ExecutionStyle style : ExecutionStyle.values()) {
-			shows.put(style + ", dying", stage -> stage.execution(seat, true, style));
-			shows.put(style + ", spared", stage -> stage.execution(seat, false, style));
+			shows.put(style + ", dying", played(new Stage.Scene.Executed(seat, true, style), view));
+			shows.put(style + ", spared", played(new Stage.Scene.Executed(seat, false, style), view));
 		}
 		for (NightDeathStyle style : NightDeathStyle.values()) {
-			shows.put(style + " in the night", stage -> stage.lastNight(List.of(new Stage.Died(seat, style)), List.of(), false));
+			shows.put(style + " in the night", played(new Stage.Scene.LastNight(List.of(new Stage.Died(seat, style)), List.of(), false), view));
 		}
-		shows.put("a revival", stage -> stage.revive(seat));
+		shows.put("a revival", played(new Stage.Scene.Revived(seat), view));
 		shows.put("the ending", stage -> {
 			stage.revealBegins(seats, List.of());
 			stage.gameOver(true, List.of());
@@ -60,7 +69,7 @@ class ShowTagsTest {
 		shows.forEach((name, show) -> {
 			List<String> played = new ArrayList<>();
 			CircleStage stage = new CircleStage(Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0)), played::add);
-			stage.show(new Stage.View(seats, null, ""));
+			stage.show(view);
 			Set<String> circle = tagsGiven(played);
 			played.clear();
 			show.accept(stage);

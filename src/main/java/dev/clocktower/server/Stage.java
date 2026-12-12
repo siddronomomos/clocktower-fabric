@@ -7,11 +7,12 @@ import java.util.UUID;
 /**
  * What the game looks like in the world: the circle of cushions, who is dead or
  * marked for execution, the voting clock's hand, executions and sounds. The
- * controller tells the stage what changed and which shows to play; the stage
- * keeps the shows' time, and the controller asks it what it waits for: whether
- * the chat must wait ({@link #chatWaits}), and which tokens have turned over
- * ({@link #tokensTurned}). {@link CircleStage} turns it all into vanilla
- * commands; {@link EmptyStage}, with no world, keeps only the reveals' time.
+ * controller hands the stage the town's view and the scenes the town is to
+ * watch; the stage keeps their order and their time, and the controller asks it
+ * what it waits for: whether the chat must wait ({@link #chatWaits}), and which
+ * tokens have turned over ({@link #tokensTurned}). {@link CircleStage} turns it
+ * all into vanilla commands; {@link EmptyStage}, with no world, keeps only the
+ * reveals' time.
  */
 public interface Stage {
 	/**
@@ -87,7 +88,7 @@ public interface Stage {
 		}
 	}
 
-	/** The view changed (seats, deaths, marks, the clock). */
+	/** The town's view (seats, deaths, marks, the clock): drawn wherever it changed. A scene just handed over plays with it. */
 	default void show(View view) {
 	}
 
@@ -106,42 +107,72 @@ public interface Stage {
 	default void keepSeated(List<SeatView> seats) {
 	}
 
+	/** Something the town is to watch, handed over whole ({@link #play}). */
+	sealed interface Scene {
+		/**
+		 * An execution by day (the Storyteller's, or one an ability called for), at the circle's centre, in its style.
+		 * {@code seat} is the condemned as the town now sees them; {@code dies} is false when they are spared, or were
+		 * dead already.
+		 */
+		record Executed(SeatView seat, boolean dies, ExecutionStyle style) implements Scene {
+		}
+
+		/** A player comes back to life by day, at their seat: {@code seat} is them alive, as the town now sees them. */
+		record Revived(SeatView seat) implements Scene {
+		}
+
+		/**
+		 * The day ends: the town sits down for the night ({@code seated}: nobody while everyone is at home, or when it
+		 * stays day because a win waits for the Storyteller or the game is over), then watches the execution the day
+		 * ended with ({@code executed}: null when none).
+		 */
+		record Dusk(List<SeatView> seated, Executed executed) implements Scene {
+		}
+
+		/**
+		 * Last night at the seats: each death in its style, one after another, then each player who came back to life.
+		 * After a pause ({@code afterAPause}: dawn has just broken, or the town is back in the square) or at once.
+		 */
+		record LastNight(List<Died> deaths, List<SeatView> revivals, boolean afterAPause) implements Scene {
+		}
+
+		/** Everyone sits down in the circle again, then watches what is left of last night ({@code lastNight}: null when nothing). */
+		record BackInTheSquare(List<SeatView> seated, LastNight lastNight) implements Scene {
+		}
+
+		/**
+		 * The ending is taken back before anything of it was shown: everything of it goes, and every other show still
+		 * playing with it (the execution that ended the game); everyone gets their game mode back, and the circle is as it
+		 * was while the game was played, with everyone ({@code seated}) sitting in it again.
+		 */
+		record EndingTakenBack(List<SeatView> seated) implements Scene {
+		}
+	}
+
 	/**
-	 * Play the execution at the circle's centre, in the given style.
+	 * Plays a scene. The controller hands it over in the call that changed the game for it, before the town is told
+	 * anything of it, and then at once the town's view ({@link #show}), changed or not. The order of the rest is the
+	 * stage's to keep, all in this tick.
 	 *
-	 * <p>The order of the calls around it is the controller's to keep. First {@link #executionComing}, before the
-	 * town is told anything of it. Then {@link #show}, with the seat as the town now sees it. Then this, in the same
-	 * tick: the show draws the seat as it was again before anyone has seen the change, and keeps that look until the
-	 * blow falls. (A spared player's seat is drawn without its mark, and keeps that look.) At dusk the town is seated
-	 * for the night first: seating leaves alone whoever a show has already taken.
+	 * <p>As it is handed over: what the town is told of an execution waits from now until its end is seen
+	 * ({@link #chatWaits}), so that the chat doesn't give the ending away; last night's shows begin, and each of their
+	 * seats keeps its look until its show gets there; back in the square, everyone sits down first; a taken-back ending
+	 * goes, with every show playing with it, so the chat waits for none.
+	 *
+	 * <p>With the view, once it is drawn: at dusk the town sits down, then the execution begins; an execution or a
+	 * revival by day draws its seat as it was again, before anyone has seen the change, and keeps that look until the
+	 * show gets there (a spared player's seat keeps the look just drawn, without its mark); after a taken-back ending,
+	 * everyone sits down again. Seating leaves alone whoever a show has already taken.
 	 */
-	default void execution(SeatView seat, boolean dies, ExecutionStyle style) {
+	default void play(Scene scene) {
 	}
 
 	/**
-	 * An execution in this style is about to be shown: what the town is told of it waits until its end is seen
-	 * ({@link #chatWaits}), so that the chat doesn't give the ending away while everyone is watching it. A show that is
-	 * cut ({@link #clear}, {@link #revealCancelled}) has no end to see: nothing waits for it any more.
+	 * Whether what the town is told must wait now: an execution is being shown, and its end hasn't been seen yet. A show
+	 * that is cut ({@link #clear}, {@link Scene.EndingTakenBack}) has no end to see: nothing waits for it any more.
 	 */
-	default void executionComing(ExecutionStyle style) {
-	}
-
-	/** Whether what the town is told must wait now: an execution is being shown, and its end hasn't been seen yet. */
 	default boolean chatWaits() {
 		return false;
-	}
-
-	/**
-	 * Shows last night at the seats: each death in its style, one after another, then each player who came back to
-	 * life. After a pause ({@code afterAPause}: dawn has just broken, or the town is back in the square) or at once.
-	 * At dawn it comes before {@link #show} has the seats as the town now sees them, so each keeps its old look until
-	 * its show gets there; back in the square, or at the Storyteller's button, the seats already look as they are.
-	 */
-	default void lastNight(List<Died> deaths, List<SeatView> revivals, boolean afterAPause) {
-	}
-
-	/** Shows a player coming back to life by day, at their seat. */
-	default void revive(SeatView seat) {
 	}
 
 	/**
@@ -155,14 +186,6 @@ public interface Stage {
 
 	/** After the game: the winning side is shown over the middle of the circle, and across the audience's screens. */
 	default void gameOver(boolean goodWon, Collection<UUID> audience) {
-	}
-
-	/**
-	 * The ending is taken back before anything of it was shown: everything of it goes, and every other show still
-	 * playing with it (the execution that ended the game), so the chat waits for none; everyone gets their game mode
-	 * back, and the circle is as it was while the game was played.
-	 */
-	default void revealCancelled() {
 	}
 
 	/**

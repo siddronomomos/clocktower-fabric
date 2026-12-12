@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import static dev.clocktower.server.SeatLooks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
@@ -404,13 +405,40 @@ class CircleAndClockTest {
 		controller.handleAction(host, new Action.Mark(2));
 		controller.next(host); // dusk: Player2 is executed, and the night falls
 		assertFalse(chat.received(p(1).id(), "Player2 is executed."), "the chat doesn't give the ending away");
+		assertEquals(MARKED, cushion(commands, 2), "nor does their seat");
 		ticks(Execution.AXE_CHOP - 1);
 		assertFalse(chat.received(p(1).id(), "Player2 dies."));
 		assertFalse(chat.received(p(1).id(), "Night 2 falls."));
+		assertEquals(MARKED, cushion(commands, 2));
 		ticks(1);
 		assertTrue(chat.received(p(1).id(), "Player2 is executed."), "said at the stroke");
 		assertTrue(chat.received(p(1).id(), "Player2 dies."));
 		assertTrue(chat.received(p(1).id(), "Night 2 falls."));
+		assertEquals(DEAD, cushion(commands, 2));
+	}
+
+	@Test
+	void aCondemnedPlayerWhoDiesKeepsTheirSeatsLookUntilTheBlow() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Mark(2));
+		assertEquals(MARKED, cushion(commands, 2));
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		assertEquals(MARKED, cushion(commands, 2), "their cushion doesn't give the ending away");
+		ticks(Execution.AXE_CHOP - 1);
+		assertEquals(MARKED, cushion(commands, 2));
+		ticks(1);
+		assertEquals(DEAD, cushion(commands, 2), "it turns at the stroke");
+	}
+
+	@Test
+	void aSparedPlayersSeatIsDrawnWithoutTheMarkAsTheShowBeginsAndKeepsThatLook() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Mark(2));
+		controller.handleAction(host, new Action.Execute(2, true, "axe"));
+		assertEquals(ALIVE, cushion(commands, 2));
+		commands.clear();
+		ticks(Execution.END + 5);
+		assertEquals("", cushion(commands, 2), "nothing changes it while they are watched");
 	}
 
 	@Test
@@ -485,7 +513,12 @@ class CircleAndClockTest {
 		controller.handleAction(host, new Action.ConfirmWin());
 		ticks(10);
 		assertEquals(List.of(), heardSince(p(1), before), "the chat doesn't give the ending away");
+		commands.clear();
 		controller.handleAction(host, new Action.CancelReveal());
+		for (int n = 1; n <= 5; n++) {
+			assertFalse(commandsMatching("execute as " + p(n).id() + " unless entity @s[tag=ct_seated] run ride @s mount ").isEmpty(),
+				"everyone sits down again, in the circle as it was: Player" + n);
+		}
 		// The execution goes with the ending before its end is seen: the town hears now how it ended, and what followed.
 		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The game goes on.");
 		assertEquals(told, heardSince(p(1), before));

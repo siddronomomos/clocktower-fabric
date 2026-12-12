@@ -222,6 +222,15 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void show(View view) {
+		draw(view);
+		// What a scene handed over a moment ago does with the view, now that the seats look as the town sees them.
+		List<Runnable> due = List.copyOf(withTheView);
+		withTheView.clear();
+		due.forEach(Runnable::run);
+	}
+
+	/** Draws the circle as the town sees it, wherever that changed. */
+	private void draw(View view) {
 		lastView = view;
 		if (!settings.circle().placed()) {
 			return;
@@ -342,7 +351,7 @@ public final class CircleStage implements Stage {
 		if (lookHeld.merge(seatId, -1, Integer::sum) <= 0) {
 			lookHeld.remove(seatId);
 			if (lastView != null && built) {
-				show(lastView);
+				draw(lastView);
 			}
 		}
 	}
@@ -646,7 +655,7 @@ public final class CircleStage implements Stage {
 			return;
 		}
 		if (lastView == null || !built) {
-			show(new View(seats, null, ""));
+			draw(new View(seats, null, ""));
 		}
 		atHome = false;
 		for (SeatView seat : seats) {
@@ -762,30 +771,53 @@ public final class CircleStage implements Stage {
 	 * stage is cleared ({@link #clear}): the show is cut, and there is no end left to wait for.
 	 */
 	private long quietUntil;
+	/** What the scenes just handed over do with the town's view, once it is drawn (in the same call: see {@link #play}). */
+	private final List<Runnable> withTheView = new ArrayList<>();
 
 	@Override
-	public void execution(SeatView seat, boolean dies, ExecutionStyle style) {
-		Execution.of(this, style).play(seat, dies);
+	public void play(Scene scene) {
+		switch (scene) {
+			case Scene.Executed executed -> withTheView.add(execution(executed));
+			case Scene.Revived revived -> withTheView.add(() -> new Revival(this, 0).play(revived.seat()));
+			case Scene.Dusk dusk -> {
+				// Nobody sits down while everyone is at home: seating even nobody would count the town as back in the
+				// circle, and the execution would fetch everyone from their homes to watch it.
+				if (!dusk.seated().isEmpty()) {
+					withTheView.add(() -> seatEveryone(dusk.seated()));
+				}
+				if (dusk.executed() != null) {
+					withTheView.add(execution(dusk.executed()));
+				}
+			}
+			case Scene.LastNight lastNight -> NightDeath.lastNight(this, lastNight.deaths(), lastNight.revivals(), lastNight.afterAPause());
+			case Scene.BackInTheSquare back -> {
+				seatEveryone(back.seated());
+				if (back.lastNight() != null) {
+					play(back.lastNight());
+				}
+			}
+			case Scene.EndingTakenBack takenBack -> {
+				// The book, the tokens, the stand-ins: all of it goes with the circle, which is laid again as it was.
+				View view = lastView;
+				clear();
+				if (view != null) {
+					draw(view);
+				}
+				withTheView.add(() -> seatEveryone(takenBack.seated()));
+			}
+		}
 	}
 
-	@Override
-	public void executionComing(ExecutionStyle style) {
-		quietUntil = Math.max(quietUntil, now + Execution.of(this, style).outcomeTicks());
+	/** An execution: what the town is told of it waits from now until its end is seen; the show plays with the view. */
+	private Runnable execution(Scene.Executed executed) {
+		Execution show = Execution.of(this, executed.style());
+		quietUntil = Math.max(quietUntil, now + show.outcomeTicks());
+		return () -> show.play(executed.seat(), executed.dies());
 	}
 
 	@Override
 	public boolean chatWaits() {
 		return now < quietUntil;
-	}
-
-	@Override
-	public void lastNight(List<Died> deaths, List<SeatView> revivals, boolean afterAPause) {
-		NightDeath.lastNight(this, deaths, revivals, afterAPause);
-	}
-
-	@Override
-	public void revive(SeatView seat) {
-		new Revival(this, 0).play(seat);
 	}
 
 	@Override
@@ -796,16 +828,6 @@ public final class CircleStage implements Stage {
 	@Override
 	public void gameOver(boolean goodWon, Collection<UUID> audience) {
 		ending.gameOver(goodWon, audience);
-	}
-
-	@Override
-	public void revealCancelled() {
-		// The book, the tokens, the stand-ins: all of it goes with the circle, which is laid again as it was.
-		View view = lastView;
-		clear();
-		if (view != null) {
-			show(view);
-		}
 	}
 
 	@Override
@@ -1165,6 +1187,7 @@ public final class CircleStage implements Stage {
 			Show.fromSpectator(seat.player()).forEach(this::run);
 		}
 		scheduled.clear();
+		withTheView.clear();
 		quietUntil = 0;
 		ending.forget();
 		turns.clear();
@@ -1198,6 +1221,9 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void tick() {
+		// A scene plays with the town's view, handed over with it in the same call (see play). If the view never came
+		// (something failed in between), the scene goes now, rather than play later, out of its time.
+		withTheView.clear();
 		now++;
 		if (built && lastView != null && ticking(lastView) && now % TICK_EVERY == 0) {
 			// Nobody is nominated: the clock ticks, a step a second, like any clock.
@@ -1228,7 +1254,7 @@ public final class CircleStage implements Stage {
 		if (moved) {
 			removeAll();
 			if (lastView != null) {
-				show(lastView);
+				draw(lastView);
 			}
 		}
 	}

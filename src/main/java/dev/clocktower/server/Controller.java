@@ -1810,13 +1810,12 @@ public final class Controller {
 			if (executed.isPresent()) {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
 				session.day.stopClock();
-				showExecution(executed.get(), wasAlive && !executed.get().isAlive(), executionStyle(null));
+				play(new Stage.Scene.Executed(seatView(executed.get()), wasAlive && !executed.get().isAlive(), executionStyle(null)));
 			}
 			if (revived.isPresent() && revived.get().isAlive() && !session.game.phase().isNight()) {
 				// Back to life by an ability, by day: shown at their seat, as when the Storyteller revives someone.
 				// (In the night, the Professor's: the town learns of it at dawn, and sees it then.)
-				flush();
-				stage.revive(seatView(revived.get()));
+				play(new Stage.Scene.Revived(seatView(revived.get())));
 			}
 			if (!wasOver && session.game.result().isPresent()) {
 				// A win an ability called for (the Saint's execution, the Mayor's quiet day): the game ends as with any other.
@@ -1851,34 +1850,32 @@ public final class Controller {
 			Phase before = game.phase();
 			game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
-			if (executing.isPresent() && game.executedToday()) {
-				// What the town hears of it waits for the show, which comes last, once everyone is seated for the night.
-				stage.executionComing(shown);
-			}
 			// The night helper starts each phase afresh (and by day, the night's cards and a Grimoire being shown go).
 			session.nightHelper.newPhase();
 			session.day.newPhase(before);
+			Stage.Scene scene;
 			if (game.phase() == Phase.DAY && before.isNight()) {
-				dawn();
-			} else if (game.phase().isNight()) {
-				session.nightDeaths = List.of();
-				session.nightRevivals = List.of();
-				session.nightDeathsShown = true;
+				scene = dawn();
+			} else {
+				if (game.phase().isNight()) {
+					session.nightDeaths = List.of();
+					session.nightRevivals = List.of();
+					session.nightDeathsShown = true;
+				}
+				Stage.Scene.Executed executed = executing.isPresent() && game.executedToday()
+					? new Stage.Scene.Executed(seatView(executing.get()), wasAlive && !executing.get().isAlive(), shown) : null;
+				scene = new Stage.Scene.Dusk(game.phase() == Phase.NIGHT && !session.town.atHome() ? seatViews() : List.of(), executed);
 			}
-			flush();
-			if (game.phase() == Phase.NIGHT && !session.town.atHome()) {
-				stage.seatEveryone(seatViews());
+			if (scene != null) {
+				play(scene);
+			} else {
+				flush();
 			}
 			if (game.phase().isNight()) {
 				sendNightOrder();
 			}
 			giveItems();
 			session.town.phaseChanged();
-			if (executing.isPresent() && game.executedToday()) {
-				Seat seat = executing.get();
-				stage.execution(seatView(seat), wasAlive && !seat.isAlive(), shown);
-			}
-
 		});
 	}
 
@@ -1915,9 +1912,7 @@ public final class Controller {
 			boolean wasDead = !seat.isAlive();
 			session.game.revive(seat.id(), quiet);
 			if (wasDead && seat.isAlive() && !quiet && !session.game.phase().isNight()) {
-				// The cushion changes colour first; then the show, at their seat.
-				flush();
-				stage.revive(seatView(seat));
+				play(new Stage.Scene.Revived(seatView(seat)));
 			}
 		});
 	}
@@ -1944,20 +1939,8 @@ public final class Controller {
 				RuleWarning.check(session.runner.executionWarnings(seat.id()), override);
 			}
 			session.game.execute(seat.id(), dies, override);
-			showExecution(seat, wasAlive && !seat.isAlive(), executionStyle(style));
+			play(new Stage.Scene.Executed(seatView(seat), wasAlive && !seat.isAlive(), executionStyle(style)));
 		});
-	}
-
-	/**
-	 * Shows an execution. What the town is told of it (that they die, or don't) waits until the show has reached its
-	 * end, so that the chat doesn't give the ending away while everyone is watching it; the circle is drawn as the
-	 * town now sees it, and the show then keeps the seat's old look until the blow falls. (Dusk keeps the same order
-	 * itself: see {@link #next}.)
-	 */
-	private void showExecution(Seat seat, boolean dies, ExecutionStyle style) {
-		stage.executionComing(style);
-		flush();
-		stage.execution(seatView(seat), dies, style);
 	}
 
 	// ======================================================= deaths in the night
@@ -1966,8 +1949,10 @@ public final class Controller {
 	 * Dawn: whoever died in the night is shown dying at their seat, and whoever came back to life is shown coming
 	 * back, if the settings say so and everyone is in the circle; if they're at home, it waits for the town square.
 	 * Otherwise the Storyteller shows it with a button.
+	 *
+	 * @return last night, to be shown now; null when it isn't
 	 */
-	private void dawn() {
+	private Stage.Scene.LastNight dawn() {
 		Set<Integer> aliveAtNightfall = session.game.aliveAtNightfall();
 		session.nightDeaths = session.game.seats().stream()
 			.filter(seat -> !seat.isAlive() && aliveAtNightfall.contains(seat.id()))
@@ -1977,22 +1962,23 @@ public final class Controller {
 			.map(Seat::id).toList();
 		session.nightDeathsShown = session.nightDeaths.isEmpty() && session.nightRevivals.isEmpty();
 		if (!session.nightDeathsShown && settings.nightDeaths().automatic() && !session.town.atHome()) {
-			playNightDeaths(true);
+			return lastNight(true);
 		}
+		return null;
 	}
 
 	/**
-	 * Shows last night's deaths, each in a style of its own, and then whoever came back to life: after a pause (dawn
-	 * has just broken, or the town is back in the square), or at once.
+	 * Last night's deaths, each in a style of its own, and then whoever came back to life, for the town to see: after a
+	 * pause (dawn has just broken, or the town is back in the square), or at once. From now they count as shown.
 	 */
-	private void playNightDeaths(boolean afterAPause) {
+	private Stage.Scene.LastNight lastNight(boolean afterAPause) {
 		List<Stage.Died> deaths = session.nightDeaths.stream().map(session.game::findSeat).flatMap(Optional::stream)
 			.filter(seat -> !seat.isAlive())
 			.map(seat -> new Stage.Died(seatView(seat), NightDeathStyle.choose(settings.nightDeaths().style(), random))).toList();
 		List<Stage.SeatView> revivals = session.nightRevivals.stream().map(session.game::findSeat).flatMap(Optional::stream)
 			.filter(Seat::isAlive).map(this::seatView).toList();
-		stage.lastNight(deaths, revivals, afterAPause);
 		session.nightDeathsShown = true;
+		return new Stage.Scene.LastNight(deaths, revivals, afterAPause);
 	}
 
 	/** The Storyteller shows last night's deaths, and who came back to life (again). */
@@ -2002,8 +1988,8 @@ public final class Controller {
 			if (session.game.phase() != Phase.DAY || session.nightDeaths.isEmpty() && session.nightRevivals.isEmpty()) {
 				throw new GameRuleException("Nobody died last night.");
 			}
-			playNightDeaths(false);
 			reply(actor, Line.Kind.FEEDBACK, session.nightDeaths.isEmpty() ? "Showing who came back to life." : "Showing last night's deaths.");
+			play(lastNight(false));
 		});
 	}
 
@@ -2477,12 +2463,10 @@ public final class Controller {
 			if (!settings.circle().placed()) {
 				throw new GameRuleException("Place the circle first: stand in the middle and press \"Build the circle here\".");
 			}
-			stage.seatEveryone(seatViews());
 			session.town.toTownSquare(session.storyteller);
 			// Deaths that happened while everyone was at home are shown now everyone is back.
-			if (!session.nightDeathsShown && settings.nightDeaths().automatic() && session.game.phase() == Phase.DAY) {
-				playNightDeaths(true);
-			}
+			boolean unseen = !session.nightDeathsShown && settings.nightDeaths().automatic() && session.game.phase() == Phase.DAY;
+			play(new Stage.Scene.BackInTheSquare(seatViews(), unseen ? lastNight(true) : null));
 		});
 	}
 
@@ -2590,9 +2574,7 @@ public final class Controller {
 			session.nightHelper.resume();
 			// Everything of the ending goes from the square, everyone gets their game mode back, and the circle is laid again.
 			// An execution still being shown goes too: what the town waited to hear of it is told with what follows.
-			stage.revealCancelled();
-			flush();
-			stage.seatEveryone(session.game.seats().stream().map(this::seatView).toList());
+			play(new Stage.Scene.EndingTakenBack(seatViews()));
 			reply(actor, Line.Kind.FEEDBACK, "The ending is taken back: the game goes on (" + phaseText(session.game) + ").");
 		});
 	}
@@ -2810,6 +2792,17 @@ public final class Controller {
 	}
 
 	// ======================================================= stage
+
+	/**
+	 * Plays a scene ({@link Stage#play}): the stage has it before the town is told anything of it, and then at once the
+	 * town's view, changed or not, which the scene plays with.
+	 */
+	private void play(Stage.Scene scene) {
+		stage.play(scene);
+		// Handed over even if it hasn't changed.
+		lastView = null;
+		flush();
+	}
 
 	/** Shows the circle anew, if anything on it changed. */
 	private void showStage() {

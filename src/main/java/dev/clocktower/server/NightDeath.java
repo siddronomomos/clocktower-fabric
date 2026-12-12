@@ -22,7 +22,7 @@ abstract class NightDeath extends Show {
 
 	/**
 	 * Last night, at the seats: each death in its style, one after another, then each player who came back to life,
-	 * after a pause or at once (see {@link Stage#lastNight}).
+	 * after a pause or at once (see {@link Stage.Scene.LastNight}).
 	 */
 	static void lastNight(CircleStage stage, List<Stage.Died> deaths, List<SeatView> revivals, boolean afterAPause) {
 		int at = afterAPause ? DAWN_PAUSE : 0;

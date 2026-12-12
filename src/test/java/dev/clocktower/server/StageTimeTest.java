@@ -62,6 +62,12 @@ class StageTimeTest {
 		}
 	}
 
+	/** Seat 2 executed, as the controller hands it over: the scene, then the town's view. */
+	private static void execution(Stage stage, ExecutionStyle style) {
+		stage.play(new Stage.Scene.Executed(seat(2), true, style));
+		stage.show(new Stage.View(seats(), null, ""));
+	}
+
 	@Test
 	void everyStageTurnsEachTokenOverWhenItsLightLandsCircleOrNot() {
 		stages().forEach((which, stage) -> {
@@ -123,18 +129,33 @@ class StageTimeTest {
 	}
 
 	@Test
+	void aSceneByDayPlaysWithTheTownsViewEvenAnUnchangedOne() {
+		CircleStage stage = circle();
+		stage.play(new Stage.Scene.Executed(seat(2), true, ExecutionStyle.AXE));
+		assertTrue(stage.chatWaits(), "what the town is told waits from the moment the execution is handed over");
+		assertFalse(stage.inAShow(2), "but the show waits for the town's view");
+		stage.show(new Stage.View(seats(), null, ""));
+		assertTrue(stage.inAShow(2), "which plays it, though nothing in it changed");
+		CircleStage revived = circle();
+		revived.play(new Stage.Scene.Revived(seat(3)));
+		assertFalse(revived.inAShow(3));
+		revived.show(new Stage.View(seats(), null, ""));
+		assertTrue(revived.inAShow(3));
+	}
+
+	@Test
 	void theChatWaitsUntilTheEndOfAnExecutionIsSeen() {
 		CircleStage stage = circle();
 		assertFalse(stage.chatWaits());
-		stage.executionComing(ExecutionStyle.AXE);
+		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, Execution.AXE_CHOP - 1);
 		assertTrue(stage.chatWaits(), "not before the axe falls");
 		ticks(stage, 1);
 		assertFalse(stage.chatWaits(), "at the stroke");
 		// A second execution while the first is still being shown: the chat waits for whichever ends later.
-		stage.executionComing(ExecutionStyle.AXE);
+		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, 10);
-		stage.executionComing(ExecutionStyle.AXE);
+		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, Execution.AXE_CHOP - 1);
 		assertTrue(stage.chatWaits());
 		ticks(stage, 1);
@@ -143,16 +164,16 @@ class StageTimeTest {
 			.max(Comparator.comparingInt(style -> Execution.of(stage, style).outcomeTicks())).orElseThrow();
 		int longer = Execution.of(stage, longest).outcomeTicks();
 		assertTrue(longer > Execution.AXE_CHOP + 10, longest + " is seen to end at " + longer);
-		stage.executionComing(longest);
+		execution(stage, longest);
 		ticks(stage, 10);
-		stage.executionComing(ExecutionStyle.AXE);
+		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, longer - 11);
 		assertTrue(stage.chatWaits(), "the axe ends first, but " + longest + " is still being shown");
 		ticks(stage, 1);
 		assertFalse(stage.chatWaits());
 		// With no circle, or no world, no execution is shown: nothing waits for one.
 		for (Stage none : List.<Stage>of(new CircleStage(Settings.defaults(), commands::add), new EmptyStage())) {
-			none.executionComing(ExecutionStyle.AXE);
+			execution(none, ExecutionStyle.AXE);
 			assertFalse(none.chatWaits());
 		}
 	}
@@ -161,32 +182,47 @@ class StageTimeTest {
 	void anExecutionCutShortIsWaitedForNoMore() {
 		// The game is closed while the axe is raised: the show goes, and its end will never be seen.
 		CircleStage closed = circle();
-		closed.executionComing(ExecutionStyle.AXE);
-		closed.execution(seat(2), true, ExecutionStyle.AXE);
+		execution(closed, ExecutionStyle.AXE);
 		ticks(closed, 10);
 		assertTrue(closed.chatWaits());
 		closed.clear();
 		assertFalse(closed.chatWaits(), "the game is closed");
 		// The execution ended the game, and the ending is taken back before the axe falls: the show goes with the ending.
 		CircleStage cancelled = circle();
-		cancelled.executionComing(ExecutionStyle.AXE);
-		cancelled.execution(seat(2), true, ExecutionStyle.AXE);
+		execution(cancelled, ExecutionStyle.AXE);
 		cancelled.revealBegins(seats(), List.of());
 		ticks(cancelled, 10);
 		assertTrue(cancelled.chatWaits());
-		cancelled.revealCancelled();
-		assertFalse(cancelled.chatWaits(), "the ending is taken back");
+		cancelled.play(new Stage.Scene.EndingTakenBack(seats()));
+		assertFalse(cancelled.chatWaits(), "the ending is taken back, before the town is told anything more");
+		cancelled.show(new Stage.View(seats(), null, ""));
 		// The chat only stopped waiting because nothing more of either show plays.
 		commands.clear();
 		ticks(closed, Execution.END);
 		ticks(cancelled, Execution.END);
 		assertEquals(List.of(), commands.stream().filter(command -> command.contains(Execution.EXEC)).toList());
 		// The next execution is waited for as ever.
-		cancelled.executionComing(ExecutionStyle.AXE);
+		execution(cancelled, ExecutionStyle.AXE);
 		ticks(cancelled, Execution.AXE_CHOP - 1);
 		assertTrue(cancelled.chatWaits());
 		ticks(cancelled, 1);
 		assertFalse(cancelled.chatWaits());
+	}
+
+	@Test
+	void aSceneWhoseViewNeverCameIsNotPlayedLater() {
+		// Something failed between the hand-over and the town's view: by the next tick the scene has gone.
+		CircleStage late = circle();
+		late.play(new Stage.Scene.Executed(seat(2), true, ExecutionStyle.AXE));
+		ticks(late, 1);
+		late.show(new Stage.View(seats(), null, ""));
+		assertFalse(late.inAShow(2));
+		// Nor is it played once the circle has been cleared.
+		CircleStage cleared = circle();
+		cleared.play(new Stage.Scene.Executed(seat(2), true, ExecutionStyle.AXE));
+		cleared.clear();
+		cleared.show(new Stage.View(seats(), null, ""));
+		assertFalse(cleared.inAShow(2));
 	}
 
 	@Test
@@ -209,7 +245,7 @@ class StageTimeTest {
 	/** The tick at which each of last night's shows first runs a command of its own (by its tag). */
 	private Map<String, Integer> firstTicks(List<Stage.Died> deaths, boolean afterAPause) {
 		CircleStage stage = circle();
-		stage.lastNight(deaths, List.of(seat(2), seat(4)), afterAPause);
+		stage.play(new Stage.Scene.LastNight(deaths, List.of(seat(2), seat(4)), afterAPause));
 		Map<String, Integer> first = new HashMap<>();
 		for (int tick = 1; tick <= NightDeath.DAWN_PAUSE + 2 * NightDeath.EVERY + 2 * Revival.EVERY; tick++) {
 			commands.clear();

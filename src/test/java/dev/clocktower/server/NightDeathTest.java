@@ -165,6 +165,29 @@ class NightDeathTest {
 		assertTrue(matching("ct_night").isEmpty(), "everyone sits down first");
 		ticks(6);
 		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""));
+		assertTrue(matching("summon").stream().anyMatch(c -> c.contains("\"ct_standin_s" + chat.seat("Player1") + "\"")),
+			"the town watches it, back in their seats: a stand-in in each");
+	}
+
+	@Test
+	void anExecutionAtDuskWhileEveryoneIsAtHomeLeavesTheRestOfTheTownAtHome() {
+		settings("{\"execution\":{\"style\":\"axe\"}}");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Mark(chat.seat("Player2")));
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.EveryoneHome());
+		commands.clear();
+		controller.next(host); // dusk: Player2 is executed, in a square nobody is in
+		ticks(Execution.END + 5);
+		assertTrue(matching("ct_standin_s").isEmpty(), "no stand-in sits in for anyone: nobody watches from the circle");
+		for (Actor player : players) {
+			if (player.name().equals("Player2")) {
+				continue;
+			}
+			String as = "execute as " + player.id() + " ";
+			assertTrue(matching(as + "unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(), player.name() + " stays at home");
+			assertTrue(matching(as + "unless entity @s[tag=ct_seated] run ride @s mount ").isEmpty(), player.name() + " isn't sat down in the circle");
+		}
 	}
 
 	@Test
