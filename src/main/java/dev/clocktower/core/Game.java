@@ -932,7 +932,8 @@ public final class Game {
 		executedToday = true;
 		aboutToDieSeatId = null;
 		announce(seat.name() + " is executed.");
-		if (dies && onlyLooksDead(seat)) {
+		boolean forGood = dies && onlyLooksDead(seat);
+		if (forGood) {
 			// Dead to everyone's eyes already, and executed again: this time they die, before abilities hear of it.
 			diesForGood(seat);
 		}
@@ -941,7 +942,11 @@ public final class Game {
 			return new ExecutionResult(seat, seat.isAlive() ? ExecutionResult.Outcome.SPARED : ExecutionResult.Outcome.ALREADY_DEAD);
 		}
 		ExecutionResult.Outcome outcome;
-		if (!seat.isAlive()) {
+		if (forGood) {
+			// A death, though nothing shows: the town saw them die before.
+			notifyListeners(l -> l.onDeath(this, seat, DeathCause.EXECUTION));
+			outcome = ExecutionResult.Outcome.ALREADY_DEAD;
+		} else if (!seat.isAlive()) {
 			tellStoryteller(seat.name() + " was already dead.");
 			outcome = ExecutionResult.Outcome.ALREADY_DEAD;
 		} else if (dies) {
@@ -988,13 +993,17 @@ public final class Game {
 		tellStoryteller(seat(seatId).name() + " lives on, dead to everyone's eyes only.");
 	}
 
-	/** A player who only looks dead dies, this time for good: nothing shows, and the win is checked. */
-	public void killForGood(int seatId) {
+	/**
+	 * A player who only looks dead dies, this time for good: nothing shows, abilities hear of the death, and the win is
+	 * checked.
+	 */
+	public void killForGood(int seatId, DeathCause cause) {
 		Seat seat = seat(seatId);
 		if (!onlyLooksDead(seat)) {
 			throw new GameRuleException(seat.name() + " doesn't only look dead.");
 		}
 		diesForGood(seat);
+		notifyListeners(l -> l.onDeath(this, seat, cause));
 		checkWin();
 	}
 

@@ -395,7 +395,7 @@ public final class AbilityRunner implements GameListener {
 				Seat victim = game.seat(k.seatId());
 				if (game.onlyLooksDead(victim)) {
 					// A Zombuul that lived on.
-					game.killForGood(victim.id());
+					game.killForGood(victim.id(), k.cause());
 				} else if (!victim.isAlive()) {
 					pending.remove(suggestionId);
 					throw new GameRuleException(victim.name() + " is already dead.");

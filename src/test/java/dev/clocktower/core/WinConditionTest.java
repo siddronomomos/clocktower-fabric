@@ -207,7 +207,7 @@ class WinConditionTest {
 		game.execute(7, true);
 		game.livesOn(7);
 		game.drainOutbox();
-		game.killForGood(7);
+		game.killForGood(7, DeathCause.DAY_KILL);
 		assertFalse(game.onlyLooksDead(game.seat(7)));
 		List<Message> sent = game.drainOutbox();
 		assertTrue(sent.stream().noneMatch(m -> m.audience().equals(Audience.everyone())), "the town saw them die before");
@@ -220,10 +220,10 @@ class WinConditionTest {
 	@Test
 	void onlyAPlayerWhoOnlyLooksDeadCanDieForGood() {
 		Game game = dayOne(7);
-		assertThrows(GameRuleException.class, () -> game.killForGood(1), "alive");
+		assertThrows(GameRuleException.class, () -> game.killForGood(1, DeathCause.DAY_KILL), "alive");
 		game.kill(2, DeathCause.DAY_KILL);
 		game.drainOutbox();
-		assertThrows(GameRuleException.class, () -> game.killForGood(2), "dead to everyone, and in truth");
+		assertThrows(GameRuleException.class, () -> game.killForGood(2, DeathCause.DAY_KILL), "dead to everyone, and in truth");
 		assertTrue(game.drainOutbox().isEmpty(), "and nothing has happened");
 	}
 
@@ -247,7 +247,7 @@ class WinConditionTest {
 		List<Message> sent = game.drainOutbox();
 		assertEquals(List.of("P7 is executed."),
 			sent.stream().filter(m -> m.audience().equals(Audience.everyone())).map(Message::text).toList());
-		assertEquals(List.of("P7 dies, this time for good.", "P7 was already dead.",
+		assertEquals(List.of("P7 dies, this time for good.",
 			"Win condition met: Good wins. The Demon is dead. Confirm to end the game, or dismiss if an ability changes this."),
 			sent.stream().filter(m -> m.audience().equals(Audience.storyteller())).map(Message::text).toList());
 	}
@@ -285,6 +285,41 @@ class WinConditionTest {
 		game.kill(7, DeathCause.DAY_KILL);
 		assertFalse(game.onlyLooksDead(game.seat(7)), "they were alive to die: whatever they looked like before is over");
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
+	}
+
+	@Test
+	void aDeathForGoodIsADeathAbilitiesHearOfOnce() {
+		List<DeathCause> heard = new ArrayList<>();
+		List<Boolean> winWaiting = new ArrayList<>();
+		GameListener listening = new GameListener() {
+			@Override
+			public void onDeath(Game g, Seat seat, DeathCause cause) {
+				heard.add(cause);
+				winWaiting.add(g.pendingWin().isPresent());
+			}
+		};
+		Game killed = dayOne(7);
+		killed.execute(7, true);
+		killed.livesOn(7);
+		killed.addListener(listening);
+		killed.killForGood(7, DeathCause.DAY_KILL);
+		assertEquals(List.of(DeathCause.DAY_KILL), heard);
+		assertEquals(List.of(false), winWaiting, "heard before the win is checked");
+		assertEquals(Team.GOOD, killed.pendingWin().orElseThrow().winner());
+
+		heard.clear();
+		winWaiting.clear();
+		Game executed = dayOne(7);
+		executed.execute(7, true);
+		executed.livesOn(7);
+		executed.advancePhase(); // night 2
+		executed.advancePhase(); // day 2
+		executed.addListener(listening);
+		assertEquals(new ExecutionResult(executed.seat(7), ExecutionResult.Outcome.ALREADY_DEAD), executed.execute(7, true),
+			"the town saw them die before");
+		assertEquals(List.of(DeathCause.EXECUTION), heard);
+		assertEquals(List.of(false), winWaiting, "heard before the win is checked");
+		assertEquals(Team.GOOD, executed.pendingWin().orElseThrow().winner());
 	}
 
 	@Test

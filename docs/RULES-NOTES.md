@@ -325,7 +325,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - The Shabaloth's two kills are suggested; bringing a dead player back is left to the Storyteller.
     - The Zombuul wakes only after a day on which nobody died. Its first death, while its ability works, comes with a
       suggestion that it lives on: applied, the player stays dead to everyone's eyes, still wakes to kill, and counts as
-      alive for the win conditions; executed again, it is dead.
+      alive for the win conditions; executed or killed again, it is dead, and abilities hear of it as of any Demon's
+      death (the Mastermind's extra day, the Scarlet Woman taking over, the Evil Twin's "good can't win while both
+      twins live").
     - The Minstrel's drunkenness is one token on the Minstrel ("Everyone Is Drunk"): while it lies in the grimoire
       everyone else but the Travellers is drunk. It lasts until dusk on the day after the execution.
     - The Mastermind: playing on is a suggestion made when the Demon is executed and none is left. On the extra day an

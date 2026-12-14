@@ -573,7 +573,7 @@ class NightHelperTest {
 
 		chat.clear();
 		controller.handleAction(host, new Action.Execute(4, false, null));
-		assertEquals(List.of("Player4 dies, this time for good.", "Player4 was already dead.",
+		assertEquals(List.of("Player4 dies, this time for good.",
 			"Win condition met: Good wins. The Demon is dead. Confirm to end the game, or dismiss if an ability changes this."),
 			chat.texts(host.id(), Line.Kind.STORYTELLER));
 		assertEquals(Team.GOOD, state().pendingWin().team(), "this time they are dead");

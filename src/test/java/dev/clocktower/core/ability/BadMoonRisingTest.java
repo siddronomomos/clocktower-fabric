@@ -326,6 +326,19 @@ class BadMoonRisingTest {
 		assertTrue(t.runner().wakeTonight(4).wakes(), "nobody died today: it wakes, and kills on");
 	}
 
+	@Test
+	void aSlayersShotThatKillsAZombuulForGoodLetsTheScarletWomanTakeOver() {
+		Table t = Table.of("slayer", "scarletwoman", "chambermaid", "zombuul", "mastermind", "gossip").start().next();
+		t.game().execute(4, true);
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.day(1, 4);
+		t.applyAll(); // the Slayer's shot
+		assertEquals(List.of("P2 (Scarlet Woman) becomes the Zombuul"), waiting(t),
+			"as at any Demon's death with five or more alive; a shot is no execution, so the Mastermind doesn't play on");
+		t.applyAll();
+		assertTrue(t.game().pendingWin().isEmpty(), "the win is dismissed with it");
+	}
+
 	// ------------------------------------------------------------ Tea Lady, Fool
 
 	@Test
@@ -459,6 +472,24 @@ class BadMoonRisingTest {
 		t.next().next();
 		t.game().execute(1, true);
 		assertEquals("evil wins: A good player was executed on the Mastermind's day.", waiting(t).getFirst());
+	}
+
+	@Test
+	void aZombuulExecutedForGoodIsADemonsDeathToTheMastermind() {
+		Table t = Table.of("pacifist", "mastermind", "chambermaid", "zombuul", "tealady", "gossip").start().next();
+		t.game().execute(4, true);
+		assertEquals(List.of("P4 (Zombuul) lives on, looking dead"), waiting(t), "its first death: not the Mastermind's");
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.next().next();
+		t.game().drainOutbox();
+		t.game().execute(4, true);
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "the Demon is dead");
+		assertEquals(List.of("Play one more day (Mastermind)"), waiting(t), "as at any Demon's execution");
+		List<String> told = t.game().drainOutbox().stream().map(m -> m.text()).toList();
+		assertTrue(told.contains("P4 dies, this time for good."), told::toString);
+		assertFalse(told.contains("P4 was already dead."), "one line, not two");
+		t.applyAll();
+		assertTrue(t.game().pendingWin().isEmpty(), "played on for one more day");
 	}
 
 	// ------------------------------------------------------------ Gambler, Courtier, Moonchild
