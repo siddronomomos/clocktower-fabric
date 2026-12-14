@@ -49,6 +49,13 @@ class StorytellerScreen extends GrimoireScreen {
 	private String chosenCharacter;
 	/** What the space bar does, as the panel was last built; null when the key is not the night helper's. */
 	private NightButtons.Press space;
+	/** How long the space bar waits for the server's answer before it presses again: a refusal brings no state. */
+	private static final long ANSWER_MILLIS = 1000;
+	/** The state the panel was last built for: each state the server sends is a new one. */
+	private Snapshot built;
+	/** The state the space bar last pressed on, and when. */
+	private Snapshot pressedOn;
+	private long pressedAt;
 	private int targetsForPromptSeat = -1;
 	private final List<String> pendingBluffs = new ArrayList<>();
 
@@ -124,6 +131,7 @@ class StorytellerScreen extends GrimoireScreen {
 			suggestionSection(helper);
 		}
 		space = helper.space();
+		built = s;
 		selectedSection();
 		quickBar(s, phase);
 	}
@@ -877,7 +885,13 @@ class StorytellerScreen extends GrimoireScreen {
 		if (key == InputConstants.KEY_SPACE && space != null && phase.isNight()) {
 			// The space bar is the night helper's first button: Apply, Send, Show, Ask, Work it out, Give.
 			// (Nothing, while what waits first would end the game, and while a warning or a win waits.)
-			press(space);
+			// Pressed, it presses nothing more until the panel is built for the server's answer, or a second has passed.
+			long now = System.currentTimeMillis();
+			if (pressedOn != built || now - pressedAt >= ANSWER_MILLIS) {
+				pressedOn = built;
+				pressedAt = now;
+				press(space);
+			}
 			return true;
 		}
 		if (key == InputConstants.KEY_C) {

@@ -294,7 +294,8 @@ nothing changes in your grimoire, unless you press a button for it.
 - **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's
   own (*Send*, *Show*, *Ask*, *Work it out*, *Give*), or, when the helper is on no step, the *Send* (or *Show*) of the
   first answer still waiting, in seat order. A choice that is yours to enter has no first button until you have
-  clicked the players.
+  clicked the players. Once pressed, it does nothing more until your grimoire has the server's answer, or a second
+  has passed: pressed twice, it sends once.
 - **The space bar never ends the game, and a warning or a win stops it.** While what waits to be applied would end it
   (*Evil wins: The Saint was executed*), and while a warning or a win to confirm waits, the space bar does nothing:
   click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss* yourself.
