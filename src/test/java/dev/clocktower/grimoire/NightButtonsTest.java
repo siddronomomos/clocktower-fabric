@@ -42,9 +42,10 @@ class NightButtonsTest {
 
 	/**
 	 * Works out the buttons for this state, and checks what holds in every state: the space bar does nothing of the
-	 * helper's, or nothing but use the key up, or what the topmost button drawn first does; at most one row is drawn
-	 * first that is not one of the three drawn so for the eye alone (a character run by hand, an answer waiting for a
-	 * player the helper is not on, the Spy's Grimoire); a button alone is never drawn first; no button does nothing;
+	 * helper's, or nothing but use the key up, or what the topmost button drawn first does; at night, while a warning or
+	 * a win waits, no row is drawn first and the space bar only uses the key up; at most one row is drawn first that is
+	 * not one of the three drawn so for the eye alone (a character run by hand, an answer waiting for a player the helper
+	 * is not on, the Spy's Grimoire); a button alone is never drawn first; no button does nothing;
 	 * each Apply and Dismiss acts on its own suggestion; what is to apply and the answers that wait come in the state's
 	 * order; and every Card… opens the empty night card of the step's player.
 	 */
@@ -59,6 +60,10 @@ class NightButtonsTest {
 		Press space = night.space();
 		assertTrue(space == null || space instanceof Press.Nothing || first != null && space.equals(first.onLeft()),
 			"the space bar presses " + space + ", the first button is " + (first == null ? "none" : read(first)));
+		if (decides(state)) {
+			assertEquals(List.of(), rows(night).stream().filter(Row::main).map(NightButtonsTest::read).toList(), "a warning or a win waits");
+			assertEquals(new Press.Nothing(), space, "a warning or a win waits");
+		}
 		List<Row> drawnFirst = ownAndToApply(night).stream().filter(Row::main)
 			.filter(row -> !byHand(row) && !row.left().equals("Show")).toList();
 		assertTrue(drawnFirst.size() <= 1, drawnFirst.stream().map(NightButtonsTest::read).toList() + " are all drawn first");
@@ -108,6 +113,11 @@ class NightButtonsTest {
 
 	private static boolean byHand(Row row) {
 		return row.left().equals("Card…") && "Done".equals(row.right());
+	}
+
+	/** At night a warning, or a win to confirm, comes first: the helper has no first button, and the key is used up. */
+	private static boolean decides(Snapshot state) {
+		return state.phase() != null && state.phase().isNight() && (state.warning() != null || state.pendingWin() != null);
 	}
 
 	/** A row as the panel has it: "[Send]* [Other…]", the star on a button drawn as the first. */
@@ -189,7 +199,8 @@ class NightButtonsTest {
 	/**
 	 * Both ways, in every night and with its prompt's players and character picked: a row drawn first that is none of the
 	 * three drawn so for the eye alone is the space bar's, which presses it (or only uses the key up, where it would end
-	 * the game); with no such row the space bar is not the helper's.
+	 * the game); with no such row the space bar is not the helper's, or only uses the key up while a warning or a win
+	 * waits.
 	 */
 	@Test
 	void inEveryNightTheFirstButtonIsTheSpaceBarsAndTheSpaceBarsIsTheFirstButton() throws ReflectiveOperationException {
@@ -217,7 +228,7 @@ class NightButtonsTest {
 		List<Row> claims = ownAndToApply(buttons).stream().filter(Row::main)
 			.filter(row -> !byHand(row) && !(ahead && row.left().equals("Show"))).toList();
 		if (claims.isEmpty()) {
-			assertNull(buttons.space(), night);
+			assertEquals(decides(state) ? new Press.Nothing() : null, buttons.space(), night);
 			return;
 		}
 		assertEquals(1, claims.size(), night + ": " + claims.stream().map(NightButtonsTest::read).toList());
@@ -431,11 +442,6 @@ class NightButtonsTest {
 		// A click on Apply is what ends it.
 		t.act(((Press.Send) apply.onLeft()).action());
 		assertNotNull(t.state().result());
-		// A win waiting to be confirmed is not the key's either: under it the space bar applies.
-		Table won = Nights.aWinWaitsAtNight();
-		assertNotNull(won.state().pendingWin());
-		night = buttons(won);
-		assertEquals(apply(night), night.space());
 	}
 
 	@Test
@@ -448,6 +454,55 @@ class NightButtonsTest {
 		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(ask(2, "make_a_choice"), night.space());
 		assertNull(t.state().result());
+	}
+
+	// ------------------------------------------------------------ a warning or a win comes first
+
+	@Test
+	void whileAWarningWaitsAtNightNoButtonOfTheHelpersIsFirstAndTheSpaceBarDoesNothing() {
+		Table t = Nights.turnedBackAndWarned();
+		assertNotNull(t.state().warning());
+		NightButtons night = buttons(t);
+		assertEquals(List.of("[Work it out] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
+		assertEquals(new Press.Nothing(), night.space(), "what the warning holds back is not pressed again");
+		// Demon info with no bluffs chosen waits for Do it anyway; Cancel gives the step its first button back.
+		t = Nights.demonInfoNext();
+		t.act(new Action.DemonInfo());
+		assertNotNull(t.state().warning());
+		night = buttons(t);
+		assertEquals(List.of("[Give] [Skip]"), read(night.step()));
+		assertEquals(new Press.Nothing(), night.space());
+		t.act(new Action.DismissWarning());
+		night = buttons(t);
+		assertEquals(List.of("[Give]* [Skip]"), read(night.step()));
+		assertEquals(send(new Action.DemonInfo()), night.space());
+	}
+
+	@Test
+	void whileAWinWaitsAtNightNoButtonOfTheHelpersIsFirstAndTheSpaceBarDoesNothing() {
+		Table t = Nights.aWinWaitsAtNight();
+		assertNotNull(t.state().pendingWin());
+		NightButtons night = buttons(t);
+		assertEquals(List.of("[Apply] [Dismiss]", "[Apply] [Dismiss]"), night.toApply().stream().map(apply -> read(apply.row())).toList());
+		assertEquals(List.of("[Ask] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(new Press.Nothing(), night.space(), "nothing is applied under a win to confirm");
+		// Dismissed, the win leaves the oldest to apply the first button again.
+		t.act(new Action.DismissWin());
+		night = buttons(t);
+		assertEquals(List.of("[Apply]* [Dismiss]", "[Apply] [Dismiss]"), night.toApply().stream().map(apply -> read(apply.row())).toList());
+		assertEquals(apply(night), night.space());
+	}
+
+	@Test
+	void byDayAWinToConfirmLeavesTheButtonsAsTheyAre() {
+		Table t = Nights.byDayTwoToApply();
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id()));
+		assertNotNull(t.state().pendingWin());
+		NightButtons night = buttons(t);
+		assertEquals(List.of("[Apply] [Dismiss]"), night.toApply().stream().map(apply -> read(apply.row())).toList());
+		assertNull(night.step());
+		assertNull(night.space());
 	}
 
 	// ------------------------------------------------------------ what the buttons do

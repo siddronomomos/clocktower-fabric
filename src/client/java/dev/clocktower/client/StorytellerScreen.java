@@ -322,7 +322,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/**
 	 * The night helper. On top, the step of tonight's order it is on: who, the answer or what is still needed, and
-	 * the one thing to do next as its first button. Under it the whole night, a line a step, to turn to any of them.
+	 * its buttons. Under it the whole night, a line a step, to turn to any of them.
 	 * It names players and answers; it doesn't say how a character works. Nothing is told to a player, and nothing
 	 * changes in the grimoire, but by a button here. Which buttons there are, and which is the first,
 	 * {@link NightButtons} works out.
@@ -454,7 +454,8 @@ class StorytellerScreen extends GrimoireScreen {
 				rebuildWidgets();
 			});
 			case NightButtons.Press.Nothing() -> {
-				// (The space bar's, where the first button would end the game: that takes a click.)
+				// (The space bar's, where the first button would end the game or a warning or a win waits: that takes
+				// a click.)
 			}
 		}
 	}
@@ -875,7 +876,7 @@ class StorytellerScreen extends GrimoireScreen {
 		boolean setup = phase == Phase.SETUP;
 		if (key == InputConstants.KEY_SPACE && space != null && phase.isNight()) {
 			// The space bar is the first button of the step the night helper is on: Send, Ask, Work it out, Give.
-			// (Nothing, while what waits first would end the game.)
+			// (Nothing, while what waits first would end the game, and while a warning or a win waits.)
 			press(space);
 			return true;
 		}

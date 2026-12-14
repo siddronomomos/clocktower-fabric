@@ -19,7 +19,7 @@ import java.util.List;
  * @param step    the step the helper is on; null by day, and when it is on no step of tonight's
  * @param waiting the answers that wait for players the helper is not on; by day, every answer that waits
  * @param space   what the space bar does: what the first button does, or {@link Press.Nothing} where that would end
- *                the game; null when the key is not the helper's
+ *                the game and, at night, while a warning or a win waits; null when the key is not the helper's
  */
 public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiting, Press space) {
 	public NightButtons {
@@ -60,7 +60,10 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		}
 		// Where the first button would end the game, the space bar is used up and does nothing: that takes a click.
 		Press space = ahead == null ? own.next() : ahead.ends() ? new Press.Nothing() : apply(ahead);
-		return new NightButtons(toApply, own.step(), waiting, space);
+		NightButtons buttons = new NightButtons(toApply, own.step(), waiting, space);
+		// A warning, or a win to confirm, comes first and takes a click on its own buttons: at night the helper then has
+		// no first button, and the space bar is used up and does nothing.
+		return night && (state.warning() != null || state.pendingWin() != null) ? buttons.noneFirst() : buttons;
 	}
 
 	/** Something the mod suggests, with its Apply and Dismiss. */
@@ -95,7 +98,7 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are four it does not
 	 *             press: a character run by hand, an answer that waits for a player the helper is not on, the Spy's
 	 *             Grimoire under something to apply, and an Apply that would end the game, where the key is only used
-	 *             up; by day, every answer
+	 *             up; by day, every answer; at night, while a warning or a win waits, none
 	 */
 	public record Row(String left, Press onLeft, String right, Press onRight, boolean main) {
 	}
@@ -135,6 +138,20 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		return state.nightSheet().stream()
 			.filter(step -> step.current() && step.kind() != NightStep.Kind.DUSK && step.kind() != NightStep.Kind.DAWN)
 			.findFirst().orElse(null);
+	}
+
+	/** These buttons with none drawn as the first, and the space bar used up. */
+	private NightButtons noneFirst() {
+		List<ToApply> plainApply = toApply.stream().map(apply -> new ToApply(apply.suggestion(), ordinary(apply.row()))).toList();
+		Step plainStep = step == null ? null : new Step(step.on(), step.answer(), step.prompt(), step.awaited(), step.reply(),
+			step.rows().stream().map(NightButtons::ordinary).toList());
+		List<Waiting> plainWaiting = waiting.stream().map(answer -> new Waiting(answer.answer(), ordinary(answer.row()))).toList();
+		return new NightButtons(plainApply, plainStep, plainWaiting, new Press.Nothing());
+	}
+
+	/** The same row, not drawn as the first button's pair. */
+	private static Row ordinary(Row row) {
+		return new Row(row.left(), row.onLeft(), row.right(), row.onRight(), false);
 	}
 
 	/** {@code first}: nothing waits ahead of the step, so its next thing to do has the first button. */

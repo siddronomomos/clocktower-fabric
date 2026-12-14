@@ -248,8 +248,9 @@ then *Other…* for the rest of the script, then *Custom…*.
   hand*, and each of their tokens with *Make public* / *Remove*.
 
 **The night helper** is the INFO panel at night. It takes you through the night a step at a time, and the next thing
-to do is always its first button. It names players and answers; it doesn't explain what a character does. Nothing is
-told to a player, and nothing changes in your grimoire, unless you press a button for it.
+to do is its first button. A warning, or a win to confirm, comes before it: while one waits, the helper has no first
+button. It names players and answers; it doesn't explain what a character does. Nothing is told to a player, and
+nothing changes in your grimoire, unless you press a button for it.
 
 - **On top, the step it is on**: the first of tonight's order that isn't done and wakes tonight. When that step is
   done it is on the next by itself.
@@ -292,8 +293,9 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
 - **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's
   own (*Send*, *Show*, *Ask*, *Work it out*, *Give*). A choice that is yours to enter has no first button until you
   have clicked the players.
-- **The space bar never ends the game.** While what waits to be applied would end it (*Evil wins: The Saint was
-  executed*), the space bar does nothing: click *Apply* or *Dismiss* yourself.
+- **The space bar never ends the game, and a warning or a win stops it.** While what waits to be applied would end it
+  (*Evil wins: The Saint was executed*), and while a warning or a win to confirm waits, the space bar does nothing:
+  click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss* yourself.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
 chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**
