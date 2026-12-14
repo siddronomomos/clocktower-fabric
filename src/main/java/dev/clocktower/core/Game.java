@@ -1210,9 +1210,8 @@ public final class Game {
 			return;
 		}
 		if (pendingWin == null) {
-			boolean demonAlive = seats.stream().anyMatch(s -> reallyAlive(s) && s.trueRole().type() == CharacterType.DEMON);
 			long living = seats.stream().filter(s -> reallyAlive(s) && !s.isTraveller()).count();
-			if (!demonAlive) {
+			if (!demonAlive()) {
 				if (!asksListeners(l -> l.playsOnWithoutDemon(this))) {
 					propose(DEMON_IS_DEAD);
 				}
@@ -1220,6 +1219,11 @@ public final class Game {
 				propose(new GameResult(Team.EVIL, "Only two players are left alive."));
 			}
 		}
+	}
+
+	/** Whether a Demon is alive: one who only looks dead counts. */
+	public boolean demonAlive() {
+		return seats.stream().anyMatch(s -> reallyAlive(s) && s.trueRole().type() == CharacterType.DEMON);
 	}
 
 	/** Alive, or dead only to everyone's eyes (see {@link #onlyLooksDead}). */

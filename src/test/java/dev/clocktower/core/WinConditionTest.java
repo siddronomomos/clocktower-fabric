@@ -323,6 +323,16 @@ class WinConditionTest {
 	}
 
 	@Test
+	void aDemonWhoOnlyLooksDeadIsADemonAlive() {
+		Game game = dayOne(7);
+		assertTrue(game.demonAlive());
+		game.execute(7, true);
+		assertFalse(game.demonAlive());
+		game.livesOn(7);
+		assertTrue(game.demonAlive(), "dead to everyone's eyes only");
+	}
+
+	@Test
 	void anAbilityHookCanPassOnTheDemonBeforeTheWinIsChecked() {
 		Game game = dayOne(7);
 		game.addListener(new GameListener() {

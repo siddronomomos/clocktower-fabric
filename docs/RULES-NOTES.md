@@ -144,7 +144,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 39. **Becoming the Demon** (`inheritDemon`) counts the players alive at the moment the Demon died, including the Demon
     and excluding Travellers. It is a suggestion: the Demon's death proposes good's win all the same, and applying the
     suggestion dismisses it (#44). It isn't suggested if the inheritor is dead, poisoned, or another Demon is still
-    alive. (`PassiveAbilities.inheritDemon`) **(check the count)**
+    alive (one who only looks dead counts). (`PassiveAbilities.inheritDemon`) **(check the count)**
 40. **A first-nomination trap** is spent by the first nomination of its player, even if the nominator was good or the
     ability was broken. (`ActionAbilities.nominationTrap`)
 41. **"If executed, your team loses"** only triggers for a death by execution. The other team's win is a suggestion

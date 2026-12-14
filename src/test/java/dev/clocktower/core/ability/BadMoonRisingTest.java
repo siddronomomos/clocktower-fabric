@@ -339,6 +339,28 @@ class BadMoonRisingTest {
 		assertTrue(t.game().pendingWin().isEmpty(), "the win is dismissed with it");
 	}
 
+	@Test
+	void aZombuulThatOnlyLooksDeadIsADemonAliveWhenAnotherDemonDies() {
+		Table t = Table.of("pacifist", "scarletwoman", "chambermaid", "zombuul", "mastermind", "imp").start().next();
+		t.game().execute(4, true);
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.next().next();
+		t.game().execute(6, true);
+		assertTrue(t.game().pendingWin().isEmpty(), "a Demon is alive");
+		assertEquals(List.of(), waiting(t), "so nobody takes over, and nobody plays on");
+	}
+
+	@Test
+	void aZombuulRevivedAfterLivingOnDiesAsAnyDemonDoes() {
+		Table t = Table.of("pacifist", "scarletwoman", "chambermaid", "zombuul", "tealady", "gossip").start().next();
+		t.game().execute(4, true);
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.game().revive(4);
+		t.next().next();
+		t.game().execute(4, true);
+		assertEquals(List.of("P2 (Scarlet Woman) becomes the Zombuul"), waiting(t), "it was alive to die: no Demon is left");
+	}
+
 	// ------------------------------------------------------------ Tea Lady, Fool
 
 	@Test

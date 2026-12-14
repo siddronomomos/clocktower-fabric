@@ -272,6 +272,21 @@ class SectsAndVioletsTest {
 	}
 
 	@Test
+	void theTwinsSayNothingOfADemonsDeathWhileAnotherOnlyLooksDead() {
+		Table t = Table.of("clockmaker", "eviltwin", "dreamer", "vortox", "zombuul", "sage").start();
+		t.nightApplied(2, 3);
+		t.next();
+		t.game().execute(5, true);
+		t.applyAll(); // the Zombuul lives on, dead to everyone's eyes
+		t.next().next();
+		t.game().drainOutbox();
+		t.game().execute(4, true);
+		assertTrue(t.game().pendingWin().isEmpty(), "a Demon is alive");
+		assertTrue(t.game().drainOutbox().stream().noneMatch(m -> m.text().endsWith("good can't win while both twins live.")),
+			"the twins are not why good hasn't won");
+	}
+
+	@Test
 	void theGoodTwinsExecutionWinsTheGameForEvil() {
 		Table t = Table.of("clockmaker", "eviltwin", "dreamer", "vortox", "oracle", "sage").start();
 		t.nightApplied(2, 3);

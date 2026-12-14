@@ -69,11 +69,9 @@ final class PassiveAbilities {
 					|| !ctx.owner().isAlive() || ctx.broken() || ctx.runner().mayLiveOn(dead)) {
 					return false;
 				}
-				boolean demonStillAlive = ctx.game().seats().stream()
-					.anyMatch(seat -> seat.isAlive() && seat.trueRole().type() == CharacterType.DEMON);
 				// Count as the Demon died: the players alive now plus the Demon.
 				long aliveAtDeath = ctx.game().seats().stream().filter(seat -> seat.isAlive() && !seat.isTraveller()).count() + 1;
-				return !demonStillAlive && aliveAtDeath >= minAlive;
+				return !ctx.game().demonAlive() && aliveAtDeath >= minAlive;
 			}
 
 			@Override
@@ -197,7 +195,7 @@ final class PassiveAbilities {
 					|| !ctx.owner().isAlive() || ctx.broken() || ctx.runner().mayLiveOn(dead)) {
 					return;
 				}
-				if (ctx.game().seats().stream().noneMatch(seat -> seat.isAlive() && seat.trueRole().type() == CharacterType.DEMON)) {
+				if (!ctx.game().demonAlive()) {
 					ctx.suggest("Play one more day (" + ctx.role().name() + ")", new Suggestion.PlayOn(ctx.owner().id()));
 				}
 			}
