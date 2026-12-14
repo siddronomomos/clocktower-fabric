@@ -35,6 +35,9 @@ final class TestRoles {
 		.otherNight(12, "Choose a player.").build();
 	static final RoleDefinition DOOMSAYER = RoleDefinition.builder("doomsayer", "Doomsayer", CharacterType.FABLED)
 		.firstNight(1, "Remind everyone.").build();
+	// A Fabled that shares the Empath's first-night number.
+	static final RoleDefinition TOYMAKER = RoleDefinition.builder("toymaker", "Toymaker", CharacterType.FABLED)
+		.firstNight(30, "Remind everyone.").otherNight(50, "Remind the Demon.").build();
 
 	private static final List<RoleDefinition> TOWNSFOLK =
 		List.of(EMPATH, WASHERWOMAN, MONK, LIBRARIAN, INVESTIGATOR, CHEF, SLAYER, SOLDIER, MAYOR);

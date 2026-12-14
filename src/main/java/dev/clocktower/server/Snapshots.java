@@ -9,7 +9,6 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightOrderSheet;
-import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PlayerView;
@@ -22,7 +21,6 @@ import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -235,35 +233,10 @@ public final class Snapshots {
 
 	/**
 	 * The order the script's characters wake in on the first night and on the others: every character of the script
-	 * that wakes (in play or not) with what the night sheet says to do, between dusk and dawn. Who is in play is not
-	 * said here: the Storyteller's grimoire marks that itself from its seats.
+	 * that wakes (in play or not) with what the night sheet says to do, and the sheet's markers in their places. Who is
+	 * in play is not said here: the Storyteller's grimoire marks that itself from its seats.
 	 */
 	private static Snapshot.NightOrder nightOrder(Game game, List<RoleDefinition> pool) {
-		return new Snapshot.NightOrder(nightOrder(game, pool, true), nightOrder(game, pool, false));
-	}
-
-	private static List<Snapshot.NightOrderEntry> nightOrder(Game game, List<RoleDefinition> pool, boolean first) {
-		NightOrderSheet sheet = game.nightOrderSheet();
-		List<String> order = sheet.forNight(first);
-		int dawn = order.indexOf(NightOrderSheet.DAWN);
-		record Entry(double slot, double tie, Snapshot.NightOrderEntry entry) {
-		}
-		List<Entry> entries = new ArrayList<>();
-		for (int slot = 0; slot < order.size(); slot++) {
-			Snapshot.NightOrderEntry marker = switch (order.get(slot)) {
-				case NightOrderSheet.DUSK -> marker(NightStep.Kind.DUSK, "Dusk", "Everyone closes their eyes.");
-				case NightOrderSheet.DAWN -> marker(NightStep.Kind.DAWN, "Dawn", "Wait a few seconds, then call for eyes open.");
-				case NightOrderSheet.MINION_INFO -> first ? marker(NightStep.Kind.MINION_INFO, "Minion info",
-					"With 7 or more players, wake the Minions together. Show them who the Demon is and each other.") : null;
-				case NightOrderSheet.DEMON_INFO -> first ? marker(NightStep.Kind.DEMON_INFO, "Demon info",
-					"With 7 or more players, wake the Demon. Show them their Minions and three good characters not in play.") : null;
-				default -> null;
-			};
-			if (marker != null) {
-				entries.add(new Entry(slot, 0, marker));
-			}
-		}
-		Set<String> seen = new HashSet<>();
 		List<RoleDefinition> waking = new ArrayList<>(game.fabled());
 		// Travellers come and go: only the ones at the table are on the list.
 		Set<String> seated = new HashSet<>();
@@ -271,26 +244,15 @@ public final class Snapshots {
 		pool.stream().filter(r -> r.type() != CharacterType.FABLED && r.type() != CharacterType.LORIC)
 			.filter(r -> r.type() != CharacterType.TRAVELLER || seated.contains(r.id()))
 			.forEach(waking::add);
-		for (RoleDefinition role : waking) {
-			if (!seen.add(role.id())) {
-				continue;
-			}
-			int slot = sheet.indexOf(role.id(), first);
-			double fallback = first ? role.firstNight() : role.otherNight();
-			if (slot < 0 && fallback <= 0) {
-				continue;
-			}
-			Snapshot.NightOrderEntry entry = new Snapshot.NightOrderEntry(NightStep.Kind.CHARACTER, role.id(), role.name(),
-				role.type(), first ? role.firstNightReminder() : role.otherNightReminder());
-			// A character the sheet doesn't list wakes just before dawn, in the order of its own night number.
-			entries.add(slot >= 0 ? new Entry(slot, 0, entry) : new Entry(dawn - 0.5, fallback, entry));
-		}
-		entries.sort(Comparator.comparingDouble(Entry::slot).thenComparingDouble(Entry::tie));
-		return entries.stream().map(Entry::entry).toList();
+		NightOrderSheet sheet = game.nightOrderSheet();
+		return new Snapshot.NightOrder(entries(NightOrder.forCharacters(sheet, waking, true)),
+			entries(NightOrder.forCharacters(sheet, waking, false)));
 	}
 
-	private static Snapshot.NightOrderEntry marker(NightStep.Kind kind, String name, String reminder) {
-		return new Snapshot.NightOrderEntry(kind, null, name, null, reminder);
+	private static List<Snapshot.NightOrderEntry> entries(List<NightOrder.Entry> night) {
+		return night.stream()
+			.map(entry -> new Snapshot.NightOrderEntry(entry.kind(), entry.id(), entry.name(), entry.type(), entry.reminder()))
+			.toList();
 	}
 
 	// ------------------------------------------------------------ the Storyteller's work
