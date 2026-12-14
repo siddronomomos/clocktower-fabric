@@ -95,10 +95,10 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	 * Two buttons side by side, or one ({@code right} and {@code onRight} null).
 	 *
 	 * @param main whether they are drawn as the first button's pair: the left one as the first button, and the two never
-	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are four it does not
-	 *             press: a character run by hand, an answer that waits for a player the helper is not on, the Spy's
-	 *             Grimoire under something to apply, and an Apply that would end the game, where the key is only used
-	 *             up; by day, every answer; at night, while a warning or a win waits, none
+	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are three it does
+	 *             not press: an answer that waits for a player the helper is not on, the Spy's Grimoire under something
+	 *             to apply, and an Apply that would end the game, where the key is only used up; by day, every answer;
+	 *             at night, while a warning or a win waits, none
 	 */
 	public record Row(String left, Press onLeft, String right, Press onRight, boolean main) {
 	}
@@ -172,10 +172,9 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		}
 		Snapshot.Prompt prompt = state.prompt();
 		if (prompt == null || prompt.seat() != seat || !prompt.automatic()) {
-			// A character the Storyteller runs by hand: Card… is drawn as the first button, though the space bar does not
-			// press it.
+			// A character the Storyteller runs by hand: the mod can't know what comes next, so no first button.
 			return new Own(new Step(on, null, null, false, null,
-				List.of(new Row("Card…", openCard, "Done", skip, true), new Row("Go to them", goTo, null, null, false))), null);
+				List.of(new Row("Card…", openCard, "Done", skip, false), new Row("Go to them", goTo, null, null, false))), null);
 		}
 		if (!prompt.needsChoice()) {
 			// No choice to make, yet not worked out ahead: something above waits to be applied first, or it is unusual (a

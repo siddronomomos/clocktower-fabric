@@ -44,8 +44,8 @@ class NightButtonsTest {
 	 * Works out the buttons for this state, and checks what holds in every state: the space bar does nothing of the
 	 * helper's, or nothing but use the key up, or what the topmost button drawn first does; at night, while a warning or
 	 * a win waits, no row is drawn first and the space bar only uses the key up; at most one row is drawn first that is
-	 * not one of the three drawn so for the eye alone (a character run by hand, an answer waiting for a player the helper
-	 * is not on, the Spy's Grimoire); a button alone is never drawn first; no button does nothing;
+	 * not one of the two drawn so for the eye alone (an answer waiting for a player the helper is not on, the Spy's
+	 * Grimoire); a button alone is never drawn first; no button does nothing;
 	 * each Apply and Dismiss acts on its own suggestion; what is to apply and the answers that wait come in the state's
 	 * order; and every Card… opens the empty night card of the step's player.
 	 */
@@ -65,7 +65,7 @@ class NightButtonsTest {
 			assertEquals(new Press.Nothing(), space, "a warning or a win waits");
 		}
 		List<Row> drawnFirst = ownAndToApply(night).stream().filter(Row::main)
-			.filter(row -> !byHand(row) && !row.left().equals("Show")).toList();
+			.filter(row -> !row.left().equals("Show")).toList();
 		assertTrue(drawnFirst.size() <= 1, drawnFirst.stream().map(NightButtonsTest::read).toList() + " are all drawn first");
 		assertEquals(state.suggestions(), night.toApply().stream().map(NightButtons.ToApply::suggestion).toList());
 		for (NightButtons.ToApply apply : night.toApply()) {
@@ -109,10 +109,6 @@ class NightButtonsTest {
 	/** The topmost row drawn as the first button; null if none is. */
 	private static Row first(NightButtons night) {
 		return rows(night).stream().filter(Row::main).findFirst().orElse(null);
-	}
-
-	private static boolean byHand(Row row) {
-		return row.left().equals("Card…") && "Done".equals(row.right());
 	}
 
 	/** At night a warning, or a win to confirm, comes first: the helper has no first button, and the key is used up. */
@@ -198,7 +194,7 @@ class NightButtonsTest {
 
 	/**
 	 * Both ways, in every night and with its prompt's players and character picked: a row drawn first that is none of the
-	 * three drawn so for the eye alone is the space bar's, which presses it (or only uses the key up, where it would end
+	 * two drawn so for the eye alone is the space bar's, which presses it (or only uses the key up, where it would end
 	 * the game); with no such row the space bar is not the helper's, or only uses the key up while a warning or a win
 	 * waits.
 	 */
@@ -226,7 +222,7 @@ class NightButtonsTest {
 		NightButtons buttons = buttons(state, picked, character);
 		boolean ahead = !buttons.toApply().isEmpty();
 		List<Row> claims = ownAndToApply(buttons).stream().filter(Row::main)
-			.filter(row -> !byHand(row) && !(ahead && row.left().equals("Show"))).toList();
+			.filter(row -> !(ahead && row.left().equals("Show"))).toList();
 		if (claims.isEmpty()) {
 			assertEquals(decides(state) ? new Press.Nothing() : null, buttons.space(), night);
 			return;
@@ -652,16 +648,17 @@ class NightButtonsTest {
 		assertNull(withItsPrompt.space());
 	}
 
-	// ------------------------------------------------------------ drawn first for the eye alone
+	// ------------------------------------------------------------ by hand, other players' answers, and the Spy's Show
 
 	@Test
-	void aCharacterRunByHandHasCardDrawnFirstThoughTheSpaceBarDoesNotPressIt() {
+	void aCharacterRunByHandHasNoFirstButton() {
 		NightButtons night = buttons(Nights.aCharacterRunByHand());
-		assertEquals(List.of("[Card…]* [Done]", "[Go to them]"), read(night.step()));
+		assertEquals(List.of("[Card…] [Done]", "[Go to them]"), read(night.step()));
 		assertNull(night.space());
-		// Under something to apply it is drawn so still, beside the Apply that is the first.
+		// Under something to apply, the Apply is the first.
 		night = buttons(Nights.byHandUnderAnApply());
-		assertEquals(List.of("[Card…]* [Done]", "[Go to them]"), read(night.step()));
+		assertEquals("[Apply]* [Dismiss]", read(night.toApply().getFirst().row()));
+		assertEquals(List.of("[Card…] [Done]", "[Go to them]"), read(night.step()));
 		assertEquals(apply(night), night.space());
 	}
 

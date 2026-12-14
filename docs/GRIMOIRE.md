@@ -269,7 +269,8 @@ nothing changes in your grimoire, unless you press a button for it.
     Evil Twin's twin, the two the Demon picked for the Barber): it says *Pick 1* and has no *Ask*. Click the players
     and press *Work it out*, or *Nobody*.
   - **The Spy**: *The Grimoire*, and *Show* opens it on their screen.
-  - **A character you run by hand** (the mod has no behaviour for it): *Card…* and *Done*.
+  - **A character you run by hand** (the mod has no behaviour for it): *Card…* and *Done*, and no first button: the
+    mod can't know what comes next.
   - **A player whose character you changed without telling them** is woken as the one they believe they are. Who
     they really are is yours to remember. Once a *You are* card tells them, their new character's step comes in its
     own place in the night.
