@@ -54,11 +54,11 @@ class GameScriptTest {
 	void startWarnsAboutCharactersAndBluffsNotOnTheScript() {
 		Game game = seatedGame();
 		game.useScript(script());
-		RoleDefinition offScript = RoleDefinition.builder("tinkerer", "Tinkerer", CharacterType.TOWNSFOLK).build();
+		RoleDefinition offScript = RoleDefinition.builder("chef", "Chef", CharacterType.TOWNSFOLK).build();
 		game.setDemonBluffs(List.of(role("drunk"), offScript));
 		List<String> warnings = game.start();
-		assertTrue(warnings.contains("P2's character Washerwoman is not on the script \"Lamps\"."), warnings::toString);
-		assertTrue(warnings.contains("The bluff Tinkerer is not on the script \"Lamps\"."), warnings::toString);
+		assertEquals(List.of("P2's character Washerwoman is not on the script \"Lamps\".",
+			"The bluff Chef is not on the script \"Lamps\"."), notOnTheScript(warnings));
 		assertTrue(warnings.stream().noneMatch(w -> w.contains("Drunk")), "the Drunk bluff is on the script");
 	}
 
@@ -69,8 +69,8 @@ class GameScriptTest {
 		game.assignCharacter(2, role("drunk"));
 		game.setBelievedCharacter(2, role("washerwoman"));
 		List<String> warnings = game.start();
-		assertTrue(warnings.contains("P2 believes they are the Washerwoman, which is not on the script \"Lamps\"."),
-			warnings::toString);
+		assertEquals(List.of("P2 believes they are the Washerwoman, which is not on the script \"Lamps\"."),
+			notOnTheScript(warnings), "the Drunk they truly are is on the script");
 	}
 
 	@Test
@@ -95,5 +95,10 @@ class GameScriptTest {
 
 	private RoleDefinition role(String id) {
 		return registry.find(id).orElseThrow();
+	}
+
+	/** The warnings about characters that are not on the script, in the order they were given. */
+	private static List<String> notOnTheScript(List<String> warnings) {
+		return warnings.stream().filter(w -> w.contains("not on the script")).toList();
 	}
 }

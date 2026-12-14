@@ -65,7 +65,7 @@ The grimoire is laid out like the table of the game, and like the online app for
     second also what to do at each step, a third closes it. In the Storyteller's grimoire the characters in play have
     a dot on the red strip and their players' names under them, and on the night itself this is the **night
     helper**: done steps are ticked, players who won't wake are greyed with the reason, and clicking a line gives
-    *Night card…*, *Their ability tonight*, *Teleport to them* and *Done*.
+    *Night card…*, *Their ability tonight*, *Teleport to them* and *Done* (*Not done yet* on a step that is done).
 - **In the bottom right corner:** the phase, how many are alive, and how many votes there are.
 - **The bar under the table** has the next step of the game: *Dawn*, *Start nominations*, *Dusk*, *Show night
   deaths*... The one that comes next stands out: by day the night's deaths while they are still to be shown, then
@@ -288,7 +288,7 @@ told to a player, and nothing changes in your grimoire, unless you press a butto
     "You are" card after their character was changed.
 - **Under it, the whole night**, a line a step: done (✔), the one it is on (▶), and greyed with the reason whoever
   won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
-  back to is not done any more.
+  back to keeps its tick.
 - **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's
   own (*Send*, *Show*, *Ask*, *Work it out*, *Give*). A choice that is yours to enter has no first button until you
   have clicked the players.

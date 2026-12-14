@@ -138,6 +138,17 @@ class NightStepsTest {
 	}
 
 	@Test
+	void aStepTurnedBackToKeepsItsTick() {
+		toTheWasherwoman();
+		helper.told(game.seat(3));
+		assertEquals(INVESTIGATOR, on());
+
+		helper.turnTo(WASHERWOMAN);
+		assertEquals(WASHERWOMAN, on());
+		assertTrue(step(WASHERWOMAN).done());
+	}
+
+	@Test
 	void aPlayersChoiceOnTheirCardIsWorkedOutWhileTheirPromptIsOpen() {
 		toThePoisoner();
 		helper.answered(game.seat(2), List.of(new Shown("player", "1", "Player1")));
