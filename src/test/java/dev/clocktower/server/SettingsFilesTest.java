@@ -182,6 +182,25 @@ class SettingsFilesTest {
 	}
 
 	@Test
+	void aChangeWithOneEmptySectionSavesTheRestAndLeavesThatSectionAsItIs() throws IOException {
+		Path configDir = configWith(Settings.parse("{\"day\": {\"discussionMinutes\": 2.5, \"nominationMinutes\": 0}}", new ArrayList<>()));
+		Path config = configDir.resolve(Settings.FILE_NAME);
+		Controller c = server(configDir, folder.resolve("world"));
+		// Both of the day's boxes left empty: the settings screen sends the day's section with nothing in it, beside the others.
+		c.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(1.5, 0.8, 2.0), new SettingsChange.Day(null, null),
+			new SettingsChange.Circle(6.0, "blue", "black"), new SettingsChange.Execution(false, "axe"), new SettingsChange.NightDeaths(false, "crows"),
+			new SettingsChange.Clock(false))));
+		assertTrue(chat.received(host.id(), "Settings saved."));
+		Settings saved = Settings.parse("""
+			{"vote": {"moveSeconds": 1.5, "pauseSeconds": 0.8, "countdownSeconds": 2}, "day": {"discussionMinutes": 2.5, "nominationMinutes": 0},
+			 "circle": {"radius": 6, "cushion": "blue", "deadCushion": "black"}, "execution": {"animation": false, "style": "axe"},
+			 "nightDeaths": {"automatic": false, "style": "crows"}, "clock": {"drawn": false}}""", new ArrayList<>());
+		assertEquals(saved, c.settings(), "the rest is taken, and the day stays as it was");
+		assertEquals(saved.configJson(), Files.readString(config));
+		assertEquals(List.of(), logged);
+	}
+
+	@Test
 	void aChangeOfEverySettingLeavesWhatIsPlacedAsItIs() throws IOException {
 		// The town, with a seat of its own and a public place too.
 		Settings placed = town().withCircle(town().circle().withSeat(2, new Settings.Pos(8.5, 70, 2.5)))
