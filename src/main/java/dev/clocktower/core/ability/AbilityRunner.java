@@ -73,8 +73,6 @@ public final class AbilityRunner implements GameListener {
 	/** The day each suggestion was made on, and for a token that lasts until a day's dusk, that day. */
 	private final Map<Integer, Integer> madeOnDay = new HashMap<>();
 	private final Map<Integer, Integer> tokenDuskDay = new HashMap<>();
-	/** Seats that are dead to everyone's eyes but alive (a Zombuul after its first death). */
-	private final Set<Integer> lookingDead = new HashSet<>();
 	/** The day the game is played on to though the Demon is dead (the Mastermind's), and whose doing it is; -1: none. */
 	private int extraDay = -1;
 	private int extraDayOwner = -1;
@@ -135,7 +133,7 @@ public final class AbilityRunner implements GameListener {
 		}
 		AbilityContext ctx = actingContext(seat);
 		boolean hasPrompt = ability.get().nightPrompt(ctx, game.phase() == Phase.FIRST_NIGHT).isPresent();
-		if (!seat.isAlive() && !lookingDead.contains(seatId) && !(ability.get().worksWhileDead() && hasPrompt)) {
+		if (!game.reallyAlive(seat) && !(ability.get().worksWhileDead() && hasPrompt)) {
 			return new Wake(false, "dead");
 		}
 		if (!hasPrompt) {
@@ -158,7 +156,7 @@ public final class AbilityRunner implements GameListener {
 	public List<String> wakeWarnings(int seatId) {
 		Seat seat = game.seat(seatId);
 		List<String> warnings = new ArrayList<>();
-		if (!seat.isAlive() && !lookingDead.contains(seatId) && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
+		if (!game.reallyAlive(seat) && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
 			warnings.add(seat.name() + " is dead.");
 		}
 		if (game.phase().isNight() && actedTonight.contains(seatId)) {
@@ -395,10 +393,9 @@ public final class AbilityRunner implements GameListener {
 			case Suggestion.RemoveTokens r -> r.tokenIds().forEach(this::removeTokenIfPresent);
 			case Suggestion.Kill k -> {
 				Seat victim = game.seat(k.seatId());
-				if (lookingDead.remove(victim.id()) && !victim.isAlive()) {
-					// Dead to everyone's eyes already (a Zombuul): this time they die, and nothing shows.
-					game.tellStoryteller(victim.name() + " dies, this time for good.");
-					game.checkWin();
+				if (game.onlyLooksDead(victim)) {
+					// A Zombuul that lived on.
+					game.killForGood(victim.id());
 				} else if (!victim.isAlive()) {
 					pending.remove(suggestionId);
 					throw new GameRuleException(victim.name() + " is already dead.");
@@ -411,15 +408,11 @@ public final class AbilityRunner implements GameListener {
 					}
 				}
 			}
-			case Suggestion.LivesOn l -> {
-				lookingDead.add(l.seatId());
-				dismissDemonIsDead();
-				game.tellStoryteller(game.seat(l.seatId()).name() + " lives on, dead to everyone's eyes only.");
-			}
+			case Suggestion.LivesOn l -> game.livesOn(l.seatId());
 			case Suggestion.PlayOn p -> {
 				extraDay = madeOnDay.getOrDefault(suggestionId, game.day()) + 1;
 				extraDayOwner = p.ownerSeatId();
-				dismissDemonIsDead();
+				game.dismissDemonIsDead();
 				game.tellStoryteller("The game goes on for one more day (day " + extraDay + ").");
 			}
 			case Suggestion.Execute e -> {
@@ -444,7 +437,7 @@ public final class AbilityRunner implements GameListener {
 				game.changeCharacter(c.seatId(), c.role(), false);
 				boolean demonAlive = game.seats().stream().anyMatch(s -> s.isAlive() && s.trueRole().type() == CharacterType.DEMON);
 				if (c.replacesDeadDemon() && demonAlive) {
-					dismissDemonIsDead();
+					game.dismissDemonIsDead();
 				}
 				if (c.replacesDeadDemon() && game.phase().isNight()) {
 					// The new Demon doesn't act on the night they took over.
@@ -466,13 +459,6 @@ public final class AbilityRunner implements GameListener {
 		pending.remove(suggestionId);
 		dropAlternativesOf(suggestionId);
 		return Optional.ofNullable(executed);
-	}
-
-	/** A win waiting because the Demon died is dismissed: an applied suggestion says the game goes on. */
-	private void dismissDemonIsDead() {
-		if (game.pendingWin().map(w -> w.reason().equals("The Demon is dead.")).orElse(false)) {
-			game.dismissWin();
-		}
 	}
 
 	/** A piece of an answer in words: a player's name, a character's name, the word. */
@@ -528,8 +514,6 @@ public final class AbilityRunner implements GameListener {
 			diedToday.put(dead.id(), game.characterOf(dead).type());
 		}
 		deaths.merge(dead.id(), 1, Integer::sum);
-		// (They were alive to die: whatever they looked like before is over.)
-		lookingDead.remove(dead.id());
 		forEachTrueAbility((ability, ctx) -> ability.onDeath(ctx, dead, cause));
 	}
 
@@ -537,16 +521,7 @@ public final class AbilityRunner implements GameListener {
 	public void onExecution(Game g, Seat executed, boolean dies) {
 		executedSeatId = executed.id();
 		executedOnDay = game.day();
-		if (dies && !executed.isAlive() && lookingDead.remove(executed.id())) {
-			// Dead to everyone's eyes already (a Zombuul), and executed again: now they are dead. The game sees it at once.
-			game.tellStoryteller(executed.name() + " dies, this time for good.");
-		}
 		forEachTrueAbility((ability, ctx) -> ability.onExecution(ctx, executed, dies));
-	}
-
-	@Override
-	public boolean onlyLooksDead(Game g, Seat seat) {
-		return !seat.isAlive() && lookingDead.contains(seat.id());
 	}
 
 	@Override

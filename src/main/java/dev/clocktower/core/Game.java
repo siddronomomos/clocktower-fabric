@@ -43,6 +43,9 @@ public final class Game {
 	/** Most people that can sit in the circle, including Travellers. */
 	public static final int MAX_SEATS = 20;
 
+	/** Good's win when no Demon is alive. */
+	private static final GameResult DEMON_IS_DEAD = new GameResult(Team.GOOD, "The Demon is dead.");
+
 	private final List<Seat> seats = new ArrayList<>();
 	private int nextSeatId = 1;
 	private Phase phase = Phase.SETUP;
@@ -80,6 +83,9 @@ public final class Game {
 	private final Set<Integer> aliveAtNightfall = new LinkedHashSet<>();
 	// The ghost vote the town saw on someone who came back to life tonight, until dawn tells them.
 	private final Map<Integer, Boolean> ghostBeforeRevival = new HashMap<>();
+
+	// Who is dead to everyone's eyes but alive: an ability let them live on, until they die again.
+	private final Set<Integer> lookingDead = new HashSet<>();
 
 	// ---------------------------------------------------------------- setup
 
@@ -926,6 +932,10 @@ public final class Game {
 		executedToday = true;
 		aboutToDieSeatId = null;
 		announce(seat.name() + " is executed.");
+		if (dies && onlyLooksDead(seat)) {
+			// Dead to everyone's eyes already, and executed again: this time they die, before abilities hear of it.
+			diesForGood(seat);
+		}
 		notifyListeners(l -> l.onExecution(this, seat, dies));
 		if (phase == Phase.ENDED) {
 			return new ExecutionResult(seat, seat.isAlive() ? ExecutionResult.Outcome.SPARED : ExecutionResult.Outcome.ALREADY_DEAD);
@@ -948,6 +958,8 @@ public final class Game {
 	private void die(Seat seat, DeathCause cause, String publicNotice, boolean quiet) {
 		seat.setAlive(false);
 		seat.setGhostVote(true);
+		// They were alive to die: whatever they looked like before is over.
+		lookingDead.remove(seat.id());
 		if (quiet) {
 			// Nothing for the town: no notice now, and not among those who "died last night" at dawn.
 			aliveAtNightfall.remove(seat.id());
@@ -959,6 +971,36 @@ public final class Game {
 		tellStoryteller(seat.name() + " died (" + cause.name().toLowerCase().replace('_', ' ') + (quiet ? ", quietly)." : ")."));
 		notifyListeners(l -> l.onDeath(this, seat, cause));
 		checkWin();
+	}
+
+	/** True for a player who is dead to everyone's eyes but alive: the win conditions count them as alive. */
+	public boolean onlyLooksDead(Seat seat) {
+		return !seat.isAlive() && lookingDead.contains(seat.id());
+	}
+
+	/**
+	 * A player who has just died lives on, dead to everyone's eyes only (an ability the Storyteller applied). A win
+	 * waiting because the Demon died is dismissed.
+	 */
+	public void livesOn(int seatId) {
+		lookingDead.add(seatId);
+		dismissDemonIsDead();
+		tellStoryteller(seat(seatId).name() + " lives on, dead to everyone's eyes only.");
+	}
+
+	/** A player who only looks dead dies, this time for good: nothing shows, and the win is checked. */
+	public void killForGood(int seatId) {
+		Seat seat = seat(seatId);
+		if (!onlyLooksDead(seat)) {
+			throw new GameRuleException(seat.name() + " doesn't only look dead.");
+		}
+		diesForGood(seat);
+		checkWin();
+	}
+
+	private void diesForGood(Seat seat) {
+		lookingDead.remove(seat.id());
+		tellStoryteller(seat.name() + " dies, this time for good.");
 	}
 
 	// ------------------------------------------------------ nominations
@@ -1152,34 +1194,28 @@ public final class Game {
 	 * Checks the standard win conditions: good wins when no Demon is alive; evil
 	 * wins when only two players (not counting Travellers) are alive. If one is
 	 * met and no win is already waiting, it is proposed to the Storyteller.
-	 * Runs automatically after deaths and executions; safe to call any time.
-	 *
-	 * @return the win waiting for the Storyteller (or the final result if the game is over)
+	 * Runs after deaths and executions.
 	 */
-	public Optional<GameResult> checkWin() {
+	private void checkWin() {
 		if (result != null) {
-			return Optional.of(result);
-		}
-		if (phase == Phase.SETUP) {
-			return Optional.empty();
+			return;
 		}
 		if (pendingWin == null) {
 			boolean demonAlive = seats.stream().anyMatch(s -> reallyAlive(s) && s.trueRole().type() == CharacterType.DEMON);
 			long living = seats.stream().filter(s -> reallyAlive(s) && !s.isTraveller()).count();
 			if (!demonAlive) {
 				if (!asksListeners(l -> l.playsOnWithoutDemon(this))) {
-					propose(new GameResult(Team.GOOD, "The Demon is dead."));
+					propose(DEMON_IS_DEAD);
 				}
 			} else if (living <= 2) {
 				propose(new GameResult(Team.EVIL, "Only two players are left alive."));
 			}
 		}
-		return Optional.ofNullable(pendingWin);
 	}
 
-	/** Alive, or dead only to everyone's eyes (see {@link GameListener#onlyLooksDead}). */
-	private boolean reallyAlive(Seat seat) {
-		return seat.isAlive() || asksListeners(l -> l.onlyLooksDead(this, seat));
+	/** Alive, or dead only to everyone's eyes (see {@link #onlyLooksDead}). */
+	public boolean reallyAlive(Seat seat) {
+		return seat.isAlive() || onlyLooksDead(seat);
 	}
 
 	/** Whether any listener says so. One that fails is reported and counts as a no. */
@@ -1194,16 +1230,6 @@ public final class Game {
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * An ability says a team has won (e.g. a character whose execution loses the
-	 * game). Like the standard conditions, the Storyteller must confirm it.
-	 * Replaces any win already waiting.
-	 */
-	public void proposeWinner(Team team, String reason) {
-		requireInProgress();
-		propose(new GameResult(Objects.requireNonNull(team, "team"), reason == null || reason.isBlank() ? "An ability ended the game." : reason));
 	}
 
 	/** The win waiting for the Storyteller to confirm or dismiss, if any. */
@@ -1232,6 +1258,16 @@ public final class Game {
 		tellStoryteller("Win dismissed (" + capitalize(pendingWin.winner().displayName()) + ": " + pendingWin.reason()
 			+ "). The game continues.");
 		pendingWin = null;
+	}
+
+	/**
+	 * Dismisses the win waiting because the Demon died, if it is that one: something the Storyteller applied says the
+	 * game goes on. A win for two left alive stays.
+	 */
+	public void dismissDemonIsDead() {
+		if (DEMON_IS_DEAD.equals(pendingWin)) {
+			dismissWin();
+		}
 	}
 
 	/** The Storyteller ends the game at once with the winner they choose. */

@@ -2,10 +2,9 @@ package dev.clocktower.core;
 
 /**
  * Hook for character abilities that react to game events. Listeners run before
- * the engine checks for a winner, and the check asks them two things: whether a
- * dead player only looks dead, and whether the game plays on without a Demon.
- * The mod's abilities never change the game from a hook: they suggest, and the
- * Storyteller applies.
+ * the engine checks for a winner, and the check asks them one thing: whether the
+ * game plays on without a Demon. The mod's abilities never change the game from
+ * a hook: they suggest, and the Storyteller applies.
  *
  * <p>If a listener throws, the engine reports the error to the Storyteller and
  * carries on; one broken ability can't crash the server or stop the game.
@@ -23,14 +22,9 @@ public interface GameListener {
 	}
 
 	/**
-	 * True for a player who is dead to everyone's eyes but alive (a Zombuul after its first death): they count as
-	 * alive when the game looks for a living Demon, and for how many players are left.
+	 * True while the game goes on though no Demon is alive (an ability's extra day, or an ability that holds good's
+	 * win): good's win isn't proposed.
 	 */
-	default boolean onlyLooksDead(Game game, Seat seat) {
-		return false;
-	}
-
-	/** True while the game goes on though no Demon is alive (a Mastermind's extra day): good's win isn't proposed. */
 	default boolean playsOnWithoutDemon(Game game) {
 		return false;
 	}

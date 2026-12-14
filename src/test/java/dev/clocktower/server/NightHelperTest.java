@@ -548,6 +548,67 @@ class NightHelperTest {
 		assertFalse(commands.isEmpty(), "the revival is staged, as when the Storyteller revives someone");
 	}
 
+	@Test
+	void aZombuulThatLivesOnWakesToKillAndDiesForGoodWhenExecutedAgain() {
+		begin("bmr", "pacifist", "assassin", "chambermaid", "zombuul", "tealady", "gossip");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Execute(4, false, null));
+		assertEquals(Team.GOOD, state().pendingWin().team(), "for all the game can tell");
+		assertEquals(List.of("Player4 (Zombuul) lives on, looking dead"), toApply());
+		chat.clear();
+		apply("Player4 (Zombuul) lives on, looking dead");
+		assertNull(state().pendingWin(), "dismissed with it");
+		assertEquals(List.of("Win dismissed (Good: The Demon is dead.). The game continues.", "Player4 lives on, dead to everyone's eyes only."),
+			chat.texts(host.id(), Line.Kind.STORYTELLER));
+		assertFalse(seat(4).alive(), "dead to everyone's eyes");
+
+		controller.next(host); // night 2
+		assertEquals("not tonight", step("character:4:zombuul").why(), "someone died today: they did");
+		controller.next(host); // day 2
+		controller.next(host); // night 3
+		assertTrue(step("character:4:zombuul").wakes(), "they look dead, and kill on");
+		controller.handleAction(host, new Action.GoToNightStep("character:4:zombuul"));
+		assertEquals(List.of(), state().prompt().warnings(), "nothing says they are dead");
+		controller.next(host); // day 3
+
+		chat.clear();
+		controller.handleAction(host, new Action.Execute(4, false, null));
+		assertEquals(List.of("Player4 dies, this time for good.", "Player4 was already dead.",
+			"Win condition met: Good wins. The Demon is dead. Confirm to end the game, or dismiss if an ability changes this."),
+			chat.texts(host.id(), Line.Kind.STORYTELLER));
+		assertEquals(Team.GOOD, state().pendingWin().team(), "this time they are dead");
+	}
+
+	@Test
+	void theSlayersShotOnAZombuulThatOnlyLooksDeadKillsItForGood() {
+		begin("bmr", "slayer", "assassin", "chambermaid", "zombuul", "tealady", "gossip");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Execute(4, false, null));
+		apply("Player4 (Zombuul) lives on, looking dead");
+		controller.handleAction(host, new Action.WorkOut(1, List.of(4), List.of()));
+		assertEquals(List.of("Kill Player4 (they are the Demon)"), toApply(), "a Demon still, though they look dead");
+		chat.clear();
+		apply("Kill Player4 (they are the Demon)");
+		assertEquals(List.of("Player4 dies, this time for good.",
+			"Win condition met: Good wins. The Demon is dead. Confirm to end the game, or dismiss if an ability changes this."),
+			chat.texts(host.id(), Line.Kind.STORYTELLER));
+		assertEquals(Team.GOOD, state().pendingWin().team());
+	}
+
+	@Test
+	void theMastermindsDayDismissesTheWinThatWaits() {
+		begin("bmr", "pacifist", "mastermind", "chambermaid", "po", "tealady", "gossip");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Execute(4, false, null));
+		assertEquals(Team.GOOD, state().pendingWin().team(), "the Demon is dead");
+		assertEquals(List.of("Play one more day (Mastermind)"), toApply());
+		chat.clear();
+		apply("Play one more day (Mastermind)");
+		assertNull(state().pendingWin(), "dismissed with it");
+		assertEquals(List.of("Win dismissed (Good: The Demon is dead.). The game continues.", "The game goes on for one more day (day 2)."),
+			chat.texts(host.id(), Line.Kind.STORYTELLER));
+	}
+
 	// ------------------------------------------------------------ Sects & Violets
 
 	@Test
@@ -617,7 +678,10 @@ class NightHelperTest {
 		apply("Kill Player4");
 		assertEquals(Team.GOOD, state().pendingWin().team(), "the win waits, as at any Demon's death");
 		assertEquals(List.of("Player2 (Poisoner) becomes the Imp", "Or Player5 (Baron) becomes the Imp"), toApply());
+		chat.clear();
 		apply("Or Player5 (Baron) becomes the Imp");
+		assertEquals(List.of("Player5 is now the Imp. They haven't been told.", "Win dismissed (Good: The Demon is dead.). The game continues.",
+			"Suggested: Tell Player5 who they are"), chat.texts(host.id(), Line.Kind.STORYTELLER));
 		assertNull(state().pendingWin(), "dismissed with it");
 		assertEquals(List.of("Tell Player5 who they are"), toApply());
 		apply("Tell Player5 who they are");

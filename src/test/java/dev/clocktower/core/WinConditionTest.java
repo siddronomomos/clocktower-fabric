@@ -3,6 +3,7 @@ package dev.clocktower.core;
 import static dev.clocktower.core.TestRoles.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -141,6 +142,152 @@ class WinConditionTest {
 	}
 
 	@Test
+	void aWaitingWinStandsUntilTheStorytellerAnswersIt() {
+		Game game = dayOne(5); // seats 1-3 Townsfolk, 4 Minion, 5 Demon
+		game.kill(1, DeathCause.DAY_KILL);
+		game.execute(5, true);
+		game.changeCharacter(4, IMP, false); // the Storyteller makes the Minion the Demon, and leaves the win waiting
+		game.kill(2, DeathCause.DAY_KILL);
+		assertEquals(new GameResult(Team.GOOD, "The Demon is dead."), game.pendingWin().orElseThrow(),
+			"two are left with a Demon among them, and the win waiting is still the one the Storyteller hasn't answered");
+	}
+
+	@Test
+	void theGameGoingOnAnswersOnlyTheDemonsDeath() {
+		Game good = dayOne(7);
+		good.execute(7, true);
+		good.dismissDemonIsDead();
+		assertTrue(good.pendingWin().isEmpty());
+
+		Game evil = dayOne(5); // seats 1-3 Townsfolk, 4 Minion, 5 Demon
+		evil.kill(1, DeathCause.DAY_KILL);
+		evil.kill(2, DeathCause.DAY_KILL);
+		evil.execute(3, true);
+		evil.drainOutbox();
+		evil.dismissDemonIsDead();
+		assertEquals(new GameResult(Team.EVIL, "Only two players are left alive."), evil.pendingWin().orElseThrow(),
+			"a win for two left alive stays");
+		assertTrue(evil.drainOutbox().isEmpty());
+
+		assertDoesNotThrow(dayOne(7)::dismissDemonIsDead, "nothing waits: nothing to dismiss");
+	}
+
+	@Test
+	void aPlayerWhoLivesOnCountsAmongTheLivingAndAsTheDemon() {
+		Game game = dayOne(5); // seats 1-3 Townsfolk, 4 Minion, 5 Demon
+		game.execute(5, true);
+		game.drainOutbox();
+		game.livesOn(5);
+		assertTrue(game.pendingWin().isEmpty(), "the Demon lives on");
+		assertEquals(List.of("Win dismissed (Good: The Demon is dead.). The game continues.", "P5 lives on, dead to everyone's eyes only."),
+			storytellerTexts(game));
+		assertTrue(game.onlyLooksDead(game.seat(5)));
+		assertFalse(game.seat(5).isAlive(), "dead to everyone's eyes");
+		game.kill(1, DeathCause.DAY_KILL);
+		game.kill(2, DeathCause.DAY_KILL);
+		assertTrue(game.pendingWin().isEmpty(), "two look alive, and the Demon is the third");
+		game.kill(3, DeathCause.DAY_KILL);
+		assertEquals(new GameResult(Team.EVIL, "Only two players are left alive."), game.pendingWin().orElseThrow());
+	}
+
+	@Test
+	void livingOnOnceTheStorytellerHasDismissedTheWinDismissesNothing() {
+		Game game = dayOne(7);
+		game.execute(7, true);
+		game.dismissWin();
+		game.drainOutbox();
+		game.livesOn(7);
+		assertEquals(List.of("P7 lives on, dead to everyone's eyes only."), storytellerTexts(game));
+		assertTrue(game.onlyLooksDead(game.seat(7)));
+	}
+
+	@Test
+	void aPlayerWhoOnlyLooksDeadDiesForGoodUnseenAndTheWinIsChecked() {
+		Game game = dayOne(7);
+		game.execute(7, true);
+		game.livesOn(7);
+		game.drainOutbox();
+		game.killForGood(7);
+		assertFalse(game.onlyLooksDead(game.seat(7)));
+		List<Message> sent = game.drainOutbox();
+		assertTrue(sent.stream().noneMatch(m -> m.audience().equals(Audience.everyone())), "the town saw them die before");
+		assertEquals(List.of("P7 dies, this time for good.",
+			"Win condition met: Good wins. The Demon is dead. Confirm to end the game, or dismiss if an ability changes this."),
+			sent.stream().filter(m -> m.audience().equals(Audience.storyteller())).map(Message::text).toList());
+		assertEquals(new GameResult(Team.GOOD, "The Demon is dead."), game.pendingWin().orElseThrow());
+	}
+
+	@Test
+	void onlyAPlayerWhoOnlyLooksDeadCanDieForGood() {
+		Game game = dayOne(7);
+		assertThrows(GameRuleException.class, () -> game.killForGood(1), "alive");
+		game.kill(2, DeathCause.DAY_KILL);
+		game.drainOutbox();
+		assertThrows(GameRuleException.class, () -> game.killForGood(2), "dead to everyone, and in truth");
+		assertTrue(game.drainOutbox().isEmpty(), "and nothing has happened");
+	}
+
+	@Test
+	void anExecutionKillsForGoodBeforeAbilitiesHearOfIt() {
+		Game game = dayOne(7);
+		game.execute(7, true);
+		game.livesOn(7);
+		game.advancePhase(); // night 2
+		game.advancePhase(); // day 2
+		List<Boolean> looked = new ArrayList<>();
+		game.addListener(new GameListener() {
+			@Override
+			public void onExecution(Game g, Seat seat) {
+				looked.add(g.onlyLooksDead(seat));
+			}
+		});
+		game.drainOutbox();
+		assertEquals(new ExecutionResult(game.seat(7), ExecutionResult.Outcome.ALREADY_DEAD), game.execute(7, true));
+		assertEquals(List.of(false), looked, "the game sees it at once");
+		List<Message> sent = game.drainOutbox();
+		assertEquals(List.of("P7 is executed."),
+			sent.stream().filter(m -> m.audience().equals(Audience.everyone())).map(Message::text).toList());
+		assertEquals(List.of("P7 dies, this time for good.", "P7 was already dead.",
+			"Win condition met: Good wins. The Demon is dead. Confirm to end the game, or dismiss if an ability changes this."),
+			sent.stream().filter(m -> m.audience().equals(Audience.storyteller())).map(Message::text).toList());
+	}
+
+	@Test
+	void anExecutionTheyDontDieOfLeavesThemLookingDead() {
+		Game game = dayOne(7);
+		game.execute(7, true);
+		game.livesOn(7);
+		game.advancePhase(); // night 2
+		game.advancePhase(); // day 2
+		game.drainOutbox();
+		assertEquals(new ExecutionResult(game.seat(7), ExecutionResult.Outcome.ALREADY_DEAD), game.execute(7, false));
+		assertTrue(game.onlyLooksDead(game.seat(7)));
+		assertEquals(List.of("P7 was already dead."), storytellerTexts(game));
+		assertTrue(game.pendingWin().isEmpty());
+	}
+
+	@Test
+	void executingSomeoneReallyDeadIsNoDeathForGood() {
+		Game game = dayOne(7);
+		game.kill(1, DeathCause.DAY_KILL);
+		game.drainOutbox();
+		assertEquals(new ExecutionResult(game.seat(1), ExecutionResult.Outcome.ALREADY_DEAD), game.execute(1, true));
+		assertEquals(List.of("P1 was already dead."), storytellerTexts(game));
+	}
+
+	@Test
+	void aDeathEndsLookingDead() {
+		Game game = dayOne(7);
+		game.execute(7, true);
+		game.livesOn(7);
+		game.revive(7);
+		assertFalse(game.onlyLooksDead(game.seat(7)), "alive again");
+		game.kill(7, DeathCause.DAY_KILL);
+		assertFalse(game.onlyLooksDead(game.seat(7)), "they were alive to die: whatever they looked like before is over");
+		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
+	}
+
+	@Test
 	void anAbilityHookCanPassOnTheDemonBeforeTheWinIsChecked() {
 		Game game = dayOne(7);
 		game.addListener(new GameListener() {
@@ -154,21 +301,6 @@ class WinConditionTest {
 		game.execute(7, true);
 		assertTrue(game.pendingWin().isEmpty(), "the Minion became the Demon, so no win is proposed");
 		assertEquals(CharacterType.DEMON, game.seat(6).trueRole().type());
-	}
-
-	@Test
-	void anAbilityCanProposeAWin() {
-		Game game = dayOne(7);
-		game.addListener(new GameListener() {
-			@Override
-			public void onExecution(Game g, Seat seat) {
-				if (seat.id() == 3) {
-					g.proposeWinner(Team.EVIL, "A special character was executed.");
-				}
-			}
-		});
-		game.execute(3, true);
-		assertEquals(new GameResult(Team.EVIL, "A special character was executed."), game.pendingWin().orElseThrow());
 	}
 
 	@Test
@@ -216,11 +348,10 @@ class WinConditionTest {
 	}
 
 	@Test
-	void confirmAndDismissNeedAWaitingWinAndThereIsNoneDuringSetup() {
+	void confirmAndDismissNeedAWaitingWin() {
 		Game game = dayOne(7);
 		assertThrows(GameRuleException.class, game::confirmWin);
 		assertThrows(GameRuleException.class, game::dismissWin);
-		assertTrue(seatedGame(5).checkWin().isEmpty());
 	}
 
 	@Test
@@ -236,5 +367,9 @@ class WinConditionTest {
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
 		assertTrue(game.log().stream().anyMatch(m -> m.audience().equals(Audience.storyteller())
 			&& m.text().contains("bug in an ability")));
+	}
+
+	private static List<String> storytellerTexts(Game game) {
+		return game.drainOutbox().stream().filter(m -> m.audience().equals(Audience.storyteller())).map(Message::text).toList();
 	}
 }

@@ -179,11 +179,6 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 		return runner.deathsOf(owner) == 1;
 	}
 
-	/** True for a player who is dead to everyone's eyes but alive (a Zombuul after its first death). */
-	public boolean onlyLooksDead(Seat seat) {
-		return runner.onlyLooksDead(game, seat);
-	}
-
 	/** Whether this ability's own reminder token with that label lies beside a player. */
 	public boolean hasToken(Seat seat, String label) {
 		return game.remindersOn(seat.id()).stream().anyMatch(t -> t.sourceRoleId().equals(role.id()) && t.label().equalsIgnoreCase(label));

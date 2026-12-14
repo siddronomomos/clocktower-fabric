@@ -33,6 +33,15 @@ class ActionAbilityTest {
 	}
 
 	@Test
+	void aKillOnSomeoneWhoHasDiedSinceIsRefusedAndGoes() {
+		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").toNightTwo();
+		int kill = t.night(4, 3).suggestions().getFirst().id();
+		t.game().kill(3, DeathCause.NIGHT_KILL);
+		assertEquals("P3 is already dead.", assertThrows(GameRuleException.class, () -> t.runner().apply(kill)).getMessage());
+		assertTrue(t.runner().pendingSuggestions().stream().noneMatch(s -> s.id() == kill), "the suggestion is gone");
+	}
+
+	@Test
 	void monkProtectionIsSuggestedAndItsRemovalIsSuggestedAtDawn() {
 		Table t = Table.of("monk", "poisoner", "washerwoman", "imp", "empath").start();
 		assertTrue(t.runner().nightPrompt(1).isEmpty(), "doesn't act on the first night");
@@ -156,6 +165,15 @@ class ActionAbilityTest {
 		AbilityResult shot = t.day(1, 4);
 		assertFalse(shot.worked());
 		assertTrue(shot.suggestions().isEmpty());
+	}
+
+	@Test
+	void slayerShootingTheImpWhoPassedItOnMisses() {
+		Table t = Table.of("slayer", "poisoner", "chef", "imp", "baron", "empath", "monk").toNightTwo();
+		t.nightApplied(4, 4);
+		apply(t, "P2 (Poisoner) becomes the Imp");
+		t.next();
+		assertTrue(t.day(1, 4).suggestions().isEmpty(), "the Imp who passed it on is dead");
 	}
 
 	@Test

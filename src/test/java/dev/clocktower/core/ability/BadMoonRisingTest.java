@@ -299,6 +299,33 @@ class BadMoonRisingTest {
 		assertEquals(Team.EVIL, t.game().pendingWin().orElseThrow().winner());
 	}
 
+	@Test
+	void aSlayersShotKillsAZombuulThatOnlyLooksDeadForGood() {
+		Table t = Table.of("slayer", "assassin", "chambermaid", "zombuul", "tealady", "gossip").start().next();
+		t.game().execute(4, true);
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		assertEquals(List.of("Kill P4 (they are the Demon)"), texts(t.day(1, 4)), "a Demon still, though it looks dead");
+		t.game().drainOutbox();
+		t.applyAll();
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "this time it is dead");
+		assertTrue(t.game().drainOutbox().stream().anyMatch(m -> m.text().equals("P4 dies, this time for good.")));
+		t.game().dismissWin();
+		t.next();
+		assertEquals(new AbilityRunner.Wake(false, "dead"), t.runner().wakeTonight(4), "dead to everyone, and in truth");
+	}
+
+	@Test
+	void aZombuulThatLivesThroughItsSecondExecutionStillOnlyLooksDead() {
+		Table t = Table.of("pacifist", "assassin", "chambermaid", "zombuul", "tealady", "gossip").start().next();
+		t.game().execute(4, true);
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.next().next();
+		assertEquals(new ExecutionResult(t.seat(4), ExecutionResult.Outcome.ALREADY_DEAD), t.game().execute(4, false));
+		assertTrue(t.game().pendingWin().isEmpty(), "it didn't die of it");
+		t.next();
+		assertTrue(t.runner().wakeTonight(4).wakes(), "nobody died today: it wakes, and kills on");
+	}
+
 	// ------------------------------------------------------------ Tea Lady, Fool
 
 	@Test
@@ -419,6 +446,19 @@ class BadMoonRisingTest {
 		dead.game().kill(2, DeathCause.DAY_KILL);
 		dead.game().execute(4, true);
 		assertEquals(List.of(), waiting(dead));
+	}
+
+	@Test
+	void theMastermindsDayCanStillBeAppliedOnceTheWinIsDismissed() {
+		Table t = Table.of("pacifist", "mastermind", "chambermaid", "po", "tealady", "gossip").start().next();
+		t.game().execute(4, true);
+		t.game().dismissWin();
+		t.applyAll(); // one more day
+		assertEquals(List.of(), waiting(t));
+		assertTrue(t.game().pendingWin().isEmpty());
+		t.next().next();
+		t.game().execute(1, true);
+		assertEquals("evil wins: A good player was executed on the Mastermind's day.", waiting(t).getFirst());
 	}
 
 	// ------------------------------------------------------------ Gambler, Courtier, Moonchild

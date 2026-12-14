@@ -84,6 +84,16 @@ class PassiveAbilityTest {
 	}
 
 	@Test
+	void scarletwomanTakeoverCanStillBeAppliedOnceTheWinIsDismissed() {
+		Table t = Table.of("empath", "washerwoman", "investigator", "seamstress", "ravenkeeper", "scarletwoman", "imp").start().next();
+		t.game().execute(7, true);
+		t.game().dismissWin();
+		t.applyAll();
+		assertEquals("imp", t.seat(6).trueRole().id());
+		assertEquals(List.of("Tell P6 who they are"), t.runner().pendingSuggestions().stream().map(Suggestion::text).toList());
+	}
+
+	@Test
 	void scarletwomanDoesNotInheritWithFewerThanFiveAlive() {
 		Table t = Table.of("empath", "washerwoman", "scarletwoman", "imp", "investigator").start().next();
 		t.game().kill(1, DeathCause.DAY_KILL);

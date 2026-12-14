@@ -832,7 +832,7 @@ final class ActionAbilities {
 			public AbilityResult day(AbilityContext ctx, List<Seat> targets) {
 				ctx.markUsed();
 				Seat target = targets.getFirst();
-				boolean hit = !ctx.broken() && (target.isAlive() || ctx.onlyLooksDead(target)) && target.trueRole().type() == CharacterType.DEMON;
+				boolean hit = !ctx.broken() && ctx.game().reallyAlive(target) && target.trueRole().type() == CharacterType.DEMON;
 				if (hit) {
 					ctx.suggestKill(target, DeathCause.DAY_KILL, "they are the Demon");
 					return ctx.effect(target.name() + " is the Demon and would die.");
