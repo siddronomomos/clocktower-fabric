@@ -23,9 +23,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The server's {@code config/clocktower/settings.json}: where the circle's centre
- * (the town square) is, where each seat and each player's home is, how big the
- * circle is, and how fast the voting clock moves.
+ * Clocktower's settings, kept in two files: how big the circle is and how fast the voting clock moves in the server's
+ * {@code config/clocktower/settings.json}; where the circle's centre (the town square) is, and where each seat and
+ * each player's home is, in the world's own {@link #WORLD_FILE_NAME}.
  *
  * <pre>{
  *   "circle": {"placed": true, "dimension": "minecraft:overworld", "x": 0.5, "y": 64, "z": 0.5,
@@ -439,7 +439,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		}
 	}
 
-	public void save(Path file) throws IOException {
+	private void save(Path file) throws IOException {
 		Files.createDirectories(file.getParent());
 		Files.writeString(file, toJson(), StandardCharsets.UTF_8);
 	}

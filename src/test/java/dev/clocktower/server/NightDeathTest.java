@@ -3,7 +3,6 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +10,6 @@ import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** Deaths in the night: shown at dawn at each dead player's seat, by themselves or on the Storyteller's button. */
 class NightDeathTest {
@@ -22,14 +20,11 @@ class NightDeathTest {
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
-	@TempDir
-	Path config;
-
 	@BeforeEach
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), commands::add));
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {

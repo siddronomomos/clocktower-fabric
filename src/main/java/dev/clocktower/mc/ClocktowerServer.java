@@ -191,10 +191,10 @@ public final class ClocktowerServer {
 				}
 			}
 		}, new SecureRandom(), (message, error) -> ClocktowerMod.LOGGER.error(message, error));
-		controller.attachStage(new CircleStage(controller.settings(), ClocktowerServer::runCommand),
-			configDir().resolve(Settings.FILE_NAME));
-		// What is placed in the world (the circle, seats, homes, doors, places) is kept with the world.
-		controller.attachWorld(worldFile());
+		// The stage is made from the config folder's settings, before the world's part is read: a circle kept with the
+		// world comes to it as a change, and it clears away what the last game left in the square.
+		controller.attachStage(new CircleStage(controller.settings(), ClocktowerServer::runCommand));
+		controller.attachFiles(configDir().resolve(Settings.FILE_NAME), worldFile());
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {

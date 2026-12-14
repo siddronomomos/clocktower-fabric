@@ -3,6 +3,8 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +33,8 @@ class PlacesTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachFiles(config.resolve(Settings.FILE_NAME), config.resolve(Settings.WORLD_FILE_NAME));
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
@@ -66,17 +69,17 @@ class PlacesTest {
 		hostAt = new Players.Location("minecraft:overworld", x, y, z, yaw);
 	}
 
-	private Settings saved() {
-		return Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>());
+	private Settings saved() throws IOException {
+		return Settings.defaults().withWorldJson(Files.readString(config.resolve(Settings.WORLD_FILE_NAME)), new ArrayList<>());
 	}
 
 	@Test
-	void aSeatCanBeAnywhereAndTheCircleIsBuiltWithIt() {
+	void aSeatCanBeAnywhereAndTheCircleIsBuiltWithIt() throws IOException {
 		standAt(10.2, 70.9, -4.7);
 		commands.clear();
 		controller.handleAction(host, new Action.SetTownSpot("seat", 1, false));
 		assertTrue(chat.received(host.id(), "Seat 2 is here now."));
-		assertEquals(new Settings.Pos(10.5, 70, -4.5), saved().circle().seat(1), "saved to settings.json");
+		assertEquals(new Settings.Pos(10.5, 70, -4.5), saved().circle().seat(1), "saved with the world");
 		assertNull(saved().circle().seat(0), "the other seats stay on the circle");
 		assertTrue(commands.stream().anyMatch(c -> c.contains("summon minecraft:cushion 10.5 70.28 -4.5") && c.contains("\"ct_s2\"")),
 			"the cushion is where the Storyteller stood, on the seat of its chair");
@@ -104,7 +107,7 @@ class PlacesTest {
 	}
 
 	@Test
-	void everyoneGoesHomeAndIsNotKeptSeatedUntilTheTownSquare() {
+	void everyoneGoesHomeAndIsNotKeptSeatedUntilTheTownSquare() throws IOException {
 		controller.handleAction(host, new Action.EveryoneHome());
 		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("No seat has a home yet"));
 

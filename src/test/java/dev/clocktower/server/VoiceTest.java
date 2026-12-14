@@ -3,7 +3,6 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,7 +14,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** Simple Voice Chat groups: everyone home, the town square, following, and the Storyteller's buttons. */
 class VoiceTest {
@@ -82,14 +80,11 @@ class VoiceTest {
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
-	@TempDir
-	Path config;
-
 	@BeforeEach
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), c -> { }), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), c -> { }));
 		controller.attachVoice(voice);
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {

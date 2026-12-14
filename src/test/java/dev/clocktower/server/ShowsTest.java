@@ -20,7 +20,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The shows: the player's stand-in (a mannequin with their skin) is what gets killed, the player watches as a
@@ -34,14 +33,11 @@ class ShowsTest {
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
-	@TempDir
-	Path config;
-
 	@BeforeEach
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), commands::add));
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);

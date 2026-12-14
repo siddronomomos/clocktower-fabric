@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,7 +15,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Doors: a home has a spot players are sent to and, apart from it, a door. Walking through a door puts someone in
@@ -39,14 +37,11 @@ class DoorsTest {
 	private boolean locatorBar;
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
-	@TempDir
-	Path config;
-
 	@BeforeEach
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), commands::add));
 		controller.attachVoice(voice);
 		controller.attachServer(new Players() {
 			@Override

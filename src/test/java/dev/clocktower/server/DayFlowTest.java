@@ -71,7 +71,7 @@ class DayFlowTest {
 			public void settingsChanged(Settings settings) {
 				circle.settingsChanged(settings);
 			}
-		}, null);
+		});
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);

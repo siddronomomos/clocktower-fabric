@@ -50,7 +50,7 @@ class ThirdPlayTestTest {
 				fail(m, e);
 			}
 		});
-		c.attachStage(new CircleStage(c.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		c.attachStage(new CircleStage(c.settings(), commands::add));
 		c.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
@@ -62,7 +62,7 @@ class ThirdPlayTestTest {
 				return id.equals(host.id()) ? Optional.of(hostAt) : Optional.empty();
 			}
 		}, null);
-		c.attachWorld(world.resolve(Settings.WORLD_FILE_NAME));
+		c.attachFiles(config.resolve(Settings.FILE_NAME), world.resolve(Settings.WORLD_FILE_NAME));
 		return c;
 	}
 

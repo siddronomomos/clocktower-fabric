@@ -7,14 +7,12 @@ import dev.clocktower.core.Distribution;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.snapshot.Snapshot;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** The boss-bar timer, the setup count and the Storyteller's night row. */
 class HudTest {
@@ -24,14 +22,11 @@ class HudTest {
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
-	@TempDir
-	Path config;
-
 	@BeforeEach
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), c -> { }), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), c -> { }));
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);

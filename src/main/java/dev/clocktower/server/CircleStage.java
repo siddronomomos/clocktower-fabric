@@ -120,7 +120,7 @@ public final class CircleStage implements Stage {
 
 	/**
 	 * Where seat {@code index} of {@code count} is: {x, y, z} of the floor its cushion stands on.
-	 * A seat with its own place (settings.json "seats") is there; the others are on the circle.
+	 * A seat with its own place ("seats" in the world's file) is there; the others are on the circle.
 	 */
 	double[] seatPlace(int index, int count) {
 		Settings.Circle c = settings.circle();

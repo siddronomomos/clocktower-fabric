@@ -7,7 +7,6 @@ import dev.clocktower.action.Action;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +14,6 @@ import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** The night helper in the grimoire: the true answer and what may change it, and who won't wake. */
 class NightHelperTest {
@@ -25,9 +23,6 @@ class NightHelperTest {
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
-
-	@TempDir
-	Path config;
 
 	@BeforeEach
 	void setUp() {
@@ -40,7 +35,7 @@ class NightHelperTest {
 		commands.clear();
 		players.clear();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), commands::add));
 		controller.newGame(host, script);
 		for (int i = 1; i <= characters.length; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);

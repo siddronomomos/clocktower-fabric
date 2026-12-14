@@ -32,7 +32,8 @@ class CircleAndClockTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add), config.resolve(Settings.FILE_NAME));
+		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachFiles(config.resolve(Settings.FILE_NAME), config.resolve(Settings.WORLD_FILE_NAME));
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
@@ -108,7 +109,7 @@ class CircleAndClockTest {
 	@Test
 	void theClockPlaysSoundsToEveryone() {
 		RecordingStage stage = new RecordingStage();
-		controller.attachStage(stage, null);
+		controller.attachStage(stage);
 		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		assertEquals(6, stage.sounds(Stage.Sound.NOMINATION), "five players and the Storyteller");
 		controller.startClock(host);
@@ -138,7 +139,7 @@ class CircleAndClockTest {
 	// ------------------------------------------------------------ circle
 
 	@Test
-	void nothingIsBuiltUntilTheCircleIsPlaced() {
+	void nothingIsBuiltUntilTheCircleIsPlaced() throws IOException {
 		// Before the circle is placed the only commands are the hotbar items everyone is given when the game starts.
 		assertEquals(List.of(), commands.stream().filter(c -> !c.contains(" run give @s minecraft:rabbit_foot[")).toList());
 		assertEquals(2 * (5 * 3 + 1), commands.size(), "a hand, a grimoire and a bell for each player and a grimoire for the "
@@ -162,7 +163,7 @@ class CircleAndClockTest {
 		assertTrue(cleared >= 0 && cleared < commands.indexOf(commandsMatching("summon ").getFirst()), "the old circle goes first");
 		assertTrue(commands.indexOf("execute as @e[type=minecraft:mannequin,tag=clocktower] at @s run tp @s ~ ~300 ~") < cleared,
 			"body models are whisked away first, so nobody sees them topple over");
-		Settings saved = Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>());
+		Settings saved = Settings.defaults().withWorldJson(Files.readString(config.resolve(Settings.WORLD_FILE_NAME)), new ArrayList<>());
 		assertTrue(saved.circle().placed());
 		assertEquals(10.5, saved.circle().x());
 		assertEquals(-3.5, saved.circle().z());

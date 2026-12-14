@@ -3,7 +3,6 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +10,6 @@ import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** What the controller hands the stage to play, as values: which scene, with whose seats, in which style. */
 class ScenesTest {
@@ -20,9 +18,6 @@ class ScenesTest {
 	private final List<Stage.Scene> played = new ArrayList<>();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
-
-	@TempDir
-	Path config;
 
 	@BeforeEach
 	void setUp() {
@@ -33,7 +28,7 @@ class ScenesTest {
 			public void play(Stage.Scene scene) {
 				played.add(scene);
 			}
-		}, config.resolve(Settings.FILE_NAME));
+		});
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {

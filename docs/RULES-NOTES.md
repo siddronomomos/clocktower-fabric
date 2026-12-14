@@ -374,7 +374,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home
     spot and door, and the public places are kept in the world's save folder (`clocktower-town.json`), the same for
     every Storyteller there. Seat 3's home is the home of whoever sits in seat 3: moving or substituting a player
-    gives them that seat's home, and its voice group is "Seat 3's home". (`Controller.attachWorld`, `Settings.worldJson`,
+    gives them that seat's home, and its voice group is "Seat 3's home". (`Controller.attachFiles`, `Settings.worldJson`,
     `Town.homeOf`)
 86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched. The
     player a show is about has the show's own figure instead. (`CircleStage.audience`)

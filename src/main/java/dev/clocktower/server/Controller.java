@@ -97,6 +97,7 @@ public final class Controller {
 	/** The server's icons packed for the network (null if it has none), and who already has them. */
 	private byte[] packedIcons;
 	private final Set<UUID> iconsSent = new LinkedHashSet<>();
+	/** The config folder's settings file; null while no files are attached: nothing is saved then. */
 	private Path settingsFile;
 	/** The world's own file: where the circle, the seats, the homes, their doors and the places are kept. */
 	private Path worldFile;
@@ -170,27 +171,25 @@ public final class Controller {
 		this.packedIcons = data.icons().isEmpty() ? null : IconPack.pack(data.icons());
 	}
 
-	/**
-	 * Connects the world: the stage that shows the circle, and the settings file
-	 * that "Build the circle here" saves to (null to never save).
-	 */
-	public void attachStage(Stage newStage, Path newSettingsFile) {
+	/** Connects the world: the stage that shows the circle. */
+	public void attachStage(Stage newStage) {
 		this.stage = Objects.requireNonNull(newStage, "stage");
-		this.settingsFile = newSettingsFile;
 		stage.settingsChanged(settings);
 		lastView = null;
 	}
 
 	/**
-	 * Connects the world's own file. What is placed in the world (the circle, each seat, each home and its door, the
-	 * public places) is kept there, with the world: it is the same for every Storyteller who runs a game in it, and
-	 * another world starts with nothing placed.
+	 * Connects the two files the settings are kept in, together: the config folder's, and the world's own. What is
+	 * placed in the world (the circle, each seat, each home and its door, the public places) is kept in the world's
+	 * file, with the world: it is the same for every Storyteller who runs a game in it, and another world starts with
+	 * nothing placed. Everything else is kept in the config folder's file.
 	 *
 	 * <p>A world without the file takes what an older version kept in the config folder, once: it is written to the
 	 * world's file and taken out of the config's.
 	 */
-	public void attachWorld(Path newWorldFile) {
-		this.worldFile = newWorldFile;
+	public void attachFiles(Path newSettingsFile, Path newWorldFile) {
+		this.settingsFile = Objects.requireNonNull(newSettingsFile, "settingsFile");
+		this.worldFile = Objects.requireNonNull(newWorldFile, "worldFile");
 		settings = withWorldPart(settings);
 		stage.settingsChanged(settings);
 		lastView = null;
@@ -215,9 +214,7 @@ public final class Controller {
 			if (config.hasWorldPart()) {
 				// From before the world had its own file: this world takes it, and the config lets go of it.
 				write(worldFile, config.worldJson());
-				if (settingsFile != null) {
-					write(settingsFile, config.configJson());
-				}
+				write(settingsFile, config.configJson());
 			}
 		} catch (IOException e) {
 			errorLog.accept("Clocktower: couldn't read or write " + worldFile, e);
@@ -233,10 +230,6 @@ public final class Controller {
 	/** Saves the settings: the world's part with the world, the rest in the config folder. */
 	private void saveSettings() throws IOException {
 		if (settingsFile == null) {
-			return;
-		}
-		if (worldFile == null) {
-			settings.save(settingsFile);
 			return;
 		}
 		write(settingsFile, settings.configJson());
@@ -2142,7 +2135,7 @@ public final class Controller {
 		}
 	}
 
-	/** Moves the circle to where the Storyteller is standing, and saves it in settings.json. */
+	/** Moves the circle to where the Storyteller is standing, and saves it. */
 	public void setCircle(Actor actor, String dimension, double x, double y, double z) {
 		run(actor, () -> {
 			if (!actor.canHost()) {
@@ -2191,7 +2184,7 @@ public final class Controller {
 		});
 	}
 
-	/** Uses new settings: saves settings.json and rebuilds what the world shows. */
+	/** Uses new settings: saves them and rebuilds what the world shows. */
 	private void applySettings(Settings updated) {
 		settings = updated;
 		try {

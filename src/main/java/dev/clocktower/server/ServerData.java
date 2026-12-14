@@ -33,7 +33,7 @@ import java.util.stream.Stream;
  *
  * <pre>
  * config/clocktower/
- *   settings.json      the circle's position and size, the voting clock's speed (created if missing)
+ *   settings.json      the circle's size and look, the voting clock's speed (created if missing)
  *   icons/*.png        extra character icons for the grimoire screens (optional)
  *   night_order.json   default night order (optional)
  *   packs/*.json       extra role packs (optional)
