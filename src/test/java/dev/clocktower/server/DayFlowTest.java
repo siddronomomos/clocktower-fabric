@@ -48,6 +48,16 @@ class DayFlowTest {
 			}
 
 			@Override
+			public boolean chatWaits() {
+				return circle.chatWaits();
+			}
+
+			@Override
+			public void clear() {
+				circle.clear();
+			}
+
+			@Override
 			public void sound(UUID player, Sound sound) {
 				sounds.add(sound);
 			}
@@ -185,12 +195,14 @@ class DayFlowTest {
 		controller.next(host);
 		assertEquals(5, commands.stream().filter(c -> c.contains(" unless entity @s[tag=ct_seated] run ride @s mount ")).count(),
 			"everyone sits down for the night, the condemned too, before the show begins");
-		assertTrue(chat.received(p(3).id(), "Player2 is executed."));
+		assertFalse(chat.received(p(3).id(), "Player2 is executed."), "the chat waits for the show");
 		assertNull(chat.lastState(p(3).id()).dayTimer(), "the day's timer is gone at night");
 		ticks(1);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("summon") && c.contains("\"ct_exec\"")), "the execution animation starts");
 		commands.clear();
 		ticks(40);
 		assertEquals(0, keepSeatedChecks(), "nothing to keep seated at night");
+		ticks(Execution.END);
+		assertTrue(chat.received(p(3).id(), "Player2 is executed."), "and says it once the show has shown it");
 	}
 }

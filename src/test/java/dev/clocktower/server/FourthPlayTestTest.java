@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class FourthPlayTestTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private final Commands commands = new Commands();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final Actor watcher = new Actor(UUID.randomUUID(), "Watcher", false);
 	private final List<Actor> players = new ArrayList<>();
@@ -32,7 +32,7 @@ class FourthPlayTestTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
@@ -66,10 +66,6 @@ class FourthPlayTestTest {
 		for (int i = 0; i < n; i++) {
 			controller.tick();
 		}
-	}
-
-	private List<String> matching(String text) {
-		return commands.stream().filter(c -> c.contains(text)).toList();
 	}
 
 	private static Snapshot.Seat seat(Snapshot state, int id) {
@@ -113,7 +109,7 @@ class FourthPlayTestTest {
 		assertTrue(alive(p(1), seat), "another player doesn't see it");
 		assertTrue(alive(p(2), seat), "nor do they themself: they wake up dead");
 		assertEquals(threshold, chat.lastState(p(1).id()).threshold(), "the votes needed don't give it away");
-		assertTrue(matching("ct_cushion,tag=ct_s" + seat).isEmpty() && matching("ct_label,tag=ct_s" + seat).isEmpty(),
+		assertTrue(commands.matching("ct_cushion,tag=ct_s" + seat).isEmpty() && commands.matching("ct_label,tag=ct_s" + seat).isEmpty(),
 			"their seat in the world stays as it was: " + commands);
 		chat.clear();
 		controller.circle(p(1));
@@ -127,9 +123,9 @@ class FourthPlayTestTest {
 		assertEquals(threshold - 1, chat.lastState(p(1).id()).threshold());
 		assertTrue(chat.received(p(1).id(), "Player2 died last night."));
 		// Their seat turns in the death's show, not before: it keeps its look until the reaper strikes.
-		assertTrue(matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "not yet: " + matching("ct_cushion,tag=ct_s" + seat));
+		assertTrue(commands.matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "not yet: " + commands.matching("ct_cushion,tag=ct_s" + seat));
 		ticks(45 + NightDeath.EVERY);
-		assertFalse(matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "the show turns their cushion");
+		assertFalse(commands.matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "the show turns their cushion");
 	}
 
 	@Test
@@ -144,7 +140,7 @@ class FourthPlayTestTest {
 		controller.next(host); // dawn
 		ticks(200);
 		assertTrue(chat.received(p(1).id(), "Nobody died last night."));
-		assertTrue(matching("ct_night").isEmpty(), "and no show");
+		assertTrue(commands.matching("ct_night").isEmpty(), "and no show");
 	}
 
 	@Test
@@ -163,7 +159,7 @@ class FourthPlayTestTest {
 		assertTrue(alive(host, seat), "the Grimoire has them alive");
 		assertFalse(alive(p(1), seat), "the town still takes them for dead");
 		assertFalse(alive(p(2), seat));
-		assertTrue(matching("ct_revive").isEmpty(), "no angel in the night");
+		assertTrue(commands.matching("ct_revive").isEmpty(), "no angel in the night");
 		assertFalse(chat.received(p(1).id(), "come back to life"));
 
 		controller.next(host); // dawn
@@ -172,10 +168,10 @@ class FourthPlayTestTest {
 		assertTrue(chat.received(p(1).id(), "Player2 has come back to life."));
 		assertEquals("", SeatLooks.cushion(commands, seat), "their seat keeps its look until they are seen coming back");
 		ticks(45);
-		assertFalse(matching("\"ct_night_" + seatOf(5) + "\"").isEmpty(), "the death is shown first");
-		assertTrue(matching("\"ct_revive_" + seat + "\"").isEmpty(), "the revival waits for it");
+		assertFalse(commands.matching("\"ct_night_" + seatOf(5) + "\"").isEmpty(), "the death is shown first");
+		assertTrue(commands.matching("\"ct_revive_" + seat + "\"").isEmpty(), "the revival waits for it");
 		ticks(NightDeath.EVERY);
-		assertFalse(matching("\"ct_revive_" + seat + "\"").isEmpty(), "then they are seen coming back");
+		assertFalse(commands.matching("\"ct_revive_" + seat + "\"").isEmpty(), "then they are seen coming back");
 		assertEquals(List.of("Player2"), chat.lastState(host.id()).nightRevivals());
 	}
 
@@ -198,7 +194,7 @@ class FourthPlayTestTest {
 		ticks(200);
 		assertTrue(chat.received(p(1).id(), "Nobody died last night."), chat.texts(p(1).id()).toString());
 		assertFalse(chat.received(p(1).id(), "come back to life"));
-		assertTrue(matching("ct_night").isEmpty() && matching("ct_revive").isEmpty(), "nothing to show");
+		assertTrue(commands.matching("ct_night").isEmpty() && commands.matching("ct_revive").isEmpty(), "nothing to show");
 		assertEquals(List.of(), chat.lastState(host.id()).nightDeaths());
 	}
 
@@ -210,11 +206,11 @@ class FourthPlayTestTest {
 		Actor tess = new Actor(UUID.randomUUID(), "Tess", false);
 		commands.clear();
 		controller.addTraveller(host, tess.id(), tess.name(), "scapegoat", "good");
-		assertEquals(3, matching("execute as " + tess.id() + " unless items entity @s container.*").size(), "the three items, at once");
+		assertEquals(3, commands.matching("execute as " + tess.id() + " unless items entity @s container.*").size(), "the three items, at once");
 		int seat = seatOf("Tess");
 		// The circle is laid again for eight seats. Whoever was sitting is noted before their cushion goes...
 		int noted = commands.indexOf("execute as @e[type=minecraft:cushion,tag=ct_seat] on passengers run tag @s add ct_reseat");
-		int laid = commands.indexOf(matching("summon minecraft:cushion").getFirst());
+		int laid = commands.indexOf(commands.matching("summon minecraft:cushion").getFirst());
 		assertTrue(noted >= 0 && noted < laid, "noted first, then laid again");
 		// ...and sits down again in their new one; whoever was up and about is left alone.
 		for (int n = 1; n <= CHARACTERS.length; n++) {
@@ -231,17 +227,17 @@ class FourthPlayTestTest {
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
 		commands.clear();
 		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
-		assertEquals(3, matching("execute as " + p(3).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
-		assertEquals(3, matching("execute as " + newcomer.id() + " unless items entity @s container.*").size());
+		assertEquals(3, commands.matching("execute as " + p(3).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
+		assertEquals(3, commands.matching("execute as " + newcomer.id() + " unless items entity @s container.*").size());
 		assertTrue(commands.contains("execute as " + newcomer.id() + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seatOf("Newcomer") + ",limit=1]"),
 			"sat in the seat they took over");
-		assertTrue(matching("summon minecraft:cushion").isEmpty(), "the circle has the same seats: it isn't laid again");
+		assertTrue(commands.matching("summon minecraft:cushion").isEmpty(), "the circle has the same seats: it isn't laid again");
 		// Whoever left gets up from it: a cushion takes whoever is put on it, so they would be sitting in each other.
 		String up = "execute as " + p(3).id() + " on vehicle if entity @s[tag=ct_seat,tag=ct_s" + seatOf("Newcomer") + "] run ride " + p(3).id() + " dismount";
 		assertEquals(1, commands.stream().filter(up::equals).count(), "the one who left gets up from the seat, once: " + up);
 		commands.clear();
 		ticks(40);
-		assertTrue(matching("execute as " + p(3).id() + " on vehicle").isEmpty(), "and isn't told to again");
+		assertTrue(commands.matching("execute as " + p(3).id() + " on vehicle").isEmpty(), "and isn't told to again");
 	}
 
 	@Test
@@ -249,10 +245,10 @@ class FourthPlayTestTest {
 		int seat = seatOf(5);
 		commands.clear();
 		controller.handleAction(host, new Action.VacateSeat(seat));
-		assertEquals(3, matching("execute as " + p(5).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
+		assertEquals(3, commands.matching("execute as " + p(5).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(), "the three items go with the seat");
 		commands.clear();
 		controller.claimSeat(watcher, seat);
-		assertEquals(3, matching("execute as " + watcher.id() + " unless items entity @s container.*").size(), "the three items, at once");
+		assertEquals(3, commands.matching("execute as " + watcher.id() + " unless items entity @s container.*").size(), "the three items, at once");
 		assertTrue(commands.contains("execute as " + watcher.id() + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat + ",limit=1]"),
 			"and they are sat in it");
 	}
@@ -264,7 +260,7 @@ class FourthPlayTestTest {
 		controller.addTraveller(host, tess.id(), tess.name(), "scapegoat", "good");
 		commands.clear();
 		controller.travellerLeaves(host, chat.seat("Tess"));
-		assertEquals(3, matching("execute as " + tess.id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size());
+		assertEquals(3, commands.matching("execute as " + tess.id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size());
 	}
 
 	@Test

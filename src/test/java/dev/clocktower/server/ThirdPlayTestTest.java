@@ -29,7 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ThirdPlayTestTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private final Commands commands = new Commands();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	private Players.Location hostAt = new Players.Location("minecraft:overworld", 0.5, 64, 0.5, 0);
@@ -50,7 +50,7 @@ class ThirdPlayTestTest {
 				fail(m, e);
 			}
 		});
-		c.attachStage(new CircleStage(c.settings(), commands::add));
+		c.attachStage(new RecordingStage(c.settings(), commands));
 		c.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
@@ -419,6 +419,7 @@ class ThirdPlayTestTest {
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
+		controller.next(host); // day 1: a revival is shown by day
 		standAt(30, 66, 30, 0);
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
 		controller.kill(host, chat.seat("Player2"));
@@ -431,6 +432,7 @@ class ThirdPlayTestTest {
 		for (int i = 0; i < 5; i++) {
 			controller.tick();
 		}
+		assertFalse(commands.summons(Revival.REVIVE).isEmpty(), "the revival is shown in the square");
 		assertTrue(commands.stream().noneMatch(c -> c.contains("gamemode spectator") && c.contains(p(1).id().toString())),
 			"what happens in the square while they are at home isn't theirs to see");
 		assertTrue(commands.stream().noneMatch(c -> c.contains("ct_standin")));

@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class PlayTestFixesTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private final Commands commands = new Commands();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
@@ -29,7 +29,7 @@ class PlayTestFixesTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);

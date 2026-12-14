@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 class PlacesTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private final Commands commands = new Commands();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	/** Where the Storyteller is standing. */
@@ -33,7 +33,7 @@ class PlacesTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		controller.attachFiles(config.resolve(Settings.FILE_NAME), config.resolve(Settings.WORLD_FILE_NAME));
 		controller.attachServer(new Players() {
 			@Override
@@ -140,7 +140,7 @@ class PlacesTest {
 		}
 		assertTrue(commands.stream().noneMatch(c -> c.contains("ct_seated")), "players at home aren't pulled back to their seats");
 		controller.handleAction(host, new Action.SeatEveryone());
-		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute as " + p(1).id() + " unless entity @s[tag=ct_seated] run ride @s mount")), "the town square seats everyone");
+		assertFalse(commands.seating(p(1).id()).isEmpty(), "the town square seats everyone");
 		commands.clear();
 		for (int i = 0; i < 40; i++) {
 			controller.tick();

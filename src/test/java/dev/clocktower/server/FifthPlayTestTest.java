@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 class FifthPlayTestTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 
@@ -29,7 +28,7 @@ class FifthPlayTestTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new CircleStage(controller.settings(), c -> { }));
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {

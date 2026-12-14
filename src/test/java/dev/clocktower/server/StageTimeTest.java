@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
  * turns over (both for the controller to ask), and when each of last night's shows begins.
  */
 class StageTimeTest {
+	private static final Settings PLACED = Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0));
 	private final List<String> commands = new ArrayList<>();
 
 	private static Stage.SeatView seat(int id) {
@@ -34,7 +35,7 @@ class StageTimeTest {
 
 	/** A stage with its circle placed and built, as in a game. */
 	private CircleStage circle() {
-		CircleStage stage = new CircleStage(Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0)), commands::add);
+		CircleStage stage = new CircleStage(PLACED, commands::add);
 		stage.show(new Stage.View(seats(), null, ""));
 		return stage;
 	}
@@ -244,16 +245,16 @@ class StageTimeTest {
 
 	/** The tick at which each of last night's shows first runs a command of its own (by its tag). */
 	private Map<String, Integer> firstTicks(List<Stage.Died> deaths, boolean afterAPause) {
-		CircleStage stage = circle();
+		Commands ran = new Commands();
+		Stage stage = new RecordingStage(PLACED, ran);
+		stage.show(new Stage.View(seats(), null, ""));
 		stage.play(new Stage.Scene.LastNight(deaths, List.of(seat(2), seat(4)), afterAPause));
+		ticks(stage, NightDeath.DAWN_PAUSE + 2 * NightDeath.EVERY + 2 * Revival.EVERY);
 		Map<String, Integer> first = new HashMap<>();
-		for (int tick = 1; tick <= NightDeath.DAWN_PAUSE + 2 * NightDeath.EVERY + 2 * Revival.EVERY; tick++) {
-			commands.clear();
-			stage.tick();
-			for (String tag : List.of("ct_night_3", "ct_night_5", "ct_revive_2", "ct_revive_4")) {
-				if (!first.containsKey(tag) && commands.stream().anyMatch(command -> command.contains(tag))) {
-					first.put(tag, tick);
-				}
+		for (String tag : List.of("ct_night_3", "ct_night_5", "ct_revive_2", "ct_revive_4")) {
+			int tick = ran.firstTick(tag);
+			if (tick >= 0) {
+				first.put(tag, tick);
 			}
 		}
 		return first;

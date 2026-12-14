@@ -24,10 +24,7 @@ class TownTest {
 
 	private final Map<UUID, Players.Location> at = new HashMap<>();
 	private final VoiceTest.FakeVoice voice = new VoiceTest.FakeVoice();
-	/** Where the town teleported people: the test moves them there when it chooses, as a command can land late. */
-	private final Map<UUID, Players.Location> sentTo = new HashMap<>();
-	/** The lines the town showed over people's hotbars. */
-	private final List<String> hotbar = new ArrayList<>();
+	private final RecordingStage stage = new RecordingStage();
 	private final UUID storyteller = UUID.randomUUID();
 	private final List<UUID> players = new ArrayList<>();
 	private long ticks;
@@ -71,17 +68,6 @@ class TownTest {
 				return y < 64.5;
 			}
 		};
-		Stage stage = new EmptyStage() {
-			@Override
-			public void actionBar(UUID who, String text) {
-				hotbar.add(text);
-			}
-
-			@Override
-			public void teleport(UUID who, String dimension, double x, double y, double z, float yaw) {
-				sentTo.put(who, new Players.Location(dimension, x, y, z, yaw));
-			}
-		};
 		town = new Town(game, () -> laidOut, () -> world, () -> voice, () -> stage, () -> ticks);
 		game.start(); // the first night: a home is private
 		town.tick(storyteller); // where everyone stands, to begin with
@@ -111,14 +97,14 @@ class TownTest {
 		assertEquals(Optional.of("home:1"), town.insideOf(p1));
 		assertTrue(town.isPrivate("home:1"));
 		assertEquals("Seat 1's home (Player1)", voice.groupName(p1));
-		assertEquals("Seat 1's home (Player1): only those inside hear you", hotbar.getLast());
+		assertEquals("Seat 1's home (Player1): only those inside hear you", stage.actionBars.getLast());
 		stand(p1, 20.5, 19.0);
 		assertFalse(town.tick(storyteller), "further in");
 		stand(p1, 20.5, 17.0);
 		assertTrue(town.tick(storyteller), "back out");
 		assertEquals(Optional.empty(), town.insideOf(p1));
 		assertEquals(Optional.empty(), voice.groupOf(p1));
-		assertEquals("You are back in the open", hotbar.getLast());
+		assertEquals("You are back in the open", stage.actionBars.getLast());
 	}
 
 	@Test
@@ -133,7 +119,7 @@ class TownTest {
 		ticks++;
 		town.tick(storyteller);
 		ticks++;
-		at.put(storyteller, sentTo.get(storyteller));
+		at.put(storyteller, stage.sentTo.get(storyteller));
 		town.tick(storyteller);
 		assertEquals(Optional.of("home:1"), town.insideOf(storyteller), "the town's own teleport took them there");
 

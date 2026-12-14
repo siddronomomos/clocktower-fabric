@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.action.SettingsChange;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -16,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class ScenesTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<Stage.Scene> played = new ArrayList<>();
+	private final RecordingStage stage = new RecordingStage();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
 
@@ -24,12 +23,7 @@ class ScenesTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new EmptyStage() {
-			@Override
-			public void play(Stage.Scene scene) {
-				played.add(scene);
-			}
-		});
+		controller.attachStage(stage);
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
@@ -65,10 +59,10 @@ class ScenesTest {
 	void atDuskTheTownSitsDownThenWatchesTheExecutionTheDayEndedWith() {
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(2));
-		played.clear();
+		stage.scenes.clear();
 		controller.next(host); // dusk
-		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, played.getLast());
-		assertEquals(1, played.size());
+		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, stage.scenes.getLast());
+		assertEquals(1, stage.scenes.size());
 		assertEquals(List.of(1, 2, 3, 4, 5), seatIds(dusk.seated()));
 		assertEquals(2, dusk.executed().seat().seatId());
 		assertFalse(dusk.executed().seat().alive(), "the condemned as the town now sees them");
@@ -82,9 +76,9 @@ class ScenesTest {
 		controller.handleAction(host, new Action.Mark(2));
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
 		controller.handleAction(host, new Action.EveryoneHome());
-		played.clear();
+		stage.scenes.clear();
 		controller.next(host); // dusk
-		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, played.getLast());
+		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, stage.scenes.getLast());
 		assertEquals(List.of(), dusk.seated(), "they stay at home");
 		assertEquals(2, dusk.executed().seat().seatId());
 	}
@@ -92,9 +86,9 @@ class ScenesTest {
 	@Test
 	void atDawnLastNightIsShownAfterAPause() {
 		controller.kill(host, chat.seat("Player5"));
-		played.clear();
+		stage.scenes.clear();
 		controller.next(host); // dawn
-		Stage.Scene.LastNight dawn = assertInstanceOf(Stage.Scene.LastNight.class, played.getLast());
+		Stage.Scene.LastNight dawn = assertInstanceOf(Stage.Scene.LastNight.class, stage.scenes.getLast());
 		assertEquals(List.of(5), deaths(dawn));
 		assertEquals(NightDeathStyle.REAPER, dawn.deaths().getFirst().style());
 		assertEquals(List.of(), dawn.revivals());
@@ -106,44 +100,44 @@ class ScenesTest {
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
 		controller.handleAction(host, new Action.EveryoneHome());
 		controller.kill(host, chat.seat("Player5"));
-		played.clear();
+		stage.scenes.clear();
 		controller.next(host); // dawn: nobody is in the circle to see it
-		assertEquals(List.of(), played);
+		assertEquals(List.of(), stage.scenes);
 		controller.handleAction(host, new Action.SeatEveryone());
-		Stage.Scene.BackInTheSquare back = assertInstanceOf(Stage.Scene.BackInTheSquare.class, played.getLast());
+		Stage.Scene.BackInTheSquare back = assertInstanceOf(Stage.Scene.BackInTheSquare.class, stage.scenes.getLast());
 		assertEquals(List.of(1, 2, 3, 4, 5), seatIds(back.seated()));
 		assertEquals(List.of(5), deaths(back.lastNight()));
 		assertTrue(back.lastNight().afterAPause());
 		controller.handleAction(host, new Action.SeatEveryone());
-		assertNull(assertInstanceOf(Stage.Scene.BackInTheSquare.class, played.getLast()).lastNight(), "shown once");
+		assertNull(assertInstanceOf(Stage.Scene.BackInTheSquare.class, stage.scenes.getLast()).lastNight(), "shown once");
 	}
 
 	@Test
 	void byDayAnExecutionAndARevivalAreEachAScene() {
 		controller.next(host); // day 1
-		played.clear();
+		stage.scenes.clear();
 		controller.handleAction(host, new Action.Execute(2, false, "pyre"));
-		Stage.Scene.Executed executed = assertInstanceOf(Stage.Scene.Executed.class, played.getLast());
+		Stage.Scene.Executed executed = assertInstanceOf(Stage.Scene.Executed.class, stage.scenes.getLast());
 		assertEquals(2, executed.seat().seatId());
 		assertFalse(executed.seat().alive());
 		assertTrue(executed.dies());
 		assertEquals(ExecutionStyle.PYRE, executed.style());
 		controller.revive(host, 2);
-		Stage.Scene.Revived revived = assertInstanceOf(Stage.Scene.Revived.class, played.getLast());
+		Stage.Scene.Revived revived = assertInstanceOf(Stage.Scene.Revived.class, stage.scenes.getLast());
 		assertEquals(2, revived.seat().seatId());
 		assertTrue(revived.seat().alive());
-		assertEquals(2, played.size());
+		assertEquals(2, stage.scenes.size());
 	}
 
 	@Test
 	void aDeadPlayerIsExecutedWithoutDyingAgain() {
 		controller.next(host); // day 1
 		controller.kill(host, 2);
-		played.clear();
+		stage.scenes.clear();
 		int heard = chat.texts(host.id(), Line.Kind.PUBLIC).size();
 		controller.handleAction(host, new Action.Execute(2, false, "axe"));
-		Stage.Scene.Executed executed = assertInstanceOf(Stage.Scene.Executed.class, played.getLast());
-		assertEquals(1, played.size());
+		Stage.Scene.Executed executed = assertInstanceOf(Stage.Scene.Executed.class, stage.scenes.getLast());
+		assertEquals(1, stage.scenes.size());
 		assertEquals(2, executed.seat().seatId());
 		assertFalse(executed.seat().alive());
 		assertFalse(executed.dies(), "they were dead already");
@@ -153,7 +147,7 @@ class ScenesTest {
 		// It is the day's execution all the same.
 		controller.handleAction(host, new Action.Execute(3, false, "axe"));
 		assertEquals(List.of("There has already been an execution today."), chat.lastState(host.id()).warning().lines());
-		assertEquals(1, played.size());
+		assertEquals(1, stage.scenes.size());
 	}
 
 	@Test
@@ -161,10 +155,10 @@ class ScenesTest {
 		controller.next(host); // day 1
 		controller.kill(host, 2);
 		controller.handleAction(host, new Action.Mark(2));
-		played.clear();
+		stage.scenes.clear();
 		controller.next(host); // dusk
-		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, played.getLast());
-		assertEquals(1, played.size());
+		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, stage.scenes.getLast());
+		assertEquals(1, stage.scenes.size());
 		assertEquals(List.of(1, 2, 3, 4, 5), seatIds(dusk.seated()), "night falls all the same");
 		assertEquals(2, dusk.executed().seat().seatId());
 		assertFalse(dusk.executed().dies(), "they were dead already");
@@ -174,10 +168,10 @@ class ScenesTest {
 	void atDuskAnExecutionThatMeetsAWinLeavesTheTownWhereItIs() {
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(4)); // the Imp
-		played.clear();
+		stage.scenes.clear();
 		controller.next(host); // dusk: good's win waits for the Storyteller, and it stays day
-		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, played.getLast());
-		assertEquals(1, played.size());
+		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, stage.scenes.getLast());
+		assertEquals(1, stage.scenes.size());
 		assertEquals(List.of(), dusk.seated(), "nobody sits down for a night that hasn't fallen");
 		assertEquals(4, dusk.executed().seat().seatId());
 		assertTrue(dusk.executed().dies());
@@ -188,9 +182,9 @@ class ScenesTest {
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
 		controller.handleAction(host, new Action.ConfirmWin());
-		played.clear();
+		stage.scenes.clear();
 		controller.handleAction(host, new Action.CancelReveal());
-		Stage.Scene.EndingTakenBack back = assertInstanceOf(Stage.Scene.EndingTakenBack.class, played.getLast());
+		Stage.Scene.EndingTakenBack back = assertInstanceOf(Stage.Scene.EndingTakenBack.class, stage.scenes.getLast());
 		assertEquals(List.of(1, 2, 3, 4, 5), seatIds(back.seated()));
 	}
 }

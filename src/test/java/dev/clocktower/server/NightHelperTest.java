@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class NightHelperTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private Commands commands;
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
@@ -32,10 +32,10 @@ class NightHelperTest {
 	/** A new game on that script, started (the first night), with these characters in seats 1, 2, ... (Player1, Player2, ...). */
 	private void begin(String script, String... characters) {
 		chat = new FakeMessenger();
-		commands.clear();
+		commands = new Commands();
 		players.clear();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		controller.newGame(host, script);
 		for (int i = 1; i <= characters.length; i++) {
 			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
@@ -356,7 +356,7 @@ class NightHelperTest {
 		assertFalse(seat(3).alive());
 		assertNull(state().vote(), "the vote on the Virgin is over, uncounted");
 		controller.tick();
-		assertTrue(commands.stream().anyMatch(c -> c.contains("summon") && c.contains("\"ct_exec\"")), "the execution is shown");
+		assertFalse(commands.summons("ct_exec").isEmpty(), "the execution is shown");
 		// The chat says it once the show has reached its end.
 		assertFalse(chat.received(players.get(0).id(), "Player3 is executed."), "not while everyone is watching it");
 		for (int i = 0; i < 200; i++) {

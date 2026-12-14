@@ -419,8 +419,8 @@ class ControllerTest {
 	@Test
 	void withNoCirclePlacedTheEndingIsStillWrittenOnTheScreensAndTheTokensStillTurn() {
 		// A world, but no circle in it: nothing is shown in the square, and the rest of the ending goes as anywhere.
-		List<String> commands = new ArrayList<>();
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		Commands commands = new Commands();
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		fixedFivePlayerGame();
 		controller.next(host);
 		controller.handleAction(host, new Action.DeclareWinner("good", null));

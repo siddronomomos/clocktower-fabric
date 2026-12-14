@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import static dev.clocktower.server.Commands.*;
 import static dev.clocktower.server.SeatLooks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -22,7 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 class CircleAndClockTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private final Commands commands = new Commands();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
@@ -34,7 +36,7 @@ class CircleAndClockTest {
 	void setUp() {
 		chat = new FakeMessenger();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		controller.attachFiles(config.resolve(Settings.FILE_NAME), config.resolve(Settings.WORLD_FILE_NAME));
 		controller.newGame(host, "tb");
 		for (int i = 1; i <= 5; i++) {
@@ -57,10 +59,6 @@ class CircleAndClockTest {
 		}
 	}
 
-	private List<String> commandsMatching(String text) {
-		return commands.stream().filter(c -> c.contains(text)).toList();
-	}
-
 	/** How many lines the town has told someone in the chat so far. */
 	private int heard(Actor who) {
 		return chat.texts(who.id(), Line.Kind.PUBLIC).size();
@@ -70,13 +68,6 @@ class CircleAndClockTest {
 	private List<String> heardSince(Actor who, int before) {
 		List<String> all = chat.texts(who.id(), Line.Kind.PUBLIC);
 		return all.subList(before, all.size());
-	}
-
-	/** The steps up (positive) and down by which a figure with this tag was moved, in order. */
-	private List<Double> steps(String tag) {
-		String prefix = "execute as @e[tag=" + tag + ",limit=1] at @s run tp @s ~ ~";
-		return commands.stream().filter(c -> c.startsWith(prefix) && c.endsWith(" ~"))
-			.map(c -> Double.parseDouble(c.substring(prefix.length(), c.length() - 2))).toList();
 	}
 
 	// ------------------------------------------------------------ clock
@@ -113,13 +104,13 @@ class CircleAndClockTest {
 		RecordingStage stage = new RecordingStage();
 		controller.attachStage(stage);
 		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
-		assertEquals(6, stage.sounds(Stage.Sound.NOMINATION), "five players and the Storyteller");
+		assertEquals(6, Collections.frequency(stage.sounds, Stage.Sound.NOMINATION), "five players and the Storyteller");
 		controller.startClock(host);
 		ticks(400);
-		assertEquals(18, stage.sounds(Stage.Sound.COUNTDOWN), "3 countdown seconds for 6 people");
-		assertEquals(6, stage.sounds(Stage.Sound.COUNTDOWN_GO));
-		assertEquals(30, stage.sounds(Stage.Sound.VOTE_NOT_COUNTED), "5 voters, nobody voted");
-		assertEquals(6, stage.sounds(Stage.Sound.CLOCK_DONE));
+		assertEquals(18, Collections.frequency(stage.sounds, Stage.Sound.COUNTDOWN), "3 countdown seconds for 6 people");
+		assertEquals(6, Collections.frequency(stage.sounds, Stage.Sound.COUNTDOWN_GO));
+		assertEquals(30, Collections.frequency(stage.sounds, Stage.Sound.VOTE_NOT_COUNTED), "5 voters, nobody voted");
+		assertEquals(6, Collections.frequency(stage.sounds, Stage.Sound.CLOCK_DONE));
 	}
 
 	@Test
@@ -149,20 +140,20 @@ class CircleAndClockTest {
 		commands.clear();
 		controller.setCircle(host, "minecraft:overworld", 10.7, 64, -3.2);
 		// The seats are Minecraft's own cushions, red, which nobody can break; each faces the centre.
-		List<String> cushions = commandsMatching("\"ct_cushion\"").stream().filter(c -> c.contains("summon minecraft:cushion ")).toList();
+		List<String> cushions = commands.matching("\"ct_cushion\"").stream().filter(c -> c.contains("summon minecraft:cushion ")).toList();
 		assertEquals(5, cushions.size());
 		assertTrue(cushions.stream().allMatch(c -> c.contains("color:\"red\"") && c.contains("Invulnerable:1b") && c.contains("\"ct_seat\"")), cushions.toString());
 		assertTrue(cushions.getFirst().contains("Rotation:[0f,0f]"), "the seat to the north faces south, at the centre");
 		// Each lies on the seat of a chair turned the same way, with a padded back the colour of the cushion.
 		assertTrue(cushions.stream().allMatch(c -> c.contains(" " + (64 + CircleStage.SEAT_HEIGHT) + " ")), "on the seat of its chair");
-		List<String> pads = commandsMatching("\"ct_pad\"").stream().filter(c -> c.contains("summon minecraft:block_display ")).toList();
+		List<String> pads = commands.matching("\"ct_pad\"").stream().filter(c -> c.contains("summon minecraft:block_display ")).toList();
 		assertEquals(5, pads.size());
 		assertTrue(pads.stream().allMatch(c -> c.contains("block_state:\"minecraft:red_wool\"")), pads.toString());
-		assertEquals(5 * CircleStage.CHAIR_PARTS, commandsMatching("\"ct_chair\"").stream().filter(c -> c.contains("summon minecraft:block_display ")).count());
+		assertEquals(5 * CircleStage.CHAIR_PARTS, commands.matching("\"ct_chair\"").stream().filter(c -> c.contains("summon minecraft:block_display ")).count());
 		assertTrue(pads.getFirst().contains("Rotation:[0f,0f]"), "turned like its cushion");
-		assertEquals(5, commandsMatching("ride ").stream().filter(c -> c.contains("mount @e")).count(), "everyone is seated");
+		assertEquals(5, commands.matching("ride ").stream().filter(c -> c.contains("mount @e")).count(), "everyone is seated");
 		int cleared = commands.indexOf("kill @e[tag=clocktower]");
-		assertTrue(cleared >= 0 && cleared < commands.indexOf(commandsMatching("summon ").getFirst()), "the old circle goes first");
+		assertTrue(cleared >= 0 && cleared < commands.indexOf(commands.matching("summon ").getFirst()), "the old circle goes first");
 		assertTrue(commands.indexOf("execute as @e[type=minecraft:mannequin,tag=clocktower] at @s run tp @s ~ ~300 ~") < cleared,
 			"body models are whisked away first, so nobody sees them topple over");
 		Settings saved = Settings.defaults().withWorldJson(Files.readString(config.resolve(Settings.WORLD_FILE_NAME)), new ArrayList<>());
@@ -181,7 +172,7 @@ class CircleAndClockTest {
 		controller.kill(host, chat.seat("Player2"));
 		controller.execute(host, chat.seat("Player3"), true, "anvil");
 		ticks(5);
-		List<String> withBlocks = commandsMatching("block_state");
+		List<String> withBlocks = commands.matching("block_state");
 		assertTrue(withBlocks.size() >= 1, "the anvil and its chain (the cushions are entities, the clock is drawn with items)");
 		for (String command : withBlocks) {
 			assertFalse(command.contains("Name:") || command.contains("Properties:"), command);
@@ -222,7 +213,7 @@ class CircleAndClockTest {
 		// painted purple.)
 		String voteToken = Tokens.voteToken().written(null);
 		assertTrue(voteToken.contains("font:\"clocktower:token\""), voteToken);
-		String dead = commandsMatching("ct_label,tag=ct_s2").getLast();
+		String dead = commands.matching("ct_label,tag=ct_s2").getLast();
 		assertTrue(dead.contains("☠ Dead") && !dead.contains(voteToken), dead);
 		assertFalse(commands.stream().anyMatch(c -> c.contains("ghost vote")), "in no words");
 
@@ -240,40 +231,40 @@ class CircleAndClockTest {
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_label,tag=ct_s3") && c.contains("Marked for execution")));
 		assertTrue(chat.lastState(p(1).id()).aboutToDie() == 3, "players' screens show it too");
 		// Player2 voted from the grave: the vote is spent, and its token is beside the word without anyone putting it there.
-		String label = commandsMatching("ct_label,tag=ct_s2").getLast();
+		String label = commands.matching("ct_label,tag=ct_s2").getLast();
 		assertTrue(label.contains("☠ Dead") && label.contains(voteToken), label);
 	}
 
 	@Test
 	void theClockIsDrawnByTheModOrMadeOfBlocksForEveryone() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		String hand = commandsMatching("\"ct_hand\"").getFirst();
+		String hand = commands.matching("\"ct_hand\"").getFirst();
 		assertTrue(hand.startsWith("execute in minecraft:overworld run summon minecraft:item_display "), hand);
 		assertTrue(hand.contains("\"minecraft:item_model\":\"clocktower:clock_hand_long\""));
-		assertTrue(commandsMatching("\"ct_hour\"").getFirst().contains("clocktower:clock_hand_short"));
+		assertTrue(commands.matching("\"ct_hour\"").getFirst().contains("clocktower:clock_hand_short"));
 
 		commands.clear();
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, null, null, null, new SettingsChange.Clock(false))));
 		assertTrue(commands.contains("kill @e[tag=clocktower]"), "the circle is rebuilt");
-		assertTrue(commandsMatching("\"ct_hand\"").getFirst().contains("block_state:\"minecraft:gold_block\""));
-		assertTrue(commandsMatching("\"ct_hour\"").getFirst().contains("block_state:\"minecraft:iron_block\""), "the nominator's hand is grey");
-		assertTrue(commandsMatching("\"ct_hub\"").getFirst().contains("block_state:\"minecraft:netherite_block\""));
+		assertTrue(commands.matching("\"ct_hand\"").getFirst().contains("block_state:\"minecraft:gold_block\""));
+		assertTrue(commands.matching("\"ct_hour\"").getFirst().contains("block_state:\"minecraft:iron_block\""), "the nominator's hand is grey");
+		assertTrue(commands.matching("\"ct_hub\"").getFirst().contains("block_state:\"minecraft:netherite_block\""));
 		assertFalse(Settings.load(config.resolve(Settings.FILE_NAME), new ArrayList<>()).drawnClock(), "saved");
 	}
 
 	@Test
 	void theShortHandPointsAtTheNominatorAndTheLongHandGoesRoundFromTheNominee() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		assertTrue(commandsMatching("ct_hub").getFirst().contains("\"minecraft:item_model\":\"clocktower:clock_hub\""));
+		assertTrue(commands.matching("ct_hub").getFirst().contains("\"minecraft:item_model\":\"clocktower:clock_hub\""));
 		commands.clear();
 		// Both hands point north at first. A nomination sends them round clockwise.
 		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
 		ticks(30);
-		List<String> shortHand = commandsMatching("tp @e[tag=ct_hour");
+		List<String> shortHand = commands.matching("tp @e[tag=ct_hour");
 		assertEquals(1, shortHand.size());
 		assertTrue(shortHand.getFirst().endsWith(" 0.5 64.08 0.5 " + CircleStage.num(CircleStage.yawTowards(1, 5)) + " 0"), "the short hand points at the nominator");
 		// The long hand has more than a third of a turn to go: a display would take a short cut, so it goes in two steps.
-		List<String> longHand = commandsMatching("tp @e[tag=ct_hand");
+		List<String> longHand = commands.matching("tp @e[tag=ct_hand");
 		assertEquals(2, longHand.size(), longHand.toString());
 		assertTrue(longHand.getFirst().endsWith(" 0.5 64.02 0.5 252 0"), "half way first: " + longHand.getFirst());
 		assertTrue(longHand.getLast().endsWith(" 0.5 64.02 0.5 " + CircleStage.num(CircleStage.yawTowards(2, 5)) + " 0"), "the long hand at the nominee");
@@ -281,14 +272,14 @@ class CircleAndClockTest {
 		assertTrue(told >= 0 && told < commands.indexOf(longHand.getFirst()), "it is told how long the swing takes before it sets off");
 		commands.clear();
 		controller.startClock(host);
-		assertEquals(List.of(), commandsMatching("tp @e[tag=ct_hand"), "the clock starts where the long hand already is");
+		assertEquals(List.of(), commands.matching("tp @e[tag=ct_hand"), "the clock starts where the long hand already is");
 		ticks(61);
 		int move = controller.settings().vote().moveTicks();
-		assertEquals("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:" + move + "}", commandsMatching("ct_hand").getFirst(),
+		assertEquals("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:" + move + "}", commands.matching("ct_hand").getFirst(),
 			"it moves to the next player over the move time, then stops there");
-		assertTrue(commandsMatching("tp @e[tag=ct_hand").getFirst().endsWith(CircleStage.num(CircleStage.yawTowards(3, 5)) + " 0"),
+		assertTrue(commands.matching("tp @e[tag=ct_hand").getFirst().endsWith(CircleStage.num(CircleStage.yawTowards(3, 5)) + " 0"),
 			"then turns to the player after them");
-		assertEquals(List.of(), commandsMatching("tp @e[tag=ct_hour"), "the short hand stays on the nominator");
+		assertEquals(List.of(), commands.matching("tp @e[tag=ct_hour"), "the short hand stays on the nominator");
 	}
 
 	@Test
@@ -345,33 +336,33 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("execute as " + uuid + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
 		assertTrue(commands.stream().anyMatch(c -> c.startsWith("execute in minecraft:overworld run summon minecraft:mannequin 0.5 64 0.5 ")
 			&& c.contains("profile:{name:\"Player2\"}") && c.contains("\"ct_exec\"")), "their stand-in at the centre");
-		assertEquals(1, commandsMatching("\"ct_block\"").stream().filter(c -> c.contains("summon")).count(), "the block they kneel at");
+		assertEquals(1, commands.summons("ct_block").size(), "the block they kneel at");
 		ticks(200);
 		assertTrue(commands.contains("kill @e[tag=ct_exec]"));
 		// The executioner: a body model (a mannequin in the executioner's skin) with an axe, named for what it does. The
 		// animation pack raises the axe and strikes: the server never moves its arm.
-		String summon = commandsMatching("CustomName:\"Executioner.axe.dies\"").getFirst();
+		String summon = commands.matching("CustomName:\"Executioner.axe.dies\"").getFirst();
 		assertTrue(summon.contains("summon minecraft:mannequin") && summon.contains("profile:{texture:\"clocktower:entity/figure/executioner\",model:\"wide\"}")
 			&& summon.contains("mainhand:{id:\"minecraft:iron_axe\",count:1}"), summon);
-		assertEquals(0, commandsMatching("minecraft:armor_stand").size(), "no armor stands");
-		assertEquals(0, commandsMatching("Pose:{").size(), "no arm is posed by the server");
+		assertEquals(0, commands.matching("minecraft:armor_stand").size(), "no armor stands");
+		assertEquals(0, commands.matching("Pose:{").size(), "no arm is posed by the server");
 		// The stand-in kneels (it is lowered a step a tick, as the pack folds its legs back: hardly at first, so that its
 		// legs rest on the floor all the way down), is struck (it flashes red), and a pool of blood spreads.
-		List<Double> kneel = steps("ct_condemned");
+		List<Double> kneel = commands.steps("ct_condemned");
 		assertEquals(-Execution.KNEEL_DEPTH, kneel.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "down to kneeling: " + kneel);
 		assertEquals(Execution.KNEEL_DEPTH, Execution.kneelDepth(1), 1e-9);
 		assertTrue(kneel.stream().allMatch(step -> step < 0 && step > -0.1), kneel.toString());
 		assertTrue(kneel.size() < AxeExecution.KNEEL_TO - AxeExecution.KNEEL_FROM && -kneel.getFirst() < -kneel.get(kneel.size() / 2) / 3,
 			"not at all until the legs have turned a little, then slowly: " + kneel);
 		assertTrue(commands.contains("execute as @e[tag=ct_condemned,limit=1] run damage @s 1 minecraft:out_of_world"));
-		assertEquals(1, commandsMatching("\"ct_head\"").stream().filter(c -> c.contains("summon")).count(), "their head comes off");
-		assertEquals(1, commandsMatching("\"ct_pool\"").stream().filter(c -> c.contains("summon")).count());
-		assertTrue(commands.contains("kill @e[tag=ct_executioner,tag=ct_leaving]"));
-		assertTrue(commandsMatching("soul_fire_flame").size() == 1, "they died");
+		assertEquals(1, commands.summons("ct_head").size(), "their head comes off");
+		assertEquals(1, commands.summons("ct_pool").size());
+		assertTrue(commands.contains(gone("ct_executioner")));
+		assertTrue(commands.matching("soul_fire_flame").size() == 1, "they died");
 		int cageRemoved = commands.indexOf("kill @e[tag=ct_exec]");
 		List<String> after = commands.subList(cageRemoved, commands.size());
 		assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"), "their game mode back");
-		assertTrue(after.stream().anyMatch(c -> c.startsWith("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount")), "back to their cushion");
+		assertTrue(after.stream().anyMatch(c -> c.startsWith(sitsDown(p(2).id()))), "back to their cushion");
 	}
 
 	@Test
@@ -388,17 +379,17 @@ class CircleAndClockTest {
 		assertTrue(chat.received(p(1).id(), "Player2 does not die."), "said at the stroke");
 		ticks(200);
 		// The executioner and the stand-in have the names of the clips in which the axe stops and they get up again.
-		assertEquals(1, commandsMatching("CustomName:\"Executioner.axe.survives\"").size());
-		assertEquals(1, commandsMatching("CustomName:\"" + AxeExecution.BODY_AXE_SURVIVES + "\"").size());
-		List<Double> rise = steps("ct_condemned").stream().filter(step -> step > 0).toList();
+		assertEquals(1, commands.matching("CustomName:\"Executioner.axe.survives\"").size());
+		assertEquals(1, commands.matching("CustomName:\"" + AxeExecution.BODY_AXE_SURVIVES + "\"").size());
+		List<Double> rise = commands.steps("ct_condemned").stream().filter(step -> step > 0).toList();
 		assertEquals(Execution.KNEEL_DEPTH, rise.stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "they get up again: " + rise);
-		assertEquals(0, steps("ct_condemned").stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "back where they stood");
-		assertEquals(0, commandsMatching("\"ct_head\"").size(), "they keep their head");
-		assertEquals(0, commandsMatching("\"ct_pool\"").size(), "no blood");
-		assertEquals(1, commandsMatching("summon minecraft:item_display").stream().filter(c -> c.contains("totem_of_undying")).count(), "a totem pops out of them");
-		assertEquals(1, commandsMatching("spared!").size(), "they are spared");
-		assertEquals(1, commandsMatching("item.shield.block").size());
-		assertEquals(0, commandsMatching("soul_fire_flame").size());
+		assertEquals(0, commands.steps("ct_condemned").stream().mapToDouble(Double::doubleValue).sum(), 1e-9, "back where they stood");
+		assertEquals(0, commands.matching("\"ct_head\"").size(), "they keep their head");
+		assertEquals(0, commands.matching("\"ct_pool\"").size(), "no blood");
+		assertEquals(1, commands.matching("summon minecraft:item_display").stream().filter(c -> c.contains("totem_of_undying")).count(), "a totem pops out of them");
+		assertEquals(1, commands.matching("spared!").size(), "they are spared");
+		assertEquals(1, commands.matching("item.shield.block").size());
+		assertEquals(0, commands.matching("soul_fire_flame").size());
 	}
 
 	@Test
@@ -459,7 +450,7 @@ class CircleAndClockTest {
 		commands.clear();
 		ticks(Execution.END);
 		assertEquals(told, heardSince(p(1), before), "once: not again when the axe would have fallen");
-		assertEquals(List.of(), commandsMatching(Execution.EXEC), "nothing more of the show is played");
+		assertEquals(List.of(), commands.matching(Execution.EXEC), "nothing more of the show is played");
 	}
 
 	@Test
@@ -519,7 +510,7 @@ class CircleAndClockTest {
 		commands.clear();
 		controller.handleAction(host, new Action.CancelReveal());
 		for (int n = 1; n <= 5; n++) {
-			assertFalse(commandsMatching("execute as " + p(n).id() + " unless entity @s[tag=ct_seated] run ride @s mount ").isEmpty(),
+			assertFalse(commands.seating(p(n).id()).isEmpty(),
 				"everyone sits down again, in the circle as it was: Player" + n);
 		}
 		// The execution goes with the ending before its end is seen: the town hears now how it ended, and what followed.
@@ -528,7 +519,7 @@ class CircleAndClockTest {
 		commands.clear();
 		ticks(Execution.END);
 		assertEquals(told, heardSince(p(1), before), "once: not again when the axe would have fallen");
-		assertEquals(List.of(), commandsMatching(Execution.EXEC), "nothing more of the show is played");
+		assertEquals(List.of(), commands.matching(Execution.EXEC), "nothing more of the show is played");
 	}
 
 	@Test
@@ -656,19 +647,5 @@ class CircleAndClockTest {
 		assertTrue(problems.getLast().contains("must be one of random, reaper, crows, ghost, clock"));
 		assertTrue(Settings.defaults().nightDeaths().automatic());
 		assertTrue(Settings.defaults().drawnClock());
-	}
-
-	/** Records sounds. */
-	private static final class RecordingStage extends EmptyStage {
-		private final List<Sound> sounds = new ArrayList<>();
-
-		@Override
-		public void sound(UUID player, Sound sound) {
-			sounds.add(sound);
-		}
-
-		long sounds(Sound sound) {
-			return sounds.stream().filter(s -> s == sound).count();
-		}
 	}
 }

@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import static dev.clocktower.server.Commands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class NightDeathTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final List<String> commands = new ArrayList<>();
+	private final Commands commands = new Commands();
 	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
 	private final List<Actor> players = new ArrayList<>();
 	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
@@ -33,7 +34,7 @@ class NightDeathTest {
 		commands.clear();
 		players.clear();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new CircleStage(controller.settings(), commands::add));
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
 		controller.attachServer(new Players() {
 			@Override
 			public List<Person> online() {
@@ -62,10 +63,6 @@ class NightDeathTest {
 		}
 	}
 
-	private List<String> matching(String text) {
-		return commands.stream().filter(c -> c.contains(text)).toList();
-	}
-
 	@Test
 	void whoeverDiedInTheNightIsShownAtTheirSeatAtDawnOneAfterAnother() {
 		controller.kill(host, chat.seat("Player2"));
@@ -73,25 +70,25 @@ class NightDeathTest {
 		commands.clear();
 		controller.next(host); // dawn
 		ticks(NightDeath.DAWN_PAUSE - 1);
-		assertTrue(matching("ct_night").isEmpty(), "dawn breaks first");
+		assertTrue(commands.matching("ct_night").isEmpty(), "dawn breaks first");
 		ticks(6);
-		List<String> reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
+		List<String> reapers = commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
 		assertEquals(1, reapers.size(), "the first death starts after a pause");
 		assertTrue(reapers.getFirst().contains("\"ct_night_2\""), "Player2's, at seat 2");
 		// The reaper is a body model in the reaper's skin, with the mod's scythe in its hand.
 		assertTrue(reapers.getFirst().contains("summon minecraft:mannequin") && reapers.getFirst().contains("texture:\"clocktower:entity/figure/reaper\"")
 			&& reapers.getFirst().contains("\"minecraft:item_model\":\"clocktower:show_scythe\""), reapers.getFirst());
 		ticks(NightDeath.EVERY);
-		assertEquals(2, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
+		assertEquals(2, commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
 		assertTrue(commands.contains("kill @e[tag=ct_night_2]"), "and the first one's props are gone");
-		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
-			&& commands.indexOf("kill @e[tag=ct_night_2_body,tag=ct_leaving]") > commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~"),
+		assertTrue(commands.indexOf(whisked("ct_night_2_body")) >= 0
+			&& commands.indexOf(gone("ct_night_2_body")) > commands.indexOf(whisked("ct_night_2_body")),
 			"struck, they die slumped in their seat, and are taken away only when it ends");
 		// Their soul left the body: their own body model again, named as a soul.
-		String soul = matching("\"ct_night_2_soul\"").getFirst();
+		String soul = commands.matching("\"ct_night_2_soul\"").getFirst();
 		assertTrue(soul.contains("summon minecraft:mannequin") && soul.contains("profile:{name:\"Player2\"}")
 			&& soul.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), soul);
-		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
+		assertEquals(0, commands.matching("minecraft:armor_stand").size(), "no armor stands");
 		ticks(NightDeath.EVERY);
 		assertTrue(commands.contains("kill @e[tag=ct_night_3]"));
 		assertTrue(chat.lastState(host.id()).nightDeathsShown());
@@ -107,11 +104,11 @@ class NightDeathTest {
 		assertTrue(chat.received(players.get(0).id(), "Player3, Player2 died last night."), "in the order they died");
 		assertEquals(List.of("Player2", "Player3"), chat.lastState(host.id()).nightDeaths(), "the Storyteller's list goes round the circle");
 		ticks(NightDeath.DAWN_PAUSE + 5);
-		List<String> reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
+		List<String> reapers = commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
 		assertEquals(1, reapers.size());
 		assertTrue(reapers.getFirst().contains("\"ct_night_2\""), "Player2's death is shown first");
 		ticks(NightDeath.EVERY);
-		reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
+		reapers = commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
 		assertEquals(2, reapers.size());
 		assertTrue(reapers.getLast().contains("\"ct_night_3\""), "then Player3's");
 	}
@@ -128,9 +125,9 @@ class NightDeathTest {
 		assertTrue(chat.received(players.get(0).id(), "Player2, Player5 died last night."), "in the order they died");
 		assertEquals(List.of("Player5", "Player2"), chat.lastState(host.id()).nightDeaths(), "the Storyteller's list goes round the circle");
 		ticks(NightDeath.DAWN_PAUSE + 5);
-		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""), "Player5's death is shown first");
+		assertTrue(commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""), "Player5's death is shown first");
 		ticks(NightDeath.EVERY);
-		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getLast().contains("\"ct_night_2\""), "then Player2's");
+		assertTrue(commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getLast().contains("\"ct_night_2\""), "then Player2's");
 		ticks(NightDeath.EVERY);
 
 		controller.next(host); // night 2
@@ -141,8 +138,8 @@ class NightDeathTest {
 		assertTrue(chat.received(players.get(0).id(), "Player5, Player2 have come back to life."));
 		assertEquals(List.of("Player5", "Player2"), chat.lastState(host.id()).nightRevivals());
 		ticks(NightDeath.DAWN_PAUSE + 5);
-		assertFalse(matching("\"ct_revive_5\"").isEmpty(), "Player5 is seen coming back first");
-		assertTrue(matching("\"ct_revive_2\"").isEmpty());
+		assertFalse(commands.matching("\"ct_revive_5\"").isEmpty(), "Player5 is seen coming back first");
+		assertTrue(commands.matching("\"ct_revive_2\"").isEmpty());
 	}
 
 	@Test
@@ -152,23 +149,23 @@ class NightDeathTest {
 		commands.clear();
 		controller.next(host);
 		ticks(45 + NightDeath.EVERY);
-		List<String> crows = matching("summon minecraft:parrot");
+		List<String> crows = commands.matching("summon minecraft:parrot");
 		assertEquals(3, crows.size());
 		// Grey parrots named "Crow" (the pack paints those black), which do nothing by themselves and drop nothing.
 		assertTrue(crows.stream().allMatch(c -> c.contains("CustomName:\"" + CircleStage.CROW_NAME + "\"") && c.contains("Variant:4")
 			&& c.contains("NoAI:1b") && c.contains("DeathLootTable:\"minecraft:empty\"")), crows.toString());
 		// They are flown by setting where they are, never by /tp (which would land them, and fold their wings).
-		assertFalse(matching("data merge entity @e[tag=ct_night_2_crow0,limit=1] {Pos:[").isEmpty());
-		assertTrue(matching("tp @e[tag=ct_night_2_crow").isEmpty());
-		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_crows,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
-			&& commands.indexOf("kill @e[tag=ct_night_2_crows,tag=ct_leaving]") > commands.indexOf("execute as @e[tag=ct_night_2_crows,tag=!ct_leaving] at @s run tp @s ~ ~300 ~"),
+		assertFalse(commands.matching("data merge entity @e[tag=ct_night_2_crow0,limit=1] {Pos:[").isEmpty());
+		assertTrue(commands.matching("tp @e[tag=ct_night_2_crow").isEmpty());
+		assertTrue(commands.indexOf(whisked("ct_night_2_crows")) >= 0
+			&& commands.indexOf(gone("ct_night_2_crows")) > commands.indexOf(whisked("ct_night_2_crows")),
 			"gone without a death scene");
 		// The player dies slumped in their seat, and stays there until the show ends: not Minecraft's own death, which
 		// would tip them over through the arm of the chair and puff them into smoke.
-		assertTrue(commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~") >= 0
-			&& commands.indexOf("kill @e[tag=ct_night_2_body,tag=ct_leaving]") > commands.indexOf("execute as @e[tag=ct_night_2_body,tag=!ct_leaving] at @s run tp @s ~ ~300 ~"),
+		assertTrue(commands.indexOf(whisked("ct_night_2_body")) >= 0
+			&& commands.indexOf(gone("ct_night_2_body")) > commands.indexOf(whisked("ct_night_2_body")),
 			"their body too");
-		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
+		assertEquals(0, commands.matching("minecraft:armor_stand").size(), "no armor stands");
 
 		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
@@ -178,10 +175,10 @@ class NightDeathTest {
 		commands.clear();
 		controller.next(host);
 		ticks(45 + NightDeath.EVERY);
-		String ghost = matching("\"ct_night_2_ghost\"").getFirst();
+		String ghost = commands.matching("\"ct_night_2_ghost\"").getFirst();
 		assertTrue(ghost.contains("summon minecraft:mannequin") && ghost.contains("profile:{name:\"Player2\"}")
 			&& ghost.contains("CustomName:\"" + CircleStage.SOUL_NAME + "\""), ghost);
-		assertEquals(0, matching("minecraft:armor_stand").size(), "no armor stands");
+		assertEquals(0, commands.matching("minecraft:armor_stand").size(), "no armor stands");
 	}
 
 	@Test
@@ -190,11 +187,11 @@ class NightDeathTest {
 		controller.kill(host, chat.seat("Player3"));
 		controller.next(host);
 		ticks(200);
-		assertTrue(matching("ct_night").isEmpty(), "nothing at dawn");
+		assertTrue(commands.matching("ct_night").isEmpty(), "nothing at dawn");
 		assertFalse(chat.lastState(host.id()).nightDeathsShown(), "the grimoire offers the button");
 		controller.handleAction(host, new Action.ShowNightDeaths());
 		ticks(5);
-		assertEquals(1, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size());
+		assertEquals(1, commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size());
 		assertTrue(chat.lastState(host.id()).nightDeathsShown());
 	}
 
@@ -229,14 +226,13 @@ class NightDeathTest {
 		controller.kill(host, chat.seat("Player5"));
 		controller.next(host);
 		ticks(200);
-		assertTrue(matching("ct_night").isEmpty(), "nobody is there to see it");
+		assertTrue(commands.matching("ct_night").isEmpty(), "nobody is there to see it");
 		controller.handleAction(host, new Action.SeatEveryone());
 		ticks(NightDeath.DAWN_PAUSE - 1);
-		assertTrue(matching("ct_night").isEmpty(), "everyone sits down first");
+		assertTrue(commands.matching("ct_night").isEmpty(), "everyone sits down first");
 		ticks(6);
-		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""));
-		assertTrue(matching("summon").stream().anyMatch(c -> c.contains("\"ct_standin_s" + chat.seat("Player1") + "\"")),
-			"the town watches it, back in their seats: a stand-in in each");
+		assertTrue(commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""));
+		assertFalse(commands.summons("ct_standin_s" + chat.seat("Player1")).isEmpty(), "the town watches it, back in their seats: a stand-in in each");
 	}
 
 	@Test
@@ -249,14 +245,14 @@ class NightDeathTest {
 		commands.clear();
 		controller.next(host); // dusk: Player2 is executed, in a square nobody is in
 		ticks(Execution.END + 5);
-		assertTrue(matching("ct_standin_s").isEmpty(), "no stand-in sits in for anyone: nobody watches from the circle");
+		assertTrue(commands.matching("ct_standin_s").isEmpty(), "no stand-in sits in for anyone: nobody watches from the circle");
 		for (Actor player : players) {
 			if (player.name().equals("Player2")) {
 				continue;
 			}
 			String as = "execute as " + player.id() + " ";
-			assertTrue(matching(as + "unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(), player.name() + " stays at home");
-			assertTrue(matching(as + "unless entity @s[tag=ct_seated] run ride @s mount ").isEmpty(), player.name() + " isn't sat down in the circle");
+			assertTrue(commands.matching(as + "unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(), player.name() + " stays at home");
+			assertTrue(commands.seating(player.id()).isEmpty(), player.name() + " isn't sat down in the circle");
 		}
 	}
 
@@ -270,14 +266,50 @@ class NightDeathTest {
 		ticks(20);
 		commands.clear();
 		controller.handleAction(host, new Action.EveryoneHome());
-		assertTrue(matching(uuid).isEmpty(), "they are left watching");
+		assertTrue(commands.matching(uuid).isEmpty(), "they are left watching");
 		ticks(Execution.END + 5);
 		int restored = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
-		List<String> home = matching("run tp " + uuid + " ");
+		List<String> home = commands.matching("run tp " + uuid + " ");
 		assertEquals(1, home.size(), "then they go home, like everyone else");
 		assertTrue(home.getFirst().endsWith(" 30.5 64 30.5 0 0"), "looking the way their home's spot keeps: " + home.getFirst());
 		assertTrue(restored >= 0 && commands.indexOf(home.getFirst()) > restored, "with their game mode back first");
-		assertTrue(matching("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount").isEmpty(), "and aren't sat in the circle alone");
+		assertTrue(commands.seating(players.get(1).id()).isEmpty(), "and aren't sat in the circle alone");
+	}
+
+	@Test
+	void anExecutionAtDuskWhileEveryoneIsAtHomeFetchesTheCondemnedAloneAndSendsThemHomeAfter() {
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		UUID condemned = players.get(0).id();
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Mark(chat.seat("Player1")));
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.EveryoneHome());
+		commands.clear();
+		controller.next(host); // dusk: Player1 is executed, in a square nobody else is in
+		ticks(1);
+		assertFalse(commands.matching("execute as " + condemned + " unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(),
+			"they alone watch it");
+		assertTrue(commands.matching("ct_standin_s").isEmpty(), "nobody else is fetched to the circle");
+		ticks(Execution.END + 5);
+		List<String> home = commands.matching("run tp " + condemned + " ");
+		assertEquals(1, home.size(), "then they go back home: " + home);
+		assertTrue(home.getFirst().endsWith(" 30.5 64 30.5 0 0"), "to their home's spot: " + home.getFirst());
+		assertTrue(commands.seating(condemned).isEmpty(), "and aren't sat in the circle alone");
+	}
+
+	@Test
+	void whileTheTownIsInTheSquareAShowEndsWithEveryoneSatDownThoughTheirSeatsHaveHomes() {
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.SetTownSpot("home", 1, false));
+		controller.next(host); // day
+		commands.clear();
+		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		ticks(Execution.END + 5);
+		// One who watched it, and the condemned: both their seats have a home.
+		for (Actor player : players.subList(0, 2)) {
+			assertTrue(commands.matching("run tp " + player.id() + " ").isEmpty(), player.name() + " isn't sent home");
+			assertFalse(commands.seating(player.id()).isEmpty(), player.name() + " sits down in the circle again");
+		}
 	}
 
 	@Test
@@ -290,7 +322,7 @@ class NightDeathTest {
 		controller.next(host); // night 2
 		controller.next(host); // dawn 2
 		ticks(200);
-		assertTrue(matching("ct_night").isEmpty());
+		assertTrue(commands.matching("ct_night").isEmpty());
 	}
 
 	@Test
@@ -306,7 +338,7 @@ class NightDeathTest {
 			ticks(45 + NightDeath.EVERY);
 			// (Reviving the player for the next round plays its own show; only this death's props are looked at.)
 			// (So are the stand-ins that sit in the others' seats while they watch.)
-			List<String> summons = matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"") && !c.contains("\"ct_standin\"")).toList();
+			List<String> summons = commands.matching("summon ").stream().filter(c -> !c.contains("\"ct_revive\"") && !c.contains("\"ct_standin\"")).toList();
 			assertFalse(summons.isEmpty(), style + " shows something");
 			// Their stand-in sits in their seat; on the clock tower it stands on top of the tower behind it instead.
 			assertEquals(style != NightDeathStyle.CLOCK,
