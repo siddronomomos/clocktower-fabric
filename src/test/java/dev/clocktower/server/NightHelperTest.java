@@ -366,6 +366,40 @@ class NightHelperTest {
 	}
 
 	@Test
+	void anExecutionAnAbilityCalledForIsShownAsADeath() {
+		begin("tb", "virgin", "poisoner", "washerwoman", "imp", "empath");
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Nominate(3, 1));
+		commands.clear();
+		apply("Execute Player3 (Townsfolk nominated the Virgin)");
+		for (int i = 0; i < 200; i++) {
+			controller.tick();
+		}
+		assertTrue(commands.stream().anyMatch(c -> c.contains("CustomName:\"Executioner.axe.dies\"")), "the axe falls");
+		assertTrue(commands.stream().noneMatch(c -> c.contains("CustomName:\"Executioner.axe.survives\"")));
+	}
+
+	@Test
+	void anExecutionAnAbilityCalledForOnSomeoneWhoHasDiedSinceIsShownWithoutADeath() {
+		begin("tb", "virgin", "poisoner", "washerwoman", "imp", "empath");
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Nominate(3, 1));
+		controller.kill(host, chat.seat("Player3"));
+		commands.clear();
+		apply("Execute Player3 (Townsfolk nominated the Virgin)");
+		for (int i = 0; i < 200; i++) {
+			controller.tick();
+		}
+		assertTrue(commands.stream().anyMatch(c -> c.contains("CustomName:\"Executioner.axe.survives\"")), "the axe is stopped short");
+		assertTrue(commands.stream().noneMatch(c -> c.contains("CustomName:\"Executioner.axe.dies\"")));
+		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).contains("Player3 was already dead."));
+		assertTrue(chat.received(players.get(0).id(), "Player3 is executed."));
+		assertFalse(chat.received(players.get(0).id(), "Player3 dies."), "nobody dies twice");
+	}
+
+	@Test
 	void theMayorsWinWaitsToBeAppliedAsNightFalls() {
 		begin("tb", "mayor", "poisoner", "washerwoman", "imp", "empath");
 		controller.next(host); // day 1
@@ -472,6 +506,31 @@ class NightHelperTest {
 		assertTrue(seat(3).alive());
 		controller.next(host);
 		assertEquals(Phase.NIGHT, state().phase());
+	}
+
+	@Test
+	void afterTheDaysExecutionDuskExecutesNobodyAndWarnsOfNobody() {
+		begin("bmr", "pacifist", "devilsadvocate", "chambermaid", "po", "innkeeper");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
+		apply("Place \"Survives Execution\" on Player3 (until dusk)");
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Execute(1, true, null)); // executed, and lives
+		controller.handleAction(host, new Action.Mark(3));
+		controller.next(host); // dusk: today has had its execution
+		assertNull(state().warning(), "nobody would be executed, so there is nothing to warn of");
+		assertEquals(Phase.NIGHT, state().phase());
+		assertTrue(seat(3).alive(), "marked, and not executed");
+	}
+
+	@Test
+	void markedInTheNightTheDevilsAdvocatesPlayerIsNotWarnedOfAtDawn() {
+		begin("bmr", "pacifist", "devilsadvocate", "chambermaid", "po", "innkeeper");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
+		apply("Place \"Survives Execution\" on Player3 (until dusk)");
+		controller.handleAction(host, new Action.Mark(3));
+		controller.next(host); // dawn: there is no execution to warn of
+		assertNull(state().warning());
+		assertEquals(Phase.DAY, state().phase());
 	}
 
 	@Test

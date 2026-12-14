@@ -85,6 +85,15 @@ class WinConditionTest {
 	}
 
 	@Test
+	void duskThatMeetsAWinSaysTheDayStaysOpen() {
+		Game game = dayOne(7);
+		game.markForExecution(7);
+		assertEquals(new PhaseChange.Dusk(new ExecutionResult(game.seat(7), ExecutionResult.Outcome.DIED), false), game.advancePhase());
+		game.dismissWin();
+		assertEquals(new PhaseChange.Dusk(null, true), game.advancePhase(), "no second execution; night falls");
+	}
+
+	@Test
 	void goodWinIsProposedWhenTheDemonDiesAtNight() {
 		Game game = startedGame(7);
 		game.kill(7, DeathCause.NIGHT_KILL);
@@ -160,6 +169,40 @@ class WinConditionTest {
 		});
 		game.execute(3, true);
 		assertEquals(new GameResult(Team.EVIL, "A special character was executed."), game.pendingWin().orElseThrow());
+	}
+
+	@Test
+	void anExecutionThatEndsTheGameInAHookDoesNothingMoreToThePlayer() {
+		GameListener endsTheGame = new GameListener() {
+			@Override
+			public void onExecution(Game g, Seat seat) {
+				g.declareWinner(Team.EVIL, "A special character was executed.");
+			}
+		};
+		Game game = dayOne(7);
+		game.addListener(endsTheGame);
+		assertEquals(new ExecutionResult(game.seat(3), ExecutionResult.Outcome.SPARED), game.execute(3, true));
+		assertTrue(game.seat(3).isAlive());
+		assertEquals(Phase.ENDED, game.phase());
+
+		Game dead = dayOne(7);
+		dead.kill(3, DeathCause.DAY_KILL);
+		dead.addListener(endsTheGame);
+		assertEquals(new ExecutionResult(dead.seat(3), ExecutionResult.Outcome.ALREADY_DEAD), dead.execute(3, true), "they were dead before it");
+	}
+
+	@Test
+	void duskWhoseExecutionEndsTheGameInAHookSaysNightDidNotFall() {
+		Game game = dayOne(7);
+		game.addListener(new GameListener() {
+			@Override
+			public void onExecution(Game g, Seat seat) {
+				g.declareWinner(Team.EVIL, "A special character was executed.");
+			}
+		});
+		game.markForExecution(3);
+		assertEquals(new PhaseChange.Dusk(new ExecutionResult(game.seat(3), ExecutionResult.Outcome.SPARED), false), game.advancePhase());
+		assertEquals(Phase.ENDED, game.phase());
 	}
 
 	@Test

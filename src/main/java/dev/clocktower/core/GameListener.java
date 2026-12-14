@@ -2,8 +2,10 @@ package dev.clocktower.core;
 
 /**
  * Hook for character abilities that react to game events. Listeners run before
- * the engine checks for a winner, so an ability that, for example, passes on
- * the Demon role can act before the game ends.
+ * the engine checks for a winner, and the check asks them two things: whether a
+ * dead player only looks dead, and whether the game plays on without a Demon.
+ * The mod's abilities never change the game from a hook: they suggest, and the
+ * Storyteller applies.
  *
  * <p>If a listener throws, the engine reports the error to the Storyteller and
  * carries on; one broken ability can't crash the server or stop the game.

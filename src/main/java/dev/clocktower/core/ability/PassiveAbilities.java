@@ -97,7 +97,7 @@ final class PassiveAbilities {
 	}
 
 	/**
-	 * Mayor: a day that ends with no execution and only so many players alive wins the game for their team, proposed
+	 * Mayor: a day that ends with no execution and only so many players alive wins the game for their team, suggested
 	 * as night falls. With {@code bounce}, a kill on them at night is flagged: who dies is the Storyteller's call.
 	 */
 	static Ability noExecutionWins(Abilities.Settings s) {

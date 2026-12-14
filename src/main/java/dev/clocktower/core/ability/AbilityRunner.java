@@ -3,6 +3,7 @@ package dev.clocktower.core.ability;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Distribution;
+import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameListener;
 import dev.clocktower.core.GameRuleException;
@@ -368,12 +369,17 @@ public final class AbilityRunner implements GameListener {
 		}
 	}
 
-	/** The Storyteller applies a suggestion. */
-	public void apply(int suggestionId) {
+	/**
+	 * The Storyteller applies a suggestion.
+	 *
+	 * @return the execution it carried out, if the suggestion called for one
+	 */
+	public Optional<ExecutionResult> apply(int suggestionId) {
 		Suggestion suggestion = pending.get(suggestionId);
 		if (suggestion == null) {
 			throw new GameRuleException("There is no waiting suggestion " + suggestionId + ".");
 		}
+		ExecutionResult executed = null;
 		switch (suggestion.effect()) {
 			case Suggestion.PlaceToken t -> {
 				ReminderToken token = game.placeReminder(t.sourceRoleId(), t.label(), t.seatId(), t.tokenEffect());
@@ -421,7 +427,7 @@ public final class AbilityRunner implements GameListener {
 				if (game.currentVote().map(vote -> vote.id() == e.nominationId()).orElse(false)) {
 					game.cancelVote();
 				}
-				game.execute(e.seatId(), true, true);
+				executed = game.execute(e.seatId(), true, true);
 			}
 			case Suggestion.Revive r -> {
 				if (game.seat(r.seatId()).isAlive()) {
@@ -459,6 +465,7 @@ public final class AbilityRunner implements GameListener {
 		}
 		pending.remove(suggestionId);
 		dropAlternativesOf(suggestionId);
+		return Optional.ofNullable(executed);
 	}
 
 	/** A win waiting because the Demon died is dismissed: an applied suggestion says the game goes on. */

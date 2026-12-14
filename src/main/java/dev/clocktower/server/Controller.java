@@ -8,6 +8,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DataValidationException;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Distribution;
+import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameResult;
 import dev.clocktower.core.GameRuleException;
@@ -16,6 +17,7 @@ import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -1794,18 +1796,16 @@ public final class Controller {
 				session.nightHelper.readyStep();
 				return;
 			}
-			Optional<Seat> executed = effect instanceof Suggestion.Execute execute ? session.game.findSeat(execute.seatId()) : Optional.empty();
 			Optional<Seat> revived = effect instanceof Suggestion.Revive revive ? session.game.findSeat(revive.seatId()) : Optional.empty();
-			boolean wasAlive = executed.map(Seat::isAlive).orElse(false);
 			boolean wasOver = session.game.result().isPresent();
-			session.nightHelper.apply(suggestionId);
+			Optional<ExecutionResult> executed = session.nightHelper.apply(suggestionId);
 			reply(actor, Line.Kind.FEEDBACK, "Done.");
 			if (executed.isPresent()) {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
 				session.day.stopClock();
-				play(new Stage.Scene.Executed(seatView(executed.get()), wasAlive && !executed.get().isAlive(), executionStyle(null)));
+				play(new Stage.Scene.Executed(seatView(executed.get().seat()), executed.get().died(), executionStyle(null)));
 			}
-			if (revived.isPresent() && revived.get().isAlive() && !session.game.phase().isNight()) {
+			if (revived.isPresent() && !session.game.phase().isNight()) {
 				// Back to life by an ability, by day: shown at their seat, as when the Storyteller revives someone.
 				// (In the night, the Professor's: the town learns of it at dawn, and sees it then.)
 				play(new Stage.Scene.Revived(seatView(revived.get())));
@@ -1836,29 +1836,26 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Game game = session.game;
-			Optional<Seat> executing = game.phase() == Phase.DAY && !game.executedToday() ? game.aboutToDie() : Optional.empty();
 			// Dusk would execute them, and they would die: a warning if something says they shouldn't (a Devil's Advocate).
-			RuleWarning.check(executing.map(seat -> session.runner.executionWarnings(seat.id())).orElse(List.of()), override);
-			boolean wasAlive = executing.map(Seat::isAlive).orElse(false);
-			Phase before = game.phase();
-			game.advancePhase();
+			RuleWarning.check(game.duskWouldExecute().map(seat -> session.runner.executionWarnings(seat.id())).orElse(List.of()), override);
+			PhaseChange change = game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
 			// The night helper starts each phase afresh (and by day, the night's cards and a Grimoire being shown go).
 			session.nightHelper.newPhase();
-			session.day.newPhase(before);
-			Stage.Scene scene;
-			if (game.phase() == Phase.DAY && before.isNight()) {
-				scene = dawn();
-			} else {
-				if (game.phase().isNight()) {
-					session.nightDeaths = List.of();
-					session.nightRevivals = List.of();
-					session.nightDeathsShown = true;
+			session.day.newPhase(change);
+			Stage.Scene scene = switch (change) {
+				case PhaseChange.Dawn told -> dawn(told);
+				case PhaseChange.Dusk dusk -> {
+					if (dusk.nightFell()) {
+						session.nightDeaths = List.of();
+						session.nightRevivals = List.of();
+						session.nightDeathsShown = true;
+					}
+					Stage.Scene.Executed executed = dusk.executed() == null ? null
+						: new Stage.Scene.Executed(seatView(dusk.executed().seat()), dusk.executed().died(), shown);
+					yield new Stage.Scene.Dusk(dusk.nightFell() && !session.town.atHome() ? seatViews() : List.of(), executed);
 				}
-				Stage.Scene.Executed executed = executing.isPresent() && game.executedToday()
-					? new Stage.Scene.Executed(seatView(executing.get()), wasAlive && !executing.get().isAlive(), shown) : null;
-				scene = new Stage.Scene.Dusk(game.phase() == Phase.NIGHT && !session.town.atHome() ? seatViews() : List.of(), executed);
-			}
+			};
 			if (scene != null) {
 				play(scene);
 			} else {
@@ -1902,9 +1899,8 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
-			boolean wasDead = !seat.isAlive();
 			session.game.revive(seat.id(), quiet);
-			if (wasDead && seat.isAlive() && !quiet && !session.game.phase().isNight()) {
+			if (!quiet && !session.game.phase().isNight()) {
 				play(new Stage.Scene.Revived(seatView(seat)));
 			}
 		});
@@ -1926,13 +1922,12 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
-			boolean wasAlive = seat.isAlive();
 			if (dies) {
 				// Something says they shouldn't die of it (a Devil's Advocate, a Sailor): a warning, and theirs to decide.
 				RuleWarning.check(session.runner.executionWarnings(seat.id()), override);
 			}
-			session.game.execute(seat.id(), dies, override);
-			play(new Stage.Scene.Executed(seatView(seat), wasAlive && !seat.isAlive(), executionStyle(style)));
+			ExecutionResult executed = session.game.execute(seat.id(), dies, override);
+			play(new Stage.Scene.Executed(seatView(seat), executed.died(), executionStyle(style)));
 		});
 	}
 
@@ -1945,14 +1940,9 @@ public final class Controller {
 	 *
 	 * @return last night, to be shown now; null when it isn't
 	 */
-	private Stage.Scene.LastNight dawn() {
-		Set<Integer> aliveAtNightfall = session.game.aliveAtNightfall();
-		session.nightDeaths = session.game.seats().stream()
-			.filter(seat -> !seat.isAlive() && aliveAtNightfall.contains(seat.id()))
-			.map(Seat::id).toList();
-		session.nightRevivals = session.game.seats().stream()
-			.filter(seat -> seat.isAlive() && !aliveAtNightfall.contains(seat.id()))
-			.map(Seat::id).toList();
+	private Stage.Scene.LastNight dawn(PhaseChange.Dawn told) {
+		session.nightDeaths = session.game.seats().stream().filter(told.died()::contains).map(Seat::id).toList();
+		session.nightRevivals = told.returned().stream().map(Seat::id).toList();
 		session.nightDeathsShown = session.nightDeaths.isEmpty() && session.nightRevivals.isEmpty();
 		if (!session.nightDeathsShown && settings.nightDeaths().automatic() && !session.town.atHome()) {
 			return lastNight(true);

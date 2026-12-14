@@ -3,8 +3,10 @@ package dev.clocktower.core.ability;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Caveats;
+import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
@@ -247,6 +249,28 @@ class BadMoonRisingTest {
 		t.game().execute(4, true);
 		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "executed again, they are dead");
 		assertEquals(List.of(), waiting(t), "and nothing more is suggested");
+	}
+
+	@Test
+	void aZombuulExecutedAgainWasDeadAlready() {
+		Table t = Table.of("pacifist", "assassin", "chambermaid", "zombuul", "tealady", "gossip").start().next();
+		assertEquals(new ExecutionResult(t.seat(4), ExecutionResult.Outcome.DIED), t.game().execute(4, true), "for all the game can tell");
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.next().next();
+		assertEquals(new ExecutionResult(t.seat(4), ExecutionResult.Outcome.ALREADY_DEAD), t.game().execute(4, true));
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "this time they are dead");
+	}
+
+	@Test
+	void aZombuulMarkedForExecutionAgainDiesForGoodAtDusk() {
+		Table t = Table.of("pacifist", "assassin", "chambermaid", "zombuul", "tealady", "gossip").start().next();
+		t.game().execute(4, true);
+		t.applyAll(); // it lives on, dead to everyone's eyes
+		t.next().next();
+		t.game().markForExecution(4);
+		assertEquals(new PhaseChange.Dusk(new ExecutionResult(t.seat(4), ExecutionResult.Outcome.ALREADY_DEAD), false), t.game().advancePhase(),
+			"as when executed by hand: the day stays open for the win");
+		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner(), "this time they are dead");
 	}
 
 	@Test

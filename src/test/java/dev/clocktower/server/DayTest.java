@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
-import dev.clocktower.core.Phase;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.script.Script;
 import dev.clocktower.server.Day.Event;
@@ -50,9 +49,7 @@ class DayTest {
 
 	/** Dawn or dusk, as the Storyteller's "next" does it. */
 	private void next() {
-		Phase before = game.phase();
-		game.advancePhase();
-		day.newPhase(before);
+		day.newPhase(game.advancePhase());
 	}
 
 	private int seat(int n) {
@@ -230,6 +227,18 @@ class DayTest {
 
 		next(); // day 2
 		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, -1), day.timer());
+	}
+
+	@Test
+	void aDuskThatKeepsTheDayOpenForAWinLeavesThePartOfTheDayAsItWas() {
+		day.startNominations();
+		DayTimer nominations = day.timer();
+		game.markForExecution(seat(4)); // the Imp
+		told();
+		next(); // dusk
+		assertTrue(game.pendingWin().isPresent(), "good's win waits for the Storyteller, and it stays day");
+		assertEquals(nominations, day.timer());
+		assertFalse(told().contains("Talk to anyone, privately or publicly."), "no new day begins");
 	}
 
 	@Test

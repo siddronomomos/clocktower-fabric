@@ -136,6 +136,54 @@ class ScenesTest {
 	}
 
 	@Test
+	void aDeadPlayerIsExecutedWithoutDyingAgain() {
+		controller.next(host); // day 1
+		controller.kill(host, 2);
+		played.clear();
+		int heard = chat.texts(host.id(), Line.Kind.PUBLIC).size();
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		Stage.Scene.Executed executed = assertInstanceOf(Stage.Scene.Executed.class, played.getLast());
+		assertEquals(1, played.size());
+		assertEquals(2, executed.seat().seatId());
+		assertFalse(executed.seat().alive());
+		assertFalse(executed.dies(), "they were dead already");
+		List<String> told = chat.texts(host.id(), Line.Kind.PUBLIC);
+		assertEquals(List.of("Player2 is executed."), told.subList(heard, told.size()));
+		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).contains("Player2 was already dead."));
+		// It is the day's execution all the same.
+		controller.handleAction(host, new Action.Execute(3, false, "axe"));
+		assertEquals(List.of("There has already been an execution today."), chat.lastState(host.id()).warning().lines());
+		assertEquals(1, played.size());
+	}
+
+	@Test
+	void atDuskADeadPlayerMarkedForExecutionIsExecutedWithoutDyingAgain() {
+		controller.next(host); // day 1
+		controller.kill(host, 2);
+		controller.handleAction(host, new Action.Mark(2));
+		played.clear();
+		controller.next(host); // dusk
+		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, played.getLast());
+		assertEquals(1, played.size());
+		assertEquals(List.of(1, 2, 3, 4, 5), seatIds(dusk.seated()), "night falls all the same");
+		assertEquals(2, dusk.executed().seat().seatId());
+		assertFalse(dusk.executed().dies(), "they were dead already");
+	}
+
+	@Test
+	void atDuskAnExecutionThatMeetsAWinLeavesTheTownWhereItIs() {
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Mark(4)); // the Imp
+		played.clear();
+		controller.next(host); // dusk: good's win waits for the Storyteller, and it stays day
+		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, played.getLast());
+		assertEquals(1, played.size());
+		assertEquals(List.of(), dusk.seated(), "nobody sits down for a night that hasn't fallen");
+		assertEquals(4, dusk.executed().seat().seatId());
+		assertTrue(dusk.executed().dies());
+	}
+
+	@Test
 	void anEndingTakenBackSitsEveryoneDownAgain() {
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins

@@ -23,7 +23,15 @@ class NightDeathTest {
 
 	@BeforeEach
 	void setUp() {
+		newGame();
+		controller.start(host);
+	}
+
+	/** A game of five on Trouble Brewing, its circle laid and the night's deaths shown by the reaper: not started. */
+	private void newGame() {
 		chat = new FakeMessenger();
+		commands.clear();
+		players.clear();
 		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
 		controller.attachStage(new CircleStage(controller.settings(), commands::add));
 		controller.attachServer(new Players() {
@@ -46,7 +54,6 @@ class NightDeathTest {
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "reaper"))));
-		controller.start(host);
 	}
 
 	private void ticks(int n) {
@@ -89,6 +96,53 @@ class NightDeathTest {
 		assertTrue(commands.contains("kill @e[tag=ct_night_3]"));
 		assertTrue(chat.lastState(host.id()).nightDeathsShown());
 		assertEquals(List.of("Player2", "Player3"), chat.lastState(host.id()).nightDeaths());
+	}
+
+	@Test
+	void theChatNamesTheDeadAsTheyDiedAndTheirDeathsAreShownRoundTheCircle() {
+		controller.kill(host, chat.seat("Player3"));
+		controller.kill(host, chat.seat("Player2"));
+		commands.clear();
+		controller.next(host); // dawn
+		assertTrue(chat.received(players.get(0).id(), "Player3, Player2 died last night."), "in the order they died");
+		assertEquals(List.of("Player2", "Player3"), chat.lastState(host.id()).nightDeaths(), "the Storyteller's list goes round the circle");
+		ticks(NightDeath.DAWN_PAUSE + 5);
+		List<String> reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
+		assertEquals(1, reapers.size());
+		assertTrue(reapers.getFirst().contains("\"ct_night_2\""), "Player2's death is shown first");
+		ticks(NightDeath.EVERY);
+		reapers = matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"");
+		assertEquals(2, reapers.size());
+		assertTrue(reapers.getLast().contains("\"ct_night_3\""), "then Player3's");
+	}
+
+	@Test
+	void lastNightGoesRoundTheCircleNotBySeatNumber() {
+		newGame();
+		controller.handleAction(host, new Action.MoveSeat(chat.seat("Player5"), 0)); // Player5 sits first in the circle
+		controller.start(host);
+		controller.kill(host, chat.seat("Player2"));
+		controller.kill(host, chat.seat("Player5"));
+		commands.clear();
+		controller.next(host); // dawn
+		assertTrue(chat.received(players.get(0).id(), "Player2, Player5 died last night."), "in the order they died");
+		assertEquals(List.of("Player5", "Player2"), chat.lastState(host.id()).nightDeaths(), "the Storyteller's list goes round the circle");
+		ticks(NightDeath.DAWN_PAUSE + 5);
+		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getFirst().contains("\"ct_night_5\""), "Player5's death is shown first");
+		ticks(NightDeath.EVERY);
+		assertTrue(matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").getLast().contains("\"ct_night_2\""), "then Player2's");
+		ticks(NightDeath.EVERY);
+
+		controller.next(host); // night 2
+		controller.revive(host, chat.seat("Player2"));
+		controller.revive(host, chat.seat("Player5"));
+		commands.clear();
+		controller.next(host); // dawn
+		assertTrue(chat.received(players.get(0).id(), "Player5, Player2 have come back to life."));
+		assertEquals(List.of("Player5", "Player2"), chat.lastState(host.id()).nightRevivals());
+		ticks(NightDeath.DAWN_PAUSE + 5);
+		assertFalse(matching("\"ct_revive_5\"").isEmpty(), "Player5 is seen coming back first");
+		assertTrue(matching("\"ct_revive_2\"").isEmpty());
 	}
 
 	@Test
@@ -141,6 +195,30 @@ class NightDeathTest {
 		controller.handleAction(host, new Action.ShowNightDeaths());
 		ticks(5);
 		assertEquals(1, matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size());
+		assertTrue(chat.lastState(host.id()).nightDeathsShown());
+	}
+
+	@Test
+	void whileTheDayStaysOpenForAWinLastNightIsStillThereToShow() {
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(false, null))));
+		controller.kill(host, chat.seat("Player5"));
+		controller.next(host); // dawn
+		controller.handleAction(host, new Action.Mark(chat.seat("Player4")));
+		controller.next(host); // dusk: the Demon is executed, and it stays day until the Storyteller rules on the win
+		assertNotNull(chat.lastState(host.id()).pendingWin());
+		assertFalse(chat.lastState(host.id()).phase().isNight());
+		assertEquals(List.of("Player5"), chat.lastState(host.id()).nightDeaths());
+		assertFalse(chat.lastState(host.id()).nightDeathsShown(), "still the Storyteller's to show");
+	}
+
+	@Test
+	void onceNightFallsNothingOfLastNightIsLeftToShow() {
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(false, null))));
+		controller.kill(host, chat.seat("Player3"));
+		controller.next(host); // dawn
+		assertFalse(chat.lastState(host.id()).nightDeathsShown());
+		controller.next(host); // dusk
+		assertTrue(chat.lastState(host.id()).phase().isNight());
 		assertTrue(chat.lastState(host.id()).nightDeathsShown());
 	}
 

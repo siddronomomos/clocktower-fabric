@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import dev.clocktower.core.Caveats;
+import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightOrder;
@@ -399,13 +400,16 @@ final class NightHelper {
 	 * Applies one of the mod's suggestions. If that puts the player the helper is on to sleep (the Demon an Exorcist
 	 * chose), the helper goes on to the next step; not when it ended the game: the helper keeps its place then, in case
 	 * the ending is taken back.
+	 *
+	 * @return the execution it carried out, if the suggestion called for one
 	 */
-	void apply(int suggestionId) {
+	Optional<ExecutionResult> apply(int suggestionId) {
 		boolean stepWoke = stepWakes();
-		runner.apply(suggestionId);
+		Optional<ExecutionResult> executed = runner.apply(suggestionId);
 		if (stepWoke && !stepWakes() && game.phase().isNight()) {
 			advance();
 		}
+		return executed;
 	}
 
 	/** Dismisses one of the mod's suggestions: an answer waiting on it may be worked out now. */

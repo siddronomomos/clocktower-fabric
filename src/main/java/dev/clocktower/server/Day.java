@@ -4,6 +4,7 @@ import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.DayTimer.Part;
@@ -178,14 +179,14 @@ final class Day {
 	// ======================================================= the parts of the day
 
 	/**
-	 * The game moved on from {@code before}: what that phase left goes (the voting clock, the counted votes' numbers, the
+	 * Dawn or dusk ({@code change}): what the last phase left goes (the voting clock, the counted votes' numbers, the
 	 * hands up to speak). A day begins with discussion, with no timer until the Storyteller sets one.
 	 */
-	void newPhase(Phase before) {
+	void newPhase(PhaseChange change) {
 		wantsToSpeak.clear();
 		clock = null;
 		lastCount = Map.of();
-		if (game.phase() == Phase.DAY && before != Phase.DAY) {
+		if (change instanceof PhaseChange.Dawn) {
 			begin(Part.DISCUSSION, 0);
 			game.announce("Talk to anyone, privately or publicly.");
 		} else if (game.phase() != Phase.DAY) {

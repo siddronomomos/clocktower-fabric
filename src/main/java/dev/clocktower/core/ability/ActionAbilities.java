@@ -657,7 +657,7 @@ final class ActionAbilities {
 
 	/**
 	 * Evil Twin: on the first night the Storyteller enters their twin; each is shown the other. While both live, good's
-	 * win isn't proposed; the twin's execution is proposed as a win for the Evil Twin's team.
+	 * win isn't proposed; the twin's execution is suggested as a win for the Evil Twin's team.
 	 */
 	static Ability twin(Abilities.Settings s) {
 		String token = s.text("token");

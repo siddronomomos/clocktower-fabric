@@ -71,8 +71,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Storyteller can confirm (#46). Executing a dead player is
     allowed, counts as the day's execution, and they stay dead. An execution may be marked as not killing (for
     abilities that survive execution); it still counts. (`Game.execute`)
-18. **End of day:** whoever is about to die when the Storyteller moves to night is executed. If nobody is about to die,
-    there is no execution. (`Game.dusk`)
+18. **End of day:** whoever is about to die when the Storyteller moves to night is executed, unless the day has had its
+    execution. If nobody is about to die, there is no execution. (`Game.duskWouldExecute`, `Game.dusk`)
 19. **Cancelling a vote** leaves nothing changed, but the nominator and nominee are still used up for the day.
     (`Game.cancelVote`)
 
@@ -95,12 +95,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 24. **The Storyteller confirms every win.** A met condition is only *proposed*, privately, to the Storyteller. The game
     ends when they confirm it. If they dismiss it (because an ability prevents or delays it), the game carries on and
     conditions are checked again at the next death or execution. While a win is waiting, the phase can't advance. If
-    the dusk execution meets a win, the day stays open until the Storyteller decides. Ability hooks still run before
-    the check, so an ability that, for example, makes a Minion the new Demon means no win is proposed at all. A hook
-    that crashes is skipped and reported to the Storyteller. (`Game.confirmWin`, `Game.dismissWin`, `GameListener`)
-25. Character-specific win conditions are suggested by their ability and proposed with `Game.proposeWinner`, which the
-    Storyteller confirms the same way. `Game.declareWinner` (*Declare a winner…* in the grimoire) ends the game at once
-    and is for the Storyteller only.
+    the dusk execution meets a win, the day stays open until the Storyteller decides. Ability hooks run before the
+    check, but an ability only suggests (#44): when the Demon dies and a Minion would become the Demon, the win is
+    proposed all the same, and applying that suggestion dismisses it. A hook that crashes is skipped and reported to
+    the Storyteller. (`Game.confirmWin`, `Game.dismissWin`, `GameListener`)
+25. Character-specific win conditions are **suggestions** made by their ability, like any other (#44). The game goes
+    on, and the phase can advance, until the Storyteller applies one: that ends the game at once, as *Declare a
+    winner…* in the grimoire does. (`Suggestion.DeclareWin`, `Game.declareWinner`)
 
 ## Robustness
 
@@ -141,12 +142,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 38. **Poison** lasts tonight and the following day, ending at dusk. A poisoner's poison also ends as soon as the
     poisoner dies. (`ActionAbilities.poison`)
 39. **Becoming the Demon** (`inheritDemon`) counts the players alive at the moment the Demon died, including the Demon
-    and excluding Travellers. It happens before the win check, so no win is proposed. It doesn't happen if the inheritor
-    is dead, poisoned, or another Demon is still alive. (`PassiveAbilities.inheritDemon`) **(check the count)**
+    and excluding Travellers. It is a suggestion: the Demon's death proposes good's win all the same, and applying the
+    suggestion dismisses it (#44). It isn't suggested if the inheritor is dead, poisoned, or another Demon is still
+    alive. (`PassiveAbilities.inheritDemon`) **(check the count)**
 40. **A first-nomination trap** is spent by the first nomination of its player, even if the nominator was good or the
     ability was broken. (`ActionAbilities.nominationTrap`)
-41. **"If executed, your team loses"** only triggers for a death by execution, and is proposed to the Storyteller like
-    any win. (`PassiveAbilities.executionLoses`)
+41. **"If executed, your team loses"** only triggers for a death by execution. The other team's win is a suggestion
+    (#25): the game ends when the Storyteller applies it. (`PassiveAbilities.executionLoses`)
 42. **Setup-changing characters** adjust the numbers that game start checks against, so a correct setup with them
     gives no warning. (`PassiveAbilities.setup`, `GameListener.adjustDistribution`)
 43. **Random choices in suggested information** (which two players to show) are made by the mod, but the Storyteller
@@ -308,7 +310,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
       protects (the Monk's against the Demon, the Innkeeper's against any death that night), the Soldier, the Mayor
       (whose death may be someone else's: who is the Storyteller's call), a sober Sailor, the Fool's first death, a
       Tea Lady's good neighbour. The same reasons, and a Devil's Advocate's token, are a warning before an execution.
-    - The Mayor's win is proposed as night falls, after a day with no execution and exactly three players alive,
+    - The Mayor's win is suggested as night falls, after a day with no execution and exactly three players alive,
       Travellers among them.
     - A Townsfolk who nominates the Virgin is executed on the Storyteller's click: it is the day's execution, and the
       vote on the Virgin isn't counted. Whoever nominates her first spends her ability; a Drunk is no Townsfolk.
@@ -327,7 +329,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - The Minstrel's drunkenness is one token on the Minstrel ("Everyone Is Drunk"): while it lies in the grimoire
       everyone else but the Travellers is drunk. It lasts until dusk on the day after the execution.
     - The Mastermind: playing on is a suggestion made when the Demon is executed and none is left. On the extra day an
-      execution (whether or not it kills) is proposed as a win for the other team than the executed player's; with no
+      execution (whether or not it kills) is suggested as a win for the other team than the executed player's; with no
       execution, as a win for good.
     - The Courtier's drunkenness is one "Drunk" token for three days from the night it is chosen, not three that count
       down.

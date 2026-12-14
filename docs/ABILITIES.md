@@ -86,7 +86,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `madness` | token = Mad, nights = each | Choose a player and a good character: the token goes beside them until dusk, and they are shown who chose them and which character (the Cerenovus). |
 | `transform` | nights = other | Choose a player and a character: if it isn't in play, they become it (the Pit-Hag). |
 | `afterDeath` | drunk = false, swap = false | After you die, the Storyteller enters a player: the one you chose aloud by day, who dies that night if good (the Moonchild). With `drunk`, a player of the Storyteller's choice is drunk from then on (the Sweetheart). With `swap`, the two players the Demon chooses swap characters (the Barber). The character's step of the night only shows on that night. |
-| `twin` | token = Twin | On the first night the Storyteller enters your twin, and each of you is shown the other. While you both live, good's win isn't proposed; if your twin is executed, your team's win is (the Evil Twin). |
+| `twin` | token = Twin | On the first night the Storyteller enters your twin, and each of you is shown the other. While you both live, good's win isn't proposed; if your twin is executed, your team's win is suggested (the Evil Twin). |
 | `dayShot` | | Once per game, by day, publicly choose a player: if they're the Demon, they die. |
 | `losingChoice` | | Once dead, by day, publicly choose a living player: if they're evil, your team loses (the Klutz). |
 | `nominationTrap` | type (none), executed = false | The first time you're nominated, if the nominator is evil, they die. With `type`, if the nominator's character is of that type instead; with `executed`, they are executed there and then, as today's execution (the Virgin: `type` townsfolk, `executed`). |
@@ -96,12 +96,12 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | Kind | Settings | What it does |
 |---|---|---|
 | `believesTownsfolk` | | You're drunk and believe you're a Townsfolk. Never dealt: a Townsfolk is dealt in its place, with this character's reminder token beside them (see RULES-NOTES #83). |
-| `executionLoses` | | If you're executed and die, your team loses (proposed to the Storyteller). |
+| `executionLoses` | | If you're executed and die, your team loses (suggested to the Storyteller). |
 | `noGhostVote` | | You don't get a ghost vote when you die. |
 | `inheritDemon` | minAlive = 5 | If the Demon dies with at least that many players alive (counting the Demon, not Travellers), you become the Demon, before any other Minion. Telling you is the next suggestion. |
 | `setup` | **outsiders** | The expected setup has that many more Outsiders and fewer Townsfolk (negative for fewer Outsiders). |
 | `safeFromDemon` | | The Demon's kill on you is flagged (the Soldier). |
-| `noExecutionWins` | alive = 3, bounce = false | If a day ends with no execution and exactly that many players alive (Travellers count), your team's win is proposed as night falls. With `bounce`, a kill on you at night is flagged: who dies is the Storyteller's call (the Mayor). |
+| `noExecutionWins` | alive = 3, bounce = false | If a day ends with no execution and exactly that many players alive (Travellers count), your team's win is suggested as night falls. With `bounce`, a kill on you at night is flagged: who dies is the Storyteller's call (the Mayor). |
 | `neighboursCantDie` | | While both your living neighbours are good, a kill or an execution of either is flagged (the Tea Lady). |
 | `survivesOnce` | token = No Ability | The first time you would die is flagged, and beside the kill is your token, which says the ability is spent: one or the other. With the token beside you, you die like anyone (the Fool). |
 | `everyoneDrunk` | type = minion, token = Everyone Is Drunk | When a character of that type dies by execution, your token is suggested: while it lies in the grimoire everyone else (but for Travellers) is drunk. It lasts until dusk the next day (the Minstrel). |

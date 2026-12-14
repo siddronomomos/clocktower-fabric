@@ -673,20 +673,24 @@ public final class Game {
 
 	// ---------------------------------------------------------- phases
 
-	/** Night to day (dawn), or day to night (dusk, executing whoever is about to die). */
-	public void advancePhase() {
+	/**
+	 * Night to day (dawn), or day to night (dusk, executing whoever is about to die unless today had its execution).
+	 *
+	 * @return what the dawn told the town, or what the dusk did
+	 */
+	public PhaseChange advancePhase() {
 		if (pendingWin != null) {
 			throw new GameRuleException("A win is waiting for the Storyteller: confirm it or dismiss it first.");
 		}
-		switch (phase) {
+		return switch (phase) {
 			case SETUP -> throw new GameRuleException("Start the game first.");
 			case FIRST_NIGHT, NIGHT -> dawn();
 			case DAY -> dusk();
 			case ENDED -> throw new GameRuleException("The game is over.");
-		}
+		};
 	}
 
-	private void dawn() {
+	private PhaseChange.Dawn dawn() {
 		// Told at dawn: whoever the town saw alive at nightfall and is dead now, and whoever it saw dead and is alive.
 		List<Seat> died = diedTonight.stream().map(this::findSeat).flatMap(Optional::stream)
 			.filter(seat -> !seat.isAlive() && aliveAtNightfall.contains(seat.id())).toList();
@@ -709,6 +713,7 @@ public final class Game {
 			announce(names(returned) + (returned.size() == 1 ? " has" : " have") + " come back to life.");
 		}
 		notifyListeners(l -> l.onPhaseChange(this, phase));
+		return new PhaseChange.Dawn(died, returned);
 	}
 
 	/** Night begins: the town's picture of who is alive stays as it is now until dawn. */
@@ -742,31 +747,32 @@ public final class Game {
 		return (living + 1) / 2;
 	}
 
-	/** Who the town took to be alive when the last night began (as the Storyteller's quiet changes have left it). */
-	public Set<Integer> aliveAtNightfall() {
-		return Set.copyOf(aliveAtNightfall);
+	/** Whom dusk would execute: by day, whoever is about to die, unless today has had its execution. */
+	public Optional<Seat> duskWouldExecute() {
+		return phase == Phase.DAY && !executedToday ? aboutToDie() : Optional.empty();
 	}
 
-	private void dusk() {
+	private PhaseChange.Dusk dusk() {
 		if (currentVote != null) {
 			throw new GameRuleException("Close or cancel the current vote first.");
 		}
-		if (!executedToday) {
-			if (aboutToDieSeatId != null) {
-				execute(aboutToDieSeatId, true);
-			} else {
-				announce("Nobody was executed today.");
-			}
+		Optional<Seat> condemned = duskWouldExecute();
+		ExecutionResult executed = null;
+		if (condemned.isPresent()) {
+			executed = execute(condemned.get().id(), true);
+		} else if (!executedToday) {
+			announce("Nobody was executed today.");
 		}
 		if (phase == Phase.ENDED || pendingWin != null) {
 			// Stay in the day until the Storyteller confirms or dismisses the win.
-			return;
+			return new PhaseChange.Dusk(executed, false);
 		}
 		phase = Phase.NIGHT;
 		night++;
 		nightBegins();
 		announce("Night " + night + " falls.");
 		notifyListeners(l -> l.onPhaseChange(this, phase));
+		return new PhaseChange.Dusk(executed, true);
 	}
 
 	// ---------------------------------------------------------- death
@@ -903,13 +909,14 @@ public final class Game {
 	 * close afterwards. Executing a dead player is allowed; they stay dead.
 	 *
 	 * @param dies false if an ability means the executed player survives
+	 * @return how it ended for them
 	 */
-	public void execute(int seatId, boolean dies) {
-		execute(seatId, dies, false);
+	public ExecutionResult execute(int seatId, boolean dies) {
+		return execute(seatId, dies, false);
 	}
 
 	/** Executes a player; a second execution in a day is a warning the Storyteller can override. */
-	public void execute(int seatId, boolean dies, boolean override) {
+	public ExecutionResult execute(int seatId, boolean dies, boolean override) {
 		requirePhase(Phase.DAY);
 		if (currentVote != null) {
 			throw new GameRuleException("Close or cancel the current vote first.");
@@ -921,16 +928,21 @@ public final class Game {
 		announce(seat.name() + " is executed.");
 		notifyListeners(l -> l.onExecution(this, seat, dies));
 		if (phase == Phase.ENDED) {
-			return;
+			return new ExecutionResult(seat, seat.isAlive() ? ExecutionResult.Outcome.SPARED : ExecutionResult.Outcome.ALREADY_DEAD);
 		}
+		ExecutionResult.Outcome outcome;
 		if (!seat.isAlive()) {
 			tellStoryteller(seat.name() + " was already dead.");
+			outcome = ExecutionResult.Outcome.ALREADY_DEAD;
 		} else if (dies) {
 			die(seat, DeathCause.EXECUTION, seat.name() + " dies.", false);
+			outcome = ExecutionResult.Outcome.DIED;
 		} else {
 			announce(seat.name() + " does not die.");
+			outcome = ExecutionResult.Outcome.SPARED;
 		}
 		checkWin();
+		return new ExecutionResult(seat, outcome);
 	}
 
 	private void die(Seat seat, DeathCause cause, String publicNotice, boolean quiet) {

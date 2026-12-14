@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.Audience;
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class ActionAbilityTest {
@@ -224,6 +226,20 @@ class ActionAbilityTest {
 		assertEquals(List.of("There has already been an execution today, so nominations are normally closed."), closed.warnings());
 		t.next();
 		assertEquals("The player executed today, P3, is the Washerwoman.", t.night(5).suggestedInfo(), "the Undertaker sees it as any execution");
+	}
+
+	@Test
+	void applyingASuggestionSaysWhichExecutionItCarriedOut() {
+		Table day = Table.of("virgin", "poisoner", "washerwoman", "imp", "undertaker").start().next();
+		day.game().nominate(3, 1);
+		Suggestion execute = day.runner().pendingSuggestions().getFirst();
+		assertEquals("Execute P3 (Townsfolk nominated the Virgin)", execute.text());
+		assertEquals(Optional.of(new ExecutionResult(day.seat(3), ExecutionResult.Outcome.DIED)), day.runner().apply(execute.id()));
+		assertTrue(day.runner().pendingSuggestions().stream().noneMatch(s -> s.id() == execute.id()), "carried out, it waits no more");
+
+		Table night = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").toNightTwo();
+		AbilityResult kill = night.night(4, 3);
+		assertEquals(Optional.empty(), night.runner().apply(kill.suggestions().getFirst().id()), "a kill in the night is no execution");
 	}
 
 	@Test
