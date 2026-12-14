@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
  * An {@link Action} as it crosses the network: JSON, whose "a" says which action it is ({@code {"a":"wake","seat":3}}).
  */
 public final class ActionJson {
-	private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+	/** NaN and infinities are written as they are: what is typed in the settings screen is sent for the server to check. */
+	private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeSpecialFloatingPointValues().create();
 
 	/** Every action by the name it has on the network. */
 	private static final Map<String, Class<? extends Action>> TYPES = Map.ofEntries(

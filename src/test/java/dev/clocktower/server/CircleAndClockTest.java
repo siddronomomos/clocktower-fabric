@@ -4,6 +4,8 @@ import static dev.clocktower.server.SeatLooks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.ActionJson;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.snapshot.SnapshotJson;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -251,7 +253,7 @@ class CircleAndClockTest {
 		assertTrue(commandsMatching("\"ct_hour\"").getFirst().contains("clocktower:clock_hand_short"));
 
 		commands.clear();
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"clock\":{\"drawn\":false}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, null, null, null, new SettingsChange.Clock(false))));
 		assertTrue(commands.contains("kill @e[tag=clocktower]"), "the circle is rebuilt");
 		assertTrue(commandsMatching("\"ct_hand\"").getFirst().contains("block_state:\"minecraft:gold_block\""));
 		assertTrue(commandsMatching("\"ct_hour\"").getFirst().contains("block_state:\"minecraft:iron_block\""), "the nominator's hand is grey");
@@ -402,7 +404,7 @@ class CircleAndClockTest {
 	@Test
 	void atDuskTheTownHearsOfTheExecutionWhenTheBlowFalls() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		controller.handleAction(host, new Action.Mark(2));
 		controller.next(host); // dusk: Player2 is executed, and the night falls
 		assertFalse(chat.received(p(1).id(), "Player2 is executed."), "the chat doesn't give the ending away");
@@ -550,11 +552,62 @@ class CircleAndClockTest {
 		assertEquals(6, saved.circle().radius(), 1e-9);
 		assertEquals(controller.settings().circle().x(), saved.circle().x(), "the circle's position isn't changed from here");
 
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":0}}}");
-		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().startsWith("Nothing was changed."));
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(0.0, null, null))));
+		assertEquals("Nothing was changed. \"moveSeconds\" must be a number from 0.1 to 10; using 0.6.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		assertEquals(1.5, controller.settings().vote().moveSeconds(), 1e-9);
-		controller.handleAction(p(1), "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":2}}}");
+		controller.handleAction(p(1), new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(2.0, null, null))));
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
+	}
+
+	@Test
+	void everySettingTheScreenChangesIsTakenAndSaved() throws IOException {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		String placed = Files.readString(config.resolve(Settings.WORLD_FILE_NAME));
+		controller.handleAction(host, ActionJson.write(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(1.5, 0.8, 2.5),
+			new SettingsChange.Day(2.5, 0.0), new SettingsChange.Circle(6.0, "blue", "black"), new SettingsChange.Execution(false, "axe"),
+			new SettingsChange.NightDeaths(false, "crows"), new SettingsChange.Clock(false)))));
+		assertTrue(chat.received(host.id(), "Settings saved."));
+		Settings s = controller.settings();
+		assertEquals(new Settings.Vote(1.5, 0.8, 2), s.vote(), "a countdown of 2.5 seconds is kept as 2");
+		assertEquals(new Settings.Day(2.5, 0), s.day());
+		assertEquals(6, s.circle().radius(), 1e-9);
+		assertEquals("blue", s.circle().cushion());
+		assertEquals("black", s.circle().deadCushion());
+		assertFalse(s.executionAnimation());
+		assertEquals("axe", s.executionStyle());
+		assertEquals(new Settings.NightDeaths(false, "crows"), s.nightDeaths());
+		assertFalse(s.drawnClock());
+		assertTrue(s.circle().placed(), "what is placed stays as it is");
+		assertEquals(placed, Files.readString(config.resolve(Settings.WORLD_FILE_NAME)));
+		assertEquals(s.configJson(), Files.readString(config.resolve(Settings.FILE_NAME)), "and saved");
+	}
+
+	@Test
+	void aBoxThatSaysNaNOrInfinityIsRefusedInTheSettingsFilesWords() {
+		controller.handleAction(host, ActionJson.write(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(Double.NaN, null, null)))));
+		assertEquals("Nothing was changed. \"moveSeconds\" must be a number from 0.1 to 10; using 0.6.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(null, Double.POSITIVE_INFINITY, null))));
+		assertEquals("Nothing was changed. \"pauseSeconds\" must be a number from 0 to 10; using 0.4.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		assertEquals(Settings.defaults().vote(), controller.settings().vote());
+		assertFalse(chat.received(host.id(), "Settings saved."));
+	}
+
+	@Test
+	void aRefusedChangeKeepsTheSettingsAndSaysWhatIsWrong() {
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, new SettingsChange.Circle(null, "blue", null),
+			new SettingsChange.Execution(null, "pyre"), new SettingsChange.NightDeaths(null, "crows"), null)));
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "meteor"))));
+		assertEquals("Nothing was changed. \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues()) + "; using random.",
+			chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "meteor"))));
+		assertEquals("Nothing was changed. night deaths' \"style\" must be one of " + String.join(", ", NightDeathStyle.settingValues())
+			+ "; using random.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, new SettingsChange.Circle(null, "plaid", null), null, null, null)));
+		assertEquals("Nothing was changed. \"cushion\" must be a colour (" + String.join(", ", Settings.CUSHION_COLOURS) + "); using red.",
+			chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		assertEquals("pyre", controller.settings().executionStyle(), "the old settings are kept");
+		assertEquals("crows", controller.settings().nightDeaths().style());
+		assertEquals("blue", controller.settings().circle().cushion());
 	}
 
 	// ---------------------------------------------------------- settings

@@ -2,7 +2,6 @@ package dev.clocktower.action;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
 import dev.clocktower.core.GameRuleException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
@@ -12,28 +11,31 @@ import org.junit.jupiter.api.Test;
 
 /** The network's side of an action: what a screen sends, as the server reads it. */
 class ActionJsonTest {
+	/** A Save of the settings screen showing the default settings. */
+	private static final String SAVED = "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":0.6,\"pauseSeconds\":0.4,"
+		+ "\"countdownSeconds\":3.0},\"day\":{\"discussionMinutes\":5.0,\"nominationMinutes\":5.0},"
+		+ "\"circle\":{\"radius\":0.0,\"cushion\":\"red\",\"deadCushion\":\"gray\"},\"execution\":{\"animation\":true,\"style\":\"random\"},"
+		+ "\"nightDeaths\":{\"automatic\":true,\"style\":\"random\"},\"clock\":{\"drawn\":true}}}";
+
 	@Test
 	void everyActionHasANameAndReadsBackAsItWasWritten() throws ReflectiveOperationException {
 		for (Class<?> type : Action.class.getPermittedSubclasses()) {
-			RecordComponent[] parts = type.getRecordComponents();
-			Class<?>[] types = new Class<?>[parts.length];
-			Object[] values = new Object[parts.length];
-			for (int i = 0; i < parts.length; i++) {
-				types[i] = parts[i].getType();
-				values[i] = example(parts[i].getGenericType());
-			}
-			Action action = (Action) type.getDeclaredConstructor(types).newInstance(values);
+			Action action = (Action) example(type);
 			String json = ActionJson.write(action);
 			assertEquals(action, ActionJson.read(json), json);
 		}
 	}
 
-	private static Object example(Type type) {
+	/** A value of this type to write and read back; a record is made of examples of its parts. */
+	private static Object example(Type type) throws ReflectiveOperationException {
 		if (type == int.class || type == Integer.class) {
 			return 3;
 		}
-		if (type == boolean.class) {
+		if (type == boolean.class || type == Boolean.class) {
 			return true;
+		}
+		if (type == Double.class) {
+			return 2.5;
 		}
 		if (type == String.class) {
 			return "empath";
@@ -41,10 +43,15 @@ class ActionJsonTest {
 		if (type == Action.CardItem.class) {
 			return Action.CardItem.player(2);
 		}
-		if (type == JsonObject.class) {
-			JsonObject changes = new JsonObject();
-			changes.addProperty("radius", 12);
-			return changes;
+		if (type instanceof Class<?> c && c.isRecord()) {
+			RecordComponent[] parts = c.getRecordComponents();
+			Class<?>[] types = new Class<?>[parts.length];
+			Object[] values = new Object[parts.length];
+			for (int i = 0; i < parts.length; i++) {
+				types[i] = parts[i].getType();
+				values[i] = example(parts[i].getGenericType());
+			}
+			return c.getDeclaredConstructor(types).newInstance(values);
 		}
 		if (type instanceof ParameterizedType list) {
 			Object item = example(list.getActualTypeArguments()[0]);
@@ -61,6 +68,34 @@ class ActionJsonTest {
 			+ "{\"k\":\"character\",\"v\":\"imp\"}]}",
 			ActionJson.write(new Action.ShowCard(2, "this_player_is", List.of(Action.CardItem.player(5), Action.CardItem.character("imp")))));
 		assertEquals("{\"a\":\"ping\"}", ActionJson.write(new Action.Ping(null)), "a part with nothing in it is left out");
+	}
+
+	@Test
+	void theSettingsScreensChangeIsWrittenAsItAlwaysWas() {
+		SettingsChange shown = new SettingsChange(new SettingsChange.Vote(0.6, 0.4, 3.0), new SettingsChange.Day(5.0, 5.0),
+			new SettingsChange.Circle(0.0, "red", "gray"), new SettingsChange.Execution(true, "random"),
+			new SettingsChange.NightDeaths(true, "random"), new SettingsChange.Clock(true));
+		assertEquals(SAVED, ActionJson.write(new Action.UpdateSettings(shown)), "the names a server reads, in the screen's order");
+		assertEquals("{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":NaN}}}",
+			ActionJson.write(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(Double.NaN, null, null)))),
+			"a box that says NaN is sent, for the server to refuse");
+	}
+
+	@Test
+	void aSettingsChangeSkipsWhatItDoesNotKnowAndRefusesWhatItCannotHold() {
+		assertEquals(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(1.5, null, null))),
+			ActionJson.read("{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":\"1.5\",\"pauseSeconds\":null,\"moveSecond\":2},\"votes\":{}}}"),
+			"a number may come as text; null is left out; a name the change doesn't have is skipped");
+		assertEquals(new Action.UpdateSettings(new SettingsChange(null, new SettingsChange.Day(null, null), null,
+			new SettingsChange.Execution(null, "axe"), null, new SettingsChange.Clock(null))),
+			ActionJson.read("{\"a\":\"settings\",\"changes\":{\"day\":{},\"execution\":{\"animation\":null,\"style\":\"axe\"},\"clock\":{}}}"),
+			"a yes or no, null or not there, is left out like a number");
+		assertEquals("That action couldn't be read.", refused("{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":\"soon\"}}}"));
+		assertEquals("That action couldn't be read.", refused("{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":[1.5]}}}"));
+		assertEquals("That action couldn't be read.", refused("{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":1}}}"));
+		assertEquals("That action couldn't be read.", refused("{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":{}}}}"));
+		assertEquals("That action couldn't be read.", refused("{\"a\":\"settings\",\"changes\":{\"vote\":5}}"));
+		assertEquals("The action is missing \"changes\".", refused("{\"a\":\"settings\"}"));
 	}
 
 	@Test

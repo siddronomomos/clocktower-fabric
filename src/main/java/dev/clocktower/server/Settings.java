@@ -8,6 +8,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import dev.clocktower.action.SettingsChange;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,10 +17,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -59,7 +58,8 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
                        NightDeaths nightDeaths, boolean drawnClock, Town town) {
 	public static final String FILE_NAME = "settings.json";
 	private static final Pattern BLOCK_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	/** Writes the files, and turns a change into JSON: a NaN or an infinity as typed, for the checks to refuse. */
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
 
 	/** How deaths in the night are shown at dawn: by themselves, or when the Storyteller asks; in which style. */
 	public record NightDeaths(boolean automatic, String style) {
@@ -390,33 +390,15 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		return null;
 	}
 
-	/** The settings that can be changed from the grimoire: everything except where the circle is. */
-	private static final Map<String, Set<String>> CHANGEABLE = Map.of(
-		"vote", Set.of("moveSeconds", "pauseSeconds", "countdownSeconds"),
-		"day", Set.of("discussionMinutes", "nominationMinutes"),
-		"execution", Set.of("animation", "style"),
-		"nightDeaths", Set.of("automatic", "style"),
-		"clock", Set.of("drawn"),
-		"circle", Set.of("radius", "cushion", "deadCushion"));
-
 	/**
-	 * These settings with some values changed, e.g. {@code {"vote": {"moveSeconds": 1}}}. Only the
-	 * settings the grimoire can change are taken (not the circle's position). Wrong values are
-	 * listed in {@code problems}; the caller should then keep the old settings.
+	 * These settings with a change from the settings screen: what it leaves out stays as it is. Wrong values are listed
+	 * in {@code problems}; the caller should then keep the old settings.
 	 */
-	public Settings with(JsonObject changes, List<String> problems) {
+	public Settings with(SettingsChange changes, List<String> problems) {
+		JsonObject given = GSON.toJsonTree(changes).getAsJsonObject();
 		JsonObject root = JsonParser.parseString(toJson()).getAsJsonObject();
-		for (var section : CHANGEABLE.entrySet()) {
-			if (!(changes.get(section.getKey()) instanceof JsonObject given)) {
-				continue;
-			}
-			JsonObject target = root.getAsJsonObject(section.getKey());
-			for (String key : section.getValue()) {
-				if (given.has(key)) {
-					target.add(key, given.get(key));
-				}
-			}
-		}
+		// The change's names are the file's: each value goes into its section, over the value there.
+		given.asMap().forEach((section, values) -> values.getAsJsonObject().asMap().forEach(root.getAsJsonObject(section)::add));
 		return parse(root.toString(), problems);
 	}
 

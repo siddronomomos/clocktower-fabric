@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +52,7 @@ class FourthPlayTestTest {
 			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"nightDeaths\":{\"style\":\"reaper\"}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "reaper"))));
 		controller.start(host);
 		controller.watch(watcher);
 		controller.requestState(watcher);

@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -44,12 +45,8 @@ class NightDeathTest {
 			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		settings("{\"nightDeaths\":{\"style\":\"reaper\"}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "reaper"))));
 		controller.start(host);
-	}
-
-	private void settings(String changes) {
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":" + changes + "}");
 	}
 
 	private void ticks(int n) {
@@ -96,7 +93,7 @@ class NightDeathTest {
 
 	@Test
 	void theCrowsAreParrotsAndTheGhostIsTheirOwnBodyModel() {
-		settings("{\"nightDeaths\":{\"style\":\"crows\"}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "crows"))));
 		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
@@ -122,7 +119,7 @@ class NightDeathTest {
 		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
 		controller.next(host); // dusk
-		settings("{\"nightDeaths\":{\"style\":\"ghost\"}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "ghost"))));
 		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
@@ -135,7 +132,7 @@ class NightDeathTest {
 
 	@Test
 	void byButtonTheyWaitForTheStoryteller() {
-		settings("{\"nightDeaths\":{\"automatic\":false}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(false, null))));
 		controller.kill(host, chat.seat("Player3"));
 		controller.next(host);
 		ticks(200);
@@ -166,7 +163,7 @@ class NightDeathTest {
 
 	@Test
 	void anExecutionAtDuskWhileEveryoneIsAtHomeLeavesTheRestOfTheTownAtHome() {
-		settings("{\"execution\":{\"style\":\"axe\"}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(chat.seat("Player2")));
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
@@ -221,7 +218,7 @@ class NightDeathTest {
 	@Test
 	void everyStyleTagsItsPropsAndClearsThemAway() {
 		for (NightDeathStyle style : NightDeathStyle.values()) {
-			settings("{\"nightDeaths\":{\"style\":\"" + style.id() + "\"}}");
+			controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, style.id()))));
 			while (!chat.lastState(host.id()).phase().isNight()) {
 				controller.next(host);
 			}

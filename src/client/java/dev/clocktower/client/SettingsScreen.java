@@ -2,6 +2,7 @@ package dev.clocktower.client;
 
 import com.google.gson.JsonObject;
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.snapshot.Snapshot;
@@ -45,7 +46,6 @@ final class SettingsScreen extends Screen {
 	private final List<Snapshot.Style> deathStyles;
 	private final List<Label> labels = new ArrayList<>();
 	private final List<Swatch> swatches = new ArrayList<>();
-	private final List<Runnable> collect = new ArrayList<>();
 	private String cushion;
 	private String deadCushion;
 	private String style;
@@ -121,13 +121,11 @@ final class SettingsScreen extends Screen {
 	protected void init() {
 		labels.clear();
 		swatches.clear();
-		collect.clear();
 		boolean compact = height < 300;
 		row = compact ? 20 : 22;
 		fieldH = compact ? 18 : 20;
 		headingGap = compact ? 10 : 12;
 		sectionGap = compact ? 2 : 4;
-		JsonObject changes = new JsonObject();
 		int columnW = Math.min(200, (width - 30) / 2);
 		int left = width / 2 - columnW - 5;
 		int right = width / 2 + 5;
@@ -135,12 +133,17 @@ final class SettingsScreen extends Screen {
 
 		// Left: the voting clock, the day, and the clock's look.
 		int y = heading("Voting clock", left, top);
-		y = number(changes, "vote", "moveSeconds", "Move to a player (s)", left, y, columnW);
-		y = number(changes, "vote", "pauseSeconds", "Stop at a player (s)", left, y, columnW);
-		y = number(changes, "vote", "countdownSeconds", "Countdown (s)", left, y, columnW);
+		EditBox moveSeconds = field("Move to a player (s)", left, y, columnW, CircleNumber.format(section("vote"), "moveSeconds"));
+		y += row;
+		EditBox pauseSeconds = field("Stop at a player (s)", left, y, columnW, CircleNumber.format(section("vote"), "pauseSeconds"));
+		y += row;
+		EditBox countdownSeconds = field("Countdown (s)", left, y, columnW, CircleNumber.format(section("vote"), "countdownSeconds"));
+		y += row;
 		y = heading("Day (minutes, 0 = no limit)", left, y + sectionGap);
-		y = number(changes, "day", "discussionMinutes", "Discussion", left, y, columnW);
-		y = number(changes, "day", "nominationMinutes", "Nominations", left, y, columnW);
+		EditBox discussionMinutes = field("Discussion", left, y, columnW, CircleNumber.format(section("day"), "discussionMinutes"));
+		y += row;
+		EditBox nominationMinutes = field("Nominations", left, y, columnW, CircleNumber.format(section("day"), "nominationMinutes"));
+		y += row;
 		y = heading("Clock in the world", left, y + sectionGap);
 		int leftEnd = choice("Hands and hub", left, y, columnW, () -> drawnClock ? "Drawn" : "Blocks",
 			() -> drawnClock ? "The mod's pixel-art hands and hub. Players need the Clocktower mod or the animation pack to see them."
@@ -160,7 +163,8 @@ final class SettingsScreen extends Screen {
 		y = choice("Style", right, y, columnW, () -> label(deathStyles, deathStyle), () -> description(deathStyles, deathStyle),
 			() -> deathStyle = next(deathStyles, deathStyle));
 		y = heading("Circle", right, y + sectionGap);
-		y = number(changes, "circle", "radius", "Radius (0 = fit)", right, y, columnW);
+		EditBox radius = field("Radius (0 = fit)", right, y, columnW, CircleNumber.format(section("circle"), "radius"));
+		y += row;
 		swatches.add(new Swatch(right + columnW - BLOCK_W - 12, y + (fieldH - 8) / 2, () -> cushion));
 		y = choice("Cushions", right, y, columnW, () -> colourName(cushion), () -> "The colour of a living player's cushion. Click for the next one.",
 			() -> cushion = nextColour(cushion));
@@ -172,15 +176,14 @@ final class SettingsScreen extends Screen {
 		noteY = leftEnd + 2;
 		buttonsY = Math.min(height - 16 - fieldH, Math.max(leftEnd, y) + sectionGap + 2);
 		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {
-			collect.forEach(Runnable::run);
-			sectionOf(changes, "execution").addProperty("animation", animation);
-			sectionOf(changes, "execution").addProperty("style", style);
-			sectionOf(changes, "nightDeaths").addProperty("automatic", deathsAutomatic);
-			sectionOf(changes, "nightDeaths").addProperty("style", deathStyle);
-			sectionOf(changes, "clock").addProperty("drawn", drawnClock);
-			sectionOf(changes, "circle").addProperty("cushion", cushion);
-			sectionOf(changes, "circle").addProperty("deadCushion", deadCushion);
-			ClientState.send(new Action.UpdateSettings(changes));
+			ClientState.send(new Action.UpdateSettings(new SettingsChange(
+				new SettingsChange.Vote(SettingsChange.number(moveSeconds.getValue()), SettingsChange.number(pauseSeconds.getValue()),
+					SettingsChange.number(countdownSeconds.getValue())),
+				new SettingsChange.Day(SettingsChange.number(discussionMinutes.getValue()), SettingsChange.number(nominationMinutes.getValue())),
+				new SettingsChange.Circle(SettingsChange.number(radius.getValue()), cushion, deadCushion),
+				new SettingsChange.Execution(animation, style),
+				new SettingsChange.NightDeaths(deathsAutomatic, deathStyle),
+				new SettingsChange.Clock(drawnClock))));
 			minecraft.setScreenAndShow(parent);
 		}).style(CtButton.Style.PRIMARY));
 		addRenderableWidget(new CtButton(width / 2 + 2, buttonsY, 100, fieldH, "Cancel", () -> minecraft.setScreenAndShow(parent)));
@@ -205,22 +208,6 @@ final class SettingsScreen extends Screen {
 		return y + row;
 	}
 
-	/** A number field; its value goes into {@code changes} when saving. */
-	private int number(JsonObject changes, String section, String key, String label, int x, int y, int columnW) {
-		EditBox box = field(label, x, y, columnW, CircleNumber.format(section(section), key));
-		collect.add(() -> {
-			String text = box.getValue().trim().replace(',', '.');
-			if (!text.isEmpty()) {
-				try {
-					sectionOf(changes, section).addProperty(key, Double.parseDouble(text));
-				} catch (NumberFormatException ignored) {
-					// left out: the server keeps the old value
-				}
-			}
-		});
-		return y + row;
-	}
-
 	private EditBox field(String label, int x, int y, int columnW, String value) {
 		boolean wide = !value.matches("[0-9.]*");
 		int w = wide ? BLOCK_W : FIELD_W;
@@ -229,13 +216,6 @@ final class SettingsScreen extends Screen {
 		box.setValue(value);
 		addRenderableWidget(box);
 		return box;
-	}
-
-	private static JsonObject sectionOf(JsonObject changes, String name) {
-		if (!changes.has(name)) {
-			changes.add(name, new JsonObject());
-		}
-		return changes.getAsJsonObject(name);
 	}
 
 	/** The label of a style ("random" or one from the list). */

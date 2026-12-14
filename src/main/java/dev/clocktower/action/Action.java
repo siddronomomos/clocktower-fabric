@@ -1,6 +1,5 @@
 package dev.clocktower.action;
 
-import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -294,8 +293,8 @@ public sealed interface Action {
 	record Mark(@Nullable Integer seat) implements Action {
 	}
 
-	/** Changes the settings: the parts of the settings file to change. */
-	record UpdateSettings(JsonObject changes) implements Action {
+	/** Changes the settings, as the settings screen saves them. */
+	record UpdateSettings(SettingsChange changes) implements Action {
 	}
 
 	record StartNominations() implements Action {

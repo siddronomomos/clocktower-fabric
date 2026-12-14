@@ -1,5 +1,7 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.mc.ClocktowerServer;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.CircleStage;
@@ -103,9 +105,9 @@ abstract class WorldProbe {
 	/** Brings a dead player back without the revival show, so the next show isn't played over it. */
 	void quietRevive(int seat) {
 		onController(c -> {
-			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":false}}}");
+			c.handleAction(STORYTELLER, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(false, null))));
 			c.revive(STORYTELLER, seat);
-			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":true}}}");
+			c.handleAction(STORYTELLER, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(true, null))));
 		});
 	}
 

@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.core.Audience;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
@@ -50,7 +51,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import com.google.gson.JsonObject;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.Shown;
 
@@ -2152,11 +2152,10 @@ public final class Controller {
 	}
 
 	/**
-	 * Changes settings from the grimoire's settings screen, e.g. {@code {"vote": {"moveSeconds": 1}}},
-	 * and saves them to settings.json. They apply at once: a clock that is counting takes the new
-	 * speed from the hand's next move. During a game only its Storyteller may change them.
+	 * Changes settings from the grimoire's settings screen, and saves them to settings.json. They apply at once: a clock
+	 * that is counting takes the new speed from the hand's next move. During a game only its Storyteller may change them.
 	 */
-	public void updateSettings(Actor actor, JsonObject changes) {
+	public void updateSettings(Actor actor, SettingsChange changes) {
 		run(actor, () -> {
 			if (!actor.canHost()) {
 				throw new GameRuleException("You don't have permission to change Clocktower's settings (clocktower:storyteller).");

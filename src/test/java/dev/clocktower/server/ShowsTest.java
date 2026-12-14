@@ -4,6 +4,7 @@ import static dev.clocktower.server.SeatLooks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -942,13 +943,13 @@ class ShowsTest {
 	@Test
 	void noRevivalShowWithAnimationsOffOrForSomeoneAlive() {
 		controller.kill(host, chat.seat("Player2"));
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":false}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(false, null))));
 		commands.clear();
 		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
 		assertTrue(matching("ct_revive").isEmpty(), "animations are off");
 
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"animation\":true}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(true, null))));
 		commands.clear();
 		controller.revive(host, chat.seat("Player2"));
 		assertTrue(matching("ct_revive").isEmpty(), "they are alive already");

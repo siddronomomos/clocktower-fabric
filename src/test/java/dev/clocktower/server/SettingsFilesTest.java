@@ -3,8 +3,11 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import java.io.IOException;
+import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,12 +45,8 @@ class SettingsFilesTest {
 	}
 
 	/** A change of the voting clock's speed, as the settings screen sends it. */
-	private static JsonObject clockSpeed(double moveSeconds) {
-		JsonObject vote = new JsonObject();
-		vote.addProperty("moveSeconds", moveSeconds);
-		JsonObject changes = new JsonObject();
-		changes.add("vote", vote);
-		return changes;
+	private static SettingsChange clockSpeed(double moveSeconds) {
+		return new SettingsChange(new SettingsChange.Vote(moveSeconds, null, null));
 	}
 
 	/** A config folder whose settings file holds all of these settings, what is placed too. */
@@ -160,6 +159,51 @@ class SettingsFilesTest {
 		assertTrue(Files.readString(config).contains("\"moveSeconds\": 1.5"));
 		assertEquals(placed, Files.readString(world));
 		assertEquals(List.of(), logged);
+	}
+
+	@Test
+	void aChangeWithNothingInItLeavesTheSettingsAsTheyAre() throws IOException {
+		Path configDir = configWith(Settings.defaults().with(clockSpeed(1.5), new ArrayList<>()));
+		Path config = configDir.resolve(Settings.FILE_NAME);
+		Controller c = server(configDir, folder.resolve("world"));
+		Settings before = c.settings();
+		// The file, edited by hand since the server read it.
+		String byHand = "{\"vote\": {\"moveSeconds\": 1.5}}";
+		Files.writeString(config, byHand);
+		c.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, null, null, null, null)));
+		assertTrue(chat.received(host.id(), "Settings saved."));
+		assertEquals(c.settings().configJson(), Files.readString(config), "the file is written again");
+		assertEquals(before, c.settings());
+		assertEquals(List.of(), logged);
+	}
+
+	@Test
+	void aChangeOfEverySettingLeavesWhatIsPlacedAsItIs() throws IOException {
+		// The town, with a seat of its own and a public place too.
+		Settings placed = town().withCircle(town().circle().withSeat(2, new Settings.Pos(8.5, 70, 2.5)))
+			.withTown(town().town().withPlace(new Settings.Place("Graveyard", new Settings.Door(-12.5, 64, 30.5, "east", 2))));
+		Path world = Files.createDirectories(folder.resolve("world")).resolve(Settings.WORLD_FILE_NAME);
+		Files.writeString(world, placed.worldJson());
+		Controller c = server(folder.resolve("config"), world.getParent());
+		assertEquals(placed, c.settings());
+		c.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(1.5, 0.8, 2.5),
+			new SettingsChange.Day(2.5, 0.0), new SettingsChange.Circle(6.0, "blue", "black"), new SettingsChange.Execution(false, "axe"),
+			new SettingsChange.NightDeaths(false, "crows"), new SettingsChange.Clock(false))));
+		assertTrue(chat.received(host.id(), "Settings saved."));
+		assertEquals(placed.worldJson(), c.settings().worldJson(), "the circle, every seat, home and door, and the places stay");
+		assertEquals(placed.worldJson(), Files.readString(world));
+		assertEquals(List.of(), logged);
+	}
+
+	@Test
+	void everySettingAChangeCanHoldHasItsNameInTheSettingsFile() {
+		JsonObject file = JsonParser.parseString(Settings.defaults().toJson()).getAsJsonObject();
+		for (RecordComponent section : SettingsChange.class.getRecordComponents()) {
+			for (RecordComponent part : section.getType().getRecordComponents()) {
+				assertTrue(file.get(section.getName()) instanceof JsonObject values && values.has(part.getName()),
+					section.getName() + "." + part.getName());
+			}
+		}
 	}
 
 	@Test

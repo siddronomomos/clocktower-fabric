@@ -2,6 +2,7 @@ package dev.clocktower.client;
 
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.core.Phase;
 import dev.clocktower.mc.ClocktowerServer;
 import dev.clocktower.server.Actor;
@@ -73,8 +74,8 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		if (pack != null && !pack.isBlank()) {
 			enablePack(pack);
 		}
-		// Every run starts from the mod's own settings. Near its end this check places seats and a home by hand, which
-		// are saved to settings.json like any Storyteller's; left there, the next run's circle would start with them.
+		// Every run starts from the mod's own settings. This check picks styles for the shows, which are saved to
+		// settings.json like any Storyteller's; left there, the next run would start with them.
 		try {
 			Files.deleteIfExists(ClocktowerServer.configDir().resolve(Settings.FILE_NAME));
 		} catch (IOException e) {
@@ -267,7 +268,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 
 		// Dusk: the marked player is executed at the centre, with the axe: struck down, in a pool of blood.
 		onController(c -> {
-			c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+			c.handleAction(STORYTELLER, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 			c.next(STORYTELLER);
 		});
 		command(camera);
@@ -351,7 +352,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		int deathShot = 24;
 		for (Take death : deaths) {
 			onController(c -> {
-				c.handleAction(STORYTELLER, "{\"a\":\"settings\",\"changes\":{\"nightDeaths\":{\"automatic\":true,\"style\":\"" + death.style() + "\"}}}");
+				c.handleAction(STORYTELLER, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(true, death.style()))));
 				c.kill(STORYTELLER, seatOfBot(6));
 				c.next(STORYTELLER); // dawn
 			});
