@@ -102,9 +102,9 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	 * Two buttons side by side, or one ({@code right} and {@code onRight} null).
 	 *
 	 * @param main whether they are drawn as the first button's pair: the left one as the first button, and the two never
-	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are two it does not
-	 *             press: the Spy's Grimoire where the space bar does not send it, and an Apply that would end the game,
-	 *             where the key is only used up; by day, every answer; at night, while a warning or a win waits, none
+	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so is an Apply that would
+	 *             end the game, where the key is only used up; by day, every answer; at night, while a warning or a win
+	 *             waits, none
 	 */
 	public record Row(String left, Press onLeft, String right, Press onRight, boolean main) {
 	}
@@ -240,8 +240,7 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		List<Snapshot.Shown> parts = info.parts();
 		// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
 		if (parts.stream().anyMatch(part -> "grimoire".equals(part.kind()))) {
-			// Show is drawn as the first button, whatever is above it and whichever player the helper is on.
-			return new Row("Show", send, "Other…", new Press.Card(seat, null, List.of()), true);
+			return new Row("Show", send, "Other…", new Press.Card(seat, null, List.of()), main);
 		}
 		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief()) : new Press.Card(seat, "you_learn", parts);
 		return new Row("Send", send, "Other…", other, main);
