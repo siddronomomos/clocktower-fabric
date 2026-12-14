@@ -423,6 +423,22 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void theClockStaysOutOfSightWhileTheGrimoireComesUpWhereItLies() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		commands.clear();
+		ticks(Execution.END + 5);
+		assertTrue(commands.contains("team add ct_good"), "the end of the game is shown");
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and the execution is over");
+		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
+			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
+			assertFalse(commands.matching(sight + "0f}").isEmpty(), part);
+			assertEquals(List.of(), commands.matching(sight + "1f}"), part + " stays out of sight: the book is still in the middle");
+		}
+	}
+
+	@Test
 	void nothingOfTheClockTurnsBeforeTheCircleIsPlaced() {
 		ticks(40);
 		assertEquals(List.of(), commands.matching("ct_hand"));

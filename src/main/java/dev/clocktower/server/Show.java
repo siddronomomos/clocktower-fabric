@@ -190,13 +190,13 @@ class Show {
 	}
 
 	/**
-	 * The show is over at {@code end}: everything with its tag goes, the voting clock and the label over the seat are
-	 * back, and a tick later the player gets their game mode back and is sat on their cushion again. Until then nothing
-	 * else seats them (they are watching as a spectator).
+	 * The show is over at {@code end}: everything with its tag goes, the label over the seat is back, and so is the
+	 * voting clock unless another show still hides it; a tick later the player gets their game mode back and is sat on
+	 * their cushion again. Until then nothing else seats them (they are watching as a spectator).
 	 */
 	void over(int end, String props, SeatView seat) {
 		at(end, clearAway(props));
-		at(end, SquareClock.inSight(true));
+		clock(end, true);
 		at(end, seatLabel(seat, true));
 		if (seat.player() != null) {
 			stage.seatAfter(startsAt + end + 1, seat);
@@ -206,6 +206,11 @@ class Show {
 	/** Shows or hides the label over a seat (its player's name): hidden while a show about them plays, where it would be in the way. */
 	static String seatLabel(SeatView seat, boolean shown) {
 		return "execute as @e[tag=ct_label,tag=ct_s" + seat.seatId() + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}";
+	}
+
+	/** At {@code tick}, the voting clock goes out of sight, or comes back ({@code shown}) unless another show still hides it. */
+	void clock(int tick, boolean shown) {
+		stage.clockInSight(startsAt + tick, shown);
 	}
 
 	// ================================================================ figures

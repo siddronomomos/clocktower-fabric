@@ -114,6 +114,20 @@ class ShowsTest {
 	}
 
 	@Test
+	void revivedThenExecutedAtOnceTheClockComesBackWhenBothShowsAreOver() {
+		controller.kill(host, chat.seat("Player2"));
+		controller.revive(host, chat.seat("Player2"));
+		controller.execute(host, chat.seat("Player2"), true, "axe");
+		String back = "execute as @e[tag=ct_hand] run data merge entity @s {view_range:1f}";
+		ticks(Revival.REVIVE_END + 1);
+		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
+		assertEquals(List.of(), commands.matching(back), "but the execution still plays where the clock lies");
+		ticks(Execution.END - Revival.REVIVE_END);
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and then the execution");
+		assertEquals(List.of(back), commands.matching(back), "the clock is back once both are over");
+	}
+
+	@Test
 	void judgementSwapsTheBodyAndItsBonesBySizeAndMovesNeither() {
 		controller.execute(host, chat.seat("Player2"), true, "judgement");
 		if (chat.lastState(host.id()).warning() != null) {

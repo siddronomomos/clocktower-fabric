@@ -304,7 +304,8 @@ final class Ending extends Show {
 		// They watch from their own seats, looking over the book: at the figures across the circle, and the tokens over them.
 		String lookAt = centre(AUDIENCE_LOOKS_AT);
 		stage.audience(0, -1, -1, watcher -> toOwnSeat(watcher, lookAt));
-		List<String> start = new ArrayList<>(SquareClock.inSight(false));
+		clock(0, false);
+		List<String> start = new ArrayList<>();
 		start.add("team add " + GOOD_TEAM);
 		start.add("team modify " + GOOD_TEAM + " color blue");
 		start.add("team add " + EVIL_TEAM);

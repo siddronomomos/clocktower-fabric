@@ -25,6 +25,18 @@ class SquareClockTest {
 	private static final Stage.View IDLE = new Stage.View(seats(), null, "");
 	/** Player2 has nominated Player3. */
 	private static final Stage.View NOMINATED = new Stage.View(seats(), null, "", 2, 3);
+	/** What puts the clock and the text over it out of sight... */
+	private static final List<String> HIDDEN = List.of(
+		"execute as @e[tag=ct_hand] run data merge entity @s {view_range:0f}",
+		"execute as @e[tag=ct_hour] run data merge entity @s {view_range:0f}",
+		"execute as @e[tag=ct_hub] run data merge entity @s {view_range:0f}",
+		"execute as @e[tag=ct_centre] run data merge entity @s {view_range:0f}");
+	/** ...and what brings them back. */
+	private static final List<String> BACK = List.of(
+		"execute as @e[tag=ct_hand] run data merge entity @s {view_range:1f}",
+		"execute as @e[tag=ct_hour] run data merge entity @s {view_range:1f}",
+		"execute as @e[tag=ct_hub] run data merge entity @s {view_range:1f}",
+		"execute as @e[tag=ct_centre] run data merge entity @s {view_range:1f}");
 
 	private Commands commands;
 	private RecordingStage stage;
@@ -64,6 +76,12 @@ class SquareClockTest {
 	/** A seat placed by hand, {@code dx} east and {@code dz} south of the middle of the circle. */
 	private static Settings.Pos fromTheMiddle(double dx, double dz) {
 		return new Settings.Pos(10.5 + dx, 64, -3.5 + dz);
+	}
+
+	private static List<String> twice(List<String> commands) {
+		List<String> out = new ArrayList<>(commands);
+		out.addAll(commands);
+		return out;
 	}
 
 	@BeforeEach
@@ -298,16 +316,39 @@ class SquareClockTest {
 	}
 
 	@Test
-	void theShowsHideTheClockAndTheTextOverItAndShowThemAgain() {
-		assertEquals(List.of(
-			"execute as @e[tag=ct_hand] run data merge entity @s {view_range:0f}",
-			"execute as @e[tag=ct_hour] run data merge entity @s {view_range:0f}",
-			"execute as @e[tag=ct_hub] run data merge entity @s {view_range:0f}",
-			"execute as @e[tag=ct_centre] run data merge entity @s {view_range:0f}"), SquareClock.inSight(false));
-		assertEquals(List.of(
-			"execute as @e[tag=ct_hand] run data merge entity @s {view_range:1f}",
-			"execute as @e[tag=ct_hour] run data merge entity @s {view_range:1f}",
-			"execute as @e[tag=ct_hub] run data merge entity @s {view_range:1f}",
-			"execute as @e[tag=ct_centre] run data merge entity @s {view_range:1f}"), SquareClock.inSight(true));
+	void itComesBackOnlyWhenNoShowHidesItAnyMore() {
+		// An execution, and a revival begun while it plays: each puts the clock out of sight.
+		clock.inSight(false);
+		clock.inSight(false);
+		assertEquals(twice(HIDDEN), commands);
+		commands.clear();
+		clock.inSight(true);
+		assertEquals(List.of(), commands, "the revival is over, but the execution still plays");
+		clock.inSight(true);
+		assertEquals(BACK, commands, "back once both are over");
+	}
+
+	@Test
+	void aClockLaidAgainForgetsWhichShowsHidTheOldOne() {
+		// The game is closed during a show, whose end never comes. In the next game a show hides the new clock, and is over.
+		clock.inSight(false);
+		clock.removed();
+		clock.inSight(false);
+		commands.clear();
+		clock.inSight(true);
+		assertEquals(BACK, commands, "no show hides it");
+
+		// A show begun before the circle was laid again ends after it: no show hides the new clock...
+		clock.inSight(false);
+		clock.removed();
+		commands.clear();
+		clock.inSight(true);
+		assertEquals(BACK, commands);
+		// ...and of two shows after it, the first to end leaves it out of sight.
+		commands.clear();
+		clock.inSight(false);
+		clock.inSight(false);
+		clock.inSight(true);
+		assertEquals(twice(HIDDEN), commands, "the other show still hides it");
 	}
 }

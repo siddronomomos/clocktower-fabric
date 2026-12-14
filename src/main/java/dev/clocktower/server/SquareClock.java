@@ -5,7 +5,6 @@ import static dev.clocktower.server.CircleStage.num;
 
 import dev.clocktower.server.Stage.ClockView;
 import dev.clocktower.server.Stage.View;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +62,8 @@ final class SquareClock {
 	private double longYaw = 180;
 	private double shortYaw = 180;
 	private final Map<String, Integer> handTicks = new HashMap<>();
+	/** How many of the shows playing have the clock out of sight (none, once it is laid again). */
+	private int hiddenBy;
 
 	/** The clock of this circle: the circle says where the seats are and runs what comes later; the clock's own commands go to {@code run}. */
 	SquareClock(CircleStage circle, Consumer<String> run) {
@@ -99,6 +100,7 @@ final class SquareClock {
 		longYaw = 180;
 		shortYaw = 180;
 		handTicks.clear();
+		hiddenBy = 0;
 	}
 
 	/** Whether these settings lay the clock another way: drawn by the mod, or made of blocks. */
@@ -156,15 +158,20 @@ final class SquareClock {
 	}
 
 	/**
-	 * Shows or hides the voting clock and the text over it. Hidden, it stays where it is and still turns; it just isn't
-	 * drawn, so nothing pokes through the guillotine or lies on what the anvil leaves.
+	 * Puts the voting clock and the text over it out of sight for a show ({@code shown} false), or back in sight when a
+	 * show is over. Hidden, it stays where it is and still turns; it just isn't drawn, so nothing pokes through the
+	 * guillotine or lies on what the anvil leaves. Shows that overlap are watched as one: it is back when the last of them
+	 * is over.
 	 */
-	static List<String> inSight(boolean shown) {
-		List<String> out = new ArrayList<>();
-		for (String part : PARTS) {
-			out.add("execute as @e[tag=" + part + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}");
+	void inSight(boolean shown) {
+		// A show that began before the clock was laid again may end when no show hides it.
+		hiddenBy = shown ? Math.max(0, hiddenBy - 1) : hiddenBy + 1;
+		if (shown && hiddenBy > 0) {
+			return;
 		}
-		return out;
+		for (String part : PARTS) {
+			run.accept("execute as @e[tag=" + part + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}");
+		}
 	}
 
 	/** Nobody is nominated and no votes are being counted: the clock just ticks. */

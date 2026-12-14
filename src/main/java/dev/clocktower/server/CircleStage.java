@@ -858,6 +858,11 @@ public final class CircleStage implements Stage {
 		}
 	}
 
+	/** In {@code delay} ticks a show puts the voting clock out of sight, or ({@code shown}) a show that hid it is over. */
+	void clockInSight(int delay, boolean shown) {
+		cue(delay, new Cue.ClockInSight(shown));
+	}
+
 	@Override
 	public void actionBar(UUID who, String text) {
 		// ("title" takes players only, and won't take a bare id for one: so it is run as them, on themselves.)
@@ -1046,6 +1051,7 @@ public final class CircleStage implements Stage {
 					case Cue.SubjectEnds s -> subjectEnds(s.seat());
 					case Cue.LookChanges l -> lookChanges(l.seat());
 					case Cue.Reseat r -> reseat(r.seat());
+					case Cue.ClockInSight c -> clock.inSight(c.shown());
 				}
 			}
 		}
@@ -1066,8 +1072,8 @@ public final class CircleStage implements Stage {
 	// ---------------------------------------------------------- commands
 
 	/**
-	 * Something the stage does at a tick to come: runs a command, or changes who is in a show. Each tick's cues are
-	 * done in the order they were given, commands and changes alike.
+	 * Something the stage does at a tick to come: runs a command, changes who is in a show, or puts the voting clock out
+	 * of sight or back. Each tick's cues are done in the order they were given, commands and changes alike.
 	 */
 	private sealed interface Cue {
 		record Command(String command) implements Cue {
@@ -1089,6 +1095,9 @@ public final class CircleStage implements Stage {
 		}
 
 		record Reseat(int seat) implements Cue {
+		}
+
+		record ClockInSight(boolean shown) implements Cue {
 		}
 	}
 
