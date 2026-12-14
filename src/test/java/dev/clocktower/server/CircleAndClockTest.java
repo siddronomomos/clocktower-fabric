@@ -553,7 +553,7 @@ class CircleAndClockTest {
 		assertEquals(controller.settings().circle().x(), saved.circle().x(), "the circle's position isn't changed from here");
 
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(0.0, null, null))));
-		assertEquals("Nothing was changed. \"moveSeconds\" must be a number from 0.1 to 10; using 0.6.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		assertEquals("Nothing was changed. \"moveSeconds\" must be a number from 0.1 to 10; using 1.5.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		assertEquals(1.5, controller.settings().vote().moveSeconds(), 1e-9);
 		controller.handleAction(p(1), new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(2.0, null, null))));
 		assertTrue(chat.texts(p(1).id(), Line.Kind.ERROR).getLast().startsWith("You don't have permission"));
@@ -597,13 +597,13 @@ class CircleAndClockTest {
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, new SettingsChange.Circle(null, "blue", null),
 			new SettingsChange.Execution(null, "pyre"), new SettingsChange.NightDeaths(null, "crows"), null)));
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "meteor"))));
-		assertEquals("Nothing was changed. \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues()) + "; using random.",
+		assertEquals("Nothing was changed. \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues()) + "; using pyre.",
 			chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "meteor"))));
 		assertEquals("Nothing was changed. night deaths' \"style\" must be one of " + String.join(", ", NightDeathStyle.settingValues())
-			+ "; using random.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+			+ "; using crows.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, new SettingsChange.Circle(null, "plaid", null), null, null, null)));
-		assertEquals("Nothing was changed. \"cushion\" must be a colour (" + String.join(", ", Settings.CUSHION_COLOURS) + "); using red.",
+		assertEquals("Nothing was changed. \"cushion\" must be a colour (" + String.join(", ", Settings.CUSHION_COLOURS) + "); using blue.",
 			chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		assertEquals("pyre", controller.settings().executionStyle(), "the old settings are kept");
 		assertEquals("crows", controller.settings().nightDeaths().style());

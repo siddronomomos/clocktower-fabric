@@ -279,7 +279,11 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 
 	/** Reads settings, falling back to the default for anything missing or wrong (listed in {@code problems}). */
 	public static Settings parse(String json, List<String> problems) {
-		Settings d = defaults();
+		return parse(json, defaults(), problems);
+	}
+
+	/** Reads settings, falling back to {@code d}'s for anything missing or wrong (listed in {@code problems}). */
+	private static Settings parse(String json, Settings d, List<String> problems) {
 		JsonObject root;
 		try {
 			root = JsonParser.parseString(json).getAsJsonObject();
@@ -317,14 +321,15 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			number(dy, "nominationMinutes", d.day().nominationMinutes(), 0, 60, problems));
 		String style = e.has("style") ? text(e, "style") : d.executionStyle();
 		if (!ExecutionStyle.settingValues().contains(style)) {
-			problems.add(FILE_NAME + ": \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues()) + "; using random.");
-			style = ExecutionStyle.RANDOM;
+			problems.add(FILE_NAME + ": \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues())
+				+ "; using " + d.executionStyle() + ".");
+			style = d.executionStyle();
 		}
 		String deathStyle = nd.has("style") ? text(nd, "style") : d.nightDeaths().style();
 		if (!NightDeathStyle.settingValues().contains(deathStyle)) {
 			problems.add(FILE_NAME + ": night deaths' \"style\" must be one of " + String.join(", ", NightDeathStyle.settingValues())
-				+ "; using random.");
-			deathStyle = NightDeathStyle.RANDOM;
+				+ "; using " + d.nightDeaths().style() + ".");
+			deathStyle = d.nightDeaths().style();
 		}
 		// The doors: each home's (in the circle, next to the homes) and the public places'.
 		List<Door> doors = new ArrayList<>();
@@ -403,7 +408,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		JsonObject root = JsonParser.parseString(toJson()).getAsJsonObject();
 		// The change's names are the file's: each value goes into its section, over the value there.
 		given.asMap().forEach((section, values) -> values.getAsJsonObject().asMap().forEach(root.getAsJsonObject(section)::add));
-		return parse(root.toString(), problems);
+		return parse(root.toString(), this, problems);
 	}
 
 	/** Loads the file, creating it with the defaults if it doesn't exist. */
