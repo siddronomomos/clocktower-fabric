@@ -109,7 +109,7 @@ public final class ClocktowerServer {
 		}
 		Predicate<UUID> seated = id -> {
 			ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
-			return player != null && player.getVehicle() != null && player.getVehicle().entityTags().contains("ct_seat");
+			return player != null && player.getVehicle() != null && player.getVehicle().entityTags().contains(CircleStage.SEAT_TAG);
 		};
 		for (ServerPlayer target : targets) {
 			String refusal = controller.whisperRefusal(sender.getUUID(), target.getUUID(), seated);

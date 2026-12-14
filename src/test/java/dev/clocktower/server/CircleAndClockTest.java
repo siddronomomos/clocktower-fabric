@@ -324,6 +324,133 @@ class CircleAndClockTest {
 		assertEquals(30, chat.lastState(p(1).id()).vote().clock().move());
 	}
 
+	/** Five seconds a player: the count's own time, and the longest move Minecraft gives a display. */
+	@Test
+	void aSlowCountMovesTheLongHandAsSlowlyAsADisplayCanMove() {
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":5}}}");
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
+		ticks(30);
+		commands.clear();
+		controller.startClock(host);
+		ticks(61);
+		assertEquals(100, chat.lastState(p(1).id()).vote().clock().move(), "the count takes five seconds a player");
+		assertEquals("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:59}", commands.matching("ct_hand").getFirst(),
+			"the hand is given the longest move Minecraft gives a display");
+		assertTrue(commands.matching("tp @e[tag=ct_hand").getFirst().endsWith(" " + CircleStage.num(CircleStage.yawTowards(3, 5)) + " 0"),
+			"and turns to the player after the nominee");
+	}
+
+	@Test
+	void aCircleWithNoSeatsYetGetsAClockForTheSmallestCircle() {
+		Commands laid = new Commands();
+		CircleStage stage = new CircleStage(Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0)), laid);
+		// Placed before anyone has a seat: the hands are sized for the smallest circle the settings give.
+		stage.show(new Stage.View(List.of(), null, ""));
+		assertTrue(laid.summons("ct_hand").getFirst().endsWith("translation:[0f,0f,1f],scale:[2f,2f,1f]}}"), laid.summons("ct_hand").toString());
+		assertTrue(laid.summons("ct_hour").getFirst().endsWith("translation:[0f,0f,0.9f],scale:[1.8f,1.8f,1f]}}"));
+		assertTrue(laid.summons("ct_hub").getFirst().endsWith("scale:[0.4f,0.4f,2f]}}"));
+	}
+
+	@Test
+	void whileNobodyIsNominatedTheClockTicksAStepASecond() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		commands.clear();
+		ticks(40);
+		String step = "execute in minecraft:overworld run tp @e[tag=ct_hand,limit=1] 0.5 64.02 0.5 ";
+		assertEquals(List.of(step + "186 0", step + "192 0"), commands.matching("tp @e[tag=ct_hand"), "a sixtieth of a turn a second");
+		String hourStep = "execute in minecraft:overworld run tp @e[tag=ct_hour,limit=1] 0.5 64.08 0.5 ";
+		assertEquals(List.of(hourStep + "180.5 0", hourStep + "181 0"), commands.matching("tp @e[tag=ct_hour"), "the short hand a twelfth as far");
+		assertEquals(List.of("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:3}"), commands.matching("data merge entity @e[tag=ct_hand"),
+			"told once how quick a step is");
+		// The circle counts its ticks with the record: a step at every twentieth, the first told how quick it is a tick before.
+		assertEquals(20, commands.firstTick("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:3}"));
+		assertEquals(21, commands.firstTick(step + "186 0"));
+		assertEquals(40, commands.firstTick(step + "192 0"));
+	}
+
+	@Test
+	void aClockLaidAgainSwingsItsHandsFromNorthAgain() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
+		ticks(30);
+		commands.clear();
+		// Made of blocks instead: the circle is laid again, its hands pointing north, while the nomination stands.
+		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"clock\":{\"drawn\":false}}}");
+		ticks(30);
+		assertTrue(commands.contains("data merge entity @e[tag=ct_hour,limit=1] {teleport_duration:12}"), "each hand is told its time again");
+		assertTrue(commands.contains("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:9}"));
+		assertEquals(1, commands.matching("tp @e[tag=ct_hour").size(), "the short hand goes to the nominator again");
+		List<String> longHand = commands.matching("tp @e[tag=ct_hand");
+		assertEquals(2, longHand.size(), longHand.toString());
+		assertTrue(longHand.getFirst().endsWith(" 0.5 64.02 0.5 252 0"), "from north, half way first: " + longHand.getFirst());
+		assertTrue(longHand.getLast().endsWith(" 0.5 64.02 0.5 " + CircleStage.num(CircleStage.yawTowards(2, 5)) + " 0"));
+	}
+
+	@Test
+	void aRevivalPutsTheClockOutOfSightUntilItIsOver() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.kill(host, chat.seat("Player2"));
+		commands.clear();
+		controller.revive(host, chat.seat("Player2"));
+		ticks(Revival.REVIVE_END + 5);
+		// It goes with the label over the seat, and comes back with it.
+		String label = "execute as @e[tag=ct_label,tag=ct_s2] run data merge entity @s {view_range:";
+		int hidden = commands.firstTick(label + "0f}");
+		int back = commands.firstTick(label + "1f}");
+		assertTrue(hidden >= 0 && back > hidden, "the revival is shown");
+		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
+			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
+			assertEquals(hidden, commands.firstTick(sight + "0f}"), part);
+			assertEquals(List.of(sight + "1f}"), commands.matching(sight + "1f}"), part);
+			assertEquals(back, commands.firstTick(sight + "1f}"), part + " is back");
+		}
+	}
+
+	@Test
+	void theClockGoesWhenTheGameIsOverAndStaysAwayWhileItsEndIsShown() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		commands.clear();
+		controller.declareWinner(host, "good", null);
+		ticks(Ending.tokensSettled(5) + 20);
+		int begins = commands.firstTick("team add ct_good");
+		assertTrue(begins >= 0, "the end of the game is shown");
+		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
+			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
+			assertEquals(begins, commands.firstTick(sight + "0f}"), part);
+			assertEquals(List.of(), commands.matching(sight + "1f}"), part + " stays away until the game is closed");
+		}
+	}
+
+	@Test
+	void nothingOfTheClockTurnsBeforeTheCircleIsPlaced() {
+		ticks(40);
+		assertEquals(List.of(), commands.matching("ct_hand"));
+	}
+
+	@Test
+	void theTextOverTheMiddleIsLaidWithTheCircleAndShowsTheCountdown() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		assertEquals(1, commands.summons("ct_centre").size(), "laid with the circle");
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
+		commands.clear();
+		controller.startClock(host);
+		assertEquals(List.of("data merge entity @e[type=minecraft:text_display,tag=ct_centre,limit=1] {text:{text:\"3\",color:\"gold\",bold:1b}}"),
+			commands.matching("ct_centre"));
+	}
+
+	@Test
+	void duringNominationsWhoeverStandsUpIsSatOnTheirOwnCushionAgain() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
+		commands.clear();
+		ticks(20);
+		String cushion = "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s1,limit=1]";
+		assertTrue(commands.contains("execute as " + cushion + " on passengers run tag @s add ct_seated"), "whoever sits on it is noted");
+		assertTrue(commands.contains("execute as " + p(1).id() + " unless entity @s[tag=ct_seated] run ride @s mount " + cushion),
+			"and whoever does not is sat on it again");
+	}
+
 	@Test
 	void anExecutionIsStagedAtTheCentreAndThePlayerReturnsToTheirSeat() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);

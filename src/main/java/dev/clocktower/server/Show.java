@@ -173,7 +173,7 @@ class Show {
 	}
 
 	static String seatOf(SeatView seat) {
-		return "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
+		return "@e[type=minecraft:cushion,tag=" + CircleStage.SEAT_TAG + ",tag=ct_s" + seat.seatId() + ",limit=1]";
 	}
 
 	// ================================================================ a show about one player
@@ -196,7 +196,7 @@ class Show {
 	 */
 	void over(int end, String props, SeatView seat) {
 		at(end, clearAway(props));
-		at(end, clock(true));
+		at(end, SquareClock.inSight(true));
 		at(end, seatLabel(seat, true));
 		if (seat.player() != null) {
 			stage.seatAfter(startsAt + end + 1, seat);
@@ -206,21 +206,6 @@ class Show {
 	/** Shows or hides the label over a seat (its player's name): hidden while a show about them plays, where it would be in the way. */
 	static String seatLabel(SeatView seat, boolean shown) {
 		return "execute as @e[tag=ct_label,tag=ct_s" + seat.seatId() + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}";
-	}
-
-	/** The parts of the voting clock at the centre of the circle: its two hands, its hub and the text over it. */
-	static final String[] CLOCK = {"ct_hand", "ct_hour", "ct_hub", "ct_centre"};
-
-	/**
-	 * Shows or hides the voting clock. Hidden, it stays where it is and still turns; it just isn't drawn, so nothing
-	 * pokes through the guillotine or lies on what the anvil leaves.
-	 */
-	static List<String> clock(boolean shown) {
-		List<String> out = new ArrayList<>();
-		for (String part : CLOCK) {
-			out.add("execute as @e[tag=" + part + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}");
-		}
-		return out;
 	}
 
 	// ================================================================ figures

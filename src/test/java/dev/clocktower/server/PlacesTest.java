@@ -100,6 +100,17 @@ class PlacesTest {
 	}
 
 	@Test
+	void aSeatNearerTheMiddleThanTheCircleShortensTheClocksHands() {
+		// Two blocks east of the middle (0.5, 0.5), where the other seats are three blocks away.
+		standAt(2.7, 64, 0.2);
+		commands.clear();
+		controller.handleAction(host, new Action.SetTownSpot("seat", 1, false));
+		List<String> hands = commands.summons("ct_hand");
+		assertEquals(1, hands.size(), "the clock is laid again with the circle");
+		assertTrue(hands.getFirst().endsWith("translation:[0f,0f,0.5f],scale:[1f,1f,1f]}}"), "the long hand stops a block short of that seat: " + hands);
+	}
+
+	@Test
 	void seatsAndHomesMustBeInTheCirclesDimension() {
 		hostAt = new Players.Location("minecraft:the_nether", 1, 64, 1);
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));

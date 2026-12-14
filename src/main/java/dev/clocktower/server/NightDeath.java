@@ -73,7 +73,7 @@ abstract class NightDeath extends Show {
 		String body = tag + "_body";
 		List<String> start = new ArrayList<>(watched(seat, camera(s), NIGHT_END, kills));
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
-		start.addAll(clock(false));
+		start.addAll(SquareClock.inSight(false));
 		start.add(seatLabel(seat, false));
 		at(0, start);
 		scene(s, seat, tag, body);

@@ -47,7 +47,7 @@ final class Revival extends Show {
 		// Their seat stays a dead player's until they sit in it again, alive.
 		List<String> start = new ArrayList<>(watched(seat, camera, REVIVE_END, REVIVE_BACK));
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
-		start.addAll(clock(false));
+		start.addAll(SquareClock.inSight(false));
 		start.add(seatLabel(seat, false));
 		start.add(prop(foot[0], foot[1] + 12, foot[2], "\"minecraft:yellow_stained_glass\"", -0.45, 0, -0.45, 0.9, 12, 0.9, 10, LIT, REVIVE, tag, light));
 		start.add(in() + "playsound minecraft:block.beacon.activate master @a " + s.at(0, 0, 1) + " 2 1.2");

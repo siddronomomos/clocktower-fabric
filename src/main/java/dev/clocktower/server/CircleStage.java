@@ -22,9 +22,7 @@ import java.util.function.Function;
  *   <li>a label above each seat (☠ dead, with a vote token once their ghost vote is spent; ⚖ marked for execution;
  *       ✋ hand raised),</li>
  *   <li>a big number over each voter's head once the clock has counted them (1, 2, 3 ...),</li>
- *   <li>a clock in the middle. While nobody is nominated it ticks like any clock. A nomination sends its hands
- *       round clockwise: the short one to the nominator, the long one to the nominee; then the long hand goes
- *       round while votes are counted,</li>
+ *   <li>the voting clock in the middle ({@link SquareClock}),</li>
  *   <li>a text in the middle.</li>
  * </ul>
  * Seats go clockwise (seen from above) starting north of the centre, the same
@@ -46,32 +44,14 @@ public final class CircleStage implements Stage {
 	static final double CUSHION_HEIGHT = SEAT_HEIGHT + 0.25;
 	/** The tag of the circle's cushions; the mod keeps these on their chairs (see the seat cushion mixin). */
 	public static final String SEAT_TAG = "ct_seat";
+	/** The tag of the text over the middle of the circle: the day, the timer, the nominee or the count. */
+	static final String CENTRE = "ct_centre";
 	/** The team a marked cushion is in, which makes its glow red. */
 	private static final String MARKED_TEAM = "ct_marked";
-	/** The hands lie on the floor like a clock face, so the centre stays free for executions. */
-	private static final double HAND_HEIGHT = 0.02;
-	/** The short hand lies on top of the long one. */
-	private static final double HOUR_HEIGHT = 0.08;
-	/** How long a hand takes to swing to a new nominator or nominee: at least this, and this long for a whole turn. */
-	private static final int SWING_TICKS = 12;
-	private static final int FULL_TURN_TICKS = 44;
-	/** A display turns the short way round: a clockwise swing longer than this is made in steps. */
-	private static final double SWING_STEP = 120;
-	/** The idle clock: each hand moves once in this many ticks, quickly, like a hand that ticks. */
-	private static final int TICK_EVERY = 20;
-	private static final int TICK_MOVE = 3;
-	/** How far each hand goes with a tick, in degrees: the long one all the way round in a minute. */
-	private static final double LONG_TICK = 6;
-	private static final double SHORT_TICK = 0.5;
-	/** The short hand is this much of the long one. */
-	static final double SHORT_HAND = 0.9;
-	/** The hub is this much of the long hand across. */
-	private static final double HUB = 0.2;
 	/** The count above a voter's head: just over a seated player's head and the top of their chair, below the label. */
 	private static final double COUNT_HEIGHT = 2.38;
 	/** Just above the count, so everyone in the circle can read it without looking up far. */
 	private static final double LABEL_HEIGHT = 2.78;
-	private static final int MAX_TELEPORT_TICKS = 59;
 	/** The resource pack recognises the executioner by how its name starts ("Executioner.axe.dies" ...). */
 	static final String EXECUTIONER_NAME = "Executioner";
 
@@ -80,13 +60,8 @@ public final class CircleStage implements Stage {
 	private boolean built;
 	private List<Integer> builtSeats = List.of();
 	private final Map<Integer, SeatView> shown = new HashMap<>();
-	/** The seats the clock's hands point at (-1: nobody; the hands tick). */
-	private int shownHourSeat = -1;
-	private int shownMinuteSeat = -1;
-	/** Which way each hand points (a yaw: 180 is north, and it grows clockwise), and how long its moves take. */
-	private double longYaw = 180;
-	private double shortYaw = 180;
-	private final Map<String, Integer> handTicks = new HashMap<>();
+	/** The voting clock in the middle; its commands go out through {@link #run}, like the circle's own. */
+	private final SquareClock clock = new SquareClock(this, this::run);
 	private final Map<Integer, Integer> shownNumbers = new HashMap<>();
 	private String shownCentre = "";
 	private View lastView;
@@ -276,11 +251,11 @@ public final class CircleStage implements Stage {
 		}
 		String centre = centreText(view);
 		if (!centre.equals(shownCentre)) {
-			run("data merge entity @e[type=minecraft:text_display,tag=ct_centre,limit=1] {text:" + centre + "}");
+			run("data merge entity @e[type=minecraft:text_display,tag=" + CENTRE + ",limit=1] {text:" + centre + "}");
 			shownCentre = centre;
 		}
-		moveHands(view);
-		}
+		clock.moveHands(view);
+	}
 
 	/** The tag on players who were sitting when the circle was laid again. */
 	private static final String RESEAT = "ct_reseat";
@@ -356,103 +331,6 @@ public final class CircleStage implements Stage {
 		}
 	}
 
-	/**
-	 * The clock has two hands. While nobody is nominated they tick (see {@link #tick}). When someone is nominated,
-	 * the short hand swings clockwise to the nominator and the long hand to the nominee. While the votes are
-	 * counted, the long hand goes round from player to player, stopping at each.
-	 */
-	private void moveHands(View view) {
-		int count = view.seats().size();
-		ClockView clock = view.clock();
-		if (ticking(view)) {
-			shownHourSeat = -1;
-			shownMinuteSeat = -1;
-			return;
-		}
-		if (view.nominator() >= 0 && view.nominator() != shownHourSeat) {
-			int index = indexOf(view, view.nominator());
-			if (index >= 0) {
-				shortYaw = swing("ct_hour", HOUR_HEIGHT, shortYaw, yawToSeat(index, count));
-				shownHourSeat = view.nominator();
-			}
-		}
-		int target = clock != null ? clock.toSeat() : view.nominee();
-		if (target < 0 || target == shownMinuteSeat) {
-			return;
-		}
-		int index = indexOf(view, target);
-		if (index < 0) {
-			return;
-		}
-		if (clock != null && clock.countdown() == 0) {
-			// Counting: on to the next player, in the time the settings give it.
-			longYaw = yawToSeat(index, count);
-			point("ct_hand", HAND_HEIGHT, longYaw, Math.min(MAX_TELEPORT_TICKS, clock.moveTicks()), 0, false);
-		} else {
-			longYaw = swing("ct_hand", HAND_HEIGHT, longYaw, yawToSeat(index, count));
-		}
-		shownMinuteSeat = target;
-	}
-
-	/** Nobody is nominated and no votes are being counted: the clock just ticks. */
-	private static boolean ticking(View view) {
-		return view.nominator() < 0 && view.nominee() < 0 && view.clock() == null;
-	}
-
-	/**
-	 * Sends a hand round <em>clockwise</em> from where it points to {@code to}, however far that is. A display
-	 * turns the short way round, so a long swing is made in steps of at most a third of a turn, one after another.
-	 *
-	 * @return where the hand points afterwards
-	 */
-	private double swing(String hand, double height, double from, double to) {
-		double turn = ((to - from) % 360 + 360) % 360;
-		if (turn < 0.5) {
-			return to;
-		}
-		int steps = (int) Math.ceil(turn / SWING_STEP);
-		int each = Math.max(2, (int) Math.round(Math.max(SWING_TICKS, turn / 360 * FULL_TURN_TICKS) / steps));
-		for (int i = 1; i <= steps; i++) {
-			point(hand, height, from + turn * i / steps, each, (i - 1) * each, true);
-		}
-		return to;
-	}
-
-	/**
-	 * Turns a hand to point along a yaw, smoothly over {@code ticks}, starting {@code delay} ticks from now. With
-	 * {@code early}, a change in how long a turn takes is told to the hand a tick before the turn itself: a player's
-	 * game only uses it for moves it hears of afterwards. (The count keeps one speed, and its timing, without that.)
-	 */
-	private void point(String hand, double height, double yaw, int ticks, int delay, boolean early) {
-		Settings.Circle c = settings.circle();
-		String turn = in() + "tp @e[tag=" + hand + ",limit=1] " + num(c.x()) + " " + num(c.y() + height) + " " + num(c.z()) + " "
-			+ num(((yaw % 360) + 360) % 360) + " 0";
-		if (handTicks.getOrDefault(hand, -1) != ticks) {
-			handTicks.put(hand, ticks);
-			String set = "data merge entity @e[tag=" + hand + ",limit=1] {teleport_duration:" + ticks + "}";
-			if (delay == 0) {
-				run(set);
-			} else {
-				schedule(delay, List.of(set));
-			}
-			delay += early ? 1 : 0;
-		}
-		if (delay == 0) {
-			run(turn);
-		} else {
-			schedule(delay, List.of(turn));
-		}
-	}
-
-	private static int indexOf(View view, int seatId) {
-		for (int i = 0; i < view.seats().size(); i++) {
-			if (view.seats().get(i).seatId() == seatId) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
 	/** Removes everything and summons the circle for these seats. */
 	private void build(View view) {
 		removeAll();
@@ -490,28 +368,10 @@ public final class CircleStage implements Stage {
 			shownNumbers.put(seat.seatId(), seat.voteNumber());
 			shown.put(seat.seatId(), seat);
 		}
-		// The long hand reaches almost to the nearest cushion; the short one is nearly as long. Everything about the
-		// clock is in proportion to that length: how broad the hands are, and how big the hub.
-		double nearest = Double.MAX_VALUE;
-		for (int i = 0; i < count; i++) {
-			double[] place = seatPlace(i, count);
-			nearest = Math.min(nearest, Math.hypot(place[0] - c.x(), place[2] - c.z()));
-		}
-		double handLength = Math.max(1.0, (count == 0 ? c.radiusFor(count) : nearest) - 1.0);
-		double hourLength = handLength * SHORT_HAND;
-		if (settings.drawnClock()) {
-			drawnClock(handLength, hourLength);
-		} else {
-			blockClock(handLength, hourLength);
-		}
+		clock.lay(count);
 		shownCentre = centreText(view);
 		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_centre\"],billboard:\"center\",text:" + shownCentre + "}");
-		shownHourSeat = -1;
-		shownMinuteSeat = -1;
-		longYaw = 180;
-		shortYaw = 180;
-		handTicks.clear();
+			+ " {Tags:[\"" + TAG + "\",\"" + CENTRE + "\"],billboard:\"center\",text:" + shownCentre + "}");
 		built = true;
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
 	}
@@ -519,56 +379,6 @@ public final class CircleStage implements Stage {
 	/** The yaw that looks from a seat at the centre: the way its cushion, its player and their stand-in face. */
 	private float facingCentre(int index, int count) {
 		return (yawToSeat(index, count) + 180) % 360;
-	}
-
-	/** The clock made of blocks: a gold long hand, a grey short hand and a netherite hub, which every player sees. */
-	private void blockClock(double handLength, double hourLength) {
-		Settings.Circle c = settings.circle();
-		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-handLength * 0.015) + "f,0f,0f],"
-			+ "scale:[" + num(handLength * 0.03) + "f,0.06f," + num(handLength) + "f]}}");
-		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f],block_state:\"minecraft:iron_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-hourLength * 0.015) + "f,0f,0f],"
-			+ "scale:[" + num(hourLength * 0.03) + "f,0.06f," + num(hourLength) + "f]}}");
-		run(in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y()) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"],block_state:\"minecraft:netherite_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-handLength * HUB * 0.2) + "f,0f,"
-			+ num(-handLength * HUB * 0.2) + "f],scale:[" + num(handLength * HUB * 0.4) + "f,0.16f," + num(handLength * HUB * 0.4) + "f]}}");
-	}
-
-	/**
-	 * Turns a flat item picture (its length along the texture's x, its face towards +z) so it lies on the floor
-	 * pointing the way the entity faces (+z). Item displays are drawn turned half way round, which this undoes.
-	 */
-	private static final String LIE_ALONG = "[0.5f,0.5f,-0.5f,0.5f]";
-	/** Lays a flat item picture on the floor, face up. */
-	private static final String LIE_FLAT = "[-0.70710677f,0f,0f,0.70710677f]";
-
-	/**
-	 * The clock drawn by the mod: pixel-art gold hands and a netherite hub (item pictures in the mod's assets), shown as
-	 * flat item pictures lying on the floor. Players need the client mod (or the animation pack) to see them.
-	 */
-	private void drawnClock(double handLength, double hourLength) {
-		Settings.Circle c = settings.circle();
-		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hand\"],Rotation:[180f,0f]," + clockItem("clock_hand_long")
-			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(handLength / 2) + "f],"
-			+ "scale:[" + num(handLength) + "f," + num(handLength) + "f,1f]}}");
-		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hour\"],Rotation:[180f,0f]," + clockItem("clock_hand_short")
-			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(hourLength / 2) + "f],"
-			+ "scale:[" + num(hourLength) + "f," + num(hourLength) + "f,1f]}}");
-		run(in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + 0.12) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"ct_hub\"]," + clockItem("clock_hub")
-			+ ",transformation:{left_rotation:" + LIE_FLAT + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],"
-			+ "scale:[" + num(handLength * HUB) + "f," + num(handLength * HUB) + "f,2f]}}");
-	}
-
-	/** An item display's item, shown with one of the mod's item models. */
-	private static String clockItem(String model) {
-		return "item:{id:\"minecraft:stick\",count:1,components:{\"minecraft:item_model\":\"clocktower:" + model + "\"}}";
 	}
 
 	private void removeAll() {
@@ -587,9 +397,7 @@ public final class CircleStage implements Stage {
 		standIns.clear();
 		shown.clear();
 		shownNumbers.clear();
-		shownHourSeat = -1;
-		shownMinuteSeat = -1;
-		handTicks.clear();
+		clock.removed();
 		shownCentre = "";
 		built = false;
 		builtSeats = List.of();
@@ -709,7 +517,7 @@ public final class CircleStage implements Stage {
 			double[] place = seatPlace(index, builtSeats.size());
 			double[] p = {place[0], place[2]};
 			String player = seat.player().toString();
-			String seatEntity = "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
+			String seatEntity = "@e[type=minecraft:cushion,tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId() + ",limit=1]";
 			String standing = "execute as " + player + " unless entity @s[tag=ct_seated] ";
 			run("tag " + player + " remove ct_seated");
 			run("execute as " + seatEntity + " on passengers run tag @s add ct_seated");
@@ -733,7 +541,7 @@ public final class CircleStage implements Stage {
 		Show.fromSpectator(seat.player()).forEach(this::run);
 		// Whoever sits on their own cushion already stays as they are: nobody is made to get up and sit down again
 		// (the view would jump, and "press Shift to get up" would be said again).
-		String seatEntity = "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat.seatId() + ",limit=1]";
+		String seatEntity = "@e[type=minecraft:cushion,tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId() + ",limit=1]";
 		String standing = "execute as " + player + " unless entity @s[tag=ct_seated] ";
 		run("tag " + player + " remove ct_seated");
 		run("execute as " + seatEntity + " on passengers run tag @s add ct_seated");
@@ -1225,12 +1033,8 @@ public final class CircleStage implements Stage {
 		// (something failed in between), the scene goes now, rather than play later, out of its time.
 		withTheView.clear();
 		now++;
-		if (built && lastView != null && ticking(lastView) && now % TICK_EVERY == 0) {
-			// Nobody is nominated: the clock ticks, a step a second, like any clock.
-			longYaw = (longYaw + LONG_TICK) % 360;
-			shortYaw = (shortYaw + SHORT_TICK) % 360;
-			point("ct_hand", HAND_HEIGHT, longYaw, TICK_MOVE, 0, true);
-			point("ct_hour", HOUR_HEIGHT, shortYaw, TICK_MOVE, 0, true);
+		if (built && lastView != null) {
+			clock.tick(lastView, now);
 		}
 		while (!scheduled.isEmpty() && scheduled.firstKey() <= now) {
 			for (Cue cue : scheduled.pollFirstEntry().getValue()) {
@@ -1249,7 +1053,7 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void settingsChanged(Settings newSettings) {
-		boolean moved = !newSettings.circle().equals(settings.circle()) || newSettings.drawnClock() != settings.drawnClock();
+		boolean moved = !newSettings.circle().equals(settings.circle()) || clock.looksOtherwise(newSettings);
 		settings = newSettings;
 		if (moved) {
 			removeAll();

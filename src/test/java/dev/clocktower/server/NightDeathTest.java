@@ -354,4 +354,23 @@ class NightDeathTest {
 			controller.revive(host, chat.seat("Player2"));
 		}
 	}
+
+	@Test
+	void theVotingClockIsOutOfSightWhileADeathIsShown() {
+		controller.kill(host, chat.seat("Player2"));
+		commands.clear();
+		controller.next(host); // dawn
+		ticks(NightDeath.DAWN_PAUSE + NightDeath.NIGHT_END + 5);
+		// It goes with the label over the seat, and comes back with it.
+		String label = "execute as @e[tag=ct_label,tag=ct_s2] run data merge entity @s {view_range:";
+		int hidden = commands.firstTick(label + "0f}");
+		int back = commands.firstTick(label + "1f}");
+		assertTrue(hidden >= 0 && back > hidden, "the death is shown");
+		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
+			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
+			assertEquals(hidden, commands.firstTick(sight + "0f}"), part);
+			assertEquals(List.of(sight + "1f}"), commands.matching(sight + "1f}"), part);
+			assertEquals(back, commands.firstTick(sight + "1f}"), part + " is back");
+		}
+	}
 }
