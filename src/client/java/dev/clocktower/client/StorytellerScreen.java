@@ -875,7 +875,7 @@ class StorytellerScreen extends GrimoireScreen {
 		Phase phase = phase();
 		boolean setup = phase == Phase.SETUP;
 		if (key == InputConstants.KEY_SPACE && space != null && phase.isNight()) {
-			// The space bar is the first button of the step the night helper is on: Send, Ask, Work it out, Give.
+			// The space bar is the night helper's first button: Apply, Send, Show, Ask, Work it out, Give.
 			// (Nothing, while what waits first would end the game, and while a warning or a win waits.)
 			press(space);
 			return true;

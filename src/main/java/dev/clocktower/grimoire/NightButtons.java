@@ -48,18 +48,25 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		Snapshot.SheetStep on = night ? current(state) : null;
 		Own own = on == null ? new Own(null, null) : forStep(state, on, ahead == null, picked, character);
 		int stepSeat = on == null ? -1 : on.seat();
+		// With no step and nothing to apply, the next thing to do is the first answer that waits, in seat order.
+		int nextSeat = night && on == null && ahead == null ? firstWaiting(state) : -1;
+		Press next = own.next();
 		List<Waiting> waiting = new ArrayList<>();
 		for (Snapshot.PendingInfo info : state.pendingInfo()) {
 			if (!night) {
 				// By day every answer that waits is listed, its Send drawn as the first button.
 				waiting.add(new Waiting(info, answer(info, true)));
+			} else if (info.seat() == nextSeat) {
+				Row send = answer(info, true);
+				waiting.add(new Waiting(info, send));
+				next = send.onLeft();
 			} else if (info.seat() != stepSeat) {
-				// Another player's answer: its Send is drawn as the first button, though the space bar never presses it.
-				waiting.add(new Waiting(info, answer(info, true)));
+				// Another player's answer: an ordinary pair.
+				waiting.add(new Waiting(info, answer(info, false)));
 			}
 		}
 		// Where the first button would end the game, the space bar is used up and does nothing: that takes a click.
-		Press space = ahead == null ? own.next() : ahead.ends() ? new Press.Nothing() : apply(ahead);
+		Press space = ahead == null ? next : ahead.ends() ? new Press.Nothing() : apply(ahead);
 		NightButtons buttons = new NightButtons(toApply, own.step(), waiting, space);
 		// A warning, or a win to confirm, comes first and takes a click on its own buttons: at night the helper then has
 		// no first button, and the space bar is used up and does nothing.
@@ -95,10 +102,9 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	 * Two buttons side by side, or one ({@code right} and {@code onRight} null).
 	 *
 	 * @param main whether they are drawn as the first button's pair: the left one as the first button, and the two never
-	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are three it does
-	 *             not press: an answer that waits for a player the helper is not on, the Spy's Grimoire under something
-	 *             to apply, and an Apply that would end the game, where the key is only used up; by day, every answer;
-	 *             at night, while a warning or a win waits, none
+	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are two it does not
+	 *             press: the Spy's Grimoire where the space bar does not send it, and an Apply that would end the game,
+	 *             where the key is only used up; by day, every answer; at night, while a warning or a win waits, none
 	 */
 	public record Row(String left, Press onLeft, String right, Press onRight, boolean main) {
 	}
@@ -138,6 +144,12 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		return state.nightSheet().stream()
 			.filter(step -> step.current() && step.kind() != NightStep.Kind.DUSK && step.kind() != NightStep.Kind.DAWN)
 			.findFirst().orElse(null);
+	}
+
+	/** The seat of the first answer that waits in seat order, which is the circle's; -1 if none waits. */
+	private static int firstWaiting(Snapshot state) {
+		return state.seats().stream().mapToInt(Snapshot.Seat::id)
+			.filter(seat -> state.pendingInfo().stream().anyMatch(info -> info.seat() == seat)).findFirst().orElse(-1);
 	}
 
 	/** These buttons with none drawn as the first, and the space bar used up. */

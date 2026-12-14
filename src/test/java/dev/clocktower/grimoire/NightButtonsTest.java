@@ -43,11 +43,10 @@ class NightButtonsTest {
 	/**
 	 * Works out the buttons for this state, and checks what holds in every state: the space bar does nothing of the
 	 * helper's, or nothing but use the key up, or what the topmost button drawn first does; at night, while a warning or
-	 * a win waits, no row is drawn first and the space bar only uses the key up; at most one row is drawn first that is
-	 * not one of the two drawn so for the eye alone (an answer waiting for a player the helper is not on, the Spy's
-	 * Grimoire); a button alone is never drawn first; no button does nothing;
-	 * each Apply and Dismiss acts on its own suggestion; what is to apply and the answers that wait come in the state's
-	 * order; and every Card… opens the empty night card of the step's player.
+	 * a win waits, no row is drawn first and the space bar only uses the key up; at night at most one row is drawn first,
+	 * besides the Spy's Grimoire where the space bar does not send it; a button alone is never drawn first; no button
+	 * does nothing; each Apply and Dismiss acts on its own suggestion; what is to apply and the answers that wait come in
+	 * the state's order; and every Card… opens the empty night card of the step's player.
 	 */
 	private static NightButtons buttons(Snapshot state, List<Integer> picked, String character) {
 		NightButtons night = NightButtons.of(state, picked, character);
@@ -64,9 +63,11 @@ class NightButtonsTest {
 			assertEquals(List.of(), rows(night).stream().filter(Row::main).map(NightButtonsTest::read).toList(), "a warning or a win waits");
 			assertEquals(new Press.Nothing(), space, "a warning or a win waits");
 		}
-		List<Row> drawnFirst = ownAndToApply(night).stream().filter(Row::main)
-			.filter(row -> !row.left().equals("Show")).toList();
-		assertTrue(drawnFirst.size() <= 1, drawnFirst.stream().map(NightButtonsTest::read).toList() + " are all drawn first");
+		if (atNight(state)) {
+			List<Row> drawnFirst = rows(night).stream().filter(Row::main)
+				.filter(row -> !(row.left().equals("Show") && !row.onLeft().equals(space))).toList();
+			assertTrue(drawnFirst.size() <= 1, drawnFirst.stream().map(NightButtonsTest::read).toList() + " are all drawn first");
+		}
 		assertEquals(state.suggestions(), night.toApply().stream().map(NightButtons.ToApply::suggestion).toList());
 		for (NightButtons.ToApply apply : night.toApply()) {
 			int id = apply.suggestion().id();
@@ -92,23 +93,22 @@ class NightButtonsTest {
 
 	/** Every row from top to bottom as the night has them: what is to apply, the step's, then the answers that wait. */
 	private static List<Row> rows(NightButtons night) {
-		List<Row> rows = new ArrayList<>(ownAndToApply(night));
-		night.waiting().forEach(waiting -> rows.add(waiting.row()));
-		return rows;
-	}
-
-	private static List<Row> ownAndToApply(NightButtons night) {
 		List<Row> rows = new ArrayList<>();
 		night.toApply().forEach(apply -> rows.add(apply.row()));
 		if (night.step() != null) {
 			rows.addAll(night.step().rows());
 		}
+		night.waiting().forEach(waiting -> rows.add(waiting.row()));
 		return rows;
 	}
 
 	/** The topmost row drawn as the first button; null if none is. */
 	private static Row first(NightButtons night) {
 		return rows(night).stream().filter(Row::main).findFirst().orElse(null);
+	}
+
+	private static boolean atNight(Snapshot state) {
+		return state.phase() != null && state.phase().isNight();
 	}
 
 	/** At night a warning, or a win to confirm, comes first: the helper has no first button, and the key is used up. */
@@ -193,10 +193,10 @@ class NightButtonsTest {
 	}
 
 	/**
-	 * Both ways, in every night and with its prompt's players and character picked: a row drawn first that is none of the
-	 * two drawn so for the eye alone is the space bar's, which presses it (or only uses the key up, where it would end
-	 * the game); with no such row the space bar is not the helper's, or only uses the key up while a warning or a win
-	 * waits.
+	 * Both ways, in every night and with its prompt's players and character picked: at night a row drawn first, besides
+	 * the Spy's Grimoire where the space bar does not send it, is the space bar's, which presses it (or only uses the key
+	 * up, where it would end the game); with no such row the space bar is not the helper's, or only uses the key up while
+	 * a warning or a win waits.
 	 */
 	@Test
 	void inEveryNightTheFirstButtonIsTheSpaceBarsAndTheSpaceBarsIsTheFirstButton() throws ReflectiveOperationException {
@@ -220,9 +220,8 @@ class NightButtonsTest {
 
 	private static void bothWays(String night, Snapshot state, List<Integer> picked, String character) {
 		NightButtons buttons = buttons(state, picked, character);
-		boolean ahead = !buttons.toApply().isEmpty();
-		List<Row> claims = ownAndToApply(buttons).stream().filter(Row::main)
-			.filter(row -> !(ahead && row.left().equals("Show"))).toList();
+		List<Row> claims = !atNight(state) ? List.of() : rows(buttons).stream().filter(Row::main)
+			.filter(row -> !(row.left().equals("Show") && !row.onLeft().equals(buttons.space()))).toList();
 		if (claims.isEmpty()) {
 			assertEquals(decides(state) ? new Press.Nothing() : null, buttons.space(), night);
 			return;
@@ -663,25 +662,58 @@ class NightButtonsTest {
 	}
 
 	@Test
-	void anotherPlayersSendIsDrawnFirstThoughTheSpaceBarNeverPressesIt() {
+	void anotherPlayersAnswerIsAnOrdinaryPairWhileTheHelperIsOnAStepOrSomethingIsToApply() {
 		NightButtons night = buttons(Nights.anotherSeatsAnswerWaits());
 		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
-		assertEquals(List.of("[Send]* [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
+		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(ask(6, "make_a_choice"), night.space(), "the space bar is the step's");
 		night = buttons(Nights.minionInfoOverAnAnswer());
 		assertEquals(List.of("[Give]* [Skip]"), read(night.step()));
-		assertEquals(List.of("[Send]* [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
+		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(send(new Action.MinionInfo()), night.space());
-		// Under something to apply it is drawn so still, and the space bar applies.
+		// Under something to apply, the Apply is the first.
 		night = buttons(Nights.minionInfoBetweenAnApplyAndAnAnswer());
 		assertEquals(List.of("[Give] [Skip]"), read(night.step()));
-		assertEquals(List.of("[Send]* [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
+		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(apply(night), night.space());
-		// The same when no step is left: drawn first, and the space bar is nobody's.
-		night = buttons(Nights.allDoneWithAnAnswerWaiting());
+		// And so on no step.
+		night = buttons(Nights.anApplyAndAnAnswerAtDawn());
+		assertNull(night.step());
+		assertEquals("[Apply]* [Dismiss]", read(night.toApply().getFirst().row()));
+		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
+		assertEquals(apply(night), night.space());
+	}
+
+	@Test
+	void withNoStepLeftTheFirstAnswerThatWaitsInSeatOrderIsTheFirstButton() {
+		NightButtons night = buttons(Nights.allDoneWithAnAnswerWaiting());
 		assertNull(night.step());
 		assertEquals(List.of("[Send]* [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
-		assertNull(night.space());
+		assertEquals(send(new Action.SendInfo(1)), night.space());
+		// Three wait at dawn: the Washerwoman's (seat 1) is the first, the Empath's (seat 5) an ordinary pair.
+		night = buttons(Nights.threeAnswersWaitAtDawn());
+		assertNull(night.step());
+		assertEquals(List.of(), night.toApply());
+		Map<Integer, String> waiting = night.waiting().stream()
+			.collect(Collectors.toMap(answer -> answer.answer().seat(), answer -> read(answer.row())));
+		assertEquals("[Send]* [Other…]", waiting.get(1));
+		assertEquals("[Send] [Other…]", waiting.get(5));
+		assertEquals(send(new Action.SendInfo(1)), night.space());
+		// Seat order is the circle's: the Empath's seat, moved to its first place, comes before the Washerwoman's.
+		Table t = Nights.twoAnswersWaitInAMovedCircle();
+		assertEquals(List.of(2, 1, 3, 4, 5), t.state().seats().stream().map(Snapshot.Seat::id).toList());
+		night = buttons(t);
+		assertNull(night.step());
+		waiting = night.waiting().stream()
+			.collect(Collectors.toMap(answer -> answer.answer().seat(), answer -> read(answer.row())));
+		assertEquals(Map.of(1, "[Send] [Other…]", 2, "[Send]* [Other…]"), waiting);
+		assertEquals(send(new Action.SendInfo(2)), night.space());
+		// Sent, it leaves the helper on no step, and the next in seat order is the first.
+		t.act(new Action.SendInfo(2));
+		night = buttons(t);
+		assertNull(night.step());
+		assertEquals(List.of("[Send]* [Other…]"), night.waiting().stream().map(answer -> read(answer.row())).toList());
+		assertEquals(send(new Action.SendInfo(1)), night.space());
 	}
 
 	@Test

@@ -87,6 +87,13 @@ final class Nights {
 
 	/** A game on that script, started (the first night), with these characters in seats 1, 2, ... */
 	private static Table seated(String script, String... characters) {
+		Table t = inSetup(script, characters);
+		t.controller().start(t.host());
+		return t;
+	}
+
+	/** The same before it starts: the seats can still be moved. */
+	private static Table inSetup(String script, String... characters) {
 		Sent sent = new Sent();
 		Controller controller = new Controller(ServerData.builtInOnly(), sent, new Random(3), (message, error) -> fail(message, error));
 		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
@@ -98,7 +105,6 @@ final class Nights {
 			controller.addPlayer(host, player.id(), player.name());
 			controller.assign(host, i + 1, characters[i]);
 		}
-		controller.start(host);
 		return new Table(controller, sent, host, players);
 	}
 
@@ -177,6 +183,13 @@ final class Nights {
 	static Table minionInfoBetweenAnApplyAndAnAnswer() {
 		Table t = anAnswerUnderAnApply();
 		t.act(new Action.GoToNightStep(t.step(NightStep.Kind.MINION_INFO)));
+		return t;
+	}
+
+	/** Then dawn is turned to: on no step, the token still to apply and the Empath's answer still waiting. */
+	static Table anApplyAndAnAnswerAtDawn() {
+		Table t = minionInfoBetweenAnApplyAndAnAnswer();
+		t.act(new Action.GoToNightStep(t.step(NightStep.Kind.DAWN)));
 		return t;
 	}
 
@@ -355,6 +368,26 @@ final class Nights {
 		Table t = seated("tb", "washerwoman", "spy", "recluse", "imp", "empath");
 		t.turnTo(2);
 		t.turnTo(5);
+		return t;
+	}
+
+	/** Then dawn is turned to: on no step, with nothing to apply, the three still wait. */
+	static Table threeAnswersWaitAtDawn() {
+		Table t = threeAnswersWait();
+		t.act(new Action.GoToNightStep(t.step(NightStep.Kind.DAWN)));
+		return t;
+	}
+
+	/**
+	 * Five, the Empath's seat moved to the circle's first place before the game; her step turned to, then dawn: on no
+	 * step, her answer and the Washerwoman's wait, and hers is the first in seat order.
+	 */
+	static Table twoAnswersWaitInAMovedCircle() {
+		Table t = inSetup("tb", "washerwoman", "empath", "slayer", "scarletwoman", "imp");
+		t.act(new Action.MoveSeat(2, 0));
+		t.controller().start(t.host());
+		t.turnTo(2);
+		t.act(new Action.GoToNightStep(t.step(NightStep.Kind.DAWN)));
 		return t;
 	}
 
