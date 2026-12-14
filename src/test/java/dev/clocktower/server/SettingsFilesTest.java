@@ -170,9 +170,13 @@ class SettingsFilesTest {
 		// The file, edited by hand since the server read it.
 		String byHand = "{\"vote\": {\"moveSeconds\": 1.5}}";
 		Files.writeString(config, byHand);
+		String refused = "Nothing was changed. No setting was given.";
 		c.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, null, null, null, null)));
-		assertTrue(chat.received(host.id(), "Settings saved."));
-		assertEquals(c.settings().configJson(), Files.readString(config), "the file is written again");
+		assertEquals(List.of(refused), chat.texts(host.id(), Line.Kind.ERROR));
+		c.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(null, null, null))));
+		assertEquals(List.of(refused, refused), chat.texts(host.id(), Line.Kind.ERROR), "and so is one whose sections are empty");
+		assertFalse(chat.received(host.id(), "Settings saved."));
+		assertEquals(byHand, Files.readString(config), "the file is left as it was");
 		assertEquals(before, c.settings());
 		assertEquals(List.of(), logged);
 	}

@@ -391,11 +391,15 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	}
 
 	/**
-	 * These settings with a change from the settings screen: what it leaves out stays as it is. Wrong values are listed
-	 * in {@code problems}; the caller should then keep the old settings.
+	 * These settings with a change from the settings screen: what it leaves out stays as it is. Wrong values, or a change
+	 * with nothing in it, are listed in {@code problems}; the caller should then keep the old settings.
 	 */
 	public Settings with(SettingsChange changes, List<String> problems) {
 		JsonObject given = GSON.toJsonTree(changes).getAsJsonObject();
+		if (given.asMap().values().stream().allMatch(section -> section.getAsJsonObject().isEmpty())) {
+			problems.add("No setting was given.");
+			return this;
+		}
 		JsonObject root = JsonParser.parseString(toJson()).getAsJsonObject();
 		// The change's names are the file's: each value goes into its section, over the value there.
 		given.asMap().forEach((section, values) -> values.getAsJsonObject().asMap().forEach(root.getAsJsonObject(section)::add));
