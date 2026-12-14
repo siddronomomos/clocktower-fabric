@@ -5,6 +5,7 @@ import dev.clocktower.action.Action;
 import dev.clocktower.action.SettingsChange;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -176,14 +177,18 @@ final class SettingsScreen extends Screen {
 		noteY = leftEnd + 2;
 		buttonsY = Math.min(height - 16 - fieldH, Math.max(leftEnd, y) + sectionGap + 2);
 		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {
-			ClientState.send(new Action.UpdateSettings(new SettingsChange(
-				new SettingsChange.Vote(SettingsChange.number(moveSeconds.getValue()), SettingsChange.number(pauseSeconds.getValue()),
-					SettingsChange.number(countdownSeconds.getValue())),
-				new SettingsChange.Day(SettingsChange.number(discussionMinutes.getValue()), SettingsChange.number(nominationMinutes.getValue())),
-				new SettingsChange.Circle(SettingsChange.number(radius.getValue()), cushion, deadCushion),
-				new SettingsChange.Execution(animation, style),
-				new SettingsChange.NightDeaths(deathsAutomatic, deathStyle),
-				new SettingsChange.Clock(drawnClock))));
+			try {
+				ClientState.send(new Action.UpdateSettings(new SettingsChange(
+					new SettingsChange.Vote(SettingsChange.number(moveSeconds.getValue()), SettingsChange.number(pauseSeconds.getValue()),
+						SettingsChange.number(countdownSeconds.getValue())),
+					new SettingsChange.Day(SettingsChange.number(discussionMinutes.getValue()), SettingsChange.number(nominationMinutes.getValue())),
+					new SettingsChange.Circle(SettingsChange.number(radius.getValue()), cushion, deadCushion),
+					new SettingsChange.Execution(animation, style),
+					new SettingsChange.NightDeaths(deathsAutomatic, deathStyle),
+					new SettingsChange.Clock(drawnClock))));
+			} catch (GameRuleException e) {
+				ClientState.log("error", e.getMessage());
+			}
 			minecraft.setScreenAndShow(parent);
 		}).style(CtButton.Style.PRIMARY));
 		addRenderableWidget(new CtButton(width / 2 + 2, buttonsY, 100, fieldH, "Cancel", () -> minecraft.setScreenAndShow(parent)));
