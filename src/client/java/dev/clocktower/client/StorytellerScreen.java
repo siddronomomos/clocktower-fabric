@@ -8,6 +8,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -46,10 +47,8 @@ class StorytellerScreen extends GrimoireScreen {
 	private final List<Integer> targets = new ArrayList<>();
 	/** The character chosen for the open prompt, where it asks for one (a Gambler's guess); null if none yet. */
 	private String chosenCharacter;
-	/** At night: what the first button of the step the night helper is on does (the space bar does it too); null if nothing. */
-	private Runnable nightMain;
-	/** In {@link #nightMain}'s place when the first button is one the space bar mustn't press: it ends the game. */
-	private static final Runnable CLICK_ONLY = () -> { };
+	/** What the space bar does, as the panel was last built; null when the key is not the night helper's. */
+	private NightButtons.Press space;
 	private int targetsForPromptSeat = -1;
 	private final List<String> pendingBluffs = new ArrayList<>();
 
@@ -72,7 +71,6 @@ class StorytellerScreen extends GrimoireScreen {
 	@Override
 	protected void buildPanel(Snapshot s) {
 		Phase phase = phase();
-		nightMain = null;
 
 		Snapshot.Warning warning = s.warning();
 		if (warning != null) {
@@ -113,15 +111,19 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 
 		handsSection(s);
+		NightButtons helper;
 		if (phase.isNight()) {
 			// Tonight: what waits to be applied comes first (a later answer may depend on it), then the night helper.
-			suggestionSection(s);
-			tonightSection(s);
+			helper = nightButtons(s);
+			suggestionSection(helper);
+			tonightSection(s, helper);
 		} else {
 			promptSection(s);
-			infoSection(s);
-			suggestionSection(s);
+			helper = NightButtons.of(s, targets, chosenCharacter);
+			infoSection(helper);
+			suggestionSection(helper);
 		}
+		space = helper.space();
 		selectedSection();
 		quickBar(s, phase);
 	}
@@ -292,13 +294,28 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** By day: true answers that wait to be sent. */
-	private void infoSection(Snapshot s) {
-		for (Snapshot.PendingInfo item : s.pendingInfo()) {
-			int seat = item.seat();
-			heading(seatName(seat));
-			answer(item, seat);
+	/** True answers that wait to be sent: by day all of them, at night those of players the night helper isn't on. */
+	private void infoSection(NightButtons helper) {
+		for (NightButtons.Waiting waiting : helper.waiting()) {
+			heading(seatName(waiting.answer().seat()));
+			answerTexts(waiting.answer());
+			buttonRow(waiting.row());
 		}
+	}
+
+	/**
+	 * The night helper's buttons for this state. The players picked are for the prompt that is open: those picked for
+	 * another player's are dropped first, so that nothing is worked out with them.
+	 */
+	private NightButtons nightButtons(Snapshot s) {
+		Snapshot.Prompt prompt = s.prompt();
+		int promptSeat = prompt == null ? -1 : prompt.seat();
+		if (promptSeat != targetsForPromptSeat) {
+			targets.clear();
+			chosenCharacter = null;
+			targetsForPromptSeat = promptSeat;
+		}
+		return NightButtons.of(s, targets, chosenCharacter);
 	}
 
 	private static final int ASLEEP = 0xFF707070;
@@ -307,34 +324,22 @@ class StorytellerScreen extends GrimoireScreen {
 	 * The night helper. On top, the step of tonight's order it is on: who, the answer or what is still needed, and
 	 * the one thing to do next as its first button. Under it the whole night, a line a step, to turn to any of them.
 	 * It names players and answers; it doesn't say how a character works. Nothing is told to a player, and nothing
-	 * changes in the grimoire, but by a button here.
+	 * changes in the grimoire, but by a button here. Which buttons there are, and which is the first,
+	 * {@link NightButtons} works out.
 	 */
-	private void tonightSection(Snapshot s) {
+	private void tonightSection(Snapshot s, NightButtons helper) {
 		List<Snapshot.SheetStep> steps = s.nightSheet().stream()
 			.filter(step -> step.kind() != NightStep.Kind.DUSK && step.kind() != NightStep.Kind.DAWN).toList();
-		Snapshot.Prompt prompt = s.prompt();
-		int promptSeat = prompt == null ? -1 : prompt.seat();
-		if (promptSeat != targetsForPromptSeat) {
-			targets.clear();
-			chosenCharacter = null;
-			targetsForPromptSeat = promptSeat;
-		}
-		Snapshot.SheetStep current = steps.stream().filter(step -> step.current()).findFirst().orElse(null);
-		int currentSeat = current == null ? -1 : current.seat();
+		NightButtons.Step current = helper.step();
 		if (current != null) {
-			currentStep(s, current, prompt);
+			stepTexts(current);
+			current.rows().forEach(this::buttonRow);
 		} else {
 			heading("Tonight");
 			text(steps.isEmpty() ? "Nobody wakes tonight." : "All done.", GREY);
 		}
 		// An answer worked out for someone the helper isn't on: still the Storyteller's to send, or to leave.
-		for (Snapshot.PendingInfo info : s.pendingInfo()) {
-			int seat = info.seat();
-			if (seat != currentSeat) {
-				heading(seatName(seat));
-				answer(info, seat);
-			}
-		}
+		infoSection(helper);
 		gap(6);
 		for (Snapshot.SheetStep step : steps) {
 			boolean here = step.current();
@@ -347,111 +352,33 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** The step the night helper is on. */
-	private void currentStep(Snapshot s, Snapshot.SheetStep step, Snapshot.Prompt prompt) {
-		NightStep.Kind kind = step.kind();
-		String key = step.key();
-		int seat = step.seat();
-		Runnable skip = () -> ClientState.send(new Action.MarkNightStep(key, true));
-		heading("▶ " + step.label());
-		if (kind == NightStep.Kind.MINION_INFO || kind == NightStep.Kind.DEMON_INFO) {
-			stepButtons("Give", () -> ClientState.send(kind == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo()), "Skip", skip);
-			return;
-		}
-		Snapshot.PendingInfo info = s.pendingInfo().stream().filter(i -> i.seat() == seat).findFirst().orElse(null);
-		boolean mine = prompt != null && prompt.seat() == seat && prompt.automatic();
-		if (info != null) {
-			boolean first = nightMain == null;
-			if (first) {
-				nightMain = () -> ClientState.send(new Action.SendInfo(seat));
-			}
-			answer(info, seat, first);
-		} else if (mine) {
+	/** The step the night helper is on: who, and the answer or what is still needed. */
+	private void stepTexts(NightButtons.Step step) {
+		heading("▶ " + step.on().label());
+		Snapshot.Prompt prompt = step.prompt();
+		if (step.answer() != null) {
+			answerTexts(step.answer());
+		} else if (prompt != null) {
 			List<String> warnings = prompt.warnings();
 			if (!warnings.isEmpty()) {
 				text(String.join(" · ", warnings), GOLD);
 			}
 			text(prompt.instruction(), GREY);
-			int min = prompt.min();
-			int max = prompt.max();
-			int characters = prompt.characters();
-			// (Asked of the player, unless the choice is one the Storyteller enters: what a dead player chose aloud, say.)
-			boolean asks = prompt.ask();
-			if (max > 0 || characters > 0) {
+			if (prompt.needsChoice()) {
 				// Their choice: what they answer with on their card is taken as it; or click the players in the circle.
 				List<String> chosen = new ArrayList<>(targets.stream().map(GrimoireScreen::seatName).toList());
 				if (chosenCharacter != null) {
 					chosen.add(characterName(chosenCharacter));
 				}
-				text(choiceLine(min, max, characters, asks) + (chosen.isEmpty() ? "" : ": " + String.join(", ", chosen)), chosen.isEmpty() ? GREY : WHITE);
-				Runnable ask = () -> ClientState.send(new Action.ShowCard(seat, min == 0 ? "use_your_ability" : "make_a_choice", List.of()));
-				Runnable work = () -> ClientState.send(new Action.WorkOut(seat, List.copyOf(targets), chosenCharacters()));
-				Runnable card = () -> openCard(seat);
-				if (asks) {
-					asked(seat);
+				text(choiceLine(prompt.min(), prompt.max(), prompt.characters(), prompt.ask())
+					+ (chosen.isEmpty() ? "" : ": " + String.join(", ", chosen)), chosen.isEmpty() ? GREY : WHITE);
+				if (step.reply() != null) {
+					text("Answered: " + String.join(", ", step.reply().items().stream().map(i -> i.label()).toList()), WHITE);
+				} else if (step.awaited()) {
+					text("Asked", GREY);
 				}
-				boolean ready = (max == 0 || targets.size() >= Math.max(1, min)) && (characters == 0 || chosenCharacter != null);
-				if (ready) {
-					stepButtons("Work it out", work, asks ? "Ask" : "Card…", asks ? ask : card);
-				} else if (asks && waitingForAnswer(seat)) {
-					// Asked already: nothing to do but wait for them, so the space bar doesn't send the card a second time.
-					buttons("Ask again", ask, min == 0 ? "Nobody" : "Card…", min == 0 ? work : card);
-				} else if (asks) {
-					stepButtons("Ask", ask, min == 0 ? "Nobody" : "Card…", min == 0 ? work : card);
-				} else if (min == 0) {
-					// Theirs to enter, and nothing entered yet: no first button, so the space bar can't answer "nobody" by mistake.
-					buttons("Nobody", work, "Card…", card);
-				} else {
-					button("Card…", card);
-				}
-				if (characters > 0) {
-					button(chosenCharacter == null ? "Character…" : "Another character…", () -> pickCharacter("The character they choose", id -> {
-						chosenCharacter = id;
-						rebuildWidgets();
-					}));
-				}
-			} else {
-				// No choice to make, yet not worked out ahead: something above waits to be applied first, or it is unusual
-				// (a dead player), and so the Storyteller's to ask for.
-				stepButtons("Work it out", () -> ClientState.send(new Action.WorkOut(seat, List.of(), List.of())), "Card…", () -> openCard(seat));
 			}
-		} else {
-			// A character the Storyteller runs by hand.
-			mainButtons("Card…", () -> openCard(seat), "Done", skip);
-			button("Go to them", () -> ClientState.send(new Action.TeleportTo(seat)));
-			return;
 		}
-		buttons("Go to them", () -> ClientState.send(new Action.TeleportTo(seat)), "Skip", skip);
-	}
-
-	/**
-	 * The first button of the step the night helper is on, and the space bar's: unless something above it waits to be
-	 * applied (then that is the first button, and this one an ordinary one under it).
-	 */
-	private void stepButtons(String left, Runnable onLeft, String right, Runnable onRight) {
-		if (nightMain == null) {
-			nightMain = onLeft;
-			mainButtons(left, onLeft, right, onRight);
-		} else {
-			buttons(left, onLeft, right, onRight);
-		}
-	}
-
-	/** Whether the last card between the Storyteller and this player tonight is a question they haven't answered. */
-	private boolean waitingForAnswer(int seat) {
-		List<Snapshot.NightCard> exchange = exchange(seat);
-		if (exchange.isEmpty()) {
-			return false;
-		}
-		Snapshot.NightCard last = exchange.getLast();
-		return last.from() != Snapshot.NightCard.From.PLAYER
-			&& ClientState.state().cards().stream().anyMatch(card -> card.asks() && card.id().equals(last.card()));
-	}
-
-	/** Tonight's night cards between the Storyteller and this player, the latest last. */
-	private static List<Snapshot.NightCard> exchange(int seat) {
-		Snapshot.Seat found = seatById(seat);
-		return found == null ? List.of() : found.exchange();
 	}
 
 	/** What a prompt asks for, in a few words: "Picks 2", "May pick 1", "Picks 1 and a character", "Pick 1" (the Storyteller's own). */
@@ -463,11 +390,6 @@ class StorytellerScreen extends GrimoireScreen {
 		return verb + max + (characters > 0 ? " and a character" : "");
 	}
 
-	/** The character chosen for the open prompt, as the action sends it: its id, or nothing. */
-	private List<String> chosenCharacters() {
-		return chosenCharacter == null ? List.of() : List.of(chosenCharacter);
-	}
-
 	private static String characterName(String id) {
 		for (Snapshot.Character c : ClientState.state().characters()) {
 			if (id.equals(c.id())) {
@@ -477,27 +399,8 @@ class StorytellerScreen extends GrimoireScreen {
 		return id;
 	}
 
-	/** Whether they have been asked tonight, and what they last answered: under their choice, while it is awaited. */
-	private void asked(int seat) {
-		List<Snapshot.NightCard> exchange = exchange(seat);
-		if (exchange.isEmpty()) {
-			return;
-		}
-		Snapshot.NightCard last = exchange.getLast();
-		if (last.from() == Snapshot.NightCard.From.PLAYER) {
-			text("Answered: " + String.join(", ", last.items().stream().map(i -> i.label()).toList()), WHITE);
-		} else if (waitingForAnswer(seat)) {
-			text("Asked", GREY);
-		}
-	}
-
-	/** A true answer that waits to be sent: what may change it in a few words, the answer, and Send (or something else). */
-	private void answer(Snapshot.PendingInfo info, int seat) {
-		answer(info, seat, true);
-	}
-
-	/** {@code first}: its Send is the first button (the one the space bar presses); otherwise an ordinary one. */
-	private void answer(Snapshot.PendingInfo info, int seat, boolean first) {
+	/** A true answer that waits to be sent: what may change it in a few words, and the answer. */
+	private void answerTexts(Snapshot.PendingInfo info) {
 		List<String> caveats = info.caveats();
 		if (!caveats.isEmpty()) {
 			text(String.join(" · ", caveats), GOLD);
@@ -509,41 +412,49 @@ class StorytellerScreen extends GrimoireScreen {
 		} else {
 			text(brief, PRIVATE);
 		}
-		List<Snapshot.Shown> parts = info.parts();
-		if (parts.stream().anyMatch(part -> "grimoire".equals(part.kind()))) {
-			// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
-			mainButtons("Show", () -> ClientState.send(new Action.SendInfo(seat)), "Other…", () -> openCard(seat));
-			return;
-		}
-		Runnable other = () -> minecraft.setScreenAndShow(parts.isEmpty()
-			? new TextScreen(this, "Tell " + seatName(seat), "What they learn", brief, t -> ClientState.send(new Action.Tell(seat, t)))
-			: NightCardScreen.forStoryteller(this, seat, "you_learn", parts));
-		if (first) {
-			mainButtons("Send", () -> ClientState.send(new Action.SendInfo(seat)), "Other…", other);
-		} else {
-			buttons("Send", () -> ClientState.send(new Action.SendInfo(seat)), "Other…", other);
-		}
 	}
 
-	private void suggestionSection(Snapshot s) {
-		List<Snapshot.Suggestion> suggestions = s.suggestions();
-		if (suggestions.isEmpty()) {
+	private void suggestionSection(NightButtons helper) {
+		if (helper.toApply().isEmpty()) {
 			return;
 		}
 		heading("To apply");
-		boolean night = phase().isNight();
-		for (Snapshot.Suggestion suggestion : suggestions) {
-			int id = suggestion.id();
-			text(capital(suggestion.text()), WHITE);
-			Runnable apply = () -> ClientState.send(new Action.ApplySuggestion(id));
-			if (night && nightMain == null) {
-				// In the night this comes before the step below it (a later answer may depend on it): it is the first
-				// button, and the space bar's. Unless it ends the game: that is too much for a key pressed once too
-				// often, so the space bar waits there until it has been clicked, or dismissed.
-				nightMain = suggestion.ends() ? CLICK_ONLY : apply;
-				mainButtons("Apply", apply, "Dismiss", () -> ClientState.send(new Action.DismissSuggestion(id)));
-			} else {
-				buttons("Apply", apply, "Dismiss", () -> ClientState.send(new Action.DismissSuggestion(id)));
+		for (NightButtons.ToApply item : helper.toApply()) {
+			text(capital(item.suggestion().text()), WHITE);
+			buttonRow(item.row());
+		}
+	}
+
+	/** A row of the night helper's buttons: one alone, a pair with the first button, or an ordinary pair. */
+	private void buttonRow(NightButtons.Row row) {
+		if (row.right() == null) {
+			button(row.left(), () -> press(row.onLeft()));
+		} else if (row.main()) {
+			mainButtons(row.left(), () -> press(row.onLeft()), row.right(), () -> press(row.onRight()));
+		} else {
+			buttons(row.left(), () -> press(row.onLeft()), row.right(), () -> press(row.onRight()));
+		}
+	}
+
+	/** Does what a button of the night helper does, or the space bar. */
+	private void press(NightButtons.Press press) {
+		switch (press) {
+			case NightButtons.Press.Send(var action) -> ClientState.send(action);
+			case NightButtons.Press.Card(var seat, var card, var parts) -> {
+				if (card == null) {
+					openCard(seat);
+				} else {
+					minecraft.setScreenAndShow(NightCardScreen.forStoryteller(this, seat, card, parts));
+				}
+			}
+			case NightButtons.Press.Words(var seat, var words) -> minecraft.setScreenAndShow(
+				new TextScreen(this, "Tell " + seatName(seat), "What they learn", words, t -> ClientState.send(new Action.Tell(seat, t))));
+			case NightButtons.Press.PickCharacter() -> pickCharacter("The character they choose", id -> {
+				chosenCharacter = id;
+				rebuildWidgets();
+			});
+			case NightButtons.Press.Nothing() -> {
+				// (The space bar's, where the first button would end the game: that takes a click.)
 			}
 		}
 	}
@@ -962,10 +873,10 @@ class StorytellerScreen extends GrimoireScreen {
 	protected boolean hotkey(int key) {
 		Phase phase = phase();
 		boolean setup = phase == Phase.SETUP;
-		if (key == InputConstants.KEY_SPACE && nightMain != null && phase.isNight()) {
+		if (key == InputConstants.KEY_SPACE && space != null && phase.isNight()) {
 			// The space bar is the first button of the step the night helper is on: Send, Ask, Work it out, Give.
 			// (Nothing, while what waits first would end the game.)
-			nightMain.run();
+			press(space);
 			return true;
 		}
 		if (key == InputConstants.KEY_C) {

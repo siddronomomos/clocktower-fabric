@@ -1,0 +1,235 @@
+package dev.clocktower.grimoire;
+
+import dev.clocktower.action.Action;
+import dev.clocktower.core.NightStep;
+import dev.clocktower.snapshot.Snapshot;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The night helper's buttons, worked out from the Storyteller's state and what they have picked for the open prompt:
+ * which there are and in what order, which are drawn as the first button's pair, what each does, and what the space bar
+ * does.
+ *
+ * <p>Each list holds its rows from top to bottom. Where its block goes in the panel is the grimoire's: at night what
+ * is to apply, then the step, then the answers that wait; by day the answers, then what is to apply. By day there is
+ * no step and the space bar is not the helper's.
+ *
+ * @param toApply what the mod suggests, the oldest first
+ * @param step    the step the helper is on; null by day, and when it is on no step of tonight's
+ * @param waiting the answers that wait for players the helper is not on; by day, every answer that waits
+ * @param space   what the space bar does: what the first button does, or {@link Press.Nothing} where that would end
+ *                the game; null when the key is not the helper's
+ */
+public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiting, Press space) {
+	public NightButtons {
+		toApply = List.copyOf(toApply);
+		waiting = List.copyOf(waiting);
+	}
+
+	/**
+	 * The buttons for this state.
+	 *
+	 * @param picked    the players picked for the open prompt, in the order they were picked
+	 * @param character the character picked for it; null if none
+	 */
+	public static NightButtons of(Snapshot state, List<Integer> picked, String character) {
+		boolean night = state.phase() != null && state.phase().isNight();
+		List<Snapshot.Suggestion> suggestions = state.suggestions();
+		// At night the oldest of what waits to be applied has the first button, and the step's own next thing is an
+		// ordinary one under it.
+		Snapshot.Suggestion ahead = night && !suggestions.isEmpty() ? suggestions.getFirst() : null;
+		List<ToApply> toApply = new ArrayList<>();
+		for (int i = 0; i < suggestions.size(); i++) {
+			Snapshot.Suggestion suggestion = suggestions.get(i);
+			Press dismiss = new Press.Send(new Action.DismissSuggestion(suggestion.id()));
+			toApply.add(new ToApply(suggestion, new Row("Apply", apply(suggestion), "Dismiss", dismiss, ahead != null && i == 0)));
+		}
+		Snapshot.SheetStep on = night ? current(state) : null;
+		Own own = on == null ? new Own(null, null) : forStep(state, on, ahead == null, picked, character);
+		int stepSeat = on == null ? -1 : on.seat();
+		List<Waiting> waiting = new ArrayList<>();
+		for (Snapshot.PendingInfo info : state.pendingInfo()) {
+			if (!night) {
+				// By day every answer that waits is listed, its Send drawn as the first button.
+				waiting.add(new Waiting(info, answer(info, true)));
+			} else if (info.seat() != stepSeat) {
+				// Another player's answer: its Send is drawn as the first button, though the space bar never presses it.
+				waiting.add(new Waiting(info, answer(info, true)));
+			}
+		}
+		// Where the first button would end the game, the space bar is used up and does nothing: that takes a click.
+		Press space = ahead == null ? own.next() : ahead.ends() ? new Press.Nothing() : apply(ahead);
+		return new NightButtons(toApply, own.step(), waiting, space);
+	}
+
+	/** Something the mod suggests, with its Apply and Dismiss. */
+	public record ToApply(Snapshot.Suggestion suggestion, Row row) {
+	}
+
+	/**
+	 * The step the helper is on, and its buttons from top to bottom.
+	 *
+	 * @param answer  the answer that waits for its player, if one does
+	 * @param prompt  their prompt, if the mod runs their ability and no answer waits. With neither there is only the step
+	 *                itself: Minion or Demon info, or a character run by hand
+	 * @param awaited whether their choice was asked of them tonight and they haven't answered
+	 * @param reply   what they last answered, where their choice is asked of them and that is the last card between the
+	 *                Storyteller and them; else null
+	 */
+	public record Step(Snapshot.SheetStep on, Snapshot.PendingInfo answer, Snapshot.Prompt prompt, boolean awaited,
+	                   Snapshot.NightCard reply, List<Row> rows) {
+		public Step {
+			rows = List.copyOf(rows);
+		}
+	}
+
+	/** An answer that waits for a player the helper is not on, with its Send (or Show) and Other…. */
+	public record Waiting(Snapshot.PendingInfo answer, Row row) {
+	}
+
+	/**
+	 * Two buttons side by side, or one ({@code right} and {@code onRight} null).
+	 *
+	 * @param main whether they are drawn as the first button's pair: the left one as the first button, and the two never
+	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so are four it does not
+	 *             press: a character run by hand, an answer that waits for a player the helper is not on, the Spy's
+	 *             Grimoire under something to apply, and an Apply that would end the game, where the key is only used
+	 *             up; by day, every answer
+	 */
+	public record Row(String left, Press onLeft, String right, Press onRight, boolean main) {
+	}
+
+	/** What pressing a button does. */
+	public sealed interface Press {
+		/** Sends this to the server. */
+		record Send(Action action) implements Press {
+		}
+
+		/** Opens this seat's night card: empty ({@code card} null), or begun as that card with these parts on it. */
+		record Card(int seat, String card, List<Snapshot.Shown> parts) implements Press {
+			public Card {
+				parts = List.copyOf(parts);
+			}
+		}
+
+		/** Opens the box of words to tell this seat, begun with these. */
+		record Words(int seat, String words) implements Press {
+		}
+
+		/** Opens the characters, to pick the one the open prompt asks for. */
+		record PickCharacter() implements Press {
+		}
+
+		/** Nothing, and the key is used up: the space bar's alone. */
+		record Nothing() implements Press {
+		}
+	}
+
+	/** A step's buttons and, of them, its own next thing to do: the space bar's when nothing waits ahead; null if none. */
+	private record Own(Step step, Press next) {
+	}
+
+	/** The step the helper is on. Dusk and dawn are none of its steps. */
+	private static Snapshot.SheetStep current(Snapshot state) {
+		return state.nightSheet().stream()
+			.filter(step -> step.current() && step.kind() != NightStep.Kind.DUSK && step.kind() != NightStep.Kind.DAWN)
+			.findFirst().orElse(null);
+	}
+
+	/** {@code first}: nothing waits ahead of the step, so its next thing to do has the first button. */
+	private static Own forStep(Snapshot state, Snapshot.SheetStep on, boolean first, List<Integer> picked, String character) {
+		int seat = on.seat();
+		Press skip = new Press.Send(new Action.MarkNightStep(on.key(), true));
+		if (on.kind() == NightStep.Kind.MINION_INFO || on.kind() == NightStep.Kind.DEMON_INFO) {
+			Press give = new Press.Send(on.kind() == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo());
+			return new Own(new Step(on, null, null, false, null, List.of(new Row("Give", give, "Skip", skip, first))), give);
+		}
+		Press goTo = new Press.Send(new Action.TeleportTo(seat));
+		Press openCard = new Press.Card(seat, null, List.of());
+		Row goOrSkip = new Row("Go to them", goTo, "Skip", skip, false);
+		Snapshot.PendingInfo info = state.pendingInfo().stream().filter(waits -> waits.seat() == seat).findFirst().orElse(null);
+		if (info != null) {
+			Row send = answer(info, first);
+			return new Own(new Step(on, info, null, false, null, List.of(send, goOrSkip)), send.onLeft());
+		}
+		Snapshot.Prompt prompt = state.prompt();
+		if (prompt == null || prompt.seat() != seat || !prompt.automatic()) {
+			// A character the Storyteller runs by hand: Card… is drawn as the first button, though the space bar does not
+			// press it.
+			return new Own(new Step(on, null, null, false, null,
+				List.of(new Row("Card…", openCard, "Done", skip, true), new Row("Go to them", goTo, null, null, false))), null);
+		}
+		if (!prompt.needsChoice()) {
+			// No choice to make, yet not worked out ahead: something above waits to be applied first, or it is unusual (a
+			// dead player), and so the Storyteller's to ask for.
+			Press work = new Press.Send(new Action.WorkOut(seat, List.of(), List.of()));
+			return new Own(new Step(on, null, prompt, false, null,
+				List.of(new Row("Work it out", work, "Card…", openCard, first), goOrSkip)), work);
+		}
+		Press work = new Press.Send(new Action.WorkOut(seat, picked, character == null ? List.of() : List.of(character)));
+		int min = prompt.min();
+		// (Asked of the player, unless the choice is one the Storyteller enters: what a dead player chose aloud, say.)
+		boolean asks = prompt.ask();
+		Press ask = new Press.Send(new Action.ShowCard(seat, min == 0 ? "use_your_ability" : "make_a_choice", List.of()));
+		List<Snapshot.NightCard> exchange = asks ? exchange(state, seat) : List.of();
+		Snapshot.NightCard last = exchange.isEmpty() ? null : exchange.getLast();
+		boolean answered = last != null && last.from() == Snapshot.NightCard.From.PLAYER;
+		// Their last card tonight is a question they haven't answered.
+		boolean awaited = last != null && !answered
+			&& state.cards().stream().anyMatch(card -> card.asks() && card.id().equals(last.card()));
+		boolean ready = (prompt.max() == 0 || picked.size() >= Math.max(1, min)) && (prompt.characters() == 0 || character != null);
+		String beside = min == 0 ? "Nobody" : "Card…";
+		Press onBeside = min == 0 ? work : openCard;
+		List<Row> rows = new ArrayList<>();
+		Press next = null;
+		if (ready) {
+			rows.add(new Row("Work it out", work, asks ? "Ask" : "Card…", asks ? ask : openCard, first));
+			next = work;
+		} else if (awaited) {
+			// Asked already, and not answered: no first button.
+			rows.add(new Row("Ask again", ask, beside, onBeside, false));
+		} else if (asks) {
+			rows.add(new Row("Ask", ask, beside, onBeside, first));
+			next = ask;
+		} else if (min == 0) {
+			// Theirs to enter, and nothing entered yet: no first button.
+			rows.add(new Row("Nobody", work, "Card…", openCard, false));
+		} else {
+			rows.add(new Row("Card…", openCard, null, null, false));
+		}
+		if (prompt.characters() > 0) {
+			rows.add(new Row(character == null ? "Character…" : "Another character…", new Press.PickCharacter(), null, null, false));
+		}
+		rows.add(goOrSkip);
+		return new Own(new Step(on, null, prompt, awaited, answered ? last : null, rows), next);
+	}
+
+	/** An answer's buttons: Send, or Show for the Grimoire itself, and Other… for something of the Storyteller's own. */
+	private static Row answer(Snapshot.PendingInfo info, boolean main) {
+		int seat = info.seat();
+		Press send = new Press.Send(new Action.SendInfo(seat));
+		List<Snapshot.Shown> parts = info.parts();
+		// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
+		if (parts.stream().anyMatch(part -> "grimoire".equals(part.kind()))) {
+			// Show is drawn as the first button, whatever is above it and whichever player the helper is on.
+			return new Row("Show", send, "Other…", new Press.Card(seat, null, List.of()), true);
+		}
+		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief()) : new Press.Card(seat, "you_learn", parts);
+		return new Row("Send", send, "Other…", other, main);
+	}
+
+	private static Press apply(Snapshot.Suggestion suggestion) {
+		return new Press.Send(new Action.ApplySuggestion(suggestion.id()));
+	}
+
+	/** Tonight's night cards between the Storyteller and this player, the latest last. */
+	private static List<Snapshot.NightCard> exchange(Snapshot state, int seat) {
+		for (Snapshot.Seat found : state.seats()) {
+			if (found.id() == seat) {
+				return found.exchange();
+			}
+		}
+		return List.of();
+	}
+}
