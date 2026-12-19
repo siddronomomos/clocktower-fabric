@@ -62,7 +62,7 @@ final class SquareClock {
 	private double longYaw = 180;
 	private double shortYaw = 180;
 	private final Map<String, Integer> handTicks = new HashMap<>();
-	/** How many of the shows playing have the clock out of sight (none, once it is laid again). */
+	/** How many of the shows playing have the clock out of sight. */
 	private int hiddenBy;
 
 	/** The clock of this circle: the circle says where the seats are and runs what comes later; the clock's own commands go to {@code run}. */
@@ -93,14 +93,16 @@ final class SquareClock {
 		}
 	}
 
-	/** The circle has been taken away, and the clock with it: the next one is laid pointing north and is told everything afresh. */
+	/**
+	 * The circle has been taken away, and the clock with it: the next one is laid pointing north, its hands told
+	 * everything afresh. The shows still playing hide it as they hid this one ({@link #laid}).
+	 */
 	void removed() {
 		shownHourSeat = -1;
 		shownMinuteSeat = -1;
 		longYaw = 180;
 		shortYaw = 180;
 		handTicks.clear();
-		hiddenBy = 0;
 	}
 
 	/** Whether these settings lay the clock another way: drawn by the mod, or made of blocks. */
@@ -164,11 +166,27 @@ final class SquareClock {
 	 * is over.
 	 */
 	void inSight(boolean shown) {
-		// A show that began before the clock was laid again may end when no show hides it.
-		hiddenBy = shown ? Math.max(0, hiddenBy - 1) : hiddenBy + 1;
+		hiddenBy += shown ? -1 : 1;
 		if (shown && hiddenBy > 0) {
 			return;
 		}
+		viewRange(shown);
+	}
+
+	/** The clock and the text over it have been laid: while a show playing hides the clock, both go out of sight at once. */
+	void laid() {
+		if (hiddenBy > 0) {
+			viewRange(false);
+		}
+	}
+
+	/** Every show still playing is cut (the game is closed, or its ending taken back): none of them hides the clock any more. */
+	void showsCut() {
+		hiddenBy = 0;
+	}
+
+	/** Puts every part of the clock, and the text over it, in sight ({@code shown}) or out of it. */
+	private void viewRange(boolean shown) {
 		for (String part : PARTS) {
 			run.accept("execute as @e[tag=" + part + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}");
 		}

@@ -439,6 +439,40 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void aCircleLaidAgainDuringAShowLaysItsClockOutOfSight() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.execute(host, chat.seat("Player2"), true, "axe");
+		ticks(20);
+		commands.clear();
+		// The circle is built somewhere else while the execution plays: a new clock, and a new text over the middle.
+		controller.setCircle(host, "minecraft:overworld", 20, 64, 20);
+		int laid = commands.now();
+		ticks(Execution.END);
+		int over = commands.firstTick("kill @e[tag=" + Execution.EXEC + "]");
+		assertTrue(over > laid, "the execution is over");
+		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
+			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
+			assertEquals(laid, commands.firstTick(sight + "0f}"), part);
+			assertTrue(commands.indexOf(sight + "0f}") > commands.indexOf(commands.summons(part).getFirst()), part + " goes once it is laid");
+			assertEquals(List.of(sight + "1f}"), commands.matching(sight + "1f}"), part);
+			assertEquals(over, commands.firstTick(sight + "1f}"), part + " is back when the execution is over");
+		}
+	}
+
+	@Test
+	void anEndingTakenBackLaysTheCircleAgainWithItsClockInSight() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(10);
+		commands.clear();
+		// The execution and the end of the game both hid the clock: both are cut, and the circle is laid again as it was.
+		controller.handleAction(host, new Action.CancelReveal());
+		assertEquals(1, commands.summons("ct_hand").size(), "the clock is laid again");
+		assertEquals(List.of(), commands.matching("{view_range:0f}"), "in sight");
+	}
+
+	@Test
 	void nothingOfTheClockTurnsBeforeTheCircleIsPlaced() {
 		ticks(40);
 		assertEquals(List.of(), commands.matching("ct_hand"));

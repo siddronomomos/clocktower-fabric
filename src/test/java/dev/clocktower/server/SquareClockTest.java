@@ -329,26 +329,40 @@ class SquareClockTest {
 	}
 
 	@Test
-	void aClockLaidAgainForgetsWhichShowsHidTheOldOne() {
-		// The game is closed during a show, whose end never comes. In the next game a show hides the new clock, and is over.
+	void aClockLaidAgainWhileAShowHidesItIsLaidOutOfSight() {
+		// The circle is laid again while an execution plays: the new clock, and the text over it, go out of sight at once.
 		clock.inSight(false);
 		clock.removed();
+		clock.lay(5);
+		commands.clear();
+		clock.laid();
+		assertEquals(HIDDEN, commands);
+
+		// A revival begins before the execution is over, and ends after it.
+		commands.clear();
 		clock.inSight(false);
+		clock.inSight(true);
+		assertEquals(HIDDEN, commands, "the execution is over, but the revival still plays");
 		commands.clear();
 		clock.inSight(true);
-		assertEquals(BACK, commands, "no show hides it");
+		assertEquals(BACK, commands, "back once both are over");
+	}
 
-		// A show begun before the circle was laid again ends after it: no show hides the new clock...
+	@Test
+	void closingTheGameForgetsTheShowsThatHidTheClock() {
+		// The game is closed during a show, whose end never comes: the next game's clock is laid in sight.
 		clock.inSight(false);
+		clock.showsCut();
 		clock.removed();
+		clock.lay(5);
+		commands.clear();
+		clock.laid();
+		assertEquals(List.of(), commands, "no show hides it");
+
+		// A show of that game hides it, and is over.
+		clock.inSight(false);
 		commands.clear();
 		clock.inSight(true);
 		assertEquals(BACK, commands);
-		// ...and of two shows after it, the first to end leaves it out of sight.
-		commands.clear();
-		clock.inSight(false);
-		clock.inSight(false);
-		clock.inSight(true);
-		assertEquals(twice(HIDDEN), commands, "the other show still hides it");
 	}
 }

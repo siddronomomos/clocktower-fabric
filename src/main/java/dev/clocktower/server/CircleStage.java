@@ -345,6 +345,7 @@ public final class CircleStage implements Stage {
 		shownCentre = centreText(view);
 		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"" + CENTRE + "\"],billboard:\"center\",text:" + shownCentre + "}");
+		clock.laid();
 		built = true;
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
 	}
@@ -1040,6 +1041,7 @@ public final class CircleStage implements Stage {
 		quietUntil = 0;
 		ending.forget();
 		turns.clear();
+		clock.showsCut();
 		removeAll();
 		pendingSeats.clear();
 		playing.clear();
