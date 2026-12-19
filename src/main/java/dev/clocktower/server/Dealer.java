@@ -37,11 +37,6 @@ final class Dealer {
 	private Dealer() {
 	}
 
-	/** True for a character that isn't dealt as a token: it believes it is a Townsfolk, and is a reminder token on one. */
-	static boolean notDealt(RoleDefinition role) {
-		return role.neverDealt();
-	}
-
 	static Deal deal(Game game, Script script, Random random) {
 		List<Seat> players = game.seats().stream().filter(s -> !s.isTraveller()).toList();
 		Distribution base = Distribution.forPlayerCount(players.size());
@@ -56,12 +51,7 @@ final class Dealer {
 		picked.addAll(take(demons, base.demons(), "Demons"));
 		picked.addAll(take(minions, base.minions(), "Minions"));
 
-		Distribution adjusted = base;
-		for (RoleDefinition role : picked) {
-			if (role.behaviour() != null) {
-				adjusted = Abilities.create(role.behaviour()).adjustDistribution(adjusted);
-			}
-		}
+		Distribution adjusted = Abilities.setupWith(base, picked);
 		int outsiderCount = Math.max(0, adjusted.outsiders());
 		if (outsiderCount > outsiders.size()) {
 			notes.add("The script has only " + outsiders.size() + " Outsiders; using more Townsfolk instead.");
@@ -79,9 +69,9 @@ final class Dealer {
 	 */
 	static Deal dealChosen(Game game, Script script, Random random, List<RoleDefinition> chosen) {
 		List<Seat> players = game.seats().stream().filter(s -> !s.isTraveller()).toList();
-		long dealt = chosen.stream().filter(role -> !notDealt(role)).count();
+		long dealt = chosen.stream().filter(role -> !role.neverDealt()).count();
 		if (dealt != players.size()) {
-			String drunk = chosen.stream().filter(Dealer::notDealt).map(RoleDefinition::name).findFirst().orElse(null);
+			String drunk = chosen.stream().filter(RoleDefinition::neverDealt).map(RoleDefinition::name).findFirst().orElse(null);
 			throw new GameRuleException(dealt + " characters were chosen to deal to " + players.size() + " players."
 				+ (drunk == null ? "" : " (The " + drunk + " isn't dealt: one more Townsfolk is, and one of the Townsfolk gets its token.)"));
 		}
@@ -99,8 +89,8 @@ final class Dealer {
 	 */
 	private static Deal assign(List<Seat> players, List<RoleDefinition> picked, List<RoleDefinition> spareTownsfolk, Random random,
 	                           List<String> notes) {
-		List<RoleDefinition> hidden = picked.stream().filter(Dealer::notDealt).toList();
-		picked.removeIf(Dealer::notDealt);
+		List<RoleDefinition> hidden = picked.stream().filter(RoleDefinition::neverDealt).toList();
+		picked.removeIf(RoleDefinition::neverDealt);
 		while (picked.size() < players.size()) {
 			if (spareTownsfolk.isEmpty()) {
 				throw new GameRuleException("The script has no spare Townsfolk to deal in place of the " + hidden.getFirst().name() + ".");

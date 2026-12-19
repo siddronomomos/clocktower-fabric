@@ -150,7 +150,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 41. **"If executed, your team loses"** only triggers for a death by execution. The other team's win is a suggestion
     (#25): the game ends when the Storyteller applies it. (`PassiveAbilities.executionLoses`)
 42. **Setup-changing characters** adjust the numbers that game start checks against, so a correct setup with them
-    gives no warning. (`PassiveAbilities.setup`, `GameListener.adjustDistribution`)
+    gives no warning. (`Abilities.setupWith`, `PassiveAbilities.setup`, `GameListener.adjustDistribution`)
 43. **Random choices in suggested information** (which two players to show) are made by the mod, but the Storyteller
     can always show something else. (`InfoAbilities.oneOfTwo`)
 
@@ -371,8 +371,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     and one of the Townsfolk gets its reminder token. That player holds the Townsfolk, is told they are it, and their
     ability is broken (the token is drunk). The setup counts them as the Outsider, and true information (an
     Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk. Choosing the Drunk for a player who holds
-    a Townsfolk puts the token beside them; there is one such token at a time. (`Dealer`, `Game.characterOf`,
-    `Controller.assign`)
+    a Townsfolk puts the token beside them; there is one such token at a time. (`Dealer`, `Game.makeSecretly`,
+    `Game.characterOf`, `Controller.assign`)
 84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens.
     (`Game.removeFabled`)
 85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home

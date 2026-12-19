@@ -2,7 +2,6 @@ package dev.clocktower.core.ability;
 
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
-import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
@@ -228,9 +227,8 @@ final class PassiveAbilities {
 		int outsiders = s.integer("outsiders");
 		return new Ability() {
 			@Override
-			public Distribution adjustDistribution(Distribution expected) {
-				return new Distribution(expected.townsfolk() - outsiders, expected.outsiders() + outsiders,
-					expected.minions(), expected.demons());
+			public int outsidersAdded() {
+				return outsiders;
 			}
 		};
 	}

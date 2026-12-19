@@ -288,22 +288,13 @@ public final class Snapshots {
 		Map<String, Integer> changes = new LinkedHashMap<>();
 		if (game.phase() == Phase.SETUP) {
 			for (RoleDefinition role : pool) {
-				int outsiders = outsidersAdded(role);
+				int outsiders = Abilities.outsidersAdded(role);
 				if (outsiders != 0) {
 					changes.put(role.id(), outsiders);
 				}
 			}
 		}
 		return changes;
-	}
-
-	/** How many more Outsiders (in place of as many Townsfolk) a game has with this character in play; fewer, below 0. */
-	private static int outsidersAdded(RoleDefinition role) {
-		if (role.behaviour() == null) {
-			return 0;
-		}
-		Distribution usual = new Distribution(9, 4, 3, 1);
-		return Abilities.create(role.behaviour()).adjustDistribution(usual).outsiders() - usual.outsiders();
 	}
 
 	/** The server's settings (settings.json), for the settings screen. */

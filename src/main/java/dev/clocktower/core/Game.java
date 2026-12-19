@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,6 +19,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The state of one game, and every rule-checked action the Storyteller and
@@ -397,7 +399,7 @@ public final class Game {
 		List<String> warnings = new ArrayList<>();
 		Map<CharacterType, Integer> actual = new EnumMap<>(CharacterType.class);
 		seats.stream().filter(s -> !s.isTraveller())
-			.forEach(s -> actual.merge(countedAs(s).type(), 1, Integer::sum));
+			.forEach(s -> actual.merge(characterOf(s).type(), 1, Integer::sum));
 		for (CharacterType type : List.of(CharacterType.TOWNSFOLK, CharacterType.OUTSIDER, CharacterType.MINION, CharacterType.DEMON)) {
 			int have = actual.getOrDefault(type, 0);
 			int want = expected.countOf(type);
@@ -579,10 +581,6 @@ public final class Game {
 	 * a Townsfolk, but they are the Drunk, an Outsider.
 	 */
 	public RoleDefinition characterOf(Seat seat) {
-		return countedAs(seat);
-	}
-
-	private RoleDefinition countedAs(Seat seat) {
 		if (script != null) {
 			for (ReminderToken token : tokens) {
 				if (token.seatId() == seat.id() && !token.sourceRoleId().isEmpty()) {
@@ -594,6 +592,23 @@ public final class Game {
 			}
 		}
 		return seat.trueRole();
+	}
+
+	/**
+	 * Puts the reminder token of a character that is never dealt (the Drunk) beside a seat, saying what that
+	 * character's own token says. The token breaks their ability, and they keep the character they hold.
+	 */
+	public ReminderToken makeSecretly(int seatId, RoleDefinition role) {
+		return placeReminder(role.id(), secretLabel(role), seatId, TokenEffect.DRUNK);
+	}
+
+	/**
+	 * What the token of a character that is never dealt says: its own token that names the drunkenness, or "Is the"
+	 * and its name.
+	 */
+	private static String secretLabel(RoleDefinition role) {
+		return Stream.concat(role.reminders().stream(), role.globalReminders().stream())
+			.filter(text -> text.toLowerCase(Locale.ROOT).contains("drunk")).findFirst().orElse("Is the " + role.name());
 	}
 
 	/** Places a private reminder token (only the Storyteller sees it). */

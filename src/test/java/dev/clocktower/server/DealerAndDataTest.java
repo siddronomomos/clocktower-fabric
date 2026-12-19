@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.RoleDefinition;
-import dev.clocktower.core.TokenEffect;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
 import java.io.IOException;
@@ -81,9 +81,58 @@ class DealerAndDataTest {
 			game.useScript(TB);
 			Dealer.Deal deal = Dealer.deal(game, TB, new Random(seed));
 			deal.characters().forEach(game::assignCharacter);
-			deal.drunks().forEach((seat, drunk) -> game.placeReminder(drunk.id(), "Drunk", seat, TokenEffect.DRUNK));
+			deal.drunks().forEach(game::makeSecretly);
 			assertEquals(List.of(), game.start(), "seed " + seed);
 		}
+	}
+
+	@Test
+	void whatTheStartCheckSaysOfADealOnEachEdition() {
+		ServerData data = ServerData.builtInOnly();
+		String fine = ". This is fine only if a character in play changes the setup.";
+		int met = 0;
+		int vigormortisWithOutsiders = 0;
+		int baron = 0;
+		for (String edition : List.of("tb", "snv", "bmr")) {
+			Script script = data.script(edition).orElseThrow();
+			for (int players = 5; players <= 15; players++) {
+				for (int seed = 0; seed < 10; seed++) {
+					Game game = seated(players);
+					new AbilityRunner(game, new Random(seed));
+					game.useScript(script);
+					Dealer.Deal deal = Dealer.deal(game, script, new Random(seed));
+					deal.characters().forEach(game::assignCharacter);
+					deal.drunks().forEach(game::makeSecretly);
+					Distribution usual = Distribution.forPlayerCount(players);
+					boolean vigormortis = deal.characters().values().stream().anyMatch(r -> r.id().equals("vigormortis"));
+					// The Vigormortis takes an Outsider away; where the table has none, the deal can take none.
+					boolean noneToTake = usual.outsiders() == 0 && vigormortis;
+					List<String> said = noneToTake
+						? List.of("Expected " + (usual.townsfolk() + 1) + " Townsfolk for " + players + " players, found "
+								+ usual.townsfolk() + fine,
+							"Expected -1 Outsiders for " + players + " players, found 0" + fine)
+						: List.of();
+					assertEquals(said, game.startWarnings(), edition + ", " + players + " players, seed " + seed);
+					met += noneToTake ? 1 : 0;
+					vigormortisWithOutsiders += vigormortis && !noneToTake ? 1 : 0;
+					baron += deal.characters().values().stream().anyMatch(r -> r.id().equals("baron")) ? 1 : 0;
+				}
+			}
+		}
+		assertTrue(met > 0, "the Vigormortis came up at a table with no Outsiders");
+		assertTrue(vigormortisWithOutsiders > 0, "and at a table with some");
+		assertTrue(baron > 0, "the Baron came up");
+	}
+
+	@Test
+	void aChosenSetNeedsACharacterForEachPlayerBesidesTheDrunk() {
+		List<String> ids = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "poisoner", "imp", "drunk");
+		List<RoleDefinition> sevenAndTheDrunk = ids.stream().map(id -> TB.find(id).orElseThrow()).toList();
+		GameRuleException refused = assertThrows(GameRuleException.class,
+			() -> Dealer.dealChosen(seated(8), TB, new Random(1), sevenAndTheDrunk));
+		assertEquals("7 characters were chosen to deal to 8 players."
+			+ " (The Drunk isn't dealt: one more Townsfolk is, and one of the Townsfolk gets its token.)",
+			refused.getMessage());
 	}
 
 	@Test

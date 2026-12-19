@@ -52,7 +52,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.Shown;
 
@@ -940,12 +939,6 @@ public final class Controller {
 		});
 	}
 
-	/** What the reminder token of a character that isn't dealt says: its own token's words. */
-	private static String drunkLabel(RoleDefinition role) {
-		return Stream.concat(role.reminders().stream(), role.globalReminders().stream())
-			.filter(text -> text.toLowerCase(Locale.ROOT).contains("drunk")).findFirst().orElse("Is the " + role.name());
-	}
-
 	/**
 	 * Puts a deal on the table: each seat's character, and for a character that isn't dealt (the Drunk) its reminder
 	 * token on the Townsfolk who is secretly it. The Demon's bluffs are left to the Storyteller.
@@ -954,12 +947,12 @@ public final class Controller {
 		deal.characters().forEach(game::assignCharacter);
 		// Tokens of an earlier deal's Drunk go first.
 		for (ReminderToken token : List.copyOf(game.reminders())) {
-			if (data.registry().find(token.sourceRoleId()).map(Dealer::notDealt).orElse(false)) {
+			if (data.registry().find(token.sourceRoleId()).map(RoleDefinition::neverDealt).orElse(false)) {
 				game.removeReminder(token.id());
 			}
 		}
 		deal.drunks().forEach((seatId, role) -> {
-			game.placeReminder(role.id(), drunkLabel(role), seatId, TokenEffect.DRUNK);
+			game.makeSecretly(seatId, role);
 			Seat seat = game.seat(seatId);
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, seat.name() + " (dealt the " + seat.trueRole().name() + ") is the "
 				+ role.name() + ": the token beside them says so. Drag it to another Townsfolk if you would rather."));
@@ -1009,7 +1002,7 @@ public final class Controller {
 						session.game.removeReminder(token.id());
 					}
 				}
-				session.game.placeReminder(role.id(), drunkLabel(role), seat.id(), TokenEffect.DRUNK);
+				session.game.makeSecretly(seat.id(), role);
 				reply(actor, Line.Kind.FEEDBACK, seat.name() + " keeps the " + seat.trueRole().name() + " and is the " + role.name()
 					+ ": its token is beside them.");
 				return;

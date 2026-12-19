@@ -711,7 +711,7 @@ class BadMoonRisingTest {
 		assertEquals(List.of(), waiting(t));
 
 		Table drunkFromTheStart = Table.of("grandmother", "assassin", "chambermaid", "po", "tinker", "gossip");
-		drunkFromTheStart.game().placeReminder("drunk", "Drunk", 1, TokenEffect.DRUNK);
+		drunkFromTheStart.game().makeSecretly(1, Table.role("drunk"));
 		drunkFromTheStart.start();
 		assertEquals(List.of(), waiting(drunkFromTheStart), "her ability doesn't work: nothing to mark");
 	}

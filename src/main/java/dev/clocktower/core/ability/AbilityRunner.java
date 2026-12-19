@@ -611,16 +611,7 @@ public final class AbilityRunner implements GameListener {
 
 	@Override
 	public Distribution adjustDistribution(Game g, Distribution expected) {
-		Distribution result = expected;
-		for (Seat seat : game.seats()) {
-			if (seat.hasRole()) {
-				Optional<Ability> ability = abilityOf(seat.trueRole());
-				if (ability.isPresent()) {
-					result = ability.get().adjustDistribution(result);
-				}
-			}
-		}
-		return result;
+		return Abilities.setupWith(expected, game.seats().stream().map(Seat::trueRole).toList());
 	}
 
 	private void forEachTrueAbility(BiConsumer<Ability, AbilityContext> call) {

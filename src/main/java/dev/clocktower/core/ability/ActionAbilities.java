@@ -2,7 +2,6 @@ package dev.clocktower.core.ability;
 
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
-import dev.clocktower.core.Distribution;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.ReminderToken;
@@ -282,9 +281,8 @@ final class ActionAbilities {
 
 			/** Some Demons change the setup too (Fang Gu +1 Outsider, Vigormortis -1). */
 			@Override
-			public Distribution adjustDistribution(Distribution expected) {
-				return outsiders == 0 ? expected : new Distribution(expected.townsfolk() - outsiders,
-					expected.outsiders() + outsiders, expected.minions(), expected.demons());
+			public int outsidersAdded() {
+				return outsiders;
 			}
 
 			@Override

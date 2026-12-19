@@ -3,6 +3,8 @@ package dev.clocktower.core.ability;
 import dev.clocktower.core.BehaviourSpec;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Distribution;
+import dev.clocktower.core.RoleDefinition;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -203,6 +205,20 @@ public final class Abilities {
 		kind.params().forEach(p -> values.put(CharacterIds.normalize(p.name()), p.defaultValue()));
 		values.putAll(spec.params());
 		return kind.factory().apply(new Settings(values));
+	}
+
+	/**
+	 * The setup's numbers for a game with these characters in play: the usual numbers, with the Outsiders each
+	 * character adds in place of as many Townsfolk (the Baron: two more). A character given twice counts twice.
+	 */
+	public static Distribution setupWith(Distribution usual, List<RoleDefinition> characters) {
+		int added = characters.stream().mapToInt(Abilities::outsidersAdded).sum();
+		return new Distribution(usual.townsfolk() - added, usual.outsiders() + added, usual.minions(), usual.demons());
+	}
+
+	/** The Outsiders a character adds to the setup ({@link Ability#outsidersAdded}); none if it has no behaviour. */
+	public static int outsidersAdded(RoleDefinition character) {
+		return character.behaviour() == null ? 0 : create(character.behaviour()).outsidersAdded();
 	}
 
 	private static String checkValue(Param param, String value) {

@@ -76,6 +76,14 @@ class ThirdPlayTestTest {
 		}
 	}
 
+	/** A new game with these characters in seats 1, 2, ... (Player1, Player2, ...), given once everyone sits there. */
+	private void game(String script, String... characters) {
+		game(script, characters.length);
+		for (int i = 1; i <= characters.length; i++) {
+			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
+		}
+	}
+
 	private Actor p(int n) {
 		return players.get(n - 1);
 	}
@@ -136,6 +144,8 @@ class ThirdPlayTestTest {
 					drunks++;
 					assertEquals("Is The Drunk", token.label());
 					assertEquals(CharacterType.TOWNSFOLK, s.character().type(), "the Drunk is one of the Townsfolk");
+					assertTrue(chat.received(host.id(), s.name() + " (dealt the " + s.character().name() + ") is the Drunk:"
+						+ " the token beside them says so. Drag it to another Townsfolk if you would rather."), chat.texts(host.id()).toString());
 				}
 			}
 		}
@@ -156,14 +166,12 @@ class ThirdPlayTestTest {
 
 	@Test
 	void choosingTheDrunkForAPlayerPutsItsTokenBesideTheirTownsfolk() {
-		game("tb", 5);
-		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
-		for (int i = 1; i <= 5; i++) {
-			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
-		}
+		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
 		controller.assign(host, chat.seat("Player2"), "drunk");
 		assertTrue(lastError().startsWith("The Drunk isn't handed out: give Player2 a Townsfolk"), lastError());
 		controller.assign(host, chat.seat("Player1"), "drunk");
+		assertTrue(chat.received(host.id(), "Player1 keeps the Empath and is the Drunk: its token is beside them."),
+			chat.texts(host.id()).toString());
 		assertEquals("empath", seat(state(), 1).character().id(), "they keep their Townsfolk");
 		assertEquals("drunk", seat(state(), 1).tokens().get(0).source());
 		// Chosen for someone else, the token moves: there is one Drunk.
@@ -177,6 +185,141 @@ class ThirdPlayTestTest {
 			marked |= character.notDealt();
 		}
 		assertTrue(marked);
+	}
+
+	@Test
+	void theDrunkADealMakesHasAnAbilityThatDoesNotWork() {
+		game("tb", 6);
+		controller.handleAction(host, new Action.DealChosen(List.of("empath", "chef", "washerwoman", "investigator", "poisoner", "imp", "drunk")));
+		var drunk = state().seats().stream().filter(s -> !s.tokens().isEmpty()).findFirst().orElseThrow();
+		controller.start(host);
+		chat.clear();
+		controller.workOut(host, drunk.id(), List.of(), List.of());
+		assertTrue(chat.texts(host.id()).stream().anyMatch(t -> t.contains("(" + drunk.name() + "): ability not working (poisoned, drunk or misled).")),
+			chat.texts(host.id()).toString());
+	}
+
+	@Test
+	void theDrunkChosenForAPlayerHasAnAbilityThatDoesNotWork() {
+		game("tb", "chef", "poisoner", "washerwoman", "imp", "investigator", "empath");
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		controller.start(host);
+		chat.clear();
+		controller.workOut(host, chat.seat("Player1"), List.of(), List.of());
+		assertTrue(chat.texts(host.id()).stream().anyMatch(t -> t.startsWith("Chef (Player1): ability not working (poisoned, drunk or misled).")),
+			chat.texts(host.id()).toString());
+	}
+
+	@Test
+	void aDrunksTokenPlacedByHandWhenTheDrunkIsChosenForSomeoneElse() {
+		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
+		// As the token picker places it: the Drunk's own token, with no effect.
+		controller.addToken(host, chat.seat("Player1"), "Is The Drunk", "none", "drunk");
+		controller.assign(host, chat.seat("Player3"), "drunk");
+		assertEquals(1, seat(state(), 1).tokens().size(), "the token placed by hand stays");
+		assertEquals(1, seat(state(), 3).tokens().size());
+	}
+
+	@Test
+	void choosingTheDrunkLeavesAnotherDrunkennessWhereItIs() {
+		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
+		// Made drunk by the Storyteller's hand: a token of nobody's, with the drunk effect.
+		controller.addToken(host, chat.seat("Player5"), "Drunk", "drunk");
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		controller.assign(host, chat.seat("Player3"), "drunk");
+		assertEquals(List.of("Drunk"), seat(state(), 5).tokens().stream().map(Snapshot.Token::label).toList(),
+			"only the Drunk's own token goes");
+	}
+
+	@Test
+	void theDrunkCanBeChosenAgainForThePlayerWhoIsIt() {
+		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
+		controller.assign(host, chat.seat("Player3"), "drunk");
+		controller.assign(host, chat.seat("Player3"), "drunk");
+		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR));
+		assertEquals(1, seat(state(), 3).tokens().size());
+	}
+
+	@Test
+	void theDrunksTokenInAGameWithNoScript() {
+		game(null, "chef", "poisoner", "librarian", "imp", "investigator", "empath");
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		assertEquals("Is The Drunk", seat(state(), 1).tokens().get(0).label());
+		chat.clear();
+		controller.start(host);
+		// The count takes Player1 for the Chef they hold, and so does what the Librarian learns.
+		String fine = ". This is fine only if a character in play changes the setup.";
+		assertTrue(chat.texts(host.id()).containsAll(List.of("Expected 3 Townsfolk for 6 players, found 4" + fine,
+			"Expected 1 Outsider for 6 players, found 0" + fine)), chat.texts(host.id()).toString());
+		controller.workOut(host, chat.seat("Player3"), List.of(), List.of());
+		assertTrue(chat.received(host.id(), "Librarian (Player3): true answer: There are no Outsiders in play (other than you)."),
+			chat.texts(host.id()).toString());
+	}
+
+	@Test
+	void aTownsfolkWithTheDrunksTokenIsShownAsTheDrunkWhenTheGameIsOver() {
+		game("tb", "chef", "poisoner", "washerwoman", "imp", "investigator", "empath");
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.start(host);
+		controller.next(host);
+		controller.declareWinner(host, "good", null);
+		for (int i = 0; i < Ending.tokensSettled(6) + 5; i++) {
+			controller.tick();
+		}
+		commands.clear();
+		controller.handleAction(host, new Action.RevealCharacter(chat.seat("Player1")));
+		for (int i = 0; i < Ending.REVEAL_TICKS + 2; i++) {
+			controller.tick();
+		}
+		String figure = commands.stream().filter(c -> c.contains("\"ct_ending_s1_figure\"") && c.contains("summon minecraft:mannequin"))
+			.findFirst().orElseThrow();
+		assertTrue(figure.contains("CustomName:\"ct.body.reveal.drunk\""), figure);
+		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_ending_s1_name") && c.contains("{text:\"Drunk (Chef)\"")),
+			"the Drunk, and in brackets the Townsfolk they held");
+		// In the grimoires the token turns over as what they held, with the Drunk's token beside it.
+		var revealed = seat(chat.lastState(p(2).id()), 1).revealed();
+		assertEquals("chef", revealed.character().id());
+		assertEquals(List.of("Is The Drunk"), revealed.tokens());
+	}
+
+	@Test
+	void aNewDealWithoutTheDrunkTakesItsTokenAway() {
+		game("tb", 8);
+		List<String> sixAndTheDrunk = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "fortuneteller", "poisoner", "imp", "drunk");
+		controller.handleAction(host, new Action.DealChosen(sixAndTheDrunk));
+		assertEquals(1, state().seats().stream().mapToInt(s -> s.tokens().size()).sum());
+		List<String> fiveAndTheSaint = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "saint", "poisoner", "imp");
+		controller.handleAction(host, new Action.DealChosen(fiveAndTheSaint));
+		assertEquals(0, state().seats().stream().mapToInt(s -> s.tokens().size()).sum(), "the old deal's Drunk goes with the old deal");
+	}
+
+	@Test
+	void aNewDealTakesOnlyTheDrunksTokensAway() {
+		game("tb", 5);
+		List<String> chosen = List.of("empath", "chef", "washerwoman", "poisoner", "imp");
+		controller.handleAction(host, new Action.DealChosen(chosen));
+		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoned", "poisoner");
+		controller.addToken(host, chat.seat("Player2"), "A note", "none");
+		// As the token picker places it: the Drunk's own token, with no effect.
+		controller.addToken(host, chat.seat("Player3"), "Is The Drunk", "none", "drunk");
+		controller.handleAction(host, new Action.DealChosen(chosen));
+		assertEquals("Poisoned", seat(state(), 1).tokens().get(0).label(), "another character's token stays");
+		assertEquals("A note", seat(state(), 2).tokens().get(0).label(), "and so does a token of nobody's");
+		assertEquals(0, seat(state(), 3).tokens().size(), "the Drunk's goes, however it was placed");
+	}
+
+	@Test
+	void aDrunkWithNoTokenOfItsOwnGetsOneThatSaysIsTheDrunk() throws IOException {
+		// A server whose own Drunk has no reminder tokens.
+		Path config = folder.resolve("own-drunk");
+		Files.createDirectories(config.resolve("packs"));
+		Files.writeString(config.resolve("packs/drunk.json"), """
+			[{"id": "drunk", "name": "Drunk", "team": "outsider", "behaviour": {"kind": "believesTownsfolk"}}]""");
+		controller = controller(config, folder.resolve("world"));
+		game(null, "empath", "poisoner", "washerwoman", "imp", "investigator");
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		assertEquals("Is the Drunk", seat(state(), 1).tokens().get(0).label());
 	}
 
 	// ------------------------------------------------------------ Fabled and Loric
@@ -202,11 +345,7 @@ class ThirdPlayTestTest {
 
 	@Test
 	void theGrimoireIsShownOnScreenAndOnlyToACharacterThatLooksAtIt() {
-		game("tb", 5);
-		String[] characters = {"washerwoman", "spy", "chef", "imp", "empath"};
-		for (int i = 1; i <= 5; i++) {
-			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
-		}
+		game("tb", "washerwoman", "spy", "chef", "imp", "empath");
 		controller.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor", "monk")));
 		controller.start(host);
 		assertTrue(seat(state(), 2).seesGrimoire(), "the Spy sees the Grimoire");
@@ -412,11 +551,7 @@ class ThirdPlayTestTest {
 
 	@Test
 	void nobodyIsFetchedFromHomeToWatchAShowInTheSquare() {
-		game("tb", 5);
-		String[] characters = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
-		for (int i = 1; i <= 5; i++) {
-			controller.assign(host, chat.seat(p(i).name()), characters[i - 1]);
-		}
+		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
 		controller.next(host); // day 1: a revival is shown by day

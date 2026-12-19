@@ -9,6 +9,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.Caveats;
+import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
  * The night helper with the official characters of the base editions: the behaviours the mod gives them
  * ({@code clocktower/official-behaviours.json}), who wakes tonight and why not, and what may change what they learn.
  * The characters are stand-ins with the official ids and the mod's behaviours; their official text plays no part here.
+ * The Drunk's token is tried on the bundled Trouble Brewing: its words, whom it makes the Drunk, and what follows.
  */
 class OfficialNightTest {
 	/** Official ids, with a name and type, for the stand-ins. */
@@ -95,6 +97,17 @@ class OfficialNightTest {
 		return t.start();
 	}
 
+	/** A Trouble Brewing game in setup, seated with these characters. */
+	private static Game troubleBrewing(Script tb, String... ids) {
+		Game game = new Game();
+		for (int i = 0; i < ids.length; i++) {
+			Seat seat = game.addPlayer("uuid-" + (i + 1), "P" + (i + 1));
+			game.assignCharacter(seat.id(), tb.find(ids[i]).orElseThrow());
+		}
+		game.useScript(tb);
+		return game;
+	}
+
 	@Test
 	void everyMappedBehaviourIsAValidBuiltInBehaviour() throws IOException {
 		Map<String, JsonObject> map = mapping();
@@ -130,14 +143,8 @@ class OfficialNightTest {
 	void aTownsfolkWithTheDrunksTokenIsTheDrunkInTrueInformation(@org.junit.jupiter.api.io.TempDir Path config) {
 		// The Drunk is never dealt: a Townsfolk holds the Chef's token, with the Drunk's reminder token beside them.
 		Script tb = ServerData.load(config).script("tb").orElseThrow();
-		Game game = new Game();
-		String[] ids = {"undertaker", "imp", "chef", "washerwoman", "poisoner"};
-		for (int i = 0; i < ids.length; i++) {
-			Seat seat = game.addPlayer("uuid-" + (i + 1), "P" + (i + 1));
-			game.assignCharacter(seat.id(), tb.find(ids[i]).orElseThrow());
-		}
-		game.useScript(tb);
-		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		game.makeSecretly(3, tb.find("drunk").orElseThrow());
 		assertEquals("Drunk", game.characterOf(game.seat(3)).name());
 		assertEquals("Chef", game.seat(3).trueRole().name(), "the token they hold");
 		Table t = new Table(game, new AbilityRunner(game, new Random(7))).start();
@@ -150,17 +157,64 @@ class OfficialNightTest {
 	@Test
 	void theDrunkIsNoTownsfolkToTheVirgin(@org.junit.jupiter.api.io.TempDir Path config) {
 		Script tb = ServerData.load(config).script("tb").orElseThrow();
-		Game game = new Game();
-		String[] ids = {"virgin", "imp", "chef", "washerwoman", "poisoner"};
-		for (int i = 0; i < ids.length; i++) {
-			Seat seat = game.addPlayer("uuid-" + (i + 1), "P" + (i + 1));
-			game.assignCharacter(seat.id(), tb.find(ids[i]).orElseThrow());
-		}
-		game.useScript(tb);
-		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
+		Game game = troubleBrewing(tb, "virgin", "imp", "chef", "washerwoman", "poisoner");
+		game.makeSecretly(3, tb.find("drunk").orElseThrow());
 		Table t = new Table(game, new AbilityRunner(game, new Random(7))).start().next();
 		t.game().nominate(3, 1);
 		assertEquals(List.of(), t.runner().pendingSuggestions(), "they hold the Chef's token, but they are the Drunk: an Outsider");
+	}
+
+	@Test
+	void theDrunksTokenSaysItsOwnWordsAndStopsTheirAbility() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		ReminderToken token = game.makeSecretly(3, tb.find("drunk").orElseThrow());
+		assertEquals(new ReminderToken(1, "Is The Drunk", "drunk", 3, TokenEffect.DRUNK, false), token);
+		assertEquals(List.of(token), game.reminders());
+		assertTrue(game.abilityIsBroken(3));
+		assertEquals("Chef", game.seat(3).trueRole().name(), "they keep the character they hold");
+		assertEquals("Drunk", game.characterOf(game.seat(3)).name());
+	}
+
+	@Test
+	void theTokenOfADrunkWithNoneOfItsOwnSaysIsTheDrunk() throws IOException {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		// The stand-in has the Drunk's behaviour and no reminder tokens.
+		assertEquals("Is the Drunk", game.makeSecretly(3, role("drunk")).label());
+	}
+
+	@Test
+	void onlyTheDrunksTokenMakesAPlayerTheDrunk() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		game.placeReminder("poisoner", "Poisoned", 3, TokenEffect.POISONED);
+		game.placeReminder("", "A note", 3, TokenEffect.NONE);
+		game.makeSecretly(4, tb.find("drunk").orElseThrow());
+		assertEquals("Chef", game.characterOf(game.seat(3)).name(), "another character's token, and one of nobody's");
+		assertEquals("Drunk", game.characterOf(game.seat(4)).name());
+		assertEquals("Undertaker", game.characterOf(game.seat(1)).name(), "the token is not beside them");
+	}
+
+	@Test
+	void theSetupCountsWhoeverHasTheDrunksTokenAsTheOutsider() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "washerwoman", "chef", "empath", "monk", "poisoner", "imp");
+		assertEquals(2, game.startWarnings().size(), "four Townsfolk and no Outsider is not what six players have");
+		game.makeSecretly(2, tb.find("drunk").orElseThrow());
+		assertEquals(List.of(), game.startWarnings());
+	}
+
+	@Test
+	void aDrunksTokenPlacedByHandMakesThemTheDrunkToo() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "washerwoman", "chef", "empath", "monk", "poisoner", "imp");
+		// As the token picker places it: the Drunk's own token, with no effect.
+		game.placeReminder("drunk", "Is The Drunk", 2, TokenEffect.NONE);
+		assertEquals("Drunk", game.characterOf(game.seat(2)).name());
+		assertEquals(List.of(), game.startWarnings());
+		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
+		assertEquals("Drunk", game.characterOf(game.seat(3)).name(), "whatever the token says");
 	}
 
 	@Test

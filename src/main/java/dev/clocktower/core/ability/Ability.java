@@ -1,7 +1,6 @@
 package dev.clocktower.core.ability;
 
 import dev.clocktower.core.DeathCause;
-import dev.clocktower.core.Distribution;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.RoleDefinition;
@@ -120,9 +119,9 @@ public interface Ability {
 		return false;
 	}
 
-	/** Changes the expected character counts when this character is in play. */
-	default Distribution adjustDistribution(Distribution expected) {
-		return expected;
+	/** The Outsiders this character adds to the setup in place of as many Townsfolk; below 0, it takes them away. */
+	default int outsidersAdded() {
+		return 0;
 	}
 
 	/** Builds a prompt for this ability. */
