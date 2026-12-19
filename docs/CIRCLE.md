@@ -22,8 +22,9 @@ stays there for the next games, whoever runs them. Press it again to move the ci
 - Players are sat on their cushion when the game starts, when nominations open and at dusk. **Seat everyone** does it
   at any time. Whoever is sitting in theirs already is left as they are. During nominations they're kept seated:
   anyone who stands up is sat down again within a second. Someone who joins a game under way (a Traveller, a
-  substitute, someone taking an empty seat) is taken to their seat at once; when that adds a seat, the circle is laid
-  again and whoever was sitting sits down again in their new cushion.
+  substitute, someone taking an empty seat) is taken to their seat at once, or when the show is over if the seat's
+  player was watching one; when that adds a seat, the circle is laid again and whoever was sitting sits down again in
+  their new cushion.
 - In the middle lies a clock on the floor: a netherite hub, a long golden hand and a grey one nearly as long, drawn
   by the mod (pictures in its assets). The whole clock is in proportion to the circle: a bigger circle has broader
   hands and a bigger hub. **While nobody is nominated it ticks like any clock**, a step a second. When someone is

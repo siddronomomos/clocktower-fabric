@@ -277,6 +277,35 @@ class NightDeathTest {
 	}
 
 	@Test
+	void aSeatThatChangesHandsDuringAShowWhileEveryoneIsAtHomeLeavesItsHomeToWhoeverHoldsIt() {
+		// "Everyone home" while an execution plays, then two who watch it give up their seats: only seat 3 has a home.
+		controller.handleAction(host, new Action.SetTownSpot("home", 2, false));
+		controller.next(host); // day
+		int first = chat.seat("Player1");
+		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		ticks(20);
+		controller.handleAction(host, new Action.EveryoneHome());
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		Actor other = new Actor(UUID.randomUUID(), "Other", false);
+		commands.clear();
+		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
+		controller.substitute(host, first, other.id(), other.name());
+		assertEquals(1, commands.matching("run tp " + newcomer.id() + " 30.5 64 30.5 0 0").size(), "whoever takes a seat with a home is sent there at once");
+		commands.clear();
+		ticks(Execution.END + 5);
+		for (Actor left : List.of(players.get(2), players.get(0))) {
+			assertTrue(commands.contains("execute as " + left.id() + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"),
+				left.name() + " gets their game mode back");
+			assertEquals(List.of(), commands.matching("run tp " + left.id() + " "), left.name() + " isn't sent to a home that is someone else's");
+			assertEquals(List.of(), commands.seating(left.id()), left.name() + " isn't sat in a seat that is someone else's");
+		}
+		assertEquals(List.of(), commands.matching("run tp " + newcomer.id() + " "), "whoever holds seat 3 stays at its home");
+		assertEquals(List.of(), commands.seating(newcomer.id()), "and isn't brought back to the circle");
+		assertEquals(List.of(sitsDown(other.id()) + " @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + first + ",limit=1]"),
+			commands.seating(other.id()), "whoever holds a seat with no home sits down in it, like the others without one");
+	}
+
+	@Test
 	void anExecutionAtDuskWhileEveryoneIsAtHomeFetchesTheCondemnedAloneAndSendsThemHomeAfter() {
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		UUID condemned = players.get(0).id();

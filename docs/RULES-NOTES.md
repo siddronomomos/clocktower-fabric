@@ -356,9 +356,12 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     tag on the player (`ct_gm_<mode>`), which survives leaving and server restarts, and is given back when the show
     ends, when the game ends, when they are next seated, or when they join the server again. Someone who was already
     a spectator stays one. While it plays, *Seat everyone* and *Everyone home* leave them watching; when it ends they
-    are seated, or sent home if everyone went home meanwhile. Other players can't hurt or push the stand-in, and the
-    voting clock at the centre is hidden during an execution. (`Show.toSpectator`, `Show.fromSpectator`,
-    `CircleStage.playerJoined`, `CircleStage.tick`)
+    are seated, or sent home if everyone went home meanwhile. If their seat was emptied or given to a substitute while
+    it played, they only get their game mode back, where they are, and whoever holds the seat by then is seated in it
+    (left where they are if everyone is at home and the seat has a home: whoever takes a seat then is sent to its home
+    at once). Other players can't hurt or push the stand-in, and the voting clock at the centre is hidden during an
+    execution. (`Show.toSpectator`, `Show.fromSpectator`, `CircleStage.playerJoined`, `CircleStage.tick`,
+    `CircleStage.reseated`)
 80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
     who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
     last one sits them down and brings back the name over their seat. (`Controller.revive`, `Revival.play`,

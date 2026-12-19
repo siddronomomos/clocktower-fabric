@@ -639,7 +639,7 @@ public final class CircleStage implements Stage {
 	// ------------------------------------------------------- the shows playing
 
 	/**
-	 * A show playing, from when it is handed over until whoever it took sits down again: the seat it is about (none: the
+	 * A show playing, from when it is handed over until the seats it took are sat in again: the seat it is about (none: the
 	 * end of the game, until the game is closed), when it ends, and what it holds of the circle meanwhile.
 	 */
 	static final class Playing {
@@ -647,7 +647,7 @@ public final class CircleStage implements Stage {
 		private final long ends;
 		/** Its audience in the circle's order, with what puts each one where it wants them (null: the seat it is about). */
 		private final Map<Integer, List<String>> seats = new LinkedHashMap<>();
-		/** The seats whose players it took: they sit down again a tick after it ends, unless another show has them. */
+		/** The seats whose players it took: each is sat in again a tick after it ends, unless another show has it. */
 		private final List<Integer> taken = new ArrayList<>();
 		/** The seats of the players it has its own figure of: none of them gets a stand-in. */
 		private final Set<Integer> figures = new HashSet<>();
@@ -692,7 +692,7 @@ public final class CircleStage implements Stage {
 	/**
 	 * A show about this seat plays from {@code from} ticks from now until {@code until}: its player watches it from
 	 * where {@code place} puts them, with no stand-in in their seat (the show has its own figure of them), and so does
-	 * the circle ({@link #audience}); a tick after it ends, whoever it took sits down again. Until {@code keepsLook} the
+	 * the circle ({@link #audience}); a tick after it ends, the seats it took are sat in again. Until {@code keepsLook} the
 	 * seat keeps the look it had (its cushion's colour, the pad on its chair, its label): nobody reads the end of an
 	 * execution off a cushion that turned grey before the blow.
 	 */
@@ -813,7 +813,10 @@ public final class CircleStage implements Stage {
 		}
 	}
 
-	/** A tick after a show ended: whoever it took sits down again, or goes home after everyone, unless another show has them. */
+	/**
+	 * A tick after a show ended: whoever it took sits down again, or goes home after everyone, unless another show has
+	 * them. In a seat that changed hands while it played, whoever holds it by then sits down instead.
+	 */
 	private void reseated(Playing show) {
 		playing.remove(show);
 		for (int seatId : show.taken) {
@@ -822,8 +825,17 @@ public final class CircleStage implements Stage {
 			}
 			SeatView seat = pendingSeats.remove(seatId);
 			int index = builtSeats.indexOf(seatId);
+			SeatView holds = index < 0 ? null : lastView.seats().get(index);
 			Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
-			if (home != null) {
+			if (holds != null && !seat.player().equals(holds.player())) {
+				// The seat is someone else's by then, or nobody's (given to a substitute, emptied, its player gone from the
+				// server): whoever the show took gets their game mode back where they are, and whoever holds it sits down.
+				// Nobody is sent to its home: who takes a seat while everyone is at home is sent there at once.
+				Show.fromSpectator(seat.player()).forEach(this::run);
+				if (holds.player() != null && home == null) {
+					seat(holds);
+				}
+			} else if (home != null) {
 				// Everyone went home while they watched: they follow, rather than sit in the circle alone.
 				Show.fromSpectator(seat.player()).forEach(this::run);
 				run(in() + "tp " + seat.player() + " " + spot(home));

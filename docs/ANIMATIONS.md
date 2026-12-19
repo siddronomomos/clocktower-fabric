@@ -134,7 +134,9 @@ their skin. It is the stand-in that is beheaded, hanged, drowned, burnt or flatt
   instead, like everyone else.
 - Nobody is left a spectator by accident. If the game is ended in the middle of a show, its player gets their game
   mode back at once. Someone who left the server during their show gets it back when they join again, whatever
-  happened to the game meanwhile. A player who was already a spectator stays one.
+  happened to the game meanwhile. Someone whose seat was emptied or given to a substitute during a show gets it back
+  when the show ends, where they are, and it is whoever holds the seat by then who is sat on its cushion (nobody is,
+  if everyone was sent home and the seat has a home). A player who was already a spectator stays one.
 - Other players can't hurt the stand-in or push it about, so nobody ends a show early with their fists.
 - An offline player's stand-in still plays its part. A name Minecraft can't look a skin up for gets the default skin.
 

@@ -986,18 +986,28 @@ class ShowsTest {
 	}
 
 	@Test
-	void aSeatThatChangesHandsDuringAShowSeatsThePlayerItTook() {
+	void aSeatThatChangesHandsDuringAShowSeatsWhoeverHoldsItWhenItEnds() {
+		int given = chat.seat("Player3");
+		int emptied = chat.seat("Player4");
 		controller.execute(host, chat.seat("Player2"), true, "axe");
 		ticks(20);
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
-		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
-		controller.vacateSeat(host, chat.seat("Player4"));
+		controller.substitute(host, given, newcomer.id(), newcomer.name());
+		controller.vacateSeat(host, emptied);
 		commands.clear();
 		ticks(Execution.END + 5);
-		// When it is over, whoever it took from each seat sits down in it again.
-		assertFalse(commands.seating(p(3).id()).isEmpty(), "the player it took from seat 3");
-		assertFalse(commands.seating(p(4).id()).isEmpty(), "and from seat 4, emptied meanwhile");
-		assertTrue(commands.seating(newcomer.id()).isEmpty(), "not whoever took seat 3 meanwhile");
+		// When it is over, whoever holds a seat by then sits down in it, not the player the show took from it.
+		assertEquals(List.of(sitsDown(newcomer.id()) + " @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + given + ",limit=1]"),
+			commands.seating(newcomer.id()), "whoever took over seat 3 sits down in it");
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]") + 1, commands.firstTick(sitsDown(newcomer.id())),
+			"a tick after the show is cleared away");
+		assertEquals(List.of(), commands.matching("mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + emptied + ",limit=1]"),
+			"and nobody is sat in seat 4, emptied meanwhile");
+		for (int n = 3; n <= 4; n++) {
+			assertEquals(List.of(), commands.seating(p(n).id()), "Player" + n + " is out of the game, and sits nowhere");
+			assertTrue(commands.contains("execute as " + p(n).id() + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"),
+				"but gets their game mode back: Player" + n);
+		}
 	}
 
 	@Test
