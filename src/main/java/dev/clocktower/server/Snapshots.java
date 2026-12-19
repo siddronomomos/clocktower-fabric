@@ -120,7 +120,7 @@ public final class Snapshots {
 		Game game = session.game;
 		PlayerView view = game.viewFor(seat.id());
 		List<Snapshot.PublicSeat> seats = view.circle().stream().map(s -> publicSeat(session, s)).toList();
-		Snapshot.Me me = new Snapshot.Me(view.character() == null || game.phase() == Phase.SETUP ? null : character(view.character()),
+		Snapshot.Me me = new Snapshot.Me(view.character() == null ? null : character(view.character()),
 			view.toldTeam());
 		List<Snapshot.Note> playerNotes = notes.notes().stream()
 			.map(note -> new Snapshot.Note(note.id(), note.seatId(), note.label(), note.source())).toList();

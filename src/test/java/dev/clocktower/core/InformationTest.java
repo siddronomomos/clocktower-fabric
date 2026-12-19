@@ -24,6 +24,14 @@ class InformationTest {
 	}
 
 	@Test
+	void aPlayerLearnsTheirCharacterWhenTheGameStartsNotWhenItIsDealt() {
+		Game game = seatedGame(7);
+		assertNull(game.viewFor(1).character(), "dealt, but nobody is told anything yet");
+		game.start();
+		assertEquals(EMPATH, game.viewFor(1).character());
+	}
+
+	@Test
 	void misledPlayerIsToldTheCharacterTheyBelieveTheyAre() {
 		Game game = seatedGame(8);
 		game.tellCharacter(6, SOLDIER); // Drunk thinks they're the Soldier

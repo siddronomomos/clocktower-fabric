@@ -2906,19 +2906,20 @@ public final class Controller {
 		messenger.send(to, Line.of(Line.Kind.HEADER, "Your character"));
 		if (view.character() == null) {
 			messenger.send(to, Line.of(Line.Kind.PRIVATE, "You haven't been given a character yet."));
-			return;
+		} else {
+			messenger.send(to, Line.of(Line.Kind.PRIVATE, "You are the " + view.character().name()
+				+ (view.toldTeam() != null ? " (" + view.toldTeam().displayName() + ")" : "") + ". "
+				+ view.character().ability()));
 		}
-		messenger.send(to, Line.of(Line.Kind.PRIVATE, "You are the " + view.character().name()
-			+ (view.toldTeam() != null ? " (" + view.toldTeam().displayName() + ")" : "") + ". " + view.character().ability()));
 		List<Message> inbox = view.inbox();
 		int from = Math.max(0, inbox.size() - 15);
 		if (from > 0) {
 			messenger.send(to, Line.of(Line.Kind.FEEDBACK, "(" + from + " older notes not shown)"));
 		}
 		// (Not the line that told them who they are when the game began: that has just been said.)
-		String whoTheyAre = "You are the " + view.character().name() + ".";
+		String whoTheyAre = view.character() == null ? null : "You are the " + view.character().name() + ".";
 		for (Message message : inbox.subList(from, inbox.size())) {
-			if (!message.text().startsWith(whoTheyAre)) {
+			if (whoTheyAre == null || !message.text().startsWith(whoTheyAre)) {
 				messenger.send(to, Line.of(Line.Kind.PRIVATE, dayLabel(message) + message.text()));
 			}
 		}

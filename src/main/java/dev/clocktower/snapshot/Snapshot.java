@@ -696,7 +696,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record Result(Team team, String reason, boolean announced) {
 	}
 
-	/** A player's own character (null before it is dealt) and alignment, as they have been told them. */
+	/** A player's own character (null until the game starts) and alignment, as they have been told them. */
 	record Me(@SerializedName("char") Character character, Team team) {
 	}
 

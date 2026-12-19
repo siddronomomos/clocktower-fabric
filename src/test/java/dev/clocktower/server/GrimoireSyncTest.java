@@ -64,6 +64,27 @@ class GrimoireSyncTest {
 	}
 
 	@Test
+	void theChatDoesntTellThemTheirCharacterBeforeTheGameStartsEither() {
+		controller.tell(host, chat.seat("Player1"), "Wait by the well.");
+		List<String> notYet = List.of("You haven't been given a character yet.", "Wait by the well.");
+		chat.clear();
+		controller.me(p(1));
+		assertEquals(notYet, chat.texts(p(1).id(), Line.Kind.PRIVATE), "what they have been told, and no character");
+		controller.playerLeft(p(1).id());
+		chat.clear();
+		controller.playerJoined(p(1).id(), p(1).name());
+		assertEquals(notYet, chat.texts(p(1).id(), Line.Kind.PRIVATE), "the same when they come back");
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		controller.substitute(host, chat.seat("Player2"), newcomer.id(), newcomer.name());
+		assertEquals(List.of("You haven't been given a character yet."), chat.texts(newcomer.id(), Line.Kind.PRIVATE),
+			"and for whoever takes a seat over");
+		controller.start(host);
+		chat.clear();
+		controller.me(p(1));
+		assertTrue(chat.texts(p(1).id(), Line.Kind.PRIVATE).getFirst().startsWith("You are the Empath."));
+	}
+
+	@Test
 	void playerStateHasNoOtherCharactersAlignmentsOrPrivateTokens() {
 		controller.start(host);
 		controller.addToken(host, chat.seat("Player2"), "Poisoned", "poisoned");

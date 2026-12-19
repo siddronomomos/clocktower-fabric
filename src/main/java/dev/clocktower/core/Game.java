@@ -1385,8 +1385,9 @@ public final class Game {
 	/** One player's own view of themselves and of the circle. */
 	public PlayerView viewFor(int seatId) {
 		Seat seat = seat(seatId);
-		return new PlayerView(seat.shownRole(), toldTeam(seat), seats.stream().map(this::publicSeat).toList(),
-			List.copyOf(seat.inbox()), publicReminders());
+		// Nobody is told their character before the game starts.
+		return new PlayerView(phase == Phase.SETUP ? null : seat.shownRole(), toldTeam(seat),
+			seats.stream().map(this::publicSeat).toList(), List.copyOf(seat.inbox()), publicReminders());
 	}
 
 	// ------------------------------------------------------- listeners
