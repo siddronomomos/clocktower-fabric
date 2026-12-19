@@ -114,8 +114,10 @@ class FourthPlayTestTest {
 		chat.clear();
 		controller.circle(p(1));
 		assertTrue(chat.received(p(1).id(), "Player2 (alive"), chat.texts(p(1).id()).toString());
+		assertTrue(chat.received(p(1).id(), threshold + " votes to execute"), "nor the votes needed");
 		controller.circle(host);
 		assertTrue(chat.received(host.id(), "Player2 (dead"), "the Storyteller is told how it is");
+		assertTrue(chat.received(host.id(), (threshold - 1) + " votes to execute"));
 
 		controller.next(host); // dawn
 		assertFalse(alive(p(1), seat), "at dawn everyone knows");
@@ -196,6 +198,25 @@ class FourthPlayTestTest {
 		assertFalse(chat.received(p(1).id(), "come back to life"));
 		assertTrue(commands.matching("ct_night").isEmpty() && commands.matching("ct_revive").isEmpty(), "nothing to show");
 		assertEquals(List.of(), chat.lastState(host.id()).nightDeaths());
+	}
+
+	@Test
+	void aSpentVoteStaysSpentForTheTownUntilDawn() {
+		int seat = seatOf(2);
+		controller.next(host); // day 1
+		controller.kill(host, chat.seat("Player2"));
+		controller.takeGhostVote(host, seat);
+		controller.next(host); // night 2
+		commands.clear();
+		controller.revive(host, chat.seat("Player2"));
+		ticks(2);
+		assertTrue(seat(chat.lastState(host.id()), seat).ghost(), "the Grimoire gives them one for their next death");
+		assertFalse(seat(chat.lastState(p(1).id()), seat).ghost(), "the town still sees it spent");
+		assertFalse(seat(chat.lastState(watcher.id()), seat).ghost(), "and so does someone watching");
+		assertTrue(commands.matching("ct_label,tag=ct_s" + seat).isEmpty(), "their label keeps its vote token: " + commands);
+		chat.clear();
+		controller.circle(p(1));
+		assertTrue(chat.received(p(1).id(), "Player2 (dead, no vote"), chat.texts(p(1).id()).toString());
 	}
 
 	// ------------------------------------------------------------ joining a game that is under way

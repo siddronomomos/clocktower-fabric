@@ -160,7 +160,7 @@ class ActionAbilityTest {
 	@Test
 	void playerWhoOnlyBelievesTheyAreTheSlayerMisses() {
 		Table t = Table.of("drunk", "poisoner", "washerwoman", "imp", "empath");
-		t.game().setBelievedCharacter(1, Table.role("slayer"));
+		t.game().tellCharacter(1, Table.role("slayer"));
 		t.start().next();
 		AbilityResult shot = t.day(1, 4);
 		assertFalse(shot.worked());

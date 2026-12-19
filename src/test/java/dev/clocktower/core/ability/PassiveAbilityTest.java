@@ -15,7 +15,7 @@ class PassiveAbilityTest {
 	@Test
 	void drunkDrunkTokenIsSuggestedAtStartAndTheyAreWokenAsTheirBelievedTownsfolk() {
 		Table t = Table.of("drunk", "poisoner", "washerwoman", "imp", "investigator");
-		t.game().setBelievedCharacter(1, Table.role("empath"));
+		t.game().tellCharacter(1, Table.role("empath"));
 		t.start();
 		assertEquals("Place \"Drunk\" on P1", t.runner().pendingSuggestions().getFirst().text());
 		t.applyAll();

@@ -69,6 +69,7 @@ class GrimoireSyncTest {
 		controller.addToken(host, chat.seat("Player2"), "Poisoned", "poisoned");
 		var state = stateOf(p(1));
 		assertEquals(Snapshot.Role.PLAYER, state.role());
+		assertEquals(chat.seat("Player1"), state.seatId(), "their own seat");
 		assertEquals(0, state.publicTokens().size(), "private tokens stay private");
 		// What goes over the network to them:
 		JsonObject sent = JsonParser.parseString(SnapshotJson.write(state)).getAsJsonObject();

@@ -67,7 +67,7 @@ class GameScriptTest {
 		Game game = seatedGame();
 		game.useScript(script());
 		game.assignCharacter(2, role("drunk"));
-		game.setBelievedCharacter(2, role("washerwoman"));
+		game.tellCharacter(2, role("washerwoman"));
 		List<String> warnings = game.start();
 		assertEquals(List.of("P2 believes they are the Washerwoman, which is not on the script \"Lamps\"."),
 			notOnTheScript(warnings), "the Drunk they truly are is on the script");

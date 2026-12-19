@@ -357,8 +357,9 @@ public final class Controller {
 			reply(actor, Line.Kind.HEADER, "The circle (" + phaseText(game) + ", "
 				+ (truth ? game.voteThreshold() : game.publicVoteThreshold()) + " votes to execute)");
 			for (Seat seat : game.seats()) {
-				boolean alive = truth ? seat.isAlive() : game.looksAlive(seat);
-				boolean ghost = truth ? seat.hasGhostVote() : game.looksToHaveGhostVote(seat);
+				PlayerView.PublicSeat seen = game.publicSeat(seat);
+				boolean alive = truth ? seat.isAlive() : seen.alive();
+				boolean ghost = truth ? seat.hasGhostVote() : seen.hasGhostVote();
 				String status = alive ? "alive" : ghost ? "dead, has ghost vote" : "dead, no vote";
 				String traveller = seat.isTraveller() ? ", Traveller: " + seat.trueRole().name() : "";
 				String offline = seat.isConnected() ? "" : ", offline";
@@ -2804,8 +2805,8 @@ public final class Controller {
 		boolean marked = game.aboutToDie().map(s -> s.id() == seat.id()).orElse(false);
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
-		// As the town knows it: who dies or comes back in the night shows at dawn.
-		return new Stage.SeatView(seat.id(), body, seat.name(), game.looksAlive(seat), game.looksToHaveGhostVote(seat),
+		PlayerView.PublicSeat seen = game.publicSeat(seat);
+		return new Stage.SeatView(seat.id(), body, seat.name(), seen.alive(), seen.hasGhostVote(),
 			marked, raised, counted);
 	}
 

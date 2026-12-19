@@ -28,9 +28,11 @@ import java.util.stream.Collectors;
  *   <li>Each action checks all of its rules before changing anything. If it throws
  *       {@link GameRuleException}, nothing has changed.</li>
  *   <li>Information is never handed out directly. Everything the game says goes
- *       through {@link #drainOutbox()} with an {@link Audience}, and players' screens
- *       are built from {@link #viewFor(int)}, which only contains what that player
- *       is allowed to know.</li>
+ *       through {@link #drainOutbox()} with an {@link Audience}. A player's own view
+ *       of themselves and of the circle is {@link #viewFor(int)}; what the whole
+ *       town sees has questions of its own ({@link #publicSeat},
+ *       {@link #publicVoteThreshold}, {@link #publicCurrentThreshold}), because the
+ *       night's deaths and revivals come out at dawn.</li>
  *   <li>Win conditions are checked immediately after every death and execution,
  *       once ability hooks ({@link GameListener}) have run. A win is only
  *       <em>proposed</em> to the Storyteller; the game ends when they confirm it
@@ -201,18 +203,6 @@ public final class Game {
 		seat.setRoles(role, role);
 		seat.setTeam(role.type().defaultTeam());
 		tellTeamIfUnusual(seat);
-	}
-
-	/**
-	 * Sets the character a player believes they have, when it differs from their
-	 * true character (for characters that are misled about who they are).
-	 */
-	public void setBelievedCharacter(int seatId, RoleDefinition shown) {
-		requireNotEnded();
-		Seat seat = seat(seatId);
-		requireRole(seat);
-		requireSeatable(shown);
-		seat.setShownRole(shown);
 	}
 
 	/**
@@ -702,7 +692,6 @@ public final class Game {
 			.filter(seat -> !seat.isAlive() && aliveAtNightfall.contains(seat.id())).toList();
 		List<Seat> returned = seats.stream().filter(seat -> seat.isAlive() && !aliveAtNightfall.contains(seat.id())).toList();
 		diedTonight.clear();
-		ghostBeforeRevival.clear();
 		phase = Phase.DAY;
 		day++;
 		nominationsToday.clear();
@@ -729,17 +718,23 @@ public final class Game {
 		ghostBeforeRevival.clear();
 	}
 
+	/** A seat as the whole town sees it: who dies or comes back to life in the night shows at dawn. */
+	public PlayerView.PublicSeat publicSeat(Seat seat) {
+		return new PlayerView.PublicSeat(seat.id(), seat.name(), looksAlive(seat), looksToHaveGhostVote(seat),
+			seat.isTraveller() ? seat.trueRole().name() : null, seat.isConnected());
+	}
+
 	/**
 	 * Whether the town takes this player to be alive. By day that is simply whether they are; in the night nobody
 	 * sees who dies or comes back (it is told at dawn), unless the Storyteller changed it quietly, to put the
 	 * grimoire right.
 	 */
-	public boolean looksAlive(Seat seat) {
+	private boolean looksAlive(Seat seat) {
 		return phase.isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
 	}
 
 	/** The ghost vote the town sees on a player it takes to be dead. */
-	public boolean looksToHaveGhostVote(Seat seat) {
+	private boolean looksToHaveGhostVote(Seat seat) {
 		if (phase.isNight() && !aliveAtNightfall.contains(seat.id())) {
 			// Came back to life tonight (and perhaps died again): as it was before, until dawn.
 			return ghostBeforeRevival.getOrDefault(seat.id(), seat.hasGhostVote());
@@ -1387,14 +1382,10 @@ public final class Game {
 		return Collections.unmodifiableList(log);
 	}
 
-	/** What one player is allowed to know. */
+	/** One player's own view of themselves and of the circle. */
 	public PlayerView viewFor(int seatId) {
 		Seat seat = seat(seatId);
-		List<PlayerView.PublicSeat> circle = seats.stream()
-			.map(s -> new PlayerView.PublicSeat(s.id(), s.name(), looksAlive(s), looksToHaveGhostVote(s),
-				s.isTraveller() ? s.trueRole().name() : null, s.isConnected()))
-			.toList();
-		return new PlayerView(seat.id(), seat.name(), seat.shownRole(), toldTeam(seat), phase, day, circle,
+		return new PlayerView(seat.shownRole(), toldTeam(seat), seats.stream().map(this::publicSeat).toList(),
 			List.copyOf(seat.inbox()), publicReminders());
 	}
 

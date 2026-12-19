@@ -166,6 +166,7 @@ class VotingTest {
 		assertEquals(4, game.exileThreshold());
 		game.callForExile(3, traveller.id());
 		assertEquals(4, game.currentThreshold(), "the open vote is an exile");
+		assertEquals(4, game.publicCurrentThreshold(), "the town counts an exile the same");
 		for (int voter = 3; voter <= 5; voter++) {
 			game.setHand(voter, true);
 		}

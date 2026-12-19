@@ -218,7 +218,7 @@ class OfficialNightTest {
 	@Test
 	void poisonDrunkennessTheVortoxTheSpyAndTheRecluseAreFlagged() throws IOException {
 		Table t = table("washerwoman", "vortox", "drunk", "spy", "recluse");
-		t.game().setBelievedCharacter(3, role("chef"));
+		t.game().tellCharacter(3, role("chef"));
 		t.game().placeReminder("poisoner", "Poisoned", 1, TokenEffect.POISONED);
 		// A word or two each, naming what may change the answer: the Storyteller knows what it does.
 		assertEquals(List.of("Poisoned", "Vortox", "Spy", "Recluse"), Caveats.of(t.game(), t.seat(1)));

@@ -128,7 +128,7 @@ class NightOrderTest {
 	@Test
 	void playerIsWokenAsTheCharacterTheyBelieveTheyAre() {
 		Game game = seatedGame(8); // seat 6 is the Drunk (Outsider, never wakes)
-		game.setBelievedCharacter(6, EMPATH); // believes they are a waking Townsfolk
+		game.tellCharacter(6, EMPATH); // believes they are a waking Townsfolk
 		game.start();
 		assertEquals(new NightStep(6, NightStep.Kind.CHARACTER, "Empath (P6)", "empath", 6, false, "Show a number."),
 			NightOrder.tonight(game).get(6), "the Empath's name and words, not the Drunk's");
@@ -137,7 +137,7 @@ class NightOrderTest {
 	@Test
 	void aMisledPlayersTrueCharacterGetsNoStep() {
 		Game game = seatedGame(7);
-		game.setBelievedCharacter(6, SOLDIER); // the Poisoner believes they are the Soldier
+		game.tellCharacter(6, SOLDIER); // the Poisoner believes they are the Soldier
 		game.start();
 		assertEquals(List.of(), labels(game).stream().filter(label -> label.contains("P6")).toList(),
 			"the Soldier doesn't wake, and their true character is the Storyteller's to remember");

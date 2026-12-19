@@ -32,9 +32,10 @@ import java.util.Set;
  *
  * <ul>
  *   <li>{@link #storyteller}: everything, for the Storyteller's grimoire.</li>
- *   <li>{@link #player}: only what that player may know. It is built from
- *       {@link Game#viewFor} (so other players' characters, true characters and
- *       private tokens are never included) plus the player's own notes.</li>
+ *   <li>{@link #player}: only what that player may know: their own view
+ *       ({@link Game#viewFor}), what the whole town may see of the game, tonight's
+ *       cards, their own notes, and the Grimoire while the Storyteller shows it to
+ *       them (the Spy, the Widow).</li>
  * </ul>
  */
 public final class Snapshots {
@@ -60,7 +61,7 @@ public final class Snapshots {
 			running = new Snapshot.RunningGame(session.storytellerName, session.storytellerOnline, game.phase(), game.day(),
 				game.night(), game.seats().size(), scriptName(game));
 			// Who sits where is public: people watching can follow a player from here.
-			seats = game.seats().stream().map(seat -> publicSeat(session, seat)).toList();
+			seats = game.seats().stream().map(seat -> publicSeat(session, game.publicSeat(seat))).toList();
 		}
 		// The server's settings and the ways of showing deaths, for the settings screen: hosts only.
 		return new Snapshot.Lobby(canHost, watching, canHost ? settingsJson(settings) : null,
@@ -118,12 +119,7 @@ public final class Snapshots {
 	                              Snapshot.Hud hud, boolean watching) {
 		Game game = session.game;
 		PlayerView view = game.viewFor(seat.id());
-		List<Snapshot.PublicSeat> seats = new ArrayList<>();
-		for (PlayerView.PublicSeat s : view.circle()) {
-			Seat at = game.seat(s.seatId());
-			seats.add(new Snapshot.PublicSeat(s.seatId(), s.name(), s.alive(), s.hasGhostVote(), s.connected(),
-				s.travellerCharacter(), at.playerId(), at.isEmpty(), revealed(session, at)));
-		}
+		List<Snapshot.PublicSeat> seats = view.circle().stream().map(s -> publicSeat(session, s)).toList();
 		Snapshot.Me me = new Snapshot.Me(view.character() == null || game.phase() == Phase.SETUP ? null : character(view.character()),
 			view.toldTeam());
 		List<Snapshot.Note> playerNotes = notes.notes().stream()
@@ -136,7 +132,7 @@ public final class Snapshots {
 			.map(r -> new Snapshot.Result(r.winner(), r.reason(), true)).orElse(null);
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
 		return new Snapshot.Player(game.phase(), game.day(), game.night(), game.publicCurrentThreshold(), characters(pool),
-			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, view.seatId(),
+			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, seat.id(),
 			session.storytellerName, session.storyteller.toString(), me, seats, tokens(view.publicTokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.timer(),
 			session.nightHelper.cards(seat.id()),
@@ -146,11 +142,11 @@ public final class Snapshots {
 
 	// ------------------------------------------------------------ seats
 
-	/** A seat as everyone knows it: who dies or comes back to life in the night shows at dawn. */
-	private static Snapshot.PublicSeat publicSeat(Controller.Session session, Seat seat) {
-		Game game = session.game;
-		return new Snapshot.PublicSeat(seat.id(), seat.name(), game.looksAlive(seat), game.looksToHaveGhostVote(seat),
-			seat.isConnected(), traveller(seat), seat.playerId(), seat.isEmpty(), revealed(session, seat));
+	/** The town's seat ({@link Game#publicSeat}) for the screens, with who sits there and what has been revealed. */
+	private static Snapshot.PublicSeat publicSeat(Controller.Session session, PlayerView.PublicSeat s) {
+		Seat at = session.game.seat(s.seatId());
+		return new Snapshot.PublicSeat(s.seatId(), s.name(), s.alive(), s.hasGhostVote(), s.connected(),
+			s.travellerCharacter(), at.playerId(), at.isEmpty(), revealed(session, at));
 	}
 
 	/** A seat as the Grimoire has it, as it is, whatever the town has been told so far. */

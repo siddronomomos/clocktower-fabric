@@ -26,7 +26,7 @@ class InformationTest {
 	@Test
 	void misledPlayerIsToldTheCharacterTheyBelieveTheyAre() {
 		Game game = seatedGame(8);
-		game.setBelievedCharacter(6, SOLDIER); // Drunk thinks they're the Soldier
+		game.tellCharacter(6, SOLDIER); // Drunk thinks they're the Soldier
 		game.start();
 		String told = game.seat(6).inbox().getFirst().text();
 		assertTrue(told.startsWith("You are the Soldier."), told);
@@ -115,6 +115,7 @@ class InformationTest {
 		game.advancePhase();
 		assertEquals(Phase.DAY, game.phase(), "a disconnect never pauses or changes the game");
 		assertFalse(game.seat(1).isConnected());
+		assertFalse(game.viewFor(2).circle().getFirst().connected(), "the others see them offline");
 		game.sendPrivate(1, "You learn a 2.");
 		assertTrue(game.setConnected("uuid-1", true));
 		List<String> inbox = game.viewFor(1).inbox().stream().map(Message::text).toList();
