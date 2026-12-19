@@ -52,7 +52,7 @@ final class Dealer {
 		picked.addAll(take(minions, base.minions(), "Minions"));
 
 		Distribution adjusted = Abilities.setupWith(base, picked);
-		int outsiderCount = Math.max(0, adjusted.outsiders());
+		int outsiderCount = adjusted.outsiders();
 		if (outsiderCount > outsiders.size()) {
 			notes.add("The script has only " + outsiders.size() + " Outsiders; using more Townsfolk instead.");
 			outsiderCount = outsiders.size();

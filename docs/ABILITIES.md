@@ -99,7 +99,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `executionLoses` | | If you're executed and die, your team loses (suggested to the Storyteller). |
 | `noGhostVote` | | You don't get a ghost vote when you die. |
 | `inheritDemon` | minAlive = 5 | If the Demon dies with at least that many players alive (counting the Demon, not Travellers), you become the Demon, before any other Minion. Telling you is the next suggestion. |
-| `setup` | **outsiders** | The expected setup has that many more Outsiders and fewer Townsfolk (negative for fewer Outsiders). |
+| `setup` | **outsiders** | The expected setup has that many more Outsiders and fewer Townsfolk (negative for fewer Outsiders, never fewer than none). |
 | `safeFromDemon` | | The Demon's kill on you is flagged (the Soldier). |
 | `noExecutionWins` | alive = 3, bounce = false | If a day ends with no execution and exactly that many players alive (Travellers count), your team's win is suggested as night falls. With `bounce`, a kill on you at night is flagged: who dies is the Storyteller's call (the Mayor). |
 | `neighboursCantDie` | | While both your living neighbours are good, a kill or an execution of either is flagged (the Tea Lady). |

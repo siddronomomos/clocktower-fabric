@@ -89,7 +89,6 @@ class DealerAndDataTest {
 	@Test
 	void whatTheStartCheckSaysOfADealOnEachEdition() {
 		ServerData data = ServerData.builtInOnly();
-		String fine = ". This is fine only if a character in play changes the setup.";
 		int met = 0;
 		int vigormortisWithOutsiders = 0;
 		int baron = 0;
@@ -107,12 +106,7 @@ class DealerAndDataTest {
 					boolean vigormortis = deal.characters().values().stream().anyMatch(r -> r.id().equals("vigormortis"));
 					// The Vigormortis takes an Outsider away; where the table has none, the deal can take none.
 					boolean noneToTake = usual.outsiders() == 0 && vigormortis;
-					List<String> said = noneToTake
-						? List.of("Expected " + (usual.townsfolk() + 1) + " Townsfolk for " + players + " players, found "
-								+ usual.townsfolk() + fine,
-							"Expected -1 Outsiders for " + players + " players, found 0" + fine)
-						: List.of();
-					assertEquals(said, game.startWarnings(), edition + ", " + players + " players, seed " + seed);
+					assertEquals(List.of(), game.startWarnings(), edition + ", " + players + " players, seed " + seed);
 					met += noneToTake ? 1 : 0;
 					vigormortisWithOutsiders += vigormortis && !noneToTake ? 1 : 0;
 					baron += deal.characters().values().stream().anyMatch(r -> r.id().equals("baron")) ? 1 : 0;

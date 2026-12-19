@@ -150,7 +150,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 41. **"If executed, your team loses"** only triggers for a death by execution. The other team's win is a suggestion
     (#25): the game ends when the Storyteller applies it. (`PassiveAbilities.executionLoses`)
 42. **Setup-changing characters** adjust the numbers that game start checks against, so a correct setup with them
-    gives no warning. (`Abilities.setupWith`, `PassiveAbilities.setup`, `GameListener.adjustDistribution`)
+    gives no warning. Only Outsiders that are there are taken away: with the Vigormortis at 5, 7, 10 or 13 players
+    (none there) the usual numbers stand, in the check as in a random deal and the Characters box.
+    (`Abilities.setupWith`, `PassiveAbilities.setup`, `GameListener.adjustDistribution`)
 43. **Random choices in suggested information** (which two players to show) are made by the mod, but the Storyteller
     can always show something else. (`InfoAbilities.oneOfTwo`)
 

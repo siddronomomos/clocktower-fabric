@@ -39,8 +39,10 @@ class SetupNumbersTest {
 				Abilities.setupWith(usual, List.of(Table.role("baron"))), players + " players");
 			assertEquals(new Distribution(townsfolk - 1, outsiders + 1, usual.minions(), usual.demons()),
 				Abilities.setupWith(usual, List.of(Table.role("fanggu"))), players + " players");
-			assertEquals(new Distribution(townsfolk + 1, outsiders - 1, usual.minions(), usual.demons()),
-				Abilities.setupWith(usual, List.of(Table.role("vigormortis"))), players + " players");
+			if (outsiders > 0) {
+				assertEquals(new Distribution(townsfolk + 1, outsiders - 1, usual.minions(), usual.demons()),
+					Abilities.setupWith(usual, List.of(Table.role("vigormortis"))), players + " players");
+			}
 		}
 	}
 
@@ -70,8 +72,22 @@ class SetupNumbersTest {
 
 	@Test
 	void theVigormortisAtATableWithNoOutsiders() {
-		assertEquals(List.of("Expected 4 Townsfolk for 5 players, found 3" + FINE, "Expected -1 Outsiders for 5 players, found 0" + FINE),
-			said("clockmaker", "dreamer", "snakecharmer", "witch", "vigormortis"));
+		// There is no Outsider to take away: the usual numbers stand.
+		assertEquals(List.of(), said("clockmaker", "dreamer", "snakecharmer", "witch", "vigormortis"));
+		for (int players : List.of(5, 7, 10, 13)) {
+			Distribution usual = Distribution.forPlayerCount(players);
+			assertEquals(usual, Abilities.setupWith(usual, List.of(Table.role("vigormortis"))), players + " players");
+		}
+	}
+
+	@Test
+	void oneThatAddsOutsidersMeetsOneThatTakesOneAway() {
+		Distribution five = Distribution.forPlayerCount(5);
+		RoleDefinition vigormortis = Table.role("vigormortis");
+		RoleDefinition baron = Table.role("baron");
+		assertEquals(new Distribution(2, 1, 1, 1), Abilities.setupWith(five, List.of(vigormortis, baron)));
+		assertEquals(new Distribution(2, 1, 1, 1), Abilities.setupWith(five, List.of(baron, vigormortis)));
+		assertEquals(List.of(), said("vigormortis", "baron", "clockmaker", "dreamer", "sweetheart"));
 	}
 
 	@Test

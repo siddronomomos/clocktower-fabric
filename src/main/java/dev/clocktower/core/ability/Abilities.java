@@ -209,10 +209,11 @@ public final class Abilities {
 
 	/**
 	 * The setup's numbers for a game with these characters in play: the usual numbers, with the Outsiders each
-	 * character adds in place of as many Townsfolk (the Baron: two more). A character given twice counts twice.
+	 * character adds in place of as many Townsfolk (the Baron: two more). A character given twice counts twice. Only
+	 * Outsiders that are there are taken away: at five players the Vigormortis takes none.
 	 */
 	public static Distribution setupWith(Distribution usual, List<RoleDefinition> characters) {
-		int added = characters.stream().mapToInt(Abilities::outsidersAdded).sum();
+		int added = Math.max(characters.stream().mapToInt(Abilities::outsidersAdded).sum(), -usual.outsiders());
 		return new Distribution(usual.townsfolk() - added, usual.outsiders() + added, usual.minions(), usual.demons());
 	}
 
