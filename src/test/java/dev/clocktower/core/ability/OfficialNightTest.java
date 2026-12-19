@@ -8,6 +8,7 @@ import dev.clocktower.core.BehaviourSpec;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Caveats;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -217,6 +218,20 @@ class OfficialNightTest {
 		assertEquals(List.of(), game.startWarnings());
 		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
 		assertEquals("Drunk", game.characterOf(game.seat(3)).name(), "whatever the token says");
+	}
+
+	@Test
+	void thereIsOneDrunksTokenAtATime() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		RoleDefinition drunk = tb.find("drunk").orElseThrow();
+		// As the token picker places it: the Drunk's own token, with no effect.
+		game.placeReminder("drunk", "Is The Drunk", 3, TokenEffect.NONE);
+		ReminderToken poisoned = game.placeReminder("poisoner", "Poisoned", 3, TokenEffect.POISONED);
+		ReminderToken token = game.makeSecretly(4, drunk);
+		assertEquals(List.of(poisoned, token), game.reminders(), "the Drunk's older token goes, however it was placed; the Poisoner's stays");
+		assertThrows(GameRuleException.class, () -> game.makeSecretly(99, drunk));
+		assertEquals(List.of(poisoned, token), game.reminders(), "a refused token changes nothing");
 	}
 
 	@Test

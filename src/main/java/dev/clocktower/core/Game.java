@@ -606,10 +606,14 @@ public final class Game {
 
 	/**
 	 * Puts the reminder token of a character that is never dealt (the Drunk) beside a seat, saying what that
-	 * character's own token says. The token breaks their ability, and they keep the character they hold.
+	 * character's own token says. The token breaks their ability, and they keep the character they hold. Any other
+	 * token of that character goes, however it was placed: there is one at a time.
 	 */
 	public ReminderToken makeSecretly(int seatId, RoleDefinition role) {
-		return placeReminder(role.id(), secretLabel(role), seatId, TokenEffect.DRUNK);
+		// The new token goes down first: if it is refused, the old one is still there.
+		ReminderToken token = placeReminder(role.id(), secretLabel(role), seatId, TokenEffect.DRUNK);
+		tokens.removeIf(older -> older.id() != token.id() && older.sourceRoleId().equals(role.id()));
+		return token;
 	}
 
 	/**

@@ -374,8 +374,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     ability is broken (the token is drunk). The setup counts them as the Outsider, and true information (an
     Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk, and so does their reveal after the game,
     however the token got there, on any script or on none. Choosing the Drunk for a player who holds a Townsfolk puts
-    the token beside them; there is one such token at a time. (`Dealer`, `Game.makeSecretly`, `Game.characterOf`,
-    `Controller.assign`)
+    the token beside them and takes it from anyone else, also one placed by hand: there is one such token at a time.
+    (`Dealer`, `Game.makeSecretly`, `Game.characterOf`, `Controller.assign`)
 84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens.
     (`Game.removeFabled`)
 85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home

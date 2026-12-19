@@ -147,7 +147,8 @@ game). The cog's menu shows each row's key.
   - **The Drunk** is chosen like any Outsider, but **nobody is dealt it**: with it chosen, the Townsfolk row asks for
     one more. That Townsfolk is dealt in its place, and one of the Townsfolk gets the Drunk's **reminder token**: they
     are the Drunk, and are told they are the Townsfolk they hold. Drag the token to another Townsfolk if you would
-    rather; choosing the Drunk for a player in *Change character…* puts the token beside their Townsfolk too.
+    rather; choosing the Drunk for a player in *Change character…* puts the token beside their Townsfolk too, and
+    takes it from whoever had it.
   - **The Demon's bluffs are yours to choose** (BLUFFS tab, or *Demon bluffs…* in the cog): dealing never picks them.
     The list has the characters nobody holds; those in play are kept apart, in a tab of their own.
 - Change any token by clicking it, as much as you like (that is the Gardener's way: you assign the characters). Then

@@ -999,11 +999,6 @@ public final class Controller {
 					throw new GameRuleException("The " + role.name() + " isn't handed out: give " + seat.name()
 						+ " a Townsfolk, then choose the " + role.name() + " again and its token goes beside them.");
 				}
-				for (ReminderToken token : List.copyOf(session.game.reminders())) {
-					if (token.sourceRoleId().equals(role.id()) && token.effect() == TokenEffect.DRUNK) {
-						session.game.removeReminder(token.id());
-					}
-				}
 				session.game.makeSecretly(seat.id(), role);
 				reply(actor, Line.Kind.FEEDBACK, seat.name() + " keeps the " + seat.trueRole().name() + " and is the " + role.name()
 					+ ": its token is beside them.");

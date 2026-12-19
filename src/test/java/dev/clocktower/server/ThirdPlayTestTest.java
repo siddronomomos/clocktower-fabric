@@ -216,7 +216,7 @@ class ThirdPlayTestTest {
 		// As the token picker places it: the Drunk's own token, with no effect.
 		controller.addToken(host, chat.seat("Player1"), "Is The Drunk", "none", "drunk");
 		controller.assign(host, chat.seat("Player3"), "drunk");
-		assertEquals(1, seat(state(), 1).tokens().size(), "the token placed by hand stays");
+		assertEquals(0, seat(state(), 1).tokens().size(), "there is one Drunk, however the older token got there");
 		assertEquals(1, seat(state(), 3).tokens().size());
 	}
 
@@ -279,6 +279,19 @@ class ThirdPlayTestTest {
 		var revealed = seat(chat.lastState(p(2).id()), 1).revealed();
 		assertEquals("chef", revealed.character().id());
 		assertEquals(List.of("Is The Drunk"), revealed.tokens());
+	}
+
+	@Test
+	void choosingTheDrunkWhenTheGameIsOverChangesNothing() {
+		game("tb", "chef", "poisoner", "washerwoman", "imp", "investigator", "empath");
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		controller.start(host);
+		controller.next(host);
+		controller.declareWinner(host, "good", null);
+		controller.assign(host, chat.seat("Player3"), "drunk");
+		assertEquals("The game is over.", lastError());
+		assertEquals(1, seat(state(), 1).tokens().size(), "the Drunk is who they were");
+		assertEquals(0, seat(state(), 3).tokens().size());
 	}
 
 	@Test
