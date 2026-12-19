@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -132,7 +133,7 @@ class RecordingStageTest {
 			controller.assign(host, chat.seat("Player" + i), characters[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		controller.start(host);
 		controller.next(host); // day 1
 		for (int i = 0; i < 30; i++) {

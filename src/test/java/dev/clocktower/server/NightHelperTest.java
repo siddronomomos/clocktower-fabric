@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonArray;
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
@@ -368,7 +369,7 @@ class NightHelperTest {
 	@Test
 	void anExecutionAnAbilityCalledForIsShownAsADeath() {
 		begin("tb", "virgin", "poisoner", "washerwoman", "imp", "empath");
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Nominate(3, 1));
 		commands.clear();
@@ -383,7 +384,7 @@ class NightHelperTest {
 	@Test
 	void anExecutionAnAbilityCalledForOnSomeoneWhoHasDiedSinceIsShownWithoutADeath() {
 		begin("tb", "virgin", "poisoner", "washerwoman", "imp", "empath");
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"execution\":{\"style\":\"axe\"}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Nominate(3, 1));
 		controller.kill(host, chat.seat("Player3"));

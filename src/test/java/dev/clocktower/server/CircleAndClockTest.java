@@ -327,7 +327,7 @@ class CircleAndClockTest {
 	/** Five seconds a player: the count's own time, and the longest move Minecraft gives a display. */
 	@Test
 	void aSlowCountMovesTheLongHandAsSlowlyAsADisplayCanMove() {
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":5}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(5.0, null, null))));
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.nominate(host, chat.seat("Player2"), chat.seat("Player3"));
 		ticks(30);
@@ -376,7 +376,7 @@ class CircleAndClockTest {
 		ticks(30);
 		commands.clear();
 		// Made of blocks instead: the circle is laid again, its hands pointing north, while the nomination stands.
-		controller.handleAction(host, "{\"a\":\"settings\",\"changes\":{\"clock\":{\"drawn\":false}}}");
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(null, null, null, null, null, new SettingsChange.Clock(false))));
 		ticks(30);
 		assertTrue(commands.contains("data merge entity @e[tag=ct_hour,limit=1] {teleport_duration:12}"), "each hand is told its time again");
 		assertTrue(commands.contains("data merge entity @e[tag=ct_hand,limit=1] {teleport_duration:9}"));
