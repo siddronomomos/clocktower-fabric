@@ -1,10 +1,12 @@
 package dev.clocktower.client.ui;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
@@ -76,6 +78,21 @@ public final class CtButton extends AbstractButton {
 	@Override
 	public void onPress(InputWithModifiers input) {
 		onPress.run();
+	}
+
+	/**
+	 * Takes no keyboard focus: Tab and the arrow keys pass it by, and no screen focuses it when it is built, so
+	 * neither Space nor Enter presses a button nobody chose.
+	 */
+	@Override
+	public ComponentPath nextFocusPath(FocusNavigationEvent event) {
+		return null;
+	}
+
+	/** Nor does a click leave it focused. */
+	@Override
+	public boolean shouldTakeFocusAfterInteraction() {
+		return false;
 	}
 
 	@Override
