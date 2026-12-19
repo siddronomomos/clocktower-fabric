@@ -361,7 +361,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `CircleStage.playerJoined`, `CircleStage.tick`)
 80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
     who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
-    last one sits them down. (`Controller.revive`, `Revival.play`, `CircleStage.begins`)
+    last one sits them down and brings back the name over their seat. (`Controller.revive`, `Revival.play`,
+    `CircleStage.begins`, `CircleStage.over`)
 81. **Icons are 16×16 pixel art and nothing else.** A screen draws one larger only at a size where every pixel of
     the art covers a whole number of screen pixels, so it never blurs. (`Icons.crispSize`)
 82. **A hand-designed icon shows its alignment by its outline:** blue for good, red for evil, near-black for neutral.

@@ -760,14 +760,16 @@ public final class CircleStage implements Stage {
 	}
 
 	/**
-	 * At its end the show is over: whatever carries its tag ({@code props}) goes, the name over its seat is back, and so
-	 * is the voting clock unless another show hides it.
+	 * At its end the show is over: whatever carries its tag ({@code props}) goes, the name over its seat is back unless
+	 * another show about that seat is still to end, and so is the voting clock unless another show hides it.
 	 */
 	void over(Playing show, String props) {
 		cue((int) (show.ends - now), () -> {
 			Show.clearAway(props).forEach(this::run);
 			clock.inSight(true);
-			run(Show.seatLabel(show.about, true));
+			if (playing.stream().noneMatch(other -> !other.ended && other.about != null && other.about.seatId() == show.about.seatId())) {
+				run(Show.seatLabel(show.about, true));
+			}
 		});
 	}
 

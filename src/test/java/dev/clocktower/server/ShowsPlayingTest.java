@@ -353,6 +353,21 @@ class ShowsPlayingTest {
 	}
 
 	@Test
+	void eachOfLastNightsDeathsHidesTheNameOverItsOwnSeatFromWhenItBeginsUntilItIsOver() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(3, 5), new Scene.LastNight(List.of(new Stage.Died(seat(3, false), NightDeathStyle.REAPER),
+			new Stage.Died(seat(5, false), NightDeathStyle.REAPER)), List.of(), false));
+		int second = handedOver + NightDeath.EVERY;
+		tickUntil(second + NightDeath.NIGHT_END);
+		assertEquals(handedOver + 1, commands.firstTick(nameOver(3, false)), "the first death begins");
+		assertEquals(handedOver + NightDeath.NIGHT_END, commands.firstTick(nameOver(3, true)),
+			"and is over: the one still to come is about another player");
+		assertEquals(second, commands.firstTick(nameOver(5, false)), "the second begins");
+		assertEquals(second + NightDeath.NIGHT_END, commands.firstTick(nameOver(5, true)), "and is over");
+	}
+
+	@Test
 	void atDawnEachDeathTakesItsAudienceWhenItBeginsAndItsSeatKeepsItsLookUntilItsOwnBlow() {
 		place(PLACED, seats());
 		tickUntil(3);
