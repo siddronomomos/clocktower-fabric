@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,8 @@ import org.junit.jupiter.api.Test;
  * The night helper with the official characters of the base editions: the behaviours the mod gives them
  * ({@code clocktower/official-behaviours.json}), who wakes tonight and why not, and what may change what they learn.
  * The characters are stand-ins with the official ids and the mod's behaviours; their official text plays no part here.
- * The Drunk's token is tried on the bundled Trouble Brewing: its words, whom it makes the Drunk, and what follows.
+ * The Drunk's token is tried on the bundled Trouble Brewing and in a game with no script: its words, whom it makes the
+ * Drunk, and what follows.
  */
 class OfficialNightTest {
 	/** Official ids, with a name and type, for the stand-ins. */
@@ -215,6 +217,26 @@ class OfficialNightTest {
 		assertEquals(List.of(), game.startWarnings());
 		game.placeReminder("drunk", "Drunk", 3, TokenEffect.DRUNK);
 		assertEquals("Drunk", game.characterOf(game.seat(3)).name(), "whatever the token says");
+	}
+
+	@Test
+	void withNoScriptTheGameFindsTheDrunkAmongTheCharactersItWasToldOf() {
+		Game game = Table.of("undertaker", "imp", "chef", "washerwoman", "poisoner").game();
+		game.makeSecretly(3, Table.role("drunk"));
+		assertEquals("Chef", game.characterOf(game.seat(3)).name(), "told of no characters, a game with no script doesn't know the Drunk");
+		game.setKnownCharacters(Table.PACK::find);
+		assertEquals("Drunk", game.characterOf(game.seat(3)).name());
+	}
+
+	@Test
+	void aTokensCharacterIsLookedUpOnTheScriptBeforeTheServersCharacters() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		// A server whose own Drunk is one that is dealt: on this script the Drunk is the script's.
+		RoleDefinition dealt = RoleDefinition.builder("drunk", "Drunk", CharacterType.OUTSIDER).build();
+		game.setKnownCharacters(id -> Optional.of(dealt));
+		game.makeSecretly(3, tb.find("drunk").orElseThrow());
+		assertEquals("Drunk", game.characterOf(game.seat(3)).name());
 	}
 
 	@Test

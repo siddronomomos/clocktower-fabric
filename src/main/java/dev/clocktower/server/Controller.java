@@ -636,6 +636,8 @@ public final class Controller {
 			}
 			Game game = new Game();
 			game.setNightOrderSheet(data.nightOrder());
+			// Asked at each look-up: after a reload, a running game finds the reloaded characters.
+			game.setKnownCharacters(id -> data.registry().find(id));
 			AbilityRunner runner = new AbilityRunner(game, random);
 			Session created = new Session(game, runner, actor.id(), actor.name(),
 				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks),
@@ -2617,13 +2619,6 @@ public final class Controller {
 		return " The players were not shown " + (hidden == 1 ? "one player's character" : hidden + " players' characters") + ".";
 	}
 
-	/** The character a seat secretly is as well: the one that isn't dealt (the Drunk) whose reminder token is beside it. */
-	private Optional<RoleDefinition> secretCharacter(Seat seat) {
-		return session.game.remindersOn(seat.id()).stream()
-			.map(token -> data.registry().find(token.sourceRoleId()).orElse(null))
-			.filter(role -> role != null && role.neverDealt()).findFirst();
-	}
-
 	/** Whether a seat's character is still to be shown after the game: it has one, and it hasn't been shown, nor is being. */
 	private boolean unrevealed(Seat seat) {
 		return seat.hasRole() && !session.revealedSeats.contains(seat.id()) && !session.revealing.contains(seat.id());
@@ -2646,9 +2641,10 @@ public final class Controller {
 
 	/** A seat's character as it is shown after the game. */
 	private Stage.Reveal revealOf(Seat seat) {
-		String shown = secretCharacter(seat).map(role -> role.name() + " (" + seat.trueRole().name() + ")").orElse(seat.trueRole().name());
 		// A Drunk who believed they were the Chef is shown, and acted out, as the Drunk.
-		RoleDefinition acted = secretCharacter(seat).orElse(seat.trueRole());
+		RoleDefinition acted = session.game.characterOf(seat);
+		String held = seat.trueRole().name();
+		String shown = acted.id().equals(seat.trueRole().id()) ? held : acted.name() + " (" + held + ")";
 		return new Stage.Reveal(seatView(seat), acted.id(), shown, acted.type().name().toLowerCase(Locale.ROOT), seat.team() == Team.GOOD);
 	}
 

@@ -247,12 +247,10 @@ class ThirdPlayTestTest {
 		assertEquals("Is The Drunk", seat(state(), 1).tokens().get(0).label());
 		chat.clear();
 		controller.start(host);
-		// The count takes Player1 for the Chef they hold, and so does what the Librarian learns.
-		String fine = ". This is fine only if a character in play changes the setup.";
-		assertTrue(chat.texts(host.id()).containsAll(List.of("Expected 3 Townsfolk for 6 players, found 4" + fine,
-			"Expected 1 Outsider for 6 players, found 0" + fine)), chat.texts(host.id()).toString());
+		// The count takes Player1 for the Drunk, the Outsider, and so does what the Librarian learns.
+		assertTrue(chat.texts(host.id()).stream().noneMatch(t -> t.startsWith("Expected ")), chat.texts(host.id()).toString());
 		controller.workOut(host, chat.seat("Player3"), List.of(), List.of());
-		assertTrue(chat.received(host.id(), "Librarian (Player3): true answer: There are no Outsiders in play (other than you)."),
+		assertTrue(chat.texts(host.id()).stream().anyMatch(t -> t.startsWith("Librarian (Player3): true answer: One of ") && t.endsWith(" is the Drunk.")),
 			chat.texts(host.id()).toString());
 	}
 

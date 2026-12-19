@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -60,6 +61,7 @@ public final class Game {
 	private GameResult pendingWin;
 	private NightOrderSheet defaultNightOrder = NightOrderSheet.standard();
 	private Script script;
+	private Function<String, Optional<RoleDefinition>> known = id -> Optional.empty();
 
 	private final List<RoleDefinition> demonBluffs = new ArrayList<>();
 	private final List<RoleDefinition> fabled = new ArrayList<>();
@@ -310,6 +312,14 @@ public final class Game {
 
 	public Optional<Script> script() {
 		return Optional.ofNullable(script);
+	}
+
+	/**
+	 * Tells the game how to find any character the server has, by id. A reminder token's character is looked up there
+	 * when the script doesn't have it, or the game has no script.
+	 */
+	public void setKnownCharacters(Function<String, Optional<RoleDefinition>> known) {
+		this.known = Objects.requireNonNull(known, "known");
 	}
 
 	/** Adds a Fabled or Loric character to the game. */
@@ -576,18 +586,18 @@ public final class Game {
 	// -------------------------------------------------------- reminders
 
 	/**
-	 * The character a seat truly is, for the setup's numbers and for true information (an Undertaker, a Ravenkeeper):
-	 * its own, or the one that is never dealt (the Drunk) whose reminder token sits beside it. The Drunk's player holds
-	 * a Townsfolk, but they are the Drunk, an Outsider.
+	 * The character a seat truly is, for the setup's numbers, for true information (an Undertaker, a Ravenkeeper) and
+	 * for the reveal after the game: its own, or the one that is never dealt (the Drunk) whose reminder token sits
+	 * beside it. The Drunk's player holds a Townsfolk, but they are the Drunk, an Outsider. The token's character is
+	 * looked up on the script, then among the characters the server has ({@link #setKnownCharacters}).
 	 */
 	public RoleDefinition characterOf(Seat seat) {
-		if (script != null) {
-			for (ReminderToken token : tokens) {
-				if (token.seatId() == seat.id() && !token.sourceRoleId().isEmpty()) {
-					RoleDefinition source = script.find(token.sourceRoleId()).orElse(null);
-					if (source != null && source.neverDealt()) {
-						return source;
-					}
+		for (ReminderToken token : tokens) {
+			if (token.seatId() == seat.id() && !token.sourceRoleId().isEmpty()) {
+				RoleDefinition source = script().flatMap(s -> s.find(token.sourceRoleId()))
+					.or(() -> known.apply(token.sourceRoleId())).orElse(null);
+				if (source != null && source.neverDealt()) {
+					return source;
 				}
 			}
 		}
