@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.server.CircleStage.Playing;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
 import java.util.List;
@@ -179,28 +180,13 @@ class Show {
 	// ================================================================ a show about one player
 
 	/**
-	 * Everyone watches the show from its camera until {@code ends}, as spectators, a stand-in in each of their seats.
-	 * The seat the show is about keeps its look until {@code keepsLook}: when its player is seen to die, or to sit
-	 * there alive again. What puts that seat's own player at the camera.
+	 * Everyone watches the show from its camera until {@code ends}, as spectators, a stand-in in each of their seats; so
+	 * does the player it is about, whose figure is the show's own. The seat the show is about keeps its look until
+	 * {@code keepsLook}: when its player is seen to die, or to sit there alive again. The show playing, for
+	 * {@link CircleStage#over} at its end.
 	 */
-	List<String> watched(SeatView seat, Camera camera, int ends, int keepsLook) {
-		stage.audience(startsAt, startsAt + ends, seat.seatId(), watcher -> toCamera(watcher, camera));
-		stage.holdLook(seat.seatId(), startsAt + keepsLook);
-		return toCamera(seat, camera);
-	}
-
-	/**
-	 * The show is over at {@code end}: everything with its tag goes, the label over the seat is back, and so is the
-	 * voting clock unless another show still hides it; a tick later the player gets their game mode back and is sat on
-	 * their cushion again. Until then nothing else seats them (they are watching as a spectator).
-	 */
-	void over(int end, String props, SeatView seat) {
-		at(end, clearAway(props));
-		clock(end, true);
-		at(end, seatLabel(seat, true));
-		if (seat.player() != null) {
-			stage.seatAfter(startsAt + end + 1, seat);
-		}
+	Playing watched(SeatView seat, Camera camera, int ends, int keepsLook) {
+		return stage.begins(seat, startsAt, startsAt + ends, startsAt + keepsLook, watcher -> toCamera(watcher, camera));
 	}
 
 	/** Shows or hides the label over a seat (its player's name): hidden while a show about them plays, where it would be in the way. */
@@ -208,9 +194,9 @@ class Show {
 		return "execute as @e[tag=ct_label,tag=ct_s" + seat.seatId() + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}";
 	}
 
-	/** At {@code tick}, the voting clock goes out of sight, or comes back ({@code shown}) unless another show still hides it. */
-	void clock(int tick, boolean shown) {
-		stage.clockInSight(startsAt + tick, shown);
+	/** The voting clock goes out of sight when the show begins, until no show playing hides it. */
+	void clockOutOfSight() {
+		stage.clockOutOfSight(startsAt);
 	}
 
 	// ================================================================ figures

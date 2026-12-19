@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.server.CircleStage.Playing;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.List;
 
@@ -70,13 +71,13 @@ abstract class NightDeath extends Show {
 		}
 		String tag = NIGHT + "_" + seat.seatId();
 		String body = tag + "_body";
-		at(0, watched(seat, camera(s), NIGHT_END, kills));
+		Playing playing = watched(seat, camera(s), NIGHT_END, kills);
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
-		clock(0, false);
+		clockOutOfSight();
 		at(0, seatLabel(seat, false));
 		scene(s, seat, tag, body);
 		vanish(NIGHT_END - 4, body);
-		over(NIGHT_END, tag, seat);
+		stage.over(playing, tag);
 	}
 
 	/** The player's stand-in sits in their seat as the day breaks, and acts out their last moments there (the pack's doing: its {@code clip}). */

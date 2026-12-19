@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.server.CircleStage.Playing;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
 import java.util.List;
@@ -116,12 +117,10 @@ abstract class Execution extends Show {
 		camera = cameraFor(own == null ? 3 : Math.hypot(own.x() - c.x(), own.z() - c.z()));
 		// Everyone watches as a spectator from the camera, a stand-in in each of their seats; the condemned too. Their
 		// seat keeps its look until they are seen to die: no grey cushion before the blow falls.
-		List<String> start = new ArrayList<>(watched(seat, camera, END, dies ? staging.dead() : END));
-		start.add(seatLabel(seat, false));
-		start.add(in() + "playsound minecraft:block.bell.resonate master @a " + centre(0) + " 2 0.6");
-		at(0, start);
+		Playing playing = watched(seat, camera, END, dies ? staging.dead() : END);
+		at(0, seatLabel(seat, false), in() + "playsound minecraft:block.bell.resonate master @a " + centre(0) + " 2 0.6");
 		// The voting clock lies at the centre, where this happens: it is out of sight until the show is over.
-		clock(0, false);
+		clockOutOfSight();
 		for (int toll : new int[] {TOLL_1, TOLL_2, TOLL_3}) {
 			at(toll, in() + "playsound minecraft:block.bell.use master @a " + centre(0) + " 3 0.5");
 		}
@@ -133,7 +132,7 @@ abstract class Execution extends Show {
 		}
 		// Whatever is left of the stand-in goes quietly, then every prop.
 		vanish(END - 3, CONDEMNED);
-		over(END, EXEC, seat);
+		stage.over(playing, EXEC);
 	}
 
 	/** A camera of the execution being staged, at a place written as its scene is: turned with it. */

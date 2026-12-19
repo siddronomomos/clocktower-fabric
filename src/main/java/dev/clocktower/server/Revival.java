@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.server.CircleStage.Playing;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,9 +46,9 @@ final class Revival extends Show {
 		// Everyone sees it from inside the circle, a little above and to one side of the seat, the angel on the other.
 		Camera camera = new Camera(s.point(-3.9, -1.6, 2.4 + EYE), s.point(0.2, 0.5, 1.4));
 		// Their seat stays a dead player's until they sit in it again, alive.
-		at(0, watched(seat, camera, REVIVE_END, REVIVE_BACK));
+		Playing playing = watched(seat, camera, REVIVE_END, REVIVE_BACK);
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
-		clock(0, false);
+		clockOutOfSight();
 		List<String> start = new ArrayList<>();
 		start.add(seatLabel(seat, false));
 		start.add(prop(foot[0], foot[1] + 12, foot[2], "\"minecraft:yellow_stained_glass\"", -0.45, 0, -0.45, 0.9, 12, 0.9, 10, LIT, REVIVE, tag, light));
@@ -85,6 +86,6 @@ final class Revival extends Show {
 		vanish(98, angel);
 		glide(92, light, 12, 10);
 		vanish(REVIVE_END - 4, body);
-		over(REVIVE_END, tag, seat);
+		stage.over(playing, tag);
 	}
 }

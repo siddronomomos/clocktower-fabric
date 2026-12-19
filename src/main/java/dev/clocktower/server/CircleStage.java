@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,10 +67,13 @@ public final class CircleStage implements Stage {
 	private String shownCentre = "";
 	private View lastView;
 	private long now;
-	private final TreeMap<Long, List<Cue>> scheduled = new TreeMap<>();
+	/** What the stage does at the ticks to come, by its own count: each tick's in the order it was given. */
+	private final TreeMap<Long, List<Runnable>> scheduled = new TreeMap<>();
+	/**
+	 * Each seat's player as the last show to take them found them: nothing else seats them while a show has them. Kept in
+	 * step with the seats the shows playing took.
+	 */
 	private final Map<Integer, SeatView> pendingSeats = new HashMap<>();
-	/** How many shows about each seat's player are still running. */
-	private final Map<Integer, Integer> pendingShows = new HashMap<>();
 	/** Whether everyone was last sent home (not seated): a show that ends then sends its player home after them. */
 	private boolean atHome;
 
@@ -220,7 +224,7 @@ public final class CircleStage implements Stage {
 			}
 			build(view);
 			// The circle was built again while a show is being watched: the stand-ins sit down again.
-			List.copyOf(watching.keySet()).forEach(this::putStandIn);
+			ids.stream().sorted().forEach(this::putStandIn);
 			if (again) {
 				sitDownAgain(view);
 			}
@@ -232,7 +236,7 @@ public final class CircleStage implements Stage {
 				run(entity("ct_count", seat.seatId()) + " {text:" + countText(seat) + "}");
 				shownNumbers.put(seat.seatId(), seat.voteNumber());
 			}
-			if (lookHeld.containsKey(seat.seatId())) {
+			if (keepsLook(seat.seatId())) {
 				// A show about this seat hasn't reached the moment that changes it: it stays as it is until then.
 				continue;
 			}
@@ -299,37 +303,6 @@ public final class CircleStage implements Stage {
 	/** How each seat looked before its player last died or came back to life, and when that was (by this stage's ticks). */
 	private final Map<Integer, SeatView> lookBefore = new HashMap<>();
 	private final Map<Integer, Long> lookChanged = new HashMap<>();
-	/** The seats that keep their look until a show about them reaches the moment that changes it (and how many shows). */
-	private final Map<Integer, Integer> lookHeld = new HashMap<>();
-
-	/**
-	 * A show about this seat's player is beginning, and they die in it, or come back to life: the seat keeps the look it
-	 * had (its cushion's colour, the pad on its chair, its label) for {@code ticks} more, until the show gets there. So
-	 * nobody reads the end of an execution off a cushion that has turned grey before the blow falls.
-	 */
-	void holdLook(int seatId, int ticks) {
-		if (ticks <= 0 || !built || !shown.containsKey(seatId)) {
-			return;
-		}
-		SeatView is = shown.get(seatId);
-		SeatView was = lookBefore.get(seatId);
-		if (was != null && was.alive() != is.alive() && lookChanged.getOrDefault(seatId, Long.MIN_VALUE) == now) {
-			// It changed a moment ago, in this same tick: drawn again as it was, before anyone has seen it.
-			drawLook(is, was);
-		}
-		lookHeld.merge(seatId, 1, Integer::sum);
-		cue(ticks, new Cue.LookChanges(seatId));
-	}
-
-	/** The show has reached the moment that changes this seat: it takes the look it has now. */
-	private void lookChanges(int seatId) {
-		if (lookHeld.merge(seatId, -1, Integer::sum) <= 0) {
-			lookHeld.remove(seatId);
-			if (lastView != null && built) {
-				draw(lastView);
-			}
-		}
-	}
 
 	/** Removes everything and summons the circle for these seats. */
 	private void build(View view) {
@@ -663,25 +636,40 @@ public final class CircleStage implements Stage {
 		return text == null ? "" : text.replace("\\", "\\\\").replace("\"", "\\\"");
 	}
 
-	// ------------------------------------------------- the audience of a show
+	// ------------------------------------------------------- the shows playing
 
 	/**
-	 * How many shows each seat's player is watching, now or soon. While it is any, they are a spectator (free to
-	 * fly round and look), and a stand-in with their skin sits in their seat, so the circle never looks empty.
+	 * A show playing, from when it is handed over until whoever it took sits down again: the seat it is about (none: the
+	 * end of the game, until the game is closed), when it ends, and what it holds of the circle meanwhile.
 	 */
-	private final Map<Integer, Integer> watching = new HashMap<>();
+	static final class Playing {
+		private final SeatView about;
+		private final long ends;
+		/** Its audience in the circle's order, with what puts each one where it wants them (null: the seat it is about). */
+		private final Map<Integer, List<String>> seats = new LinkedHashMap<>();
+		/** The seats whose players it took: they sit down again a tick after it ends, unless another show has them. */
+		private final List<Integer> taken = new ArrayList<>();
+		/** The seats of the players it has its own figure of: none of them gets a stand-in. */
+		private final Set<Integer> figures = new HashSet<>();
+		private boolean holdsLook;
+		private boolean ended;
+
+		private Playing(SeatView about, long ends) {
+			this.about = about;
+			this.ends = ends;
+		}
+	}
+
+	/** The shows playing, in the order they were handed over. */
+	private final List<Playing> playing = new ArrayList<>();
 	/** The seats a stand-in sits in at this moment. */
 	private final Set<Integer> standIns = new HashSet<>();
-	/** The seats a show is about at this moment: the show's own figure of the player is there instead. */
-	private final Map<Integer, Integer> subjects = new HashMap<>();
-	/** How many shows each seat's player is the subject of, now or soon. */
-	private final Map<Integer, Integer> starring = new HashMap<>();
 	/** Whether who is in a show has changed since the controller last asked. */
 	private boolean audienceChanged;
 
 	@Override
 	public boolean inAShow(int seatId) {
-		return watching.getOrDefault(seatId, 0) > 0 || starring.getOrDefault(seatId, 0) > 0;
+		return playing.stream().anyMatch(show -> !show.ended && show.seats.containsKey(seatId));
 	}
 
 	@Override
@@ -691,85 +679,159 @@ public final class CircleStage implements Stage {
 		return changed;
 	}
 
+	/** Whether this seat's player watches a show, now or soon: a spectator, with a stand-in in their seat. */
+	boolean watching(int seatId) {
+		return playing.stream().anyMatch(show -> !show.ended && show.seats.get(seatId) != null);
+	}
+
+	/** Whether a show about this seat hasn't reached the moment that changes it: the seat keeps the look it has. */
+	boolean keepsLook(int seatId) {
+		return playing.stream().anyMatch(show -> show.holdsLook && show.about.seatId() == seatId);
+	}
+
 	/**
-	 * Everyone watches a show as a spectator: from {@code from} ticks from now until {@code until}, every seat but
-	 * the show's own ({@code subject}, or -1) has a stand-in sitting in it, and its player is in spectator mode, put
-	 * where the show wants them ({@code place}: the commands that do it, for a seat's player). When the last show they
-	 * are watching is over they get their game mode back and sit down again.
-	 *
-	 * <p>Not while everyone is at home: what happens in the square then is nobody's to see.
-	 *
-	 * @param until ticks from now, or a negative number for "until the game is closed" (the end of the game)
+	 * A show about this seat plays from {@code from} ticks from now until {@code until}: its player watches it from
+	 * where {@code place} puts them, with no stand-in in their seat (the show has its own figure of them), and so does
+	 * the circle ({@link #audience}); a tick after it ends, whoever it took sits down again. Until {@code keepsLook} the
+	 * seat keeps the look it had (its cushion's colour, the pad on its chair, its label): nobody reads the end of an
+	 * execution off a cushion that turned grey before the blow.
 	 */
-	void audience(int from, int until, int subject, Function<SeatView, List<String>> place) {
-		if (lastView == null || !built || atHome) {
-			return;
+	Playing begins(SeatView about, int from, int until, int keepsLook, Function<SeatView, List<String>> place) {
+		Playing show = audience(new Playing(about, now + until), from, place);
+		int id = about.seatId();
+		if (about.player() != null) {
+			show.taken.add(id);
+			pendingSeats.put(id, about);
+		}
+		schedule(from, place.apply(about));
+		cue(until, () -> ended(show));
+		cue(until + 1, () -> reseated(show));
+		if (built && shown.containsKey(id)) {
+			SeatView is = shown.get(id);
+			SeatView was = lookBefore.get(id);
+			if (was != null && was.alive() != is.alive() && lookChanged.getOrDefault(id, Long.MIN_VALUE) == now) {
+				// It changed a moment ago, in this same tick: drawn again as it was, before anyone has seen it.
+				drawLook(is, was);
+			}
+			show.holdsLook = true;
+			cue(keepsLook, () -> lookTaken(show));
+		}
+		return show;
+	}
+
+	/** The end of the game: everyone watches it from where {@code place} puts them, a stand-in in their seat, until the game is closed. */
+	void endingWatched(Function<SeatView, List<String>> place) {
+		audience(new Playing(null, Long.MAX_VALUE), 0, place);
+	}
+
+	/**
+	 * The circle's audience of a show handed over now: from {@code from} ticks from now a stand-in sits in every seat
+	 * but the one the show is about, and its player is a spectator, put where the show wants them ({@code place}: the
+	 * commands that do it). Nobody while everyone is at home: what happens in the square then is nobody's to see.
+	 */
+	private Playing audience(Playing show, int from, Function<SeatView, List<String>> place) {
+		playing.add(show);
+		cue(from, () -> begun(show));
+		if (!built || atHome) {
+			return show;
 		}
 		audienceChanged = true;
 		for (SeatView seat : lastView.seats()) {
 			int id = seat.seatId();
-			if (!builtSeats.contains(id)) {
-				continue;
-			}
-			if (id == subject) {
-				cue(from, new Cue.SubjectBegins(id));
-				if (until >= 0) {
-					starring.merge(id, 1, Integer::sum);
-					cue(until, new Cue.SubjectEnds(id));
-				}
-				continue;
-			}
-			watching.merge(id, 1, Integer::sum);
-			cue(from, new Cue.PutStandIn(id));
-			if (seat.player() != null) {
-				schedule(from, place.apply(seat));
-				if (until >= 0) {
-					seatAfter(until + 1, seat);
-				} else {
-					// Until the game is closed: nothing seats them, and closing it gives their game mode back.
-					pendingSeats.put(id, seat);
-					pendingShows.merge(id, 1, Integer::sum);
-				}
-			}
-			if (until >= 0) {
-				cue(until, new Cue.WatchEnds(id));
+			boolean about = show.about != null && show.about.seatId() == id;
+			show.seats.put(id, about ? null : place.apply(seat));
+			if (!about && seat.player() != null) {
+				show.taken.add(id);
+				pendingSeats.put(id, seat);
 			}
 		}
+		return show;
 	}
 
 	/**
-	 * From {@code delay} ticks from now the show is about this seat too, until the game is closed (the end of the game
-	 * reveals one player after another): its own figure of the seat's player is there, so the stand-in makes room.
+	 * From {@code delay} ticks from now the end of the game has its own figure of this seat's player there (it reveals
+	 * one player after another), until the game is closed: the stand-in makes room.
 	 */
-	void subjectFrom(int delay, int seatId) {
-		cue(delay, new Cue.SubjectBegins(seatId));
-	}
-
-	/** The show is about this seat: its own figure sits there, so the stand-in makes room. */
-	private void subjectBegins(int seatId) {
-		subjects.merge(seatId, 1, Integer::sum);
-		takeStandIn(seatId);
-	}
-
-	/** A show about this seat is over: a stand-in sits there again once no show is about it (if its player still watches one). */
-	private void subjectEnds(int seatId) {
-		if (starring.merge(seatId, -1, Integer::sum) <= 0) {
-			starring.remove(seatId);
-		}
-		audienceChanged = true;
-		if (subjects.merge(seatId, -1, Integer::sum) <= 0) {
-			subjects.remove(seatId);
-			putStandIn(seatId);
-		}
-	}
-
-	/** A show this seat's player watched is over: once they watch none, their stand-in goes. */
-	private void watchEnds(int seatId) {
-		if (watching.merge(seatId, -1, Integer::sum) <= 0) {
-			watching.remove(seatId);
+	void figureFrom(int delay, int seatId) {
+		cue(delay, () -> {
+			playing.stream().filter(show -> show.about == null).forEach(show -> show.figures.add(seatId));
 			takeStandIn(seatId);
+		});
+	}
+
+	/**
+	 * At its end the show is over: whatever carries its tag ({@code props}) goes, the name over its seat is back, and so
+	 * is the voting clock unless another show hides it.
+	 */
+	void over(Playing show, String props) {
+		cue((int) (show.ends - now), () -> {
+			Show.clearAway(props).forEach(this::run);
+			clock.inSight(true);
+			run(Show.seatLabel(show.about, true));
+		});
+	}
+
+	/** In {@code delay} ticks a show puts the voting clock out of sight, until no show playing hides it. */
+	void clockOutOfSight(int delay) {
+		cue(delay, () -> clock.inSight(false));
+	}
+
+	/** A show begins: the seat it is about loses its stand-in, and everyone else is put where it wants them, a stand-in in their seat. */
+	private void begun(Playing show) {
+		show.seats.forEach((id, place) -> {
+			if (place == null) {
+				show.figures.add(id);
+				takeStandIn(id);
+			} else {
+				putStandIn(id);
+				place.forEach(this::run);
+			}
+		});
+	}
+
+	/** A show ends: the seat it was about takes a stand-in if its player watches another, and a stand-in goes once its player watches none. */
+	private void ended(Playing show) {
+		show.ended = true;
+		show.seats.forEach((id, place) -> {
+			if (place == null) {
+				show.figures.remove(id);
+				putStandIn(id);
+			} else if (!watching(id)) {
+				takeStandIn(id);
+			}
+		});
+		audienceChanged |= !show.seats.isEmpty();
+	}
+
+	/** A show has reached the moment that changes its seat: the seat takes the look it has now, unless another show holds it. */
+	private void lookTaken(Playing show) {
+		show.holdsLook = false;
+		if (built) {
+			draw(lastView);
 		}
-		audienceChanged = true;
+	}
+
+	/** A tick after a show ended: whoever it took sits down again, or goes home after everyone, unless another show has them. */
+	private void reseated(Playing show) {
+		playing.remove(show);
+		for (int seatId : show.taken) {
+			if (playing.stream().anyMatch(other -> other.taken.contains(seatId))) {
+				continue;
+			}
+			SeatView seat = pendingSeats.remove(seatId);
+			int index = builtSeats.indexOf(seatId);
+			Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
+			if (home != null) {
+				// Everyone went home while they watched: they follow, rather than sit in the circle alone.
+				Show.fromSpectator(seat.player()).forEach(this::run);
+				run(in() + "tp " + seat.player() + " " + spot(home));
+			} else if (built && index >= 0) {
+				seat(seat);
+			} else {
+				// Their seat is gone (they left the game during the show): no cushion, but still their game mode.
+				Show.fromSpectator(seat.player()).forEach(this::run);
+			}
+		}
 	}
 
 	/** The seats of the circle whose players are here to watch a show: every seat with a player in it. */
@@ -780,10 +842,10 @@ public final class CircleStage implements Stage {
 		return lastView.seats().stream().filter(seat -> seat.player() != null && builtSeats.contains(seat.seatId())).toList();
 	}
 
-	/** Sits a stand-in in a seat whose player is watching a show, unless one is there or the show is about them. */
+	/** Sits a stand-in in a seat whose player is watching a show, unless one is there or a show has its own figure of them. */
 	private void putStandIn(int seatId) {
 		SeatView seat = shown.get(seatId);
-		if (seat == null || !built || watching.getOrDefault(seatId, 0) <= 0 || subjects.containsKey(seatId) || !standIns.add(seatId)) {
+		if (seat == null || !built || !watching(seatId) || playing.stream().anyMatch(show -> show.figures.contains(seatId)) || !standIns.add(seatId)) {
 			return;
 		}
 		new Show(this, 0).standInFor(seat).forEach(this::run);
@@ -821,46 +883,6 @@ public final class CircleStage implements Stage {
 
 	int seatCount() {
 		return builtSeats.size();
-	}
-
-	/**
-	 * A show about this player has begun: nothing else seats them until {@code delay} ticks from now, when they are
-	 * sat on their cushion again.
-	 */
-	void seatAfter(int delay, SeatView seat) {
-		cue(delay, new Cue.Reseat(seat.seatId()));
-		pendingSeats.put(seat.seatId(), seat);
-		// Shows about the same player may overlap (revived, then executed at once): only the last one seats them.
-		pendingShows.merge(seat.seatId(), 1, Integer::sum);
-	}
-
-	/** A show about this seat's player is over: unless another one still is, they sit down again, or go home after everyone. */
-	private void reseat(int seatId) {
-		if (pendingShows.merge(seatId, -1, Integer::sum) > 0) {
-			return; // another show about them is still running
-		}
-		pendingShows.remove(seatId);
-		SeatView seat = pendingSeats.remove(seatId);
-		if (seat == null) {
-			return;
-		}
-		int index = builtSeats.indexOf(seatId);
-		Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
-		if (home != null) {
-			// Everyone went home while they watched: they follow, rather than sit in the circle alone.
-			Show.fromSpectator(seat.player()).forEach(this::run);
-			run(in() + "tp " + seat.player() + " " + spot(home));
-		} else if (built && index >= 0) {
-			seat(seat);
-		} else {
-			// Their seat is gone (they left the game during the show): no cushion, but still their game mode.
-			Show.fromSpectator(seat.player()).forEach(this::run);
-		}
-	}
-
-	/** In {@code delay} ticks a show puts the voting clock out of sight, or ({@code shown}) a show that hid it is over. */
-	void clockInSight(int delay, boolean shown) {
-		cue(delay, new Cue.ClockInSight(shown));
 	}
 
 	@Override
@@ -1006,12 +1028,8 @@ public final class CircleStage implements Stage {
 		turns.clear();
 		removeAll();
 		pendingSeats.clear();
-		pendingShows.clear();
-		watching.clear();
-		subjects.clear();
-		starring.clear();
+		playing.clear();
 		audienceChanged = true;
-		lookHeld.clear();
 		atHome = false;
 		lastView = null;
 	}
@@ -1042,18 +1060,7 @@ public final class CircleStage implements Stage {
 			clock.tick(lastView, now);
 		}
 		while (!scheduled.isEmpty() && scheduled.firstKey() <= now) {
-			for (Cue cue : scheduled.pollFirstEntry().getValue()) {
-				switch (cue) {
-					case Cue.Command c -> run(c.command());
-					case Cue.PutStandIn p -> putStandIn(p.seat());
-					case Cue.WatchEnds w -> watchEnds(w.seat());
-					case Cue.SubjectBegins s -> subjectBegins(s.seat());
-					case Cue.SubjectEnds s -> subjectEnds(s.seat());
-					case Cue.LookChanges l -> lookChanges(l.seat());
-					case Cue.Reseat r -> reseat(r.seat());
-					case Cue.ClockInSight c -> clock.inSight(c.shown());
-				}
-			}
+			scheduled.pollFirstEntry().getValue().forEach(Runnable::run);
 		}
 	}
 
@@ -1071,42 +1078,11 @@ public final class CircleStage implements Stage {
 
 	// ---------------------------------------------------------- commands
 
-	/**
-	 * Something the stage does at a tick to come: runs a command, changes who is in a show, or puts the voting clock out
-	 * of sight or back. Each tick's cues are done in the order they were given, commands and changes alike.
-	 */
-	private sealed interface Cue {
-		record Command(String command) implements Cue {
-		}
-
-		record PutStandIn(int seat) implements Cue {
-		}
-
-		record WatchEnds(int seat) implements Cue {
-		}
-
-		record SubjectBegins(int seat) implements Cue {
-		}
-
-		record SubjectEnds(int seat) implements Cue {
-		}
-
-		record LookChanges(int seat) implements Cue {
-		}
-
-		record Reseat(int seat) implements Cue {
-		}
-
-		record ClockInSight(boolean shown) implements Cue {
-		}
-	}
-
 	void schedule(int delay, List<String> commands) {
-		List<Cue> cues = scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>());
-		commands.forEach(command -> cues.add(new Cue.Command(command)));
+		commands.forEach(command -> cue(delay, () -> run(command)));
 	}
 
-	private void cue(int delay, Cue cue) {
+	private void cue(int delay, Runnable cue) {
 		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).add(cue);
 	}
 

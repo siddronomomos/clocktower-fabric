@@ -303,8 +303,8 @@ final class Ending extends Show {
 		forget();
 		// They watch from their own seats, looking over the book: at the figures across the circle, and the tokens over them.
 		String lookAt = centre(AUDIENCE_LOOKS_AT);
-		stage.audience(0, -1, -1, watcher -> toOwnSeat(watcher, lookAt));
-		clock(0, false);
+		stage.endingWatched(watcher -> toOwnSeat(watcher, lookAt));
+		clockOutOfSight();
 		List<String> start = new ArrayList<>();
 		start.add("team add " + GOOD_TEAM);
 		start.add("team modify " + GOOD_TEAM + " color blue");
@@ -566,7 +566,7 @@ final class Ending extends Show {
 
 		// It lands. The stand-in makes room for the figure, on its feet in front of the seat with what its character carries.
 		Boolean won = goodWon == null ? null : good == goodWon;
-		stage.subjectFrom(land, seat.seatId());
+		stage.figureFrom(land, seat.seatId());
 		at(land, in() + "summon minecraft:mannequin " + s.at(-REVEAL_OUT, 0, 0) + " {Tags:[" + tags(ENDING, tag, figure) + "],"
 				+ (knownName(seat.name()) ? "profile:{name:\"" + seat.name() + "\"}," : "") + "CustomName:\"" + revealClip(roleId, type) + "\","
 				+ "hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,Health:" + health(good, won, false) + "f,"

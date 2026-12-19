@@ -972,6 +972,51 @@ class ShowsTest {
 	}
 
 	@Test
+	void aSeatThatChangesHandsDuringAShowSeatsThePlayerItTook() {
+		controller.execute(host, chat.seat("Player2"), true, "axe");
+		ticks(20);
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
+		controller.vacateSeat(host, chat.seat("Player4"));
+		commands.clear();
+		ticks(Execution.END + 5);
+		// When it is over, whoever it took from each seat sits down in it again.
+		assertFalse(commands.seating(p(3).id()).isEmpty(), "the player it took from seat 3");
+		assertFalse(commands.seating(p(4).id()).isEmpty(), "and from seat 4, emptied meanwhile");
+		assertTrue(commands.seating(newcomer.id()).isEmpty(), "not whoever took seat 3 meanwhile");
+	}
+
+	@Test
+	void someoneWhoTakesAnEmptySeatDuringAShowIsInItAndSitsDownAtOnce() {
+		int empty = chat.seat("Player5");
+		controller.vacateSeat(host, empty);
+		controller.execute(host, chat.seat("Player2"), true, "axe");
+		ticks(20);
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		commands.clear();
+		controller.claimSeat(newcomer, empty);
+		assertFalse(commands.seating(newcomer.id()).isEmpty(), "sat down at once");
+		assertTrue(chat.lastState(newcomer.id()).watching(), "in the show, as everyone in the circle is");
+		ticks(Execution.END + 5);
+		assertFalse(chat.lastState(newcomer.id()).watching(), "told again when it is over");
+		assertTrue(commands.matching("execute as " + newcomer.id() + " unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(),
+			"never made a spectator");
+	}
+
+	@Test
+	void anExecutionThatEndsWhileTheEndOfTheGameIsShownSeatsNobody() {
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		commands.clear();
+		ticks(Execution.END + 5);
+		assertTrue(commands.contains("team add ct_good"), "the end of the game is shown");
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and the execution is over");
+		for (int n = 1; n <= 5; n++) {
+			assertEquals(List.of(), commands.seating(p(n).id()), "the end of the game has them all: Player" + n);
+		}
+	}
+
+	@Test
 	void everyoneWatchesAShowAsASpectatorWithAStandInInTheirSeat() {
 		String watcher = p(1).id().toString();
 		commands.clear();

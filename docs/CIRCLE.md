@@ -36,7 +36,8 @@ stays there for the next games, whoever runs them. Press it again to move the ci
 - **Everyone watches a show as a spectator** (an execution, a death in the night, a revival, the end of the game):
   they see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere
   else. A **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. When the show
-  is over they sit down again in their own game mode. Nobody at home is fetched to watch. See
+  is over they sit down again in their own game mode. Nobody at home is fetched to watch but the player the show is
+  about, who watches it alone, then goes home again (or sits down, if their seat has no home spot). See
   [ANIMATIONS.md](ANIMATIONS.md).
 - When the game is closed, the circle is removed.
 

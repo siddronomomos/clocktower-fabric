@@ -167,7 +167,8 @@ the player the show is about is left to the show's own figure of them. While a s
 their seat is out of sight, and the seat keeps the look it had until they are seen to die: no cushion turns grey
 before the blow falls. When the show is over the stand-ins go and everyone sits down again, in the game mode they
 had. Shows that overlap are watched as one. Nobody who is at home (after *Everyone home*) is fetched to watch what
-happens in the square.
+happens in the square but the player the show is about, who watches it alone, then goes home again (or sits down, if
+their seat has no home spot).
 
 ## The execution styles
 

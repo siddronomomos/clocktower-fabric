@@ -361,7 +361,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `CircleStage.playerJoined`, `CircleStage.tick`)
 80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
     who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
-    last one sits them down. (`Controller.revive`, `Revival.play`, `CircleStage.seatAfter`)
+    last one sits them down. (`Controller.revive`, `Revival.play`, `CircleStage.begins`)
 81. **Icons are 16×16 pixel art and nothing else.** A screen draws one larger only at a size where every pixel of
     the art covers a whole number of screen pixels, so it never blurs. (`Icons.crispSize`)
 82. **A hand-designed icon shows its alignment by its outline:** blue for good, red for evil, near-black for neutral.
@@ -383,8 +383,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     every Storyteller there. Seat 3's home is the home of whoever sits in seat 3: moving or substituting a player
     gives them that seat's home, and its voice group is "Seat 3's home". (`Controller.attachFiles`, `Settings.worldJson`,
     `Town.homeOf`)
-86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched. The
-    player a show is about has the show's own figure instead. (`CircleStage.audience`)
+86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched, but the
+    player a show is about is, and watches it alone. The player a show is about has the show's own figure instead.
+    (`CircleStage.begins`)
 87. **The end of the game is the Storyteller's to tell**, as in the app. A win (noticed by the mod and confirmed, or
     declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
     The Storyteller shows the result, and reveals each player with a click (or the rest, one after another), in any
