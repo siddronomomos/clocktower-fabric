@@ -2135,6 +2135,9 @@ public final class Controller {
 		if (!actor.canHost()) {
 			throw new GameRuleException("You don't have permission to place the circle (clocktower:storyteller).");
 		}
+		if (session != null && session.game.phase() != Phase.ENDED) {
+			requireStoryteller(actor);
+		}
 		Players.Location at = where.orElseThrow(() -> new GameRuleException("Couldn't tell where you are standing."));
 		applySettings(settings.withCircle(settings.circle().at(at.dimension(), Math.floor(at.x()) + 0.5, Math.floor(at.y()), Math.floor(at.z()) + 0.5)));
 		reply(actor, Line.Kind.FEEDBACK, "The circle is centred here (radius "

@@ -236,6 +236,27 @@ class LobbyAndPeopleTest {
 	}
 
 	@Test
+	void duringAGameOnlyItsStorytellerMovesTheCircle() {
+		startedGame();
+		act(host, new Action.BuildCircleHere());
+		Settings.Circle built = controller.settings().circle();
+		assertEquals("minecraft:the_nether", built.dimension(), "its Storyteller moves it");
+		act(backup, new Action.BuildCircleHere());
+		controller.setCircle(backup, "minecraft:overworld", 0, 64, 0);
+		String refused = "Only the Storyteller (Host) can do that.";
+		assertEquals(List.of(refused, refused), chat.texts(backup.id(), Line.Kind.ERROR));
+		assertEquals(built, controller.settings().circle(), "nobody else does");
+		controller.declareWinner(host, "good", null);
+		controller.setCircle(backup, "minecraft:overworld", 0, 64, 0);
+		Settings.Circle moved = controller.settings().circle();
+		assertEquals("minecraft:overworld", moved.dimension(), "once the game is over, any host may");
+		act(host, new Action.NewGame("tb"));
+		controller.setCircle(backup, "minecraft:the_end", 0, 64, 0);
+		assertEquals(List.of(refused, refused, refused), chat.texts(backup.id(), Line.Kind.ERROR));
+		assertEquals(moved, controller.settings().circle(), "nor while the next game is set up");
+	}
+
+	@Test
 	void whoeverMayNotDoItIsToldSoFirst() {
 		startedGame();
 		act(p(1), new Action.AddOnline("Nobody"));
