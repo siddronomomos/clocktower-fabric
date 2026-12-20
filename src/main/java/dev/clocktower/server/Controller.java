@@ -71,12 +71,6 @@ public final class Controller {
 	public static final String CMD = "/clocktower";
 	/** Server ticks since this controller started (for cooldowns). */
 	private long ticks;
-	/**
-	 * What the town is told while an execution is being shown, waiting for the show to reach its end ({@link Stage#chatWaits}).
-	 * A show that is cut (the game closed, its ending taken back) has no end to wait for: it is told then, to its own game.
-	 */
-	private final List<String> heldPublic = new ArrayList<>();
-
 
 	private final Messenger messenger;
 	private final Random random;
@@ -146,6 +140,12 @@ public final class Controller {
 		boolean nightDeathsShown = true;
 		/** Whether the Storyteller has been told, in this game, that Minecraft's locator bar is on. */
 		boolean locatorBarSaid;
+		/**
+		 * What the town is told while an execution is being shown, waiting for the show to reach its end
+		 * ({@link Stage#chatWaits}). A show that is cut (the game closed, its ending taken back) has no end to wait for: it
+		 * is told then.
+		 */
+		final List<String> heldPublic = new ArrayList<>();
 
 		PlayerNotes notesOf(UUID player) {
 			return notes.computeIfAbsent(player, k -> new PlayerNotes());
@@ -426,7 +426,7 @@ public final class Controller {
 
 	/** Everyone who sees the HUD: the game's audience, minus those who turned it off. */
 	public Set<UUID> hudViewers() {
-		Set<UUID> viewers = new LinkedHashSet<>(session == null ? Set.of() : audienceIds());
+		Set<UUID> viewers = new LinkedHashSet<>(session == null ? Set.of() : audienceIds(session));
 		viewers.removeAll(hudHidden);
 		return viewers;
 	}
@@ -651,7 +651,7 @@ public final class Controller {
 			if (session != null) {
 				rememberCircle(session.game);
 				// The last game's shows are cut with it: what its town waited to hear of an execution, it hears now.
-				tellHeld();
+				tellHeld(session);
 				stage.clear();
 				lastView = null;
 			}
@@ -680,7 +680,7 @@ public final class Controller {
 			String untold = untold(game);
 			flush();
 			// The shows are cut as the game closes: what the town waited to hear of an execution, it hears now.
-			tellHeld();
+			tellHeld(session);
 			takeItems();
 			rememberCircle(game);
 			session = null;
@@ -2080,15 +2080,15 @@ public final class Controller {
 		try {
 			ticks++;
 			stage.tick();
-			if (!heldPublic.isEmpty() && !stage.chatWaits()) {
+			Session s = session;
+			if (s != null && !s.heldPublic.isEmpty() && !stage.chatWaits()) {
 				// The show has reached its end: now the chat says it too.
-				tellHeld();
+				tellHeld(s);
 			}
 			if (stage.audienceChanged()) {
 				// A show has begun or ended for someone: their computer is told, for the show's lens.
 				pushStates();
 			}
-			Session s = session;
 			if (s == null) {
 				return;
 			}
@@ -2529,7 +2529,7 @@ public final class Controller {
 			return;
 		}
 		session.town.toTownSquare(session.storyteller);
-		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList(), audienceIds());
+		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList(), audienceIds(session));
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
 			"Reveal the game result and each player by clicking on their token in your grimoire. \"Remaining players\" shows all"
 				+ " the rest. Until you have shown anything, \"Cancel\" takes the ending back."));
@@ -2566,7 +2566,7 @@ public final class Controller {
 			}
 			flush();
 			GameResult result = session.game.result().orElseThrow();
-			stage.gameOver(result.winner() == Team.GOOD, audienceIds());
+			stage.gameOver(result.winner() == Team.GOOD, audienceIds(session));
 		});
 	}
 
@@ -2728,18 +2728,18 @@ public final class Controller {
 			return;
 		}
 		Game game = session.game;
-		if (!heldPublic.isEmpty() && !stage.chatWaits()) {
+		if (!session.heldPublic.isEmpty() && !stage.chatWaits()) {
 			// The show was cut (its ending taken back), so the chat waits no more: what waited for it comes first.
-			tellHeld();
+			tellHeld(session);
 		}
 		for (Message message : game.drainOutbox()) {
 			Audience audience = message.audience();
 			switch (audience.kind()) {
 				case EVERYONE -> {
-					if (stage.chatWaits() || !heldPublic.isEmpty()) {
-						heldPublic.add(message.text());
+					if (stage.chatWaits()) {
+						session.heldPublic.add(message.text());
 					} else {
-						audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, message.text())));
+						audienceIds(session).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, message.text())));
 					}
 				}
 				case STORYTELLER -> messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, message.text()));
@@ -2755,11 +2755,11 @@ public final class Controller {
 		showStage();
 	}
 
-	/** Tells the town at once what waited for an execution's end, and forgets it. */
-	private void tellHeld() {
-		List<String> due = List.copyOf(heldPublic);
-		heldPublic.clear();
-		due.forEach(text -> audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
+	/** Tells a game's town at once what waited for an execution's end, and forgets it. */
+	private void tellHeld(Session s) {
+		List<String> due = List.copyOf(s.heldPublic);
+		s.heldPublic.clear();
+		due.forEach(text -> audienceIds(s).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
 	}
 
 	// ======================================================= stage
@@ -2824,7 +2824,7 @@ public final class Controller {
 
 	private void soundToEveryone(Stage.Sound sound) {
 		if (session != null) {
-			audienceIds().forEach(id -> stage.sound(id, sound));
+			audienceIds(session).forEach(id -> stage.sound(id, sound));
 		}
 	}
 
@@ -2877,17 +2877,17 @@ public final class Controller {
 		return pool;
 	}
 
-	private Set<UUID> audienceIds() {
+	private Set<UUID> audienceIds(Session s) {
 		Set<UUID> ids = new LinkedHashSet<>();
-		ids.add(session.storyteller);
-		session.game.seats().forEach(seat -> playerUuid(seat).ifPresent(ids::add));
+		ids.add(s.storyteller);
+		s.game.seats().forEach(seat -> playerUuid(seat).ifPresent(ids::add));
 		ids.addAll(watchers);
 		return ids;
 	}
 
 	private void broadcastOnline(String text) {
 		// Only people already involved hear setup chatter; the server at large isn't spammed.
-		audienceIds().forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text)));
+		audienceIds(session).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text)));
 	}
 
 	private void sendRecap(UUID to, PlayerView view) {

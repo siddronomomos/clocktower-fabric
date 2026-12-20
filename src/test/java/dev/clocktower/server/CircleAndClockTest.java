@@ -725,6 +725,37 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void aGameHostedOverTheLastOnesEndingDuringItsExecutionWaitsForNothingOfIt() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		Actor next = new Actor(UUID.randomUUID(), "NextHost", true);
+		controller.watch(next);
+		int before = heard(p(1));
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(10);
+		// Someone who watched the game hosts the next one over its ending, seats the same players and starts it before
+		// the axe would fall.
+		controller.newGame(next, "tb");
+		commands.clear();
+		controller.sameSeatsAgain(next);
+		for (int i = 1; i <= 5; i++) {
+			controller.assign(next, chat.seat("Player" + i), CHARACTERS[i - 1]);
+		}
+		controller.start(next);
+		// The last game's town heard how its execution ended as the next game was hosted, and the next game's lines are
+		// told as they are said: nothing waits for a show that was cut.
+		List<String> lastGame = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.");
+		List<String> told = new ArrayList<>(lastGame);
+		told.add("The game begins. Night 1 falls.");
+		assertEquals(told, heardSince(p(1), before));
+		assertEquals(List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "NextHost is starting a game of Clocktower.",
+			"The game begins. Night 1 falls."), chat.texts(next.id(), Line.Kind.PUBLIC), "who watched it heard it with its town");
+		ticks(Execution.AXE_CHOP);
+		assertEquals(told, heardSince(p(1), before), "nothing of the last game when the axe would have fallen");
+		assertEquals(List.of(), commands.matching(Execution.EXEC), "nothing more of its show is played");
+	}
+
+	@Test
 	void anEndingTakenBackDuringItsExecutionCutsTheShowAndTheTownHearsAtOnceHowItEnded() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		int before = heard(p(1));

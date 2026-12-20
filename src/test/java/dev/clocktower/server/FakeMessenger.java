@@ -10,14 +10,16 @@ import java.util.UUID;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
 
-/** Records every line sent, per player. */
+/** Records every line and state sent, per player. */
 class FakeMessenger implements Messenger {
 	private final Map<UUID, List<Line>> lines = new LinkedHashMap<>();
 	private final Map<UUID, List<Snapshot>> states = new LinkedHashMap<>();
+	private final Map<UUID, List<String>> inOrder = new LinkedHashMap<>();
 
 	@Override
 	public void send(UUID player, Line line) {
 		lines.computeIfAbsent(player, k -> new ArrayList<>()).add(line);
+		inOrder.computeIfAbsent(player, k -> new ArrayList<>()).add(line.text());
 	}
 
 	/** Every state is sent as it would be over the network, and must read back as it was. */
@@ -26,6 +28,7 @@ class FakeMessenger implements Messenger {
 		String json = SnapshotJson.write(state);
 		assertEquals(state, SnapshotJson.read(json), json);
 		states.computeIfAbsent(player, k -> new ArrayList<>()).add(state);
+		inOrder.computeIfAbsent(player, k -> new ArrayList<>()).add("(state)");
 		if (!state.seats().isEmpty()) {
 			seated = state;
 		}
@@ -89,7 +92,16 @@ class FakeMessenger implements Messenger {
 		return texts(player).stream().anyMatch(t -> t.contains(text));
 	}
 
+	/**
+	 * What a player was sent since the last {@link #clear}, lines and states in the order they went out: each line's
+	 * text, and "(state)" for a state.
+	 */
+	List<String> sent(UUID player) {
+		return inOrder.getOrDefault(player, List.of());
+	}
+
 	void clear() {
 		lines.clear();
+		inOrder.clear();
 	}
 }

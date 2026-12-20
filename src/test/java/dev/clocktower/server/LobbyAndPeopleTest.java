@@ -133,6 +133,14 @@ class LobbyAndPeopleTest {
 		assertNull(state(passerby).game());
 	}
 
+	@Test
+	void whoeverWatchesHearsThatAGameIsBeingSetUp() {
+		act(passerby, new Action.Watch());
+		act(host, new Action.NewGame("tb"));
+		assertEquals(List.of("Host is starting a game of Clocktower."), chat.texts(passerby.id(), Line.Kind.PUBLIC));
+		assertEquals(List.of(), chat.texts(backup.id(), Line.Kind.PUBLIC), "nobody else outside the game is told");
+	}
+
 	// --------------------------------------------------------- take over
 
 	@Test

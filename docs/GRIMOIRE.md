@@ -386,7 +386,7 @@ If you aren't in the game, **G** shows the lobby: who is running a game, how far
 where; nothing secret). **Click an empty seat** ("Click to claim") to take it and join. *Watch this game* lets you hear
 its public announcements. **Click a player** to follow them: they glow for you. If you may host:
 
-- *Start a new game* when none is running.
+- *Start a new game* when none is running, or when the one running is over.
 - *Take over as Storyteller* when the Storyteller is offline.
 - *Reload config files*.
 
