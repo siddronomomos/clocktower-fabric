@@ -404,9 +404,7 @@ final class PlayerScreen extends GrimoireScreen {
 
 	@Override
 	protected void chipMoved(Chip chip, int toSeat) {
-		if (chip.kind().equals("note")) {
-			ClientState.send(new Action.MoveNote(chip.id(), toSeat));
-		}
+		ClientState.send(new Action.MoveNote(chip.id(), toSeat));
 	}
 
 	@Override

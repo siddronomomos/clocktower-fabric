@@ -106,6 +106,14 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		boolean hasIcon() {
 			return (isToken() || kind.equals("note")) && source != null && !source.isBlank();
 		}
+
+		/**
+		 * Whether it can be picked up and dragged to another seat: not a public token in a player's grimoire, which
+		 * is the Storyteller's to move.
+		 */
+		boolean lifts() {
+			return !kind.equals("public");
+		}
 	}
 
 	/** Text in the drawer. */
@@ -2838,7 +2846,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				if (!lookOnly) {
 					if (button == RIGHT || shift) {
 						chipAltClicked(p.chip(), shift);
-					} else if (button == LEFT) {
+					} else if (button == LEFT && p.chip().lifts()) {
 						dragging = p;
 					}
 				}
