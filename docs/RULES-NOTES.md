@@ -223,7 +223,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 
 59. **Everything the Storyteller does is in the grimoire.** Chat only carries announcements, private information and a
     log. The few commands left are for players without the client mod, and `reload`. (`Action`, `ActionDispatcher`,
-    `ClocktowerCommands`)
+    `ClocktowerCommands`, `ChatCommands`)
 60. **People outside the game see only public facts about it:** who the Storyteller is and whether they're online, the
     phase, the number of players and the script. (`Snapshots.lobby`)
 61. **Taking over needs the Storyteller to be offline**, permission to host, and not being a player in that game. The
