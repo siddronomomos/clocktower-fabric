@@ -21,23 +21,18 @@ import org.junit.jupiter.api.Test;
 class SecondPlayTestTest {
 	private FakeMessenger chat;
 	private Controller controller;
-	private final Commands commands = new Commands();
-	private final Actor host = new Actor(UUID.randomUUID(), "Host", true);
-	private final List<Actor> players = new ArrayList<>();
-	private static final String[] CHARACTERS = {"empath", "poisoner", "washerwoman", "imp", "investigator"};
+	private Commands commands;
+	private Actor host;
+	private List<Actor> players;
 
 	@BeforeEach
 	void setUp() {
-		chat = new FakeMessenger();
-		controller = new Controller(ServerData.builtInOnly(), chat, new Random(1), (m, e) -> fail(m, e));
-		controller.attachStage(new RecordingStage(controller.settings(), commands));
-		controller.newGame(host, "tb");
-		for (int i = 1; i <= 5; i++) {
-			Actor p = new Actor(UUID.randomUUID(), "Player" + i, false);
-			players.add(p);
-			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
-		}
+		FivePlayerGame game = FivePlayerGame.seated();
+		chat = game.chat();
+		controller = game.controller();
+		commands = game.commands();
+		host = game.host();
+		players = game.players();
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
 	}
