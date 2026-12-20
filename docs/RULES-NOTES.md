@@ -260,9 +260,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     recorded. Each counted voter gets a number over their head (1 for the first vote counted, 2 for the second ...), kept
     until the next nomination or dusk, so everyone can see who voted. (`SquareClock.moveHands`, `Day.voteNumbers`)
 70. **The clock's speed is a server setting** (`settings.json`). The Storyteller changes it, and the other settings, with
-    the settings gear, which saves the file; a running clock uses the new speed from the hand's next move. Only the
-    Storyteller of a running game can change settings or move the circle, and the circle's position only moves with
-    *Build circle here*. (`Controller.updateSettings`, `Controller.placeCircle`, `Settings.with`, `VoteClock.setTiming`)
+    **Settings…** in the cog's menu (or key **Q**), which saves the file; a running clock uses the new speed from the
+    hand's next move. Only the Storyteller of a running game can change settings or move the circle, and the circle's
+    position only moves with *Build circle here*. (`Controller.updateSettings`, `Controller.placeCircle`, `Settings.with`,
+    `VoteClock.setTiming`)
 71. **Every execution style shows the same events:** the player at the centre, three tolls, death or survival, back to
     their seat. Only how it looks differs; *Random* picks one each time. (`ExecutionStyle`, `Execution.play`)
 72. **The token picker shows the characters that matter first:** for the Storyteller those in play, for a player those

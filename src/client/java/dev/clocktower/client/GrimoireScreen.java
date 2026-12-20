@@ -25,7 +25,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -123,10 +122,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** A character icon in the drawer. */
 	private record PanelIcon(int y, Snapshot.Character character, Team team, int size) {
-	}
-
-	/** A clickable row of text (e.g. the night sheet); {@code onRightClick} may be null. */
-	protected record Row(int x, int y, int w, int h, String text, int color, Runnable onClick, Runnable onRightClick) {
 	}
 
 	private record Placed(Chip chip, int x, int y, int w, int h) {
@@ -254,9 +249,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private int seenVersion = -1;
 	private int panelY;
 	private int panelScroll;
-	private int sideWidth;
-	private float rowScale = 1f;
-	private String hoveredRow;
 	private final List<PanelText> panelTexts = new ArrayList<>();
 	private final List<PanelIcon> panelIcons = new ArrayList<>();
 	private final List<CtButton> panelButtons = new ArrayList<>();
@@ -266,7 +258,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private Integer movingSeat;
 	private double movingFromX;
 	private double movingFromY;
-	protected final List<Row> rows = new ArrayList<>();
 	private final Map<Integer, SeatSpot> spots = new LinkedHashMap<>();
 	private final List<Placed> placedChips = new ArrayList<>();
 	/** Where a seat's "+N more" (the notes that didn't fit) was drawn. */
@@ -622,7 +613,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		panelButtons.clear();
 		quick.clear();
 		centreButtons.clear();
-		rows.clear();
 		panelY = 6 - panelScroll;
 		revealHeading = null;
 		revealText = null;
@@ -643,13 +633,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			centreButtons.clear();
 		}
 		infoContent = !panelTexts.isEmpty() || !panelButtons.isEmpty() || !panelIcons.isEmpty();
-		int widest = 0;
-		for (Row row : rows) {
-			widest = Math.max(widest, row.x() + row.w());
-		}
-		int sideMax = Math.max(70, width / 6);
-		rowScale = widest + 10 <= sideMax ? 1f : (widest * 0.75f) + 10 <= sideMax ? 0.75f : width < 560 ? 0.5f : 0.75f;
-		sideWidth = rows.isEmpty() ? 0 : Math.clamp((int) (widest * rowScale) + 10, 70, sideMax);
 		int bottom = panelBottom();
 		for (CtButton b : panelButtons) {
 			b.visible = infoOpen() && b.getY() >= 0 && b.getY() + BUTTON_H <= bottom;
@@ -982,7 +965,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu menu) {
 	}
 
-	/** A key pressed in the grimoire (no text box has the focus): its own shortcuts. True if it did something. */
+	/** A key pressed in a grimoire that is not only looked at, with no menu open: its own shortcuts. True if it did something. */
 	protected boolean hotkey(int key) {
 		return false;
 	}
@@ -1127,48 +1110,16 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		quick.add(new Quick(label, style, onPress, null));
 	}
 
-	/** The mouse is over a row: its text (as drawn, at its scale), up to the next row on the line or the column's edge. */
-	private boolean overRow(Row row, double mx, double my) {
-		int right = sideWidth;
-		for (Row other : rows) {
-			if (other.y() == row.y() && other.x() > row.x()) {
-				right = Math.min(right, other.x());
-			}
-		}
-		return mx >= row.x() && mx < right && my >= row.y() && my < row.y() + row.h();
-	}
-
-	protected void row(int x, int y, String text, int color, Runnable onClick) {
-		row(x, y, text, color, onClick, null);
-	}
-
-	protected void row(int x, int y, String text, int color, Runnable onClick, Runnable onRightClick) {
-		rows.add(new Row(x, y, font.width(text) + 4, font.lineHeight + 2, text, color, onClick, onRightClick));
-	}
-
 	// -------------------------------------------------------------- draw
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		mouseX = mx;
 		mouseY = my;
-		hoveredRow = null;
 		drawBackground(g);
 		drawCircle(g, mx, my);
 		drawTopBar(g, mx, my);
 		drawStatus(g);
-		for (Row row : rows) {
-			boolean hover = overRow(row, mx, my);
-			String shown = fit(row.text(), (int) ((sideWidth - row.x() - 4) / rowScale));
-			g.pose().pushMatrix();
-			g.pose().translate(row.x() + 2, row.y() + 1 + (rowScale < 1f ? 1 : 0));
-			g.pose().scale(rowScale, rowScale);
-			g.text(font, shown, 0, 0, hover ? WHITE : row.color());
-			g.pose().popMatrix();
-			if (hover && !shown.equals(row.text())) {
-				hoveredRow = row.text();
-			}
-		}
 		edge.draw(g, mx, my);
 		if (infoOpen()) {
 			drawDrawer(g);
@@ -1192,8 +1143,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.fill(mx - w / 2, my - 5, mx + w / 2, my + 6, c.color());
 				g.centeredText(font, fit(c.label(), w - 4), mx, my - 4, WHITE);
 			}
-		} else if (hoveredRow != null) {
-			drawTooltip(g, List.of(hoveredRow), mx, my, null, null);
 		} else if (overGear(mx, my)) {
 			drawTooltip(g, List.of("Game menu"), mx - 60, my, null, null);
 		} else if (edge.tabTip(mx, my) != null) {
@@ -2173,7 +2122,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 	}
 
-	// ------------------------------------------------------------ settings gear
+	// ------------------------------------------------------------ the cog
 
 	/** A 10x10 gear, as rows of pixels ('#' filled). */
 	private static final String[] GEAR = {
@@ -2792,16 +2741,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (infoOpen() && x >= width - panelW()) {
 			return true;
 		}
-		for (Row row : rows) {
-			if (overRow(row, x, y)) {
-				if (event.button() == RIGHT && row.onRightClick() != null) {
-					row.onRightClick().run();
-				} else {
-					row.onClick().run();
-				}
-				return true;
-			}
-		}
 		int button = event.button();
 		boolean lookOnly = Gestures.lookOnly(ClientState.state());
 		if (button == LEFT) {
@@ -2911,11 +2850,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Tab folds the drawer away or opens it. */
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (event.input() == InputConstants.KEY_TAB && !(getFocused() instanceof EditBox)) {
+		if (event.input() == InputConstants.KEY_TAB) {
 			toggleDrawer();
 			return true;
 		}
-		if (menu == null && !(getFocused() instanceof EditBox)) {
+		if (menu == null) {
 			if (!Gestures.lookOnly(ClientState.state()) && hotkey(event.input())) {
 				return true;
 			}

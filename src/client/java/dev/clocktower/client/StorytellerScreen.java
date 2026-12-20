@@ -17,6 +17,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -153,11 +154,7 @@ class StorytellerScreen extends GrimoireScreen {
 			case SETUP -> {
 				// Setup, as in the app: the seats, the edition, the Fabled and Loric, the characters; then send them out.
 				// (And the town, which the app has no need of: where the circle is built, the homes and the doors.)
-				quick(seatsMode ? "Seats ✔ (1)" : "Seats (1)", CtButton.Style.NORMAL, this::toggleSeatsMode);
-				quick("Edition (2)", CtButton.Style.NORMAL, () -> minecraft.setScreenAndShow(new EditionScreen(this)));
-				quick("Town (3)", CtButton.Style.NORMAL, () -> minecraft.setScreenAndShow(new TownScreen(this)));
-				quick("NPCs (4)", CtButton.Style.NORMAL, this::pickFabled);
-				quick("Characters (5)", CtButton.Style.NORMAL, () -> minecraft.setScreenAndShow(new CharactersScreen(this)));
+				keyedButtons(s, CtButton.Style.NORMAL);
 				quick("Send characters", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.Start()));
 				if (s.seats().isEmpty()) {
 					// An empty circle says how to fill it: whoever played the last game, as they sat; everyone who is
@@ -179,7 +176,7 @@ class StorytellerScreen extends GrimoireScreen {
 					centre("Clear all", CtButton.Style.DANGER, () -> ClientState.send(new Action.ClearSeats(true)));
 				}
 			}
-			case FIRST_NIGHT, NIGHT -> quick("Dawn", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.Next()));
+			case FIRST_NIGHT, NIGHT -> keyedButtons(s, CtButton.Style.PRIMARY);
 			case DAY -> {
 				List<String> deaths = s.nightDeaths();
 				List<String> revivals = s.nightRevivals();
@@ -194,9 +191,7 @@ class StorytellerScreen extends GrimoireScreen {
 				if (talking) {
 					quick("Start nominations", toShow ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.send(new Action.StartNominations()));
 				}
-				int marked = Objects.requireNonNullElse(s.aboutToDie(), -1);
-				quick(marked >= 0 ? "Dusk: execute " + seatName(marked) : "Dusk", toShow || talking ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY,
-					() -> ClientState.send(new Action.Next()));
+				keyedButtons(s, toShow || talking ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY);
 			}
 			default -> {
 				// (The reveal's buttons are in its box, in the middle of the table.)
@@ -706,19 +701,11 @@ class StorytellerScreen extends GrimoireScreen {
 		Phase phase = phase();
 		boolean setup = phase == Phase.SETUP;
 		boolean playing = !setup && phase != Phase.ENDED;
+		List<Gestures.Key> keys = Gestures.keys(s, seatsMode);
 		// Three pages, as the app's menu: a new game, during the game, and the app (here, the server's settings).
 		m.page("New game", "+");
+		keyedRows(m, keys, "1", "2", "3", "4", "5");
 		if (setup) {
-			m.add("Gather your players", "1", this::toggleSeatsMode);
-			m.add("Select edition", "2", () -> minecraft.setScreenAndShow(new EditionScreen(this)));
-		}
-		// The circle, each seat's place, home spot and door, and the public places: all in one screen, kept with the world.
-		m.add("The town: seats, homes, doors…", "3", () -> minecraft.setScreenAndShow(new TownScreen(this)));
-		if (phase != Phase.ENDED) {
-			m.add("Add Fabled or Loric", "4", this::pickFabled);
-		}
-		if (setup) {
-			m.add("Select characters", "5", () -> minecraft.setScreenAndShow(new CharactersScreen(this)));
 			m.add("Choose script…", () -> {
 				List<PickerScreen.Option> options = s.scripts().stream()
 					.map(o -> new PickerScreen.Option(o.key(), o.name(), null)).toList();
@@ -739,11 +726,7 @@ class StorytellerScreen extends GrimoireScreen {
 		m.danger("Close the game", phase == Phase.ENDED || setup ? () -> ClientState.send(new Action.EndGame()) : this::closeGame);
 
 		m.page("During game", "☾");
-		if (phase == Phase.DAY || phase.isNight()) {
-			m.add(phase == Phase.DAY ? "Go to the night" : "Go to the day", "N", () -> ClientState.send(new Action.Next()));
-		}
-		m.add("Character sheet", "C", () -> openSheet("characters"));
-		m.add("Night order sheet", "O", () -> openSheet(phase == Phase.FIRST_NIGHT || setup ? "first" : "other"));
+		keyedRows(m, keys, "N", "C", "O");
 		if (phase == Phase.FIRST_NIGHT) {
 			m.add("Give Minion info", () -> ClientState.send(new Action.MinionInfo()));
 			m.add("Give Demon info", () -> ClientState.send(new Action.DemonInfo()));
@@ -752,8 +735,8 @@ class StorytellerScreen extends GrimoireScreen {
 		if (phase.isNight()) {
 			m.add("Night order to chat", () -> ClientState.send(new Action.NightOrderToChat()));
 		}
+		keyedRows(m, keys, "Z");
 		if (phase == Phase.DAY) {
-			m.add("Set timer…", "Z", this::setTime);
 			m.add("Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
 				"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
 				name -> ClientState.send(new Action.NameTimer(name)))));
@@ -767,12 +750,12 @@ class StorytellerScreen extends GrimoireScreen {
 			m.add("Announce…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Announce to everyone", "Announcement", "",
 				t -> ClientState.send(new Action.Announce(t)))));
 		}
-		m.add("Recall to the town square", "R", () -> ClientState.send(new Action.SeatEveryone()));
+		keyedRows(m, keys, "R");
 		m.add("Everyone home", () -> ClientState.send(new Action.EveryoneHome()));
 		m.add("Seats on circle", () -> ClientState.send(new Action.SeatsOnCircle()));
 
 		m.page("Server", "⚙");
-		m.add("Settings…", "Q", () -> SettingsScreen.open(this));
+		keyedRows(m, keys, "Q");
 		m.add("Reload config files", () -> ClientState.send(new Action.Reload()));
 		if (s.voice()) {
 			m.add("Leave my voice group", () -> ClientState.send(new Action.LeaveVoiceGroup()));
@@ -875,16 +858,20 @@ class StorytellerScreen extends GrimoireScreen {
 		return "Empty";
 	}
 
+	/** The names of the Storyteller's keys ({@link Gestures#keys}), by the codes the keyboard gives them. */
+	private static final Map<Integer, String> KEY_NAMES = Map.ofEntries(Map.entry(InputConstants.KEY_1, "1"),
+		Map.entry(InputConstants.KEY_2, "2"), Map.entry(InputConstants.KEY_3, "3"), Map.entry(InputConstants.KEY_4, "4"),
+		Map.entry(InputConstants.KEY_5, "5"), Map.entry(InputConstants.KEY_N, "N"), Map.entry(InputConstants.KEY_C, "C"),
+		Map.entry(InputConstants.KEY_O, "O"), Map.entry(InputConstants.KEY_Z, "Z"), Map.entry(InputConstants.KEY_R, "R"),
+		Map.entry(InputConstants.KEY_Q, "Q"));
+
 	/**
-	 * The keys of the app: 1 the seats, 2 the edition, 4 the Fabled and Loric, 5 the characters (those before the
-	 * game); N for night and day once it has begun; C the character sheet, O the night order, Q the settings,
-	 * R everyone back to the town square, Z the day's timer. (3 is the town here, where the app has its rules.)
+	 * The app's keys, as {@link Gestures#keys} has them (3 is the town here, where the app has its rules); and at night
+	 * the space bar, the night helper's first button.
 	 */
 	@Override
 	protected boolean hotkey(int key) {
-		Phase phase = phase();
-		boolean setup = phase == Phase.SETUP;
-		if (key == InputConstants.KEY_SPACE && space != null && phase.isNight()) {
+		if (key == InputConstants.KEY_SPACE && space != null && phase().isNight()) {
 			// The space bar is the night helper's first button: Apply, Send, Show, Ask, Work it out, Give.
 			// (Nothing, while what waits first would end the game, and while a warning or a win waits.)
 			// Pressed, it presses nothing more until the panel is built for the server's answer, or a second has passed.
@@ -896,72 +883,71 @@ class StorytellerScreen extends GrimoireScreen {
 			}
 			return true;
 		}
-		if (key == InputConstants.KEY_C) {
-			if (EdgeTabs.rightOpen().equals("characters")) {
-				EdgeTabs.closeRight();
-				rebuildWidgets();
-			} else {
-				openSheet("characters");
+		Gestures.Key pressed = key(KEY_NAMES.get(key));
+		if (pressed == null || pressed.onKey() == null) {
+			return false;
+		}
+		perform(pressed.onKey());
+		return true;
+	}
+
+	/** The key of that name in the grimoire's state; null if it has none. */
+	private static Gestures.Key key(String name) {
+		for (Gestures.Key key : Gestures.keys(ClientState.state(), seatsMode)) {
+			if (key.name().equals(name)) {
+				return key;
 			}
-			return true;
 		}
-		if (key == InputConstants.KEY_O) {
-			// The first night's order before and during it; every other time, the other nights' (as the cog menu has it).
-			String night = phase == Phase.FIRST_NIGHT || setup ? "first" : "other";
-			if (EdgeTabs.rightOpen().equals(night)) {
-				EdgeTabs.closeRight();
-				rebuildWidgets();
-			} else {
-				openSheet(night);
+		return null;
+	}
+
+	/** The cog's rows of these keys, those the grimoire has, in their order. */
+	private void keyedRows(CtMenu m, List<Gestures.Key> keys, String... names) {
+		for (Gestures.Key key : keys) {
+			if (List.of(names).contains(key.name())) {
+				m.add(key.row(), key.name(), () -> perform(key.onRow()));
 			}
-			return true;
 		}
-		if (key == InputConstants.KEY_Q) {
-			SettingsScreen.open(this);
-			return true;
+	}
+
+	/** The buttons under the table of the keys that have one, in their order. */
+	private void keyedButtons(Snapshot s, CtButton.Style style) {
+		for (Gestures.Key key : Gestures.keys(s, seatsMode)) {
+			if (key.bar() != null) {
+				quick(key.bar(), style, () -> perform(key.onKey()));
+			}
 		}
-		if (key == InputConstants.KEY_R) {
-			ClientState.send(new Action.SeatEveryone());
-			return true;
+	}
+
+	/** Does what a key does, or its row, or its button. */
+	private void perform(Gestures.Does does) {
+		switch (does) {
+			case Gestures.Does.Send(var action) -> ClientState.send(action);
+			case Gestures.Does.SeatsMode() -> toggleSeatsMode();
+			case Gestures.Does.Edition() -> minecraft.setScreenAndShow(new EditionScreen(this));
+			case Gestures.Does.Town() -> minecraft.setScreenAndShow(new TownScreen(this));
+			case Gestures.Does.AddNpc() -> pickFabled();
+			case Gestures.Does.Characters() -> minecraft.setScreenAndShow(new CharactersScreen(this));
+			case Gestures.Does.Timer() -> setTime();
+			case Gestures.Does.Settings() -> SettingsScreen.open(this);
+			case Gestures.Does.Sheet(var id) -> {
+				if (EdgeTabs.rightOpen().equals(id)) {
+					EdgeTabs.closeRight();
+					rebuildWidgets();
+				} else {
+					openSheet(id);
+				}
+			}
+			case Gestures.Does.OpenSheet(var id) -> openSheet(id);
 		}
-		if (key == InputConstants.KEY_Z && phase == Phase.DAY) {
-			setTime();
-			return true;
-		}
-		if (key == InputConstants.KEY_4 && phase != Phase.ENDED) {
-			pickFabled();
-			return true;
-		}
-		if (key == InputConstants.KEY_3) {
-			// The town: the circle, each seat's place, home spot and door, and the public places.
-			minecraft.setScreenAndShow(new TownScreen(this));
-			return true;
-		}
-		if (setup && key == InputConstants.KEY_1) {
-			toggleSeatsMode();
-			return true;
-		}
-		if (setup && key == InputConstants.KEY_2) {
-			minecraft.setScreenAndShow(new EditionScreen(this));
-			return true;
-		}
-		if (setup && key == InputConstants.KEY_5) {
-			minecraft.setScreenAndShow(new CharactersScreen(this));
-			return true;
-		}
-		if (key == InputConstants.KEY_N && (phase == Phase.DAY || phase.isNight())
-			&& ClientState.state().vote() == null) {
-			ClientState.send(new Action.Next());
-			return true;
-		}
-		return false;
 	}
 
 	// ----------------------------------------------------------- what the edge tabs ask
 
 	@Override
 	boolean canAddNpc() {
-		return phase() != Phase.ENDED;
+		// Whenever key 4 adds one.
+		return key("4") != null;
 	}
 
 	@Override

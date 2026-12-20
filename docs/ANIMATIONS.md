@@ -200,8 +200,8 @@ undying**: as the danger passes, a glowing totem pops out of them, rocks from si
 golden sparks with a chime; their name over the show turns gold, with *spared!* over it. They sag with relief, and as
 they stand free they throw both arms up.
 
-The style is a setting: one style, or *Random* (a different one each time). The Storyteller changes it with the
-**settings gear** in the bottom-left corner of the grimoire. It's saved in `settings.json`:
+The style is a setting: one style, or *Random* (a different one each time). The Storyteller changes it with
+**Settings…** in the cog's menu (or key **Q**), top right of the grimoire. It's saved in `settings.json`:
 
 ```json
 "execution": { "animation": true, "style": "random" }
@@ -234,7 +234,7 @@ In each, they feel it coming: dozing as the day breaks, they wake, turn and see 
 their face and cower as the scythe comes down; they follow the circling crows with their eyes, then shield their head
 and swat at them; their failing heart pounds faster and faster (the ghost) while they clutch their chest, gasping.
 
-When it plays is a setting, *Shown* in the settings gear:
+When it plays is a setting, *Shown* in **Settings…** (the cog's menu, or key **Q**):
 
 - **At dawn** (the default): it plays when the day begins. If everyone was sent home, it waits until the Storyteller
   calls everyone to the town square, so they see it.
@@ -270,8 +270,8 @@ The soul coming back is named `ct.soul.return`: it opens its arms to the light, 
 nears it.
 
 The player watches as a spectator, like the other shows, and is back in their seat when it ends. The angel is a body
-model named `ct.angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in the settings
-gear); with it off, a revived player is simply alive again.
+model named `ct.angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in
+**Settings…**); with it off, a revived player is simply alive again.
 
 ## The end of the game: the grimoire's reveal
 

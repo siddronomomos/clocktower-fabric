@@ -9,8 +9,9 @@ import java.util.Objects;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
- * it holds: whether it is only looked at, and what a left click on a seat does with what its tooltip says and what it
- * shows the mouse.
+ * it holds: whether it is only looked at; what a left click on a seat does with what its tooltip says and what it
+ * shows the mouse; and what the Storyteller's keys do, with their rows in the cog's menu and their buttons under the
+ * table.
  */
 public final class Gestures {
 	/** The last line of the Storyteller's tooltip on a seat. */
@@ -214,6 +215,122 @@ public final class Gestures {
 	private static List<String> menu(Phase phase) {
 		return List.of(phase == Phase.DAY ? "Click: character, alignment, nominate"
 			: "Click: character and alignment" + (phase == Phase.SETUP ? "" : ", night card"), REST);
+	}
+
+	/** What one of the Storyteller's keys does, or its row in the cog's menu, or its button under the table. */
+	public sealed interface Does {
+		/** Sends it to the game. */
+		record Send(Action action) implements Does {
+		}
+
+		/** Seats mode on, or off. */
+		record SeatsMode() implements Does {
+		}
+
+		record Edition() implements Does {
+		}
+
+		/**
+		 * The town screen: the circle, each seat's place, home spot and door, and the public places, all in one screen
+		 * and kept with the world.
+		 */
+		record Town() implements Does {
+		}
+
+		/** The picker of a Fabled or Loric to add. */
+		record AddNpc() implements Does {
+		}
+
+		record Characters() implements Does {
+		}
+
+		/** The day's timer, to set. */
+		record Timer() implements Does {
+		}
+
+		record Settings() implements Does {
+		}
+
+		/** Opens that sheet of the right edge ("characters", "first" or "other"), or closes it if it is open. */
+		record Sheet(String id) implements Does {
+		}
+
+		/** Opens that sheet at its top, a night's order narrow, also when it is open. */
+		record OpenSheet(String id) implements Does {
+		}
+	}
+
+	/**
+	 * One of the Storyteller's keys, with its row in the cog's menu and its button under the table.
+	 *
+	 * @param name  the key, as its row shows it
+	 * @param row   the row's words
+	 * @param bar   its button's words (1 to 5 have one before the game; N at night, and by day while no vote is
+	 *              open); null for a key without one
+	 * @param onKey what the key does, and its button; null where it does nothing
+	 * @param onRow what the row does
+	 */
+	public record Key(String name, String row, String bar, Does onKey, Does onRow) {
+	}
+
+	/**
+	 * The Storyteller's keys in a grimoire drawn from this state, in the order of their rows in the cog's menu. Before
+	 * the game 1 is the seats, 2 the edition, 5 the characters; 3 the town; 4 the Fabled and Loric until the game is
+	 * over; N, by day and at night, the night or the day; C the character sheet, O the night order; Z, by day, the
+	 * day's timer; R everyone back to the town square; Q the settings.
+	 *
+	 * @param seatsMode whether seats mode is on: the seats' button says so
+	 */
+	public static List<Key> keys(Snapshot state, boolean seatsMode) {
+		Phase phase = Objects.requireNonNullElse(state.phase(), Phase.SETUP);
+		boolean setup = phase == Phase.SETUP;
+		List<Key> keys = new ArrayList<>();
+		if (setup) {
+			keys.add(entry("1", "Gather your players", seatsMode ? "Seats ✔" : "Seats", new Does.SeatsMode()));
+			keys.add(entry("2", "Select edition", "Edition", new Does.Edition()));
+		}
+		keys.add(entry("3", "The town: seats, homes, doors…", setup ? "Town" : null, new Does.Town()));
+		if (phase != Phase.ENDED) {
+			keys.add(entry("4", "Add Fabled or Loric", setup ? "NPCs" : null, new Does.AddNpc()));
+		}
+		if (setup) {
+			keys.add(entry("5", "Select characters", "Characters", new Does.Characters()));
+		}
+		if (phase == Phase.DAY || phase.isNight()) {
+			Does next = new Does.Send(new Action.Next());
+			// During a vote the key does nothing and has no button: the game would refuse dusk then.
+			boolean voting = state.vote() != null;
+			keys.add(new Key("N", phase == Phase.DAY ? "Go to the night" : "Go to the day",
+				voting ? null : dawnOrDusk(state, phase), voting ? null : next, next));
+		}
+		// The first night's order before and during it; every other time, the other nights'.
+		String night = phase == Phase.FIRST_NIGHT || setup ? "first" : "other";
+		// The key closes its sheet if it is open; the row opens it, open or not.
+		keys.add(new Key("C", "Character sheet", null, new Does.Sheet("characters"), new Does.OpenSheet("characters")));
+		keys.add(new Key("O", "Night order sheet", null, new Does.Sheet(night), new Does.OpenSheet(night)));
+		if (phase == Phase.DAY) {
+			keys.add(entry("Z", "Set timer…", null, new Does.Timer()));
+		}
+		keys.add(entry("R", "Recall to the town square", null, new Does.Send(new Action.SeatEveryone())));
+		keys.add(entry("Q", "Settings…", null, new Does.Settings()));
+		return keys;
+	}
+
+	/**
+	 * A key whose row and button do what it does. A button's words end with the key in brackets ("Edition (2)"); a bar
+	 * too narrow for them shows the key in the button's tooltip instead.
+	 */
+	private static Key entry(String name, String row, String bar, Does does) {
+		return new Key(name, row, bar == null ? null : bar + " (" + name + ")", does, does);
+	}
+
+	/** The words of N's button: dawn at night; by day dusk, and whom it executes. */
+	private static String dawnOrDusk(Snapshot state, Phase phase) {
+		if (phase.isNight()) {
+			return "Dawn";
+		}
+		int marked = Objects.requireNonNullElse(state.aboutToDie(), -1);
+		return marked >= 0 ? "Dusk: execute " + name(state, marked) : "Dusk";
 	}
 
 	private static String name(Snapshot state, int seat) {
