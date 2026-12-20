@@ -159,8 +159,8 @@ public final class Gestures {
 		Integer up = held.pickedUp();
 		Snapshot.Prompt prompt = state.prompt();
 		if (held.exileBy() != null) {
-			List<String> hints = phase == Phase.ENDED ? ended(seat) : onTop ? shroud(seat, phase) : menu(phase);
-			return new SeatClick(new Click.CallForExile(new Action.CallForExile(held.exileBy(), id)), hints,
+			return new SeatClick(new Click.CallForExile(new Action.CallForExile(held.exileBy(), id)),
+				List.of("Click: " + name(state, held.exileBy()) + " calls for the exile of " + seat.name(), REST),
 				onTop && seat.alive() ? Offer.SHROUD : Offer.NONE);
 		}
 		if (phase == Phase.ENDED) {
@@ -189,16 +189,14 @@ public final class Gestures {
 		}
 		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
 			List<Integer> picks = new ArrayList<>(held.picks());
-			Click click;
 			if (picks.remove(Integer.valueOf(id))) {
-				click = new Click.Picks(picks);
-			} else if (picks.size() < prompt.max()) {
-				picks.add(id);
-				click = new Click.Picks(picks);
-			} else {
-				click = new Click.Nothing();
+				return new SeatClick(new Click.Picks(picks), List.of("Click: unpick them", REST), Offer.NONE);
 			}
-			return new SeatClick(click, menu(phase), Offer.NONE);
+			if (picks.size() < prompt.max()) {
+				picks.add(id);
+				return new SeatClick(new Click.Picks(picks), List.of("Click: pick them", REST), Offer.NONE);
+			}
+			return new SeatClick(new Click.Nothing(), List.of(REST), Offer.NONE);
 		}
 		return new SeatClick(up != null && up == id ? new Click.PutDown() : new Click.PickUp(id), menu(phase), Offer.NONE);
 	}

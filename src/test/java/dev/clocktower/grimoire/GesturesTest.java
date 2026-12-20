@@ -170,6 +170,8 @@ class GesturesTest {
 	private static final String ADD_TOKEN = "The purple token beside it: add a reminder token";
 	private static final List<String> DAY_MENU = List.of("Click: character, alignment, nominate", REST);
 	private static final List<String> NIGHT_MENU = List.of("Click: character and alignment, night card", REST);
+	private static final List<String> PICK = List.of("Click: pick them", REST);
+	private static final List<String> UNPICK = List.of("Click: unpick them", REST);
 
 	private static Snapshot.Seat seat(Snapshot state, int id) {
 		return state.seats().stream().filter(seat -> seat.id() == id).findFirst().orElseThrow();
@@ -389,17 +391,20 @@ class GesturesTest {
 	}
 
 	@Test
-	void withAnAbilityOpenAClickPicksThePlayerForIt() {
+	void withAnAbilityOpenTheTooltipSaysWhoAClickPicks() {
 		Snapshot state = Nights.byDayAPrompt().state();
 		assertEquals(Phase.DAY, state.phase());
 		assertTrue(state.prompt().automatic());
 		assertEquals(1, state.prompt().max());
-		assertSeatClick(new Gestures.Click.Picks(List.of(4)), DAY_MENU, Gestures.Offer.NONE, click(state, 4, NOBODY));
-		assertSeatClick(new Gestures.Click.Picks(List.of()), DAY_MENU, Gestures.Offer.NONE, click(state, 4, picks(4)));
-		// No room left.
-		assertSeatClick(new Gestures.Click.Nothing(), DAY_MENU, Gestures.Offer.NONE, click(state, 5, picks(4)));
+		assertSeatClick(new Gestures.Click.Picks(List.of(4)), PICK, Gestures.Offer.NONE, click(state, 4, NOBODY));
+		assertSeatClick(new Gestures.Click.Picks(List.of()), UNPICK, Gestures.Offer.NONE, click(state, 4, picks(4)));
+		// No room left: the click does nothing, and the tooltip has no line for it.
+		assertSeatClick(new Gestures.Click.Nothing(), List.of(REST), Gestures.Offer.NONE, click(state, 5, picks(4)));
 		Snapshot butler = Nights.theButler().state();
-		assertSeatClick(new Gestures.Click.Picks(List.of(1)), NIGHT_MENU, Gestures.Offer.NONE, click(butler, 1, NOBODY));
+		assertTrue(butler.phase().isNight());
+		assertSeatClick(new Gestures.Click.Picks(List.of(1)), PICK, Gestures.Offer.NONE, click(butler, 1, NOBODY));
+		assertSeatClick(new Gestures.Click.Picks(List.of()), UNPICK, Gestures.Offer.NONE, click(butler, 1, picks(1)));
+		assertSeatClick(new Gestures.Click.Nothing(), List.of(REST), Gestures.Offer.NONE, click(butler, 2, picks(1)));
 	}
 
 	@Test
@@ -409,8 +414,8 @@ class GesturesTest {
 		assertEquals(new Gestures.Click.Picks(List.of(2)), click(state, 2, NOBODY).click());
 		assertEquals(new Gestures.Click.Picks(List.of(2, 3)), click(state, 3, picks(2)).click());
 		// No room left.
-		assertSeatClick(new Gestures.Click.Nothing(), NIGHT_MENU, Gestures.Offer.NONE, click(state, 4, picks(2, 3)));
-		assertSeatClick(new Gestures.Click.Picks(List.of(3)), NIGHT_MENU, Gestures.Offer.NONE, click(state, 2, picks(2, 3)));
+		assertSeatClick(new Gestures.Click.Nothing(), List.of(REST), Gestures.Offer.NONE, click(state, 4, picks(2, 3)));
+		assertSeatClick(new Gestures.Click.Picks(List.of(3)), UNPICK, Gestures.Offer.NONE, click(state, 2, picks(2, 3)));
 		assertEquals(new Gestures.Click.Picks(List.of(3, 2)), click(state, 2, picks(3)).click());
 	}
 
@@ -484,21 +489,20 @@ class GesturesTest {
 		assertSeatClick(new Gestures.Click.PickUp(1), NIGHT_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
 	}
 
-	/** The words are the shroud's or the short menu's, though the click calls the exile. */
 	@Test
-	void whileAnExileIsCalledAnyClickOnASeatCallsIt() {
+	void whileAnExileIsCalledTheTooltipNamesTheCall() {
 		Table t = Nights.seven();
 		t.act(new Action.Next());
 		Snapshot state = t.state();
 		Gestures.Click calls = new Gestures.Click.CallForExile(new Action.CallForExile(1, 3));
 		Gestures.Held exile = new Gestures.Held(null, 1, List.of());
-		assertSeatClick(calls, DAY_MENU, Gestures.Offer.NONE, click(state, 3, exile));
-		assertSeatClick(calls, List.of("Click: shroud (kill)", SHIFT, REST), Gestures.Offer.SHROUD, click(state, 3, exile, true, false, false));
-		assertSeatClick(calls, DAY_MENU, Gestures.Offer.NONE, click(state, 3, new Gestures.Held(5, 1, List.of())));
+		List<String> names = List.of("Click: Notch calls for the exile of Papa", REST);
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(state, 3, exile));
+		assertSeatClick(calls, names, Gestures.Offer.SHROUD, click(state, 3, exile, true, false, false));
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(state, 3, new Gestures.Held(5, 1, List.of())));
 		// Also on a dead player's vote token, which lies in the top quarter.
 		t.act(new Action.Kill(3, true));
-		assertSeatClick(calls, List.of("Click: remove the shroud (revive)", SHIFT, REST), Gestures.Offer.NONE,
-			click(t.state(), 3, exile, true, true, false));
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(t.state(), 3, exile, true, true, false));
 	}
 
 	@Test
@@ -506,20 +510,22 @@ class GesturesTest {
 		Table t = Nights.seven();
 		Gestures.Held exile = new Gestures.Held(null, 1, List.of());
 		Gestures.Click calls = new Gestures.Click.CallForExile(new Action.CallForExile(1, 3));
-		assertSeatClick(calls, NIGHT_MENU, Gestures.Offer.NONE, click(t.state(), 3, exile));
+		List<String> names = List.of("Click: Notch calls for the exile of Papa", REST);
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(t.state(), 3, exile));
 		t.act(new Action.CallForExile(1, 3));
 		assertNull(t.state().vote(), "the game refuses it");
 		assertEquals(Line.Kind.ERROR, t.sent().lines(t.host().id()).getLast().kind());
 		t.act(new Action.DeclareWinner("evil", null));
-		assertSeatClick(calls, List.of("Click: reveal them to everyone"), Gestures.Offer.NONE, click(t.state(), 3, exile));
-		assertSeatClick(calls, List.of("Click: reveal them to everyone"), Gestures.Offer.NONE, click(t.state(), 3, exile, true, false, false));
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(t.state(), 3, exile));
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(t.state(), 3, exile, true, false, false));
 		t.act(new Action.NewGame("tb"));
 		t.controller().addPlayer(t.host(), UUID.randomUUID(), "Alex");
 		Snapshot next = t.state();
 		assertEquals(Phase.SETUP, next.phase());
 		int alex = next.seats().getFirst().id();
-		assertSeatClick(new Gestures.Click.CallForExile(new Action.CallForExile(1, alex)), List.of("Click: character and alignment", REST),
-			Gestures.Offer.NONE, click(next, alex, exile, true, false, false));
+		// The call is still seat 1's, and in the new game seat 1 is Alex's.
+		assertSeatClick(new Gestures.Click.CallForExile(new Action.CallForExile(1, alex)),
+			List.of("Click: Alex calls for the exile of Alex", REST), Gestures.Offer.NONE, click(next, alex, exile, true, false, false));
 	}
 
 	@Test
@@ -586,6 +592,26 @@ class GesturesTest {
 				if (click.click() instanceof Gestures.Click.Nominate) {
 					assertEquals(Gestures.Offer.HAND, click.offer(), night.getKey() + ": " + place);
 				}
+			}
+		}
+	}
+
+	/**
+	 * Every place on every seat in every night of {@link Nights}, with nobody and with each player picked up, and the
+	 * first players picked for the open ability, as many as it takes: the tooltip's first line says what a click does
+	 * wherever it does something, and nowhere else.
+	 */
+	@Test
+	void inEveryNightAClickThatDoesNothingSaysNoClick() throws ReflectiveOperationException {
+		for (Map.Entry<String, Table> night : nights().entrySet()) {
+			Snapshot state = night.getValue().state();
+			Snapshot.Prompt prompt = state.prompt();
+			List<Integer> full = state.seats().stream().map(Snapshot.Seat::id).limit(prompt == null ? 0 : prompt.max()).toList();
+			for (Place place : everyPlace(state)) {
+				Place picked = new Place(new Gestures.Held(place.held().pickedUp(), null, full), place.seat(), place.top(), place.voteToken());
+				Gestures.SeatClick click = picked.click(state);
+				assertEquals(!(click.click() instanceof Gestures.Click.Nothing), click.hints().getFirst().startsWith("Click: "),
+					night.getKey() + ": " + picked + ": " + click);
 			}
 		}
 	}
