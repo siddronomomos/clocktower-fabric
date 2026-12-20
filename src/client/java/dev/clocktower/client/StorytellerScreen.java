@@ -1280,11 +1280,6 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected boolean hasSettingsGear() {
-		return true;
-	}
-
-	@Override
 	protected boolean canShroud() {
 		Phase phase = phase();
 		return phase != Phase.SETUP && phase != Phase.ENDED;

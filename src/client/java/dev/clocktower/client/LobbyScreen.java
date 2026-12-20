@@ -93,11 +93,6 @@ final class LobbyScreen extends GrimoireScreen {
 		return "";
 	}
 
-	@Override
-	protected boolean hasSettingsGear() {
-		return ClientState.state().canHost();
-	}
-
 	private void newGameButton() {
 		button("Start a new game", () -> ClientState.send(new Action.NewGame("tb")));
 		text("You become the Storyteller. Choose a different script from your grimoire afterwards.", GREY);

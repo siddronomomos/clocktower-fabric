@@ -1,9 +1,7 @@
 package dev.clocktower.client;
 
 import dev.clocktower.client.ui.CtButton;
-import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.snapshot.Snapshot;
-import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -13,8 +11,9 @@ import net.minecraft.client.input.MouseButtonEvent;
  * The Grimoire, shown by the Storyteller to a player whose character looks at it (the Spy, the Widow).
  *
  * <p>It is the Storyteller's own grimoire, drawn from the copy the server sends this player while it is shown: every
- * seat's character, alignment and reminder tokens, as they are now. Nothing in it can be clicked to change anything.
- * It closes when the Storyteller takes it away, or when day comes.
+ * seat's character, alignment and reminder tokens, as they are now. Nothing in it can be clicked to change anything:
+ * the clicks and keys that would change something are off for that copy ({@code Gestures.lookOnly}), and its one
+ * button is the way back. It closes when the Storyteller takes it away, or when day comes.
  */
 final class ShownGrimoireScreen extends StorytellerScreen {
 	private final Screen parent;
@@ -106,8 +105,6 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 		});
 	}
 
-	// ------------------------------------------------- looked at, never changed
-
 	@Override
 	protected void buildPanel(Snapshot s) {
 		heading("The Grimoire");
@@ -117,11 +114,6 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 		quick("Back to my grimoire", CtButton.Style.PRIMARY, () -> leave(true));
 	}
 
-	@Override
-	protected String attention(Snapshot s) {
-		return "";
-	}
-
 	/** (Short: the plate is as wide as its words, and a wider one would lie over the top-left seat.) */
 	@Override
 	protected String selfTitle() {
@@ -129,84 +121,7 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	@Override
-	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
-	}
-
-	@Override
-	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
-	}
-
-	@Override
-	protected void seatMiddleClicked(Snapshot.Seat seat) {
-	}
-
-	@Override
-	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
-		return List.of();
-	}
-
-	@Override
-	protected void chipMoved(Chip chip, int toSeat) {
-	}
-
-	@Override
-	protected void chipAltClicked(Chip chip, boolean shift) {
-	}
-
-	@Override
-	protected void cogMenu(CtMenu m) {
-	}
-
-	@Override
-	protected boolean hasSettingsGear() {
-		return false;
-	}
-
-	@Override
-	protected boolean canShroud() {
-		return false;
-	}
-
-	@Override
-	protected boolean canMoveSeats() {
-		return false;
-	}
-
-	@Override
-	protected boolean canAddTokens(Snapshot.Seat seat) {
-		return false;
-	}
-
-	@Override
-	protected boolean pointedAt(Snapshot.Seat seat) {
-		return false;
-	}
-
-	@Override
-	protected boolean voteTokenClicked(Snapshot.Seat seat) {
-		return false;
-	}
-
-	@Override
-	protected boolean hotkey(int key) {
-		return false;
-	}
-
-	@Override
-	boolean canAddNpc() {
-		return false;
-	}
-
-	@Override
-	void bluffClicked(int slot, boolean clear) {
-	}
-
-	@Override
 	String bluffsNote() {
 		return "The Demon's bluffs aren't part of the Grimoire.";
-	}
-
-	@Override
-	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu m) {
 	}
 }

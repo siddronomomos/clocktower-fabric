@@ -235,7 +235,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Spy, the Widow). The player sees the Storyteller's grimoire, read-only: every seat's character, alignment, deaths
     and reminder tokens, as they are, following the Storyteller's changes. Not the Demon's bluffs, nor the
     Storyteller's own work (prompts, suggestions, cards). It goes when the Storyteller takes it away or day comes.
-    (`Controller.showGrimoire`, `Snapshots.shownGrimoire`, `ShownGrimoireScreen`)
+    (`Controller.showGrimoire`, `Snapshots.shownGrimoire`, `ShownGrimoireScreen`, `Gestures.lookOnly`)
 
 ## Art
 

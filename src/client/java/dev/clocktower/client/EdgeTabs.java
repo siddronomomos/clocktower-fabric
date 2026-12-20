@@ -6,6 +6,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -303,7 +304,8 @@ final class EdgeTabs {
 		List<Snapshot.Character> npcs = ClientState.state().fabled();
 		int tile = 30;
 		int columns = Math.max(1, (w + 4) / (tile + 4));
-		int shown = npcs.size() + (host.canAddNpc() ? 1 : 0);
+		boolean canAdd = !Gestures.lookOnly(ClientState.state()) && host.canAddNpc();
+		int shown = npcs.size() + (canAdd ? 1 : 0);
 		if (shown == 0) {
 			return small(g, "None in play.", x, y, w, Ui.TEXT_DIM);
 		}
@@ -321,10 +323,10 @@ final class EdgeTabs {
 			token(g, npc, null, tx, ty, tile);
 			Ui.centred(g, Ui.fit(npc.name(), (int) ((tile + 2) / 0.5f)), tx + tile / 2, ty + tile + 2, 0.5f, Ui.TEXT, false);
 			List<String> tip = new ArrayList<>(List.of(npc.name(), npc.ability()));
-			if (host.canAddNpc()) {
+			if (canAdd) {
 				tip.add("Click to take it out of the game");
 			}
-			hits.add(new Hit(tx, ty, tile, tile + 8, host.canAddNpc() ? () -> host.npcClicked(npc) : null, null, tip, npc));
+			hits.add(new Hit(tx, ty, tile, tile + 8, canAdd ? () -> host.npcClicked(npc) : null, null, tip, npc));
 		}
 		return y + ((shown - 1) / columns + 1) * (tile + 12);
 	}
@@ -332,6 +334,7 @@ final class EdgeTabs {
 	private int drawBluffs(GuiGraphicsExtractor g, int x, int y, int w) {
 		y = heading(g, host.bluffsTitle(), x, y, Ui.GOLD);
 		int tile = Math.min(36, (w - 8) / 3);
+		boolean lookOnly = Gestures.lookOnly(ClientState.state());
 		for (int i = 0; i < 3; i++) {
 			int slot = i;
 			int tx = x + i * (tile + 4);
@@ -345,7 +348,8 @@ final class EdgeTabs {
 			}
 			List<String> tip = character == null ? List.of("Click to choose a character")
 				: List.of(character.name(), character.ability(), "Click to change it; right-click to empty it");
-			hits.add(new Hit(tx, y, tile, tile + 8, () -> host.bluffClicked(slot, false), () -> host.bluffClicked(slot, true), tip, character));
+			hits.add(new Hit(tx, y, tile, tile + 8, lookOnly ? null : () -> host.bluffClicked(slot, false),
+				lookOnly ? null : () -> host.bluffClicked(slot, true), tip, character));
 		}
 		y += tile + 12;
 		return small(g, host.bluffsNote(), x, y, w, Ui.TEXT_DIM);
