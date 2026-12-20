@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
  *
  * <p>Mouse, on a player's token:
  * <ul>
- *   <li>left click selects them; by day, a left click on another player then records that the first
- *       nominated the second;</li>
+ *   <li>left click selects them; by day, with no vote and no ability open, a left click on another player then
+ *       records that the first nominated the second;</li>
  *   <li>left click on the top quarter puts the shroud on (kills; at night, first asks how they died) or
  *       takes it off (revives);</li>
  *   <li>left click on the middle of a dead player's shroud puts the vote token on (their ghost vote is spent), or
@@ -1362,9 +1362,9 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/**
 	 * What a click on a player offers, as in the app: by day their character, their alignment and nominating themselves
-	 * (clicking another player instead makes this one nominate them); at night their night card. A dead player's ghost
-	 * vote can be marked used or given back. Everything else about a player is on the right-click menu, where the same
-	 * things have the same names.
+	 * (with no ability open, clicking another player instead makes this one nominate them); at night their night card.
+	 * A dead player's ghost vote can be marked used or given back. Everything else about a player is on the right-click
+	 * menu, where the same things have the same names.
 	 */
 	private void openShortMenu(Snapshot.Seat seat, Phase phase) {
 		int id = seat.id();

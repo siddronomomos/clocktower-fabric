@@ -453,13 +453,19 @@ class GesturesTest {
 		assertEquals(new Gestures.Click.Picks(List.of(4)), click(automatic, 4, up(3)).click());
 	}
 
-	/** With no hand and under the short menu's words, the click nominates. */
+	/** The click moves the pick-up, as at night; once the ability is closed, it nominates again. */
 	@Test
-	void aSecondClickWhileAnAbilityIsRunByHandNominates() {
-		Snapshot state = Nights.byDayAHandRunPrompt().state();
+	void withAByHandAbilityOpenASecondClickPicksTheOtherPlayerUp() {
+		Table t = Nights.byDayAHandRunPrompt();
+		Snapshot state = t.state();
+		assertEquals(Phase.DAY, state.phase());
+		assertNull(state.vote(), "no vote is on");
 		assertNotNull(state.prompt(), "an ability is open");
 		assertFalse(state.prompt().automatic(), "run by hand");
-		assertSeatClick(new Gestures.Click.Nominate(new Action.Nominate(3, 1)), DAY_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
+		assertSeatClick(new Gestures.Click.PickUp(1), DAY_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
+		t.act(new Action.ClosePrompt());
+		assertSeatClick(new Gestures.Click.Nominate(new Action.Nominate(3, 1)), List.of("Click: Papa nominates Notch", REST),
+			Gestures.Offer.HAND, click(t.state(), 1, up(3)));
 	}
 
 	@Test
@@ -562,6 +568,23 @@ class GesturesTest {
 				if (click.offer() == Gestures.Offer.VOTE_TOKEN) {
 					assertTrue(!place.seat().alive() && place.seat().ghost(), where);
 					assertEquals(new Gestures.Click.Send(new Action.TakeGhostVote(place.seat().id())), click.click(), where);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Every place on every seat in every night of {@link Nights}, with nobody and with each player picked up: a click
+	 * nominates only where the hand shows.
+	 */
+	@Test
+	void inEveryNightNoClickNominatesWithoutTheHand() throws ReflectiveOperationException {
+		for (Map.Entry<String, Table> night : nights().entrySet()) {
+			Snapshot state = night.getValue().state();
+			for (Place place : everyPlace(state)) {
+				Gestures.SeatClick click = place.click(state);
+				if (click.click() instanceof Gestures.Click.Nominate) {
+					assertEquals(Gestures.Offer.HAND, click.offer(), night.getKey() + ": " + place);
 				}
 			}
 		}

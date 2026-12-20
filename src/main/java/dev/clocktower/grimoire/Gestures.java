@@ -148,8 +148,7 @@ public final class Gestures {
 	/**
 	 * The Storyteller: an exile call being made takes any click; after the game a click reveals; by day, with a player
 	 * picked up and no vote or prompt, the others carry the hand; then a dead player's vote token, the top quarter (the
-	 * shroud), the open prompt's picks; by day with no vote, a player picked up and an ability open that is run by hand
-	 * or takes no player, a click on another player nominates them; else the player is picked up, or put down.
+	 * shroud), the open prompt's picks; else the player is picked up, or put down.
 	 */
 	private static SeatClick storyteller(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
 		boolean shift) {
@@ -169,8 +168,8 @@ public final class Gestures {
 			Click click = seat.shownToAll() || seat.revealing() ? new Click.Nothing() : new Click.Send(new Action.RevealCharacter(id));
 			return new SeatClick(click, ended(seat), Offer.NONE);
 		}
-		boolean nominates = up != null && up != id && phase == Phase.DAY && state.vote() == null;
-		if (nominates && prompt == null) {
+		boolean nominates = up != null && up != id && phase == Phase.DAY && state.vote() == null && prompt == null;
+		if (nominates) {
 			// Wherever on their token the click lands, they are nominated (never shrouded by mistake).
 			return new SeatClick(new Click.Nominate(new Action.Nominate(up, id)),
 				List.of("Click: " + name(state, up) + " nominates " + seat.name(), REST), Offer.HAND);
@@ -200,9 +199,6 @@ public final class Gestures {
 				click = new Click.Nothing();
 			}
 			return new SeatClick(click, menu(phase), Offer.NONE);
-		}
-		if (nominates) {
-			return new SeatClick(new Click.Nominate(new Action.Nominate(up, id)), menu(phase), Offer.NONE);
 		}
 		return new SeatClick(up != null && up == id ? new Click.PutDown() : new Click.PickUp(id), menu(phase), Offer.NONE);
 	}
