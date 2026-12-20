@@ -396,6 +396,6 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     order. Only what they click is shown: a reveal is seen at the seat and in the grimoires, never written in the
     chat, and closing the game reveals nobody more (only the Storyteller is reminded of how many were left hidden).
     The chat says what the app's log says: that the game has ended, and, with the result (or when the game is
-    closed), which team won. Until anything has been shown the Storyteller can take the ending back, and the game
-    goes on from the phase it was in. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
+    closed), which team won. Until anything of it has been clicked the Storyteller can take the ending back, and
+    the game goes on from the phase it was in. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
     `Controller.cancelReveal`, `Controller.endGame`; `Game.announceResult`, `Game.cancelEnding`)

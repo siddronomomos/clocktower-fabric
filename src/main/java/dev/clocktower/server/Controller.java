@@ -2536,8 +2536,8 @@ public final class Controller {
 	}
 
 	/**
-	 * The Storyteller takes the ending back, as the app's Cancel does: only until anything of it has been shown (who
-	 * won, or anyone's character). The game goes on from the phase it was in, and everyone sits down again.
+	 * The Storyteller takes the ending back, as the app's Cancel does: only until they have clicked anything of it to
+	 * be shown (who won, or anyone's character). The game goes on from the phase it was in, and everyone sits down again.
 	 */
 	public void cancelReveal(Actor actor) {
 		run(actor, () -> {

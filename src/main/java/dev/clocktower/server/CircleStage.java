@@ -614,9 +614,11 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void reveal(List<Reveal> reveals) {
-		// The tokens are to turn in the grimoires whether or not a show can be played for them.
-		turns.reveal(now, reveals);
-		ending.reveal(reveals);
+		// The tokens are to turn in the grimoires whether or not a show can be played for them; the turns wait, as the
+		// shows do, for a token still on its way to its seat.
+		int wait = ending.untilTokensOut(reveals);
+		turns.reveal(now + wait, reveals);
+		ending.reveal(reveals, wait);
 	}
 
 	@Override
@@ -1102,7 +1104,7 @@ public final class CircleStage implements Stage {
 		commands.forEach(command -> cue(delay, () -> run(command)));
 	}
 
-	private void cue(int delay, Runnable cue) {
+	void cue(int delay, Runnable cue) {
 		scheduled.computeIfAbsent(now + delay, k -> new ArrayList<>()).add(cue);
 	}
 

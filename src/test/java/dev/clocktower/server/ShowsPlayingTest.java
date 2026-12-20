@@ -213,7 +213,8 @@ class ShowsPlayingTest {
 			assertEquals(from, commands.firstTick(standInSummoned(id)), "everyone watches it from the next tick: seat " + id);
 		}
 		stage.reveal(List.of(new Stage.Reveal(seat(4, true), "empath", "Empath", "townsfolk", true)));
-		int lands = commands.now() + Ending.REVEAL_LAND;
+		// Its light lands once its token, the fourth out of the book, lies over the seat.
+		int lands = from - 1 + Ending.tokensSettled(4) + Ending.REVEAL_LAND;
 		tickUntil(lands);
 		assertEquals(lands, commands.firstTick(whisked(CircleStage.standInTag(4))), "the revealed figure takes the seat from its stand-in");
 		for (int id = 1; id <= 7; id++) {

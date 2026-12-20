@@ -202,19 +202,22 @@ three buttons:
 
 - **Click a token** to turn it over for everyone: in their grimoires, and at the seat, where the player's figure gets
   up and acts their character out, and then shows its side. It turns over in the grimoires at the moment it does over
-  the seat: half a second after your click, when the reveal's light lands there. Your mouse over a token that is still
-  face down shows you (only you) what it is;
+  the seat: half a second after your click, when the reveal's light lands there (clicked while the token is still on
+  its way to its chair, the reveal waits until it gets there). Your mouse over a token that is still face down shows
+  you (only you) what it is;
 - **Game result** shows everyone who won: **GOOD** in blue or **EVIL** in orange-red, in great letters, with **HAS
-  WON!** under it, in the middle of every table, across every screen and over the circle with rockets. The reveal's
-  box makes room for it: it is its row of buttons from then on, under the winner's name. Whoever has been revealed
-  takes it as a winner or a loser does, and so does whoever is revealed afterwards;
+  WON!** under it, in the middle of every table, across every screen and over the circle with rockets (the screens and
+  the circle once the book there lies open). The reveal's box makes room for it: it is its row of buttons from then
+  on, under the winner's name. Whoever has been revealed takes it as a winner or a loser does, and so does whoever is
+  revealed afterwards;
 - **Remaining players** turns over all the rest, one after another round the circle, in the grimoires as in the
-  square: a token every two and a half seconds, so that each player's moment at their seat is seen (the app turns one
-  a second). When everyone has been shown, and who won, they all take a bow and the book shuts;
-- the third button is **Cancel** until you have shown anything: it **takes the ending back** (a wrong click), and the
-  game goes on from where it was. Once a token is turned over, or the result shown, it is **Close**, which closes the
-  game. It asks first while anything is still hidden. (In the app Close only ends the reveal and leaves the tokens on
-  the table for the next game; here a game that is closed is cleared away.)
+  square, once every token lies over its chair: a token every two and a half seconds, so that each player's moment at
+  their seat is seen (the app turns one a second). When everyone has been shown, and who won, they all take a bow and
+  the book shuts;
+- the third button is **Cancel** until you click a token, *Game result* or *Remaining players*: it **takes the
+  ending back** (a wrong click), and the game goes on from where it was. From then on it is **Close**, which closes
+  the game. It asks first while anything is still hidden. (In the app Close only ends the reveal and leaves the
+  tokens on the table for the next game; here a game that is closed is cleared away.)
 
 A button that has done its work stays where it was, greyed. Where the tokens leave no room for the box in the middle
 of the table (a small window, a crowded table, or the winner's name in the way), its three buttons are in the bar

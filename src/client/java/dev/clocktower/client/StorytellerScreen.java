@@ -100,7 +100,7 @@ class StorytellerScreen extends GrimoireScreen {
 			boolean announced = result.announced();
 			long hidden = unrevealed(s);
 			long dealt = s.seats().stream().filter(seat -> seat.character() != null).count();
-			// Until anything has been shown the ending can be taken back (a wrong click); after that the box closes the game.
+			// Until anything is clicked the ending can be taken back (a wrong click); after that the box closes the game.
 			boolean untouched = !announced && hidden == dealt;
 			revealBox("Reveal Grimoire", "Reveal the game result and each player by clicking on their token. You can mouse over the token"
 				+ " to peek at their character.", "You chose: " + capital(result.team().displayName()) + " won");
@@ -794,7 +794,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/**
 	 * "Reveal Grimoire", as the app has it: it warns that this ends the game, and asks who won. Then the result and the
-	 * characters are shown a click at a time (and until any is, the reveal's Cancel takes the ending back).
+	 * characters are shown a click at a time (and until any is clicked, the reveal's Cancel takes the ending back).
 	 */
 	private void endGame() {
 		List<PickerScreen.Option> ways = List.of(

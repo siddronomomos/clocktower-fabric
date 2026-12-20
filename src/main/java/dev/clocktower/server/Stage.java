@@ -184,15 +184,19 @@ public interface Stage {
 	default void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
 	}
 
-	/** After the game: the winning side is shown over the middle of the circle, and across the audience's screens. */
+	/**
+	 * After the game: the winning side is shown over the middle of the circle, once the grimoire lies open there, and
+	 * across the audience's screens with it.
+	 */
 	default void gameOver(boolean goodWon, Collection<UUID> audience) {
 	}
 
 	/**
-	 * After the game: shows everyone these characters at their seats, one after another round the circle (a single
-	 * one at once). Each token turns face up when its reveal's light lands on the seat, and the stand-in there gets up, acts
-	 * the character out, and shows its side. Every stage says when each token has turned ({@link #tokensTurned}),
-	 * whether or not it has a circle to show it on: the grimoires turn them then.
+	 * After the game: shows everyone these characters at their seats, one after another round the circle, from when
+	 * their tokens lie over their seats (at once, if they do already). Each token turns face up when its reveal's light
+	 * lands on the seat, and the stand-in there gets up, acts the character out, and shows its side. Every stage says
+	 * when each token has turned ({@link #tokensTurned}), whether or not it has a circle to show it on: the grimoires turn
+	 * them then.
 	 */
 	void reveal(List<Reveal> reveals);
 

@@ -74,7 +74,9 @@ class StageTimeTest {
 		stages().forEach((which, stage) -> {
 			stage.revealBegins(seats(), List.of());
 			stage.reveal(reveals(4));
-			ticks(stage, Ending.REVEAL_LAND - 1);
+			// On a circle the reveal waits for its token, the fourth out of the book, to lie over the seat.
+			int out = which.equals("a circle") ? Ending.tokensSettled(4) : 0;
+			ticks(stage, out + Ending.REVEAL_LAND - 1);
 			assertEquals(List.of(), stage.tokensTurned(), which);
 			ticks(stage, 1);
 			assertEquals(List.of(4), stage.tokensTurned(), which);
@@ -99,7 +101,7 @@ class StageTimeTest {
 		stage.reveal(reveals(1, 2, 3));
 		Map<Integer, Integer> turned = new HashMap<>();
 		Map<Integer, Integer> landed = new HashMap<>();
-		for (int tick = 1; tick <= Ending.REVEAL_LAND + 2 * Ending.REVEAL_EVERY + 1; tick++) {
+		for (int tick = 1; tick <= Ending.tokensSettled(3) + Ending.REVEAL_LAND + 2 * Ending.REVEAL_EVERY + 1; tick++) {
 			commands.clear();
 			stage.tick();
 			for (int seat : stage.tokensTurned()) {
@@ -121,7 +123,8 @@ class StageTimeTest {
 		stages().forEach((which, stage) -> {
 			stage.revealBegins(seats(), List.of());
 			stage.reveal(reveals(1, 2, 3));
-			ticks(stage, Ending.REVEAL_LAND);
+			int out = which.equals("a circle") ? Ending.tokensSettled(3) : 0;
+			ticks(stage, out + Ending.REVEAL_LAND);
 			assertEquals(List.of(1), stage.tokensTurned(), which);
 			stage.clear();
 			ticks(stage, 3 * Ending.REVEAL_EVERY);

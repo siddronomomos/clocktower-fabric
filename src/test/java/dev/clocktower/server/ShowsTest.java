@@ -1333,6 +1333,84 @@ class ShowsTest {
 		assertTrue(commands.contains("execute as " + p(1).id() + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
 	}
 
+	/** Whether the grimoires show this seat's character: its token has turned over in them. */
+	private boolean turnedOver(int seatId) {
+		return chat.lastState(p(1).id()).seats().stream().filter(seat -> seat.id() == seatId).findFirst().orElseThrow().revealed() != null;
+	}
+
+	@Test
+	void whoWonAndARevealShownAsTheGameEndsWaitForTheBookAndTheToken() {
+		// In the moment the game ends, the Storyteller shows that evil won and turns Player4's token over: the book has yet
+		// to come up, and the token to fly out of it.
+		controller.declareWinner(host, "evil", null);
+		int ended = commands.now();
+		controller.handleAction(host, new Action.ShowResult());
+		controller.handleAction(host, new Action.RevealCharacter(4));
+		int turned = -1;
+		while (commands.now() < ended + Ending.tokensSettled(5) + Ending.REVEAL_TICKS) {
+			ticks(1);
+			if (turned < 0 && turnedOver(4)) {
+				turned = commands.now();
+			}
+		}
+		// Who won rises out of the book once it lies open, and is across everyone's screen with it; the pages turn red.
+		int open = ended + Ending.BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS;
+		String red = "execute as @e[tag=ct_book_e_pages] run data merge entity @s {block_state:\"minecraft:smooth_red_sandstone\"}";
+		assertTrue(commands.indexOf(red) > commands.indexOf(commands.summons("ct_book_e_pages").getFirst()), "the pages turn red once there is a book");
+		assertEquals(open, commands.firstTick(red), "as it lies open");
+		assertEquals(open, commands.firstTick("\"ct_ending_banner_side\""), "the winner rises out of the open book");
+		assertEquals(open, commands.firstTick("execute as " + p(1).id() + " run title @s title {text:\"EVIL\""), "and is across the screens with it");
+		// Player4 is shown once their token lies over their seat (their name is under it as it gets there): the light
+		// comes down, and the figure gets up under it.
+		int there = commands.firstTick("\"ct_ending_s4_name\"");
+		assertTrue(commands.firstTick("\"ct_ending_s4_beam\"") >= there, "the light comes down once the token is there");
+		int lands = commands.firstTick("\"ct_ending_s4_figure\"");
+		assertTrue(lands > there, "and the figure gets up");
+		// The token turns face up once it is out of the book, and stays so: the character's icon, then in its side's colours.
+		String picture = "execute as @e[tag=ct_ending_s4_icon] run data merge entity @s {text:{text:\"";
+		List<String> pictures = commands.matching(picture);
+		assertTrue(commands.indexOf(pictures.getFirst()) > commands.indexOf(commands.summons("ct_ending_s4_icon").getFirst()), "face up once it is out");
+		assertTrue(pictures.getFirst().startsWith(picture + Tokens.icon("imp", "demon", "n").text() + "\""), pictures.getFirst());
+		assertTrue(pictures.getLast().startsWith(picture + Tokens.icon("imp", "demon", "e").text() + "\""), pictures.getLast());
+		// In the grimoires it turns over as its light lands.
+		assertEquals(lands, turned, "the grimoires turn it as the figure gets up at the seat");
+	}
+
+	@Test
+	void remainingPlayersShownAsTheGameEndsBeginOnceEveryTokenIsOut() {
+		controller.declareWinner(host, "good", null);
+		int ended = commands.now();
+		controller.handleAction(host, new Action.RevealAll());
+		ticks(Ending.tokensSettled(5) + 4 * Ending.REVEAL_EVERY + Ending.REVEAL_LAND);
+		// One after another round the circle, from the moment the last token lies over its seat.
+		for (int seat = 1; seat <= 5; seat++) {
+			assertEquals(ended + Ending.tokensSettled(5) + (seat - 1) * Ending.REVEAL_EVERY, commands.firstTick("\"ct_ending_s" + seat + "_beam\""), "seat " + seat);
+			assertTrue(turnedOver(seat), "seat " + seat);
+		}
+	}
+
+	@Test
+	void whoWonAndARevealShownOnceTheTokensAreOutBeginAtOnce() {
+		controller.declareWinner(host, "evil", null);
+		ticks(Ending.tokensSettled(5));
+		int clicked = commands.now();
+		controller.handleAction(host, new Action.ShowResult());
+		controller.handleAction(host, new Action.RevealCharacter(4));
+		int turned = -1;
+		while (commands.now() < clicked + Ending.REVEAL_LAND) {
+			ticks(1);
+			if (turned < 0 && turnedOver(4)) {
+				turned = commands.now();
+			}
+		}
+		assertEquals(clicked, commands.firstTick("execute as " + p(1).id() + " run title @s title {text:\"EVIL\""), "across the screens at once");
+		assertEquals(clicked + 1, commands.firstTick("\"ct_ending_banner_side\""), "over the circle in the next tick");
+		assertEquals(clicked + 1, commands.firstTick("execute as @e[tag=ct_book_e_pages] run data merge entity @s {block_state:\"minecraft:smooth_red_sandstone\"}"));
+		assertEquals(clicked + 1, commands.firstTick("\"ct_ending_s4_beam\""), "the light comes down on Player4's seat in the next tick");
+		assertEquals(clicked + Ending.REVEAL_LAND, commands.firstTick("\"ct_ending_s4_figure\""), "and lands there half a second after the click");
+		assertEquals(clicked + Ending.REVEAL_LAND, turned, "as the token turns over in the grimoires");
+	}
+
 	@Test
 	void aRevealedCharactersNameAndClip() {
 		// A long name is written on two lines under its token, broken at the space nearest its middle.

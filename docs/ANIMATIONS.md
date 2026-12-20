@@ -290,10 +290,13 @@ Grimoire*, or *Confirm win*):
 - **Game result** shows who won (see [the result](#the-result));
 - **a click on a player** in the grimoire reveals them (in any order, before the result or after it), and
   **Remaining players** reveals all the rest, one after another round the circle;
+- what is clicked before the book and the tokens are out waits for them: a player's reveal for their token to lie
+  over their chair, *Remaining players* for every token, and the result for the book to lie open (the words on
+  everyone's screen with it);
 - when everyone has been revealed and the result shown, they all take their bow (see
   [the curtain call](#the-curtain-call));
-- until anything has been shown, the reveal's *Cancel* takes the ending back: everything of it goes from the
-  square, everyone sits down again, and the game goes on;
+- until the Storyteller clicks anything of it, the reveal's *Cancel* takes the ending back: everything of it goes
+  from the square, everyone sits down again, and the game goes on;
 - *Close* (the reveal's third button from then on) clears it all away and gives everyone their game mode back. It
   reveals nobody more: whoever wasn't revealed stays hidden, and nobody's character is ever written in the chat.
 
@@ -328,10 +331,10 @@ circle. The tokens in the grimoires turn over in step with it, one at a time.
 
 ### The result
 
-When the Storyteller presses **Game result**, light shoots up out of the book, and the winner rises out of it with
-the light and grows over the middle of the circle, written as the app writes it over its table: **GOOD** in blue or
-**EVIL** in orange-red, in great letters, and **HAS WON!** under it in white (and the same is on everyone's screen for
-a moment). Everyone is turned to look up at it, and back down when the rockets have burst. **Ten rockets** go up from outside the ring of chairs, one after another, a different place each time,
+When the Storyteller presses **Game result** (and the book lies open), light shoots up out of the book, and the
+winner rises out of it with the light and grows over the middle of the circle, written as the app writes it over its
+table: **GOOD** in blue or **EVIL** in orange-red, in great letters, and **HAS WON!** under it in white (and the same
+is on everyone's screen for a moment). Everyone is turned to look up at it, and back down when the rockets have burst. **Ten rockets** go up from outside the ring of chairs, one after another, a different place each time,
 and burst overhead in the winner's colours: blue, white and sea green for good, with bells; red, orange and black for
 evil, with thunder, and **the book's pages turn red**.
 

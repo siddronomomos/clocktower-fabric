@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -236,6 +237,10 @@ final class Ending extends Show {
 	private int tokens;
 	private Boolean goodWon;
 
+	/** When the book lies open, and each token over its seat (by the stage's clock): what is shown waits for them. */
+	private long bookOpen;
+	private final Map<Integer, Long> tokenOut = new HashMap<>();
+
 	/** The last of what is being shown is over by then: the curtain call waits for it. */
 	private long busyUntil;
 	private boolean curtainCalled;
@@ -245,6 +250,8 @@ final class Ending extends Show {
 		revealed.clear();
 		tokens = 0;
 		goodWon = null;
+		bookOpen = 0;
+		tokenOut.clear();
 		busyUntil = 0;
 		curtainCalled = false;
 	}
@@ -316,6 +323,7 @@ final class Ending extends Show {
 		// The book comes up, shut, and falls open.
 		book.rises(BOOK_FROM);
 		book.opens(BOOK_OPENS);
+		bookOpen = stage.now() + BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS;
 
 		// The tokens fly out of it, up and over to their seats, each a note higher than the one before.
 		List<SeatView> placed = seats.stream().filter(seat -> spot(seat) != null).toList();
@@ -328,6 +336,7 @@ final class Ending extends Show {
 			String tag = tokenTag(seat);
 			int leave = TOKENS_FROM + i * TOKEN_EVERY;
 			int arrive = leave + TOKEN_FLIGHT;
+			tokenOut.put(seat.seatId(), stage.now() + tokensSettled(i + 1));
 			double pitch = 0.6 + 0.9 * i / Math.max(1, count - 1);
 			double[] to = s.point(0, 0, TOKEN_HEIGHT);
 			double[] top = {from[0] + (to[0] - from[0]) * 0.4, to[1] + 1.1, from[2] + (to[2] - from[2]) * 0.4};
@@ -392,9 +401,14 @@ final class Ending extends Show {
 	 * good with bells, for evil with thunder, and the book's pages turn red). Everyone who has been revealed reacts:
 	 * the winners' tokens rise and the losers' go dull, and their figures do as the animation pack has winners and
 	 * losers do. Those revealed later react when their side has shown. Across the {@code audience}'s screens, circle
-	 * or not, it is written as the app writes it over its table: the side, and "HAS WON!" under it.
+	 * or not, it is written as the app writes it over its table: the side, and "HAS WON!" under it. Shown before the
+	 * book lies open, all of it waits until it does, the words across the screens too.
 	 */
 	void gameOver(boolean goodWon, Collection<UUID> audience) {
+		if (stage.now() < bookOpen) {
+			stage.cue((int) (bookOpen - stage.now()), () -> gameOver(goodWon, audience));
+			return;
+		}
 		audience.forEach(id -> stage.title(id, sideWord(goodWon), HAS_WON, sideColour(goodWon), RESULT_WORDS));
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
@@ -509,13 +523,22 @@ final class Ending extends Show {
 	 * take their bow ({@link #curtainCall}).
 	 *
 	 * <p>"Remaining players" reveals them one after another round the circle, each {@link #REVEAL_EVERY} after the one
-	 * before.
+	 * before. The first begins after {@code wait} ticks ({@link #untilTokensOut}).
 	 */
-	void reveal(List<Stage.Reveal> reveals) {
+	void reveal(List<Stage.Reveal> reveals, int wait) {
 		for (int i = 0; i < reveals.size(); i++) {
 			Stage.Reveal r = reveals.get(i);
-			reveal(r.seat(), r.roleId(), r.character(), r.type(), r.good(), startsAt(i));
+			reveal(r.seat(), r.roleId(), r.character(), r.type(), r.good(), wait + startsAt(i));
 		}
+	}
+
+	/**
+	 * How many ticks these reveals wait for their tokens to lie over their seats: one player for their own token,
+	 * "Remaining players" for all of theirs. None once they do, nor when the game ended with no circle to show them.
+	 */
+	int untilTokensOut(List<Stage.Reveal> reveals) {
+		long out = reveals.stream().mapToLong(r -> tokenOut.getOrDefault(r.seat().seatId(), 0L)).max().orElse(0);
+		return (int) Math.max(0, out - stage.now());
 	}
 
 	private void reveal(SeatView seat, String roleId, String character, String type, boolean good, int delay) {
