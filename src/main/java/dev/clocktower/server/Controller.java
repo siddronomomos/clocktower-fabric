@@ -2127,7 +2127,9 @@ public final class Controller {
 				+ CircleStage.num(settings.circle().radiusFor(session == null ? 8 : session.game.seats().size())) + ").");
 			if (session != null) {
 				flush();
-				stage.seatEveryone(seatViews());
+				if (!session.town.atHome()) {
+					stage.seatEveryone(seatViews());
+				}
 			}
 		});
 	}
@@ -2217,7 +2219,9 @@ public final class Controller {
 					applySettings(settings.withCircle(settings.circle().withSeat(index, clear ? null : standingAt(actor, "A seat").blockMiddle())));
 					reply(actor, Line.Kind.FEEDBACK, clear ? seat + " is on the circle again." : seat + " is here now.");
 					flush();
-					stage.seatEveryone(seatViews());
+					if (!session.town.atHome()) {
+						stage.seatEveryone(seatViews());
+					}
 				}
 				case "home" -> {
 					applySettings(settings.withCircle(settings.circle().withHome(index, clear ? null : homeHere(actor))));

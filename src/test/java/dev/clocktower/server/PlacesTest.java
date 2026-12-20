@@ -160,6 +160,41 @@ class PlacesTest {
 	}
 
 	@Test
+	void aSeatsPlaceOrTheCircleSetWhileEveryoneIsAtHomeMovesNobody() {
+		// Every seat has a home but seat 5: its player stays put in the circle, seated, when everyone goes home.
+		for (int i = 0; i < 4; i++) {
+			standAt(20 + 4 * i, 64, 20, 0);
+			controller.handleAction(host, new Action.SetTownSpot("home", i, false));
+		}
+		controller.handleAction(host, new Action.SeatEveryone());
+		controller.handleAction(host, new Action.EveryoneHome());
+		assertTrue(chat.received(host.id(), "These seats have no home spot, so their players stayed put: 5 (Player5)."));
+
+		commands.clear();
+		standAt(10.2, 70.9, -4.7);
+		controller.handleAction(host, new Action.SetTownSpot("seat", 1, false));
+		assertTrue(commands.stream().anyMatch(c -> c.contains("summon minecraft:cushion 10.5 70.28 -4.5") && c.contains("\"ct_s2\"")),
+			"seat 2 is where the Storyteller stood");
+		for (Actor player : players) {
+			assertEquals(List.of(), commands.matching(player.id().toString()), player.name() + " isn't moved by the seat");
+		}
+
+		commands.clear();
+		standAt(-6, 64, 3);
+		controller.handleAction(host, new Action.BuildCircleHere());
+		assertTrue(commands.stream().anyMatch(c -> c.contains("summon minecraft:cushion -5.5 64.28 0.5") && c.contains("\"ct_s1\"")),
+			"the circle is round where the Storyteller stands now");
+		for (Actor player : players) {
+			assertEquals(List.of(), commands.matching(player.id().toString()), player.name() + " isn't moved by the circle");
+		}
+
+		controller.handleAction(host, new Action.SeatEveryone());
+		for (Actor player : players) {
+			assertFalse(commands.seating(player.id()).isEmpty(), "the town square seats " + player.name());
+		}
+	}
+
+	@Test
 	void theStorytellerAndPeopleWatchingFollowAPlayerButPlayersCant() {
 		controller.handleAction(host, new Action.Follow(2));
 		assertEquals(2, chat.lastState(host.id()).following());

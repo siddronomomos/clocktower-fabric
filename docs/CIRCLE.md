@@ -51,7 +51,9 @@ menu): a row for each seat number, with a button for each spot. Stand at the spo
 beside a spot clears it.
 
 - **Its place**: the seat moves to where you stand. The cushion, chair, label and vote number go there. Players are
-  seated there, and the clock's hands point at it from the town square.
+  seated there, and the clock's hands point at it from the town square. While everyone is at home, neither this nor
+  *Build circle here* seats anyone, and a player still sitting in the circle (their seat has no home spot) gets up as
+  the circle is laid again.
 - **Seats on circle** (cog) puts every seat back on the circle.
 - **Home spot**: where that seat's player is sent at night (and where you land when you teleport to them at home).
   It keeps the way you look when you set it, and the player arrives looking that way: so look into the room, or at
