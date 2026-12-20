@@ -429,9 +429,10 @@ class CircleAndClockTest {
 		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
 		controller.handleAction(host, new Action.ConfirmWin());
 		commands.clear();
-		ticks(Execution.END + 5);
+		ticks(Execution.END + Ending.BOOK_OPENS);
 		assertTrue(commands.contains("team add ct_good"), "the end of the game is shown");
 		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and the execution is over");
+		assertFalse(commands.summons(GrimoireBook.BOOK).isEmpty(), "the book has come up");
 		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
 			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
 			assertFalse(commands.matching(sight + "0f}").isEmpty(), part);
@@ -467,7 +468,8 @@ class CircleAndClockTest {
 		controller.handleAction(host, new Action.ConfirmWin());
 		ticks(10);
 		commands.clear();
-		// The execution and the end of the game both hid the clock: both are cut, and the circle is laid again as it was.
+		// The execution hid the clock, and the end of the game waits for it: the execution is cut, and the circle is laid
+		// again as it was.
 		controller.handleAction(host, new Action.CancelReveal());
 		assertEquals(1, commands.summons("ct_hand").size(), "the clock is laid again");
 		assertEquals(List.of(), commands.matching("{view_range:0f}"), "in sight");
@@ -611,6 +613,51 @@ class CircleAndClockTest {
 		commands.clear();
 		ticks(Execution.END + 5);
 		assertEquals("", cushion(commands, 2), "nothing changes it while they are watched");
+	}
+
+	@Test
+	void theEndOfTheGameWaitsUntilTheExecutionThatBroughtItIsAllButOver() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		int begins = commands.now() + Execution.END - 1;
+		commands.clear();
+		// Before the axe falls, the Storyteller confirms the win, shows who won, and turns Player1's token over.
+		controller.handleAction(host, new Action.ConfirmWin());
+		controller.handleAction(host, new Action.ShowResult());
+		controller.handleAction(host, new Action.RevealCharacter(1));
+		String words = "execute as " + p(2).id() + " run title @s title {text:\"";
+		String placed = "execute as " + p(2).id() + " unless entity @s[tag=!ct_gm_survival,tag=!ct_gm_adventure,tag=!ct_gm_creative] "
+			+ "in minecraft:overworld anchored eyes run tp @s ";
+		ticks(Execution.END - 2);
+		// Nothing of it is seen while the execution plays: it would give its end away, and the book would come up through it.
+		assertEquals(List.of(), commands.matching(words), "no words across anyone's screen");
+		assertEquals(1, commands.matching(placed).size(), "everyone is still at the execution's camera");
+		assertEquals(List.of(), commands.matching(Ending.ENDING), "nothing of the ending is in the square");
+		ticks(1);
+		// A tick before the execution's end it begins: everyone is put at their own seat, and reads that the game has ended.
+		assertEquals(List.of(words + "Grimoire reveal\",color:\"gold\",bold:true}"), commands.matching(words));
+		assertEquals(2, commands.matching(placed).size(), "everyone is at their own seat now");
+		assertTrue(commands.contains("team add ct_good"));
+		assertEquals(List.of(), commands.matching("kill @e[tag=ct_exec]"), "the execution isn't cleared away yet");
+		ticks(1);
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "it is a tick later");
+		ticks(1);
+		// So the end of the game has everyone before the execution would have sat them down.
+		assertEquals(List.of(), commands.seating(p(2).id()), "nobody sits down in between");
+		assertEquals(List.of(), commands.matching(whisked("ct_standin_s2")), "and no stand-in leaves its seat");
+		// What was clicked meanwhile comes as ever: who won once the book lies open, Player1 once their token is out.
+		int turned = -1;
+		while (commands.now() < begins + Ending.tokensSettled(1) + Ending.REVEAL_LAND) {
+			ticks(1);
+			if (turned < 0 && chat.lastState(p(2).id()).seats().getFirst().revealed() != null) {
+				turned = commands.now();
+			}
+		}
+		assertEquals(begins + Ending.BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS, commands.firstTick(words + "GOOD\""), "who won");
+		int lands = commands.firstTick("\"ct_ending_s1_figure\"");
+		assertTrue(commands.firstTick("\"ct_ending_s1_beam\"") >= commands.firstTick("\"ct_ending_s1_name\""), "the light comes once the token is out");
+		assertEquals(lands, commands.firstTick("execute as @e[tag=ct_ending_s1_icon] run data merge entity @s {text:{text:\""), "face up as it lands");
+		assertEquals(lands, turned, "and in the grimoires");
 	}
 
 	@Test

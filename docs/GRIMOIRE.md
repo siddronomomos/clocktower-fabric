@@ -194,7 +194,9 @@ changes while it is open). Nothing in it can be clicked, and the Demon's bluffs 
 - the phase is **Grimoire reveal**, the table darkens, and the tabs down both edges are away;
 - **every token lies face down**, yours too: a token's back, with the mod's mark on it;
 - in the world everyone watches as a spectator, the grimoire comes up in the middle of the circle as a great book and
-  opens, and a token flies out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)).
+  opens, and a token flies out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)). If an
+  execution is being shown, the world waits until it ends, and what you click of the reveal meanwhile waits with it,
+  in the world and across the screens.
 
 Nothing has been shown yet. In the middle of your table is the reveal's box, as the app has it: *Reveal the game
 result and each player by clicking on their token. You can mouse over the token to peek at their character.* with its

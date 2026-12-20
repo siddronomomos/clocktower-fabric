@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What a stage keeps of the shows' time: when the chat may say how an execution ended and when each revealed token
- * turns over (both for the controller to ask), and when each of last night's shows begins.
+ * turns over (both for the controller to ask), when each of last night's shows begins, and when the end of the game
+ * does while an execution is being shown.
  */
 class StageTimeTest {
 	private static final Settings PLACED = Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0));
@@ -211,6 +212,20 @@ class StageTimeTest {
 		assertTrue(cancelled.chatWaits());
 		ticks(cancelled, 1);
 		assertFalse(cancelled.chatWaits());
+	}
+
+	@Test
+	void theEndOfTheGameWaitsForWhicheverExecutionEndsLater() {
+		CircleStage stage = circle();
+		execution(stage, ExecutionStyle.AXE);
+		ticks(stage, 40);
+		// A second execution while the first is still being shown, and with it the game is over.
+		execution(stage, ExecutionStyle.AXE);
+		stage.revealBegins(seats(), List.of());
+		ticks(stage, Execution.END - 2);
+		assertFalse(commands.contains("team add ct_good"), "the first is over, but the second is still being shown");
+		ticks(stage, 1);
+		assertTrue(commands.contains("team add ct_good"), "a tick before the second one's end");
 	}
 
 	@Test

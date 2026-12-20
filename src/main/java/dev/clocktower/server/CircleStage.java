@@ -604,21 +604,37 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
-		ending.revealBegins(seats, audience);
+		afterTheExecution(() -> ending.revealBegins(seats, audience));
 	}
 
 	@Override
 	public void gameOver(boolean goodWon, Collection<UUID> audience) {
-		ending.gameOver(goodWon, audience);
+		afterTheExecution(() -> ending.gameOver(goodWon, audience));
 	}
 
 	@Override
 	public void reveal(List<Reveal> reveals) {
-		// The tokens are to turn in the grimoires whether or not a show can be played for them; the turns wait, as the
-		// shows do, for a token still on its way to its seat.
-		int wait = ending.untilTokensOut(reveals);
-		turns.reveal(now + wait, reveals);
-		ending.reveal(reveals, wait);
+		afterTheExecution(() -> {
+			// The tokens are to turn in the grimoires whether or not a show can be played for them; the turns wait, as the
+			// shows do, for a token still on its way to its seat.
+			int wait = ending.untilTokensOut(reveals);
+			turns.reveal(now + wait, reveals);
+			ending.reveal(reveals, wait);
+		});
+	}
+
+	/**
+	 * While an execution is being shown, a part of the end of the game waits until a tick before that show ends: it
+	 * gives nothing of the execution away, and comes up through nothing of it. A tick before, so that the stand-ins stay
+	 * in their chairs and the voting clock stays out of sight.
+	 */
+	private void afterTheExecution(Runnable part) {
+		long ends = playing.stream().filter(show -> Execution.EXEC.equals(show.props)).mapToLong(show -> show.ends).max().orElse(now);
+		if (ends - 1 > now) {
+			cue((int) (ends - 1 - now), part);
+		} else {
+			part.run();
+		}
 	}
 
 	@Override
@@ -654,6 +670,8 @@ public final class CircleStage implements Stage {
 		private final List<Integer> taken = new ArrayList<>();
 		/** The seats of the players it has its own figure of: none of them gets a stand-in. */
 		private final Set<Integer> figures = new HashSet<>();
+		/** The tag of whatever it puts in the world, which goes at its end ({@link CircleStage#over}). */
+		private String props;
 		private boolean holdsLook;
 		private boolean ended;
 
@@ -771,6 +789,7 @@ public final class CircleStage implements Stage {
 	 * another show about that seat is still to end, and so is the voting clock unless another show hides it.
 	 */
 	void over(Playing show, String props) {
+		show.props = props;
 		cue((int) (show.ends - now), () -> {
 			Show.clearAway(props).forEach(this::run);
 			clock.inSight(true);

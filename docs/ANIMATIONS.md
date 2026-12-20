@@ -276,7 +276,7 @@ gear); with it off, a revived player is simply alive again.
 ## The end of the game: the grimoire's reveal
 
 The end works as it does in the app, in the world, and grander. When the Storyteller says who won (*Reveal
-Grimoire*, or *Confirm win*):
+Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that show ends:
 
 - everyone becomes a spectator, free to fly round, with a stand-in in each chair, until the game is closed. They
   watch from a step into the circle in front of their own seat, and the show turns them to what happens. Their
@@ -295,10 +295,16 @@ Grimoire*, or *Confirm win*):
   everyone's screen with it);
 - when everyone has been revealed and the result shown, they all take their bow (see
   [the curtain call](#the-curtain-call));
-- until the Storyteller clicks anything of it, the reveal's *Cancel* takes the ending back: everything of it goes
-  from the square, everyone sits down again, and the game goes on;
+- the reveal's *Cancel* takes the ending back: everything of it goes from the square, everyone sits down again, and
+  the game goes on. It does so until the Storyteller turns a token over or shows who won, even if that click still
+  waits for an execution to end;
 - *Close* (the reveal's third button from then on) clears it all away and gives everyone their game mode back. It
   reveals nobody more: whoever wasn't revealed stays hidden, and nobody's character is ever written in the chat.
+
+**An execution is watched to its end first.** While one is being shown, nothing of the end of the game is in the
+square or across the screens: it all begins as the execution's show ends. Nobody is taken from the execution before
+it is over, and the book doesn't come up through it. What the Storyteller clicks meanwhile waits with it, and then
+for the book and the tokens, as above.
 
 ### A reveal
 
