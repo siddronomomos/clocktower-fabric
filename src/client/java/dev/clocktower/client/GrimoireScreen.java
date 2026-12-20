@@ -2835,12 +2835,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		for (Placed p : placedChips) {
 			if (x >= p.x() && x < p.x() + p.w() && y >= p.y() && y < p.y() + p.h()) {
 				boolean shift = event.hasShiftDown();
-				if (button == RIGHT || shift) {
-					if (!lookOnly) {
+				if (!lookOnly) {
+					if (button == RIGHT || shift) {
 						chipAltClicked(p.chip(), shift);
+					} else if (button == LEFT) {
+						dragging = p;
 					}
-				} else if (button == LEFT) {
-					dragging = p;
 				}
 				return true;
 			}
@@ -2910,7 +2910,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			Integer seat = seatAt(event.x(), event.y());
 			Chip chip = dragging.chip();
 			dragging = null;
-			if (seat != null && seat != chip.seatId() && !Gestures.lookOnly(ClientState.state())) {
+			if (seat != null && seat != chip.seatId()) {
 				chipMoved(chip, seat);
 			}
 			return true;

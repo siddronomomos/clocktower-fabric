@@ -346,10 +346,13 @@ final class EdgeTabs {
 				token(g, character, Icons.usualTeam(character), tx, y, tile);
 				Ui.centred(g, Ui.fit(character.name(), (int) ((tile + 2) / 0.5f)), tx + tile / 2, y + tile + 2, 0.5f, Ui.TEXT, false);
 			}
+			if (lookOnly) {
+				// A grimoire that is only looked at has no bluffs to choose: its places offer nothing.
+				continue;
+			}
 			List<String> tip = character == null ? List.of("Click to choose a character")
 				: List.of(character.name(), character.ability(), "Click to change it; right-click to empty it");
-			hits.add(new Hit(tx, y, tile, tile + 8, lookOnly ? null : () -> host.bluffClicked(slot, false),
-				lookOnly ? null : () -> host.bluffClicked(slot, true), tip, character));
+			hits.add(new Hit(tx, y, tile, tile + 8, () -> host.bluffClicked(slot, false), () -> host.bluffClicked(slot, true), tip, character));
 		}
 		y += tile + 12;
 		return small(g, host.bluffsNote(), x, y, w, Ui.TEXT_DIM);
