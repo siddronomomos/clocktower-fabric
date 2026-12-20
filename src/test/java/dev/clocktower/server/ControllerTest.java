@@ -335,6 +335,39 @@ class ControllerTest {
 	}
 
 	@Test
+	void aNewGameOverOneThatIsOverClosesItAsItsStorytellerWould() {
+		VoiceTest.FakeVoice voice = new VoiceTest.FakeVoice();
+		controller.attachVoice(voice);
+		Commands commands = new Commands();
+		controller.attachStage(new RecordingStage(controller.settings(), commands));
+		fixedFivePlayerGame();
+		controller.next(host);
+		controller.handleAction(host, new Action.DeclareWinner("evil", null));
+		// A script nobody has is refused before anything happens to the game that is over.
+		controller.newGame(otherHost, "nonexistent");
+		assertTrue(chat.texts(otherHost.id(), Line.Kind.ERROR).getLast().startsWith("There is no script called"));
+		assertTrue(controller.isStoryteller(host.id()), "the game that is over is still Host's");
+		assertFalse(voice.removed);
+		assertFalse(chat.received(p(1).id(), "The Evil team has won!"));
+		// Another host starts the next game over this one's ending: it is closed first, as its Storyteller would close it.
+		commands.clear();
+		controller.newGame(otherHost, "tb");
+		for (int i = 1; i <= 5; i++) {
+			List<String> lines = chat.texts(p(i).id());
+			assertEquals(1, lines.stream().filter(t -> t.equals("The Evil team has won!")).count(), "Player" + i + ": " + lines);
+		}
+		assertEquals("The game is closed. The players were not shown 5 players' characters.", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast(),
+			"only its own Storyteller is reminded of whoever they didn't show");
+		assertFalse(chat.received(otherHost.id(), "The game is closed."));
+		assertTrue(voice.removed, "Clocktower's voice groups go");
+		for (Actor who : List.of(host, p(1), p(2), p(3), p(4), p(5))) {
+			assertFalse(commands.matching("execute as " + who.id() + " run clear @s ").isEmpty(), "the items are taken back from " + who.name());
+		}
+		assertTrue(controller.isStoryteller(otherHost.id()), "and the next game is started");
+		assertEquals(List.of(), logged);
+	}
+
+	@Test
 	void theStorytellerCanTakeAnEndingBackUntilAnyOfItIsShown() {
 		fixedFivePlayerGame();
 		controller.next(host);

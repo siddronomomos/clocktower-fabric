@@ -397,5 +397,6 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     chat, and closing the game reveals nobody more (only the Storyteller is reminded of how many were left hidden).
     The chat says what the app's log says: that the game has ended, and, with the result (or when the game is
     closed), which team won. Until anything of it has been clicked the Storyteller can take the ending back, and
-    the game goes on from the phase it was in. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
-    `Controller.cancelReveal`, `Controller.endGame`; `Game.announceResult`, `Game.cancelEnding`)
+    the game goes on from the phase it was in. A host who starts a new game over one that is over closes it first,
+    as its Storyteller would. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
+    `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`, `Game.cancelEnding`)

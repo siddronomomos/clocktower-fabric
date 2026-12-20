@@ -649,11 +649,7 @@ public final class Controller {
 				game.useScript(script);
 			}
 			if (session != null) {
-				rememberCircle(session.game);
-				// The last game's shows are cut with it: what its town waited to hear of an execution, it hears now.
-				tellHeld(session);
-				stage.clear();
-				lastView = null;
+				closeGame();
 			}
 			session = created;
 			watchers.remove(actor.id());
@@ -668,27 +664,33 @@ public final class Controller {
 	public void endGame(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Game game = session.game;
-			if (game.phase() != Phase.ENDED) {
-				game.announce("The Storyteller has ended the game.");
-			} else {
-				// As the app's log has it once its reveal is closed: who won is there to read, shown or not.
-				game.announceResult();
-			}
-			// Closing the game reveals nobody more. Who was who is the Storyteller's to show, a click at a time: whoever
-			// they didn't click stays hidden, and nobody's character is written in the chat. Only they are reminded.
-			String untold = untold(game);
-			flush();
-			// The shows are cut as the game closes: what the town waited to hear of an execution, it hears now.
-			tellHeld(session);
-			takeItems();
-			rememberCircle(game);
-			session = null;
-			voice.removeOwnGroups();
-			stage.clear();
-			lastView = null;
-			reply(actor, Line.Kind.FEEDBACK, "The game is closed." + untold);
+			closeGame();
 		});
+	}
+
+	/** Closes the game, whoever closes it: its Storyteller, or a host who starts the next game over its ending. */
+	private void closeGame() {
+		Session closing = session;
+		Game game = closing.game;
+		if (game.phase() != Phase.ENDED) {
+			game.announce("The Storyteller has ended the game.");
+		} else {
+			// As the app's log has it once its reveal is closed: who won is there to read, shown or not.
+			game.announceResult();
+		}
+		// Closing the game reveals nobody more. Who was who is the Storyteller's to show, a click at a time: whoever
+		// they didn't click stays hidden, and nobody's character is written in the chat. Only they are reminded.
+		String untold = untold(game);
+		flush();
+		// The shows are cut as the game closes: what the town waited to hear of an execution, it hears now.
+		tellHeld(closing);
+		takeItems();
+		rememberCircle(game);
+		session = null;
+		voice.removeOwnGroups();
+		stage.clear();
+		lastView = null;
+		messenger.send(closing.storyteller, Line.of(Line.Kind.FEEDBACK, "The game is closed." + untold));
 	}
 
 	private void rememberCircle(Game game) {
@@ -2603,8 +2605,8 @@ public final class Controller {
 	}
 
 	/**
-	 * For the Storyteller who closes a game: how many players' characters were never shown to everyone, as the end of
-	 * a line, or nothing.
+	 * For the Storyteller of a game that is closed: how many players' characters were never shown to everyone, as the
+	 * end of a line, or nothing.
 	 */
 	private String untold(Game game) {
 		long hidden = game.seats().stream().filter(this::unrevealed).count();

@@ -716,7 +716,7 @@ class CircleAndClockTest {
 		// Over the ending, someone else hosts a game: the last one's ending goes, and the execution with it.
 		Actor next = new Actor(UUID.randomUUID(), "NextHost", true);
 		controller.newGame(next, "tb");
-		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.");
+		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!");
 		assertEquals(told, heardSince(p(1), before), "its town hears it now");
 		ticks(Execution.AXE_CHOP);
 		assertEquals(told, heardSince(p(1), before), "once");
@@ -744,11 +744,11 @@ class CircleAndClockTest {
 		controller.start(next);
 		// The last game's town heard how its execution ended as the next game was hosted, and the next game's lines are
 		// told as they are said: nothing waits for a show that was cut.
-		List<String> lastGame = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.");
+		List<String> lastGame = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!");
 		List<String> told = new ArrayList<>(lastGame);
 		told.add("The game begins. Night 1 falls.");
 		assertEquals(told, heardSince(p(1), before));
-		assertEquals(List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "NextHost is starting a game of Clocktower.",
+		assertEquals(List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!", "NextHost is starting a game of Clocktower.",
 			"The game begins. Night 1 falls."), chat.texts(next.id(), Line.Kind.PUBLIC), "who watched it heard it with its town");
 		ticks(Execution.AXE_CHOP);
 		assertEquals(told, heardSince(p(1), before), "nothing of the last game when the axe would have fallen");
