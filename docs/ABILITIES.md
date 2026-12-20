@@ -152,7 +152,7 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   gold over it, in a few words, **what may change it**:
   - the player is poisoned or drunk (a Poisoned or Drunk token on them, whoever placed it; or the Minstrel's token
     that makes everyone drunk);
-  - the Vortox is alive (for a Townsfolk);
+  - the Vortox is alive (for a Townsfolk: not for the Drunk, who only holds one);
   - the Spy is alive;
   - the Recluse is alive.
 

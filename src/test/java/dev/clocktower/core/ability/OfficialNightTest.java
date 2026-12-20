@@ -319,4 +319,14 @@ class OfficialNightTest {
 		t.game().kill(4, DeathCause.NIGHT_KILL);
 		assertFalse(Caveats.of(t.game(), t.seat(1)).stream().anyMatch(c -> c.contains("Spy")), "a dead Spy registers no more");
 	}
+
+	@Test
+	void theVortoxDoesNotChangeWhatATownsfolkWhoIsTheDrunkLearns() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = Table.of("washerwoman", "vortox", "chef", "spy", "recluse").game();
+		game.useScript(tb);
+		game.makeSecretly(3, tb.find("drunk").orElseThrow());
+		assertEquals(List.of("Vortox", "Spy", "Recluse"), Caveats.of(game, game.seat(1)));
+		assertEquals(List.of("Drunk", "Spy", "Recluse"), Caveats.of(game, game.seat(3)), "the Drunk only holds a Townsfolk");
+	}
 }

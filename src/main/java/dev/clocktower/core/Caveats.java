@@ -28,7 +28,7 @@ public final class Caveats {
 		if (!seat.hasRole()) {
 			return out;
 		}
-		if (seat.trueRole().type() == CharacterType.TOWNSFOLK && alive(game, VORTOX).isPresent()) {
+		if (game.characterOf(seat).type() == CharacterType.TOWNSFOLK && alive(game, VORTOX).isPresent()) {
 			out.add("Vortox");
 		}
 		if (alive(game, SPY).filter(spy -> spy.id() != seat.id()).isPresent()) {
