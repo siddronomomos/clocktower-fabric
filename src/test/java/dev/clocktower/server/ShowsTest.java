@@ -70,7 +70,7 @@ class ShowsTest {
 	@Test
 	void thePlayerWatchesTheirOwnExecutionAsASpectatorAndGetsTheirGameModeBack() {
 		String uuid = p(2).id().toString();
-		controller.execute(host, chat.seat("Player2"), true, "anvil");
+		controller.execute(host, chat.seat("Player2"), false, "anvil");
 		ticks(1);
 		// The voting clock lies at the centre, where the execution happens: it is out of sight until the show is over.
 		List<String> clock = List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre");
@@ -117,7 +117,7 @@ class ShowsTest {
 	void revivedThenExecutedAtOnceTheClockComesBackWhenBothShowsAreOver() {
 		controller.kill(host, chat.seat("Player2"));
 		controller.revive(host, chat.seat("Player2"));
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		String back = "execute as @e[tag=ct_hand] run data merge entity @s {view_range:1f}";
 		ticks(Revival.REVIVE_END + 1);
 		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
@@ -131,7 +131,7 @@ class ShowsTest {
 	void revivedThenExecutedAtOnceTheNameOverTheSeatComesBackWhenBothAreOver() {
 		controller.kill(host, chat.seat("Player2"));
 		controller.revive(host, chat.seat("Player2"));
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		String back = "execute as @e[tag=ct_label,tag=ct_s2] run data merge entity @s {view_range:1f}";
 		ticks(Revival.REVIVE_END + 1);
 		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
@@ -143,7 +143,7 @@ class ShowsTest {
 
 	@Test
 	void judgementSwapsTheBodyAndItsBonesBySizeAndMovesNeither() {
-		controller.execute(host, chat.seat("Player2"), true, "judgement");
+		controller.execute(host, chat.seat("Player2"), false, "judgement");
 		if (chat.lastState(host.id()).warning() != null) {
 			controller.confirm(host, chat.lastState(host.id()).warning().id());
 		}
@@ -166,7 +166,7 @@ class ShowsTest {
 
 	@Test
 	void theStandInIsRemovedWithoutADeathSceneOfItsOwn() {
-		controller.execute(host, chat.seat("Player2"), false, "anvil");
+		controller.execute(host, chat.seat("Player2"), true, "anvil");
 		ticks(Execution.END + 5);
 		// A survivor's stand-in mustn't fall over and puff into smoke when the show ends: it's whisked away first (too small
 		// to see, and far overhead), before the show's props are cleared away, and it with them.
@@ -184,7 +184,7 @@ class ShowsTest {
 
 	@Test
 	void theGuillotineTakesTheirHeadOffAndItRollsAway() {
-		controller.execute(host, chat.seat("Player2"), true, "guillotine");
+		controller.execute(host, chat.seat("Player2"), false, "guillotine");
 		ticks(Execution.END + 5);
 		String standIn = commands.matching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).findFirst().orElseThrow();
 		assertTrue(standIn.contains("pose:\"swimming\""), "laid on the plank: " + standIn);
@@ -210,7 +210,7 @@ class ShowsTest {
 
 		commands.clear();
 		controller.revive(host, chat.seat("Player2"));
-		controller.execute(host, chat.seat("Player2"), false, "guillotine");
+		controller.execute(host, chat.seat("Player2"), true, "guillotine");
 		controller.confirm(host, chat.lastState(host.id()).warning().id());
 		// They get up only once slid out of the lunette, and aren't moved while they get up: a mannequin takes a while to
 		// stand up from lying down, and moved meanwhile it would fly out of the guillotine half lying. But the moment they
@@ -259,7 +259,7 @@ class ShowsTest {
 	void theBladeIsToldHowFastToFallATickBeforeItFalls() {
 		// A client only uses a display's new glide time for moves it hears of afterwards. Set in the same tick as the
 		// move, the blade would fall as slowly as the guillotine rose, and land long after the head had dropped.
-		controller.execute(host, chat.seat("Player2"), true, "guillotine");
+		controller.execute(host, chat.seat("Player2"), false, "guillotine");
 		int told = -1;
 		int falls = -1;
 		int head = -1;
@@ -285,7 +285,7 @@ class ShowsTest {
 	void fireAndLightLeaveOnlyCharredBonesThatCrumble() {
 		for (String style : List.of("pyre", "judgement")) {
 			commands.clear();
-			controller.execute(host, chat.seat("Player3"), true, style);
+			controller.execute(host, chat.seat("Player3"), false, style);
 			if (chat.lastState(host.id()).warning() != null) {
 				controller.confirm(host, chat.lastState(host.id()).warning().id());
 			}
@@ -306,7 +306,7 @@ class ShowsTest {
 	void anOfflinePlayersStandInStillPlaysButNobodyIsMadeASpectator() {
 		controller.playerLeft(p(4).id());
 		commands.clear();
-		controller.execute(host, chat.seat("Player4"), false, "axe");
+		controller.execute(host, chat.seat("Player4"), true, "axe");
 		ticks(Execution.END + 5);
 		List<String> standIns = commands.matching("\"ct_condemned\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).toList();
 		assertEquals(1, standIns.size());
@@ -333,7 +333,7 @@ class ShowsTest {
 		controller.start(host);
 		controller.next(host);
 		commands.clear();
-		controller.execute(host, chat.seat(odd.name()), true, "guillotine");
+		controller.execute(host, chat.seat(odd.name()), false, "guillotine");
 		ticks(Execution.END + 5);
 		String standIn = commands.matching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).findFirst().orElseThrow();
 		assertFalse(standIn.contains("profile") || standIn.contains("Quote"), standIn);
@@ -431,9 +431,9 @@ class ShowsTest {
 
 	// ---------------------------------------------------------------- the new executions
 
-	private void execute(String style, boolean dies) {
+	private void execute(String style, boolean survives) {
 		commands.clear();
-		controller.execute(host, chat.seat("Player3"), dies, style);
+		controller.execute(host, chat.seat("Player3"), survives, style);
 		if (chat.lastState(host.id()).warning() != null) {
 			controller.confirm(host, chat.lastState(host.id()).warning().id());
 		}
@@ -447,7 +447,7 @@ class ShowsTest {
 
 	@Test
 	void theGallowsDropsThemOrItsRopeSnaps() {
-		execute("hanging", true);
+		execute("hanging", false);
 		assertEquals(1, commands.matching("CustomName:\"" + HangingExecution.BODY_HANG_DIES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.kick.dies\"").size());
 		assertFalse(commands.matching("CustomName:\"Executioner.kick.dies\"").getFirst().contains("mainhand"), "its hands are empty");
@@ -502,7 +502,7 @@ class ShowsTest {
 		}
 
 		bringBack();
-		execute("hanging", false);
+		execute("hanging", true);
 		assertEquals(1, commands.matching("CustomName:\"" + HangingExecution.BODY_HANG_SURVIVES + "\"").size());
 		assertTrue(commands.contains("kill @e[tag=ct_rope]"), "the rope snaps");
 		assertTrue(commands.contains("execute as @e[tag=ct_noose] at @s run tp @s ~ ~-0.5 ~"), "and they come down to the floor");
@@ -514,7 +514,7 @@ class ShowsTest {
 
 	@Test
 	void theTankFillsWithEachTollAndDrownsThemOrBursts() {
-		execute("drowning", true);
+		execute("drowning", false);
 		assertEquals(1, commands.matching("CustomName:\"" + DrowningExecution.BODY_DROWN_DIES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.pump.dies\"").size());
 		assertEquals(1, commands.summons("ct_water").size());
@@ -529,7 +529,7 @@ class ShowsTest {
 		assertFalse(commands.matching("particle minecraft:falling_water").isEmpty());
 
 		bringBack();
-		execute("drowning", false);
+		execute("drowning", true);
 		assertEquals(1, commands.matching("CustomName:\"" + DrowningExecution.BODY_DROWN_SURVIVES + "\"").size());
 		assertTrue(commands.contains("kill @e[tag=ct_glass]"), "the glass bursts");
 		assertEquals(4, commands.matching("execute as @e[tag=ct_water] run data merge entity @s {start_interpolation:0").size(), "and the water runs away");
@@ -539,7 +539,7 @@ class ShowsTest {
 
 	@Test
 	void theCrossTakesANailWithEachTollAndTheExecutionerMovesFromNailToNail() {
-		execute("crucifixion", true);
+		execute("crucifixion", false);
 		assertEquals(1, commands.matching("CustomName:\"" + CrucifixionExecution.BODY_CROSS_DIES + "\"").size());
 		String executioner = commands.matching("CustomName:\"Executioner.hammer.dies\"").getFirst();
 		assertTrue(executioner.contains("mainhand:{id:\"minecraft:mace\",count:1}"), executioner);
@@ -554,7 +554,7 @@ class ShowsTest {
 		assertEquals(1, commands.matching("block.bone_block.break").size());
 
 		bringBack();
-		execute("crucifixion", false);
+		execute("crucifixion", true);
 		assertEquals(1, commands.matching("CustomName:\"" + CrucifixionExecution.BODY_CROSS_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.hammer.survives\"").size());
 		assertEquals(0, commands.matching("block.bone_block.break").size());
@@ -583,7 +583,7 @@ class ShowsTest {
 
 	@Test
 	void theGasChamberFillsWithEachTurnOfTheValveOrTheWheelComesOff() {
-		execute("gas_chamber", true);
+		execute("gas_chamber", false);
 		assertEquals(1, commands.matching("CustomName:\"" + GasChamberExecution.BODY_GAS_DIES + "\"").size());
 		assertFalse(commands.matching("CustomName:\"Executioner.valve.dies\"").getFirst().contains("mainhand"), "both its hands are on the valve's wheel");
 		for (String prop : List.of("chamber", "chamber_glass", "chamber_door", "canister", "valve_wheel")) {
@@ -606,7 +606,7 @@ class ShowsTest {
 		assertTrue(commands.matching("execute as @e[tag=ct_door] run data merge entity @s {start_interpolation:0").isEmpty(), "and the door stays shut");
 
 		bringBack();
-		execute("gas_chamber", false);
+		execute("gas_chamber", true);
 		assertEquals(1, commands.matching("CustomName:\"" + GasChamberExecution.BODY_GAS_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.valve.survives\"").size());
 		assertEquals(1, commands.matching("entity.item.break").size(), "the wheel comes off");
@@ -632,7 +632,7 @@ class ShowsTest {
 
 	@Test
 	void theFiringSquadIsThreeRiflemenWhoFireOrMisfire() {
-		execute("firing_squad", true);
+		execute("firing_squad", false);
 		assertEquals(1, commands.matching("CustomName:\"" + FiringSquadExecution.BODY_SHOT_DIES + "\"").size());
 		assertEquals(2, commands.matching("CustomName:\"Executioner.rifle.dies\"").size(), "two on their feet");
 		assertEquals(1, commands.matching("CustomName:\"Executioner.rifle.low.dies\"").size(), "and one on its knees");
@@ -653,7 +653,7 @@ class ShowsTest {
 		assertFalse(commands.contains("kill @e[tag=ct_bound]"), "they hang in the ropes");
 
 		bringBack();
-		execute("firing_squad", false);
+		execute("firing_squad", true);
 		assertEquals(1, commands.matching("CustomName:\"" + FiringSquadExecution.BODY_SHOT_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.rifle.survives\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.rifle.late.survives\"").size());
@@ -667,7 +667,7 @@ class ShowsTest {
 
 	@Test
 	void theElectricChairSeatsThemUnderItsCapAndTheCurrentShowsTheirBones() {
-		execute("electrocution", true);
+		execute("electrocution", false);
 		assertEquals(1, commands.matching("CustomName:\"" + ElectrocutionExecution.BODY_CHAIR_DIES + "\"").size());
 		assertFalse(commands.matching("CustomName:\"Executioner.switch.dies\"").getFirst().contains("mainhand"), "its hand is on the switch's lever");
 		// They sit in the chair: a figure sits on what it rides, and goes where that goes (up out of the floor, and back).
@@ -702,7 +702,7 @@ class ShowsTest {
 		assertFalse(commands.contains("kill @e[tag=ct_strap]"));
 
 		bringBack();
-		execute("electrocution", false);
+		execute("electrocution", true);
 		assertEquals(1, commands.matching("CustomName:\"" + ElectrocutionExecution.BODY_CHAIR_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.switch.survives\"").size());
 		// The board blows: its lamps burst, and it is the executioner whose bones show through.
@@ -722,7 +722,7 @@ class ShowsTest {
 
 	@Test
 	void theStakeTakesThemWhenTheRopeIsLetGoOrTheRopeCatches() {
-		execute("impalement", true);
+		execute("impalement", false);
 		String standIn = commands.matching("CustomName:\"" + ImpalementExecution.BODY_STAKE_DIES + "\"").getFirst();
 		assertTrue(standIn.contains("pose:\"swimming\""), "hung face down: " + standIn);
 		assertFalse(commands.matching("CustomName:\"Executioner.haul.dies\"").getFirst().contains("mainhand"), "both its hands are on the rope");
@@ -742,7 +742,7 @@ class ShowsTest {
 		assertTrue(commands.matching("{pose:\"standing\"}").isEmpty());
 
 		bringBack();
-		execute("impalement", false);
+		execute("impalement", true);
 		assertEquals(1, commands.matching("CustomName:\"" + ImpalementExecution.BODY_STAKE_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.haul.survives\"").size());
 		assertEquals(0, models("spike_red"));
@@ -761,7 +761,7 @@ class ShowsTest {
 
 	@Test
 	void theCauldronBoilsThemDownToASkullOrItsFireGoesOut() {
-		execute("boiling", true);
+		execute("boiling", false);
 		assertEquals(1, commands.matching("CustomName:\"" + BoilingExecution.BODY_BOIL_DIES + "\"").size());
 		String executioner = commands.matching("CustomName:\"Executioner.paddle.dies\"").getFirst();
 		assertTrue(executioner.contains("\"minecraft:item_model\":\"clocktower:show_paddle\""), executioner);
@@ -782,7 +782,7 @@ class ShowsTest {
 		assertEquals(2, commands.matching("entity.player.hurt_on_fire").size());
 
 		bringBack();
-		execute("boiling", false);
+		execute("boiling", true);
 		assertEquals(1, commands.matching("CustomName:\"" + BoilingExecution.BODY_BOIL_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.paddle.survives\"").size());
 		assertTrue(commands.contains("kill @e[tag=ct_fire]"), "the fire goes out");
@@ -792,7 +792,7 @@ class ShowsTest {
 
 	@Test
 	void theGraveIsFilledASpadefulWithEachTollOrTheyComeUpOutOfIt() {
-		execute("burial", true);
+		execute("burial", false);
 		String standIn = commands.matching("CustomName:\"" + BurialExecution.BODY_GRAVE_DIES + "\"").getFirst();
 		assertTrue(standIn.contains("pose:\"sleeping\""), "laid on their back: " + standIn);
 		String executioner = commands.matching("CustomName:\"Executioner.spade.dies\"").getFirst();
@@ -821,7 +821,7 @@ class ShowsTest {
 		assertTrue(commands.matching("{pose:\"standing\"}").isEmpty());
 
 		bringBack();
-		execute("burial", false);
+		execute("burial", true);
 		assertEquals(1, commands.matching("CustomName:\"" + BurialExecution.BODY_GRAVE_SURVIVES + "\"").size());
 		assertEquals(1, commands.matching("CustomName:\"Executioner.spade.survives\"").size());
 		assertTrue(commands.matching("minecraft:wither_rose").isEmpty());
@@ -848,7 +848,7 @@ class ShowsTest {
 		for (String style : List.of("axe", "guillotine", "pyre", "hanging", "drowning", "crucifixion", "gas_chamber", "firing_squad", "electrocution",
 			"impalement", "boiling", "burial")) {
 			commands.clear();
-			controller.execute(host, chat.seat("Player3"), false, style);
+			controller.execute(host, chat.seat("Player3"), true, style);
 			if (chat.lastState(host.id()).warning() != null) {
 				controller.confirm(host, chat.lastState(host.id()).warning().id());
 			}
@@ -867,14 +867,14 @@ class ShowsTest {
 
 	@Test
 	void theAnvilHangsOnAChainAndTheGuillotinesRopeIsPulled() {
-		execute("anvil", false);
+		execute("anvil", true);
 		List<String> anvil = commands.summons("ct_anvil");
 		assertEquals(1, anvil.stream().filter(c -> c.contains("minecraft:anvil")).count());
 		assertTrue(anvil.stream().filter(c -> c.contains("minecraft:iron_chain")).count() >= 10, "on a chain going up out of sight");
 		assertFalse(commands.matching("block.chain.hit").isEmpty(), "the chain catches it");
 
 		bringBack();
-		execute("guillotine", true);
+		execute("guillotine", false);
 		String executioner = commands.matching("CustomName:\"Executioner.rope.dies\"").getFirst();
 		assertFalse(executioner.contains("mainhand"), "it pulls the guillotine's rope, not a lead of its own");
 		assertEquals(1, commands.summons("ct_pull").size());
@@ -883,11 +883,11 @@ class ShowsTest {
 
 	@Test
 	void thePyresCondemnedIsTiedToTheStake() {
-		execute("pyre", true);
+		execute("pyre", false);
 		assertEquals(8, commands.summons("ct_bound").size(), "two ropes, round them and the stake");
 		assertTrue(commands.contains("kill @e[tag=ct_bound]"), "and they burn with them");
 		bringBack();
-		execute("pyre", false);
+		execute("pyre", true);
 		assertTrue(commands.contains("kill @e[tag=ct_bound]"), "spared, they are untied");
 	}
 
@@ -899,7 +899,7 @@ class ShowsTest {
 		Pattern named = Pattern.compile("summon minecraft:mannequin .*CustomName:\"([^\"]+)\"");
 		for (ExecutionStyle style : ExecutionStyle.values()) {
 			for (boolean dies : new boolean[] {true, false}) {
-				execute(style.id(), dies);
+				execute(style.id(), !dies);
 				// Every prop is the show's (the stand-ins in the others' seats are the audience's), there is one condemned
 				// figure, and when the props go the player sits down again.
 				assertTrue(commands.matching("summon ").stream().filter(c -> !c.contains("\"ct_standin\"")).allMatch(c -> c.contains("\"ct_exec\"")),
@@ -972,7 +972,7 @@ class ShowsTest {
 	@Test
 	void seatingEveryoneLeavesEveryoneWatchingARunningShow() {
 		String uuid = p(2).id().toString();
-		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		controller.execute(host, chat.seat("Player2"), false, "pyre");
 		ticks(20);
 		commands.clear();
 		controller.handleAction(host, new Action.SeatEveryone());
@@ -989,7 +989,7 @@ class ShowsTest {
 	void aSeatThatChangesHandsDuringAShowSeatsWhoeverHoldsItWhenItEnds() {
 		int given = chat.seat("Player3");
 		int emptied = chat.seat("Player4");
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		ticks(20);
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
 		controller.substitute(host, given, newcomer.id(), newcomer.name());
@@ -1014,7 +1014,7 @@ class ShowsTest {
 	void someoneWhoTakesAnEmptySeatDuringAShowIsInItAndSitsDownAtOnce() {
 		int empty = chat.seat("Player5");
 		controller.vacateSeat(host, empty);
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		ticks(20);
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
 		commands.clear();
@@ -1044,7 +1044,7 @@ class ShowsTest {
 	void everyoneWatchesAShowAsASpectatorWithAStandInInTheirSeat() {
 		String watcher = p(1).id().toString();
 		commands.clear();
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		ticks(2);
 		// Everyone but the condemned: spectator mode, lifted up behind their own seat, and their game mode remembered.
 		assertTrue(commands.contains("execute as " + watcher + " unless entity @s[gamemode=spectator] run gamemode spectator @s"));
@@ -1079,7 +1079,7 @@ class ShowsTest {
 	void whoeverIsInAShowIsToldSoForTheShowsLens() {
 		// The mod on a player's computer shows a show through the lens it was staged for: it has to know they are in one.
 		assertFalse(chat.lastState(p(1).id()).watching());
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		ticks(2);
 		assertTrue(chat.lastState(p(1).id()).watching(), "one of its audience");
 		assertTrue(chat.lastState(p(2).id()).watching(), "the one it is about");
@@ -1352,7 +1352,7 @@ class ShowsTest {
 	@Test
 	void endingTheGameDuringAShowGivesTheGameModeBack() {
 		String uuid = p(2).id().toString();
-		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		controller.execute(host, chat.seat("Player2"), false, "pyre");
 		ticks(20);
 		commands.clear();
 		controller.endGame(host);
@@ -1368,7 +1368,7 @@ class ShowsTest {
 	@Test
 	void someoneWhoComesBackAfterAShowGetsTheirGameModeBackAtOnce() {
 		String restore = "execute as " + p(2).id() + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s";
-		controller.execute(host, chat.seat("Player2"), true, "anvil");
+		controller.execute(host, chat.seat("Player2"), false, "anvil");
 		ticks(20);
 		commands.clear();
 		controller.playerJoined(p(2).id(), "Player2");

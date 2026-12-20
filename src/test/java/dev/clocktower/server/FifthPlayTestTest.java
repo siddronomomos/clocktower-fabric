@@ -344,7 +344,7 @@ class FifthPlayTestTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.start(host);
 		controller.next(host);
-		controller.execute(host, chat.seat("Player5"), true);
+		controller.execute(host, chat.seat("Player5"), false);
 		controller.next(host);
 		assertEquals(Phase.NIGHT, phase());
 		String step = current();
@@ -375,7 +375,7 @@ class FifthPlayTestTest {
 			assertFalse(s.ends(), s.toString());
 		}
 		controller.next(host);
-		controller.execute(host, chat.seat("Player5"), true);
+		controller.execute(host, chat.seat("Player5"), false);
 		controller.next(host);
 		assertEquals(Phase.NIGHT, phase());
 		// The Saint's execution waits into the night, where the space bar is the first button: but never this one's.

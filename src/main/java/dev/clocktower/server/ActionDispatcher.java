@@ -36,7 +36,7 @@ final class ActionDispatcher {
 			case Action.MoveNote(var id, var seat) -> c.moveNote(actor, id, seat);
 			case Action.RemoveNote(var id) -> c.removeNote(actor, id);
 			case Action.Watch() -> c.watch(actor);
-			case Action.Follow(var seat) -> c.follow(actor, seat == null ? -1 : seat);
+			case Action.Follow(var seat) -> c.follow(actor, seat);
 			case Action.ToggleHud(var part) -> c.toggleHud(actor, part);
 			// ---- hosting
 			case Action.NewGame(var script) -> c.newGame(actor, script);
@@ -66,7 +66,7 @@ final class ActionDispatcher {
 			case Action.Bluffs(var characters) -> c.bluffs(actor, characters);
 			case Action.AddFabled(var character) -> c.addFabled(actor, character);
 			case Action.RemoveFabled(var character) -> c.removeFabled(actor, character);
-			case Action.ShowGrimoire(var seat, var off) -> c.showGrimoire(actor, seat, !off);
+			case Action.ShowGrimoire(var seat, var off) -> c.showGrimoire(actor, seat, off);
 			case Action.TravellerLeaves(var seat) -> c.travellerLeaves(actor, seat);
 			case Action.Start() -> c.startAsking(actor);
 			// ---- night and day
@@ -93,11 +93,11 @@ final class ActionDispatcher {
 			case Action.DismissWarning() -> c.dismissWarning(actor);
 			case Action.Kill(var seat, var quiet) -> c.kill(actor, seat, quiet);
 			case Action.Revive(var seat, var quiet) -> c.revive(actor, seat, quiet);
-			case Action.Execute(var seat, var survives, var style) -> c.execute(actor, seat, !survives, style);
+			case Action.Execute(var seat, var survives, var style) -> c.execute(actor, seat, survives, style);
 			case Action.Nominate(var nominator, var nominee) -> c.nominate(actor, nominator, nominee);
 			case Action.CallForExile(var caller, var traveller) -> c.callForExile(actor, caller, traveller);
 			case Action.CloseVote() -> c.closeVote(actor);
-			case Action.StartClock(var now) -> c.startClock(actor, !now);
+			case Action.StartClock(var now) -> c.startClock(actor, now);
 			case Action.Mark(var seat) -> c.mark(actor, seat);
 			case Action.UpdateSettings(var changes) -> c.updateSettings(actor, changes);
 			case Action.StartNominations() -> c.startNominations(actor);

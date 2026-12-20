@@ -395,6 +395,7 @@ class ThirdPlayTestTest {
 		assertNotNull(chat.lastState(p(2).id()).grimoire());
 		controller.handleAction(host, new Action.ShowGrimoire(2, true));
 		assertNull(chat.lastState(p(2).id()).grimoire());
+		assertEquals("Player2 no longer sees the Grimoire.", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast());
 	}
 
 	// ------------------------------------------------------------ the town is the world's

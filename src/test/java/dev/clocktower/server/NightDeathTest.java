@@ -262,7 +262,8 @@ class NightDeathTest {
 		String uuid = players.get(1).id().toString();
 		controller.handleAction(host, new Action.SetTownSpot("home", 1, false));
 		controller.next(host); // day
-		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		controller.execute(host, chat.seat("Player2"), false, "pyre");
+		assertFalse(chat.lastState(host.id()).seats().get(1).alive(), "they die of it");
 		ticks(20);
 		commands.clear();
 		controller.handleAction(host, new Action.EveryoneHome());
@@ -282,7 +283,7 @@ class NightDeathTest {
 		controller.handleAction(host, new Action.SetTownSpot("home", 2, false));
 		controller.next(host); // day
 		int first = chat.seat("Player1");
-		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		controller.execute(host, chat.seat("Player2"), false, "pyre");
 		ticks(20);
 		controller.handleAction(host, new Action.EveryoneHome());
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
@@ -347,7 +348,7 @@ class NightDeathTest {
 		controller.handleAction(host, new Action.SetTownSpot("home", 1, false));
 		controller.next(host); // day
 		commands.clear();
-		controller.execute(host, chat.seat("Player2"), true, "pyre");
+		controller.execute(host, chat.seat("Player2"), false, "pyre");
 		ticks(Execution.END + 5);
 		// One who watched it, and the condemned: both their seats have a home.
 		for (Actor player : players.subList(0, 2)) {

@@ -170,7 +170,8 @@ class CircleAndClockTest {
 	void blocksAreWrittenTheWayMinecraft26Reads() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.kill(host, chat.seat("Player2"));
-		controller.execute(host, chat.seat("Player3"), true, "anvil");
+		controller.execute(host, chat.seat("Player3"), false, "anvil");
+		assertFalse(chat.lastState(p(1).id()).seats().get(2).alive(), "the anvil kills them");
 		ticks(5);
 		List<String> withBlocks = commands.matching("block_state");
 		assertTrue(withBlocks.size() >= 1, "the anvil and its chain (the cushions are entities, the clock is drawn with items)");
@@ -441,7 +442,7 @@ class CircleAndClockTest {
 	@Test
 	void aCircleLaidAgainDuringAShowLaysItsClockOutOfSight() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		ticks(20);
 		commands.clear();
 		// The circle is built somewhere else while the execution plays: a new clock, and a new text over the middle.
@@ -505,7 +506,7 @@ class CircleAndClockTest {
 	void anExecutionIsStagedAtTheCentreAndThePlayerReturnsToTheirSeat() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		commands.clear();
-		controller.execute(host, chat.seat("Player2"), true, "axe");
+		controller.execute(host, chat.seat("Player2"), false, "axe");
 		ticks(1);
 		String uuid = p(2).id().toString();
 		// The player watches as a spectator; a stand-in with their skin takes their place at the centre.

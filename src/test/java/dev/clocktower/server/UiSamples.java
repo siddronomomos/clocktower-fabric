@@ -479,8 +479,9 @@ class UiSamples {
 		// (the space bar is the night helper's, and doesn't end a game).
 		Table saint = seated("tb", "empath", "poisoner", "washerwoman", "imp", "saint", "chef", "librarian");
 		saint.controller().next(saint.host());
-		saint.controller().execute(saint.host(), saint.chat().seat(NAMES[4]), true);
+		saint.controller().execute(saint.host(), saint.chat().seat(NAMES[4]), false);
 		saint.controller().next(saint.host());
+		assertTrue(saint.chat().lastState(saint.host().id()).suggestions().stream().anyMatch(s -> s.ends()), "the Saint's win waits");
 		write("9i9-storyteller-7-night-helper-ends-game.json", saint.chat(), saint.host().id());
 	}
 

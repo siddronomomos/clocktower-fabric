@@ -500,6 +500,12 @@ class NightHelperTest {
 		assertEquals(Phase.DAY, state().phase(), "nothing has happened");
 		assertTrue(seat(3).alive());
 
+		// An execution by hand that would kill them is the same warning.
+		controller.handleAction(host, new Action.DismissWarning());
+		controller.handleAction(host, new Action.Execute(3, false, null));
+		assertEquals("Player3 wouldn't normally die: Devil's Advocate.", state().warning().lines().get(0));
+		assertTrue(seat(3).alive(), "nothing has happened");
+
 		// The Storyteller has them executed, and live.
 		controller.handleAction(host, new Action.DismissWarning());
 		controller.handleAction(host, new Action.Execute(3, true, null));

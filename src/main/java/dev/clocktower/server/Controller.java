@@ -384,15 +384,15 @@ public final class Controller {
 	/**
 	 * Follows a player: their figure glows for the follower (drawn by the client mod), and later the
 	 * follower moves with them into voice groups. For the Storyteller and people watching, not for
-	 * players, who mustn't see others through walls. Following the same seat again, or seat -1, stops.
+	 * players, who mustn't see others through walls. Following the same seat again, or no seat (null), stops.
 	 */
-	public void follow(Actor actor, int seatId) {
+	public void follow(Actor actor, Integer seatId) {
 		run(actor, () -> {
 			requireGame();
 			if (!isStoryteller(actor) && seatOf(actor.id()).isPresent()) {
 				throw new GameRuleException("Players can't follow others; only the Storyteller and people watching can.");
 			}
-			reply(actor, Line.Kind.FEEDBACK, session.town.follow(actor.id(), seatId));
+			reply(actor, Line.Kind.FEEDBACK, session.town.follow(actor.id(), seatId == null ? -1 : seatId));
 		});
 	}
 
@@ -1168,11 +1168,11 @@ public final class Controller {
 	 * are (it follows the Storyteller's changes while it is open). Only for a character whose ability looks at the
 	 * Grimoire. It stays until the Storyteller takes it away, or day comes.
 	 */
-	public void showGrimoire(Actor actor, int seatId, boolean show) {
+	public void showGrimoire(Actor actor, int seatId, boolean off) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
-			if (!show) {
+			if (off) {
 				if (session.nightHelper.hideGrimoireFrom(seat.id())) {
 					reply(actor, Line.Kind.FEEDBACK, seat.name() + " no longer sees the Grimoire.");
 				}
@@ -1897,15 +1897,15 @@ public final class Controller {
 		});
 	}
 
-	public void execute(Actor actor, int seatId, boolean dies) {
-		execute(actor, seatId, dies, null);
+	public void execute(Actor actor, int seatId, boolean survives) {
+		execute(actor, seatId, survives, null);
 	}
 
 	/**
 	 * Executes a player. {@code style} picks the animation (see {@link ExecutionStyle});
 	 * null uses the server's setting, which is usually "random".
 	 */
-	public void execute(Actor actor, int seatId, boolean dies, String style) {
+	public void execute(Actor actor, int seatId, boolean survives, String style) {
 		if (style != null && !style.isBlank() && ExecutionStyle.byId(style).isEmpty()) {
 			error(actor, "There is no execution style \"" + style + "\". Choose one of: " + String.join(", ", ExecutionStyle.settingValues()) + ".");
 			return;
@@ -1913,11 +1913,11 @@ public final class Controller {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
-			if (dies) {
+			if (!survives) {
 				// Something says they shouldn't die of it (a Devil's Advocate, a Sailor): a warning, and theirs to decide.
 				RuleWarning.check(session.runner.executionWarnings(seat.id()), override);
 			}
-			ExecutionResult executed = session.game.execute(seat.id(), dies, override);
+			ExecutionResult executed = session.game.execute(seat.id(), !survives, override);
 			play(new Stage.Scene.Executed(seatView(seat), executed.died(), executionStyle(style)));
 		});
 	}
@@ -2050,7 +2050,7 @@ public final class Controller {
 
 	/** Starts the voting clock: a countdown, then the hand goes round from the player after the nominee. */
 	public void startClock(Actor actor) {
-		startClock(actor, true);
+		startClock(actor, false);
 	}
 
 	/** The Storyteller marks a player for execution, or (seat null) clears the mark. */
@@ -2062,12 +2062,12 @@ public final class Controller {
 	}
 
 	/**
-	 * Starts the voting clock: after a countdown ({@code countdown}, the seconds in the settings), or at once.
+	 * Starts the voting clock: after a countdown (the seconds in the settings), or at once ({@code now}).
 	 */
-	public void startClock(Actor actor, boolean countdown) {
+	public void startClock(Actor actor, boolean now) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.day.startClock(countdown);
+			session.day.startClock(!now);
 			stage.seatEveryone(seatViews());
 		});
 	}

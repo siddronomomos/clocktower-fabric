@@ -236,10 +236,19 @@ class ControllerTest {
 	// --------------------------------------------------- winning
 
 	@Test
-	void storytellerConfirmsAWinAndRevealsWhoWasWhoOneClickAtATime() {
+	void anExecutionTheImpSurvivesEndsNothing() {
 		fixedFivePlayerGame();
 		controller.next(host);
 		controller.execute(host, chat.seat("Player4"), true); // the Imp
+		assertTrue(seatOf(chat.lastState(host.id()), 4).alive());
+		assertNull(chat.lastState(host.id()).pendingWin());
+	}
+
+	@Test
+	void storytellerConfirmsAWinAndRevealsWhoWasWhoOneClickAtATime() {
+		fixedFivePlayerGame();
+		controller.next(host);
+		controller.execute(host, chat.seat("Player4"), false); // the Imp
 		assertEquals(Team.GOOD, chat.lastState(host.id()).pendingWin().team());
 		assertFalse(chat.texts(p(1).id()).stream().anyMatch(t -> t.contains("wins")), "not before it's confirmed");
 		controller.confirmWin(host);

@@ -215,4 +215,14 @@ class PlacesTest {
 		assertEquals(4, chat.lastState(passerby.id()).following());
 		assertEquals(5, chat.lastState(passerby.id()).seats().size(), "the lobby shows the circle");
 	}
+
+	@Test
+	void aFollowWithNoSeatStopsFollowing() {
+		controller.handleAction(host, new Action.Follow(null));
+		assertNull(chat.lastState(host.id()).following(), "nobody is followed");
+		controller.handleAction(host, new Action.Follow(2));
+		controller.handleAction(host, new Action.Follow(null));
+		assertNull(chat.lastState(host.id()).following());
+		assertEquals("You stopped following.", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast());
+	}
 }
