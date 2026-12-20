@@ -235,6 +235,24 @@ class LobbyAndPeopleTest {
 		assertEquals("Couldn't tell where you are standing.", chat.texts(backup.id(), Line.Kind.ERROR).getLast());
 	}
 
+	@Test
+	void whoeverMayNotDoItIsToldSoFirst() {
+		startedGame();
+		act(p(1), new Action.AddOnline("Nobody"));
+		act(p(1), new Action.AddTraveller("Nobody", "scapegoat", "evil"));
+		act(p(1), new Action.Substitute(2, "Nobody"));
+		act(p(1), new Action.Execute(2, false, "catapult"));
+		String refused = "Only the Storyteller (Host) can do that.";
+		assertEquals(List.of(refused, refused, refused, refused), chat.texts(p(1).id(), Line.Kind.ERROR));
+		act(passerby, new Action.BuildCircleHere());
+		assertEquals(List.of("You don't have permission to place the circle (clocktower:storyteller)."),
+			chat.texts(passerby.id(), Line.Kind.ERROR));
+		act(host, new Action.AddTraveller("Nobody", "scapegoat", "evil"));
+		act(host, new Action.Substitute(2, "Nobody"));
+		assertEquals(List.of("Nobody isn't online.", "Nobody isn't online."), chat.texts(host.id(), Line.Kind.ERROR),
+			"the Storyteller reads what is wrong");
+	}
+
 	// ------------------------------------------------------- day timer
 
 	@Test

@@ -593,7 +593,7 @@ public final class Controller {
 		});
 	}
 
-	/** Reports a problem found outside the controller (e.g. a player who isn't online). */
+	/** Reports a problem found before anything is done (e.g. nowhere to reload from). */
 	public void error(Actor actor, String text) {
 		run(actor, () -> reply(actor, Line.Kind.ERROR, text));
 	}
@@ -1097,7 +1097,7 @@ public final class Controller {
 	public void addOnline(Actor actor, String playerName) {
 		Optional<Players.Person> person = players.named(playerName);
 		if (person.isEmpty()) {
-			error(actor, playerName + " isn't online.");
+			notOnline(actor, playerName);
 			return;
 		}
 		addPlayer(actor, person.get().id(), person.get().name());
@@ -1125,7 +1125,7 @@ public final class Controller {
 	public void addTravellerNamed(Actor actor, String playerName, String character, String team) {
 		Optional<Players.Person> person = players.named(playerName);
 		if (person.isEmpty()) {
-			error(actor, playerName + " isn't online.");
+			notOnline(actor, playerName);
 			return;
 		}
 		addTraveller(actor, person.get().id(), person.get().name(), character, team);
@@ -1135,10 +1135,18 @@ public final class Controller {
 	public void substituteNamed(Actor actor, int seatId, String playerName) {
 		Optional<Players.Person> person = players.named(playerName);
 		if (person.isEmpty()) {
-			error(actor, playerName + " isn't online.");
+			notOnline(actor, playerName);
 			return;
 		}
 		substitute(actor, seatId, person.get().id(), person.get().name());
+	}
+
+	/** Refuses a name nobody online has: the Storyteller reads that, anyone else that it isn't theirs to do. */
+	private void notOnline(Actor actor, String playerName) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			throw new GameRuleException(playerName + " isn't online.");
+		});
 	}
 
 	public void substitute(Actor actor, int seatId, UUID newPlayer, String newName) {
@@ -1908,12 +1916,11 @@ public final class Controller {
 	 * null uses the server's setting, which is usually "random".
 	 */
 	public void execute(Actor actor, int seatId, boolean survives, String style) {
-		if (style != null && !style.isBlank() && ExecutionStyle.byId(style).isEmpty()) {
-			error(actor, "There is no execution style \"" + style + "\". Choose one of: " + String.join(", ", ExecutionStyle.settingValues()) + ".");
-			return;
-		}
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
+			if (style != null && !style.isBlank() && ExecutionStyle.byId(style).isEmpty()) {
+				throw new GameRuleException("There is no execution style \"" + style + "\". Choose one of: " + String.join(", ", ExecutionStyle.settingValues()) + ".");
+			}
 			Seat seat = seat(seatId);
 			if (!survives) {
 				// Something says they shouldn't die of it (a Devil's Advocate, a Sailor): a warning, and theirs to decide.
@@ -2120,20 +2127,24 @@ public final class Controller {
 
 	/** Moves the circle to where the Storyteller is standing, and saves it. */
 	public void setCircle(Actor actor, String dimension, double x, double y, double z) {
-		run(actor, () -> {
-			if (!actor.canHost()) {
-				throw new GameRuleException("You don't have permission to place the circle (clocktower:storyteller).");
+		run(actor, () -> placeCircle(actor, Optional.of(new Players.Location(dimension, x, y, z))));
+	}
+
+	/** Moves the circle to {@code where} (empty when nobody can tell where the actor stands), and saves it. */
+	private void placeCircle(Actor actor, Optional<Players.Location> where) {
+		if (!actor.canHost()) {
+			throw new GameRuleException("You don't have permission to place the circle (clocktower:storyteller).");
+		}
+		Players.Location at = where.orElseThrow(() -> new GameRuleException("Couldn't tell where you are standing."));
+		applySettings(settings.withCircle(settings.circle().at(at.dimension(), Math.floor(at.x()) + 0.5, Math.floor(at.y()), Math.floor(at.z()) + 0.5)));
+		reply(actor, Line.Kind.FEEDBACK, "The circle is centred here (radius "
+			+ CircleStage.num(settings.circle().radiusFor(session == null ? 8 : session.game.seats().size())) + ").");
+		if (session != null) {
+			flush();
+			if (!session.town.atHome()) {
+				stage.seatEveryone(seatViews());
 			}
-			applySettings(settings.withCircle(settings.circle().at(dimension, Math.floor(x) + 0.5, Math.floor(y), Math.floor(z) + 0.5)));
-			reply(actor, Line.Kind.FEEDBACK, "The circle is centred here (radius "
-				+ CircleStage.num(settings.circle().radiusFor(session == null ? 8 : session.game.seats().size())) + ").");
-			if (session != null) {
-				flush();
-				if (!session.town.atHome()) {
-					stage.seatEveryone(seatViews());
-				}
-			}
-		});
+		}
 	}
 
 	/**
@@ -2427,12 +2438,7 @@ public final class Controller {
 
 	/** Moves the circle to where the actor is standing. */
 	public void setCircleHere(Actor actor) {
-		Optional<Players.Location> at = players.locationOf(actor.id());
-		if (at.isEmpty()) {
-			error(actor, "Couldn't tell where you are standing.");
-			return;
-		}
-		setCircle(actor, at.get().dimension(), at.get().x(), at.get().y(), at.get().z());
+		run(actor, () -> placeCircle(actor, players.locationOf(actor.id())));
 	}
 
 	/** Puts every player back on their cushion. */
