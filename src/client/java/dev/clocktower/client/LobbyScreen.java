@@ -4,6 +4,7 @@ import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.List;
 import java.util.Objects;
@@ -127,18 +128,15 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
-		if (seat.empty()) {
-			// An empty seat is anyone's to take.
-			ClientState.send(new Action.ClaimSeat(seat.id()));
-			return;
+	protected void seatClicked(Gestures.Click click) {
+		if (click instanceof Gestures.Click.Send(var action)) {
+			ClientState.send(action);
 		}
-		ClientState.send(new Action.Follow(seat.id()));
 	}
 
 	@Override
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
-		seatClicked(seat, false);
+		seatClicked(Gestures.seatClick(ClientState.state(), role(), seat, held(), false, false, false).click());
 	}
 
 	@Override
@@ -151,15 +149,6 @@ final class LobbyScreen extends GrimoireScreen {
 		}
 		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
 			() -> ClientState.send(new Action.Follow(id)));
-	}
-
-	@Override
-	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
-		if (seat.empty()) {
-			return List.of("Click: take this seat");
-		}
-		return List.of(Objects.equals(ClientState.state().following(), seat.id())
-			? "Click: stop following" : "Click: follow (they glow for you)");
 	}
 
 	@Override

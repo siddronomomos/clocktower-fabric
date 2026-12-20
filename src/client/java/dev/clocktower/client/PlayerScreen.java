@@ -7,6 +7,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -346,10 +347,9 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
-		int id = seat.id();
-		if (id != mySeat()) {
-			pickGuess(id);
+	protected void seatClicked(Gestures.Click click) {
+		if (click instanceof Gestures.Click.Ask(var seat)) {
+			pickGuess(seat);
 		}
 	}
 
@@ -375,18 +375,6 @@ final class PlayerScreen extends GrimoireScreen {
 	@Override
 	protected void addTokenClicked(Snapshot.Seat seat) {
 		pickToken(seat.id());
-	}
-
-	@Override
-	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
-		if (seat.revealed() != null) {
-			return List.of("Revealed by the Storyteller");
-		}
-		if (revealing()) {
-			return List.of("Face down until the Storyteller reveals it");
-		}
-		return seat.id() == mySeat() ? List.of("The purple token beside it: add a reminder token")
-			: List.of("Click: guess their character", "The purple token beside it: add a reminder token");
 	}
 
 	@Override

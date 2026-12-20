@@ -56,11 +56,12 @@ import net.minecraft.world.item.Items;
  *       game's menu, and the latest message;</li>
  *   <li>a bar of the most-used buttons under the table (Dawn, Dusk, Start the clock...).</li>
  * </ul>
- * Mouse: left click, right click (a menu) and middle click on a token do what each grimoire says. Tokens can be
- * dragged between players. In a grimoire that is only looked at ({@link Gestures#lookOnly}) the clicks, drags and
- * keys that would change the game are off, and it is not asked what it may do with the shroud, the vote token,
- * reminder tokens, the Fabled and Loric or the seats. Text never runs outside its box: long words are shortened with
- * "…" and the full text shows on hover.
+ * Mouse: what a left click on a seat does, the last lines of its tooltip and what it shows the mouse are one decision
+ * ({@link Gestures#seatClick}); a right click (a menu) and a middle click on a token do what each grimoire says. Tokens
+ * can be dragged between players. In a grimoire that is only looked at ({@link Gestures#lookOnly}) the clicks, drags
+ * and keys that would change the game are off, and it is not asked what it may do with reminder tokens, the Fabled and
+ * Loric or the seats. Text never runs outside its box: long words are shortened with "…" and the full text shows on
+ * hover.
  */
 abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected static final int WHITE = Ui.WHITE;
@@ -300,12 +301,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The chips shown by a seat. */
 	protected abstract List<Chip> chipsFor(Snapshot.Seat seat);
 
-	/**
-	 * A left click on a seat.
-	 *
-	 * @param onTop true if the click was on the top quarter of the token, where the shroud goes
-	 */
-	protected abstract void seatClicked(Snapshot.Seat seat, boolean onTop);
+	/** Carries out a left click on a seat, as {@link Gestures#seatClick} decided it. */
+	protected abstract void seatClicked(Gestures.Click click);
+
+	/** What this grimoire holds that a click on a seat reads: the player picked up. */
+	protected Gestures.Held held() {
+		return new Gestures.Held(selectedSeat, null, List.of());
+	}
+
+	/** What a left click on this seat would do with the mouse there, with its tooltip's last lines and its offer. */
+	private Gestures.SeatClick seatClickAt(Snapshot.Seat seat, double x, double y, boolean shift) {
+		SeatSpot spot = spots.get(seat.id());
+		return Gestures.seatClick(ClientState.state(), role(), seat, held(), spot.onTop(x, y), spot.onVoteToken(x, y), shift);
+	}
 
 	/** A right click on a seat: fills its menu. */
 	protected abstract void seatMenu(Snapshot.Seat seat, CtMenu menu);
@@ -316,22 +324,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** A chip was dropped on a seat. */
 	protected abstract void chipMoved(Chip chip, int toSeat);
-
-	/** Whether Shift was held for the click being handled (see {@link #seatClicked}). */
-	protected boolean shiftHeld;
-
-	/** The vote token's place on a dead player's shroud was clicked. True if that did something. */
-	protected boolean voteTokenClicked(Snapshot.Seat seat) {
-		return false;
-	}
-
-	/**
-	 * What a click on the vote token's place on a dead player's shroud does, as a line of their tooltip; null where it
-	 * does nothing (and no faint vote token shows there then).
-	 */
-	protected String voteTokenHint(Snapshot.Seat seat) {
-		return null;
-	}
 
 	/** A chip was right-clicked (or shift-clicked). */
 	protected abstract void chipAltClicked(Chip chip, boolean shift);
@@ -365,11 +357,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Which version of the seat's icon to show: the good one, the evil one, or (null) the neutral one. */
 	protected Team seatTeam(Snapshot.Seat seat) {
 		return null;
-	}
-
-	/** True if hovering the top quarter of a living player's token should preview the shroud (the Storyteller). */
-	protected boolean canShroud() {
-		return false;
 	}
 
 	// ------------------------------------------------------------ the grimoire's reveal
@@ -1505,17 +1492,17 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// the reveal: the tokens are laid bare, as in the app.) It hangs from the middle of the token's top, as big as
 			// the icon, and the vote token on it half as big, so their pixels are the icon's.
 			int shroud = spot.icon();
+			Gestures.Offer offer = seatClickAt(seat, mx, my, false).offer();
 			if (reveal) {
 				// Nothing over a token.
 			} else if (!alive) {
 				Ui.sprite(g, "shroud", cx - shroud / 2, y, shroud, shroud);
-			} else if (!lookOnly && canShroud() && menu == null && dragging == null && spot.onTop(mx, my) && !pointedAt(seat)) {
+			} else if (offer == Gestures.Offer.SHROUD && menu == null && dragging == null) {
 				Ui.sprite(g, "shroud", cx - shroud / 2, y, shroud, shroud, 0x70FFFFFF);
 			}
 			// A vote token on the shroud, its centre piece: the dead player's ghost vote is spent. Where it is still theirs,
 			// pointing there shows the Storyteller where a click puts it (faintly), as with the shroud.
-			boolean votePreview = !lookOnly && seat.ghost() && menu == null && dragging == null && spot.onVoteToken(mx, my)
-				&& voteTokenHint(seat) != null;
+			boolean votePreview = offer == Gestures.Offer.VOTE_TOKEN && menu == null && dragging == null;
 			if (!reveal && !alive && (!seat.ghost() || votePreview)) {
 				Ui.sprite(g, "vote_token", cx - shroud / 4, y + shroud / 8, shroud / 2, shroud / 2, votePreview ? 0x70FFFFFF : WHITE);
 			}
@@ -1546,7 +1533,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				nightNumber(g, x - 3, cy - 6, firstRank.get(characterId), Ui.GOLD_FILL);
 				nightNumber(g, x + size - 6, cy - 6, otherRank.get(characterId), 0xFF7A3AC8);
 			}
-			if (pointedAt(seat)) {
+			if (offer == Gestures.Offer.HAND) {
 				// A pointing hand: clicking this player nominates them.
 				g.fill(cx - 7, cy - 7, cx + 8, cy + 8, 0xD0201810);
 				g.outline(cx - 7, cy - 7, 15, 15, GOLD);
@@ -2511,6 +2498,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (seat == null) {
 			return;
 		}
+		List<String> hints = seatClickAt(seat, mx, my, false).hints();
 		List<String> lines = new ArrayList<>();
 		lines.add(seat.name() + (seat.connected() ? "" : " (offline)"));
 		// A token that lies face down says nothing of itself (but to whoever may peek).
@@ -2520,7 +2508,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			lines.add(label);
 		}
 		if (down) {
-			lines.addAll(seatHints(seat, false));
+			lines.addAll(hints);
 			drawTooltip(g, lines, mx, my, null, null);
 			return;
 		}
@@ -2534,17 +2522,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (where != null) {
 			lines.add(where);
 		}
-		if (!Gestures.lookOnly(ClientState.state())) {
-			SeatSpot spot = spots.get(id);
-			String onVoteToken = !seat.alive() && spot.onVoteToken(mx, my) ? voteTokenHint(seat) : null;
-			lines.addAll(onVoteToken == null ? seatHints(seat, spot.onTop(mx, my)) : List.of(onVoteToken));
-		}
+		lines.addAll(hints);
 		drawTooltip(g, lines, mx, my, seatCharacter(seat), seatTeam(seat));
-	}
-
-	/** Grey lines at the end of a seat's tooltip saying what the mouse buttons do. */
-	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
-		return List.of();
 	}
 
 	/** "Discussion 4:31", "Nominations 1:05", "Nominations: time's up", or null outside the day. */
@@ -2751,11 +2730,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Where the "add a reminder token" spot of each seat was drawn this frame: x, y, size. */
 	private final Map<Integer, int[]> addSpots = new LinkedHashMap<>();
 
-	/** True for a seat that should carry a pointing hand (it can be clicked to be nominated). */
-	protected boolean pointedAt(Snapshot.Seat seat) {
-		return false;
-	}
-
 	/** For the screenshots: the cog's menu, opened under the cog. */
 	void openCogMenu() {
 		mouseX = gearX();
@@ -2869,14 +2843,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (seatId != null) {
 			Snapshot.Seat seat = seatById(seatId);
 			if (seat != null) {
-				shiftHeld = event.hasShiftDown();
 				if (!lookOnly) {
-					// A click on the vote token's place on a dead player's shroud is for it, not for the shroud under it.
-					if (button == LEFT && !seat.alive() && spots.get(seatId).onVoteToken(x, y) && voteTokenClicked(seat)) {
-						return true;
-					}
 					switch (button) {
-						case LEFT -> seatClicked(seat, spots.get(seatId).onTop(x, y));
+						case LEFT -> seatClicked(seatClickAt(seat, x, y, event.hasShiftDown()).click());
 						case RIGHT -> {
 							CtMenu m = new CtMenu(seat.name());
 							seatMenu(seat, m);
@@ -2909,7 +2878,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (target != null && target != moved) {
 				seatMoved(moved, indexOf(seats, target));
 			} else if (target != null && seatById(moved) != null) {
-				seatClicked(seatById(moved), spots.get(moved).onTop(event.x(), event.y()));
+				seatClicked(seatClickAt(seatById(moved), event.x(), event.y(), event.hasShiftDown()).click());
 			}
 			rebuildWidgets();
 			return true;

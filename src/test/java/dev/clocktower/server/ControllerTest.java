@@ -191,6 +191,24 @@ class ControllerTest {
 	}
 
 	@Test
+	void aNominationIsTakenWhileADayAbilityIsOpen() {
+		fixedFivePlayerGame();
+		controller.next(host); // day 1
+		controller.prompt(host, chat.seat("Player5"));
+		Snapshot.Prompt prompt = chat.lastState(host.id()).prompt();
+		assertNotNull(prompt, "the Investigator's ability is open");
+		assertFalse(prompt.automatic(), "run by hand");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
+		Snapshot.Vote vote = chat.lastState(host.id()).vote();
+		assertNotNull(vote, "a vote is on");
+		assertEquals(chat.seat("Player1"), vote.nominator());
+		assertEquals(chat.seat("Player2"), vote.nominee());
+		for (int i = 1; i <= 5; i++) {
+			assertTrue(chat.texts(p(i).id(), Line.Kind.PUBLIC).contains("Player1 nominates Player2."), p(i).name());
+		}
+	}
+
+	@Test
 	void abilityEffectsAreSuggestedAndAppliedByTheStoryteller() {
 		fixedFivePlayerGame();
 		controller.next(host);

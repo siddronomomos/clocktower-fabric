@@ -8,6 +8,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -40,10 +41,8 @@ import java.util.regex.Pattern;
  * shift-click to remove it.
  */
 class StorytellerScreen extends GrimoireScreen {
-	private enum Mode { NORMAL, EXILE }
-
-	private Mode mode = Mode.NORMAL;
-	private Integer modeFrom;
+	/** The player calling for an exile, while the Storyteller is to click the player they call; null if none. */
+	private Integer exileBy;
 	private final List<Integer> targets = new ArrayList<>();
 	/** The character chosen for the open prompt, where it asks for one (a Gambler's guess); null if none yet. */
 	private String chosenCharacter;
@@ -469,11 +468,11 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	private void selectedSection() {
-		if (mode == Mode.EXILE) {
+		if (exileBy != null) {
 			heading("Exile call");
-			text("Click the player " + seatName(modeFrom) + " wants exiled.", WHITE);
+			text("Click the player " + seatName(exileBy) + " wants exiled.", WHITE);
 			button("Cancel", () -> {
-				mode = Mode.NORMAL;
+				exileBy = null;
 				rebuildWidgets();
 			});
 			return;
@@ -532,7 +531,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** By day with no vote open, a second click on another player records a nomination. */
+	/** By day with no vote open: the short menu has "Nominates themselves". */
 	private static boolean canNominate(Phase phase) {
 		return phase == Phase.DAY && ClientState.state().vote() == null;
 	}
@@ -582,7 +581,10 @@ class StorytellerScreen extends GrimoireScreen {
 			if (day) {
 				m.add("Day ability…", () -> ClientState.send(new Action.OpenPrompt(id)));
 				m.add("Nominates themselves", () -> ClientState.send(new Action.Nominate(id, id)));
-				m.add("Calls for an exile…", () -> startMode(Mode.EXILE, id));
+				m.add("Calls for an exile…", () -> {
+					exileBy = id;
+					rebuildWidgets();
+				});
 			}
 			if (day) {
 				// The count of a vote marks by the rules; this is for when you decide otherwise.
@@ -832,7 +834,7 @@ class StorytellerScreen extends GrimoireScreen {
 		seatsMode = on;
 	}
 
-	/** For the screenshots: a player clicked, with the menu that brings. */
+	/** Picks a player up, with the menu that brings. */
 	void pickUp(int seatId) {
 		Snapshot.Seat seat = seatById(seatId);
 		if (seat != null) {
@@ -1231,12 +1233,6 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	private void startMode(Mode newMode, int from) {
-		mode = newMode;
-		modeFrom = from;
-		rebuildWidgets();
-	}
-
 	// ------------------------------------------------------------ circle
 
 	@Override
@@ -1279,30 +1275,6 @@ class StorytellerScreen extends GrimoireScreen {
 		return result != null && result.announced() ? result.team() : null;
 	}
 
-	@Override
-	protected boolean canShroud() {
-		Phase phase = phase();
-		return phase != Phase.SETUP && phase != Phase.ENDED;
-	}
-
-	/** A click on a dead player's vote token's place: it goes on (their ghost vote is spent), or comes off (given back). */
-	@Override
-	protected boolean voteTokenClicked(Snapshot.Seat seat) {
-		if (!voteTokenClickable(seat)) {
-			return false;
-		}
-		toggleVoteToken(seat);
-		return true;
-	}
-
-	/**
-	 * Whether a click on the vote token's place is for it: not where the click on that player is for something else
-	 * (nominating or exiling them), as with the shroud under it.
-	 */
-	private boolean voteTokenClickable(Snapshot.Seat seat) {
-		return canShroud() && mode == Mode.NORMAL && !pointedAt(seat);
-	}
-
 	private static void toggleVoteToken(Snapshot.Seat seat) {
 		ClientState.send(seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id()));
 	}
@@ -1318,14 +1290,6 @@ class StorytellerScreen extends GrimoireScreen {
 		String other = seat.team() == Team.EVIL ? "good" : "evil";
 		m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.send(new Action.Assign(id, c))));
 		m.add("Make " + other, () -> ClientState.send(new Action.SetTeam(id, other)));
-	}
-
-	@Override
-	protected String voteTokenHint(Snapshot.Seat seat) {
-		if (!voteTokenClickable(seat)) {
-			return null;
-		}
-		return seat.ghost() ? "Click: mark their ghost vote used" : "Click: give back their ghost vote";
 	}
 
 	@Override
@@ -1356,28 +1320,6 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected List<String> seatHints(Snapshot.Seat seat, boolean onTop) {
-		Phase phase = phase();
-		int id = seat.id();
-		List<String> hints = new ArrayList<>();
-		if (ended()) {
-			return List.of(seat.shownToAll() ? "Everyone has been shown their character"
-				: seat.revealing() ? "Being revealed…" : "Click: reveal them to everyone");
-		}
-		if (pointedAt(seat)) {
-			hints.add("Click: " + seatName(selectedSeat) + " nominates " + seat.name());
-		} else if (onTop && canShroud()) {
-			hints.add(seat.alive() ? (phase == Phase.DAY ? "Click: shroud (kill)" : "Click: shroud (choose how they died)")
-				: "Click: remove the shroud (revive)");
-			hints.add("Shift-click: the same, silently (no show, nothing said)");
-		} else {
-			hints.add(phase == Phase.DAY ? "Click: character, alignment, nominate" : "Click: character and alignment" + (phase == Phase.SETUP ? "" : ", night card"));
-		}
-		hints.add("Right-click: everything else. Middle-click: follow");
-		return hints;
-	}
-
-	@Override
 	protected List<Chip> chipsFor(Snapshot.Seat seat) {
 		int id = seat.id();
 		List<Chip> chips = new ArrayList<>();
@@ -1390,57 +1332,31 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void seatClicked(Snapshot.Seat seat, boolean onTop) {
-		int id = seat.id();
-		Snapshot state = ClientState.state();
-		Phase phase = phase();
-		Snapshot.Prompt prompt = state.prompt();
-		if (mode == Mode.EXILE) {
-			ClientState.send(new Action.CallForExile(modeFrom, id));
-			mode = Mode.NORMAL;
-			return;
-		}
-		if (phase == Phase.ENDED) {
-			// After the game a click on a player shows everyone who they were.
-			if (!seat.shownToAll() && !seat.revealing()) {
-				ClientState.send(new Action.RevealCharacter(id));
+	protected Gestures.Held held() {
+		return new Gestures.Held(selectedSeat, exileBy, targets);
+	}
+
+	@Override
+	protected void seatClicked(Gestures.Click click) {
+		switch (click) {
+			case Gestures.Click.Send(var action) -> ClientState.send(action);
+			case Gestures.Click.Nominate(var action) -> {
+				ClientState.send(action);
+				selectedSeat = null;
 			}
-			return;
-		}
-		if (pointedAt(seat)) {
-			// Someone is picked up and this player carries the pointing hand: wherever on their token the click lands,
-			// they are nominated (never shrouded by mistake).
-			ClientState.send(new Action.Nominate(selectedSeat, id));
-			selectedSeat = null;
-			return;
-		}
-		if (onTop && canShroud()) {
-			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
-			if (!seat.alive()) {
-				ClientState.send(new Action.Revive(id, shiftHeld));
-			} else if (shiftHeld) {
-				ClientState.send(new Action.Kill(id, true));
-			} else {
-				killFromMenu(id, phase != Phase.DAY);
+			case Gestures.Click.CallForExile(var action) -> {
+				ClientState.send(action);
+				exileBy = null;
 			}
-			return;
-		}
-		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
-			if (targets.contains(id)) {
-				targets.remove(Integer.valueOf(id));
-			} else if (targets.size() < prompt.max()) {
-				targets.add(id);
+			case Gestures.Click.Ask(var seat) -> pickDeath(seat);
+			case Gestures.Click.Picks(var seats) -> {
+				targets.clear();
+				targets.addAll(seats);
 			}
-			return;
-		}
-		if (selectedSeat != null && selectedSeat != id && canNominate(phase)) {
-			ClientState.send(new Action.Nominate(selectedSeat, id));
-			selectedSeat = null;
-			return;
-		}
-		selectedSeat = selectedSeat != null && selectedSeat == id ? null : id;
-		if (selectedSeat != null) {
-			openShortMenu(seat, phase);
+			case Gestures.Click.PickUp(var seat) -> pickUp(seat);
+			case Gestures.Click.PutDown() -> selectedSeat = null;
+			case Gestures.Click.Nothing() -> {
+			}
 		}
 	}
 
@@ -1493,14 +1409,6 @@ class StorytellerScreen extends GrimoireScreen {
 	@Override
 	protected void addTokenClicked(Snapshot.Seat seat) {
 		pickToken(seat.id());
-	}
-
-	/** While a player is picked up by day, the others carry a pointing hand: click one, and they are nominated. */
-	@Override
-	protected boolean pointedAt(Snapshot.Seat seat) {
-		Phase phase = phase();
-		return mode == Mode.NORMAL && selectedSeat != null && selectedSeat != seat.id() && canNominate(phase)
-			&& ClientState.state().prompt() == null;
 	}
 
 	@Override
