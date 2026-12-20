@@ -327,6 +327,21 @@ class NightDeathTest {
 	}
 
 	@Test
+	void theCondemnedWatchingAloneFromHomeIsToldSoForTheShowsLens() {
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.Mark(chat.seat("Player1")));
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.EveryoneHome());
+		controller.next(host); // dusk: Player1 is executed, and fetched from home to watch it
+		ticks(2);
+		assertTrue(chat.lastState(players.get(0).id()).watching(), "in the show they are fetched to, as the one it is about");
+		assertFalse(chat.lastState(players.get(1).id()).watching(), "nobody else is in it: they stay at home");
+		ticks(Execution.END + 5);
+		assertFalse(chat.lastState(players.get(0).id()).watching(), "told again when it is over");
+	}
+
+	@Test
 	void whileTheTownIsInTheSquareAShowEndsWithEveryoneSatDownThoughTheirSeatsHaveHomes() {
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
 		controller.handleAction(host, new Action.SetTownSpot("home", 1, false));

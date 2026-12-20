@@ -728,24 +728,28 @@ public final class CircleStage implements Stage {
 	/**
 	 * The circle's audience of a show handed over now: from {@code from} ticks from now a stand-in sits in every seat
 	 * but the one the show is about, and its player is a spectator, put where the show wants them ({@code place}: the
-	 * commands that do it). Nobody while everyone is at home: what happens in the square then is nobody's to see.
+	 * commands that do it). While everyone is at home, nobody but the player the show is about: what happens in the
+	 * square then is nobody else's to see.
 	 */
 	private Playing audience(Playing show, int from, Function<SeatView, List<String>> place) {
 		playing.add(show);
 		cue(from, () -> begun(show));
-		if (!built || atHome) {
+		if (!built) {
 			return show;
 		}
-		audienceChanged = true;
 		for (SeatView seat : lastView.seats()) {
 			int id = seat.seatId();
 			boolean about = show.about != null && show.about.seatId() == id;
+			if (atHome && !about) {
+				continue;
+			}
 			show.seats.put(id, about ? null : place.apply(seat));
 			if (!about && seat.player() != null) {
 				show.taken.add(id);
 				pendingSeats.put(id, seat);
 			}
 		}
+		audienceChanged |= !show.seats.isEmpty();
 		return show;
 	}
 

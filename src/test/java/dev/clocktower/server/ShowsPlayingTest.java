@@ -302,16 +302,16 @@ class ShowsPlayingTest {
 		int from = handedOver + 1;
 		int end = handedOver + Execution.END;
 		commands.clear();
-		assertFalse(stage.audienceChanged(), "nobody from the circle is in it");
+		assertTrue(stage.audienceChanged(), "the condemned is in it");
 		for (int id = 1; id <= 7; id++) {
 			assertFalse(circle.watching(id), "seat " + id);
-			assertFalse(stage.inAShow(id), "not even the condemned, who is fetched: seat " + id);
+			assertEquals(id == 4, stage.inAShow(id), "nobody but the condemned, who is fetched: seat " + id);
 		}
 		assertTrue(circle.keepsLook(4), "their seat keeps its look until the blow all the same");
 		tickUntil(from);
 		assertEquals(from, commands.firstTick(spectator(4)), "the condemned is fetched to watch it");
 		tickUntil(end + 1);
-		assertFalse(stage.audienceChanged(), "nor is anyone told it is over");
+		assertTrue(stage.audienceChanged(), "and is told it is over");
 		assertEquals(List.of(), commands.matching("\"" + Show.STAND_IN + "\""), "no stand-in sits in for anyone");
 		assertEquals(List.of(), seated(), "nobody is sat down in the circle");
 		assertEquals(end + 1, commands.firstTick("run tp " + player(4) + " "), "the condemned goes home after everyone");
