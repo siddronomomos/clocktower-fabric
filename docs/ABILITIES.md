@@ -163,4 +163,5 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   there is an answer. Information is only ever sent with *Send* or from *Other…*. The helper never says what a
   character does: prompts and reminders name players and answers.
 - **TP.** Each line of the night order in the chat has a **[TP]** button, and every player's menu *Teleport to them*:
-  the Storyteller goes to where the player is, or to their home if they're offline, or to their seat.
+  the Storyteller goes to where the player is, or to their home if they're offline, or to their seat. (The menu
+  doesn't have it for an offline player with no home until the circle is built.)

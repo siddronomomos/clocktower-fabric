@@ -321,6 +321,11 @@ public final class Gestures {
 		return state.town() != null && state.town().placed();
 	}
 
+	/** A player is visited where they are; offline, at their home, or at their seat once the circle is built. */
+	private static boolean canVisit(Snapshot state, Snapshot.Seat seat) {
+		return seat.connected() || seat.home() || circleBuilt(state);
+	}
+
 	/** A dead player's ghost vote marked used, or given back. */
 	private static Action ghostVote(Snapshot.Seat seat) {
 		return seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id());
@@ -469,7 +474,7 @@ public final class Gestures {
 		rows.add(follow(state, seat));
 		rows.add(Entry.of("Tell…", new Does.Tell(id)));
 		addGrimoire(rows, seat, phase);
-		rows.add(Entry.sends("Teleport to them", new Action.TeleportTo(id)));
+		addTeleport(rows, state, seat);
 		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
 		rows.add(town());
 		if (state.voice()) {
@@ -548,6 +553,12 @@ public final class Gestures {
 		}
 	}
 
+	private static void addTeleport(List<Entry> menu, Snapshot state, Snapshot.Seat seat) {
+		if (canVisit(state, seat)) {
+			menu.add(Entry.sends("Teleport to them", new Action.TeleportTo(seat.id())));
+		}
+	}
+
 	/**
 	 * A line of a night's order: a character of the script that wakes, or a marker (dusk, the Minion and Demon info,
 	 * dawn).
@@ -555,8 +566,10 @@ public final class Gestures {
 	 * @param players the players with the character, or who believe they have it: only the Storyteller's grimoire knows
 	 * @param steps   tonight's steps for the line: a marker's own, or one for each player with the character; none on
 	 *                another night's order, and none in a player's grimoire
+	 * @param menu    what can be done for its players, or for Minion or Demon info, and its tick; empty with no steps
 	 */
-	public record NightLine(Snapshot.NightOrderEntry entry, List<Snapshot.Seat> players, List<Snapshot.SheetStep> steps) {
+	public record NightLine(Snapshot.NightOrderEntry entry, List<Snapshot.Seat> players, List<Snapshot.SheetStep> steps,
+	                        List<Entry> menu) {
 		/** Whether all of it is done tonight: it is ticked. */
 		public boolean done() {
 			return !steps.isEmpty() && steps.stream().allMatch(step -> step.done());
@@ -565,28 +578,6 @@ public final class Gestures {
 		/** Whether nobody on it wakes tonight: it is greyed. */
 		public boolean asleep() {
 			return !steps.isEmpty() && steps.stream().noneMatch(step -> step.wakes());
-		}
-
-		/** Its menu: what can be done for its players, or for Minion or Demon info, and its tick. */
-		public List<Entry> menu() {
-			List<Entry> menu = new ArrayList<>();
-			for (Snapshot.SheetStep step : steps) {
-				int seat = step.seat();
-				switch (step.kind()) {
-					case CHARACTER -> {
-						menu.add(Entry.heading(name(players, seat)));
-						menu.add(Entry.of("Night card…", new Does.NightCard(seat)));
-						menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(seat)));
-						menu.add(Entry.sends("Teleport to them", new Action.TeleportTo(seat)));
-					}
-					case MINION_INFO -> menu.add(Entry.sends("Give Minion info", new Action.MinionInfo()));
-					case DEMON_INFO -> menu.add(Entry.sends("Give Demon info", new Action.DemonInfo()));
-					case DUSK, DAWN -> {
-					}
-				}
-				menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
-			}
-			return menu;
 		}
 	}
 
@@ -606,9 +597,31 @@ public final class Gestures {
 			List<Snapshot.SheetStep> steps = sheet.stream().filter(step -> step.kind() == entry.kind()
 				&& (step.kind() != NightStep.Kind.CHARACTER || players.stream().anyMatch(player -> player.id() == step.seat())))
 				.toList();
-			lines.add(new NightLine(entry, players, steps));
+			lines.add(new NightLine(entry, players, steps, nightMenu(state, steps)));
 		}
 		return lines;
+	}
+
+	/** The menu of a line with these steps. */
+	private static List<Entry> nightMenu(Snapshot state, List<Snapshot.SheetStep> steps) {
+		List<Entry> menu = new ArrayList<>();
+		for (Snapshot.SheetStep step : steps) {
+			switch (step.kind()) {
+				case CHARACTER -> {
+					Snapshot.Seat seat = state.seats().stream().filter(s -> s.id() == step.seat()).findFirst().orElseThrow();
+					menu.add(Entry.heading(seat.name()));
+					menu.add(Entry.of("Night card…", new Does.NightCard(seat.id())));
+					menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(seat.id())));
+					addTeleport(menu, state, seat);
+				}
+				case MINION_INFO -> menu.add(Entry.sends("Give Minion info", new Action.MinionInfo()));
+				case DEMON_INFO -> menu.add(Entry.sends("Give Demon info", new Action.DemonInfo()));
+				case DUSK, DAWN -> {
+				}
+			}
+			menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
+		}
+		return menu;
 	}
 
 	/** Which players have which character (the one they truly are, and the one they believe they are). */

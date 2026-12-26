@@ -17,8 +17,12 @@ import dev.clocktower.grimoire.Gestures.NightLine;
 import dev.clocktower.grimoire.Nights.Table;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Line;
+import dev.clocktower.server.Settings;
 import dev.clocktower.server.VoiceGroups;
 import dev.clocktower.snapshot.Snapshot;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +33,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** What the menus of a grimoire offer, and that the game takes it, in real games. */
 class MenusTest {
@@ -315,6 +320,38 @@ class MenusTest {
 		assertTrue(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
 		t.act(new Action.TravellerLeaves(8));
 		assertFalse(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
+	}
+
+	/** With no home, and no circle for a seat to stand in, there is nowhere to go. */
+	@Test
+	void anOfflinePlayerWithNoHomeIsVisitedOnlyOnceTheCircleIsBuilt() {
+		Table t = Nights.seven();
+		assertVisited(true, t, "online");
+		t.controller().playerLeft(t.players().get(4).id());
+		assertVisited(false, t, "offline");
+		assertEquals("Dinnerbone is offline and has no home, and the circle isn't built.", refusal(t, new Action.TeleportTo(5)));
+		t.controller().setCircle(t.host(), "minecraft:overworld", 0, 64, 0);
+		assertVisited(true, t, "offline, with a circle");
+		assertNull(refusal(t, new Action.TeleportTo(5)));
+	}
+
+	/** The world's file, written by hand, can have a home and no circle. */
+	@Test
+	void anOfflinePlayersHomeIsVisitedAlsoWithNoCircle(@TempDir Path folder) throws IOException {
+		Path world = Files.writeString(folder.resolve(Settings.WORLD_FILE_NAME), """
+			{"circle": {"homes": [null, null, null, null, {"x": 40.5, "y": 70, "z": 12.5}]}}""");
+		Table t = Nights.seven();
+		t.controller().attachFiles(folder.resolve(Settings.FILE_NAME), world);
+		t.controller().playerLeft(t.players().get(4).id());
+		assertFalse(t.state().town().placed());
+		assertVisited(true, t, "offline, with a home");
+		assertNull(refusal(t, new Action.TeleportTo(5)));
+	}
+
+	/** Whether Dinnerbone, the Empath in seat 5, can be teleported to from their menu and from their line of the night order. */
+	private static void assertVisited(boolean there, Table t, String when) {
+		assertEquals(there, words(rightClick(t.state(), 5)).contains("Teleport to them"), when);
+		assertEquals(there, words(line(t.state(), true, "empath").menu()).contains("Teleport to them"), when);
 	}
 
 	/** Neither the Traveller an open vote is on nor the one who made it leaves before it is counted or cancelled. */
