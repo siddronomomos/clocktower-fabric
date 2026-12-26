@@ -13,7 +13,7 @@ class EmptyStage implements Stage {
 
 	@Override
 	public final void reveal(List<Reveal> reveals) {
-		turns.reveal(now, reveals);
+		turns.reveal(now, now, reveals);
 	}
 
 	@Override

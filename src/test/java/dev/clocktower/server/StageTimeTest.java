@@ -96,28 +96,81 @@ class StageTimeTest {
 		});
 	}
 
-	@Test
-	void aTokenTurnsOverOnTheTickItsFigureLandsAtTheSeat() {
-		CircleStage stage = circle();
-		stage.revealBegins(seats(), List.of());
-		stage.reveal(reveals(1, 2, 3));
+	/**
+	 * When each token turns over in the next {@code n} ticks, counted from now: in the same tick as its figure appears at
+	 * the seat.
+	 */
+	private Map<Integer, Integer> turned(CircleStage stage, int n) {
 		Map<Integer, Integer> turned = new HashMap<>();
 		Map<Integer, Integer> landed = new HashMap<>();
-		for (int tick = 1; tick <= Ending.tokensSettled(3) + Ending.REVEAL_LAND + 2 * Ending.REVEAL_EVERY + 1; tick++) {
+		for (int tick = 1; tick <= n; tick++) {
 			commands.clear();
 			stage.tick();
 			for (int seat : stage.tokensTurned()) {
 				turned.put(seat, tick);
 			}
-			for (int seat = 1; seat <= 3; seat++) {
+			for (int seat = 1; seat <= 7; seat++) {
 				String figure = "\"" + Ending.ENDING + "_s" + seat + "_figure\"";
 				if (!landed.containsKey(seat) && commands.stream().anyMatch(command -> command.contains("summon") && command.contains(figure))) {
 					landed.put(seat, tick);
 				}
 			}
 		}
-		assertEquals(Set.of(1, 2, 3), landed.keySet(), "every figure landed");
 		assertEquals(landed, turned, "the grimoires turn each token as its figure appears in the square");
+		return turned;
+	}
+
+	@Test
+	void aTokenTurnsOverOnTheTickItsFigureLandsAtTheSeat() {
+		CircleStage stage = circle();
+		stage.revealBegins(seats(), List.of());
+		stage.reveal(reveals(1, 2, 3));
+		assertEquals(Set.of(1, 2, 3), turned(stage, Ending.tokensSettled(3) + Ending.REVEAL_LAND + 2 * Ending.REVEAL_EVERY + 1).keySet());
+	}
+
+	@Test
+	void whoeverIsShownBeforeTheTokensAreOutKeepsTheirPlaceInTheOrderTheyWereAskedFor() {
+		CircleStage stage = circle();
+		stage.revealBegins(seats(), List.of());
+		// Seat 5, seat 1 and seat 3, clicked while the book is still shut; then "Remaining players".
+		stage.reveal(reveals(5));
+		stage.reveal(reveals(1));
+		stage.reveal(reveals(3));
+		stage.reveal(reveals(2, 4, 6, 7));
+		int first = Ending.tokensSettled(5) + Ending.REVEAL_LAND;
+		assertEquals(Map.of(5, first, 1, first + Ending.REVEAL_EVERY, 3, first + 2 * Ending.REVEAL_EVERY, 2, first + 3 * Ending.REVEAL_EVERY,
+			4, first + 4 * Ending.REVEAL_EVERY, 6, first + 5 * Ending.REVEAL_EVERY, 7, first + 6 * Ending.REVEAL_EVERY),
+			turned(stage, first + 6 * Ending.REVEAL_EVERY), "one at a time, each with its moment");
+	}
+
+	@Test
+	void whoeverIsShownWhileTheirTokenIsOnItsWayLeavesTheOneJustShownTheirMoment() {
+		CircleStage stage = circle();
+		stage.revealBegins(seats(), List.of());
+		stage.reveal(reveals(1));
+		// Seat 1's token is out of the book, and its reveal has just begun; seat 7's token is still to come.
+		ticks(stage, Ending.tokensSettled(1));
+		stage.reveal(reveals(7));
+		int second = Ending.REVEAL_EVERY + Ending.REVEAL_LAND;
+		assertEquals(Map.of(1, Ending.REVEAL_LAND, 7, second), turned(stage, second));
+	}
+
+	@Test
+	void onceTheTokensAreOutAClickIsShownAtOnceUnlessOthersStillWait() {
+		CircleStage stage = circle();
+		stage.revealBegins(seats(), List.of());
+		stage.reveal(reveals(6));
+		stage.reveal(reveals(2));
+		// Every token is out and seat 6 is being shown, but seat 2 waits its turn: seat 4 comes after it.
+		ticks(stage, Ending.tokensSettled(7));
+		stage.reveal(reveals(4));
+		int second = Ending.tokensSettled(6) + Ending.REVEAL_EVERY - Ending.tokensSettled(7) + Ending.REVEAL_LAND;
+		assertEquals(Map.of(6, Ending.tokensSettled(6) - Ending.tokensSettled(7) + Ending.REVEAL_LAND, 2, second, 4, second + Ending.REVEAL_EVERY),
+			turned(stage, second + Ending.REVEAL_EVERY));
+		// Nobody waits any more: each is shown at its click, while seat 4 still has its moment.
+		stage.reveal(reveals(7));
+		stage.reveal(reveals(1));
+		assertEquals(Map.of(7, Ending.REVEAL_LAND, 1, Ending.REVEAL_LAND), turned(stage, Ending.REVEAL_LAND));
 	}
 
 	@Test

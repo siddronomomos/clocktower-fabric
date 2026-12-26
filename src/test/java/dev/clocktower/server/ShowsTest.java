@@ -1400,6 +1400,25 @@ class ShowsTest {
 	}
 
 	@Test
+	void whoeverIsClickedBeforeTheTokensAreOutIsShownInTheOrderOfTheClicksAndTheRemainingPlayersAfterThem() {
+		controller.declareWinner(host, "good", null);
+		int ended = commands.now();
+		controller.handleAction(host, new Action.RevealCharacter(4));
+		controller.handleAction(host, new Action.RevealCharacter(1));
+		controller.handleAction(host, new Action.RevealAll());
+		ticks(Ending.tokensSettled(5) + 4 * Ending.REVEAL_EVERY + Ending.REVEAL_LAND);
+		// Player4 once every token is out of the book that has to be; then each when the one before has had their moment.
+		int first = commands.firstTick("\"ct_ending_s4_beam\"");
+		assertEquals(ended + Ending.tokensSettled(4), first, "Player4's token lies over their seat");
+		int after = 0;
+		for (int seat : new int[] {4, 1, 2, 3, 5}) {
+			assertEquals(first + after * Ending.REVEAL_EVERY, commands.firstTick("\"ct_ending_s" + seat + "_beam\""), "seat " + seat);
+			assertTrue(turnedOver(seat), "seat " + seat);
+			after++;
+		}
+	}
+
+	@Test
 	void whoWonAndARevealShownOnceTheTokensAreOutBeginAtOnce() {
 		controller.declareWinner(host, "evil", null);
 		ticks(Ending.tokensSettled(5));

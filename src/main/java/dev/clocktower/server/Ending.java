@@ -534,7 +534,8 @@ final class Ending extends Show {
 	 * take their bow ({@link #curtainCall}).
 	 *
 	 * <p>"Remaining players" reveals them one after another round the circle, each {@link #REVEAL_EVERY} after the one
-	 * before. The first begins after {@code wait} ticks ({@link #untilTokensOut}).
+	 * before. The first begins after {@code wait} ticks: once its token is there ({@link #untilTokensOut}) and its turn
+	 * has come ({@link TokenTurns#reveal}).
 	 */
 	void reveal(List<Stage.Reveal> reveals, int wait) {
 		for (int i = 0; i < reveals.size(); i++) {

@@ -209,10 +209,11 @@ public interface Stage {
 
 	/**
 	 * After the game: shows everyone these characters at their seats, one after another round the circle, from when
-	 * their tokens lie over their seats (at once, if they do already). Each token turns face up when its reveal's light
-	 * lands on the seat, and the stand-in there gets up, acts the character out, and shows its side. Every stage says
-	 * when each token has turned ({@link #tokensTurned}), whether or not it has a circle to show it on: the grimoires turn
-	 * them then.
+	 * their tokens lie over their seats (at once, if they do already and nobody asked for before still waits). Whoever
+	 * has to wait comes after those asked for before, as far apart. Each token turns face up when its reveal's light
+	 * lands on the seat, and the stand-in there gets up, acts the character out, and shows its side. Every stage says when
+	 * each token has turned ({@link #tokensTurned}), whether or not it has a circle to show it on: the grimoires turn them
+	 * then.
 	 */
 	void reveal(List<Reveal> reveals);
 

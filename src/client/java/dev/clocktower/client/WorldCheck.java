@@ -650,10 +650,13 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		}
 		expectMode(me, "adventure", "after the ending was taken back");
 		expectSeated(me, true, "in their seat again after the ending was taken back");
-		// Ended again, and who won is shown at once: it waits for the book to lie open, in the grimoires as in the square.
+		// Ended again, and who won is shown at once, and then two players, the last seat's first. Who won waits for the book
+		// to lie open, in the grimoires as in the square; the last seat for its token, and the first seat for the last.
 		onController(c -> {
 			c.handleAction(STORYTELLER, new Action.DeclareWinner("good", null));
 			c.handleAction(STORYTELLER, new Action.ShowResult());
+			c.handleAction(STORYTELLER, new Action.RevealCharacter(seated));
+			c.handleAction(STORYTELLER, new Action.RevealCharacter(1));
 		});
 		context.waitTicks(40);
 		if (countTagged("ct_ending_banner") != 0 || resultInGrimoire()) {
@@ -666,18 +669,20 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			findings.add("the Storyteller showed the result, but who won isn't written over the circle (" + countTagged("ct_ending_banner")
 				+ " lines) or in the player's grimoire (" + resultInGrimoire() + ")");
 		}
-		if (revealedInGrimoire(1)) {
-			findings.add("the player's grimoire shows the first seat's character before the Storyteller clicked it");
+		// The last seat's light has landed; the first seat's comes when that one has had its moment.
+		context.waitTicks(CircleStage.REVEAL_LAND);
+		if (!revealedInGrimoire(seated) || revealedInGrimoire(1)) {
+			findings.add("the last seat was clicked before the first, while the tokens were on their way: the player's grimoire should show it first (the"
+				+ " last: " + revealedInGrimoire(seated) + ", the first: " + revealedInGrimoire(1) + ")");
 		}
-		onController(c -> c.handleAction(STORYTELLER, new Action.RevealCharacter(1)));
-		context.waitTicks(CircleStage.REVEAL_TICKS / 2);
+		context.waitTicks(CircleStage.REVEAL_EVERY + CircleStage.REVEAL_TICKS / 2 - 2 * CircleStage.REVEAL_LAND);
 		if (countTagged("ct_ending_s1_figure") != 1 || countTagged("ct_standin_s1") != 0) {
 			findings.add("the first seat's character was shown, but its figure isn't on its feet in place of its stand-in");
 		}
 		// In the grimoires the token turns over when it does over the seat.
 		if (!revealedInGrimoire(1) || revealedInGrimoire(2)) {
-			findings.add("the first seat's character was shown, and only that: the player's grimoire should show it, and nobody else's (the first: "
-				+ revealedInGrimoire(1) + ", the second: " + revealedInGrimoire(2) + ")");
+			findings.add("the last and the first seats' characters were shown, and only those: the player's grimoire should show them, and nobody"
+				+ " else's (the first: " + revealedInGrimoire(1) + ", the second: " + revealedInGrimoire(2) + ")");
 		}
 		context.takeScreenshot("33-ending-reveal");
 		onController(c -> c.handleAction(STORYTELLER, new Action.RevealAll()));
@@ -688,13 +693,13 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			context.waitTicks(2);
 			firstTurned += 2;
 		}
-		if (!revealedInGrimoire(2) || revealedInGrimoire(seated)) {
+		if (!revealedInGrimoire(2) || revealedInGrimoire(seated - 1)) {
 			findings.add("\"Remaining players\" should turn the tokens over in the player's grimoire one after another (just after the first of them, the"
-				+ " second seat's: " + revealedInGrimoire(2) + ", the last seat's: " + revealedInGrimoire(seated) + ")");
+				+ " second seat's: " + revealedInGrimoire(2) + ", the last of them: " + revealedInGrimoire(seated - 1) + ")");
 		}
-		context.waitTicks((seated - 1) * CircleStage.REVEAL_EVERY + CircleStage.REVEAL_TICKS + 5 - firstTurned);
-		if (!revealedInGrimoire(seated)) {
-			findings.add("everyone's character was shown, but the player's grimoire hasn't turned the last seat's token over");
+		context.waitTicks((seated - 2) * CircleStage.REVEAL_EVERY + CircleStage.REVEAL_TICKS + 5 - firstTurned);
+		if (!revealedInGrimoire(seated - 1)) {
+			findings.add("everyone's character was shown, but the player's grimoire hasn't turned the token of the last of them over");
 		}
 		int figures = 0;
 		for (int seat = 1; seat <= seated; seat++) {

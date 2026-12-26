@@ -621,11 +621,9 @@ public final class CircleStage implements Stage {
 	@Override
 	public void reveal(List<Reveal> reveals) {
 		afterTheExecution(() -> {
-			// The tokens are to turn in the grimoires whether or not a show can be played for them; the turns wait, as the
-			// shows do, for a token still on its way to its seat.
-			int wait = ending.untilTokensOut(reveals);
-			turns.reveal(now + wait, reveals);
-			ending.reveal(reveals, wait);
+			// The tokens are to turn in the grimoires whether or not a show can be played for them: one clock for both.
+			long begins = turns.reveal(now, now + ending.untilTokensOut(reveals), reveals);
+			ending.reveal(reveals, (int) (begins - now));
 		});
 	}
 

@@ -294,7 +294,8 @@ Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that s
   **Remaining players** reveals all the rest, one after another round the circle;
 - what is clicked before the book and the tokens are out waits for them: a player's reveal for their token to lie
   over their chair, *Remaining players* for every token, and the result for the book to lie open (the words on
-  everyone's screen with it);
+  everyone's screen with it). The players clicked meanwhile are shown in the order of the clicks, two and a half
+  seconds apart; whatever is clicked while any of them still waits, *Remaining players* too, comes after them;
 - when everyone has been revealed and the result shown, they all take their bow (see
   [the curtain call](#the-curtain-call));
 - the reveal's *Cancel* takes the ending back: everything of it goes from the square, everyone sits down again, and

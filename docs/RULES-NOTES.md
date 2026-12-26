@@ -403,7 +403,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
     While an execution is being shown only the Storyteller knows it: the town learns it, from the chat and from their
     grimoires, as the end of the game begins in the square after it. The Storyteller shows the result, and reveals
-    each player with a click (or the rest, one after another), in any order. Only what they click is shown: a reveal
+    each player with a click (or the rest, one after another), in any order; those clicked before the tokens are over
+    the seats are shown in the order of the clicks, as far apart as the rest. Only what they click is shown: a reveal
     is seen at the seat and in the grimoires, never written in the chat, and closing the game reveals nobody more
     (only the Storyteller is reminded of how many were left hidden). The chat says what the app's log says: that the
     game has ended, and which team won, as the result is shown (or when the game is closed): nobody reads it in the
