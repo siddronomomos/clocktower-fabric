@@ -33,9 +33,11 @@ import java.util.stream.Stream;
  *   <li>Information is never handed out directly. Everything the game says goes
  *       through {@link #drainOutbox()} with an {@link Audience}. A player's own view
  *       of themselves and of the circle is {@link #viewFor(int)}; what the whole
- *       town sees has questions of its own ({@link #publicSeat},
- *       {@link #publicVoteThreshold}, {@link #publicCurrentThreshold}), because the
- *       night's deaths and revivals come out at dawn.</li>
+ *       town sees has questions of its own: {@link #publicSeat},
+ *       {@link #publicVoteThreshold} and {@link #publicCurrentThreshold}, because the
+ *       night's deaths and revivals come out at dawn; {@link #publicPhase} and
+ *       {@link #publicResult}, because the end of the game is news only once they have
+ *       seen it ({@link #townHasSeen}).</li>
  *   <li>Win conditions are checked immediately after every death and execution,
  *       once ability hooks ({@link GameListener}) have run. A win is only
  *       <em>proposed</em> to the Storyteller; the game ends when they confirm it
@@ -58,6 +60,7 @@ public final class Game {
 	private int night;
 	private GameResult result;
 	private boolean resultAnnounced;
+	private EndingSeen seen = EndingSeen.NOTHING;
 	private GameResult pendingWin;
 	private NightOrderSheet defaultNightOrder = NightOrderSheet.standard();
 	private Script script;
@@ -769,12 +772,12 @@ public final class Game {
 	 * grimoire right.
 	 */
 	private boolean looksAlive(Seat seat) {
-		return phase.isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
+		return publicPhase().isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
 	}
 
 	/** The ghost vote the town sees on a player it takes to be dead. */
 	private boolean looksToHaveGhostVote(Seat seat) {
-		if (phase.isNight() && !aliveAtNightfall.contains(seat.id())) {
+		if (publicPhase().isNight() && !aliveAtNightfall.contains(seat.id())) {
 			// Came back to life tonight (and perhaps died again): as it was before, until dawn.
 			return ghostBeforeRevival.getOrDefault(seat.id(), seat.hasGhostVote());
 		}
@@ -1330,12 +1333,15 @@ public final class Game {
 			+ " Confirm to end the game, or dismiss if an ability changes this.");
 	}
 
-	/** The phase the game was in when it ended: where it goes on from if the ending is taken back. */
+	/**
+	 * The phase the game was in when it ended: where it goes on from if the ending is taken back, and where it still is
+	 * for a town that hasn't seen it end.
+	 */
 	private Phase endedFrom;
 
 	/**
-	 * The game has ended, and everyone is told so. Who won is the Storyteller's to tell them, when they choose
-	 * ({@link #announceResult()}): until then only the Storyteller knows.
+	 * The game has ended. Only the Storyteller knows it yet: the town is told as it sees it ({@link #townHasSeen}), and
+	 * who won is the Storyteller's to show, when they choose ({@link #announceResult()}).
 	 */
 	private GameResult end(GameResult win) {
 		endedFrom = phase;
@@ -1344,11 +1350,45 @@ public final class Game {
 		pendingWin = null;
 		phase = Phase.ENDED;
 		currentVote = null;
-		announce("The game has ended.");
 		return result;
 	}
 
-	/** The Storyteller tells everyone who won. False if they have been told already. */
+	/**
+	 * The town has seen this much of the end of the game by now, or all there is of it, if that is less: each part of it
+	 * is said to everyone when they first see it. What they have seen, they have seen.
+	 *
+	 * @return whether any of it is new to them
+	 */
+	public boolean townHasSeen(EndingSeen shown) {
+		EndingSeen all = phase != Phase.ENDED ? EndingSeen.NOTHING : resultAnnounced ? EndingSeen.WINNER : EndingSeen.BEGUN;
+		EndingSeen now = shown.compareTo(all) < 0 ? shown : all;
+		if (now.compareTo(seen) <= 0) {
+			return false;
+		}
+		if (seen == EndingSeen.NOTHING) {
+			announce("The game has ended.");
+		}
+		if (now == EndingSeen.WINNER) {
+			announce("The " + capitalize(result.winner().displayName()) + " team has won!");
+		}
+		seen = now;
+		return true;
+	}
+
+	/** The phase the town takes the game to be in: the one it ended from, until they have seen it end. */
+	public Phase publicPhase() {
+		return phase == Phase.ENDED && seen == EndingSeen.NOTHING ? endedFrom : phase;
+	}
+
+	/** Who won, once the town has seen it. */
+	public Optional<GameResult> publicResult() {
+		return seen == EndingSeen.WINNER ? result() : Optional.empty();
+	}
+
+	/**
+	 * The Storyteller shows everyone who won: the town is told as it sees it ({@link #townHasSeen}). False if it has been
+	 * shown already.
+	 */
 	public boolean announceResult() {
 		if (result == null) {
 			throw new GameRuleException("The game isn't over.");
@@ -1357,13 +1397,12 @@ public final class Game {
 			return false;
 		}
 		resultAnnounced = true;
-		announce("The " + capitalize(result.winner().displayName()) + " team has won!");
 		return true;
 	}
 
 	/**
-	 * The Storyteller takes the ending back (a wrong click): the game goes on from the phase it was in. Only while
-	 * nobody has been told who won.
+	 * The Storyteller takes the ending back (a wrong click): the game goes on from the phase it was in, and the town is
+	 * told so if it has seen it end. Only while who won hasn't been shown.
 	 */
 	public void cancelEnding() {
 		if (phase != Phase.ENDED || result == null) {
@@ -1375,10 +1414,13 @@ public final class Game {
 		phase = endedFrom == null ? Phase.DAY : endedFrom;
 		endedFrom = null;
 		result = null;
-		announce("The game goes on.");
+		if (seen != EndingSeen.NOTHING) {
+			seen = EndingSeen.NOTHING;
+			announce("The game goes on.");
+		}
 	}
 
-	/** Whether everyone has been told who won. */
+	/** Whether the Storyteller has shown everyone who won. */
 	public boolean resultAnnounced() {
 		return resultAnnounced;
 	}

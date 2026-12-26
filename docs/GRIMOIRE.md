@@ -200,9 +200,11 @@ changes while it is open). Nothing in it can be clicked, and the Demon's bluffs 
 - the phase is **Grimoire reveal**, the table darkens, and the tabs down both edges are away;
 - **every token lies face down**, yours too: a token's back, with the mod's mark on it;
 - in the world everyone watches as a spectator, the grimoire comes up in the middle of the circle as a great book and
-  opens, and a token flies out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)). If an
-  execution is being shown, the world waits until it ends, and what you click of the reveal meanwhile waits with it,
-  in the world and across the screens.
+  opens, and a token flies out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)).
+
+If an execution is being shown, only your own grimoire turns to the reveal at once. The square, the chat and everyone
+else's grimoire wait until it ends, so that nobody learns that the game is over while they watch it; and what you click
+of the reveal meanwhile waits with them.
 
 Nothing has been shown yet. In the middle of your table is the reveal's box, as the app has it: *Reveal the game
 result and each player by clicking on their token. You can mouse over the token to peek at their character.* with its
@@ -223,9 +225,10 @@ three buttons:
   their seat is seen (the app turns one a second). When everyone has been shown, and who won, they all take a bow and
   the book shuts;
 - the third button is **Cancel** until you click a token, *Game result* or *Remaining players*: it **takes the
-  ending back** (a wrong click), and the game goes on from where it was. From then on it is **Close**, which closes
-  the game. It asks first while anything is still hidden. (In the app Close only ends the reveal and leaves the
-  tokens on the table for the next game; here a game that is closed is cleared away.)
+  ending back** (a wrong click), and the game goes on from where it was (if the reveal was still waiting for an
+  execution, nobody else learns that it was over). From then on it is **Close**, which closes the game. It asks first
+  while anything is still hidden. (In the app Close only ends the reveal and leaves the tokens on the table for the
+  next game; here a game that is closed is cleared away.)
 
 A button that has done its work stays where it was, greyed. Where the tokens leave no room for the box in the middle
 of the table (a small window, a crowded table, or the winner's name in the way), its three buttons are in the bar

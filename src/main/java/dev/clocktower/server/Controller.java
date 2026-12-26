@@ -8,6 +8,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DataValidationException;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Distribution;
+import dev.clocktower.core.EndingSeen;
 import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameResult;
@@ -332,7 +333,7 @@ public final class Controller {
 				return;
 			}
 			Game game = session.game;
-			reply(actor, Line.Kind.FEEDBACK, "Storyteller: " + session.storytellerName + ". " + phaseText(game) + ". "
+			reply(actor, Line.Kind.FEEDBACK, "Storyteller: " + session.storytellerName + ". " + phaseText(actor) + ". "
 				+ game.seats().size() + " players" + game.script().map(s -> ", script: " + s.name()).orElse("") + ".");
 			Optional<Seat> seat = seatOf(actor.id());
 			if (seat.isPresent()) {
@@ -357,7 +358,7 @@ public final class Controller {
 			Game game = requireGame();
 			// The Storyteller is told how it is; everyone else what the town knows (the night's deaths come out at dawn).
 			boolean truth = isStoryteller(actor);
-			reply(actor, Line.Kind.HEADER, "The circle (" + phaseText(game) + ", "
+			reply(actor, Line.Kind.HEADER, "The circle (" + phaseText(actor) + ", "
 				+ (truth ? game.voteThreshold() : game.publicVoteThreshold()) + " votes to execute)");
 			for (Seat seat : game.seats()) {
 				PlayerView.PublicSeat seen = game.publicSeat(seat);
@@ -677,6 +678,7 @@ public final class Controller {
 		} else {
 			// As the app's log has it once its reveal is closed: who won is there to read, shown or not.
 			game.announceResult();
+			game.townHasSeen(EndingSeen.WINNER);
 		}
 		// Closing the game reveals nobody more. Who was who is the Storyteller's to show, a click at a time: whoever
 		// they didn't click stays hidden, and nobody's character is written in the chat. Only they are reminded.
@@ -1673,7 +1675,7 @@ public final class Controller {
 	 * @return why the whisper is refused, or null if it may go
 	 */
 	public String whisperRefusal(UUID from, UUID to, Predicate<UUID> seated) {
-		if (session == null || session.game.phase() == Phase.SETUP || session.game.phase() == Phase.ENDED) {
+		if (session == null || session.game.phase() == Phase.SETUP || session.game.publicPhase() == Phase.ENDED) {
 			return null;
 		}
 		if (from.equals(session.storyteller) || to.equals(session.storyteller) || from.equals(to)) {
@@ -1819,7 +1821,6 @@ public final class Controller {
 			}
 			if (!wasOver && session.game.result().isPresent()) {
 				// A win an ability called for (the Saint's execution, the Mayor's quiet day): the game ends as with any other.
-				flush();
 				gameOver();
 			}
 			session.nightHelper.readyStep();
@@ -2096,9 +2097,8 @@ public final class Controller {
 			ticks++;
 			stage.tick();
 			Session s = session;
-			if (s != null && !s.heldPublic.isEmpty() && !stage.chatWaits()) {
-				// The show has reached its end: now the chat says it too.
-				tellHeld(s);
+			if (s != null && townSeesMore()) {
+				flush();
 			}
 			if (stage.audienceChanged()) {
 				// A show has begun or ended for someone: their computer is told, for the show's lens.
@@ -2295,7 +2295,7 @@ public final class Controller {
 			}
 			List<String> silent = session.town.everyoneHome();
 			if (voice.available()) {
-				reply(actor, Line.Kind.FEEDBACK, session.game.phase().isNight()
+				reply(actor, Line.Kind.FEEDBACK, session.game.publicPhase().isNight()
 					? "Each player is in their own home's voice group." + (silent.isEmpty() ? "" : " Not using voice chat: " + String.join(", ", silent) + ".")
 					: "It is day: homes become private voice groups when night falls.");
 			}
@@ -2512,7 +2512,6 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.game.confirmWin();
-			flush();
 			gameOver();
 		});
 	}
@@ -2528,7 +2527,6 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.game.declareWinner(team(team), reason);
-			flush();
 			gameOver();
 		});
 	}
@@ -2538,13 +2536,13 @@ public final class Controller {
 	 * stand-in in their seat, and a token lies face down over every seat. Who won isn't shown yet, nor anybody's
 	 * character: the Storyteller shows the result when they choose ({@link #showResult}), and each player with a click
 	 * ({@link #reveal}) or all the rest at once ({@link #revealAll}).
+	 *
+	 * <p>The Storyteller's grimoire turns to the reveal now. The town learns that the game is over as its end begins on
+	 * the stage, which may still be showing them an execution ({@link #townSeesMore}).
 	 */
 	private void gameOver() {
-		if (session.game.result().isEmpty()) {
-			return;
-		}
-		session.town.toTownSquare(session.storyteller);
 		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList(), audienceIds(session));
+		flush();
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
 			"Reveal the game result and each player by clicking on their token in your grimoire. \"Remaining players\" shows all"
 				+ " the rest. Until you have shown anything, \"Cancel\" takes the ending back."));
@@ -2565,9 +2563,10 @@ public final class Controller {
 			// Back in the night with the helper on no step: on the first one that is still to do.
 			session.nightHelper.resume();
 			// Everything of the ending goes from the square, everyone gets their game mode back, and the circle is laid again.
-			// An execution still being shown goes too: what the town waited to hear of it is told with what follows.
+			// An execution still being shown goes too: what the town waited to hear of it is told now.
+			session.town.toTownSquare(session.storyteller);
 			play(new Stage.Scene.EndingTakenBack(seatViews()));
-			reply(actor, Line.Kind.FEEDBACK, "The ending is taken back: the game goes on (" + phaseText(session.game) + ").");
+			reply(actor, Line.Kind.FEEDBACK, "The ending is taken back: the game goes on (" + phaseText(actor) + ").");
 		});
 	}
 
@@ -2579,7 +2578,6 @@ public final class Controller {
 			if (!session.game.announceResult()) {
 				throw new GameRuleException("Everyone has been told who won already.");
 			}
-			flush();
 			GameResult result = session.game.result().orElseThrow();
 			stage.gameOver(result.winner() == Team.GOOD, audienceIds(session));
 		});
@@ -2674,14 +2672,14 @@ public final class Controller {
 			if (isStoryteller(playerId)) {
 				session.storytellerOnline = true;
 				session.game.announce("The Storyteller is back.");
-				reply(actor, Line.Kind.FEEDBACK, "You are the Storyteller of the current game (" + phaseText(session.game)
+				reply(actor, Line.Kind.FEEDBACK, "You are the Storyteller of the current game (" + phaseText(actor)
 					+ "). Press G to open your grimoire.");
 				giveItems();
 			} else if (seat.isPresent()) {
 				Game game = session.game;
 				session.town.cameBack(playerId);
 				game.setConnected(playerId.toString(), true);
-				reply(actor, Line.Kind.FEEDBACK, "Welcome back to the game (" + phaseText(game) + ").");
+				reply(actor, Line.Kind.FEEDBACK, "Welcome back to the game (" + phaseText(actor) + ").");
 				if (seat.get().hasRole()) {
 					sendRecap(playerId, game.viewFor(seat.get().id()));
 				}
@@ -2740,11 +2738,9 @@ public final class Controller {
 			pushStates();
 			return;
 		}
+		// What has just been said comes after what waited for something the town has seen by now.
+		townSeesMore();
 		Game game = session.game;
-		if (!session.heldPublic.isEmpty() && !stage.chatWaits()) {
-			// The show was cut (its ending taken back), so the chat waits no more: what waited for it comes first.
-			tellHeld(session);
-		}
 		for (Message message : game.drainOutbox()) {
 			Audience audience = message.audience();
 			switch (audience.kind()) {
@@ -2766,6 +2762,28 @@ public final class Controller {
 
 		pushStates();
 		showStage();
+	}
+
+	/**
+	 * What the stage has shown by now, the town may know: the lines that waited for an execution's end are told once it is
+	 * seen (or the show is cut), and the game is over for them once its end has begun, with everyone back from their homes
+	 * for it. All that the town waits for is asked of the stage here, every tick and whenever anything is told.
+	 *
+	 * @return whether there is news for the town: {@link #flush} brings it to them
+	 */
+	private boolean townSeesMore() {
+		boolean more = !session.heldPublic.isEmpty() && !stage.chatWaits();
+		if (more) {
+			tellHeld(session);
+		}
+		boolean playing = session.game.publicPhase() != Phase.ENDED;
+		if (session.game.townHasSeen(stage.endingSeen())) {
+			more = true;
+			if (playing) {
+				session.town.toTownSquare(session.storyteller);
+			}
+		}
+		return more;
 	}
 
 	/** Tells a game's town at once what waited for an execution's end, and forgets it. */
@@ -2824,7 +2842,7 @@ public final class Controller {
 			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(), counted,
 				game.currentThreshold());
 		}
-		String centre = switch (game.phase()) {
+		String centre = switch (game.publicPhase()) {
 			case SETUP -> "";
 			case FIRST_NIGHT, NIGHT -> "Night " + game.night();
 			case DAY -> game.currentVote().map(v -> game.seat(v.nomineeSeatId()).name() + " is nominated").orElse(session.day.text());
@@ -3019,8 +3037,10 @@ public final class Controller {
 		return new GameRuleException("There is no script called \"" + key + "\". Available: " + String.join(", ", data.scripts().keySet()) + ".");
 	}
 
-	private static String phaseText(Game game) {
-		return switch (game.phase()) {
+	/** The phase in words, for this person: the Storyteller is told how it is, everyone else what the town knows. */
+	private String phaseText(Actor actor) {
+		Game game = session.game;
+		return switch (isStoryteller(actor) ? game.phase() : game.publicPhase()) {
 			case SETUP -> "setting up";
 			case FIRST_NIGHT, NIGHT -> "night " + game.night();
 			case DAY -> "day " + game.day();

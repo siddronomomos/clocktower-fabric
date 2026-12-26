@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.core.EndingSeen;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -600,6 +601,11 @@ public final class CircleStage implements Stage {
 	@Override
 	public boolean chatWaits() {
 		return now < quietUntil;
+	}
+
+	@Override
+	public EndingSeen endingSeen() {
+		return ending.seen();
 	}
 
 	@Override

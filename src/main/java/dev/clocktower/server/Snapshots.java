@@ -60,7 +60,7 @@ public final class Snapshots {
 		List<Snapshot.PublicSeat> seats = List.of();
 		if (session != null) {
 			Game game = session.game;
-			running = new Snapshot.RunningGame(session.storytellerName, session.storytellerOnline, game.phase(), game.day(),
+			running = new Snapshot.RunningGame(session.storytellerName, session.storytellerOnline, game.publicPhase(), game.day(),
 				game.night(), game.seats().size(), scriptName(game));
 			// Who sits where is public: people watching can follow a player from here.
 			seats = game.seats().stream().map(seat -> publicSeat(session, game.publicSeat(seat))).toList();
@@ -94,8 +94,8 @@ public final class Snapshots {
 			Controller.TABLES, settings.town().places().stream().map(Settings.Place::name).toList(), town(settings),
 			scriptChoices, seats, characters(game.demonBluffs()), game.charactersInPlay(), distribution(game),
 			setupChanges(game, pool), vote(session, null), settingsJson(settings), executionStyles(), nightDeathStyles(),
-			session.day.voteNumbers(), session.day.timer(), deaths, revivals, session.nightDeathsShown,
-			session.nightHelper.sheet(), suggestions(session), session.nightHelper.waitingAnswers(),
+			session.day.voteNumbers(), game.phase() == Phase.DAY ? session.day.timer() : null, deaths, revivals,
+			session.nightDeathsShown, session.nightHelper.sheet(), suggestions(session), session.nightHelper.waitingAnswers(),
 			session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
@@ -108,7 +108,7 @@ public final class Snapshots {
 	 */
 	static Snapshot.ShownGrimoire shownGrimoire(Controller.Session session) {
 		Game game = session.game;
-		return new Snapshot.ShownGrimoire(game.phase(), game.day(), game.night(), game.currentThreshold(), List.of(),
+		return new Snapshot.ShownGrimoire(game.publicPhase(), game.day(), game.night(), game.currentThreshold(), List.of(),
 			scriptName(game), characters(game.fabled()), null, aboutToDie(game), session.table,
 			game.seats().stream().map(seat -> grimoireSeat(session, seat)).toList(), vote(session, null), session.day.voteNumbers(),
 			session.day.timer());
@@ -130,11 +130,10 @@ public final class Snapshots {
 		List<Message> messages = view.inbox();
 		List<String> inbox = messages.subList(Math.max(0, messages.size() - INBOX_LIMIT), messages.size()).stream()
 			.map(Message::text).toList();
-		// Who won is the Storyteller's to show: a player's screen has it once they have.
-		Snapshot.Result result = game.result().filter(r -> game.resultAnnounced())
+		Snapshot.Result result = game.publicResult()
 			.map(r -> new Snapshot.Result(r.winner(), r.reason(), true)).orElse(null);
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
-		return new Snapshot.Player(game.phase(), game.day(), game.night(), game.publicCurrentThreshold(), characters(pool),
+		return new Snapshot.Player(game.publicPhase(), game.day(), game.night(), game.publicCurrentThreshold(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, seat.id(),
 			session.storytellerName, session.storyteller.toString(), me, seats, tokens(view.publicTokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.timer(),

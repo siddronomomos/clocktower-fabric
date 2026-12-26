@@ -95,9 +95,12 @@ final class Day {
 
 	// ======================================================= what it shows
 
-	/** The part of the day and the seconds left on its timer (-1: no limit), for the screens; null outside the day. */
+	/**
+	 * The part of the day and the seconds left on its timer (-1: no limit), for the screens; null once it isn't day for
+	 * the town.
+	 */
 	Snapshot.DayTimer timer() {
-		return part == null || game.phase() != Phase.DAY ? null : new Snapshot.DayTimer(part, secondsLeft());
+		return part == null || game.publicPhase() != Phase.DAY ? null : new Snapshot.DayTimer(part, secondsLeft());
 	}
 
 	/** Whether nominations are open: everyone stays seated until dusk. */
@@ -126,7 +129,7 @@ final class Day {
 	 * or the day's timer while it counts down (named by the Storyteller).
 	 */
 	Controller.Bar bar() {
-		if (game.phase() != Phase.DAY) {
+		if (game.publicPhase() != Phase.DAY) {
 			return null;
 		}
 		Nomination vote = game.currentVote().orElse(null);
@@ -328,7 +331,10 @@ final class Day {
 
 	// ======================================================= time
 
-	/** Called once per server tick (20 times a second): runs the timer, then the voting clock. */
+	/**
+	 * Called once per server tick (20 times a second): runs the timer, for as long as it is day for the town, then the
+	 * voting clock.
+	 */
 	List<Event> tick() {
 		List<Event> events = new ArrayList<>();
 		tickTimer(events);
@@ -337,7 +343,7 @@ final class Day {
 	}
 
 	private void tickTimer(List<Event> events) {
-		if (part == null || game.phase() != Phase.DAY) {
+		if (part == null || game.publicPhase() != Phase.DAY) {
 			return;
 		}
 		partTicks++;

@@ -297,14 +297,16 @@ Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that s
   [the curtain call](#the-curtain-call));
 - the reveal's *Cancel* takes the ending back: everything of it goes from the square, everyone sits down again, and
   the game goes on. It does so until the Storyteller turns a token over or shows who won, even if that click still
-  waits for an execution to end;
+  waits for an execution to end. Taken back while all of it still waits for one, the town never learns of it;
 - *Close* (the reveal's third button from then on) clears it all away and gives everyone their game mode back. It
   reveals nobody more: whoever wasn't revealed stays hidden, and nobody's character is ever written in the chat.
 
 **An execution is watched to its end first.** While one is being shown, nothing of the end of the game is in the
 square or across the screens: it all begins as the execution's show ends. Nobody is taken from the execution before
 it is over, and the book doesn't come up through it. What the Storyteller clicks meanwhile waits with it, and then
-for the book and the tokens, as above.
+for the book and the tokens, as above. Only the Storyteller knows until then that the game is over: their grimoire
+turns to the reveal at once, while the players' go on with the day (and its timer with it), and *The game has ended.*
+is in the chat as the reveal begins, not at the blow.
 
 ### A reveal
 

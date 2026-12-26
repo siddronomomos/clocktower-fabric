@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.core.EndingSeen;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -9,7 +10,8 @@ import java.util.UUID;
  * marked for execution, the voting clock's hand, executions and sounds. The
  * controller hands the stage the town's view and the scenes the town is to
  * watch; the stage keeps their order and their time, and the controller asks it
- * what it waits for: whether the chat must wait ({@link #chatWaits}), and which
+ * what the town has seen by now: whether the chat must wait ({@link #chatWaits}),
+ * how much of the end of the game has been shown ({@link #endingSeen}), and which
  * tokens have turned over ({@link #tokensTurned}). {@link CircleStage} turns it
  * all into vanilla commands; {@link EmptyStage}, with no world, keeps only the
  * reveals' time.
@@ -173,6 +175,15 @@ public interface Stage {
 	 */
 	default boolean chatWaits() {
 		return false;
+	}
+
+	/**
+	 * How much of the end of the game the town may know by now ({@link #revealBegins}, {@link #gameOver}): what is still
+	 * to be shown in the square isn't given away by the chat or by anyone's grimoire. A stage that shows none of it holds
+	 * nothing back.
+	 */
+	default EndingSeen endingSeen() {
+		return EndingSeen.WINNER;
 	}
 
 	/**

@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.core.EndingSeen;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -241,6 +242,9 @@ final class Ending extends Show {
 	private long bookOpen;
 	private final Map<Integer, Long> tokenOut = new HashMap<>();
 
+	/** Whether the town has seen it begin. */
+	private boolean begun;
+
 	/** The last of what is being shown is over by then: the curtain call waits for it. */
 	private long busyUntil;
 	private boolean curtainCalled;
@@ -252,8 +256,14 @@ final class Ending extends Show {
 		goodWon = null;
 		bookOpen = 0;
 		tokenOut.clear();
+		begun = false;
 		busyUntil = 0;
 		curtainCalled = false;
+	}
+
+	/** How much of it the town may know by now: nothing until it has begun, circle or not. */
+	EndingSeen seen() {
+		return begun ? EndingSeen.WINNER : EndingSeen.NOTHING;
 	}
 
 	/** What a figure's health says of it: its side, whether that side won (null: not known yet), and whether it bows. */
@@ -302,12 +312,13 @@ final class Ending extends Show {
 	 * not.
 	 */
 	void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
+		forget();
+		begun = true;
 		audience.forEach(id -> stage.title(id, "Grimoire reveal", "The game has ended", "gold", OVER_WORDS));
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
 			return;
 		}
-		forget();
 		// They watch from their own seats, looking over the book: at the figures across the circle, and the tokens over them.
 		String lookAt = centre(AUDIENCE_LOOKS_AT);
 		stage.endingWatched(watcher -> toOwnSeat(watcher, lookAt));

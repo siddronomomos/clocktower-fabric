@@ -27,16 +27,57 @@ class WinConditionTest {
 		assertEquals(Phase.ENDED, game.phase());
 		assertEquals(result, game.result().orElseThrow());
 		assertTrue(game.pendingWin().isEmpty());
-		// Everyone is told the game has ended. Who won is the Storyteller's to tell them, once.
-		List<String> told = PhaseAndDeathTest.publicTexts(game);
-		assertTrue(told.contains("The game has ended."), told.toString());
-		assertTrue(told.stream().noneMatch(t -> t.contains("won")), told.toString());
+	}
+
+	@Test
+	void theTownIsToldThatTheGameIsOverAndWhoWonAsItSeesIt() {
+		Game game = dayOne(7);
+		game.declareWinner(Team.GOOD, null);
+		assertEquals(Phase.DAY, game.publicPhase(), "for the town the game goes on");
+		assertEquals(List.of(), PhaseAndDeathTest.publicTexts(game));
+		assertFalse(game.townHasSeen(EndingSeen.NOTHING));
+		assertTrue(game.townHasSeen(EndingSeen.BEGUN));
+		assertEquals(Phase.ENDED, game.publicPhase());
+		assertEquals(List.of("The game has ended."), PhaseAndDeathTest.publicTexts(game));
+		// Who won is the Storyteller's to show, once: nobody can have seen it before.
+		assertFalse(game.townHasSeen(EndingSeen.WINNER));
 		assertFalse(game.resultAnnounced());
 		assertTrue(game.announceResult());
 		assertTrue(game.resultAnnounced());
-		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("The Good team has won!"));
 		assertFalse(game.announceResult(), "only once");
-		assertTrue(PhaseAndDeathTest.publicTexts(game).isEmpty());
+		assertTrue(game.publicResult().isEmpty(), "shown, and not seen yet");
+		assertEquals(List.of(), PhaseAndDeathTest.publicTexts(game));
+		assertTrue(game.townHasSeen(EndingSeen.WINNER));
+		assertEquals(game.result(), game.publicResult());
+		assertEquals(List.of("The Good team has won!"), PhaseAndDeathTest.publicTexts(game));
+		// What they have seen, they have seen.
+		assertFalse(game.townHasSeen(EndingSeen.WINNER));
+		assertFalse(game.townHasSeen(EndingSeen.NOTHING));
+		assertEquals(Phase.ENDED, game.publicPhase());
+		assertEquals(List.of(), PhaseAndDeathTest.publicTexts(game));
+	}
+
+	@Test
+	void whoeverSeesAllOfTheEndAtOnceIsToldItInOrder() {
+		Game game = dayOne(7);
+		assertFalse(game.townHasSeen(EndingSeen.WINNER), "there is no end to see yet");
+		game.declareWinner(Team.EVIL, null);
+		game.announceResult();
+		PhaseAndDeathTest.publicTexts(game);
+		assertTrue(game.townHasSeen(EndingSeen.WINNER));
+		assertEquals(List.of("The game has ended.", "The Evil team has won!"), PhaseAndDeathTest.publicTexts(game));
+	}
+
+	@Test
+	void aDeathInTheNightTheGameEndedOnComesOutWithTheEnd() {
+		Game game = startedGame(7);
+		game.kill(7, DeathCause.NIGHT_KILL);
+		game.confirmWin();
+		assertTrue(game.publicSeat(game.seat(7)).alive(), "it is still night for the town");
+		assertEquals(4, game.publicVoteThreshold());
+		game.townHasSeen(EndingSeen.BEGUN);
+		assertFalse(game.publicSeat(game.seat(7)).alive());
+		assertEquals(3, game.publicVoteThreshold());
 	}
 
 	@Test
@@ -45,6 +86,7 @@ class WinConditionTest {
 		Phase was = game.phase();
 		int day = game.day();
 		game.declareWinner(Team.EVIL, null);
+		game.townHasSeen(EndingSeen.BEGUN);
 		assertEquals(Phase.ENDED, game.phase());
 		PhaseAndDeathTest.publicTexts(game);
 		// A wrong click: the game goes on from where it was, with no winner.
@@ -54,7 +96,12 @@ class WinConditionTest {
 		assertTrue(game.result().isEmpty());
 		assertTrue(PhaseAndDeathTest.publicTexts(game).contains("The game goes on."));
 		assertThrows(GameRuleException.class, game::cancelEnding, "it hasn't ended");
-		// Once everyone has been told who won, it stands.
+		// Taken back before the town saw anything of it, there is nothing to tell them.
+		game.declareWinner(Team.EVIL, null);
+		game.cancelEnding();
+		assertEquals(was, game.publicPhase());
+		assertEquals(List.of(), PhaseAndDeathTest.publicTexts(game));
+		// Once who won has been shown, it stands.
 		game.declareWinner(Team.GOOD, null);
 		game.announceResult();
 		assertThrows(GameRuleException.class, game::cancelEnding);

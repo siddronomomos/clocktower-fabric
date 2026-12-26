@@ -48,14 +48,14 @@ final class Sky {
 	/** Every tick, with the people in the game now. Until it starts they see the world's own sky. */
 	void tick(Collection<UUID> people) {
 		List.copyOf(under).stream().filter(person -> !people.contains(person)).forEach(this::giveBack);
-		if (game.phase() == Phase.SETUP) {
+		if (game.publicPhase() == Phase.SETUP) {
 			to = players.get().worldTime();
 			from = to;
 			return;
 		}
 		// The sun stays up while the town still watches the day's execution.
 		boolean watching = game.seats().stream().anyMatch(seat -> stage.get().inAShow(seat.id()));
-		int wanted = game.phase().isNight() && !watching ? MIDNIGHT : NOON;
+		int wanted = game.publicPhase().isNight() && !watching ? MIDNIGHT : NOON;
 		if (Math.floorMod(to, DAY) != wanted) {
 			setOut(wanted);
 		}

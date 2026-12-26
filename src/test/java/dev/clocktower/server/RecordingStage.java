@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.core.EndingSeen;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -68,6 +69,11 @@ final class RecordingStage implements Stage {
 	@Override
 	public boolean chatWaits() {
 		return stage.chatWaits();
+	}
+
+	@Override
+	public EndingSeen endingSeen() {
+		return stage.endingSeen();
 	}
 
 	@Override

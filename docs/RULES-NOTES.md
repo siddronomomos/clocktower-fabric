@@ -400,14 +400,17 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     (`CircleStage.begins`)
 87. **The end of the game is the Storyteller's to tell**, as in the app. A win (noticed by the mod and confirmed, or
     declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
-    The Storyteller shows the result, and reveals each player with a click (or the rest, one after another), in any
-    order. Only what they click is shown: a reveal is seen at the seat and in the grimoires, never written in the
-    chat, and closing the game reveals nobody more (only the Storyteller is reminded of how many were left hidden).
-    The chat says what the app's log says: that the game has ended, and, with the result (or when the game is
-    closed), which team won. Until anything of it has been clicked the Storyteller can take the ending back, and
-    the game goes on from the phase it was in. A host who starts a new game over one that is over closes it first,
+    While an execution is being shown only the Storyteller knows it: the town learns it, from the chat and from their
+    grimoires, as the end of the game begins in the square after it. The Storyteller shows the result, and reveals
+    each player with a click (or the rest, one after another), in any order. Only what they click is shown: a reveal
+    is seen at the seat and in the grimoires, never written in the chat, and closing the game reveals nobody more
+    (only the Storyteller is reminded of how many were left hidden). The chat says what the app's log says: that the
+    game has ended, and, with the result (or when the game is closed), which team won. Until anything of it has been
+    clicked the Storyteller can take the ending back, and the game goes on from the phase it was in (the town hears
+    of neither if it hadn't seen the end begin). A host who starts a new game over one that is over closes it first,
     as its Storyteller would. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
-    `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`, `Game.cancelEnding`)
+    `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`,
+    `Game.townHasSeen`, `Game.cancelEnding`)
 88. **The sky follows the game**, over the people of the game only: night while it is night in the game, and noon by
     day and for the ending. The world's own time isn't touched, so nothing in the world changes with it and nothing is
     left to put right after a crash. The sun waits for the end of an execution shown at dusk. Every night in the game is

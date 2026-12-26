@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.action.SettingsChange;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -142,6 +143,39 @@ class VoiceTest {
 		controller.handleAction(host, new Action.SeatEveryone());
 		controller.handleAction(host, new Action.JoinVoiceGroup(2));
 		assertEquals("Player2 isn't in a voice group.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+	}
+
+	/** The game ends at night, everyone at home, while the execution at dusk is still being shown: its end waits for that. */
+	private void endsWhileADuskExecutionIsShown() {
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		controller.handleAction(host, new Action.Mark(2));
+		everyoneHome();
+		controller.next(host); // dusk: Player2 is executed, the others are at home
+		assertTrue(voice.groupOf(p(1).id()).isPresent(), "alone at home, as at night");
+		controller.handleAction(host, new Action.DeclareWinner("evil", null));
+	}
+
+	@Test
+	void anEndingTakenBackBeforeItBeginsTakesEveryoneOutOfTheirHomesGroups() {
+		endsWhileADuskExecutionIsShown();
+		controller.handleAction(host, new Action.CancelReveal());
+		for (int i = 1; i <= 5; i++) {
+			assertEquals(Optional.empty(), voice.groupOf(p(i).id()), "sat down in the square, they all hear each other: Player" + i);
+		}
+	}
+
+	@Test
+	void aGameThatEndsAtNightTakesEveryoneOutOfTheirHomesGroupsAsItsEndBegins() {
+		endsWhileADuskExecutionIsShown();
+		for (int i = 0; i < Execution.END - 2; i++) {
+			controller.tick();
+		}
+		assertTrue(voice.groupOf(p(1).id()).isPresent(), "and still so while the execution is shown: nobody learns by it that the game is over");
+		controller.tick();
+		for (int i = 1; i <= 5; i++) {
+			assertEquals(Optional.empty(), voice.groupOf(p(i).id()), "back in the square, they all hear each other: Player" + i);
+		}
 	}
 
 	@Test

@@ -83,9 +83,12 @@ final class Town {
 		return Optional.ofNullable(insideOf.get(person));
 	}
 
-	/** A home is a private voice group at night; a public place by day. Before and after the game, nothing is. */
+	/**
+	 * A home is a private voice group at night; a public place by day. Before and after the game, nothing is: after it,
+	 * once the town has seen it end.
+	 */
 	boolean isPrivate(String place) {
-		Phase phase = game.phase();
+		Phase phase = game.publicPhase();
 		return place.startsWith("home:") ? phase.isNight() : phase == Phase.DAY;
 	}
 

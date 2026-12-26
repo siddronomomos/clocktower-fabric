@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.action.Action;
 import dev.clocktower.action.ActionJson;
 import dev.clocktower.action.SettingsChange;
+import dev.clocktower.core.Phase;
 import dev.clocktower.snapshot.SnapshotJson;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -656,6 +657,59 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void whileTheExecutionThatEndedItIsShownOnlyTheStorytellerKnowsTheGameIsOver() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.setDayTimer(host, 300);
+		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
+		controller.requestState(passerby);
+		controller.watch(passerby);
+		int before = heard(p(1));
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		assertEquals(Phase.ENDED, chat.lastState(host.id()).phase(), "the Storyteller's grimoire turns to the reveal at once");
+		assertNull(chat.lastState(host.id()).dayTimer());
+		ticks(Execution.AXE_CHOP);
+		assertEquals(List.of("Player4 is executed.", "Player4 dies."), heardSince(p(1), before), "the axe has fallen: no more than that");
+		// Someone comes back and someone else looks in, in the seconds that are left of the execution.
+		controller.playerLeft(p(2).id());
+		controller.playerJoined(p(2).id(), p(2).name());
+		assertTrue(chat.received(p(2).id(), "Welcome back to the game (day 1)."));
+		controller.circle(p(3));
+		assertTrue(chat.texts(p(3).id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 1, "), "nor in the chat's list of the circle");
+		ticks(Execution.END - Execution.AXE_CHOP - 2);
+		for (Actor who : List.of(p(1), p(2), p(4))) {
+			assertEquals(Phase.DAY, chat.lastState(who.id()).phase(), who.name() + "'s grimoire: the day goes on");
+			assertNotNull(chat.lastState(who.id()).dayTimer(), "and so does its timer");
+			assertTrue(chat.lastState(who.id()).hud().timer(), "in the bar too");
+		}
+		assertEquals(1 - (Execution.END - 2) / (300f * 20), controller.timerBar().progress(), 1e-4, "which counts down as ever");
+		assertEquals(Phase.DAY, chat.lastState(passerby.id()).game().phase(), "the lobby says no more");
+		assertFalse(chat.received(p(1).id(), "The game has ended."));
+		// The execution is all but over: the end of the game begins, and everyone is told so.
+		ticks(1);
+		for (Actor who : List.of(p(1), p(2), p(4), passerby, host)) {
+			assertEquals("The game has ended.", chat.texts(who.id(), Line.Kind.PUBLIC).getLast(), who.name());
+		}
+		assertEquals(Phase.ENDED, chat.lastState(p(1).id()).phase());
+		assertNull(chat.lastState(p(1).id()).dayTimer());
+		assertNull(controller.timerBar());
+		assertEquals(Phase.ENDED, chat.lastState(passerby.id()).game().phase());
+	}
+
+	@Test
+	void whoeverTakesTheGameOverWhileItsEndWaitsKnowsItAtOnceAndWhoeverRanItNoMore() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		Actor backup = new Actor(UUID.randomUUID(), "Backup", true);
+		controller.playerLeft(host.id());
+		controller.takeOver(backup);
+		controller.requestState(host);
+		assertEquals(Phase.ENDED, chat.lastState(backup.id()).phase(), "theirs to tell now");
+		assertEquals(Phase.DAY, chat.lastState(host.id()).game().phase(), "outside the game it is the town's to know");
+	}
+
+	@Test
 	void whenTheGameIsClosedDuringAnExecutionTheTownHearsAtOnceHowItEnded() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		int before = heard(p(1));
@@ -764,8 +818,9 @@ class CircleAndClockTest {
 			assertFalse(commands.seating(p(n).id()).isEmpty(),
 				"everyone sits down again, in the circle as it was: Player" + n);
 		}
-		// The execution goes with the ending before its end is seen: the town hears now how it ended, and what followed.
-		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The game goes on.");
+		// The execution goes with the ending before its end is seen: the town hears now how it ended. That the game was over
+		// for a moment, it never learns.
+		List<String> told = List.of("Player4 is executed.", "Player4 dies.");
 		assertEquals(told, heardSince(p(1), before));
 		commands.clear();
 		ticks(Execution.END);
