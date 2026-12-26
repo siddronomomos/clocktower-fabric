@@ -938,7 +938,6 @@ class StorytellerScreen extends GrimoireScreen {
 					openSheet(id);
 				}
 			}
-			case Gestures.Does.OpenSheet(var id) -> openSheet(id);
 		}
 	}
 

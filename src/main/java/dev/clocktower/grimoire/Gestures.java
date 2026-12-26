@@ -254,10 +254,6 @@ public final class Gestures {
 		/** Opens that sheet of the right edge ("characters", "first" or "other"), or closes it if it is open. */
 		record Sheet(String id) implements Does {
 		}
-
-		/** Opens that sheet at its top, a night's order narrow, also when it is open. */
-		record OpenSheet(String id) implements Does {
-		}
 	}
 
 	/**
@@ -304,9 +300,8 @@ public final class Gestures {
 		}
 		// The first night's order before and during it; every other time, the other nights'.
 		String night = phase == Phase.FIRST_NIGHT || setup ? "first" : "other";
-		// The key closes its sheet if it is open; the row opens it, open or not.
-		keys.add(new Key("C", "Character sheet", null, new Does.Sheet("characters"), new Does.OpenSheet("characters")));
-		keys.add(new Key("O", "Night order sheet", null, new Does.Sheet(night), new Does.OpenSheet(night)));
+		keys.add(entry("C", "Character sheet", null, new Does.Sheet("characters")));
+		keys.add(entry("O", "Night order sheet", null, new Does.Sheet(night)));
 		if (phase == Phase.DAY) {
 			keys.add(entry("Z", "Set timer…", null, new Does.Timer()));
 		}

@@ -190,8 +190,9 @@ class StorytellerKeysTest {
 		assertEquals("Close or cancel the current vote first.", last.text());
 	}
 
+	/** C and O open their sheet, or close it if it is open, and their rows in the cog's menu do the same. */
 	@Test
-	void theSheetKeysCloseAnOpenSheetAndTheirRowsOnlyOpenIt() {
+	void theSheetRowsCloseAnOpenSheetAsTheirKeysDo() {
 		sheets("before the game", setup().state(), "first");
 		sheets("the first night", Nights.seven().state(), "first");
 		sheets("the first day", day().state(), "other");
@@ -199,19 +200,18 @@ class StorytellerKeysTest {
 		sheets("after the game", ended().state(), "other");
 	}
 
-	/** C and O in a grimoire drawn from this state: each key opens or closes its sheet, its row opens it. */
+	/** C and O in a grimoire drawn from this state: each key opens or closes its sheet, and so does its row. */
 	private static void sheets(String moment, Snapshot state, String night) {
 		assertEquals(new Does.Sheet("characters"), entry(state, "C").onKey(), moment);
-		assertEquals(new Does.OpenSheet("characters"), entry(state, "C").onRow(), moment);
+		assertEquals(new Does.Sheet("characters"), entry(state, "C").onRow(), moment);
 		assertEquals(new Does.Sheet(night), entry(state, "O").onKey(), moment);
-		assertEquals(new Does.OpenSheet(night), entry(state, "O").onRow(), moment);
+		assertEquals(new Does.Sheet(night), entry(state, "O").onRow(), moment);
 	}
 
 	/**
 	 * In every night of {@link Nights}, before the game and during a vote, seats mode off and on: each key is there
-	 * once, in its place, exactly in the phases it belongs to; its row does what the key does, apart from the
-	 * differences below; a button is there exactly for 1 to 5 before the game, with the key in brackets, and for N while
-	 * no vote is open, with dawn or dusk.
+	 * once, in its place, exactly in the phases it belongs to; its row does what the key does; a button is there exactly
+	 * for 1 to 5 before the game, with the key in brackets, and for N while no vote is open, with dawn or dusk.
 	 */
 	@Test
 	void inEveryNightEachKeyIsThereOnceInItsPlaceAndItsRowAndButtonDoWhatItDoes() throws ReflectiveOperationException {
@@ -257,11 +257,11 @@ class StorytellerKeysTest {
 				default -> assertNull(bar, moment + ": " + key.name());
 			}
 		}
-		// C and O close their sheet when it is open; their rows only open it.
+		// C and O open their sheet, or close it if it is open, and so do their rows.
 		for (String name : List.of("C", "O")) {
 			Key sheet = take(rowDoesTheSame, name, moment);
 			Does.Sheet closes = assertInstanceOf(Does.Sheet.class, sheet.onKey(), moment);
-			assertEquals(new Does.OpenSheet(closes.id()), sheet.onRow(), moment);
+			assertEquals(closes, sheet.onRow(), moment);
 		}
 		for (Key key : rowDoesTheSame) {
 			assertNotNull(key.onRow(), moment + ": " + key.name());
