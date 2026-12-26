@@ -29,6 +29,17 @@ class StorytellerKeysTest {
 	/** Every key of the Storyteller's, in the order of their rows. */
 	private static final List<String> ORDER = List.of("1", "2", "3", "4", "5", "N", "C", "O", "Z", "R", "Q");
 
+	/** The first night of the seven, round a circle built in the world. */
+	private static Table seven() {
+		Table t = Nights.seven();
+		buildCircle(t);
+		return t;
+	}
+
+	private static void buildCircle(Table t) {
+		t.controller().setCircle(t.host(), "minecraft:overworld", 0, 64, 0);
+	}
+
 	/** The next game, before it starts. */
 	private static Table setup() {
 		Table t = ended();
@@ -39,7 +50,7 @@ class StorytellerKeysTest {
 
 	/** The first day of the seven. */
 	private static Table day() {
-		Table t = Nights.seven();
+		Table t = seven();
 		t.act(new Action.Next());
 		return t;
 	}
@@ -62,7 +73,7 @@ class StorytellerKeysTest {
 
 	/** The seven's game, over on its first night. */
 	private static Table ended() {
-		Table t = Nights.seven();
+		Table t = seven();
 		t.act(new Action.DeclareWinner("evil", null));
 		assertEquals(Phase.ENDED, t.state().phase());
 		return t;
@@ -102,12 +113,12 @@ class StorytellerKeysTest {
 	void aStateWithNoPhaseHasTheKeysOfBeforeTheGame() {
 		Snapshot empty = SnapshotJson.read("{}");
 		assertNull(empty.phase());
-		assertEquals(Gestures.keys(setup().state(), false), Gestures.keys(empty, false));
+		assertEquals(Gestures.keys(Table.inSetup("tb").state(), false), Gestures.keys(empty, false));
 	}
 
 	@Test
 	void onTheFirstNightNGoesToTheDayAndItsButtonSaysDawn() {
-		Table t = Nights.seven();
+		Table t = seven();
 		assertEquals(Phase.FIRST_NIGHT, t.state().phase());
 		assertEquals(List.of("3", "4", "N", "C", "O", "R", "Q"), names(t.state(), false));
 		Key n = entry(t.state(), "N");
@@ -208,6 +219,24 @@ class StorytellerKeysTest {
 		assertEquals("Close or cancel the current vote first.", last.text());
 	}
 
+	/** Until the circle is built there is no town square, and the game refuses to call anyone back to it. */
+	@Test
+	void thePlayersAreRecalledOnlyToACircleThatIsBuilt() {
+		Table t = Nights.seven();
+		assertFalse(names(t.state(), false).contains("R"));
+		t.act(new Action.SeatEveryone());
+		Line last = t.sent().lines(t.host().id()).getLast();
+		assertEquals(Line.Kind.ERROR, last.kind());
+		assertTrue(last.text().startsWith("Place the circle first"), last.text());
+		buildCircle(t);
+		Key r = entry(t.state(), "R");
+		assertEquals("Recall to the town square", r.row());
+		int before = t.sent().lines(t.host().id()).size();
+		t.act(((Does.Send) r.does()).action());
+		List<Line> lines = t.sent().lines(t.host().id());
+		assertTrue(lines.subList(before, lines.size()).stream().noneMatch(line -> line.kind() == Line.Kind.ERROR));
+	}
+
 	/** C and O have the character sheet and the night's order: the first night's until it is over, then the other nights'. */
 	@Test
 	void theSheetKeysHaveTheCharactersAndTheNightsOrder() {
@@ -250,6 +279,7 @@ class StorytellerKeysTest {
 			case "4" -> phase != Phase.ENDED;
 			case "N" -> (phase == Phase.DAY || phase.isNight()) && state.vote() == null && state.pendingWin() == null;
 			case "Z" -> phase == Phase.DAY;
+			case "R" -> state.town().placed();
 			default -> true;
 		}).toList();
 		assertEquals(belong, keys.stream().map(Key::name).toList(), moment);

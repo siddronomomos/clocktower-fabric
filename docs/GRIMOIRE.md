@@ -122,9 +122,9 @@ at once: it was never the night's doing.)
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens
-the settings; **R** calls everyone back to the town square; **Z** sets the day's timer; **Tab** opens or closes the
-INFO panel; **3** opens the **Town** screen (where the app has its rules); before the game, **1**, **2**, **4** and
-**5** are the setup screens (below; **4** works all game). The cog's menu shows each row's key.
+the settings; **R** calls everyone back to the town square, once the circle is built; **Z** sets the day's timer; **Tab**
+opens or closes the INFO panel; **3** opens the **Town** screen (where the app has its rules); before the game, **1**,
+**2**, **4** and **5** are the setup screens (below; **4** works all game). The cog's menu shows each row's key.
 
 **Setting up** is done as in the app, from the bar under the table or with the keys:
 

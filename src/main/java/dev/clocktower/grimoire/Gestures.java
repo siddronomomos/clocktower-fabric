@@ -316,6 +316,11 @@ public final class Gestures {
 		return (phase(state).isNight() || betweenVotes(state)) && state.pendingWin() == null;
 	}
 
+	/** Whether the circle is built in the world: without one there is no town square, and no seat to sit in. */
+	private static boolean circleBuilt(Snapshot state) {
+		return state.town() != null && state.town().placed();
+	}
+
 	/** A dead player's ghost vote marked used, or given back. */
 	private static Action ghostVote(Snapshot.Seat seat) {
 		return seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id());
@@ -635,7 +640,8 @@ public final class Gestures {
 	 * The Storyteller's keys in a grimoire drawn from this state, in the order of their rows in the cog's menu. Before
 	 * the game 1 is the seats, 2 the edition, 5 the characters; 3 the town; 4 the Fabled and Loric until the game is
 	 * over; N the night or the day, by day while no vote is open, and at night, but not while a win waits; C the
-	 * character sheet, O the night order; Z, by day, the day's timer; R everyone back to the town square; Q the settings.
+	 * character sheet, O the night order; Z, by day, the day's timer; R everyone back to the town square, once the circle
+	 * is built; Q the settings.
 	 *
 	 * @param seatsMode whether seats mode is on: the seats' button says so
 	 */
@@ -665,7 +671,9 @@ public final class Gestures {
 		if (phase == Phase.DAY) {
 			keys.add(key("Z", "Set timer…", null, new Does.Timer()));
 		}
-		keys.add(key("R", "Recall to the town square", null, new Does.Send(new Action.SeatEveryone())));
+		if (circleBuilt(state)) {
+			keys.add(key("R", "Recall to the town square", null, new Does.Send(new Action.SeatEveryone())));
+		}
 		keys.add(key("Q", "Settings…", null, new Does.Settings()));
 		return keys;
 	}
