@@ -2245,7 +2245,7 @@ public final class Controller {
 					reply(actor, Line.Kind.FEEDBACK, clear ? seat + " is on the circle again." : seat + " is here now.");
 					flush();
 					if (!session.town.atHome()) {
-						stage.seatEveryone(seatViews());
+						everyoneToTheSquare();
 					}
 				}
 				case "home" -> {

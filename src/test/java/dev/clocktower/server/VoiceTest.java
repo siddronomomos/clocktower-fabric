@@ -196,7 +196,7 @@ class VoiceTest {
 
 	/** Whatever brings everyone back to their seats by day takes them out of their voice groups, each time. */
 	@Test
-	void everyNominationAndTheClockBringEveryoneOutOfTheirGroups() {
+	void everyNominationTheClockAndASeatPlacedAnewBringEveryoneOutOfTheirGroups() {
 		controller.next(host); // day 1
 		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
 		controller.handleAction(host, new Action.CloseVote());
@@ -206,6 +206,9 @@ class VoiceTest {
 		voice.groupOf.put(p(1).id(), UUID.randomUUID());
 		controller.startClock(host);
 		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "the clock");
+		voice.groupOf.put(p(1).id(), UUID.randomUUID());
+		controller.handleAction(host, new Action.SetTownSpot("seat", 2, true));
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "a seat back on the circle");
 	}
 
 	@Test
