@@ -1558,12 +1558,19 @@ public final class Controller {
 		session.nightHelper.tellCharacter(seat, seat.trueRole());
 		session.game.tellAlignment(seat.id(), seat.team());
 		session.game.sendPrivate(seat.id(), InfoCard.YOU_ARE.title() + ": " + detail);
-		if (session.game.phase().isNight()) {
+		boolean night = session.game.phase().isNight();
+		if (night) {
 			session.nightHelper.keep(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(
 				Snapshots.wordPiece(seat.team().displayName()),
 				Snapshots.characterPiece(seat.trueRole().id(), seat.trueRole().name())));
 		}
-		playerUuid(seat).ifPresent(id -> messenger.card(id, InfoCard.YOU_ARE.title(), detail));
+		playerUuid(seat).ifPresent(id -> {
+			messenger.card(id, InfoCard.YOU_ARE.title(), detail);
+			if (night) {
+				// Like any card of the night, it opens on their screen. By day it is a notice only.
+				messenger.open(id, "cards", -1);
+			}
+		});
 	}
 
 	/** Opens the night card for a player on the Storyteller's screen (the [Card] button of the night order in chat). */

@@ -246,6 +246,21 @@ class NightHelperTest {
 		assertEquals(2, state().prompt().seat(), "their choice as the Imp is open");
 	}
 
+	@Test
+	void toldWhoTheyAreAtNightTheCardOpensOnTheirScreen() {
+		chat.opened.clear();
+		controller.handleAction(host, new Action.TellWhoTheyAre(1));
+		assertEquals(List.of(players.getFirst().id() + " cards -1"), chat.opened);
+		assertFalse(seat(1).awake(), "nobody has to put them to sleep by hand");
+
+		controller.next(host);
+		chat.opened.clear();
+		chat.cards.clear();
+		controller.handleAction(host, new Action.TellWhoTheyAre(1));
+		assertEquals(List.of(), chat.opened, "by day it is a notice only");
+		assertEquals(List.of(players.getFirst().id() + ": You are: Empath, good"), chat.cards);
+	}
+
 	/** Each Fabled who wakes tonight has a step of their own, ticked off by itself. */
 	@Test
 	void eachFabledHasAStepOfTheirOwn() {
