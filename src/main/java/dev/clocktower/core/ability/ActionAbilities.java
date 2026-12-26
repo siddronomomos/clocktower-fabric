@@ -339,13 +339,14 @@ final class ActionAbilities {
 					return ctx.effect("");
 				}
 				List<String> notes = new ArrayList<>();
-				// The poison of an earlier night is this character's token, wherever the Storyteller has it now.
+				// The poison of an earlier night is this character's token, wherever the Storyteller has it now. (Tonight's
+				// own, put down for a choice that is made again, only comes off.)
 				for (ReminderToken old : ctx.game().reminders()) {
 					if (!old.sourceRoleId().equals(ctx.role().id()) || old.effect() != TokenEffect.POISONED) {
 						continue;
 					}
 					Seat victim = ctx.game().seat(old.seatId());
-					if (victim.isAlive()) {
+					if (victim.isAlive() && !ctx.runner().putDownTonight(old)) {
 						notes.add(ctx.suggestNightKill(victim, true));
 					}
 					ctx.suggestRemoving(old);

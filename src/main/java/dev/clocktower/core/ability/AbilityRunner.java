@@ -56,15 +56,15 @@ public final class AbilityRunner implements GameListener {
 	private final long previewSalt = System.nanoTime();
 	private final Map<RoleDefinition, Optional<Ability>> abilities = new HashMap<>();
 	private final Set<String> used = new HashSet<>();
-	/** Who has acted tonight, by seat, and what of it is still to be told. */
-	private final Map<Integer, Acted> actedTonight = new HashMap<>();
-	/** What each player's ability suggested when it was last worked out tonight. */
-	private final Map<String, List<Suggestion>> suggestedTonight = new HashMap<>();
+	/** The abilities used tonight, by seat and character, and how it stands with each. */
+	private final Map<String, Acted> actedTonight = new HashMap<>();
 	private final Map<Integer, Suggestion> pending = new LinkedHashMap<>();
 	private final List<Suggestion> fresh = new ArrayList<>();
 	private int nextSuggestionId = 1;
 	private final Map<Integer, AbilityContext.Expiry> tokenExpiry = new LinkedHashMap<>();
 	private final Map<Integer, Integer> tokenOwner = new HashMap<>();
+	/** The night each token an ability put down was put down in, or the last one before that day. */
+	private final Map<Integer, Integer> tokenNight = new HashMap<>();
 	/** Suggestions that are alternatives to one another: applying one drops the rest. */
 	private final Map<Integer, Set<Integer>> alternatives = new HashMap<>();
 	/** The seats each player chose with their ability, by night (none: they chose nobody). */
@@ -93,13 +93,13 @@ public final class AbilityRunner implements GameListener {
 	private Integer diedByExecutionSeatId;
 
 	/**
-	 * How it stands with a player whose ability was worked out tonight. Until they are told its answer the choice is
-	 * still theirs to make.
+	 * How it stands with an ability used tonight.
 	 *
-	 * @param untold whether it gave an answer that they haven't been told
-	 * @param use    what goes into {@link #used} once they are told or the night is over; null: it uses nothing up
+	 * @param told      whether its player has been told the answer, or something else instead
+	 * @param suggested what it suggested when it was last worked out
+	 * @param uses      whether it is once per game: used up when its player is told, or the night is over
 	 */
-	private record Acted(boolean untold, String use) {
+	private record Acted(boolean told, List<Suggestion> suggested, boolean uses) {
 	}
 
 	/** Creates a runner and attaches it to the game. Call before {@link Game#start()}. */
@@ -166,8 +166,8 @@ public final class AbilityRunner implements GameListener {
 	}
 
 	/**
-	 * Why waking this player would be unusual (dead, already acted tonight), for the Storyteller. A player with an
-	 * answer still to be told hasn't finished: they may choose again.
+	 * Why waking this player would be unusual (dead, already acted tonight), for the Storyteller. A choice is still
+	 * theirs to make until they are told the answer, or something it suggested has been applied or dismissed.
 	 */
 	public List<String> wakeWarnings(int seatId) {
 		Seat seat = game.seat(seatId);
@@ -175,8 +175,8 @@ public final class AbilityRunner implements GameListener {
 		if (!game.reallyAlive(seat) && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
 			warnings.add(seat.name() + " is dead.");
 		}
-		Acted acted = actedTonight.get(seatId);
-		if (game.phase().isNight() && acted != null && !acted.untold()) {
+		Acted acted = seat.hasRole() ? actedTonight.get(key(seat, seat.shownRole())) : null;
+		if (acted != null && (acted.told() || !acted.suggested().stream().allMatch(s -> pending.containsKey(s.id())))) {
 			warnings.add(seat.name() + " has already acted tonight.");
 		}
 		return warnings;
@@ -210,14 +210,18 @@ public final class AbilityRunner implements GameListener {
 	/** The Storyteller has dealt with this player tonight: told them their answer, or run their ability by hand. */
 	public void markActed(int seatId) {
 		if (game.phase().isNight()) {
-			countUse(actedTonight.put(seatId, new Acted(false, null)));
+			Seat seat = game.seat(seatId);
+			String ability = key(seat, seat.shownRole());
+			Acted acted = actedTonight.getOrDefault(ability, new Acted(false, List.of(), false));
+			countUse(ability, acted);
+			actedTonight.put(ability, new Acted(true, acted.suggested(), false));
 		}
 	}
 
-	/** A once-per-game ability whose answer was still to be told is used up now. */
-	private void countUse(Acted acted) {
-		if (acted != null && acted.use() != null) {
-			used.add(acted.use());
+	/** A once-per-game ability whose choice could still be made again is used up now. */
+	private void countUse(String ability, Acted acted) {
+		if (acted.uses()) {
+			used.add(ability);
 		}
 	}
 
@@ -241,11 +245,10 @@ public final class AbilityRunner implements GameListener {
 		List<Seat> targets = checkTargets(seat, prompt, targetSeatIds, wakeWarnings(seatId), override);
 		AbilityResult result = collect(() -> actingAbility(seat).orElseThrow().night(actingContext(seat), targets, chosen));
 		String ability = key(seat, seat.shownRole());
-		// With something to tell, a once-per-game ability is used once it is told: until then they may choose again.
-		actedTonight.put(seatId, new Acted(result.hasInfo(), result.hasInfo() && used.remove(ability) ? ability : null));
-		List<Suggestion> before = suggestedTonight.put(ability, result.suggestions());
+		// (A once-per-game ability isn't used up yet: they may choose again.)
+		Acted before = actedTonight.put(ability, new Acted(false, result.suggestions(), used.remove(ability)));
 		if (before != null) {
-			before.forEach(this::drop);
+			before.suggested().forEach(this::drop);
 		}
 		game.tellStoryteller(result.storytellerNote());
 		return result;
@@ -428,6 +431,7 @@ public final class AbilityRunner implements GameListener {
 					tokenDuskDay.put(token.id(), madeOnDay.getOrDefault(suggestionId, game.day()) + t.days());
 				}
 				tokenOwner.put(token.id(), t.ownerSeatId());
+				tokenNight.put(token.id(), game.night());
 			}
 			case Suggestion.RemoveTokens r -> r.tokenIds().forEach(this::removeTokenIfPresent);
 			case Suggestion.Kill k -> {
@@ -530,9 +534,8 @@ public final class AbilityRunner implements GameListener {
 
 	@Override
 	public void onPhaseChange(Game g, Phase newPhase) {
-		actedTonight.values().forEach(this::countUse);
+		actedTonight.forEach(this::countUse);
 		actedTonight.clear();
-		suggestedTonight.clear();
 		switch (newPhase) {
 			case FIRST_NIGHT -> forEachTrueAbility((ability, ctx) -> ability.onGameStart(ctx));
 			case DAY -> {
@@ -758,7 +761,12 @@ public final class AbilityRunner implements GameListener {
 
 	/** True if this player's ability was worked out with the mod tonight (they woke for it). */
 	public boolean actedTonight(int seatId) {
-		return actedTonight.containsKey(seatId);
+		return actedTonight.keySet().stream().anyMatch(ability -> ability.startsWith(seatId + ":"));
+	}
+
+	/** Whether an ability put this token down tonight. */
+	boolean putDownTonight(ReminderToken token) {
+		return game.phase().isNight() && Integer.valueOf(game.night()).equals(tokenNight.get(token.id()));
 	}
 
 	Optional<Seat> executedToday() {
@@ -801,6 +809,7 @@ public final class AbilityRunner implements GameListener {
 	private void removeTokenIfPresent(int tokenId) {
 		tokenExpiry.remove(tokenId);
 		tokenOwner.remove(tokenId);
+		tokenNight.remove(tokenId);
 		if (tokenPresent(tokenId)) {
 			game.removeReminder(tokenId);
 		}

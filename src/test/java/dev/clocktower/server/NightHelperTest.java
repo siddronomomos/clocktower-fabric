@@ -557,12 +557,18 @@ class NightHelperTest {
 	void anEffectWorkedOutAgainIsToApplyOnce() {
 		controller.handleAction(host, new Action.WorkOut(2, List.of(1), List.of()));
 		controller.handleAction(host, new Action.OpenPrompt(2));
+		assertEquals(List.of(), state().prompt().warnings());
 		controller.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
-		assertEquals(List.of("Player2 has already acted tonight."), state().warning().lines());
-		assertEquals(List.of("Place \"Poisoned\" on Player1 (until dusk)"), toApply(), "nothing has changed yet");
-		controller.handleAction(host, new Action.Confirm(state().warning().id()));
+		assertNull(state().warning(), "nothing was applied yet");
 		assertEquals(List.of("Place \"Poisoned\" on Player3 (until dusk)"), toApply());
 		assertTrue(step("character:2:poisoner").done());
+
+		apply("Place \"Poisoned\" on Player3 (until dusk)");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(5), List.of()));
+		assertEquals(List.of("Player2 has already acted tonight."), state().warning().lines());
+		assertEquals(List.of(), toApply(), "nothing has changed yet");
+		controller.handleAction(host, new Action.Confirm(state().warning().id()));
+		assertEquals(List.of("Place \"Poisoned\" on Player5 (until dusk)"), toApply());
 	}
 
 	// ------------------------------------------------------------ Bad Moon Rising

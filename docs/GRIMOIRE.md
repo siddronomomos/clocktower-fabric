@@ -281,8 +281,11 @@ nothing changes in your grimoire, unless you press a button for it.
   - **A wrong click is easy to put right.** While the answer still waits, open *Their ability tonight* (in the
     player's menu): the choice is there again. Click the right players, or *Ask* again, and *Work it out*: the new
     answer takes the place of the old one. Until then the old answer is out of sight and can't be sent; click their
-    line in the list below to get it back. A choice with nothing to tell (a Poisoner's, a Monk's) can be worked out
-    again too, with *Do it anyway*: what the first one left under **To apply** goes, and what you have applied stays.
+    line in the list below to get it back. A choice with nothing to tell (a Poisoner's, a Monk's, a Professor's) can be
+    worked out again the same way: what the first one left under **To apply** goes. Once you have applied some of it,
+    or told them, it says that they have acted already and waits for *Do it anyway*; what you applied stays.
+    For someone who doesn't choose, *Their ability tonight* works their answer out afresh, after you have changed
+    something it depends on.
   - **Someone who chooses a character** (a Gambler, a Courtier, a Pit-Hag): the same, and their answer needs the
     character on it too. To enter it yourself, *Character…* picks it.
   - **A choice nobody is asked for tonight** (who a dead Moonchild chose by day, who the Sweetheart makes drunk, the

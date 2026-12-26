@@ -204,12 +204,17 @@ class ActionAbilityTest {
 	}
 
 	@Test
-	void actingTwiceInANightIsAWarning() {
+	void actingTwiceInANightIsAWarningOnceSomethingOfItIsAppliedOrDismissed() {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start();
-		t.night(2, 1);
+		t.night(2, 5);
+		assertEquals(List.of(), t.runner().wakeWarnings(2), "all of it still waits: a wrong click is put right with no more ado");
+		t.nightApplied(2, 1);
 		RuleWarning warning = assertThrows(RuleWarning.class, () -> t.night(2, 3));
 		assertEquals(List.of("P2 has already acted tonight."), warning.warnings());
 		t.runner().resolveNight(2, List.of(3), true);
+		assertEquals(List.of(), t.runner().wakeWarnings(2));
+		t.runner().dismiss(t.runner().pendingSuggestions().getFirst().id());
+		assertEquals(List.of("P2 has already acted tonight."), t.runner().wakeWarnings(2));
 	}
 
 	@Test

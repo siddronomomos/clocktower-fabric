@@ -155,6 +155,27 @@ class BadMoonRisingTest {
 		assertEquals(new AbilityRunner.Wake(false, "used up"), t.runner().wakeTonight(1));
 	}
 
+	@Test
+	void anAbilityUsedOnceIsUsedUpWhenTheNightIsOverSoAWrongClickCanBePutRight() {
+		Table t = Table.of("professor", "courtier", "chambermaid", "imp", "goon", "assassin").start().next();
+		t.game().kill(3, DeathCause.DAY_KILL);
+		t.game().kill(5, DeathCause.DAY_KILL);
+		t.next();
+		t.night(1, 5); // the Goon is no Townsfolk
+		assertEquals(List.of("Revive P3"), texts(t.night(1, 3)));
+		t.night(6, 1);
+		assertEquals(List.of("Kill P2 (even if protected)"), texts(t.night(6, 2)));
+		t.runner().resolveNight(2, List.of(), List.of(Table.role("goon")), false);
+		assertEquals(List.of("Place \"Drunk\" on P4 (for 3 days)"),
+			texts(t.runner().resolveNight(2, List.of(), List.of(Table.role("imp")), false)));
+		assertEquals(List.of("Revive P3", "Kill P2 (even if protected)", "Place \"Drunk\" on P4 (for 3 days)"), waiting(t), "the first choices are gone");
+		t.runner().pendingSuggestions().forEach(s -> t.runner().dismiss(s.id()));
+		t.next().next();
+		for (int seat : new int[] {1, 2, 6}) {
+			assertEquals(new AbilityRunner.Wake(false, "used up"), t.runner().wakeTonight(seat));
+		}
+	}
+
 	// ------------------------------------------------------------ the Demons
 
 	@Test
@@ -197,8 +218,7 @@ class BadMoonRisingTest {
 		t.runner().pendingSuggestions().forEach(s -> t.runner().dismiss(s.id()));
 		t.night(1, 3);
 		RuleWarning again = assertThrows(RuleWarning.class, () -> t.night(1, 4));
-		assertEquals(List.of("P1 has already acted tonight.", "Exorcist (P1) chose P4 last night; normally they must choose someone else."),
-			again.warnings());
+		assertEquals(List.of("Exorcist (P1) chose P4 last night; normally they must choose someone else."), again.warnings());
 		t.runner().pendingSuggestions().forEach(s -> t.runner().dismiss(s.id()));
 		t.night(4, 1, 3, 5);
 		t.runner().resolveNight(4, List.of(1, 3, 6), true);
@@ -233,6 +253,21 @@ class BadMoonRisingTest {
 		t.next();
 		t.game().execute(4, true);
 		assertTrue(waiting(t).getFirst().startsWith("The Pukka died, so their poison ends"), waiting(t).toString());
+	}
+
+	@Test
+	void aPukkasChoiceMadeAgainKillsNobodyChosenByMistake() {
+		Table t = Table.of("pacifist", "assassin", "chambermaid", "pukka", "innkeeper").start();
+		t.nightApplied(4, 1);
+		t.next().next();
+		// Last night's victim chosen again by mistake, and nothing applied: they still die.
+		t.night(4, 1);
+		assertEquals(List.of("Kill P1", "Remove \"Poisoned\" from P1", "Place \"Poisoned\" on P3"), texts(t.nightApplied(4, 3)));
+		// P3 was the mistake, and is poisoned already: that comes off again, and that is all.
+		assertEquals(List.of("Remove \"Poisoned\" from P3", "Place \"Poisoned\" on P5"), texts(t.runner().resolveNight(4, List.of(5), true)));
+		t.applyAll();
+		t.next().next();
+		assertEquals("Kill P5", texts(t.night(4, 2)).getFirst());
 	}
 
 	@Test

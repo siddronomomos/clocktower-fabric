@@ -195,6 +195,17 @@ class SectsAndVioletsTest {
 	}
 
 	@Test
+	void whoeverBecomesSomeoneElseInTheNightHasYetToActAsThem() {
+		Table t = Table.of("philosopher", "witch", "dreamer", "vortox", "oracle").start();
+		t.runner().resolveNight(1, List.of(), List.of(Table.role("clockmaker")), false);
+		t.applyAll().applyAll(); // and told who they are
+		assertEquals("clockmaker", t.seat(1).shownRole().id());
+		assertEquals(List.of(), t.runner().wakeWarnings(1));
+		assertTrue(t.runner().previewNight(1).orElseThrow().hasInfo(), "their answer can be worked out ahead");
+		assertTrue(t.runner().actedTonight(1), "they did wake tonight");
+	}
+
+	@Test
 	void whatThePhilosophersChoiceSuggestedStillWaitsWhenTheyActAsWhoTheyBecame() {
 		Table t = Table.of("philosopher", "witch", "dreamer", "vortox", "oracle").start();
 		AbilityResult becomes = t.runner().resolveNight(1, List.of(), List.of(Table.role("dreamer")), false);

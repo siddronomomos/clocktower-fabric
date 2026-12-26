@@ -173,6 +173,7 @@ class GrimoireSyncTest {
 		assertEquals("Place \"Poisoned\" on Player1 (until dusk)",
 			stateOf(host).suggestions().get(0).text());
 
+		controller.handleAction(host, new Action.ApplySuggestion(stateOf(host).suggestions().getFirst().id()));
 		controller.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
 		var warning = stateOf(host).warning();
 		assertEquals("Player2 has already acted tonight.", warning.lines().get(0));
