@@ -629,7 +629,7 @@ public final class Controller {
 			if (!actor.canHost()) {
 				throw new GameRuleException("You don't have permission to run a game (clocktower:storyteller).");
 			}
-			if (session != null && session.game.phase() != Phase.ENDED) {
+			if (session != null && phaseFor(actor) != Phase.ENDED) {
 				throw new GameRuleException(session.storytellerName + " is already running a game. It must end first.");
 			}
 			Game game = new Game();
@@ -1066,7 +1066,8 @@ public final class Controller {
 		}
 		watchers.remove(id);
 		session.town.stopFollowing(id);
-		if (session.game.phase() == Phase.SETUP || session.game.phase() == Phase.ENDED) {
+		Phase phase = session.game.publicPhase();
+		if (phase == Phase.SETUP || phase == Phase.ENDED) {
 			return;
 		}
 		stage.giveItems(id, false);
@@ -2143,7 +2144,7 @@ public final class Controller {
 		if (!actor.canHost()) {
 			throw new GameRuleException("You don't have permission to place the circle (clocktower:storyteller).");
 		}
-		if (session != null && session.game.phase() != Phase.ENDED) {
+		if (session != null && phaseFor(actor) != Phase.ENDED) {
 			requireStoryteller(actor);
 		}
 		Players.Location at = where.orElseThrow(() -> new GameRuleException("Couldn't tell where you are standing."));
@@ -2167,7 +2168,7 @@ public final class Controller {
 			if (!actor.canHost()) {
 				throw new GameRuleException("You don't have permission to change Clocktower's settings (clocktower:storyteller).");
 			}
-			if (session != null && session.game.phase() != Phase.ENDED && !isStoryteller(actor)) {
+			if (session != null && phaseFor(actor) != Phase.ENDED && !isStoryteller(actor)) {
 				throw new GameRuleException("Only the Storyteller (" + session.storytellerName + ") can change the settings during a game.");
 			}
 			List<String> problems = new ArrayList<>();
@@ -2558,14 +2559,16 @@ public final class Controller {
 			requireStoryteller(actor);
 			requireEnded();
 			if (!session.revealedSeats.isEmpty() || !session.revealing.isEmpty() || session.game.resultAnnounced()) {
-				throw new GameRuleException("Part of the ending has been shown already: it can't be taken back. Close the game when you are done.");
+				throw new GameRuleException("You have already chosen to show part of the ending: it can't be taken back. Close the game when you are done.");
 			}
+			boolean seen = session.game.publicPhase() == Phase.ENDED;
 			session.game.cancelEnding();
-			// Back in the night with the helper on no step: on the first one that is still to do.
-			session.nightHelper.resume();
-			// Everything of the ending goes from the square, everyone gets their game mode back, and the circle is laid again.
-			// An execution still being shown goes too: what the town waited to hear of it is told now.
-			session.town.toTownSquare(session.storyteller);
+			if (seen) {
+				// Everything of the ending goes from the square, everyone gets their game mode back, and the circle is laid
+				// again. Whoever took a seat meanwhile gets the game's items now.
+				session.town.toTownSquare(session.storyteller);
+				giveItems();
+			}
 			play(new Stage.Scene.EndingTakenBack(seatViews()));
 			reply(actor, Line.Kind.FEEDBACK, "The ending is taken back: the game goes on (" + phaseText(actor) + ").");
 		});
@@ -2580,7 +2583,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			requireEnded();
 			if (!session.game.announceResult()) {
-				throw new GameRuleException("Everyone has been told who won already.");
+				throw new GameRuleException("You have already chosen to show who won.");
 			}
 			GameResult result = session.game.result().orElseThrow();
 			stage.gameOver(result.winner() == Team.GOOD, audienceIds(session));
@@ -3043,10 +3046,15 @@ public final class Controller {
 		return new GameRuleException("There is no script called \"" + key + "\". Available: " + String.join(", ", data.scripts().keySet()) + ".");
 	}
 
-	/** The phase in words, for this person: the Storyteller is told how it is, everyone else what the town knows. */
+	/** The phase of the game as this person knows it: the Storyteller how it is, everyone else what the town has seen. */
+	private Phase phaseFor(Actor actor) {
+		return isStoryteller(actor) ? session.game.phase() : session.game.publicPhase();
+	}
+
+	/** The phase in words, as this person knows it. */
 	private String phaseText(Actor actor) {
 		Game game = session.game;
-		return switch (isStoryteller(actor) ? game.phase() : game.publicPhase()) {
+		return switch (phaseFor(actor)) {
 			case SETUP -> "setting up";
 			case FIRST_NIGHT, NIGHT -> "night " + game.night();
 			case DAY -> "day " + game.day();

@@ -109,6 +109,39 @@ class WinConditionTest {
 	}
 
 	@Test
+	void whoCameBackInTheNightIsAliveToTheTownOnceItSeesTheEnd() {
+		Game game = dayOne(7);
+		game.kill(1, DeathCause.DAY_KILL);
+		game.advancePhase(); // night 2
+		game.revive(1);
+		game.declareWinner(Team.GOOD, null);
+		assertFalse(game.publicSeat(game.seat(1)).alive(), "for the town it is still night");
+		game.townHasSeen(EndingSeen.BEGUN);
+		assertTrue(game.publicSeat(game.seat(1)).alive());
+	}
+
+	@Test
+	void whatAPlayerIsToldBeforeTheTownSeesTheEndBelongsToTheDay() {
+		Game game = dayOne(7);
+		game.declareWinner(Team.GOOD, null);
+		game.sendPrivate(1, "A word with you.");
+		assertEquals(Phase.DAY, game.seat(1).inbox().getLast().phase(), "their list of what they were told doesn't give it away");
+		game.townHasSeen(EndingSeen.BEGUN);
+		game.sendPrivate(1, "Another.");
+		assertEquals(Phase.ENDED, game.seat(1).inbox().getLast().phase());
+	}
+
+	@Test
+	void theEndOfTheGameCancelsAnOpenVote() {
+		Game game = dayOne(7);
+		game.nominate(1, 2);
+		PhaseAndDeathTest.publicTexts(game);
+		game.declareWinner(Team.EVIL, null);
+		assertTrue(game.currentVote().isEmpty());
+		assertEquals(List.of("The vote is cancelled."), PhaseAndDeathTest.publicTexts(game));
+	}
+
+	@Test
 	void dismissedWinLetsTheGameCarryOn() {
 		Game game = dayOne(7);
 		game.execute(7, true);

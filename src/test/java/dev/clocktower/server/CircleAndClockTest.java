@@ -460,12 +460,10 @@ class CircleAndClockTest {
 	@Test
 	void anEndingTakenBackLaysTheCircleAgainWithItsClockInSight() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
-		controller.handleAction(host, new Action.ConfirmWin());
+		controller.declareWinner(host, "good", null);
 		ticks(10);
 		commands.clear();
-		// The execution hid the clock, and the end of the game waits for it: the execution is cut, and the circle is laid
-		// again as it was.
+		// The end of the game had taken the clock away.
 		controller.handleAction(host, new Action.CancelReveal());
 		assertEquals(1, commands.summons("ct_hand").size(), "the clock is laid again");
 		assertEquals(List.of(), commands.matching("{view_range:0f}"), "in sight");
@@ -681,6 +679,7 @@ class CircleAndClockTest {
 		assertTrue(chat.received(p(2).id(), "Welcome back to the game (day 1)."));
 		controller.circle(p(3));
 		assertTrue(chat.texts(p(3).id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 1, "), "nor in the chat's list of the circle");
+		assertNotNull(controller.whisperRefusal(p(1).id(), p(3).id(), sitting -> true), "nor by a whisper across the circle");
 		ticks(Execution.END - Execution.AXE_CHOP - 2);
 		for (Actor who : List.of(p(1), p(2), p(4))) {
 			assertEquals(Phase.DAY, chat.lastState(who.id()).phase(), who.name() + "'s grimoire: the day goes on");
@@ -697,6 +696,9 @@ class CircleAndClockTest {
 		}
 		assertEquals(Phase.ENDED, chat.lastState(p(1).id()).phase());
 		assertNull(chat.lastState(p(1).id()).dayTimer());
+		assertNull(controller.whisperRefusal(p(1).id(), p(3).id(), sitting -> true));
+		controller.circle(p(3));
+		assertTrue(chat.texts(p(3).id(), Line.Kind.HEADER).getLast().startsWith("The circle (game over"), "it is no secret now");
 		assertNull(controller.timerBar());
 		assertEquals(Phase.ENDED, chat.lastState(passerby.id()).game().phase());
 	}
@@ -767,50 +769,54 @@ class CircleAndClockTest {
 		controller.handleAction(host, new Action.ConfirmWin());
 		ticks(10);
 		assertEquals(List.of(), heardSince(p(1), before), "the chat doesn't give the ending away");
-		// Over the ending, someone else hosts a game: the last one's ending goes, and the execution with it.
-		Actor next = new Actor(UUID.randomUUID(), "NextHost", true);
-		controller.newGame(next, "tb");
+		// Nor does the game to another host, for whom it still goes on.
+		Actor other = new Actor(UUID.randomUUID(), "OtherHost", true);
+		controller.newGame(other, "tb");
+		controller.setCircle(other, "minecraft:overworld", 50, 64, 50);
+		controller.handleAction(other, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "pyre"))));
+		assertEquals(List.of("Host is already running a game. It must end first.", "Only the Storyteller (Host) can do that.",
+			"Only the Storyteller (Host) can change the settings during a game."), chat.texts(other.id(), Line.Kind.ERROR));
+		// Over the ending, the Storyteller hosts the next game: the last one's ending goes, and the execution with it.
+		controller.newGame(host, "tb");
 		List<String> told = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!");
 		assertEquals(told, heardSince(p(1), before), "its town hears it now");
 		ticks(Execution.AXE_CHOP);
 		assertEquals(told, heardSince(p(1), before), "once");
-		List<String> nextHeard = chat.texts(next.id(), Line.Kind.PUBLIC);
-		assertTrue(told.stream().noneMatch(nextHeard::contains), "nothing of it reaches the next game: " + nextHeard);
 	}
 
 	@Test
 	void aGameHostedOverTheLastOnesEndingDuringItsExecutionWaitsForNothingOfIt() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		Actor next = new Actor(UUID.randomUUID(), "NextHost", true);
-		controller.watch(next);
+		Actor watcher = new Actor(UUID.randomUUID(), "Watcher", false);
+		controller.watch(watcher);
 		int before = heard(p(1));
 		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
 		controller.handleAction(host, new Action.ConfirmWin());
 		ticks(10);
-		// Someone who watched the game hosts the next one over its ending, seats the same players and starts it before
-		// the axe would fall.
-		controller.newGame(next, "tb");
+		// The Storyteller hosts the next one over its ending, seats the same players and starts it before the axe would
+		// fall.
+		controller.newGame(host, "tb");
 		commands.clear();
-		controller.sameSeatsAgain(next);
+		controller.sameSeatsAgain(host);
 		for (int i = 1; i <= 5; i++) {
-			controller.assign(next, chat.seat("Player" + i), CHARACTERS[i - 1]);
+			controller.assign(host, chat.seat("Player" + i), CHARACTERS[i - 1]);
 		}
-		controller.start(next);
+		controller.start(host);
 		// The last game's town heard how its execution ended as the next game was hosted, and the next game's lines are
 		// told as they are said: nothing waits for a show that was cut.
 		List<String> lastGame = List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!");
 		List<String> told = new ArrayList<>(lastGame);
 		told.add("The game begins. Night 1 falls.");
 		assertEquals(told, heardSince(p(1), before));
-		assertEquals(List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!", "NextHost is starting a game of Clocktower.",
-			"The game begins. Night 1 falls."), chat.texts(next.id(), Line.Kind.PUBLIC), "who watched it heard it with its town");
+		assertEquals(List.of("Player4 is executed.", "Player4 dies.", "The game has ended.", "The Good team has won!", "Host is starting a game of Clocktower.",
+			"The game begins. Night 1 falls."), chat.texts(watcher.id(), Line.Kind.PUBLIC), "who watched it heard it with its town");
 		ticks(Execution.AXE_CHOP);
 		assertEquals(told, heardSince(p(1), before), "nothing of the last game when the axe would have fallen");
 		assertEquals(List.of(), commands.matching(Execution.EXEC), "nothing more of its show is played");
 	}
 
 	@Test
-	void anEndingTakenBackDuringItsExecutionCutsTheShowAndTheTownHearsAtOnceHowItEnded() {
+	void anEndingTakenBackDuringItsExecutionChangesNothingForTheTown() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		int before = heard(p(1));
 		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
@@ -819,18 +825,50 @@ class CircleAndClockTest {
 		assertEquals(List.of(), heardSince(p(1), before), "the chat doesn't give the ending away");
 		commands.clear();
 		controller.handleAction(host, new Action.CancelReveal());
-		for (int n = 1; n <= 5; n++) {
-			assertFalse(commands.seating(p(n).id()).isEmpty(),
-				"everyone sits down again, in the circle as it was: Player" + n);
-		}
-		// The execution goes with the ending before its end is seen: the town hears now how it ended. That the game was over
-		// for a moment, it never learns.
+		assertEquals(List.of(), commands, "the execution goes on, with everyone where they are");
+		assertEquals(List.of(), heardSince(p(1), before));
+		ticks(Execution.AXE_CHOP - 10);
 		List<String> told = List.of("Player4 is executed.", "Player4 dies.");
-		assertEquals(told, heardSince(p(1), before));
-		commands.clear();
+		assertEquals(told, heardSince(p(1), before), "as the axe falls");
 		ticks(Execution.END);
-		assertEquals(told, heardSince(p(1), before), "once: not again when the axe would have fallen");
-		assertEquals(List.of(), commands.matching(Execution.EXEC), "nothing more of the show is played");
+		assertEquals(told, heardSince(p(1), before), "that the game was over for a moment, they never learn");
+		assertEquals(List.of(), commands.matching(Ending.ENDING), "nothing of the end follows");
+	}
+
+	@Test
+	void anEndingTakenBackAndCalledAgainDuringItsExecutionBeginsOnce() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(10);
+		controller.handleAction(host, new Action.CancelReveal());
+		controller.handleAction(host, new Action.DeclareWinner("good", null));
+		ticks(Execution.END);
+		assertEquals(1, chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().filter("The game has ended."::equals).count());
+		assertEquals(1, commands.stream().filter(command -> command.contains("Grimoire reveal") && command.contains(p(1).id().toString())).count());
+	}
+
+	@Test
+	void whoeverTakesASeatWhileTheEndStillWaitsHasTheGamesItemsLikeEveryoneElse() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
+		assertEquals(3, commands.matching("execute as " + newcomer.id() + " unless items entity @s container.*").size());
+	}
+
+	@Test
+	void whoeverTakesASeatDuringTheEndingHasTheGamesItemsOnceItIsTakenBack() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.declareWinner(host, "good", null);
+		ticks(2);
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		String items = "execute as " + newcomer.id() + " unless items entity @s container.*";
+		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
+		assertEquals(List.of(), commands.matching(items), "the game is over");
+		controller.handleAction(host, new Action.CancelReveal());
+		assertEquals(3, commands.matching(items).size());
 	}
 
 	// ---------------------------------------------------------- settings

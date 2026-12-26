@@ -217,6 +217,27 @@ class HeldLinesTest {
 	}
 
 	@Test
+	void aGrimoireAPlayerIsShownDoesntGiveTheEndAwayEither() {
+		controller.handleAction(host, new Action.Assign(2, "spy"));
+		controller.handleAction(host, new Action.ShowGrimoire(2, false));
+		controller.declareWinner(host, "evil", null);
+		assertEquals(Phase.DAY, chat.lastState(p(2).id()).grimoire().phase());
+		stage.ending = EndingSeen.BEGUN;
+		controller.tick();
+		assertEquals(Phase.ENDED, chat.lastState(p(2).id()).grimoire().phase());
+	}
+
+	@Test
+	void whyTheGameEndedIsForTheStorytellerAlone() {
+		stage.ending = EndingSeen.WINNER;
+		controller.handleAction(host, new Action.Execute(4, false, null)); // the Imp
+		controller.handleAction(host, new Action.ConfirmWin());
+		controller.handleAction(host, new Action.ShowResult());
+		assertNotEquals("", chat.lastState(host.id()).result().reason());
+		assertEquals("", chat.lastState(p(1).id()).result().reason(), "it may name a character nobody has been shown");
+	}
+
+	@Test
 	void onAStageThatShowsNothingTheTownLearnsAllOfTheEndAtOnce() {
 		stage.ending = EndingSeen.WINNER; // as every stage with nothing to show says
 		controller.declareWinner(host, "evil", null);

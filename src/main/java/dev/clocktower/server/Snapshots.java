@@ -130,8 +130,8 @@ public final class Snapshots {
 		List<Message> messages = view.inbox();
 		List<String> inbox = messages.subList(Math.max(0, messages.size() - INBOX_LIMIT), messages.size()).stream()
 			.map(Message::text).toList();
-		Snapshot.Result result = game.publicResult()
-			.map(r -> new Snapshot.Result(r.winner(), r.reason(), true)).orElse(null);
+		// (Not why: it may name a character the Storyteller hasn't shown.)
+		Snapshot.Result result = game.publicResult().map(r -> new Snapshot.Result(r.winner(), "", true)).orElse(null);
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
 		return new Snapshot.Player(game.publicPhase(), game.day(), game.night(), game.publicCurrentThreshold(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, seat.id(),

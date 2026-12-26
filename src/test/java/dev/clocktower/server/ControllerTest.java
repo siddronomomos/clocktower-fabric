@@ -280,7 +280,7 @@ class ControllerTest {
 		assertEquals(Team.GOOD, chat.lastState(p(1).id()).result().team());
 		assertTrue(chat.lastState(host.id()).result().announced());
 		controller.showResult(host);
-		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("told who won already"));
+		assertTrue(chat.texts(host.id(), Line.Kind.ERROR).getLast().contains("already chosen to show who won"));
 		assertTrue(chat.texts(p(1).id()).stream().noneMatch(t -> t.contains(" was the ")), "nobody is revealed until the Storyteller does it");
 		assertNull(seatOf(chat.lastState(p(1).id()), 4).revealed());
 

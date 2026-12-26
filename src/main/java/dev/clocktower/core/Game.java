@@ -1344,12 +1344,14 @@ public final class Game {
 	 * who won is the Storyteller's to show, when they choose ({@link #announceResult()}).
 	 */
 	private GameResult end(GameResult win) {
+		if (currentVote != null) {
+			cancelVote();
+		}
 		endedFrom = phase;
 		result = win;
 		resultAnnounced = false;
 		pendingWin = null;
 		phase = Phase.ENDED;
-		currentVote = null;
 		return result;
 	}
 
@@ -1405,13 +1407,13 @@ public final class Game {
 	 * told so if it has seen it end. Only while who won hasn't been shown.
 	 */
 	public void cancelEnding() {
-		if (phase != Phase.ENDED || result == null) {
+		if (phase != Phase.ENDED) {
 			throw new GameRuleException("The game hasn't ended.");
 		}
 		if (resultAnnounced) {
-			throw new GameRuleException("Everyone has been told who won: the ending can't be taken back.");
+			throw new GameRuleException("You have chosen to show who won: the ending can't be taken back.");
 		}
-		phase = endedFrom == null ? Phase.DAY : endedFrom;
+		phase = endedFrom;
 		endedFrom = null;
 		result = null;
 		if (seen != EndingSeen.NOTHING) {
@@ -1430,7 +1432,7 @@ public final class Game {
 	/** Sends private information to one player. */
 	public void sendPrivate(int seatId, String text) {
 		Seat seat = seat(seatId);
-		Message message = new Message(Audience.player(seatId), text, phase, day);
+		Message message = new Message(Audience.player(seatId), text, publicPhase(), day);
 		seat.receive(message);
 		emit(message);
 	}
@@ -1440,7 +1442,7 @@ public final class Game {
 	 * belongs in that list (what they answered the Storyteller's card with).
 	 */
 	public void note(int seatId, String text) {
-		seat(seatId).receive(new Message(Audience.player(seatId), text, phase, day));
+		seat(seatId).receive(new Message(Audience.player(seatId), text, publicPhase(), day));
 	}
 
 	public void announce(String text) {

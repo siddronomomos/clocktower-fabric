@@ -131,7 +131,7 @@ final class PlayerScreen extends GrimoireScreen {
 		Snapshot.Result result = s.result();
 		if (result != null) {
 			heading("Game over");
-			text(capital(result.team().displayName()) + " won. " + result.reason(), WHITE);
+			text(capital(result.team().displayName()) + " won.", WHITE);
 		} else if (s.phase() == Phase.ENDED) {
 			// Who won is the Storyteller's to show, as who was who is.
 			heading("Game over");

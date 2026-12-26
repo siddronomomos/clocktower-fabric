@@ -700,6 +700,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/**
 	 * Who won, and why.
 	 *
+	 * @param reason    for the Storyteller; "" in a player's grimoire
 	 * @param announced whether the Storyteller has shown it: until they do, only they know it
 	 */
 	record Result(Team team, String reason, boolean announced) {

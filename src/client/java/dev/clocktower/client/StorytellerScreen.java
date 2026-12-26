@@ -106,7 +106,7 @@ class StorytellerScreen extends GrimoireScreen {
 			revealBox("Reveal Grimoire", "Reveal the game result and each player by clicking on their token. You can mouse over the token"
 				+ " to peek at their character.", "You chose: " + capital(result.team().displayName()) + " won");
 			centre("Game result", CtButton.Style.PRIMARY, announced ? null : () -> ClientState.send(new Action.ShowResult()),
-				announced ? "Everyone has been shown who won" : "Shows everyone who won");
+				announced ? "You have chosen to show who won" : "Shows everyone who won");
 			boolean turning = s.seats().stream().anyMatch(seat -> seat.revealing());
 			centre("Remaining players", CtButton.Style.NORMAL, hidden == 0 ? null : () -> ClientState.send(new Action.RevealAll()),
 				hidden > 0 ? "Reveals everyone who is still hidden, one after another"

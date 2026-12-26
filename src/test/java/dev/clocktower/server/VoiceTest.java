@@ -157,12 +157,15 @@ class VoiceTest {
 	}
 
 	@Test
-	void anEndingTakenBackBeforeItBeginsTakesEveryoneOutOfTheirHomesGroups() {
+	void anEndingTakenBackBeforeItBeginsLeavesEveryoneAtHome() {
 		endsWhileADuskExecutionIsShown();
+		Optional<UUID> home = voice.groupOf(p(1).id());
 		controller.handleAction(host, new Action.CancelReveal());
-		for (int i = 1; i <= 5; i++) {
-			assertEquals(Optional.empty(), voice.groupOf(p(i).id()), "sat down in the square, they all hear each other: Player" + i);
+		for (int i = 0; i < Execution.END; i++) {
+			controller.tick();
 		}
+		assertTrue(home.isPresent());
+		assertEquals(home, voice.groupOf(p(1).id()), "it is night, and the town never learned of it");
 	}
 
 	@Test

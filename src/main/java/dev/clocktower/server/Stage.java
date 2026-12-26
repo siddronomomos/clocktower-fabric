@@ -143,9 +143,9 @@ public interface Stage {
 		}
 
 		/**
-		 * The ending is taken back before anything of it was shown: everything of it goes, and every other show still
-		 * playing with it (the execution that ended the game); everyone gets their game mode back, and the circle is as it
-		 * was while the game was played, with everyone ({@code seated}) sitting in it again.
+		 * The ending is taken back before anyone was revealed and who won was shown: everything of it goes, everyone gets
+		 * their game mode back, and the circle is as it was while the game was played, with everyone ({@code seated})
+		 * sitting in it again. If it still waited for an execution to be seen, that show goes on, and nothing follows it.
 		 */
 		record EndingTakenBack(List<SeatView> seated) implements Scene {
 		}
@@ -171,7 +171,7 @@ public interface Stage {
 
 	/**
 	 * Whether what the town is told must wait now: an execution is being shown, and its end hasn't been seen yet. A show
-	 * that is cut ({@link #clear}, {@link Scene.EndingTakenBack}) has no end to see: nothing waits for it any more.
+	 * that is cut ({@link #clear}) has no end to see: nothing waits for it any more.
 	 */
 	default boolean chatWaits() {
 		return false;

@@ -556,6 +556,8 @@ public final class CircleStage implements Stage {
 	private long quietUntil;
 	/** What the scenes just handed over do with the town's view, once it is drawn (in the same call: see {@link #play}). */
 	private final List<Runnable> withTheView = new ArrayList<>();
+	/** The parts of the end of the game that wait for an execution to be seen ({@link #afterTheExecution}). */
+	private final List<Runnable> endWaits = new ArrayList<>();
 
 	@Override
 	public void play(Scene scene) {
@@ -580,6 +582,10 @@ public final class CircleStage implements Stage {
 				}
 			}
 			case Scene.EndingTakenBack takenBack -> {
+				if (ending.seen() == EndingSeen.NOTHING) {
+					endWaits.clear();
+					return;
+				}
 				// The book, the tokens, the stand-ins: all of it goes with the circle, which is laid again as it was.
 				View view = lastView;
 				clear();
@@ -635,7 +641,12 @@ public final class CircleStage implements Stage {
 	private void afterTheExecution(Runnable part) {
 		long ends = playing.stream().filter(show -> Execution.EXEC.equals(show.props)).mapToLong(show -> show.ends).max().orElse(now);
 		if (ends - 1 > now) {
-			cue((int) (ends - 1 - now), part);
+			endWaits.add(part);
+			cue((int) (ends - 1 - now), () -> {
+				if (endWaits.remove(part)) {
+					part.run();
+				}
+			});
 		} else {
 			part.run();
 		}
@@ -1071,6 +1082,7 @@ public final class CircleStage implements Stage {
 		}
 		scheduled.clear();
 		withTheView.clear();
+		endWaits.clear();
 		quietUntil = 0;
 		ending.forget();
 		turns.clear();

@@ -300,7 +300,8 @@ Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that s
   [the curtain call](#the-curtain-call));
 - the reveal's *Cancel* takes the ending back: everything of it goes from the square, everyone sits down again, and
   the game goes on. It does so until the Storyteller turns a token over or shows who won, even if that click still
-  waits for an execution to end. Taken back while all of it still waits for one, the town never learns of it;
+  waits for an execution to end. Taken back while all of it still waits for one, the execution is shown to its end and
+  the town never learns that the game was over;
 - *Close* (the reveal's third button from then on) clears it all away and gives everyone their game mode back. It
   reveals nobody more: whoever wasn't revealed stays hidden, and nobody's character is ever written in the chat.
 

@@ -246,26 +246,16 @@ class StageTimeTest {
 		assertTrue(closed.chatWaits());
 		closed.clear();
 		assertFalse(closed.chatWaits(), "the game is closed");
-		// The execution ended the game, and the ending is taken back before the axe falls: the show goes with the ending.
-		CircleStage cancelled = circle();
-		execution(cancelled, ExecutionStyle.AXE);
-		cancelled.revealBegins(seats(), List.of());
-		ticks(cancelled, 10);
-		assertTrue(cancelled.chatWaits());
-		cancelled.play(new Stage.Scene.EndingTakenBack(seats()));
-		assertFalse(cancelled.chatWaits(), "the ending is taken back, before the town is told anything more");
-		cancelled.show(new Stage.View(seats(), null, ""));
-		// The chat only stopped waiting because nothing more of either show plays.
+		// The chat only stopped waiting because nothing more of the show plays.
 		commands.clear();
 		ticks(closed, Execution.END);
-		ticks(cancelled, Execution.END);
 		assertEquals(List.of(), commands.stream().filter(command -> command.contains(Execution.EXEC)).toList());
 		// The next execution is waited for as ever.
-		execution(cancelled, ExecutionStyle.AXE);
-		ticks(cancelled, Execution.AXE_CHOP - 1);
-		assertTrue(cancelled.chatWaits());
-		ticks(cancelled, 1);
-		assertFalse(cancelled.chatWaits());
+		execution(closed, ExecutionStyle.AXE);
+		ticks(closed, Execution.AXE_CHOP - 1);
+		assertTrue(closed.chatWaits());
+		ticks(closed, 1);
+		assertFalse(closed.chatWaits());
 	}
 
 	@Test
