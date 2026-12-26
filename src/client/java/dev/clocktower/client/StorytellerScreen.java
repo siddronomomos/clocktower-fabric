@@ -526,103 +526,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** By day with no vote open: the short menu has "Nominates themselves". */
-	private static boolean canNominate(Phase phase) {
-		return phase == Phase.DAY && ClientState.state().vote() == null;
-	}
-
-	// ------------------------------------------------------------ the seat menu
-
-	@Override
-	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
-		int id = seat.id();
-		Phase phase = phase();
-		boolean setup = phase == Phase.SETUP;
-		boolean night = phase.isNight();
-		boolean day = phase == Phase.DAY;
-		boolean alive = seat.alive();
-
-		if (seat.empty()) {
-			// Nobody sits here: only what can be done with a seat. (There is nobody to follow, tell or go to.)
-			m.heading("Empty seat");
-			m.add("Seat a player here…", () -> pickNewcomer("Who takes " + seatName(id) + "?",
-				n -> ClientState.send(new Action.Substitute(id, n))));
-			if (setup) {
-				m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.send(new Action.Assign(id, c))));
-			}
-			m.add("Town: seats, homes, doors… (3)", () -> minecraft.setScreenAndShow(new TownScreen(this)));
-			if (setup) {
-				m.danger("Remove from game", () -> {
-					ClientState.send(new Action.RemovePlayer(id));
-					selectedSeat = null;
-				});
-			}
-			return;
-		}
-
-		m.heading("Character");
-		characterItems(seat, m);
-		if (!setup) {
-			m.heading(night ? "Tonight" : day ? "Today" : "Game");
-			if (night) {
-				if (seat.awake()) {
-					m.add("Put to sleep", () -> ClientState.send(new Action.Sleep(id)));
-				} else {
-					m.add("Wake", () -> ClientState.send(new Action.Wake(id)));
-				}
-				m.add("Their ability tonight", () -> ClientState.send(new Action.OpenPrompt(id)));
-			}
-			m.add("Night card…", () -> openCard(id));
-			if (day) {
-				m.add("Day ability…", () -> ClientState.send(new Action.OpenPrompt(id)));
-				m.add("Nominates themselves", () -> ClientState.send(new Action.Nominate(id, id)));
-				m.add("Calls for an exile…", () -> {
-					exileBy = id;
-					rebuildWidgets();
-				});
-			}
-			if (day) {
-				// The count of a vote marks by the rules; this is for when you decide otherwise.
-				if (Objects.equals(ClientState.state().aboutToDie(), id)) {
-					m.add("Clear the mark", () -> ClientState.send(new Action.Mark(null)));
-				} else {
-					m.add("Mark for execution", () -> ClientState.send(new Action.Mark(id)));
-				}
-			}
-			m.danger("Execute (dies)", () -> ClientState.send(new Action.Execute(id, false, null)));
-			m.add("Execute (survives)", () -> ClientState.send(new Action.Execute(id, true, null)));
-			if (alive) {
-				m.danger("Kill", () -> killFromMenu(id, night));
-			} else {
-				m.add("Revive", () -> ClientState.send(new Action.Revive(id, false)));
-				voteTokenItem(seat, m);
-			}
-		}
-		m.heading("Player");
-		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
-			() -> ClientState.send(new Action.Follow(id)));
-		m.add("Tell…", () -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(id), "Private message", "",
-			t -> ClientState.send(new Action.Tell(id, t)))));
-		grimoireItem(seat, m);
-		m.add("Teleport to them", () -> ClientState.send(new Action.TeleportTo(id)));
-		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
-		m.add("Town: seats, homes, doors… (3)", () -> minecraft.setScreenAndShow(new TownScreen(this)));
-		if (ClientState.state().voice()) {
-			m.add("Join their voice group", () -> ClientState.send(new Action.JoinVoiceGroup(id)));
-			m.add("Let someone into their group…", () -> pickVisitor(id));
-		}
-		m.add("Substitute…", () -> pickNewcomer("Who takes " + seatName(id) + "'s seat?",
-			n -> ClientState.send(new Action.Substitute(id, n))));
-		if (seat.traveller() != null && !setup) {
-			m.add("Traveller leaves", () -> ClientState.send(new Action.TravellerLeaves(id)));
-		}
-		if (setup) {
-			m.danger("Remove from game", () -> {
-				ClientState.send(new Action.RemovePlayer(id));
-				selectedSeat = null;
-			});
-		}
-	}
+	// ------------------------------------------------------------ the seat menu's pickers
 
 	/** Chooses a player to put into {@code host}'s voice group (a visit at night, say). */
 	private void pickVisitor(int host) {
@@ -633,14 +537,6 @@ class StorytellerScreen extends GrimoireScreen {
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "Who joins " + seatName(host) + "'s voice group?", options,
 			o -> ClientState.send(new Action.BringIntoVoiceGroup(Integer.parseInt(o.id()), host))));
-	}
-
-	private void killFromMenu(int id, boolean night) {
-		if (night) {
-			pickDeath(id);
-		} else {
-			ClientState.send(new Action.Kill(id, false));
-		}
 	}
 
 	/** Words in a reminder token that say how someone died: "Dead", "Killed", "Died today"... */
@@ -822,7 +718,7 @@ class StorytellerScreen extends GrimoireScreen {
 		Snapshot.Seat seat = seatById(seatId);
 		if (seat != null) {
 			selectedSeat = seatId;
-			openShortMenu(seat, phase());
+			openMenuInTheMiddle(menuOf(seat.name(), Gestures.shortMenu(ClientState.state(), seat)));
 		}
 	}
 
@@ -887,7 +783,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (pressed == null) {
 			return false;
 		}
-		perform(pressed.onKey());
+		perform(pressed.does());
 		return true;
 	}
 
@@ -905,7 +801,7 @@ class StorytellerScreen extends GrimoireScreen {
 	private void keyedRows(CtMenu m, List<Gestures.Key> keys, String... names) {
 		for (Gestures.Key key : keys) {
 			if (List.of(names).contains(key.name())) {
-				m.add(key.row(), key.name(), () -> perform(key.onRow()));
+				m.add(key.row(), key.name(), () -> perform(key.does()));
 			}
 		}
 	}
@@ -914,15 +810,36 @@ class StorytellerScreen extends GrimoireScreen {
 	private void keyedButtons(Snapshot s, CtButton.Style style) {
 		for (Gestures.Key key : Gestures.keys(s, seatsMode)) {
 			if (key.bar() != null) {
-				quick(key.bar(), style, () -> perform(key.onKey()));
+				quick(key.bar(), style, () -> perform(key.does()));
 			}
 		}
 	}
 
-	/** Does what a key does, or its row, or its button. */
-	private void perform(Gestures.Does does) {
+	/** Does what a click does, a key or an entry of a menu. */
+	@Override
+	protected void perform(Gestures.Does does) {
 		switch (does) {
 			case Gestures.Does.Send(var action) -> ClientState.send(action);
+			case Gestures.Does.SendAndPutDown(var action) -> {
+				ClientState.send(action);
+				selectedSeat = null;
+			}
+			case Gestures.Does.CallForExile(var seat) -> {
+				exileBy = seat;
+				rebuildWidgets();
+			}
+			case Gestures.Does.SendExileCall(var action) -> {
+				ClientState.send(action);
+				exileBy = null;
+			}
+			case Gestures.Does.Picks(var seats) -> {
+				targets.clear();
+				targets.addAll(seats);
+			}
+			case Gestures.Does.PickUp(var seat) -> pickUp(seat);
+			case Gestures.Does.PutDown() -> selectedSeat = null;
+			case Gestures.Does.Nothing() -> {
+			}
 			case Gestures.Does.SeatsMode() -> toggleSeatsMode();
 			case Gestures.Does.Edition() -> minecraft.setScreenAndShow(new EditionScreen(this));
 			case Gestures.Does.Town() -> minecraft.setScreenAndShow(new TownScreen(this));
@@ -938,6 +855,18 @@ class StorytellerScreen extends GrimoireScreen {
 					openSheet(id);
 				}
 			}
+			case Gestures.Does.Ask(var seat) -> pickDeath(seat);
+			case Gestures.Does.ChangeCharacter(var seat) -> pickCharacter("Character for " + seatName(seat),
+				c -> ClientState.send(new Action.Assign(seat, c)));
+			case Gestures.Does.SeatSomeone(var seat) -> pickNewcomer("Who takes " + seatName(seat) + "?",
+				n -> ClientState.send(new Action.Substitute(seat, n)));
+			case Gestures.Does.Substitute(var seat) -> pickNewcomer("Who takes " + seatName(seat) + "'s seat?",
+				n -> ClientState.send(new Action.Substitute(seat, n)));
+			case Gestures.Does.NightCard(var seat) -> openCard(seat);
+			case Gestures.Does.Tell(var seat) -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(seat),
+				"Private message", "", t -> ClientState.send(new Action.Tell(seat, t))));
+			case Gestures.Does.LetIntoGroup(var seat) -> pickVisitor(seat);
+			case Gestures.Does.AddToken(var seat) -> pickToken(seat);
 		}
 	}
 
@@ -950,21 +879,11 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	void addNpc() {
-		pickFabled();
-	}
-
-	@Override
 	void npcClicked(Snapshot.Character npc) {
 		String name = npc.name();
 		CtMenu m = new CtMenu(name);
 		m.danger("Remove from the game", () -> ClientState.send(new Action.RemoveFabled(npc.id())));
 		openMenuInTheMiddle(m);
-	}
-
-	@Override
-	boolean marksInPlay() {
-		return true;
 	}
 
 	@Override
@@ -1006,28 +925,6 @@ class StorytellerScreen extends GrimoireScreen {
 			}
 			ClientState.send(new Action.Bluffs(now));
 		}));
-	}
-
-	/** A line of tonight's order was clicked: what can be done for its players, or for Minion and Demon info. */
-	@Override
-	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu m) {
-		for (Snapshot.SheetStep step : steps) {
-			NightStep.Kind kind = step.kind();
-			int seat = step.seat();
-			boolean done = step.done();
-			String key = step.key();
-			if (kind == NightStep.Kind.CHARACTER && seat >= 0) {
-				m.heading(seatName(seat));
-				m.add("Night card…", () -> openCard(seat));
-				m.add("Their ability tonight", () -> ClientState.send(new Action.OpenPrompt(seat)));
-				m.add("Teleport to them", () -> ClientState.send(new Action.TeleportTo(seat)));
-			} else if (kind == NightStep.Kind.MINION_INFO) {
-				m.add("Give Minion info", () -> ClientState.send(new Action.MinionInfo()));
-			} else if (kind == NightStep.Kind.DEMON_INFO) {
-				m.add("Give Demon info", () -> ClientState.send(new Action.DemonInfo()));
-			}
-			m.add(done ? "Not done yet" : "Done", () -> ClientState.send(new Action.MarkNightStep(key, !done)));
-		}
 	}
 
 	// ----------------------------------------------------------- pickers
@@ -1260,23 +1157,6 @@ class StorytellerScreen extends GrimoireScreen {
 		return result != null && result.announced() ? result.team() : null;
 	}
 
-	private static void toggleVoteToken(Snapshot.Seat seat) {
-		ClientState.send(seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id()));
-	}
-
-	/** A dead player's ghost vote, in both of their menus: marked used (a vote token goes on their shroud), or given back. */
-	private static void voteTokenItem(Snapshot.Seat seat, CtMenu m) {
-		m.add(seat.ghost() ? "Mark ghost vote used" : "Give back ghost vote", () -> toggleVoteToken(seat));
-	}
-
-	/** A player's character and alignment, in both of their menus. */
-	private void characterItems(Snapshot.Seat seat, CtMenu m) {
-		int id = seat.id();
-		String other = seat.team() == Team.EVIL ? "good" : "evil";
-		m.add("Change character…", () -> pickCharacter("Character for " + seatName(id), c -> ClientState.send(new Action.Assign(id, c))));
-		m.add("Make " + other, () -> ClientState.send(new Action.SetTeam(id, other)));
-	}
-
 	@Override
 	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
 		return seat.character();
@@ -1321,79 +1201,10 @@ class StorytellerScreen extends GrimoireScreen {
 		return new Gestures.Held(selectedSeat, exileBy, targets);
 	}
 
-	@Override
-	protected void seatClicked(Gestures.Click click) {
-		switch (click) {
-			case Gestures.Click.Send(var action) -> ClientState.send(action);
-			case Gestures.Click.Nominate(var action) -> {
-				ClientState.send(action);
-				selectedSeat = null;
-			}
-			case Gestures.Click.CallForExile(var action) -> {
-				ClientState.send(action);
-				exileBy = null;
-			}
-			case Gestures.Click.Ask(var seat) -> pickDeath(seat);
-			case Gestures.Click.Picks(var seats) -> {
-				targets.clear();
-				targets.addAll(seats);
-			}
-			case Gestures.Click.PickUp(var seat) -> pickUp(seat);
-			case Gestures.Click.PutDown() -> selectedSeat = null;
-			case Gestures.Click.Nothing() -> {
-			}
-		}
-	}
-
-	/**
-	 * What a click on a player offers, as in the app: by day their character, their alignment and nominating themselves
-	 * (with no ability open, clicking another player instead makes this one nominate them); at night their night card.
-	 * A dead player's ghost vote can be marked used or given back. Everything else about a player is on the right-click
-	 * menu, where the same things have the same names.
-	 */
-	private void openShortMenu(Snapshot.Seat seat, Phase phase) {
-		int id = seat.id();
-		boolean night = phase.isNight();
-		CtMenu m = new CtMenu(seat.name());
-		if (night) {
-			m.add("Night card…", () -> openCard(id));
-		}
-		characterItems(seat, m);
-		grimoireItem(seat, m);
-		if (canNominate(phase)) {
-			m.add("Nominates themselves", () -> {
-				ClientState.send(new Action.Nominate(id, id));
-				selectedSeat = null;
-			});
-		}
-		if (phase != Phase.SETUP && !seat.alive()) {
-			voteTokenItem(seat, m);
-		}
-		openMenuInTheMiddle(m);
-	}
-
-	/**
-	 * Showing the Grimoire: only for a player whose character looks at it (the Spy, the Widow). They see it on their
-	 * screen, as it is, until it is taken away or day comes.
-	 */
-	private static void grimoireItem(Snapshot.Seat seat, CtMenu m) {
-		int id = seat.id();
-		if (seat.grimoireShown()) {
-			m.add("Take the Grimoire away", () -> ClientState.send(new Action.ShowGrimoire(id, true)));
-		} else if (seat.seesGrimoire() && ClientState.state().phase() != Phase.SETUP) {
-			m.add("Show the Grimoire", () -> ClientState.send(new Action.ShowGrimoire(id, false)));
-		}
-	}
-
 	/** Reminder tokens are added from the faint purple token on the inner side of a player's token. */
 	@Override
 	protected boolean canAddTokens(Snapshot.Seat seat) {
 		return true;
-	}
-
-	@Override
-	protected void addTokenClicked(Snapshot.Seat seat) {
-		pickToken(seat.id());
 	}
 
 	@Override

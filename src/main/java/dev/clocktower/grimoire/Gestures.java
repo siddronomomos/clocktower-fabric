@@ -1,17 +1,22 @@
 package dev.clocktower.grimoire;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
  * it holds: whether it is only looked at; what a left click on a seat does with what its tooltip says and what it
- * shows the mouse; and what the Storyteller's keys do, with their rows in the cog's menu and their buttons under the
- * table.
+ * shows the mouse; what the menus on a player offer; what is on each line of a night's order, with its menu; and what
+ * the Storyteller's keys do, with their rows in the cog's menu and their buttons under the table.
  */
 public final class Gestures {
 	/** The last line of the Storyteller's tooltip on a seat. */
@@ -45,182 +50,40 @@ public final class Gestures {
 		}
 	}
 
-	/** What a left click on a seat does. */
-	public sealed interface Click {
+	/** What a gesture does: a left click on a seat, one of the Storyteller's keys, or an entry of a menu. */
+	public sealed interface Does {
 		/** Sends it to the game. */
-		record Send(Action action) implements Click {
+		record Send(Action action) implements Does {
 		}
 
-		/** Sends the nomination, and the player picked up is put down. */
-		record Nominate(Action.Nominate action) implements Click {
+		/** Sends it to the game, and the player picked up is put down. */
+		record SendAndPutDown(Action action) implements Does {
 		}
 
-		/** Sends the call, and the exile call being made is over. */
-		record CallForExile(Action.CallForExile action) implements Click {
+		/** The player calls for an exile: the next click is on the Traveller they call. */
+		record CallForExile(int seat) implements Does {
 		}
 
-		/** A picker first: the Storyteller's, how the player died; a player's, what they guess the player is. */
-		record Ask(int seat) implements Click {
+		/** Sends that call, and the exile call being made is over. */
+		record SendExileCall(Action.CallForExile action) implements Does {
 		}
 
 		/** The players clicked for the open prompt become these. */
-		record Picks(List<Integer> seats) implements Click {
+		record Picks(List<Integer> seats) implements Does {
 			public Picks {
 				seats = List.copyOf(seats);
 			}
 		}
 
 		/** Picks the player up, with their short menu. */
-		record PickUp(int seat) implements Click {
+		record PickUp(int seat) implements Does {
 		}
 
 		/** Puts the player picked up down. */
-		record PutDown() implements Click {
+		record PutDown() implements Does {
 		}
 
-		record Nothing() implements Click {
-		}
-	}
-
-	/** What a seat shows the mouse: the shroud or the vote token faintly where a click puts it, or a pointing hand. */
-	public enum Offer {
-		NONE, SHROUD, VOTE_TOKEN, HAND
-	}
-
-	/**
-	 * A left click on a seat, the lines that end its tooltip, and what it shows the mouse.
-	 *
-	 * @param hints what the mouse buttons do there, as the tooltip's last lines; empty where nothing is said
-	 * @param offer the hand wherever the mouse is; the shroud and the vote token only for the mouse there
-	 */
-	public record SeatClick(Click click, List<String> hints, Offer offer) {
-		public SeatClick {
-			hints = List.copyOf(hints);
-		}
-	}
-
-	/**
-	 * What a left click on this seat does in a viewer's grimoire drawn from this state, with what the grimoire holds.
-	 *
-	 * @param viewer    whose grimoire it is, and so whose rules the click follows: the Storyteller's, a player's or an
-	 *                  onlooker's
-	 * @param top       whether the mouse is on the top quarter of the token, where the shroud goes
-	 * @param voteToken whether it is on the vote token's place in the middle of the shroud
-	 * @param shift     whether Shift is held; only the click reads it (the tooltip's words and what the seat shows are the
-	 *                  same either way)
-	 */
-	public static SeatClick seatClick(Snapshot state, Snapshot.Role viewer, Snapshot.Seat seat, Held held, boolean top,
-		boolean voteToken, boolean shift) {
-		if (lookOnly(state)) {
-			return new SeatClick(new Click.Nothing(), List.of(), Offer.NONE);
-		}
-		return switch (viewer) {
-			case NONE -> onlooker(state, seat);
-			case PLAYER -> player(state, seat);
-			case STORYTELLER -> storyteller(state, seat, held, top, voteToken, shift);
-		};
-	}
-
-	/** Someone outside the game: an empty seat is anyone's to take; a player is followed, or no more. */
-	private static SeatClick onlooker(Snapshot state, Snapshot.Seat seat) {
-		if (seat.empty()) {
-			return new SeatClick(new Click.Send(new Action.ClaimSeat(seat.id())), List.of("Click: take this seat"), Offer.NONE);
-		}
-		boolean following = Objects.equals(state.following(), seat.id());
-		return new SeatClick(new Click.Send(new Action.Follow(seat.id())),
-			List.of(following ? "Click: stop following" : "Click: follow (they glow for you)"), Offer.NONE);
-	}
-
-	/** A player guesses the others' characters. */
-	private static SeatClick player(Snapshot state, Snapshot.Seat seat) {
-		boolean own = seat.id() == state.seatId();
-		Click click = own ? new Click.Nothing() : new Click.Ask(seat.id());
-		List<String> hints;
-		if (seat.revealed() != null) {
-			hints = List.of("Revealed by the Storyteller");
-		} else if (state.phase() == Phase.ENDED) {
-			hints = List.of("Face down until the Storyteller reveals it");
-		} else {
-			hints = own ? List.of(ADD_TOKEN) : List.of("Click: guess their character", ADD_TOKEN);
-		}
-		return new SeatClick(click, hints, Offer.NONE);
-	}
-
-	/**
-	 * The Storyteller: an exile call being made takes any click; after the game a click reveals; by day, with a player
-	 * picked up and no vote or prompt, the others carry the hand; then a dead player's vote token, the top quarter (the
-	 * shroud), the open prompt's picks; else the player is picked up, or put down.
-	 */
-	private static SeatClick storyteller(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
-		boolean shift) {
-		int id = seat.id();
-		Phase phase = Objects.requireNonNullElse(state.phase(), Phase.SETUP);
-		boolean shrouds = phase != Phase.SETUP && phase != Phase.ENDED;
-		boolean onTop = top && shrouds;
-		Integer up = held.pickedUp();
-		Snapshot.Prompt prompt = state.prompt();
-		if (held.exileBy() != null) {
-			return new SeatClick(new Click.CallForExile(new Action.CallForExile(held.exileBy(), id)),
-				List.of("Click: " + name(state, held.exileBy()) + " calls for the exile of " + seat.name(), REST),
-				onTop && seat.alive() ? Offer.SHROUD : Offer.NONE);
-		}
-		if (phase == Phase.ENDED) {
-			// After the game a click on a player shows everyone who they were.
-			Click click = seat.shownToAll() || seat.revealing() ? new Click.Nothing() : new Click.Send(new Action.RevealCharacter(id));
-			return new SeatClick(click, ended(seat), Offer.NONE);
-		}
-		boolean nominates = up != null && up != id && phase == Phase.DAY && state.vote() == null && prompt == null;
-		if (nominates) {
-			// Wherever on their token the click lands, they are nominated (never shrouded by mistake).
-			return new SeatClick(new Click.Nominate(new Action.Nominate(up, id)),
-				List.of("Click: " + name(state, up) + " nominates " + seat.name(), REST), Offer.HAND);
-		}
-		// The vote token's place lies mostly in the top quarter: a click there is for the vote token, not the shroud under it.
-		if (voteToken && !seat.alive() && shrouds) {
-			Click click = new Click.Send(seat.ghost() ? new Action.TakeGhostVote(id) : new Action.GiveGhostVote(id));
-			return new SeatClick(click, List.of(seat.ghost() ? "Click: mark their ghost vote used" : "Click: give back their ghost vote"),
-				seat.ghost() ? Offer.VOTE_TOKEN : Offer.NONE);
-		}
-		if (onTop) {
-			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
-			Click click = !seat.alive() ? new Click.Send(new Action.Revive(id, shift))
-				: shift ? new Click.Send(new Action.Kill(id, true))
-				: phase == Phase.DAY ? new Click.Send(new Action.Kill(id, false)) : new Click.Ask(id);
-			return new SeatClick(click, shroud(seat, phase), seat.alive() ? Offer.SHROUD : Offer.NONE);
-		}
-		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
-			List<Integer> picks = new ArrayList<>(held.picks());
-			if (picks.remove(Integer.valueOf(id))) {
-				return new SeatClick(new Click.Picks(picks), List.of("Click: unpick them", REST), Offer.NONE);
-			}
-			if (picks.size() < prompt.max()) {
-				picks.add(id);
-				return new SeatClick(new Click.Picks(picks), List.of("Click: pick them", REST), Offer.NONE);
-			}
-			return new SeatClick(new Click.Nothing(), List.of(REST), Offer.NONE);
-		}
-		return new SeatClick(up != null && up == id ? new Click.PutDown() : new Click.PickUp(id), menu(phase), Offer.NONE);
-	}
-
-	private static List<String> ended(Snapshot.Seat seat) {
-		return List.of(seat.shownToAll() ? "Everyone has been shown their character"
-			: seat.revealing() ? "Being revealed…" : "Click: reveal them to everyone");
-	}
-
-	private static List<String> shroud(Snapshot.Seat seat, Phase phase) {
-		return List.of(seat.alive() ? (phase == Phase.DAY ? "Click: shroud (kill)" : "Click: shroud (choose how they died)")
-			: "Click: remove the shroud (revive)", "Shift-click: the same, silently (no show, nothing said)", REST);
-	}
-
-	private static List<String> menu(Phase phase) {
-		return List.of(phase == Phase.DAY ? "Click: character, alignment, nominate"
-			: "Click: character and alignment" + (phase == Phase.SETUP ? "" : ", night card"), REST);
-	}
-
-	/** What one of the Storyteller's keys does, or its row in the cog's menu, or its button under the table. */
-	public sealed interface Does {
-		/** Sends it to the game. */
-		record Send(Action action) implements Does {
+		record Nothing() implements Does {
 		}
 
 		/** Seats mode on, or off. */
@@ -254,19 +117,469 @@ public final class Gestures {
 		/** Opens that sheet of the right edge ("characters", "first" or "other"), or closes it if it is open. */
 		record Sheet(String id) implements Does {
 		}
+
+		/** A picker first: the Storyteller's, how the player died; a player's, what they guess the player is. */
+		record Ask(int seat) implements Does {
+		}
+
+		/** The picker of a character to give the seat. */
+		record ChangeCharacter(int seat) implements Does {
+		}
+
+		/** Asks who takes the empty seat. */
+		record SeatSomeone(int seat) implements Does {
+		}
+
+		/** Asks who takes the player's seat. */
+		record Substitute(int seat) implements Does {
+		}
+
+		/** The night card to show the player. */
+		record NightCard(int seat) implements Does {
+		}
+
+		/** A private message to the player, to write. */
+		record Tell(int seat) implements Does {
+		}
+
+		/** Asks who joins the player's voice group. */
+		record LetIntoGroup(int seat) implements Does {
+		}
+
+		/** The picker of a reminder token to put beside the player. */
+		record AddToken(int seat) implements Does {
+		}
+	}
+
+	/** What a seat shows the mouse: the shroud or the vote token faintly where a click puts it, or a pointing hand. */
+	public enum Offer {
+		NONE, SHROUD, VOTE_TOKEN, HAND
+	}
+
+	/**
+	 * A left click on a seat, the lines that end its tooltip, and what it shows the mouse.
+	 *
+	 * @param hints what the mouse buttons do there, as the tooltip's last lines; empty where nothing is said
+	 * @param offer the hand wherever the mouse is; the shroud and the vote token only for the mouse there
+	 */
+	public record SeatClick(Does does, List<String> hints, Offer offer) {
+		public SeatClick {
+			hints = List.copyOf(hints);
+		}
+	}
+
+	/**
+	 * What a left click on this seat does in a viewer's grimoire drawn from this state, with what the grimoire holds.
+	 *
+	 * @param viewer    whose grimoire it is, and so whose rules the click follows: the Storyteller's, a player's or an
+	 *                  onlooker's
+	 * @param top       whether the mouse is on the top quarter of the token, where the shroud goes
+	 * @param voteToken whether it is on the vote token's place in the middle of the shroud
+	 * @param shift     whether Shift is held; only the click reads it (the tooltip's words and what the seat shows are the
+	 *                  same either way)
+	 */
+	public static SeatClick seatClick(Snapshot state, Snapshot.Role viewer, Snapshot.Seat seat, Held held, boolean top,
+		boolean voteToken, boolean shift) {
+		if (lookOnly(state)) {
+			return new SeatClick(new Does.Nothing(), List.of(), Offer.NONE);
+		}
+		return switch (viewer) {
+			case NONE -> onlooker(state, seat);
+			case PLAYER -> player(state, seat);
+			case STORYTELLER -> storyteller(state, seat, held, top, voteToken, shift);
+		};
+	}
+
+	/** Someone outside the game: an empty seat is anyone's to take; a player is followed, or no more. */
+	private static SeatClick onlooker(Snapshot state, Snapshot.Seat seat) {
+		if (seat.empty()) {
+			return new SeatClick(new Does.Send(new Action.ClaimSeat(seat.id())), List.of("Click: take this seat"), Offer.NONE);
+		}
+		boolean following = Objects.equals(state.following(), seat.id());
+		return new SeatClick(new Does.Send(new Action.Follow(seat.id())),
+			List.of(following ? "Click: stop following" : "Click: follow (they glow for you)"), Offer.NONE);
+	}
+
+	/** A player guesses the others' characters. */
+	private static SeatClick player(Snapshot state, Snapshot.Seat seat) {
+		boolean own = seat.id() == state.seatId();
+		Does does = own ? new Does.Nothing() : new Does.Ask(seat.id());
+		List<String> hints;
+		if (seat.revealed() != null) {
+			hints = List.of("Revealed by the Storyteller");
+		} else if (state.phase() == Phase.ENDED) {
+			hints = List.of("Face down until the Storyteller reveals it");
+		} else {
+			hints = own ? List.of(ADD_TOKEN) : List.of("Click: guess their character", ADD_TOKEN);
+		}
+		return new SeatClick(does, hints, Offer.NONE);
+	}
+
+	/**
+	 * The Storyteller: an exile call being made takes any click; after the game a click reveals; by day, with a player
+	 * picked up and no vote or prompt, the others carry the hand; then a dead player's vote token, the top quarter (the
+	 * shroud), the open prompt's picks; else the player is picked up, or put down.
+	 */
+	private static SeatClick storyteller(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
+		boolean shift) {
+		int id = seat.id();
+		Phase phase = phase(state);
+		boolean shrouds = phase != Phase.SETUP && phase != Phase.ENDED;
+		boolean onTop = top && shrouds;
+		Integer up = held.pickedUp();
+		Snapshot.Prompt prompt = state.prompt();
+		if (held.exileBy() != null) {
+			return new SeatClick(new Does.SendExileCall(new Action.CallForExile(held.exileBy(), id)),
+				List.of("Click: " + name(state.seats(), held.exileBy()) + " calls for the exile of " + seat.name(), REST),
+				onTop && seat.alive() ? Offer.SHROUD : Offer.NONE);
+		}
+		if (phase == Phase.ENDED) {
+			// After the game a click on a player shows everyone who they were.
+			Does does = seat.shownToAll() || seat.revealing() ? new Does.Nothing() : new Does.Send(new Action.RevealCharacter(id));
+			return new SeatClick(does, ended(seat), Offer.NONE);
+		}
+		boolean nominates = up != null && up != id && canNominate(state, phase) && prompt == null;
+		if (nominates) {
+			// Wherever on their token the click lands, they are nominated (never shrouded by mistake).
+			return new SeatClick(new Does.SendAndPutDown(new Action.Nominate(up, id)),
+				List.of("Click: " + name(state.seats(), up) + " nominates " + seat.name(), REST), Offer.HAND);
+		}
+		// The vote token's place lies mostly in the top quarter: a click there is for the vote token, not the shroud under it.
+		if (voteToken && !seat.alive() && shrouds) {
+			return new SeatClick(new Does.Send(ghostVote(seat)),
+				List.of(seat.ghost() ? "Click: mark their ghost vote used" : "Click: give back their ghost vote"),
+				seat.ghost() ? Offer.VOTE_TOKEN : Offer.NONE);
+		}
+		if (onTop) {
+			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
+			Does does = !seat.alive() ? new Does.Send(new Action.Revive(id, shift))
+				: shift ? new Does.Send(new Action.Kill(id, true))
+				: phase == Phase.DAY ? new Does.Send(new Action.Kill(id, false)) : new Does.Ask(id);
+			return new SeatClick(does, shroud(seat, phase), seat.alive() ? Offer.SHROUD : Offer.NONE);
+		}
+		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
+			List<Integer> picks = new ArrayList<>(held.picks());
+			if (picks.remove(Integer.valueOf(id))) {
+				return new SeatClick(new Does.Picks(picks), List.of("Click: unpick them", REST), Offer.NONE);
+			}
+			if (picks.size() < prompt.max()) {
+				picks.add(id);
+				return new SeatClick(new Does.Picks(picks), List.of("Click: pick them", REST), Offer.NONE);
+			}
+			return new SeatClick(new Does.Nothing(), List.of(REST), Offer.NONE);
+		}
+		return new SeatClick(up != null && up == id ? new Does.PutDown() : new Does.PickUp(id), menu(phase), Offer.NONE);
+	}
+
+	private static List<String> ended(Snapshot.Seat seat) {
+		return List.of(seat.shownToAll() ? "Everyone has been shown their character"
+			: seat.revealing() ? "Being revealed…" : "Click: reveal them to everyone");
+	}
+
+	private static List<String> shroud(Snapshot.Seat seat, Phase phase) {
+		return List.of(seat.alive() ? (phase == Phase.DAY ? "Click: shroud (kill)" : "Click: shroud (choose how they died)")
+			: "Click: remove the shroud (revive)", "Shift-click: the same, silently (no show, nothing said)", REST);
+	}
+
+	private static List<String> menu(Phase phase) {
+		return List.of(phase == Phase.DAY ? "Click: character, alignment, nominate"
+			: "Click: character and alignment" + (phase == Phase.SETUP ? "" : ", night card"), REST);
+	}
+
+	/** The game's phase: setup, for a state that has none. */
+	private static Phase phase(Snapshot state) {
+		return Objects.requireNonNullElse(state.phase(), Phase.SETUP);
+	}
+
+	/** By day with no vote open: the only time the game takes a nomination. */
+	private static boolean canNominate(Snapshot state, Phase phase) {
+		return phase == Phase.DAY && state.vote() == null;
+	}
+
+	/** A dead player's ghost vote marked used, or given back. */
+	private static Action ghostVote(Snapshot.Seat seat) {
+		return seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id());
+	}
+
+	/**
+	 * An entry of a menu.
+	 *
+	 * @param words   what it says
+	 * @param does    what a click on it does; null for a heading
+	 * @param drastic whether it is something drastic (kill, execute, remove): it is in red
+	 */
+	public record Entry(String words, Does does, boolean drastic) {
+		private static Entry heading(String words) {
+			return new Entry(words, null, false);
+		}
+
+		private static Entry of(String words, Does does) {
+			return new Entry(words, does, false);
+		}
+
+		private static Entry sends(String words, Action action) {
+			return of(words, new Does.Send(action));
+		}
+
+		private static Entry red(String words, Does does) {
+			return new Entry(words, does, true);
+		}
+	}
+
+	/**
+	 * The menu of a right click on this seat in a viewer's grimoire drawn from this state. (A grimoire that is only looked
+	 * at opens none.)
+	 *
+	 * @param viewer whose grimoire it is: the Storyteller's, a player's or an onlooker's
+	 */
+	public static List<Entry> seatMenu(Snapshot state, Snapshot.Role viewer, Snapshot.Seat seat) {
+		return switch (viewer) {
+			// Nobody to follow in an empty seat: it is there to be taken.
+			case NONE -> List.of(seat.empty() ? Entry.sends("Take this seat", new Action.ClaimSeat(seat.id()))
+				: follow(state, seat));
+			case PLAYER -> playersMenu(state, seat);
+			case STORYTELLER -> seat.empty() ? emptySeatsMenu(state, seat) : storytellersMenu(state, seat);
+		};
+	}
+
+	/** A player's own guesses and reminder tokens. */
+	private static List<Entry> playersMenu(Snapshot state, Snapshot.Seat seat) {
+		int id = seat.id();
+		List<Entry> menu = new ArrayList<>();
+		if (id != state.seatId()) {
+			menu.add(Entry.of("Guess their character…", new Does.Ask(id)));
+			if (state.guesses().get(id) != null) {
+				menu.add(Entry.sends("Clear guess", new Action.Guess(id, null)));
+			}
+		}
+		// (The same as the faint purple token on the inner side of theirs.)
+		menu.add(Entry.of("Add a reminder token…", new Does.AddToken(id)));
+		return menu;
+	}
+
+	/** Nobody sits here: only what can be done with a seat. (There is nobody to follow, tell or go to.) */
+	private static List<Entry> emptySeatsMenu(Snapshot state, Snapshot.Seat seat) {
+		int id = seat.id();
+		boolean setup = phase(state) == Phase.SETUP;
+		List<Entry> menu = new ArrayList<>();
+		menu.add(Entry.heading("Empty seat"));
+		menu.add(Entry.of("Seat a player here…", new Does.SeatSomeone(id)));
+		if (setup) {
+			menu.add(changeCharacter(id));
+		}
+		menu.add(town());
+		if (setup) {
+			menu.add(remove(id));
+		}
+		return menu;
+	}
+
+	/** On a player: their character; in a game, what can be done to them tonight or today; and the rest. */
+	private static List<Entry> storytellersMenu(Snapshot state, Snapshot.Seat seat) {
+		int id = seat.id();
+		Phase phase = phase(state);
+		boolean setup = phase == Phase.SETUP;
+		List<Entry> menu = new ArrayList<>();
+		menu.add(Entry.heading("Character"));
+		menu.add(changeCharacter(id));
+		menu.add(changeTeam(seat));
+		if (!setup) {
+			boolean night = phase.isNight();
+			boolean day = phase == Phase.DAY;
+			menu.add(Entry.heading(night ? "Tonight" : day ? "Today" : "Game"));
+			if (night) {
+				menu.add(seat.awake() ? Entry.sends("Put to sleep", new Action.Sleep(id))
+					: Entry.sends("Wake", new Action.Wake(id)));
+				menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(id)));
+			}
+			menu.add(Entry.of("Night card…", new Does.NightCard(id)));
+			if (day) {
+				menu.add(Entry.sends("Day ability…", new Action.OpenPrompt(id)));
+				menu.add(Entry.sends("Nominates themselves", new Action.Nominate(id, id)));
+				menu.add(Entry.of("Calls for an exile…", new Does.CallForExile(id)));
+				// The count of a vote marks by the rules; this is for when you decide otherwise.
+				menu.add(Objects.equals(state.aboutToDie(), id) ? Entry.sends("Clear the mark", new Action.Mark(null))
+					: Entry.sends("Mark for execution", new Action.Mark(id)));
+			}
+			menu.add(Entry.red("Execute (dies)", new Does.Send(new Action.Execute(id, false, null))));
+			menu.add(Entry.sends("Execute (survives)", new Action.Execute(id, true, null)));
+			if (seat.alive()) {
+				menu.add(Entry.red("Kill", night ? new Does.Ask(id) : new Does.Send(new Action.Kill(id, false))));
+			} else {
+				menu.add(Entry.sends("Revive", new Action.Revive(id, false)));
+				menu.add(voteToken(seat));
+			}
+		}
+		menu.add(Entry.heading("Player"));
+		menu.add(follow(state, seat));
+		menu.add(Entry.of("Tell…", new Does.Tell(id)));
+		addGrimoire(menu, seat, phase);
+		menu.add(Entry.sends("Teleport to them", new Action.TeleportTo(id)));
+		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
+		menu.add(town());
+		if (state.voice()) {
+			menu.add(Entry.sends("Join their voice group", new Action.JoinVoiceGroup(id)));
+			menu.add(Entry.of("Let someone into their group…", new Does.LetIntoGroup(id)));
+		}
+		menu.add(Entry.of("Substitute…", new Does.Substitute(id)));
+		if (seat.traveller() != null && !setup) {
+			menu.add(Entry.sends("Traveller leaves", new Action.TravellerLeaves(id)));
+		}
+		if (setup) {
+			menu.add(remove(id));
+		}
+		return menu;
+	}
+
+	/**
+	 * The menu of the player the Storyteller picks up, as in the app: their character and their alignment; by day with no
+	 * vote open, nominating themselves (with no ability open, clicking another player instead makes this one nominate
+	 * them); at night their night card. A dead player's ghost vote can be marked used or given back. Everything else about
+	 * a player is on the right-click menu ({@link #seatMenu}), where the same things have the same names.
+	 */
+	public static List<Entry> shortMenu(Snapshot state, Snapshot.Seat seat) {
+		int id = seat.id();
+		Phase phase = phase(state);
+		List<Entry> menu = new ArrayList<>();
+		if (phase.isNight()) {
+			menu.add(Entry.of("Night card…", new Does.NightCard(id)));
+		}
+		menu.add(changeCharacter(id));
+		menu.add(changeTeam(seat));
+		addGrimoire(menu, seat, phase);
+		if (canNominate(state, phase)) {
+			menu.add(Entry.of("Nominates themselves", new Does.SendAndPutDown(new Action.Nominate(id, id))));
+		}
+		if (!seat.alive()) {
+			menu.add(voteToken(seat));
+		}
+		return menu;
+	}
+
+	private static Entry changeCharacter(int seat) {
+		return Entry.of("Change character…", new Does.ChangeCharacter(seat));
+	}
+
+	private static Entry changeTeam(Snapshot.Seat seat) {
+		String other = seat.team() == Team.EVIL ? "good" : "evil";
+		return Entry.sends("Make " + other, new Action.SetTeam(seat.id(), other));
+	}
+
+	private static Entry voteToken(Snapshot.Seat seat) {
+		return Entry.sends(seat.ghost() ? "Mark ghost vote used" : "Give back ghost vote", ghostVote(seat));
+	}
+
+	private static Entry follow(Snapshot state, Snapshot.Seat seat) {
+		return Entry.sends(Objects.equals(state.following(), seat.id()) ? "Stop following" : "Follow",
+			new Action.Follow(seat.id()));
+	}
+
+	private static Entry town() {
+		return Entry.of("Town: seats, homes, doors… (3)", new Does.Town());
+	}
+
+	private static Entry remove(int seat) {
+		return Entry.red("Remove from game", new Does.SendAndPutDown(new Action.RemovePlayer(seat)));
+	}
+
+	/**
+	 * Showing the Grimoire: only for a player whose character looks at it (the Spy, the Widow). They see it on their
+	 * screen, as it is, until it is taken away or day comes.
+	 */
+	private static void addGrimoire(List<Entry> menu, Snapshot.Seat seat, Phase phase) {
+		if (seat.grimoireShown()) {
+			menu.add(Entry.sends("Take the Grimoire away", new Action.ShowGrimoire(seat.id(), true)));
+		} else if (seat.seesGrimoire() && phase != Phase.SETUP) {
+			menu.add(Entry.sends("Show the Grimoire", new Action.ShowGrimoire(seat.id(), false)));
+		}
+	}
+
+	/**
+	 * A line of a night's order: a character of the script that wakes, or a marker (dusk, the Minion and Demon info,
+	 * dawn).
+	 *
+	 * @param players the players with the character, or who believe they have it: only the Storyteller's grimoire knows
+	 * @param steps   tonight's steps for the line: a marker's own, or one for each player with the character; none on
+	 *                another night's order, and none in a player's grimoire
+	 */
+	public record NightLine(Snapshot.NightOrderEntry entry, List<Snapshot.Seat> players, List<Snapshot.SheetStep> steps) {
+		/** Whether all of it is done tonight: it is ticked. */
+		public boolean done() {
+			return !steps.isEmpty() && steps.stream().allMatch(step -> step.done());
+		}
+
+		/** Whether nobody on it wakes tonight: it is greyed. */
+		public boolean asleep() {
+			return !steps.isEmpty() && steps.stream().noneMatch(step -> step.wakes());
+		}
+
+		/** Its menu: what can be done for its players, or for Minion or Demon info, and its tick. */
+		public List<Entry> menu() {
+			List<Entry> menu = new ArrayList<>();
+			for (Snapshot.SheetStep step : steps) {
+				int seat = step.seat();
+				switch (step.kind()) {
+					case CHARACTER -> {
+						menu.add(Entry.heading(name(players, seat)));
+						menu.add(Entry.of("Night card…", new Does.NightCard(seat)));
+						menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(seat)));
+						menu.add(Entry.sends("Teleport to them", new Action.TeleportTo(seat)));
+					}
+					case MINION_INFO -> menu.add(Entry.sends("Give Minion info", new Action.MinionInfo()));
+					case DEMON_INFO -> menu.add(Entry.sends("Give Demon info", new Action.DemonInfo()));
+					case DUSK, DAWN -> {
+					}
+				}
+				menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
+			}
+			return menu;
+		}
+	}
+
+	/** The first night's order, or the other nights', line by line; no lines for a state that has none. */
+	public static List<NightLine> nightLines(Snapshot state, boolean first) {
+		Snapshot.NightOrder order = state.nightOrder();
+		if (order == null) {
+			return List.of();
+		}
+		boolean tonight = state.phase() == (first ? Phase.FIRST_NIGHT : Phase.NIGHT);
+		List<Snapshot.SheetStep> sheet = tonight ? state.nightSheet() : List.of();
+		Map<String, List<Snapshot.Seat>> inPlay = inPlay(state);
+		List<NightLine> lines = new ArrayList<>();
+		for (Snapshot.NightOrderEntry entry : first ? order.first() : order.other()) {
+			// (A marker has no id: nobody is on its line.)
+			List<Snapshot.Seat> players = inPlay.getOrDefault(entry.id(), List.of());
+			List<Snapshot.SheetStep> steps = sheet.stream().filter(step -> step.kind() == entry.kind()
+				&& (step.kind() != NightStep.Kind.CHARACTER || players.stream().anyMatch(player -> player.id() == step.seat())))
+				.toList();
+			lines.add(new NightLine(entry, players, steps));
+		}
+		return lines;
+	}
+
+	/** Which players have which character (the one they truly are, and the one they believe they are). */
+	private static Map<String, List<Snapshot.Seat>> inPlay(Snapshot state) {
+		Map<String, List<Snapshot.Seat>> out = new HashMap<>();
+		for (Snapshot.Seat seat : state.seats()) {
+			for (Snapshot.Character character : Arrays.asList(seat.character(), seat.believes())) {
+				if (character != null) {
+					out.computeIfAbsent(character.id(), k -> new ArrayList<>()).add(seat);
+				}
+			}
+		}
+		return out;
 	}
 
 	/**
 	 * One of the Storyteller's keys, with its row in the cog's menu and its button under the table.
 	 *
-	 * @param name  the key, as its row shows it
-	 * @param row   the row's words
-	 * @param bar   its button's words (1 to 5 have one before the game; N at night, and by day while no vote is
-	 *              open); null for a key without one
-	 * @param onKey what the key does, and its button
-	 * @param onRow what the row does
+	 * @param name the key, as its row shows it
+	 * @param row  the row's words
+	 * @param bar  its button's words (1 to 5 have one before the game; N at night, and by day while no vote is open);
+	 *             null for a key without one
+	 * @param does what the key does, and so its row and its button
 	 */
-	public record Key(String name, String row, String bar, Does onKey, Does onRow) {
+	public record Key(String name, String row, String bar, Does does) {
 	}
 
 	/**
@@ -278,44 +591,43 @@ public final class Gestures {
 	 * @param seatsMode whether seats mode is on: the seats' button says so
 	 */
 	public static List<Key> keys(Snapshot state, boolean seatsMode) {
-		Phase phase = Objects.requireNonNullElse(state.phase(), Phase.SETUP);
+		Phase phase = phase(state);
 		boolean setup = phase == Phase.SETUP;
 		List<Key> keys = new ArrayList<>();
 		if (setup) {
-			keys.add(entry("1", "Gather your players", seatsMode ? "Seats ✔" : "Seats", new Does.SeatsMode()));
-			keys.add(entry("2", "Select edition", "Edition", new Does.Edition()));
+			keys.add(key("1", "Gather your players", seatsMode ? "Seats ✔" : "Seats", new Does.SeatsMode()));
+			keys.add(key("2", "Select edition", "Edition", new Does.Edition()));
 		}
-		keys.add(entry("3", "The town: seats, homes, doors…", setup ? "Town" : null, new Does.Town()));
+		keys.add(key("3", "The town: seats, homes, doors…", setup ? "Town" : null, new Does.Town()));
 		if (phase != Phase.ENDED) {
-			keys.add(entry("4", "Add Fabled or Loric", setup ? "NPCs" : null, new Does.AddNpc()));
+			keys.add(key("4", "Add Fabled or Loric", setup ? "NPCs" : null, new Does.AddNpc()));
 		}
 		if (setup) {
-			keys.add(entry("5", "Select characters", "Characters", new Does.Characters()));
+			keys.add(key("5", "Select characters", "Characters", new Does.Characters()));
 		}
 		// Not during a vote: the game would refuse dusk then.
 		if ((phase == Phase.DAY || phase.isNight()) && state.vote() == null) {
-			Does next = new Does.Send(new Action.Next());
 			keys.add(new Key("N", phase == Phase.DAY ? "Go to the night" : "Go to the day",
-				dawnOrDusk(state, phase), next, next));
+				dawnOrDusk(state, phase), new Does.Send(new Action.Next())));
 		}
 		// The first night's order before and during it; every other time, the other nights'.
 		String night = phase == Phase.FIRST_NIGHT || setup ? "first" : "other";
-		keys.add(entry("C", "Character sheet", null, new Does.Sheet("characters")));
-		keys.add(entry("O", "Night order sheet", null, new Does.Sheet(night)));
+		keys.add(key("C", "Character sheet", null, new Does.Sheet("characters")));
+		keys.add(key("O", "Night order sheet", null, new Does.Sheet(night)));
 		if (phase == Phase.DAY) {
-			keys.add(entry("Z", "Set timer…", null, new Does.Timer()));
+			keys.add(key("Z", "Set timer…", null, new Does.Timer()));
 		}
-		keys.add(entry("R", "Recall to the town square", null, new Does.Send(new Action.SeatEveryone())));
-		keys.add(entry("Q", "Settings…", null, new Does.Settings()));
+		keys.add(key("R", "Recall to the town square", null, new Does.Send(new Action.SeatEveryone())));
+		keys.add(key("Q", "Settings…", null, new Does.Settings()));
 		return keys;
 	}
 
 	/**
-	 * A key whose row and button do what it does. A button's words end with the key in brackets ("Edition (2)"); a bar
-	 * too narrow for them shows the key in the button's tooltip instead.
+	 * A key whose button's words, if it has one, end with the key in brackets ("Edition (2)"); a bar too narrow for them
+	 * shows the key in the button's tooltip instead.
 	 */
-	private static Key entry(String name, String row, String bar, Does does) {
-		return new Key(name, row, bar == null ? null : bar + " (" + name + ")", does, does);
+	private static Key key(String name, String row, String bar, Does does) {
+		return new Key(name, row, bar == null ? null : bar + " (" + name + ")", does);
 	}
 
 	/** The words of N's button: dawn at night; by day dusk, and whom it executes. */
@@ -324,10 +636,10 @@ public final class Gestures {
 			return "Dawn";
 		}
 		int marked = Objects.requireNonNullElse(state.aboutToDie(), -1);
-		return marked >= 0 ? "Dusk: execute " + name(state, marked) : "Dusk";
+		return marked >= 0 ? "Dusk: execute " + name(state.seats(), marked) : "Dusk";
 	}
 
-	private static String name(Snapshot state, int seat) {
-		return state.seats().stream().filter(s -> s.id() == seat).map(Snapshot.Seat::name).findFirst().orElse("?");
+	private static String name(List<? extends Snapshot.Seat> seats, int seat) {
+		return seats.stream().filter(s -> s.id() == seat).map(Snapshot.Seat::name).findFirst().orElse("?");
 	}
 }

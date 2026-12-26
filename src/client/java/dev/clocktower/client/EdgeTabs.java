@@ -1,19 +1,14 @@
 package dev.clocktower.client;
 
-import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
-import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -316,7 +311,7 @@ final class EdgeTabs {
 				// The Storyteller's way to add one.
 				Ui.sprite(g, "seat", tx, ty, tile, tile, 0xFF808080);
 				g.centeredText(Ui.font(), "+", tx + tile / 2, ty + tile / 2 - 4, Ui.WHITE);
-				hits.add(new Hit(tx, ty, tile, tile, host::addNpc, null, List.of("Add a Fabled or Loric"), null));
+				hits.add(new Hit(tx, ty, tile, tile, () -> host.perform(new Gestures.Does.AddNpc()), null, List.of("Add a Fabled or Loric"), null));
 				continue;
 			}
 			Snapshot.Character npc = npcs.get(i);
@@ -419,30 +414,18 @@ final class EdgeTabs {
 	 */
 	private int drawNight(GuiGraphicsExtractor g, int x, int y, int w, boolean first) {
 		Font font = Ui.font();
-		Snapshot state = ClientState.state();
 		y = heading(g, first ? "First night" : "Other nights", x, y, 0xFF8E1E1E);
 		int stripX = x - 3 - STRIP;
-		Map<String, List<Snapshot.Seat>> inPlay = host.marksInPlay() ? inPlay(state) : Map.of();
-		boolean tonight = host.marksInPlay() && state.phase() == (first ? Phase.FIRST_NIGHT : Phase.NIGHT);
-		List<Snapshot.SheetStep> steps = tonight ? state.nightSheet() : List.of();
 		int nameW = nightWide ? Math.min(96, w / 3) : w - 16;
-		Snapshot.NightOrder order = state.nightOrder();
-		for (Snapshot.NightOrderEntry entry : order == null ? List.<Snapshot.NightOrderEntry>of() : first ? order.first() : order.other()) {
+		for (Gestures.NightLine night : Gestures.nightLines(ClientState.state(), first)) {
+			Snapshot.NightOrderEntry entry = night.entry();
 			NightStep.Kind kind = entry.kind();
 			String id = entry.id();
 			String name = entry.name();
 			String reminder = reminderText(entry.reminder());
-			List<Snapshot.Seat> players = kind == NightStep.Kind.CHARACTER ? inPlay.getOrDefault(id, List.of()) : List.of();
-			// Tonight's steps for this line: a marker's own, or one for each player with the character.
-			List<Snapshot.SheetStep> mine = new ArrayList<>();
-			for (Snapshot.SheetStep step : steps) {
-				if (kind == NightStep.Kind.CHARACTER ? step.kind() == NightStep.Kind.CHARACTER && players.stream().anyMatch(p ->
-					p.id() == step.seat()) : step.kind() == kind) {
-					mine.add(step);
-				}
-			}
-			boolean done = !mine.isEmpty() && mine.stream().allMatch(s -> s.done());
-			boolean sleeps = !mine.isEmpty() && mine.stream().noneMatch(s -> s.wakes());
+			List<Snapshot.Seat> players = night.players();
+			boolean done = night.done();
+			boolean sleeps = night.asleep();
 			boolean marked = !players.isEmpty();
 			List<FormattedCharSequence> text = nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
 			List<String> who = players.stream().map(p -> p.name()).toList();
@@ -486,19 +469,15 @@ final class EdgeTabs {
 			if (!reminder.isEmpty()) {
 				tip.add(reminder);
 			}
-			for (Snapshot.SheetStep step : mine) {
+			for (Snapshot.SheetStep step : night.steps()) {
 				if (!step.wakes() && !step.why().isEmpty()) {
 					tip.add("Won't wake: " + step.why());
 				}
 			}
 			Runnable click = null;
-			if (!mine.isEmpty()) {
+			if (!night.steps().isEmpty()) {
 				tip.add("Click for what to do");
-				click = () -> {
-					CtMenu menu = new CtMenu(name);
-					host.nightRowMenu(mine, menu);
-					host.openMenu(menu);
-				};
+				click = () -> host.openMenu(host.menuOf(name, night.menu()));
 			}
 			hits.add(new Hit(x, top, w, rowH, click, null, tip, kind == NightStep.Kind.CHARACTER ? Icons.characterById(id) : null));
 		}
@@ -511,22 +490,6 @@ final class EdgeTabs {
 	 */
 	static String reminderText(String raw) {
 		return raw == null ? "" : raw.replace("*", "").replace(":reminder:", "●").replaceAll("\\s+", " ").trim();
-	}
-
-	/** Which players have which character (the one they truly are, and the one they believe they are). */
-	private static Map<String, List<Snapshot.Seat>> inPlay(Snapshot state) {
-		Map<String, List<Snapshot.Seat>> out = new LinkedHashMap<>();
-		for (Snapshot.Seat seat : state.seats()) {
-			for (Snapshot.Character character : Arrays.asList(seat.character(), seat.believes())) {
-				if (character != null) {
-					List<Snapshot.Seat> seats = out.computeIfAbsent(character.id(), k -> new ArrayList<>());
-					if (!seats.contains(seat)) {
-						seats.add(seat);
-					}
-				}
-			}
-		}
-		return out;
 	}
 
 	// ------------------------------------------------------------ input

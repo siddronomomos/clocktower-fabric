@@ -56,11 +56,11 @@ import net.minecraft.world.item.Items;
  *   <li>a bar of the most-used buttons under the table (Dawn, Dusk, Start the clock...).</li>
  * </ul>
  * Mouse: what a left click on a seat does, the last lines of its tooltip and what it shows the mouse are one decision
- * ({@link Gestures#seatClick}); a right click (a menu) and a middle click on a token do what each grimoire says. Tokens
- * can be dragged between players. In a grimoire that is only looked at ({@link Gestures#lookOnly}) the clicks, drags
- * and keys that would change the game are off, and it is not asked what it may do with reminder tokens, the Fabled and
- * Loric or the seats. Text never runs outside its box: long words are shortened with "…" and the full text shows on
- * hover.
+ * ({@link Gestures#seatClick}), and what the menu of a right click offers is another ({@link Gestures#seatMenu}); a
+ * middle click on a token does what each grimoire says. Tokens can be dragged between players. In a grimoire that is
+ * only looked at ({@link Gestures#lookOnly}) the clicks, drags and keys that would change the game are off, and it is
+ * not asked what it may do with reminder tokens, the Fabled and Loric or the seats. Text never runs outside its box:
+ * long words are shortened with "…" and the full text shows on hover.
  */
 abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected static final int WHITE = Ui.WHITE;
@@ -292,9 +292,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The chips shown by a seat. */
 	protected abstract List<Chip> chipsFor(Snapshot.Seat seat);
 
-	/** Carries out a left click on a seat, as {@link Gestures#seatClick} decided it. */
-	protected abstract void seatClicked(Gestures.Click click);
-
 	/** What this grimoire holds that a click on a seat reads: the player picked up. */
 	protected Gestures.Held held() {
 		return new Gestures.Held(selectedSeat, null, List.of());
@@ -306,8 +303,33 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return Gestures.seatClick(ClientState.state(), role(), seat, held(), spot.onTop(x, y), spot.onVoteToken(x, y), shift);
 	}
 
-	/** A right click on a seat: fills its menu. */
-	protected abstract void seatMenu(Snapshot.Seat seat, CtMenu menu);
+	/** The menu of a right click on a seat, as {@link Gestures#seatMenu} decided it. */
+	private CtMenu seatMenu(Snapshot.Seat seat) {
+		return menuOf(seat.name(), Gestures.seatMenu(ClientState.state(), role(), seat));
+	}
+
+	/** A menu with these entries: a click on one does what it does. */
+	CtMenu menuOf(String title, List<Gestures.Entry> entries) {
+		CtMenu made = new CtMenu(title);
+		for (Gestures.Entry entry : entries) {
+			Gestures.Does does = entry.does();
+			if (does == null) {
+				made.heading(entry.words());
+			} else if (entry.drastic()) {
+				made.danger(entry.words(), () -> perform(does));
+			} else {
+				made.add(entry.words(), () -> perform(does));
+			}
+		}
+		return made;
+	}
+
+	/** Does what a click or an entry of a menu does: here, only what it sends to the game. */
+	protected void perform(Gestures.Does does) {
+		if (does instanceof Gestures.Does.Send(var action)) {
+			ClientState.send(action);
+		}
+	}
 
 	/** A middle click on a seat. */
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
@@ -932,9 +954,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return false;
 	}
 
-	void addNpc() {
-	}
-
 	/** A Fabled or Loric in the NPCS tab was clicked by someone who may add them. */
 	void npcClicked(Snapshot.Character npc) {
 	}
@@ -954,15 +973,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	String bluffsNote() {
 		return "Only you see these.";
-	}
-
-	/** True if the night tabs should mark the characters in play (the Storyteller's grimoire knows them). */
-	boolean marksInPlay() {
-		return false;
-	}
-
-	/** Fills the menu of a line of tonight's order: {@code steps} are tonight's steps for that line. */
-	void nightRowMenu(List<Snapshot.SheetStep> steps, CtMenu menu) {
 	}
 
 	/** A key pressed in a grimoire that is not only looked at, with no menu open: its own shortcuts. True if it did something. */
@@ -1336,8 +1346,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			voteBox = vote == null ? null : centreBoxAt(l, state);
 			drawCentre(g, l, state, vote != null);
 		}
-		// The Storyteller's tokens carry their place in each night's order, counted among the characters in play.
-		Snapshot.NightOrder order = marksInPlay() && !reveal ? state.nightOrder() : null;
+		// The Storyteller's tokens carry their place in each night's order, counted among the characters in play. (A player's
+		// and an onlooker's seats have no character.)
+		Snapshot.NightOrder order = reveal ? null : state.nightOrder();
 		Map<String, Integer> firstRank = order == null ? Map.of() : nightRanks(order.first(), seats);
 		Map<String, Integer> otherRank = order == null ? Map.of() : nightRanks(order.other(), seats);
 
@@ -2672,10 +2683,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return false;
 	}
 
-	/** The faint token on the inner side of a seat was clicked: choose a reminder token to put there. */
-	protected void addTokenClicked(Snapshot.Seat seat) {
-	}
-
 	/** Where the "add a reminder token" spot of each seat was drawn this frame: x, y, size. */
 	private final Map<Integer, int[]> addSpots = new LinkedHashMap<>();
 
@@ -2690,11 +2697,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	void openSeatMenu(int seatId) {
 		Snapshot.Seat seat = seatById(seatId);
 		if (seat != null) {
-			CtMenu m = new CtMenu(seat.name());
-			seatMenu(seat, m);
 			mouseX = width / 3.0;
 			mouseY = height / 4.0;
-			openMenu(m);
+			openMenu(seatMenu(seat));
 		}
 	}
 
@@ -2748,7 +2753,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				int[] at = add.getValue();
 				Snapshot.Seat seat = seatById(add.getKey());
 				if (seat != null && Ui.inside(x, y, at[0], at[1], at[2], at[2])) {
-					addTokenClicked(seat);
+					perform(new Gestures.Does.AddToken(seat.id()));
 					return true;
 				}
 			}
@@ -2784,12 +2789,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (seat != null) {
 				if (!lookOnly) {
 					switch (button) {
-						case LEFT -> seatClicked(seatClickAt(seat, x, y, event.hasShiftDown()).click());
-						case RIGHT -> {
-							CtMenu m = new CtMenu(seat.name());
-							seatMenu(seat, m);
-							openMenu(m);
-						}
+						case LEFT -> perform(seatClickAt(seat, x, y, event.hasShiftDown()).does());
+						case RIGHT -> openMenu(seatMenu(seat));
 						case MIDDLE -> seatMiddleClicked(seat);
 						default -> {
 						}
@@ -2817,7 +2818,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (target != null && target != moved) {
 				seatMoved(moved, indexOf(seats, target));
 			} else if (target != null && seatById(moved) != null) {
-				seatClicked(seatClickAt(seatById(moved), event.x(), event.y(), event.hasShiftDown()).click());
+				perform(seatClickAt(seatById(moved), event.x(), event.y(), event.hasShiftDown()).does());
 			}
 			rebuildWidgets();
 			return true;

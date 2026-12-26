@@ -2,7 +2,6 @@ package dev.clocktower.grimoire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,7 +16,6 @@ import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,7 +91,7 @@ class StorytellerKeysTest {
 			null), bars);
 		assertEquals(List.of(new Does.SeatsMode(), new Does.Edition(), new Does.Town(), new Does.AddNpc(),
 			new Does.Characters(), new Does.Sheet("characters"), new Does.Sheet("first"),
-			new Does.Send(new Action.SeatEveryone()), new Does.Settings()), keys.stream().map(Key::onKey).toList());
+			new Does.Send(new Action.SeatEveryone()), new Does.Settings()), keys.stream().map(Key::does).toList());
 		List<String> seatsMode = Gestures.keys(state, true).stream().map(Key::bar).toList();
 		assertEquals("Seats ✔ (1)", seatsMode.getFirst());
 		assertEquals(bars.subList(1, bars.size()), seatsMode.subList(1, seatsMode.size()));
@@ -115,11 +113,11 @@ class StorytellerKeysTest {
 		Key n = entry(t.state(), "N");
 		assertEquals("Go to the day", n.row());
 		assertEquals("Dawn", n.bar());
-		assertEquals(new Does.Send(new Action.Next()), n.onKey());
+		assertEquals(new Does.Send(new Action.Next()), n.does());
 		assertEquals(List.of("N"), Gestures.keys(t.state(), false).stream().filter(key -> key.bar() != null)
 			.map(Key::name).toList(), "only N has a button");
-		assertEquals(new Does.Sheet("first"), entry(t.state(), "O").onKey());
-		t.act(((Does.Send) n.onKey()).action());
+		assertEquals(new Does.Sheet("first"), entry(t.state(), "O").does());
+		t.act(((Does.Send) n.does()).action());
 		assertEquals(Phase.DAY, t.state().phase());
 	}
 
@@ -130,15 +128,15 @@ class StorytellerKeysTest {
 		Key n = entry(t.state(), "N");
 		assertEquals("Go to the night", n.row());
 		assertEquals("Dusk", n.bar());
-		assertEquals(new Does.Sheet("other"), entry(t.state(), "O").onKey());
+		assertEquals(new Does.Sheet("other"), entry(t.state(), "O").does());
 		Key z = entry(t.state(), "Z");
 		assertEquals("Set timer…", z.row());
-		assertEquals(new Does.Timer(), z.onKey());
+		assertEquals(new Does.Timer(), z.does());
 		assertNull(z.bar());
 		t.act(new Action.Mark(3));
 		n = entry(t.state(), "N");
 		assertEquals("Dusk: execute Papa", n.bar());
-		t.act(((Does.Send) n.onKey()).action());
+		t.act(((Does.Send) n.does()).action());
 		assertEquals(Phase.NIGHT, t.state().phase());
 		assertFalse(seat(t.state(), 3).alive(), "Papa was executed");
 		assertEquals(List.of("3", "4", "N", "C", "O", "R", "Q"), names(t.state(), false));
@@ -162,7 +160,7 @@ class StorytellerKeysTest {
 		Snapshot state = ended().state();
 		assertEquals(List.of("3", "C", "O", "R", "Q"), names(state, false));
 		assertTrue(Gestures.keys(state, false).stream().allMatch(key -> key.bar() == null), "no buttons");
-		assertEquals(new Does.Sheet("other"), entry(state, "O").onKey());
+		assertEquals(new Does.Sheet("other"), entry(state, "O").does());
 	}
 
 	/** While a vote is open the game would refuse dusk, so N is not there; once the vote is cancelled, it is back. */
@@ -175,8 +173,7 @@ class StorytellerKeysTest {
 		Key n = entry(t.state(), "N");
 		assertEquals("Go to the night", n.row());
 		assertEquals("Dusk", n.bar());
-		assertEquals(new Does.Send(new Action.Next()), n.onKey());
-		assertEquals(n.onKey(), n.onRow());
+		assertEquals(new Does.Send(new Action.Next()), n.does());
 	}
 
 	@Test
@@ -190,9 +187,9 @@ class StorytellerKeysTest {
 		assertEquals("Close or cancel the current vote first.", last.text());
 	}
 
-	/** C and O open their sheet, or close it if it is open, and their rows in the cog's menu do the same. */
+	/** C and O have the character sheet and the night's order: the first night's until it is over, then the other nights'. */
 	@Test
-	void theSheetRowsCloseAnOpenSheetAsTheirKeysDo() {
+	void theSheetKeysHaveTheCharactersAndTheNightsOrder() {
 		sheets("before the game", setup().state(), "first");
 		sheets("the first night", Nights.seven().state(), "first");
 		sheets("the first day", day().state(), "other");
@@ -200,21 +197,19 @@ class StorytellerKeysTest {
 		sheets("after the game", ended().state(), "other");
 	}
 
-	/** C and O in a grimoire drawn from this state: each key opens or closes its sheet, and so does its row. */
+	/** C and O in a grimoire drawn from this state. */
 	private static void sheets(String moment, Snapshot state, String night) {
-		assertEquals(new Does.Sheet("characters"), entry(state, "C").onKey(), moment);
-		assertEquals(new Does.Sheet("characters"), entry(state, "C").onRow(), moment);
-		assertEquals(new Does.Sheet(night), entry(state, "O").onKey(), moment);
-		assertEquals(new Does.Sheet(night), entry(state, "O").onRow(), moment);
+		assertEquals(new Does.Sheet("characters"), entry(state, "C").does(), moment);
+		assertEquals(new Does.Sheet(night), entry(state, "O").does(), moment);
 	}
 
 	/**
 	 * In every night of {@link Nights}, before the game and during a vote, seats mode off and on: each key is there
-	 * once, in its place, exactly in the phases it belongs to; its row does what the key does; a button is there exactly
+	 * once, in its place, exactly in the phases it belongs to, and does its one thing; a button is there exactly
 	 * for 1 to 5 before the game, with the key in brackets, and for N while no vote is open, with dawn or dusk.
 	 */
 	@Test
-	void inEveryNightEachKeyIsThereOnceInItsPlaceAndItsRowAndButtonDoWhatItDoes() throws ReflectiveOperationException {
+	void inEveryNightEachKeyIsThereOnceInItsPlaceWithItsButton() throws ReflectiveOperationException {
 		Map<String, Snapshot> states = new LinkedHashMap<>();
 		for (Method recipe : Nights.class.getDeclaredMethods()) {
 			if (!Modifier.isPrivate(recipe.getModifiers()) && recipe.getReturnType() == Table.class) {
@@ -242,8 +237,8 @@ class StorytellerKeysTest {
 			default -> true;
 		}).toList();
 		assertEquals(belong, keys.stream().map(Key::name).toList(), moment);
-		List<Key> rowDoesTheSame = new ArrayList<>(keys);
 		for (Key key : keys) {
+			assertEquals(does(key.name(), phase), key.does(), moment + ": " + key.name());
 			String bar = key.bar();
 			switch (key.name()) {
 				case "1", "2", "3", "4", "5" -> {
@@ -257,24 +252,24 @@ class StorytellerKeysTest {
 				default -> assertNull(bar, moment + ": " + key.name());
 			}
 		}
-		// C and O open their sheet, or close it if it is open, and so do their rows.
-		for (String name : List.of("C", "O")) {
-			Key sheet = take(rowDoesTheSame, name, moment);
-			Does.Sheet closes = assertInstanceOf(Does.Sheet.class, sheet.onKey(), moment);
-			assertEquals(closes, sheet.onRow(), moment);
-		}
-		for (Key key : rowDoesTheSame) {
-			assertNotNull(key.onRow(), moment + ": " + key.name());
-			assertEquals(key.onKey(), key.onRow(), moment + ": " + key.name());
-		}
 	}
 
-	/** Takes that key out of the list. */
-	private static Key take(List<Key> keys, String name, String moment) {
-		Key taken = keys.stream().filter(key -> key.name().equals(name)).findFirst()
-			.orElseThrow(() -> new AssertionError(moment + ": no " + name));
-		keys.remove(taken);
-		return taken;
+	/** What the key of that name does, in every phase that has it. */
+	private static Does does(String key, Phase phase) {
+		return switch (key) {
+			case "1" -> new Does.SeatsMode();
+			case "2" -> new Does.Edition();
+			case "3" -> new Does.Town();
+			case "4" -> new Does.AddNpc();
+			case "5" -> new Does.Characters();
+			case "N" -> new Does.Send(new Action.Next());
+			case "C" -> new Does.Sheet("characters");
+			case "O" -> new Does.Sheet(phase == Phase.SETUP || phase == Phase.FIRST_NIGHT ? "first" : "other");
+			case "Z" -> new Does.Timer();
+			case "R" -> new Does.Send(new Action.SeatEveryone());
+			case "Q" -> new Does.Settings();
+			default -> throw new AssertionError("no key " + key);
+		};
 	}
 
 	/** By day, N's button: dusk, and whom it executes. */

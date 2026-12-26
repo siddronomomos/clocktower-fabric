@@ -2,7 +2,6 @@ package dev.clocktower.grimoire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -197,8 +196,8 @@ class GesturesTest {
 		return click(state, seat, held, false, false, false);
 	}
 
-	private static void assertSeatClick(Gestures.Click click, List<String> hints, Gestures.Offer offer, Gestures.SeatClick seatClick) {
-		assertEquals(click, seatClick.click());
+	private static void assertSeatClick(Gestures.Does does, List<String> hints, Gestures.Offer offer, Gestures.SeatClick seatClick) {
+		assertEquals(does, seatClick.does());
 		assertEquals(hints, seatClick.hints());
 		assertEquals(offer, seatClick.offer());
 	}
@@ -254,8 +253,8 @@ class GesturesTest {
 		t.act(new Action.Next());
 		Snapshot state = t.state();
 		assertEquals(Phase.DAY, state.phase());
-		assertSeatClick(new Gestures.Click.PickUp(3), DAY_MENU, Gestures.Offer.NONE, click(state, 3, NOBODY));
-		assertSeatClick(new Gestures.Click.PutDown(), DAY_MENU, Gestures.Offer.NONE, click(state, 3, up(3)));
+		assertSeatClick(new Gestures.Does.PickUp(3), DAY_MENU, Gestures.Offer.NONE, click(state, 3, NOBODY));
+		assertSeatClick(new Gestures.Does.PutDown(), DAY_MENU, Gestures.Offer.NONE, click(state, 3, up(3)));
 	}
 
 	@Test
@@ -263,7 +262,7 @@ class GesturesTest {
 		Table t = Nights.seven();
 		t.act(new Action.Next());
 		Snapshot state = t.state();
-		Gestures.Click nominates = new Gestures.Click.Nominate(new Action.Nominate(3, 1));
+		Gestures.Does nominates = new Gestures.Does.SendAndPutDown(new Action.Nominate(3, 1));
 		for (boolean top : new boolean[] {false, true}) {
 			for (boolean voteToken : new boolean[] {false, true}) {
 				for (boolean shift : new boolean[] {false, true}) {
@@ -288,7 +287,7 @@ class GesturesTest {
 		t.act(new Action.TravellerLeaves(alex));
 		Snapshot state = t.state();
 		assertTrue(state.seats().stream().noneMatch(seat -> seat.id() == alex), "their seat has gone");
-		assertSeatClick(new Gestures.Click.Nominate(new Action.Nominate(alex, 1)), List.of("Click: ? nominates Notch", REST),
+		assertSeatClick(new Gestures.Does.SendAndPutDown(new Action.Nominate(alex, 1)), List.of("Click: ? nominates Notch", REST),
 			Gestures.Offer.HAND, click(state, 1, up(alex)));
 	}
 
@@ -299,7 +298,7 @@ class GesturesTest {
 		t.act(new Action.Nominate(1, 3));
 		Snapshot state = t.state();
 		assertNotNull(state.vote(), "a vote is on");
-		assertSeatClick(new Gestures.Click.PickUp(2), DAY_MENU, Gestures.Offer.NONE, click(state, 2, up(5)));
+		assertSeatClick(new Gestures.Does.PickUp(2), DAY_MENU, Gestures.Offer.NONE, click(state, 2, up(5)));
 		noSeatCarriesTheHand(state, "the vote");
 	}
 
@@ -308,11 +307,11 @@ class GesturesTest {
 		Table t = Nights.seven();
 		t.act(new Action.Next());
 		Snapshot state = t.state();
-		assertSeatClick(new Gestures.Click.Send(new Action.Kill(1, false)), List.of("Click: shroud (kill)", SHIFT, REST),
+		assertSeatClick(new Gestures.Does.Send(new Action.Kill(1, false)), List.of("Click: shroud (kill)", SHIFT, REST),
 			Gestures.Offer.SHROUD, click(state, 1, NOBODY, true, false, false));
-		Gestures.Click quietly = click(state, 1, NOBODY, true, false, true).click();
-		assertEquals(new Gestures.Click.Send(new Action.Kill(1, true)), quietly);
-		t.act(((Gestures.Click.Send) quietly).action());
+		Gestures.Does quietly = click(state, 1, NOBODY, true, false, true).does();
+		assertEquals(new Gestures.Does.Send(new Action.Kill(1, true)), quietly);
+		t.act(((Gestures.Does.Send) quietly).action());
 		assertFalse(seat(t.state(), 1).alive());
 	}
 
@@ -326,9 +325,9 @@ class GesturesTest {
 		assertEquals(Phase.FIRST_NIGHT, first.phase());
 		assertEquals(Phase.NIGHT, next.phase());
 		for (Snapshot state : List.of(first, next)) {
-			assertSeatClick(new Gestures.Click.Ask(1), List.of("Click: shroud (choose how they died)", SHIFT, REST), Gestures.Offer.SHROUD,
+			assertSeatClick(new Gestures.Does.Ask(1), List.of("Click: shroud (choose how they died)", SHIFT, REST), Gestures.Offer.SHROUD,
 				click(state, 1, NOBODY, true, false, false));
-			assertEquals(new Gestures.Click.Send(new Action.Kill(1, true)), click(state, 1, NOBODY, true, false, true).click());
+			assertEquals(new Gestures.Does.Send(new Action.Kill(1, true)), click(state, 1, NOBODY, true, false, true).does());
 		}
 	}
 
@@ -340,13 +339,13 @@ class GesturesTest {
 		Snapshot state = t.state();
 		assertFalse(seat(state, 1).alive());
 		assertTrue(seat(state, 1).ghost(), "they have their ghost vote");
-		assertSeatClick(new Gestures.Click.Send(new Action.Revive(1, false)), List.of("Click: remove the shroud (revive)", SHIFT, REST),
+		assertSeatClick(new Gestures.Does.Send(new Action.Revive(1, false)), List.of("Click: remove the shroud (revive)", SHIFT, REST),
 			Gestures.Offer.NONE, click(state, 1, NOBODY, true, false, false));
-		assertEquals(new Gestures.Click.Send(new Action.Revive(1, true)), click(state, 1, NOBODY, true, false, true).click());
+		assertEquals(new Gestures.Does.Send(new Action.Revive(1, true)), click(state, 1, NOBODY, true, false, true).does());
 		// The vote token's place lies in the top quarter: the screen asks with both, and the vote token comes first.
 		for (boolean top : new boolean[] {false, true}) {
 			for (boolean shift : new boolean[] {false, true}) {
-				assertSeatClick(new Gestures.Click.Send(new Action.TakeGhostVote(1)), List.of("Click: mark their ghost vote used"),
+				assertSeatClick(new Gestures.Does.Send(new Action.TakeGhostVote(1)), List.of("Click: mark their ghost vote used"),
 					Gestures.Offer.VOTE_TOKEN, click(state, 1, NOBODY, top, true, shift));
 			}
 		}
@@ -355,13 +354,13 @@ class GesturesTest {
 		assertFalse(seat(spent, 1).ghost(), "their ghost vote is spent");
 		for (boolean top : new boolean[] {false, true}) {
 			for (boolean shift : new boolean[] {false, true}) {
-				assertSeatClick(new Gestures.Click.Send(new Action.GiveGhostVote(1)), List.of("Click: give back their ghost vote"),
+				assertSeatClick(new Gestures.Does.Send(new Action.GiveGhostVote(1)), List.of("Click: give back their ghost vote"),
 					Gestures.Offer.NONE, click(spent, 1, NOBODY, top, true, shift));
 			}
 		}
 		// A living player has no vote token: that place is the top quarter's where it lies in it, and the token's below.
-		assertEquals(new Gestures.Click.Send(new Action.Kill(2, false)), click(state, 2, NOBODY, true, true, false).click());
-		assertEquals(new Gestures.Click.PickUp(2), click(state, 2, NOBODY, false, true, false).click());
+		assertEquals(new Gestures.Does.Send(new Action.Kill(2, false)), click(state, 2, NOBODY, true, true, false).does());
+		assertEquals(new Gestures.Does.PickUp(2), click(state, 2, NOBODY, false, true, false).does());
 	}
 
 	@Test
@@ -374,7 +373,7 @@ class GesturesTest {
 		assertTrue(seat(state, 1).ghost(), "they have their ghost vote");
 		for (boolean top : new boolean[] {false, true}) {
 			for (boolean shift : new boolean[] {false, true}) {
-				assertSeatClick(new Gestures.Click.Send(new Action.TakeGhostVote(1)), List.of("Click: mark their ghost vote used"),
+				assertSeatClick(new Gestures.Does.Send(new Action.TakeGhostVote(1)), List.of("Click: mark their ghost vote used"),
 					Gestures.Offer.VOTE_TOKEN, click(state, 1, NOBODY, top, true, shift));
 			}
 		}
@@ -386,7 +385,7 @@ class GesturesTest {
 		t.act(new Action.Next());
 		t.act(new Action.Kill(1, true));
 		Snapshot state = t.state();
-		assertSeatClick(new Gestures.Click.Nominate(new Action.Nominate(3, 1)), List.of("Click: Papa nominates Notch", REST),
+		assertSeatClick(new Gestures.Does.SendAndPutDown(new Action.Nominate(3, 1)), List.of("Click: Papa nominates Notch", REST),
 			Gestures.Offer.HAND, click(state, 1, up(3), true, true, false));
 	}
 
@@ -396,27 +395,27 @@ class GesturesTest {
 		assertEquals(Phase.DAY, state.phase());
 		assertTrue(state.prompt().automatic());
 		assertEquals(1, state.prompt().max());
-		assertSeatClick(new Gestures.Click.Picks(List.of(4)), PICK, Gestures.Offer.NONE, click(state, 4, NOBODY));
-		assertSeatClick(new Gestures.Click.Picks(List.of()), UNPICK, Gestures.Offer.NONE, click(state, 4, picks(4)));
+		assertSeatClick(new Gestures.Does.Picks(List.of(4)), PICK, Gestures.Offer.NONE, click(state, 4, NOBODY));
+		assertSeatClick(new Gestures.Does.Picks(List.of()), UNPICK, Gestures.Offer.NONE, click(state, 4, picks(4)));
 		// No room left: the click does nothing, and the tooltip has no line for it.
-		assertSeatClick(new Gestures.Click.Nothing(), List.of(REST), Gestures.Offer.NONE, click(state, 5, picks(4)));
+		assertSeatClick(new Gestures.Does.Nothing(), List.of(REST), Gestures.Offer.NONE, click(state, 5, picks(4)));
 		Snapshot butler = Nights.theButler().state();
 		assertTrue(butler.phase().isNight());
-		assertSeatClick(new Gestures.Click.Picks(List.of(1)), PICK, Gestures.Offer.NONE, click(butler, 1, NOBODY));
-		assertSeatClick(new Gestures.Click.Picks(List.of()), UNPICK, Gestures.Offer.NONE, click(butler, 1, picks(1)));
-		assertSeatClick(new Gestures.Click.Nothing(), List.of(REST), Gestures.Offer.NONE, click(butler, 2, picks(1)));
+		assertSeatClick(new Gestures.Does.Picks(List.of(1)), PICK, Gestures.Offer.NONE, click(butler, 1, NOBODY));
+		assertSeatClick(new Gestures.Does.Picks(List.of()), UNPICK, Gestures.Offer.NONE, click(butler, 1, picks(1)));
+		assertSeatClick(new Gestures.Does.Nothing(), List.of(REST), Gestures.Offer.NONE, click(butler, 2, picks(1)));
 	}
 
 	@Test
 	void theFortuneTellersTwoPicksKeepTheOrderTheyWereClickedIn() {
 		Snapshot state = Nights.theFortuneTeller().state();
 		assertEquals(2, state.prompt().max());
-		assertEquals(new Gestures.Click.Picks(List.of(2)), click(state, 2, NOBODY).click());
-		assertEquals(new Gestures.Click.Picks(List.of(2, 3)), click(state, 3, picks(2)).click());
+		assertEquals(new Gestures.Does.Picks(List.of(2)), click(state, 2, NOBODY).does());
+		assertEquals(new Gestures.Does.Picks(List.of(2, 3)), click(state, 3, picks(2)).does());
 		// No room left.
-		assertSeatClick(new Gestures.Click.Nothing(), List.of(REST), Gestures.Offer.NONE, click(state, 4, picks(2, 3)));
-		assertSeatClick(new Gestures.Click.Picks(List.of(3)), UNPICK, Gestures.Offer.NONE, click(state, 2, picks(2, 3)));
-		assertEquals(new Gestures.Click.Picks(List.of(3, 2)), click(state, 2, picks(3)).click());
+		assertSeatClick(new Gestures.Does.Nothing(), List.of(REST), Gestures.Offer.NONE, click(state, 4, picks(2, 3)));
+		assertSeatClick(new Gestures.Does.Picks(List.of(3)), UNPICK, Gestures.Offer.NONE, click(state, 2, picks(2, 3)));
+		assertEquals(new Gestures.Does.Picks(List.of(3, 2)), click(state, 2, picks(3)).does());
 	}
 
 	/** An ability that may take nobody takes players up to the most it allows, in the order they were clicked. */
@@ -425,14 +424,14 @@ class GesturesTest {
 		Snapshot po = Nights.thePo().state();
 		assertEquals(0, po.prompt().min());
 		assertEquals(1, po.prompt().max());
-		assertEquals(new Gestures.Click.Picks(List.of(1)), click(po, 1, NOBODY).click());
-		assertEquals(new Gestures.Click.Nothing(), click(po, 2, picks(1)).click(), "no room left");
+		assertEquals(new Gestures.Does.Picks(List.of(1)), click(po, 1, NOBODY).does());
+		assertEquals(new Gestures.Does.Nothing(), click(po, 2, picks(1)).does(), "no room left");
 		Snapshot seamstress = Nights.theSeamstress().state();
 		assertEquals(0, seamstress.prompt().min());
 		assertEquals(2, seamstress.prompt().max());
-		assertEquals(new Gestures.Click.Picks(List.of(2)), click(seamstress, 2, NOBODY).click());
-		assertEquals(new Gestures.Click.Picks(List.of(2, 1)), click(seamstress, 1, picks(2)).click());
-		assertEquals(new Gestures.Click.Nothing(), click(seamstress, 4, picks(2, 1)).click(), "no room left");
+		assertEquals(new Gestures.Does.Picks(List.of(2)), click(seamstress, 2, NOBODY).does());
+		assertEquals(new Gestures.Does.Picks(List.of(2, 1)), click(seamstress, 1, picks(2)).does());
+		assertEquals(new Gestures.Does.Nothing(), click(seamstress, 4, picks(2, 1)).does(), "no room left");
 	}
 
 	@Test
@@ -440,13 +439,13 @@ class GesturesTest {
 		Snapshot state = Nights.theCourtier().state();
 		assertTrue(state.prompt().automatic());
 		assertEquals(0, state.prompt().max(), "a character and no player");
-		assertSeatClick(new Gestures.Click.PickUp(2), NIGHT_MENU, Gestures.Offer.NONE, click(state, 2, NOBODY));
+		assertSeatClick(new Gestures.Does.PickUp(2), NIGHT_MENU, Gestures.Offer.NONE, click(state, 2, NOBODY));
 	}
 
 	@Test
 	void withAnAbilityOpenTheTopQuarterStillShrouds() {
 		Snapshot state = Nights.byDayAPrompt().state();
-		assertSeatClick(new Gestures.Click.Send(new Action.Kill(4, false)), List.of("Click: shroud (kill)", SHIFT, REST),
+		assertSeatClick(new Gestures.Does.Send(new Action.Kill(4, false)), List.of("Click: shroud (kill)", SHIFT, REST),
 			Gestures.Offer.SHROUD, click(state, 4, NOBODY, true, false, false));
 	}
 
@@ -455,7 +454,7 @@ class GesturesTest {
 		Snapshot automatic = Nights.byDayAPrompt().state();
 		noSeatCarriesTheHand(automatic, "the Slayer's shot");
 		noSeatCarriesTheHand(Nights.byDayAHandRunPrompt().state(), "an ability run by hand");
-		assertEquals(new Gestures.Click.Picks(List.of(4)), click(automatic, 4, up(3)).click());
+		assertEquals(new Gestures.Does.Picks(List.of(4)), click(automatic, 4, up(3)).does());
 	}
 
 	/** The click moves the pick-up, as at night; once the ability is closed, it nominates again. */
@@ -467,9 +466,9 @@ class GesturesTest {
 		assertNull(state.vote(), "no vote is on");
 		assertNotNull(state.prompt(), "an ability is open");
 		assertFalse(state.prompt().automatic(), "run by hand");
-		assertSeatClick(new Gestures.Click.PickUp(1), DAY_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
+		assertSeatClick(new Gestures.Does.PickUp(1), DAY_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
 		t.act(new Action.ClosePrompt());
-		assertSeatClick(new Gestures.Click.Nominate(new Action.Nominate(3, 1)), List.of("Click: Papa nominates Notch", REST),
+		assertSeatClick(new Gestures.Does.SendAndPutDown(new Action.Nominate(3, 1)), List.of("Click: Papa nominates Notch", REST),
 			Gestures.Offer.HAND, click(t.state(), 1, up(3)));
 	}
 
@@ -477,7 +476,7 @@ class GesturesTest {
 	void onTheFirstNightASecondClickMovesThePickUp() {
 		Snapshot state = Nights.seven().state();
 		assertEquals(Phase.FIRST_NIGHT, state.phase());
-		assertSeatClick(new Gestures.Click.PickUp(1), NIGHT_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
+		assertSeatClick(new Gestures.Does.PickUp(1), NIGHT_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
 		noSeatCarriesTheHand(state, "the first night");
 	}
 
@@ -486,7 +485,7 @@ class GesturesTest {
 		Snapshot state = Nights.byHandWithItsPromptOpen().state();
 		assertTrue(state.phase().isNight());
 		assertFalse(state.prompt().automatic(), "run by hand");
-		assertSeatClick(new Gestures.Click.PickUp(1), NIGHT_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
+		assertSeatClick(new Gestures.Does.PickUp(1), NIGHT_MENU, Gestures.Offer.NONE, click(state, 1, up(3)));
 	}
 
 	@Test
@@ -494,7 +493,7 @@ class GesturesTest {
 		Table t = Nights.seven();
 		t.act(new Action.Next());
 		Snapshot state = t.state();
-		Gestures.Click calls = new Gestures.Click.CallForExile(new Action.CallForExile(1, 3));
+		Gestures.Does calls = new Gestures.Does.SendExileCall(new Action.CallForExile(1, 3));
 		Gestures.Held exile = new Gestures.Held(null, 1, List.of());
 		List<String> names = List.of("Click: Notch calls for the exile of Papa", REST);
 		assertSeatClick(calls, names, Gestures.Offer.NONE, click(state, 3, exile));
@@ -509,7 +508,7 @@ class GesturesTest {
 	void anExileCallLeftOnCallsAtNightAfterTheGameAndBeforeTheNext() {
 		Table t = Nights.seven();
 		Gestures.Held exile = new Gestures.Held(null, 1, List.of());
-		Gestures.Click calls = new Gestures.Click.CallForExile(new Action.CallForExile(1, 3));
+		Gestures.Does calls = new Gestures.Does.SendExileCall(new Action.CallForExile(1, 3));
 		List<String> names = List.of("Click: Notch calls for the exile of Papa", REST);
 		assertSeatClick(calls, names, Gestures.Offer.NONE, click(t.state(), 3, exile));
 		t.act(new Action.CallForExile(1, 3));
@@ -524,7 +523,7 @@ class GesturesTest {
 		assertEquals(Phase.SETUP, next.phase());
 		int alex = next.seats().getFirst().id();
 		// The call is still seat 1's, and in the new game seat 1 is Alex's.
-		assertSeatClick(new Gestures.Click.CallForExile(new Action.CallForExile(1, alex)),
+		assertSeatClick(new Gestures.Does.SendExileCall(new Action.CallForExile(1, alex)),
 			List.of("Click: Alex calls for the exile of Alex", REST), Gestures.Offer.NONE, click(next, alex, exile, true, false, false));
 	}
 
@@ -534,7 +533,7 @@ class GesturesTest {
 		t.act(new Action.DeclareWinner("evil", null));
 		Snapshot state = t.state();
 		assertEquals(Phase.ENDED, state.phase());
-		Gestures.Click reveals = new Gestures.Click.Send(new Action.RevealCharacter(3));
+		Gestures.Does reveals = new Gestures.Does.Send(new Action.RevealCharacter(3));
 		for (Gestures.Held held : List.of(NOBODY, up(3), up(1))) {
 			for (boolean top : new boolean[] {false, true}) {
 				for (boolean voteToken : new boolean[] {false, true}) {
@@ -546,9 +545,9 @@ class GesturesTest {
 			}
 		}
 		t.act(new Action.RevealCharacter(3));
-		assertSeatClick(new Gestures.Click.Nothing(), List.of("Being revealed…"), Gestures.Offer.NONE, click(t.state(), 3, NOBODY));
+		assertSeatClick(new Gestures.Does.Nothing(), List.of("Being revealed…"), Gestures.Offer.NONE, click(t.state(), 3, NOBODY));
 		turnOver(t, 3);
-		assertSeatClick(new Gestures.Click.Nothing(), List.of("Everyone has been shown their character"), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.Nothing(), List.of("Everyone has been shown their character"), Gestures.Offer.NONE,
 			click(t.state(), 3, NOBODY));
 	}
 
@@ -569,14 +568,18 @@ class GesturesTest {
 				String where = night.getKey() + ": " + place;
 				if (click.offer() == Gestures.Offer.HAND) {
 					assertTrue(state.phase() == Phase.DAY && state.vote() == null, where);
-					assertInstanceOf(Gestures.Click.Nominate.class, click.click(), where);
+					assertTrue(nominates(click), where);
 				}
 				if (click.offer() == Gestures.Offer.VOTE_TOKEN) {
 					assertTrue(!place.seat().alive() && place.seat().ghost(), where);
-					assertEquals(new Gestures.Click.Send(new Action.TakeGhostVote(place.seat().id())), click.click(), where);
+					assertEquals(new Gestures.Does.Send(new Action.TakeGhostVote(place.seat().id())), click.does(), where);
 				}
 			}
 		}
+	}
+
+	private static boolean nominates(Gestures.SeatClick click) {
+		return click.does() instanceof Gestures.Does.SendAndPutDown(var action) && action instanceof Action.Nominate;
 	}
 
 	/**
@@ -589,7 +592,7 @@ class GesturesTest {
 			Snapshot state = night.getValue().state();
 			for (Place place : everyPlace(state)) {
 				Gestures.SeatClick click = place.click(state);
-				if (click.click() instanceof Gestures.Click.Nominate) {
+				if (nominates(click)) {
 					assertEquals(Gestures.Offer.HAND, click.offer(), night.getKey() + ": " + place);
 				}
 			}
@@ -610,7 +613,7 @@ class GesturesTest {
 			for (Place place : everyPlace(state)) {
 				Place picked = new Place(new Gestures.Held(place.held().pickedUp(), null, full), place.seat(), place.top(), place.voteToken());
 				Gestures.SeatClick click = picked.click(state);
-				assertEquals(!(click.click() instanceof Gestures.Click.Nothing), click.hints().getFirst().startsWith("Click: "),
+				assertEquals(!(click.does() instanceof Gestures.Does.Nothing), click.hints().getFirst().startsWith("Click: "),
 					night.getKey() + ": " + picked + ": " + click);
 			}
 		}
@@ -638,16 +641,16 @@ class GesturesTest {
 				String where = night.getKey() + ": " + place;
 				if (seat.alive() && place.top()) {
 					Gestures.SeatClick shrouds = day
-						? new Gestures.SeatClick(new Gestures.Click.Send(new Action.Kill(id, false)), List.of("Click: shroud (kill)", SHIFT, REST),
+						? new Gestures.SeatClick(new Gestures.Does.Send(new Action.Kill(id, false)), List.of("Click: shroud (kill)", SHIFT, REST),
 							Gestures.Offer.SHROUD)
-						: new Gestures.SeatClick(new Gestures.Click.Ask(id), List.of("Click: shroud (choose how they died)", SHIFT, REST),
+						: new Gestures.SeatClick(new Gestures.Does.Ask(id), List.of("Click: shroud (choose how they died)", SHIFT, REST),
 							Gestures.Offer.SHROUD);
 					assertEquals(shrouds, place.click(state), where);
 				}
 				if (!seat.alive() && place.voteToken()) {
-					Gestures.SeatClick marks = new Gestures.SeatClick(new Gestures.Click.Send(new Action.TakeGhostVote(id)),
+					Gestures.SeatClick marks = new Gestures.SeatClick(new Gestures.Does.Send(new Action.TakeGhostVote(id)),
 						List.of("Click: mark their ghost vote used"), Gestures.Offer.VOTE_TOKEN);
-					Gestures.SeatClick givesBack = new Gestures.SeatClick(new Gestures.Click.Send(new Action.GiveGhostVote(id)),
+					Gestures.SeatClick givesBack = new Gestures.SeatClick(new Gestures.Does.Send(new Action.GiveGhostVote(id)),
 						List.of("Click: give back their ghost vote"), Gestures.Offer.NONE);
 					assertEquals(seat.ghost() ? marks : givesBack, place.click(state), where);
 				}
@@ -659,9 +662,9 @@ class GesturesTest {
 	void aPlayerClickGuessesAnotherPlayerAndNotThemselves() {
 		Snapshot papa = own(Nights.seven(), 3);
 		assertEquals(Snapshot.Role.PLAYER, papa.role());
-		assertSeatClick(new Gestures.Click.Ask(1), List.of("Click: guess their character", ADD_TOKEN), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.Ask(1), List.of("Click: guess their character", ADD_TOKEN), Gestures.Offer.NONE,
 			click(papa, 1, NOBODY));
-		assertSeatClick(new Gestures.Click.Nothing(), List.of(ADD_TOKEN), Gestures.Offer.NONE, click(papa, 3, NOBODY));
+		assertSeatClick(new Gestures.Does.Nothing(), List.of(ADD_TOKEN), Gestures.Offer.NONE, click(papa, 3, NOBODY));
 	}
 
 	/** After the game a click still opens the guess, on a token face down or turned over. */
@@ -671,13 +674,13 @@ class GesturesTest {
 		t.act(new Action.DeclareWinner("evil", null));
 		Snapshot papa = own(t, 3);
 		assertEquals(Phase.ENDED, papa.phase());
-		assertSeatClick(new Gestures.Click.Ask(1), List.of("Face down until the Storyteller reveals it"), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.Ask(1), List.of("Face down until the Storyteller reveals it"), Gestures.Offer.NONE,
 			click(papa, 1, NOBODY));
 		t.act(new Action.RevealCharacter(1));
 		turnOver(t, 1);
 		Snapshot revealed = own(t, 3);
 		assertNotNull(seat(revealed, 1).revealed());
-		assertSeatClick(new Gestures.Click.Ask(1), List.of("Revealed by the Storyteller"), Gestures.Offer.NONE, click(revealed, 1, NOBODY));
+		assertSeatClick(new Gestures.Does.Ask(1), List.of("Revealed by the Storyteller"), Gestures.Offer.NONE, click(revealed, 1, NOBODY));
 	}
 
 	@Test
@@ -692,7 +695,7 @@ class GesturesTest {
 				for (boolean top : new boolean[] {false, true}) {
 					for (boolean voteToken : new boolean[] {false, true}) {
 						for (boolean shift : new boolean[] {false, true}) {
-							assertSeatClick(new Gestures.Click.Nothing(), List.of(), Gestures.Offer.NONE,
+							assertSeatClick(new Gestures.Does.Nothing(), List.of(), Gestures.Offer.NONE,
 								Gestures.seatClick(shown, shown.role(), seat, held, top, voteToken, shift));
 						}
 					}
@@ -713,11 +716,11 @@ class GesturesTest {
 		Snapshot onlookers = t.sent().latest(passerby.id());
 		assertEquals(Snapshot.Role.NONE, onlookers.role());
 		Snapshot.Seat notch = seat(onlookers, 1);
-		assertEquals(new Gestures.Click.Send(new Action.Follow(1)),
-			Gestures.seatClick(onlookers, Snapshot.Role.NONE, notch, NOBODY, false, false, false).click());
-		assertEquals(new Gestures.Click.Ask(1), Gestures.seatClick(onlookers, Snapshot.Role.PLAYER, notch, NOBODY, false, false, false).click());
-		assertEquals(new Gestures.Click.PickUp(1),
-			Gestures.seatClick(onlookers, Snapshot.Role.STORYTELLER, notch, NOBODY, false, false, false).click());
+		assertEquals(new Gestures.Does.Send(new Action.Follow(1)),
+			Gestures.seatClick(onlookers, Snapshot.Role.NONE, notch, NOBODY, false, false, false).does());
+		assertEquals(new Gestures.Does.Ask(1), Gestures.seatClick(onlookers, Snapshot.Role.PLAYER, notch, NOBODY, false, false, false).does());
+		assertEquals(new Gestures.Does.PickUp(1),
+			Gestures.seatClick(onlookers, Snapshot.Role.STORYTELLER, notch, NOBODY, false, false, false).does());
 	}
 
 	@Test
@@ -727,12 +730,12 @@ class GesturesTest {
 		t.controller().requestState(passerby);
 		Snapshot state = t.sent().latest(passerby.id());
 		assertEquals(Snapshot.Role.NONE, state.role());
-		assertSeatClick(new Gestures.Click.Send(new Action.Follow(1)), List.of("Click: follow (they glow for you)"), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.Send(new Action.Follow(1)), List.of("Click: follow (they glow for you)"), Gestures.Offer.NONE,
 			click(state, 1, NOBODY));
 		t.controller().handleAction(passerby, new Action.Follow(1));
 		Snapshot following = t.sent().latest(passerby.id());
 		assertEquals(Integer.valueOf(1), following.following(), "they follow Notch");
-		assertSeatClick(new Gestures.Click.Send(new Action.Follow(1)), List.of("Click: stop following"), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.Send(new Action.Follow(1)), List.of("Click: stop following"), Gestures.Offer.NONE,
 			click(following, 1, NOBODY));
 	}
 
@@ -746,7 +749,7 @@ class GesturesTest {
 		t.controller().requestState(passerby);
 		Snapshot state = t.sent().latest(passerby.id());
 		Snapshot.Seat empty = state.seats().stream().filter(Snapshot.Seat::empty).findFirst().orElseThrow();
-		assertSeatClick(new Gestures.Click.Send(new Action.ClaimSeat(empty.id())), List.of("Click: take this seat"), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.Send(new Action.ClaimSeat(empty.id())), List.of("Click: take this seat"), Gestures.Offer.NONE,
 			click(state, empty.id(), NOBODY));
 	}
 
@@ -759,7 +762,7 @@ class GesturesTest {
 		Snapshot state = t.state();
 		assertEquals(Phase.SETUP, state.phase());
 		int id = state.seats().getFirst().id();
-		assertSeatClick(new Gestures.Click.PickUp(id), List.of("Click: character and alignment", REST), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.PickUp(id), List.of("Click: character and alignment", REST), Gestures.Offer.NONE,
 			click(state, id, NOBODY, true, false, false));
 	}
 
@@ -774,7 +777,7 @@ class GesturesTest {
 		assertEquals(Phase.SETUP, state.phase());
 		int alex = state.seats().get(0).id();
 		int steve = state.seats().get(1).id();
-		assertSeatClick(new Gestures.Click.PickUp(steve), List.of("Click: character and alignment", REST), Gestures.Offer.NONE,
+		assertSeatClick(new Gestures.Does.PickUp(steve), List.of("Click: character and alignment", REST), Gestures.Offer.NONE,
 			click(state, steve, up(alex)));
 		noSeatCarriesTheHand(state, "before the game");
 	}

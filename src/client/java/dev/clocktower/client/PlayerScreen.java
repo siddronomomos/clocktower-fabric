@@ -347,34 +347,18 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void seatClicked(Gestures.Click click) {
-		if (click instanceof Gestures.Click.Ask(var seat)) {
-			pickGuess(seat);
+	protected void perform(Gestures.Does does) {
+		switch (does) {
+			case Gestures.Does.Ask(var seat) -> pickGuess(seat);
+			case Gestures.Does.AddToken(var seat) -> pickToken(seat);
+			default -> super.perform(does);
 		}
-	}
-
-	@Override
-	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
-		int id = seat.id();
-		if (id != mySeat()) {
-			m.add("Guess their character…", () -> pickGuess(id));
-			if (guessName(id) != null) {
-				m.add("Clear guess", () -> ClientState.send(new Action.Guess(id, null)));
-			}
-		}
-		// (The same as the faint purple token on the inner side of theirs.)
-		m.add("Add a reminder token…", () -> pickToken(id));
 	}
 
 	/** A player's own reminder tokens are added from the faint purple token on the inner side of a player's token. */
 	@Override
 	protected boolean canAddTokens(Snapshot.Seat seat) {
 		return true;
-	}
-
-	@Override
-	protected void addTokenClicked(Snapshot.Seat seat) {
-		pickToken(seat.id());
 	}
 
 	@Override

@@ -7,7 +7,6 @@ import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * For people outside the game: hosts can start one; while one runs, anyone can watch it, see who sits
@@ -128,27 +127,8 @@ final class LobbyScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void seatClicked(Gestures.Click click) {
-		if (click instanceof Gestures.Click.Send(var action)) {
-			ClientState.send(action);
-		}
-	}
-
-	@Override
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
-		seatClicked(Gestures.seatClick(ClientState.state(), role(), seat, held(), false, false, false).click());
-	}
-
-	@Override
-	protected void seatMenu(Snapshot.Seat seat, CtMenu m) {
-		int id = seat.id();
-		if (seat.empty()) {
-			// Nobody to follow: the seat is there to be taken.
-			m.add("Take this seat", () -> ClientState.send(new Action.ClaimSeat(id)));
-			return;
-		}
-		m.add(Objects.equals(ClientState.state().following(), id) ? "Stop following" : "Follow",
-			() -> ClientState.send(new Action.Follow(id)));
+		perform(Gestures.seatClick(ClientState.state(), role(), seat, held(), false, false, false).does());
 	}
 
 	@Override
