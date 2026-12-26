@@ -765,6 +765,9 @@ public final class Controller {
 			watchers.remove(actor.id());
 			session.game.announce(actor.name() + " is now the Storyteller.");
 			reply(actor, Line.Kind.FEEDBACK, "You are now the Storyteller. Everything is in your grimoire.");
+			if (session.game.phase() != Phase.SETUP) {
+				giveItems();
+			}
 		});
 	}
 
@@ -2677,7 +2680,6 @@ public final class Controller {
 				session.game.announce("The Storyteller is back.");
 				reply(actor, Line.Kind.FEEDBACK, "You are the Storyteller of the current game (" + phaseText(actor)
 					+ "). Press G to open your grimoire.");
-				giveItems();
 			} else if (seat.isPresent()) {
 				Game game = session.game;
 				session.town.cameBack(playerId);
@@ -2686,9 +2688,11 @@ public final class Controller {
 				if (seat.get().hasRole()) {
 					sendRecap(playerId, game.viewFor(seat.get().id()));
 				}
+			}
+			if ((isStoryteller(playerId) || seat.isPresent()) && session.game.phase() != Phase.SETUP) {
 				giveItems();
 			} else {
-				// The game they left has closed, or gone on without them: its items can't be thrown away.
+				// What they still hold is from a game that has closed, or gone on without them: it can't be thrown away.
 				stage.takeItems(playerId);
 			}
 		});

@@ -289,6 +289,30 @@ class FourthPlayTestTest {
 	}
 
 	@Test
+	void nobodyHasTheItemsBeforeTheGameBeginsWhoeverComesBack() {
+		controller.playerLeft(p(3).id());
+		controller.endGame(host);
+		controller.newGame(host, "tb");
+		controller.sameSeatsAgain(host); // Player3 too, who is away
+		commands.clear();
+		controller.playerJoined(p(3).id(), "Player3");
+		controller.playerLeft(host.id());
+		controller.playerJoined(host.id(), host.name());
+		assertEquals(3, commands.matching("execute as " + p(3).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size(),
+			"the last game's");
+		assertEquals(List.of(), commands.matching(" run give @s "));
+	}
+
+	@Test
+	void aHostWhoTakesOverGetsTheGrimoireItem() {
+		Actor backup = new Actor(UUID.randomUUID(), "Backup", true);
+		controller.playerLeft(host.id());
+		commands.clear();
+		controller.takeOver(backup);
+		assertEquals(1, commands.matching("execute as " + backup.id() + " unless items entity @s container.*").size());
+	}
+
+	@Test
 	void whoeverComesBackToAGameThatGaveTheirSeatAwayGivesBackTheItems() {
 		controller.playerLeft(p(3).id());
 		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
