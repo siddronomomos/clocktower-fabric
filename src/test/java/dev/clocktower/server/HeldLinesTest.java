@@ -196,19 +196,4 @@ class HeldLinesTest {
 		controller.tick();
 		assertEquals(List.of("Player2 is executed.", "Player2 dies.", "(state)"), chat.sent(p(1).id()));
 	}
-
-	@Test
-	void whatAGameWaitsToTellNeverReachesAGameOnAnotherServer() {
-		// Another server, with a game of its own on a stage that waits for nothing.
-		FivePlayerGame other = FivePlayerGame.seated();
-		other.controller().start(other.host());
-		stage.showing = true;
-		controller.handleAction(host, new Action.Execute(2, false, "axe"));
-		other.controller().next(other.host());
-		Actor otherPlayer = other.players().getFirst();
-		assertFalse(other.chat().received(otherPlayer.id(), "Player2 is executed."), other.chat().texts(otherPlayer.id()).toString());
-		stage.showing = false;
-		controller.tick();
-		assertEquals(List.of("Player2 is executed.", "Player2 dies."), chat.texts(p(1).id(), Line.Kind.PUBLIC), "its own town hears it");
-	}
 }

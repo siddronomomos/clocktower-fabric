@@ -1,5 +1,6 @@
 package dev.clocktower.grimoire;
 
+import static dev.clocktower.grimoire.Nights.seat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -14,8 +15,6 @@ import dev.clocktower.grimoire.Nights.Table;
 import dev.clocktower.server.Line;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -211,12 +210,7 @@ class StorytellerKeysTest {
 	@Test
 	void inEveryNightEachKeyIsThereOnceInItsPlaceWithItsButton() throws ReflectiveOperationException {
 		Map<String, Snapshot> states = new LinkedHashMap<>();
-		for (Method recipe : Nights.class.getDeclaredMethods()) {
-			if (!Modifier.isPrivate(recipe.getModifiers()) && recipe.getReturnType() == Table.class) {
-				states.put(recipe.getName(), ((Table) recipe.invoke(null)).state());
-			}
-		}
-		assertTrue(states.size() > 40, states.size() + " nights");
+		Nights.all().forEach((name, t) -> states.put(name, t.state()));
 		states.put("setup", setup().state());
 		states.put("vote", vote().state());
 		for (Map.Entry<String, Snapshot> moment : states.entrySet()) {
@@ -276,9 +270,5 @@ class StorytellerKeysTest {
 	private static String dusk(Snapshot state) {
 		Integer marked = state.aboutToDie();
 		return marked == null ? "Dusk" : "Dusk: execute " + seat(state, marked).name();
-	}
-
-	private static Snapshot.Seat seat(Snapshot state, int id) {
-		return state.seats().stream().filter(seat -> seat.id() == id).findFirst().orElseThrow();
 	}
 }

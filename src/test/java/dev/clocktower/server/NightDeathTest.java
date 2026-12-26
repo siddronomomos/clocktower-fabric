@@ -54,7 +54,11 @@ class NightDeathTest {
 			controller.assign(host, chat.seat(p.name()), CHARACTERS[i - 1]);
 		}
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "reaper"))));
+		settings(new SettingsChange(new SettingsChange.NightDeaths(null, "reaper")));
+	}
+
+	private void settings(SettingsChange change) {
+		controller.handleAction(host, new Action.UpdateSettings(change));
 	}
 
 	private void ticks(int n) {
@@ -144,7 +148,7 @@ class NightDeathTest {
 
 	@Test
 	void theCrowsAreParrotsAndTheGhostIsTheirOwnBodyModel() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "crows"))));
+		settings(new SettingsChange(new SettingsChange.NightDeaths(null, "crows")));
 		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
@@ -170,7 +174,7 @@ class NightDeathTest {
 		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
 		controller.next(host); // dusk
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, "ghost"))));
+		settings(new SettingsChange(new SettingsChange.NightDeaths(null, "ghost")));
 		controller.kill(host, chat.seat("Player2"));
 		commands.clear();
 		controller.next(host);
@@ -183,7 +187,7 @@ class NightDeathTest {
 
 	@Test
 	void byButtonTheyWaitForTheStoryteller() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(false, null))));
+		settings(new SettingsChange(new SettingsChange.NightDeaths(false, null)));
 		controller.kill(host, chat.seat("Player3"));
 		controller.next(host);
 		ticks(200);
@@ -197,7 +201,7 @@ class NightDeathTest {
 
 	@Test
 	void whileTheDayStaysOpenForAWinLastNightIsStillThereToShow() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(false, null))));
+		settings(new SettingsChange(new SettingsChange.NightDeaths(false, null)));
 		controller.kill(host, chat.seat("Player5"));
 		controller.next(host); // dawn
 		controller.handleAction(host, new Action.Mark(chat.seat("Player4")));
@@ -210,7 +214,7 @@ class NightDeathTest {
 
 	@Test
 	void onceNightFallsNothingOfLastNightIsLeftToShow() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(false, null))));
+		settings(new SettingsChange(new SettingsChange.NightDeaths(false, null)));
 		controller.kill(host, chat.seat("Player3"));
 		controller.next(host); // dawn
 		assertFalse(chat.lastState(host.id()).nightDeathsShown());
@@ -237,7 +241,7 @@ class NightDeathTest {
 
 	@Test
 	void anExecutionAtDuskWhileEveryoneIsAtHomeLeavesTheRestOfTheTownAtHome() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		settings(new SettingsChange(new SettingsChange.Execution(null, "axe")));
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(chat.seat("Player2")));
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
@@ -308,7 +312,7 @@ class NightDeathTest {
 
 	@Test
 	void anExecutionAtDuskWhileEveryoneIsAtHomeFetchesTheCondemnedAloneAndSendsThemHomeAfter() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		settings(new SettingsChange(new SettingsChange.Execution(null, "axe")));
 		UUID condemned = players.get(0).id();
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(chat.seat("Player1")));
@@ -329,7 +333,7 @@ class NightDeathTest {
 
 	@Test
 	void theCondemnedWatchingAloneFromHomeIsToldSoForTheShowsLens() {
-		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		settings(new SettingsChange(new SettingsChange.Execution(null, "axe")));
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(chat.seat("Player1")));
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
@@ -373,7 +377,7 @@ class NightDeathTest {
 	@Test
 	void everyStyleTagsItsPropsAndClearsThemAway() {
 		for (NightDeathStyle style : NightDeathStyle.values()) {
-			controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.NightDeaths(null, style.id()))));
+			settings(new SettingsChange(new SettingsChange.NightDeaths(null, style.id())));
 			while (!chat.lastState(host.id()).phase().isNight()) {
 				controller.next(host);
 			}
@@ -407,15 +411,13 @@ class NightDeathTest {
 		controller.next(host); // dawn
 		ticks(NightDeath.DAWN_PAUSE + NightDeath.NIGHT_END + 5);
 		// It goes with the label over the seat, and comes back with it.
-		String label = "execute as @e[tag=ct_label,tag=ct_s2] run data merge entity @s {view_range:";
-		int hidden = commands.firstTick(label + "0f}");
-		int back = commands.firstTick(label + "1f}");
+		int hidden = commands.firstTick(nameOver(2, false));
+		int back = commands.firstTick(nameOver(2, true));
 		assertTrue(hidden >= 0 && back > hidden, "the death is shown");
-		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
-			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
-			assertEquals(hidden, commands.firstTick(sight + "0f}"), part);
-			assertEquals(List.of(sight + "1f}"), commands.matching(sight + "1f}"), part);
-			assertEquals(back, commands.firstTick(sight + "1f}"), part + " is back");
+		for (String part : CLOCK_PARTS) {
+			assertEquals(hidden, commands.firstTick(sight(part, false)), part);
+			assertEquals(List.of(sight(part, true)), commands.matching(sight(part, true)), part);
+			assertEquals(back, commands.firstTick(sight(part, true)), part + " is back");
 		}
 	}
 }

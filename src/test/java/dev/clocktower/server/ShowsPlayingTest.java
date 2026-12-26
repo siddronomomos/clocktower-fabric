@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 class ShowsPlayingTest {
 	private static final Settings PLACED = Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0));
 	/** What puts the words over the middle out of sight with the voting clock, and what brings them back. */
-	private static final String CLOCK_HIDDEN = "execute as @e[tag=" + CircleStage.CENTRE + "] run data merge entity @s {view_range:0f}";
-	private static final String CLOCK_BACK = "execute as @e[tag=" + CircleStage.CENTRE + "] run data merge entity @s {view_range:1f}";
+	private static final String CLOCK_HIDDEN = sight(CircleStage.CENTRE, false);
+	private static final String CLOCK_BACK = sight(CircleStage.CENTRE, true);
 	/** The bell in the middle of the circle, as an execution begins and as the end of the game does. */
 	private static final String BELL = "playsound minecraft:block.bell.resonate";
 	private final Commands commands = new Commands();
@@ -106,11 +106,6 @@ class ShowsPlayingTest {
 	/** What sets a seat's cushion: it shows whether its player is alive. */
 	private static String cushion(int seatId) {
 		return "data merge entity @e[tag=ct_cushion,tag=ct_s" + seatId + ",limit=1]";
-	}
-
-	/** What puts the name over a seat out of sight, and what brings it back. */
-	private static String nameOver(int seatId, boolean inSight) {
-		return "execute as @e[tag=ct_label,tag=ct_s" + seatId + "] run data merge entity @s {view_range:" + (inSight ? "1f" : "0f") + "}";
 	}
 
 	/** Asserts that each of these first ran in this tick, one after the other. */

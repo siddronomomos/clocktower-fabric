@@ -15,8 +15,6 @@ import dev.clocktower.grimoire.NightButtons.Row;
 import dev.clocktower.grimoire.Nights.Table;
 import dev.clocktower.server.Line;
 import dev.clocktower.snapshot.Snapshot;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -113,7 +111,7 @@ class NightButtonsTest {
 
 	/** At night a warning, or a win to confirm, comes first: the helper has no first button, and the key is used up. */
 	private static boolean decides(Snapshot state) {
-		return state.phase() != null && state.phase().isNight() && (state.warning() != null || state.pendingWin() != null);
+		return atNight(state) && (state.warning() != null || state.pendingWin() != null);
 	}
 
 	/** A row as the panel has it: "[Send]* [Other…]", the star on a button drawn as the first. */
@@ -199,22 +197,16 @@ class NightButtonsTest {
 	 */
 	@Test
 	void inEveryNightTheFirstButtonIsTheSpaceBarsAndTheSpaceBarsIsTheFirstButton() throws ReflectiveOperationException {
-		int nights = 0;
-		for (Method recipe : Nights.class.getDeclaredMethods()) {
-			if (Modifier.isPrivate(recipe.getModifiers()) || recipe.getReturnType() != Table.class) {
-				continue;
-			}
-			Snapshot state = ((Table) recipe.invoke(null)).state();
-			bothWays(recipe.getName(), state, List.of(), null);
+		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
+			Snapshot state = night.getValue().state();
+			bothWays(night.getKey(), state, List.of(), null);
 			Snapshot.Prompt prompt = state.prompt();
 			if (prompt != null && prompt.automatic() && prompt.needsChoice()) {
 				List<Integer> picked = state.seats().stream().limit(prompt.max()).map(Snapshot.Seat::id).toList();
 				String character = prompt.characters() > 0 ? state.characters().getFirst().id() : null;
-				bothWays(recipe.getName() + ", picked", state, picked, character);
+				bothWays(night.getKey() + ", picked", state, picked, character);
 			}
-			nights++;
 		}
-		assertTrue(nights > 40, nights + " nights");
 	}
 
 	private static void bothWays(String night, Snapshot state, List<Integer> picked, String character) {

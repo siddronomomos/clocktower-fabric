@@ -13,6 +13,9 @@ import java.util.function.Consumer;
  * tick twice.
  */
 final class Commands extends AbstractList<String> implements Consumer<String> {
+	/** The tags of the clock in the middle of the circle: its two hands, their hub, and the words over them. */
+	static final List<String> CLOCK_PARTS = List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre");
+
 	private record Ran(int tick, String text) {
 	}
 
@@ -97,5 +100,15 @@ final class Commands extends AbstractList<String> implements Consumer<String> {
 	/** ...and what ends them there, a few ticks later. */
 	static String gone(String tag) {
 		return "kill @e[tag=" + tag + ",tag=ct_leaving]";
+	}
+
+	/** What puts the figures with a tag out of sight where they are, and what brings them back. */
+	static String sight(String tag, boolean inSight) {
+		return "execute as @e[tag=" + tag + "] run data merge entity @s {view_range:" + (inSight ? "1f" : "0f") + "}";
+	}
+
+	/** What puts the name over a seat out of sight, and what brings it back. */
+	static String nameOver(int seatId, boolean inSight) {
+		return sight("ct_label,tag=ct_s" + seatId, inSight);
 	}
 }

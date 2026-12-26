@@ -1,5 +1,6 @@
 package dev.clocktower.grimoire;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import dev.clocktower.action.Action;
@@ -10,17 +11,20 @@ import dev.clocktower.server.Line;
 import dev.clocktower.server.Messenger;
 import dev.clocktower.server.ServerData;
 import dev.clocktower.snapshot.Snapshot;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
 /**
- * Nights of real games, each played to the moment its name says: the states the night helper's buttons are decided
- * from. Every game goes through the controller, as the Storyteller's clicks and the players' answers reach it. Only
- * official characters, of Trouble Brewing, Bad Moon Rising and Sects & Violets.
+ * Nights of real games, each played to the moment its name says: the states the tests of the grimoire's clicks, keys,
+ * menus and night helper start from. Every game goes through the controller, as the Storyteller's clicks and the
+ * players' answers reach it. Only official characters, of Trouble Brewing, Bad Moon Rising and Sects & Violets.
  */
 final class Nights {
 	/** The players, seat 1's first. */
@@ -83,6 +87,29 @@ final class Nights {
 		void answer(int seat, Action.CardItem... items) {
 			controller.handleAction(players.get(seat - 1), new Action.ReplyToCard(List.of(items)));
 		}
+
+		/** Someone outside the game who opens their grimoire. */
+		Actor passerby() {
+			Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
+			controller.requestState(passerby);
+			return passerby;
+		}
+	}
+
+	/** Every night here, each played to its moment, by the name of its recipe. */
+	static Map<String, Table> all() throws ReflectiveOperationException {
+		Map<String, Table> nights = new LinkedHashMap<>();
+		for (Method recipe : Nights.class.getDeclaredMethods()) {
+			if (!Modifier.isPrivate(recipe.getModifiers()) && recipe.getReturnType() == Table.class) {
+				nights.put(recipe.getName(), (Table) recipe.invoke(null));
+			}
+		}
+		assertTrue(nights.size() > 40, nights.size() + " nights");
+		return nights;
+	}
+
+	static Snapshot.Seat seat(Snapshot state, int id) {
+		return state.seats().stream().filter(seat -> seat.id() == id).findFirst().orElseThrow();
 	}
 
 	/** A game on that script, started (the first night), with these characters in seats 1, 2, ... */

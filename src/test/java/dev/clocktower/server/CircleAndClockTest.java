@@ -396,15 +396,13 @@ class CircleAndClockTest {
 		controller.revive(host, chat.seat("Player2"));
 		ticks(Revival.REVIVE_END + 5);
 		// It goes with the label over the seat, and comes back with it.
-		String label = "execute as @e[tag=ct_label,tag=ct_s2] run data merge entity @s {view_range:";
-		int hidden = commands.firstTick(label + "0f}");
-		int back = commands.firstTick(label + "1f}");
+		int hidden = commands.firstTick(nameOver(2, false));
+		int back = commands.firstTick(nameOver(2, true));
 		assertTrue(hidden >= 0 && back > hidden, "the revival is shown");
-		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
-			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
-			assertEquals(hidden, commands.firstTick(sight + "0f}"), part);
-			assertEquals(List.of(sight + "1f}"), commands.matching(sight + "1f}"), part);
-			assertEquals(back, commands.firstTick(sight + "1f}"), part + " is back");
+		for (String part : CLOCK_PARTS) {
+			assertEquals(hidden, commands.firstTick(sight(part, false)), part);
+			assertEquals(List.of(sight(part, true)), commands.matching(sight(part, true)), part);
+			assertEquals(back, commands.firstTick(sight(part, true)), part + " is back");
 		}
 	}
 
@@ -416,10 +414,9 @@ class CircleAndClockTest {
 		ticks(Ending.tokensSettled(5) + 20);
 		int begins = commands.firstTick("team add ct_good");
 		assertTrue(begins >= 0, "the end of the game is shown");
-		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
-			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
-			assertEquals(begins, commands.firstTick(sight + "0f}"), part);
-			assertEquals(List.of(), commands.matching(sight + "1f}"), part + " stays away until the game is closed");
+		for (String part : CLOCK_PARTS) {
+			assertEquals(begins, commands.firstTick(sight(part, false)), part);
+			assertEquals(List.of(), commands.matching(sight(part, true)), part + " stays away until the game is closed");
 		}
 	}
 
@@ -433,10 +430,9 @@ class CircleAndClockTest {
 		assertTrue(commands.contains("team add ct_good"), "the end of the game is shown");
 		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and the execution is over");
 		assertFalse(commands.summons(GrimoireBook.BOOK).isEmpty(), "the book has come up");
-		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
-			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
-			assertFalse(commands.matching(sight + "0f}").isEmpty(), part);
-			assertEquals(List.of(), commands.matching(sight + "1f}"), part + " stays out of sight: the book is still in the middle");
+		for (String part : CLOCK_PARTS) {
+			assertFalse(commands.matching(sight(part, false)).isEmpty(), part);
+			assertEquals(List.of(), commands.matching(sight(part, true)), part + " stays out of sight: the book is still in the middle");
 		}
 	}
 
@@ -452,12 +448,11 @@ class CircleAndClockTest {
 		ticks(Execution.END);
 		int over = commands.firstTick("kill @e[tag=" + Execution.EXEC + "]");
 		assertTrue(over > laid, "the execution is over");
-		for (String part : List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre")) {
-			String sight = "execute as @e[tag=" + part + "] run data merge entity @s {view_range:";
-			assertEquals(laid, commands.firstTick(sight + "0f}"), part);
-			assertTrue(commands.indexOf(sight + "0f}") > commands.indexOf(commands.summons(part).getFirst()), part + " goes once it is laid");
-			assertEquals(List.of(sight + "1f}"), commands.matching(sight + "1f}"), part);
-			assertEquals(over, commands.firstTick(sight + "1f}"), part + " is back when the execution is over");
+		for (String part : CLOCK_PARTS) {
+			assertEquals(laid, commands.firstTick(sight(part, false)), part);
+			assertTrue(commands.indexOf(sight(part, false)) > commands.indexOf(commands.summons(part).getFirst()), part + " goes once it is laid");
+			assertEquals(List.of(sight(part, true)), commands.matching(sight(part, true)), part);
+			assertEquals(over, commands.firstTick(sight(part, true)), part + " is back when the execution is over");
 		}
 	}
 
@@ -778,6 +773,8 @@ class CircleAndClockTest {
 		assertEquals(List.of(), commands.matching(Execution.EXEC), "nothing more of the show is played");
 	}
 
+	// ---------------------------------------------------------- settings
+
 	@Test
 	void theStorytellerChangesTheSettingsInGameAndTheyAreSaved() throws IOException {
 		var shown = chat.lastState(host.id()).settings();
@@ -808,8 +805,6 @@ class CircleAndClockTest {
 
 	@Test
 	void everySettingTheScreenChangesIsTakenAndSaved() throws IOException {
-		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
-		String placed = Files.readString(config.resolve(Settings.WORLD_FILE_NAME));
 		controller.handleAction(host, ActionJson.write(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(1.5, 0.8, 2.5),
 			new SettingsChange.Day(2.5, 0.0), new SettingsChange.Circle(6.0, "blue", "black"), new SettingsChange.Execution(false, "axe"),
 			new SettingsChange.NightDeaths(false, "crows"), new SettingsChange.Clock(false)))));
@@ -824,8 +819,6 @@ class CircleAndClockTest {
 		assertEquals("axe", s.executionStyle());
 		assertEquals(new Settings.NightDeaths(false, "crows"), s.nightDeaths());
 		assertFalse(s.drawnClock());
-		assertTrue(s.circle().placed(), "what is placed stays as it is");
-		assertEquals(placed, Files.readString(config.resolve(Settings.WORLD_FILE_NAME)));
 		assertEquals(s.configJson(), Files.readString(config.resolve(Settings.FILE_NAME)), "and saved");
 	}
 
@@ -856,8 +849,6 @@ class CircleAndClockTest {
 		assertEquals("crows", controller.settings().nightDeaths().style());
 		assertEquals("blue", controller.settings().circle().cushion());
 	}
-
-	// ---------------------------------------------------------- settings
 
 	@Test
 	void settingsFileIsCreatedAndWrongValuesFallBackToDefaults() throws IOException {

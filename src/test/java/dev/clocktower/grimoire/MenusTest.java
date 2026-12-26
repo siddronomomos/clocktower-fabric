@@ -1,5 +1,6 @@
 package dev.clocktower.grimoire;
 
+import static dev.clocktower.grimoire.Nights.seat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -78,13 +79,6 @@ class MenusTest {
 			t.act(action);
 		}
 		return t;
-	}
-
-	/** Someone outside the game who opens their grimoire. */
-	private static Actor passerby(Table t) {
-		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
-		t.controller().requestState(passerby);
-		return passerby;
 	}
 
 	/** Voice chat that is there, with everyone in this group of it; with none, nobody is in one. */
@@ -166,10 +160,6 @@ class MenusTest {
 			all.addAll(part);
 		}
 		return all;
-	}
-
-	private static Snapshot.Seat seat(Snapshot state, int id) {
-		return state.seats().stream().filter(seat -> seat.id() == id).findFirst().orElseThrow();
 	}
 
 	/** The menu of a right click on that seat, in the grimoire of whoever the state is for. */
@@ -284,7 +274,7 @@ class MenusTest {
 	@Test
 	void theRightClickMenuBeforeTheGame() {
 		Table t = withAlex(beforeTheNextGame());
-		assertTrue(((Snapshot.StorytellerSeat) seat(t.state(), 1)).seesGrimoire(), "the Spy looks at the Grimoire");
+		assertTrue(seat(t.state(), 1).seesGrimoire(), "the Spy looks at the Grimoire");
 		assertNotNull(seat(t.state(), 3).traveller(), "a Traveller");
 		assertEquals(before(1, "good"), rightClick(t.state(), 1));
 		assertNull(seat(t.state(), 2).team(), "no character yet");
@@ -401,7 +391,7 @@ class MenusTest {
 	@Test
 	void anOnlookersMenu() {
 		Table t = Nights.seven();
-		Actor passerby = passerby(t);
+		Actor passerby = t.passerby();
 		List<Entry> follow = List.of(sends("Follow", new Action.Follow(3)));
 		assertEquals(follow, rightClick(t.sent().latest(passerby.id()), 3));
 		t.controller().handleAction(passerby, sent(follow.getFirst()));
@@ -416,7 +406,7 @@ class MenusTest {
 	void anOnlookerTakesAnEmptySeatFromItsMenu() {
 		Table t = beforeTheNextGame();
 		t.act(new Action.AddSeat());
-		Actor passerby = passerby(t);
+		Actor passerby = t.passerby();
 		Snapshot state = t.sent().latest(passerby.id());
 		int empty = state.seats().stream().filter(seat -> seat.empty()).findFirst().orElseThrow().id();
 		List<Entry> menu = rightClick(state, empty);
@@ -606,7 +596,7 @@ class MenusTest {
 	@Test
 	void anOnlookerHasNoNightOrder() {
 		Table t = Nights.seven();
-		Snapshot state = t.sent().latest(passerby(t).id());
+		Snapshot state = t.sent().latest(t.passerby().id());
 		assertEquals(List.of(), Gestures.nightLines(state, true));
 		assertEquals(List.of(), Gestures.nightLines(state, false));
 	}

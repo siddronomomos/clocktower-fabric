@@ -23,7 +23,6 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class SettingsFilesTest {
 	private final FakeMessenger chat = new FakeMessenger();
-	private final List<String> commands = new ArrayList<>();
 	/** What the server's log was told, and the errors it was handed with it. */
 	private final List<String> logged = new ArrayList<>();
 	private final List<Throwable> errors = new ArrayList<>();
@@ -70,7 +69,7 @@ class SettingsFilesTest {
 	/** A server over this config folder with this world open. */
 	private Controller server(Path configDir, Path worldDir) {
 		Controller c = controller(configDir);
-		c.attachStage(new CircleStage(c.settings(), commands::add));
+		c.attachStage(new CircleStage(c.settings(), command -> { }));
 		c.attachFiles(configDir.resolve(Settings.FILE_NAME), worldDir.resolve(Settings.WORLD_FILE_NAME));
 		return c;
 	}
@@ -113,7 +112,7 @@ class SettingsFilesTest {
 		Path world = folder.resolve("first-world").resolve(Settings.WORLD_FILE_NAME);
 		Controller first = controller(configDir);
 		first.attachFiles(config, world);
-		first.attachStage(new CircleStage(first.settings(), commands::add));
+		first.attachStage(new CircleStage(first.settings(), command -> { }));
 		assertEquals(olderConfig(), first.settings());
 		assertEquals(olderConfig().worldJson(), Files.readString(world));
 		assertEquals(olderConfig().configJson(), Files.readString(config), "the config lets go of it with no stage there yet");
@@ -124,7 +123,7 @@ class SettingsFilesTest {
 
 		Controller second = controller(configDir);
 		second.attachFiles(config, folder.resolve("second-world").resolve(Settings.WORLD_FILE_NAME));
-		second.attachStage(new CircleStage(second.settings(), commands::add));
+		second.attachStage(new CircleStage(second.settings(), command -> { }));
 		assertFalse(second.settings().circle().placed(), "so the next world doesn't get a town from somewhere else");
 		assertEquals(List.of(), logged);
 	}
@@ -232,7 +231,7 @@ class SettingsFilesTest {
 	@Test
 	void withNoFilesAttachedTheCircleIsPlacedAndNothingIsRefused() {
 		Controller c = new Controller(ServerData.builtInOnly(), chat, new Random(1), this::log);
-		c.attachStage(new CircleStage(c.settings(), commands::add));
+		c.attachStage(new CircleStage(c.settings(), command -> { }));
 		c.setCircle(host, "minecraft:overworld", 10.7, 64, -3.2);
 		assertTrue(c.settings().circle().placed(), "the circle is placed all the same");
 		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR));

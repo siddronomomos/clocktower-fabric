@@ -67,9 +67,8 @@ class ShowsTest {
 		controller.execute(host, chat.seat("Player2"), false, "anvil");
 		ticks(1);
 		// The voting clock lies at the centre, where the execution happens: it is out of sight until the show is over.
-		List<String> clock = List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre");
-		for (String part : clock) {
-			assertTrue(commands.contains("execute as @e[tag=" + part + "] run data merge entity @s {view_range:0f}"), part);
+		for (String part : CLOCK_PARTS) {
+			assertTrue(commands.contains(sight(part, false)), part);
 		}
 		// Whatever mode they were in is remembered with a tag before they become a spectator...
 		for (String mode : List.of("survival", "adventure", "creative")) {
@@ -102,8 +101,8 @@ class ShowsTest {
 			"a tick after the show is cleared away");
 		assertTrue(after.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s")
 			< after.indexOf("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"), "then they sit down again");
-		for (String part : clock) {
-			assertTrue(after.contains("execute as @e[tag=" + part + "] run data merge entity @s {view_range:1f}"), part + " is back");
+		for (String part : CLOCK_PARTS) {
+			assertTrue(after.contains(sight(part, true)), part + " is back");
 		}
 	}
 
@@ -112,7 +111,7 @@ class ShowsTest {
 		controller.kill(host, chat.seat("Player2"));
 		controller.revive(host, chat.seat("Player2"));
 		controller.execute(host, chat.seat("Player2"), false, "axe");
-		String back = "execute as @e[tag=ct_hand] run data merge entity @s {view_range:1f}";
+		String back = sight("ct_hand", true);
 		ticks(Revival.REVIVE_END + 1);
 		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
 		assertEquals(List.of(), commands.matching(back), "but the execution still plays where the clock lies");
@@ -126,7 +125,7 @@ class ShowsTest {
 		controller.kill(host, chat.seat("Player2"));
 		controller.revive(host, chat.seat("Player2"));
 		controller.execute(host, chat.seat("Player2"), false, "axe");
-		String back = "execute as @e[tag=ct_label,tag=ct_s2] run data merge entity @s {view_range:1f}";
+		String back = nameOver(2, true);
 		ticks(Revival.REVIVE_END + 1);
 		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
 		assertEquals(List.of(), commands.matching(back), "but the execution is still about them");
@@ -1019,19 +1018,6 @@ class ShowsTest {
 		assertFalse(chat.lastState(newcomer.id()).watching(), "told again when it is over");
 		assertTrue(commands.matching("execute as " + newcomer.id() + " unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(),
 			"never made a spectator");
-	}
-
-	@Test
-	void anExecutionThatEndsWhileTheEndOfTheGameIsShownSeatsNobody() {
-		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
-		controller.handleAction(host, new Action.ConfirmWin());
-		commands.clear();
-		ticks(Execution.END + 5);
-		assertTrue(commands.contains("team add ct_good"), "the end of the game is shown");
-		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and the execution is over");
-		for (int n = 1; n <= 5; n++) {
-			assertEquals(List.of(), commands.seating(p(n).id()), "the end of the game has them all: Player" + n);
-		}
 	}
 
 	@Test

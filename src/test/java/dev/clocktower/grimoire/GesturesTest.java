@@ -1,5 +1,6 @@
 package dev.clocktower.grimoire;
 
+import static dev.clocktower.grimoire.Nights.seat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -13,10 +14,7 @@ import dev.clocktower.grimoire.Nights.Table;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Line;
 import dev.clocktower.snapshot.Snapshot;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -63,100 +61,13 @@ class GesturesTest {
 		assertFalse(Gestures.lookOnly(own), "the Spy's own grimoire");
 	}
 
-	@Test
-	void theStorytellersOwnGrimoireIsNeverOnlyLookedAt() {
-		Table t = Nights.seven();
-		assertFalse(Gestures.lookOnly(t.state()), "the first night");
-		t.act(new Action.ShowGrimoire(SPY, false));
-		assertFalse(Gestures.lookOnly(t.state()), "the Grimoire being shown");
-		t.act(new Action.Next());
-		assertEquals(Phase.DAY, t.state().phase());
-		assertFalse(Gestures.lookOnly(t.state()), "the day");
-		t.act(new Action.Next());
-		assertEquals(Phase.NIGHT, t.state().phase());
-		assertFalse(Gestures.lookOnly(t.state()), "the next night");
-		t.act(new Action.DeclareWinner("evil", null));
-		assertEquals(Phase.ENDED, t.state().phase());
-		assertFalse(Gestures.lookOnly(t.state()), "the game over");
-		t.act(new Action.NewGame("tb"));
-		assertEquals(Phase.SETUP, t.state().phase());
-		assertFalse(Gestures.lookOnly(t.state()), "the next game, before it starts");
-	}
-
-	/** Every night of {@link Nights}, each played to its moment, by the name of its recipe. */
-	private static Map<String, Table> nights() throws ReflectiveOperationException {
-		Map<String, Table> nights = new LinkedHashMap<>();
-		for (Method recipe : Nights.class.getDeclaredMethods()) {
-			if (!Modifier.isPrivate(recipe.getModifiers()) && recipe.getReturnType() == Table.class) {
-				nights.put(recipe.getName(), (Table) recipe.invoke(null));
-			}
-		}
-		assertTrue(nights.size() > 40, nights.size() + " nights");
-		return nights;
-	}
-
 	/**
 	 * Every night of {@link Nights}, with whatever waits in it for the Storyteller (a prompt, a warning, a win to
 	 * confirm): the grimoires the game sends are each their owner's own.
 	 */
 	@Test
 	void inEveryNightNoOwnGrimoireIsOnlyLookedAt() throws ReflectiveOperationException {
-		nights().forEach((name, t) -> noOwnGrimoireIsOnlyLookedAt(t, name));
-	}
-
-	@Test
-	void noOwnGrimoireIsOnlyLookedAtWhileAVoteIsOn() {
-		Table t = Nights.seven();
-		t.act(new Action.Next());
-		t.act(new Action.Nominate(1, 3));
-		assertNotNull(t.state().vote(), "a vote is on");
-		noOwnGrimoireIsOnlyLookedAt(t, "the vote");
-	}
-
-	@Test
-	void anOnlookersGrimoireIsNotOnlyLookedAt() {
-		Table t = Nights.seven();
-		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
-		t.controller().requestState(passerby);
-		Snapshot state = t.sent().latest(passerby.id());
-		assertEquals(Snapshot.Role.NONE, state.role());
-		assertFalse(Gestures.lookOnly(state));
-	}
-
-	@Test
-	void aGrimoireShownByDayIsOnlyLookedAtBeforeAVoteAndThroughIt() {
-		Table t = Nights.seven();
-		t.act(new Action.Next());
-		t.act(new Action.ShowGrimoire(SPY, false));
-		Snapshot before = shownTo(t, SPY);
-		assertEquals(Phase.DAY, before.phase());
-		assertNull(before.vote(), "no vote yet");
-		assertTrue(Gestures.lookOnly(before), "before the vote");
-		t.act(new Action.Nominate(1, 3));
-		Snapshot shown = shownTo(t, SPY);
-		assertNotNull(shown.vote(), "a vote is on");
-		assertTrue(Gestures.lookOnly(shown), "through the vote");
-	}
-
-	@Test
-	void aGrimoireShownByDayIsStillOnlyLookedAtInTheNightThatFollows() {
-		Table t = Nights.seven();
-		t.act(new Action.Next());
-		t.act(new Action.ShowGrimoire(SPY, false));
-		t.act(new Action.Next());
-		Snapshot shown = shownTo(t, SPY);
-		assertEquals(Phase.NIGHT, shown.phase());
-		assertTrue(Gestures.lookOnly(shown));
-	}
-
-	@Test
-	void whereTheGameEndsWithTheGrimoireShownItIsStillOnlyLookedAt() {
-		Table t = Nights.seven();
-		t.act(new Action.ShowGrimoire(SPY, false));
-		t.act(new Action.DeclareWinner("evil", null));
-		Snapshot shown = shownTo(t, SPY);
-		assertEquals(Phase.ENDED, shown.phase());
-		assertTrue(Gestures.lookOnly(shown));
+		Nights.all().forEach((name, t) -> noOwnGrimoireIsOnlyLookedAt(t, name));
 	}
 
 	// ------------------------------------------------------------ a left click on a seat
@@ -171,10 +82,6 @@ class GesturesTest {
 	private static final List<String> NIGHT_MENU = List.of("Click: character and alignment, night card", REST);
 	private static final List<String> PICK = List.of("Click: pick them", REST);
 	private static final List<String> UNPICK = List.of("Click: unpick them", REST);
-
-	private static Snapshot.Seat seat(Snapshot state, int id) {
-		return state.seats().stream().filter(seat -> seat.id() == id).findFirst().orElseThrow();
-	}
 
 	/** That player picked up. */
 	private static Gestures.Held up(int seat) {
@@ -559,7 +466,7 @@ class GesturesTest {
 	 */
 	@Test
 	void inEveryNightTheHandAndTheVoteTokenAreOfferedOnlyForTheirClicks() throws ReflectiveOperationException {
-		for (Map.Entry<String, Table> night : nights().entrySet()) {
+		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
 			Snapshot state = night.getValue().state();
 			if (state.phase() == Phase.ENDED) {
 				continue;
@@ -589,7 +496,7 @@ class GesturesTest {
 	 */
 	@Test
 	void inEveryNightNoClickNominatesWithoutTheHand() throws ReflectiveOperationException {
-		for (Map.Entry<String, Table> night : nights().entrySet()) {
+		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
 			Snapshot state = night.getValue().state();
 			for (Place place : everyPlace(state)) {
 				Gestures.SeatClick click = place.click(state);
@@ -607,7 +514,7 @@ class GesturesTest {
 	 */
 	@Test
 	void inEveryNightAClickThatDoesNothingSaysNoClick() throws ReflectiveOperationException {
-		for (Map.Entry<String, Table> night : nights().entrySet()) {
+		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
 			Snapshot state = night.getValue().state();
 			Snapshot.Prompt prompt = state.prompt();
 			List<Integer> full = state.seats().stream().map(Snapshot.Seat::id).limit(prompt == null ? 0 : prompt.max()).toList();
@@ -627,7 +534,7 @@ class GesturesTest {
 	 */
 	@Test
 	void inEveryNightTheTopQuarterShroudsAndTheVoteTokensPlaceMarksTheGhostVote() throws ReflectiveOperationException {
-		for (Map.Entry<String, Table> night : nights().entrySet()) {
+		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
 			Snapshot state = night.getValue().state();
 			if (state.phase() == Phase.ENDED) {
 				continue;
@@ -712,9 +619,7 @@ class GesturesTest {
 	@Test
 	void aClickFollowsTheRulesOfTheGrimoireItIsMadeIn() {
 		Table t = Nights.seven();
-		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
-		t.controller().requestState(passerby);
-		Snapshot onlookers = t.sent().latest(passerby.id());
+		Snapshot onlookers = t.sent().latest(t.passerby().id());
 		assertEquals(Snapshot.Role.NONE, onlookers.role());
 		Snapshot.Seat notch = seat(onlookers, 1);
 		assertEquals(new Gestures.Does.Send(new Action.Follow(1)),
@@ -727,8 +632,7 @@ class GesturesTest {
 	@Test
 	void anOnlookerFollowsAPlayerAndStopsFollowing() {
 		Table t = Nights.seven();
-		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
-		t.controller().requestState(passerby);
+		Actor passerby = t.passerby();
 		Snapshot state = t.sent().latest(passerby.id());
 		assertEquals(Snapshot.Role.NONE, state.role());
 		assertSeatClick(new Gestures.Does.Send(new Action.Follow(1)), List.of("Click: follow (they glow for you)"), Gestures.Offer.NONE,
@@ -746,9 +650,7 @@ class GesturesTest {
 		t.act(new Action.DeclareWinner("evil", null));
 		t.act(new Action.NewGame("tb"));
 		t.act(new Action.AddSeat());
-		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
-		t.controller().requestState(passerby);
-		Snapshot state = t.sent().latest(passerby.id());
+		Snapshot state = t.sent().latest(t.passerby().id());
 		Snapshot.Seat empty = state.seats().stream().filter(Snapshot.Seat::empty).findFirst().orElseThrow();
 		assertSeatClick(new Gestures.Does.Send(new Action.ClaimSeat(empty.id())), List.of("Click: take this seat"), Gestures.Offer.NONE,
 			click(state, empty.id(), NOBODY));

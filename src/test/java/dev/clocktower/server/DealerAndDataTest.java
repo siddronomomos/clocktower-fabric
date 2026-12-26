@@ -87,9 +87,9 @@ class DealerAndDataTest {
 	}
 
 	@Test
-	void whatTheStartCheckSaysOfADealOnEachEdition() {
+	void aDealOnEachEditionStartsWithoutCountWarnings() {
 		ServerData data = ServerData.builtInOnly();
-		int met = 0;
+		int vigormortisWithNoOutsiders = 0;
 		int vigormortisWithOutsiders = 0;
 		int baron = 0;
 		for (String edition : List.of("tb", "snv", "bmr")) {
@@ -107,13 +107,13 @@ class DealerAndDataTest {
 					// The Vigormortis takes an Outsider away; where the table has none, the deal can take none.
 					boolean noneToTake = usual.outsiders() == 0 && vigormortis;
 					assertEquals(List.of(), game.startWarnings(), edition + ", " + players + " players, seed " + seed);
-					met += noneToTake ? 1 : 0;
+					vigormortisWithNoOutsiders += noneToTake ? 1 : 0;
 					vigormortisWithOutsiders += vigormortis && !noneToTake ? 1 : 0;
 					baron += deal.characters().values().stream().anyMatch(r -> r.id().equals("baron")) ? 1 : 0;
 				}
 			}
 		}
-		assertTrue(met > 0, "the Vigormortis came up at a table with no Outsiders");
+		assertTrue(vigormortisWithNoOutsiders > 0, "the Vigormortis came up at a table with no Outsiders");
 		assertTrue(vigormortisWithOutsiders > 0, "and at a table with some");
 		assertTrue(baron > 0, "the Baron came up");
 	}

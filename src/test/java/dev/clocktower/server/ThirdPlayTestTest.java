@@ -403,9 +403,12 @@ class ThirdPlayTestTest {
 		assertNull(chat.lastState(p(2).id()).grimoire(), "day has come");
 
 		// Taken away by hand.
-		controller.next(host);
 		controller.handleAction(host, new Action.ShowGrimoire(2, false));
-		assertNotNull(chat.lastState(p(2).id()).grimoire());
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
+		assertNotNull(chat.lastState(p(2).id()).grimoire().vote(), "a vote shows in it too");
+		controller.cancelVote(host);
+		controller.next(host);
+		assertNotNull(chat.lastState(p(2).id()).grimoire(), "shown by day, it stays when night falls");
 		controller.handleAction(host, new Action.ShowGrimoire(2, true));
 		assertNull(chat.lastState(p(2).id()).grimoire());
 		assertEquals("Player2 no longer sees the Grimoire.", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast());

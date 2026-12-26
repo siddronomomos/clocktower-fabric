@@ -77,21 +77,13 @@ class WinConditionTest {
 	void executionAtDuskThatMeetsAWinKeepsTheDayOpen() {
 		Game game = dayOne(7);
 		VotingTest.vote(game, 1, 7, 1, 2, 3, 4);
-		game.advancePhase(); // executes the Demon
+		assertEquals(new PhaseChange.Dusk(new ExecutionResult(game.seat(7), ExecutionResult.Outcome.DIED), false),
+			game.advancePhase()); // executes the Demon
 		assertEquals(Phase.DAY, game.phase());
 		assertTrue(game.pendingWin().isPresent());
 		game.dismissWin();
-		game.advancePhase();
-		assertEquals(Phase.NIGHT, game.phase(), "no second execution; night falls");
-	}
-
-	@Test
-	void duskThatMeetsAWinSaysTheDayStaysOpen() {
-		Game game = dayOne(7);
-		game.markForExecution(7);
-		assertEquals(new PhaseChange.Dusk(new ExecutionResult(game.seat(7), ExecutionResult.Outcome.DIED), false), game.advancePhase());
-		game.dismissWin();
 		assertEquals(new PhaseChange.Dusk(null, true), game.advancePhase(), "no second execution; night falls");
+		assertEquals(Phase.NIGHT, game.phase());
 	}
 
 	@Test
