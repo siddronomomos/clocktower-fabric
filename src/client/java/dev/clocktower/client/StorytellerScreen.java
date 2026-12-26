@@ -660,16 +660,6 @@ class StorytellerScreen extends GrimoireScreen {
 		return inSetup() ? 0 : 1;
 	}
 
-	/** Opens a sheet of the right edge: "characters", "first" or "other" (the night orders). */
-	private void openSheet(String id) {
-		if (id.equals("characters")) {
-			EdgeTabs.openRight(id);
-		} else {
-			EdgeTabs.openNight(id, false);
-		}
-		rebuildWidgets();
-	}
-
 	/**
 	 * "Reveal Grimoire", as the app has it: it warns that this ends the game, and asks who won. Then the result and the
 	 * characters are shown a click at a time (and until any is clicked, the reveal's Cancel takes the ending back).
@@ -847,10 +837,10 @@ class StorytellerScreen extends GrimoireScreen {
 			case Gestures.Does.Sheet(var id) -> {
 				if (EdgeTabs.rightOpen().equals(id)) {
 					EdgeTabs.closeRight();
-					rebuildWidgets();
 				} else {
-					openSheet(id);
+					EdgeTabs.openRight(id);
 				}
+				rebuildWidgets();
 			}
 			case Gestures.Does.Ask(var seat) -> pickDeath(seat);
 			case Gestures.Does.ChangeCharacter(var seat) -> pickCharacter("Character for " + seatName(seat),
@@ -943,10 +933,6 @@ class StorytellerScreen extends GrimoireScreen {
 			.map(c -> PickerScreen.Option.character(c, typeName(c.type()) + ": " + c.ability()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, o -> onPick.accept(o.id())));
-	}
-
-	private static String names(List<Snapshot.Character> characters) {
-		return String.join(", ", characters.stream().map(c -> c.name()).toList());
 	}
 
 	void pickFabled() {

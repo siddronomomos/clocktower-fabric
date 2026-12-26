@@ -104,7 +104,7 @@ final class EdgeTabs {
 		return right;
 	}
 
-	/** For the screenshots: the night tabs opened wide. */
+	/** For the screenshots: a night tab, opened wide or not. */
 	static void openNight(String id, boolean wide) {
 		right = id;
 		nightWide = wide;

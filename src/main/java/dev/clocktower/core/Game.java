@@ -1425,10 +1425,6 @@ public final class Game {
 		listeners.add(Objects.requireNonNull(listener, "listener"));
 	}
 
-	public void removeListener(GameListener listener) {
-		listeners.remove(listener);
-	}
-
 	private void notifyListeners(Consumer<GameListener> call) {
 		for (GameListener listener : List.copyOf(listeners)) {
 			if (phase == Phase.ENDED) {
@@ -1525,10 +1521,6 @@ public final class Game {
 
 	public Optional<Seat> aboutToDie() {
 		return aboutToDieSeatId == null ? Optional.empty() : findSeat(aboutToDieSeatId);
-	}
-
-	public int highestVoteCount() {
-		return highestVoteCount;
 	}
 
 	public boolean executedToday() {

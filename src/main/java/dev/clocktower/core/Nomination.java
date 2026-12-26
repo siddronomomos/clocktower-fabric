@@ -21,7 +21,6 @@ public final class Nomination {
 	private final int day;
 	private final Set<Integer> raisedHands = new LinkedHashSet<>();
 	private final Set<Integer> lockedHands = new LinkedHashSet<>();
-	private boolean closed;
 	private int voteCount;
 	private int threshold;
 
@@ -67,10 +66,6 @@ public final class Nomination {
 		return lockedHands.contains(seatId);
 	}
 
-	public boolean isClosed() {
-		return closed;
-	}
-
 	/** Final number of votes; only meaningful once closed. */
 	public int voteCount() {
 		return voteCount;
@@ -94,7 +89,6 @@ public final class Nomination {
 	}
 
 	void close(int voteCount, int threshold) {
-		this.closed = true;
 		this.voteCount = voteCount;
 		this.threshold = threshold;
 	}

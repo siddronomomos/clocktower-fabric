@@ -7,7 +7,6 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.mc.ClocktowerServer;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.CircleStage;
-import dev.clocktower.server.Controller;
 import dev.clocktower.server.Settings;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

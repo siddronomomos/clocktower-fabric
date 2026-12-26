@@ -594,11 +594,6 @@ public final class Controller {
 		});
 	}
 
-	/** Reports a problem found before anything is done (e.g. nowhere to reload from). */
-	public void error(Actor actor, String text) {
-		run(actor, () -> reply(actor, Line.Kind.ERROR, text));
-	}
-
 	/** Runs an action a screen sent, as it came over the network. */
 	public void handleAction(Actor actor, String json) {
 		Action action;
@@ -769,7 +764,7 @@ public final class Controller {
 	/** Reloads the config folder (characters, scripts, night order, settings). */
 	public void reload(Actor actor) {
 		if (reloader == null) {
-			error(actor, "Reloading isn't available here.");
+			run(actor, () -> reply(actor, Line.Kind.ERROR, "Reloading isn't available here."));
 			return;
 		}
 		reload(actor, reloader);
