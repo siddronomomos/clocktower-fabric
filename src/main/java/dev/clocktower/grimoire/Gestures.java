@@ -311,6 +311,11 @@ public final class Gestures {
 			&& (vote == null || vote.nominee() != seat.id() && vote.nominator() != seat.id());
 	}
 
+	/** Dawn comes at night, and dusk by day with no vote open; neither while a win waits for the Storyteller. */
+	private static boolean canMoveOn(Snapshot state) {
+		return (phase(state).isNight() || betweenVotes(state)) && state.pendingWin() == null;
+	}
+
 	/** A dead player's ghost vote marked used, or given back. */
 	private static Action ghostVote(Snapshot.Seat seat) {
 		return seat.ghost() ? new Action.TakeGhostVote(seat.id()) : new Action.GiveGhostVote(seat.id());
@@ -619,8 +624,8 @@ public final class Gestures {
 	 *
 	 * @param name the key, as its row shows it
 	 * @param row  the row's words
-	 * @param bar  its button's words (1 to 5 have one before the game; N at night, and by day while no vote is open);
-	 *             null for a key without one
+	 * @param bar  its button's words (1 to 5 have one before the game, and N whenever it is there); null for a key
+	 *             without one
 	 * @param does what the key does, and so its row and its button
 	 */
 	public record Key(String name, String row, String bar, Does does) {
@@ -629,8 +634,8 @@ public final class Gestures {
 	/**
 	 * The Storyteller's keys in a grimoire drawn from this state, in the order of their rows in the cog's menu. Before
 	 * the game 1 is the seats, 2 the edition, 5 the characters; 3 the town; 4 the Fabled and Loric until the game is
-	 * over; N, by day while no vote is open, and at night, the night or the day; C the character sheet, O the night
-	 * order; Z, by day, the day's timer; R everyone back to the town square; Q the settings.
+	 * over; N the night or the day, by day while no vote is open, and at night, but not while a win waits; C the
+	 * character sheet, O the night order; Z, by day, the day's timer; R everyone back to the town square; Q the settings.
 	 *
 	 * @param seatsMode whether seats mode is on: the seats' button says so
 	 */
@@ -649,8 +654,7 @@ public final class Gestures {
 		if (setup) {
 			keys.add(key("5", "Select characters", "Characters", new Does.Characters()));
 		}
-		// Not during a vote: the game would refuse dusk then.
-		if (phase.isNight() || betweenVotes(state)) {
+		if (canMoveOn(state)) {
 			keys.add(new Key("N", phase == Phase.DAY ? "Go to the night" : "Go to the day",
 				dawnOrDusk(state, phase), new Does.Send(new Action.Next())));
 		}

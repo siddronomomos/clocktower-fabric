@@ -3,6 +3,7 @@ package dev.clocktower.grimoire;
 import static dev.clocktower.grimoire.Nights.seat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -175,6 +176,27 @@ class StorytellerKeysTest {
 		assertEquals(new Does.Send(new Action.Next()), n.does());
 	}
 
+	/** While a win waits the game would refuse dawn and dusk; once it is dismissed, N is back. */
+	@Test
+	void whileAWinWaitsTheNextPhaseIsNotOffered() {
+		Table byDay = day();
+		byDay.act(new Action.Kill(4, false));
+		for (Table t : List.of(Nights.aWinWaitsAtNight(), byDay)) {
+			Phase phase = t.state().phase();
+			assertNotNull(t.state().pendingWin(), phase + ": a win waits");
+			assertFalse(names(t.state(), false).contains("N"), phase.toString());
+			t.act(new Action.Next());
+			assertEquals(phase, t.state().phase(), "the game refuses it");
+			assertEquals("A win is waiting for the Storyteller: confirm it or dismiss it first.",
+				t.sent().lines(t.host().id()).getLast().text());
+			t.act(new Action.DismissWin());
+			Key n = entry(t.state(), "N");
+			assertEquals(phase.isNight() ? "Dawn" : "Dusk", n.bar());
+			t.act(((Does.Send) n.does()).action());
+			assertNotEquals(phase, t.state().phase());
+		}
+	}
+
 	@Test
 	void theGameRefusesDuskDuringAVote() {
 		Table t = vote();
@@ -205,7 +227,7 @@ class StorytellerKeysTest {
 	/**
 	 * In every night of {@link Nights}, before the game and during a vote, seats mode off and on: each key is there
 	 * once, in its place, exactly in the phases it belongs to, and does its one thing; a button is there exactly
-	 * for 1 to 5 before the game, with the key in brackets, and for N while no vote is open, with dawn or dusk.
+	 * for 1 to 5 before the game, with the key in brackets, and for N, with dawn or dusk.
 	 */
 	@Test
 	void inEveryNightEachKeyIsThereOnceInItsPlaceWithItsButton() throws ReflectiveOperationException {
@@ -226,7 +248,7 @@ class StorytellerKeysTest {
 		List<String> belong = ORDER.stream().filter(name -> switch (name) {
 			case "1", "2", "5" -> setup;
 			case "4" -> phase != Phase.ENDED;
-			case "N" -> (phase == Phase.DAY || phase.isNight()) && state.vote() == null;
+			case "N" -> (phase == Phase.DAY || phase.isNight()) && state.vote() == null && state.pendingWin() == null;
 			case "Z" -> phase == Phase.DAY;
 			default -> true;
 		}).toList();

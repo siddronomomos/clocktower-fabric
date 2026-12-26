@@ -121,10 +121,10 @@ died, and who came back to life, and their shows play one after another. (A sile
 at once: it was never the night's doing.)
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
-vote open); **C** opens or closes the character sheet, **O** the night order; **Q** opens the settings; **R** calls
-everyone back to the town square; **Z** sets the day's timer; **Tab** opens or closes the INFO panel; **3** opens the
-**Town** screen (where the app has its rules); before the game, **1**, **2**, **4** and **5** are the setup screens
-(below; **4** works all game). The cog's menu shows each row's key.
+vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens
+the settings; **R** calls everyone back to the town square; **Z** sets the day's timer; **Tab** opens or closes the
+INFO panel; **3** opens the **Town** screen (where the app has its rules); before the game, **1**, **2**, **4** and
+**5** are the setup screens (below; **4** works all game). The cog's menu shows each row's key.
 
 **Setting up** is done as in the app, from the bar under the table or with the keys:
 
@@ -253,7 +253,7 @@ then *Other…* for the rest of the script, then *Custom…*.
 - **By day, an ability a player announces** (*Day ability…* in their menu): click the players they choose in the circle
   (green rim), then *Work it out*. A true answer comes with *Send* or *Other…*; anything it would change is under
   **To apply** (tokens, deaths, …), each with *Apply* or *Dismiss*. Nothing changes until you click.
-- **Winning:** *Confirm win* or *Dismiss* when a win condition is met.
+- **Winning:** *Confirm win* or *Dismiss* when a win condition is met. Dawn and dusk wait for your answer.
 - **The selected player:** their character and ability, "Not told yet" with *Tell them who they are*, *Lower their
   hand*, and each of their tokens with *Make public* / *Remove*.
 
