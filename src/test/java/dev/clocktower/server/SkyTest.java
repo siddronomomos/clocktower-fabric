@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The sky over the people of a game: night at night, day by day, and the world's own before and after. */
+/** The sky over the people of a game: dark in the game's night, light in its day, and the world's own before and after. */
 class SkyTest {
 	private FakeMessenger chat;
 	private Controller controller;
