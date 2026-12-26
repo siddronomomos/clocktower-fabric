@@ -10,6 +10,7 @@ import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.server.ServerData;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -84,6 +85,19 @@ class GameScriptTest {
 			"Jinx in play (empath + poisoner): The Poisoner can't target the Empath on the first night."),
 			storyteller::toString);
 		assertEquals(1, game.activeJinxes().size());
+	}
+
+	/** The Drunk is in play by its token: the player holds a Townsfolk. */
+	@Test
+	void aJinxWithTheDrunkIsActive() {
+		CharacterRegistry official = ServerData.builtInOnly().registry();
+		Game game = seatedGame();
+		game.useScript(new ScriptImporter(official).importScript("[\"mathematician\", \"drunk\", \"chef\", \"poisoner\", \"imp\"]"));
+		game.assignCharacter(1, official.find("mathematician").orElseThrow());
+		game.assignCharacter(2, official.find("chef").orElseThrow());
+		assertEquals(List.of(), game.activeJinxes());
+		game.makeSecretly(2, official.find("drunk").orElseThrow());
+		assertEquals(List.of("mathematician + drunk"), game.activeJinxes().stream().map(j -> j.characterId() + " + " + j.otherId()).toList());
 	}
 
 	@Test

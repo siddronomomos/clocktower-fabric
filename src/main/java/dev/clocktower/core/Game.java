@@ -1537,11 +1537,7 @@ public final class Game {
 		if (script == null) {
 			return List.of();
 		}
-		Set<String> inPlay = new HashSet<>();
-		seats.stream().filter(Seat::hasRole).forEach(s -> {
-			inPlay.add(s.trueRole().id());
-			inPlay.add(s.shownRole().id());
-		});
+		Set<String> inPlay = charactersInPlay();
 		fabled.forEach(f -> inPlay.add(f.id()));
 		return script.jinxes().stream()
 			.filter(j -> inPlay.contains(j.characterId()) && inPlay.contains(j.otherId()))

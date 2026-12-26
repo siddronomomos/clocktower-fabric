@@ -569,7 +569,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}));
 	}
 
-	/** Every seat's true and believed character, and the Fabled and Loric in play. */
+	/** Every seat's true and believed character, the Drunk by its token, and the Fabled and Loric in play. */
 	private static List<Snapshot.Character> charactersInPlay() {
 		Snapshot s = ClientState.state();
 		List<Snapshot.Character> inPlay = new ArrayList<>();
@@ -581,6 +581,7 @@ class StorytellerScreen extends GrimoireScreen {
 				inPlay.add(other.believes());
 			}
 		}
+		s.characters().stream().filter(c -> s.inPlay().contains(c.id())).forEach(inPlay::add);
 		inPlay.addAll(s.fabled());
 		return inPlay;
 	}
