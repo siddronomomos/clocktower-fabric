@@ -84,7 +84,7 @@ the icons.
 
 | Click | What it does |
 |---|---|
-| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*), *Nominates themselves*. At night: *Night card…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
+| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Night card…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
 | Left, on another player | By day, with no vote and no *Day ability…* open: **the player you picked up nominates this one** (the others carry a pointing hand while someone is picked up). It counts wherever on their token or name you click, also where the picked-up player's menu lies over them; the menu moves out of the players' way when it can. |
 | Left, on the top quarter | Puts the shroud on: by day the player dies; at night you first choose how (the "Dead" / "Killed" reminder tokens of the characters in play, or none). On a shroud, takes it off (revives). Hovering shows the shroud faintly first. |
 | **Shift** + left, on the top quarter | The same, **silently**: no death or revival show, and nothing said to the town (at night, not one of "last night's deaths" either). For putting the grimoire right. Shroud off and on again this way gives a dead player their ghost vote back. |
@@ -98,7 +98,7 @@ the icons.
   (the list of characters has tabs: the characters that are dealt in one, the Travellers in another)
 - at night: *Wake* / *Put to sleep*, *Their ability tonight*
 - *Night card…*: what to show a player you have woken (see below)
-- by day: *Day ability…*, *Nominates themselves*, *Calls for an exile…* (then click the Traveller)
+- by day: *Day ability…*, *Nominates themselves* (with no vote open), *Calls for an exile…* (then click the Traveller)
 - by day: *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is for when you decide
   otherwise)
 - *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*

@@ -362,13 +362,13 @@ class MenusTest {
 	}
 
 	@Test
-	void duringAVoteOnlyTheRightClickMenuHasNominatesThemselves() {
+	void duringAVoteNeitherMenuHasNominatesThemselves() {
 		Table t = acting(firstDay(), new Action.Nominate(1, 3));
 		assertNotNull(t.state().vote(), "a vote is on");
 		Entry evil = sends("Make evil", new Action.SetTeam(5, "evil"));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(5), evil, heading("Today"), nightCard(5),
-			sends("Day ability…", new Action.OpenPrompt(5)), sends("Nominates themselves", new Action.Nominate(5, 5)),
-			opens("Calls for an exile…", new Does.CallForExile(5)), sends("Mark for execution", new Action.Mark(5))), executions(5),
+			sends("Day ability…", new Action.OpenPrompt(5)), opens("Calls for an exile…", new Does.CallForExile(5)),
+			sends("Mark for execution", new Action.Mark(5))), executions(5),
 			List.of(red("Kill", new Does.Send(new Action.Kill(5, false)))), player(5)), rightClick(t.state(), 5));
 		assertEquals(List.of(changeCharacter(5), evil), pickedUp(t, 5));
 		t.act(new Action.CancelVote());
@@ -652,8 +652,7 @@ class MenusTest {
 	/** The game says why; the rows stay, as the way to that line. */
 	private static List<Moment> moments() {
 		Map<String, String> atNight = Map.of("Execute (dies)", BY_DAY_ONLY, "Execute (survives)", BY_DAY_ONLY);
-		Map<String, String> inAVote = Map.of("Nominates themselves", VOTE_ON, "Execute (dies)", CLOSE_THE_VOTE,
-			"Execute (survives)", CLOSE_THE_VOTE);
+		Map<String, String> inAVote = Map.of("Execute (dies)", CLOSE_THE_VOTE, "Execute (survives)", CLOSE_THE_VOTE);
 		Map<String, String> inAnExile = new LinkedHashMap<>(inAVote);
 		inAnExile.put("Traveller leaves", "Finish or cancel the current vote first.");
 		Map<String, String> after = new LinkedHashMap<>(atNight);
@@ -679,12 +678,12 @@ class MenusTest {
 			}, andInEveryMoment("Day ability…", "Nominates themselves", "Mark for execution", "Clear the mark", "Kill",
 				"Join their voice group", "Go to the night"), Map.of("Join their voice group", "Notch isn't in a voice group.")),
 			new Moment("a vote", () -> acting(acting(firstDay(), twoDead), new Action.Nominate(2, 3)),
-				andInEveryMoment("Day ability…", "Nominates themselves", "Mark for execution", "Kill", "Revive", "Mark ghost vote used",
-					"Give back ghost vote"), inAVote),
+				andInEveryMoment("Day ability…", "Mark for execution", "Kill", "Revive", "Mark ghost vote used", "Give back ghost vote"),
+				inAVote),
 			new Moment("a Traveller's day", () -> withAlex(firstDay()), andInEveryMoment("Day ability…", "Nominates themselves",
 				"Mark for execution", "Kill", "Traveller leaves", "Go to the night"), Map.of()),
 			new Moment("the vote on an exile", () -> acting(withAlex(firstDay()), new Action.CallForExile(3, 8)),
-				andInEveryMoment("Day ability…", "Nominates themselves", "Mark for execution", "Kill", "Traveller leaves"), inAnExile),
+				andInEveryMoment("Day ability…", "Mark for execution", "Kill", "Traveller leaves"), inAnExile),
 			new Moment("after the game", () -> over(acting(withAlex(firstDay()), twoDead)), andInEveryMoment("Kill", "Revive",
 				"Mark ghost vote used", "Give back ghost vote", "Traveller leaves"), after));
 	}

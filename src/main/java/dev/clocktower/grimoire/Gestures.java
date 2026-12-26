@@ -395,7 +395,9 @@ public final class Gestures {
 			menu.add(Entry.of("Night card…", new Does.NightCard(id)));
 			if (day) {
 				menu.add(Entry.sends("Day ability…", new Action.OpenPrompt(id)));
-				menu.add(Entry.sends("Nominates themselves", new Action.Nominate(id, id)));
+				if (canNominate(state, phase)) {
+					menu.add(Entry.sends("Nominates themselves", new Action.Nominate(id, id)));
+				}
 				menu.add(Entry.of("Calls for an exile…", new Does.CallForExile(id)));
 				// The count of a vote marks by the rules; this is for when you decide otherwise.
 				menu.add(Objects.equals(state.aboutToDie(), id) ? Entry.sends("Clear the mark", new Action.Mark(null))
