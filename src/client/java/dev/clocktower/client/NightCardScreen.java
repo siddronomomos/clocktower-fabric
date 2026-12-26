@@ -1,6 +1,7 @@
 package dev.clocktower.client;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
@@ -13,9 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
@@ -637,7 +636,7 @@ final class NightCardScreen extends Screen {
 	// ------------------------------------------------------------ widgets
 
 	/** A box of the message. Clicking it takes it out. */
-	private final class Box extends AbstractButton {
+	private final class Box extends ClickButton {
 		private final String label;
 		private final int colour;
 		private final Snapshot.Character character;
@@ -661,15 +660,10 @@ final class NightCardScreen extends Screen {
 		protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
 			drawBox(g, getX(), getY(), getWidth(), label, colour, character, isHoveredOrFocused());
 		}
-
-		@Override
-		protected void updateWidgetNarration(NarrationElementOutput output) {
-			defaultButtonNarrationText(output);
-		}
 	}
 
 	/** A sign to click, with what it is in small letters under it: a thumb, a die, "Player"... */
-	private final class Sign extends AbstractButton {
+	private final class Sign extends ClickButton {
 		private final String sprite;
 		private final String words;
 		private final int tint;
@@ -704,15 +698,10 @@ final class NightCardScreen extends Screen {
 				Ui.centred(g, words, getX() + getWidth() / 2, getY() + size + 3, size > 16 ? 0.75f : 0.5f, Ui.TEXT, false);
 			}
 		}
-
-		@Override
-		protected void updateWidgetNarration(NarrationElementOutput output) {
-			defaultButtonNarrationText(output);
-		}
 	}
 
 	/** A card to pick: its back in its own colour, its words on it; greyed once it is in the message. */
-	private final class CardButton extends AbstractButton {
+	private final class CardButton extends ClickButton {
 		private final String id;
 		private final String words;
 		private final int colour;
@@ -739,11 +728,6 @@ final class NightCardScreen extends Screen {
 				// In the message already: greyed, as a card that has been dealt.
 				g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0xA0101014);
 			}
-		}
-
-		@Override
-		protected void updateWidgetNarration(NarrationElementOutput output) {
-			defaultButtonNarrationText(output);
 		}
 	}
 }

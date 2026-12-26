@@ -1,12 +1,8 @@
 package dev.clocktower.client.ui;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
@@ -14,7 +10,7 @@ import net.minecraft.network.chat.Component;
  * The grimoire's button: dark wood with a gold edge when the mouse is over it. A label that doesn't fit is
  * written smaller; one that doesn't fit even so is shortened with "…" and shown in full as a tooltip.
  */
-public final class CtButton extends AbstractButton {
+public final class CtButton extends ClickButton {
 	/** How the button looks. */
 	public enum Style {
 		NORMAL("button"),
@@ -80,21 +76,6 @@ public final class CtButton extends AbstractButton {
 		onPress.run();
 	}
 
-	/**
-	 * Takes no keyboard focus: Tab and the arrow keys pass it by, and no screen focuses it when it is built, so
-	 * neither Space nor Enter presses a button nobody chose.
-	 */
-	@Override
-	public ComponentPath nextFocusPath(FocusNavigationEvent event) {
-		return null;
-	}
-
-	/** Nor does a click leave it focused. */
-	@Override
-	public boolean shouldTakeFocusAfterInteraction() {
-		return false;
-	}
-
 	@Override
 	protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		if (rowColour != 0) {
@@ -116,10 +97,5 @@ public final class CtButton extends AbstractButton {
 		String shown = Ui.fit(label, (int) (room / scale));
 		int colour = !active ? Ui.TEXT_DIM : isHoveredOrFocused() ? Ui.GOLD : Ui.TEXT;
 		Ui.centred(g, shown, getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2 + (scale < 1f ? 1 : 0), scale, colour, true);
-	}
-
-	@Override
-	protected void updateWidgetNarration(NarrationElementOutput output) {
-		defaultButtonNarrationText(output);
 	}
 }

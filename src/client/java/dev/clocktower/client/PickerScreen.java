@@ -4,11 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
-import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
@@ -245,7 +244,7 @@ final class PickerScreen extends Screen {
 	}
 
 	/** A character to pick, as its token: the square tile with its icon, and its name under it. */
-	private final class TokenButton extends AbstractButton {
+	private final class TokenButton extends ClickButton {
 		private final Option option;
 
 		TokenButton(int x, int y, Option option) {
@@ -276,11 +275,6 @@ final class PickerScreen extends Screen {
 			for (int line = 0; line < name.size(); line++) {
 				Ui.centred(g, name.get(line), getX() + getWidth() / 2, y + TOKEN + 2 + line * 7, 0.75f, isHoveredOrFocused() ? Ui.WHITE : Ui.TEXT, false);
 			}
-		}
-
-		@Override
-		protected void updateWidgetNarration(NarrationElementOutput output) {
-			defaultButtonNarrationText(output);
 		}
 	}
 
