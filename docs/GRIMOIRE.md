@@ -282,8 +282,9 @@ nothing changes in your grimoire, unless you press a button for it.
     player's menu): the choice is there again. Click the right players, or *Ask* again, and *Work it out*: the new
     answer takes the place of the old one. Until then the old answer is out of sight and can't be sent; click their
     line in the list below to get it back. A choice with nothing to tell (a Poisoner's, a Monk's, a Professor's) can be
-    worked out again the same way: what the first one left under **To apply** goes. Once you have applied some of it,
-    or told them, it says that they have acted already and waits for *Do it anyway*; what you applied stays.
+    worked out again the same way: what the first one left under **To apply** goes. Once you have applied or
+    dismissed some of it, or told them, it says that they have acted already and waits for *Do it anyway*; what you
+    applied stays.
     For someone who doesn't choose, *Their ability tonight* works their answer out afresh, after you have changed
     something it depends on.
   - **Someone who chooses a character** (a Gambler, a Courtier, a Pit-Hag): the same, and their answer needs the

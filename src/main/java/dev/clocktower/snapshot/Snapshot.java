@@ -173,7 +173,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** The ids of the characters in play, for choosing the Demon's bluffs: those players have or believe they have. */
+	/** The ids of the characters in play (had, believed, or the Drunk by its token), for the bluffs and the token picker. */
 	default Set<String> inPlay() {
 		return Set.of();
 	}
