@@ -612,6 +612,17 @@ class NightHelperTest {
 		assertEquals(2, state().prompt().seat());
 	}
 
+	/** A character the mod runs, with nothing to do tonight: dead by hand on the first night, whose order they aren't in. */
+	@Test
+	void theHelperKeepsItsPlaceWhenARavenkeeperIsOpenedOnTheFirstNight() {
+		begin("tb", "ravenkeeper", "poisoner", "washerwoman", "imp", "investigator");
+		controller.handleAction(host, new Action.Kill(1, false));
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).getLast().startsWith("Player1: by hand."));
+		assertEquals("character:2:poisoner", current());
+		assertEquals(2, state().prompt().seat());
+	}
+
 	@Test
 	void theHelperGoesOnToWhoeverNewlyHasToWakeAfterTheLastStep() {
 		for (boolean byHand : new boolean[] {false, true}) {

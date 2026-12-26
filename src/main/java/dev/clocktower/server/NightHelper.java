@@ -316,14 +316,16 @@ final class NightHelper {
 
 	/**
 	 * Opens the prompt of a player's ability for the Storyteller: what it asks for now, or, for a character the mod
-	 * doesn't run, a prompt to run it by hand. At night the helper turns to them, unless they have no step tonight, and
-	 * an answer that needs no choice is worked out afresh (the prompt closes then: nothing is left to work out). A choice
-	 * whose answer still waits is open to be made again ({@link #answer}). Returns the prompt, with what may change their
-	 * answer.
+	 * doesn't run and for whoever has no step tonight, a prompt to run it by hand. At night the helper turns to whoever
+	 * has a step, and an answer that needs no choice is worked out afresh (the prompt closes then: nothing is left to
+	 * work out). A choice whose answer still waits is open to be made again ({@link #answer}). Returns the prompt, with
+	 * what may change their answer.
 	 */
 	Snapshot.Prompt open(Seat seat) {
 		boolean night = game.phase().isNight();
-		Optional<AbilityPrompt> ability = night ? runner.nightPrompt(seat.id())
+		RoleDefinition shown = seat.shownRole();
+		boolean noStep = night && (shown == null || tonight(stepOf(seat)).isEmpty());
+		Optional<AbilityPrompt> ability = noStep ? Optional.empty() : night ? runner.nightPrompt(seat.id())
 			: game.phase() == Phase.DAY ? runner.dayPrompt(seat.id()) : Optional.empty();
 		List<String> warnings = new ArrayList<>(night ? runner.wakeWarnings(seat.id()) : List.of());
 		// What may change what they learn (poisoned, drunk, the Vortox, the Spy...). A choice to make: only what stops
@@ -331,13 +333,12 @@ final class NightHelper {
 		warnings.addAll(ability.map(AbilityPrompt::needsChoice).orElse(true) ? Caveats.ownState(game, seat) : Caveats.of(game, seat));
 		if (ability.isEmpty()) {
 			// (What the night sheet says about it is on its night card and in the night tabs; it isn't repeated here.)
-			RoleDefinition shown = seat.shownRole();
 			Snapshot.Prompt byHand = new Snapshot.Prompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"), "By hand",
 				0, 0, true, false, 0, false, warnings);
+			if (noStep) {
+				return byHand;
+			}
 			if (night) {
-				if (shown == null || tonight(stepOf(seat)).isEmpty()) {
-					return byHand;
-				}
 				current = stepOf(seat);
 			}
 			prompt = byHand;
