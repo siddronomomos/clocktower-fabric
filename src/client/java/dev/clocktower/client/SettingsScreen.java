@@ -2,6 +2,7 @@ package dev.clocktower.client;
 
 import com.google.gson.JsonObject;
 import dev.clocktower.action.Action;
+import dev.clocktower.action.NumberSetting;
 import dev.clocktower.action.SettingsChange;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
@@ -134,16 +135,16 @@ final class SettingsScreen extends Screen {
 
 		// Left: the voting clock, the day, and the clock's look.
 		int y = heading("Voting clock", left, top);
-		EditBox moveSeconds = field("Move to a player (s)", left, y, columnW, CircleNumber.format(section("vote"), "moveSeconds"));
+		EditBox moveSeconds = field(NumberSetting.MOVE_SECONDS, left, y, columnW);
 		y += row;
-		EditBox pauseSeconds = field("Stop at a player (s)", left, y, columnW, CircleNumber.format(section("vote"), "pauseSeconds"));
+		EditBox pauseSeconds = field(NumberSetting.PAUSE_SECONDS, left, y, columnW);
 		y += row;
-		EditBox countdownSeconds = field("Countdown (s)", left, y, columnW, CircleNumber.format(section("vote"), "countdownSeconds"));
+		EditBox countdownSeconds = field(NumberSetting.COUNTDOWN_SECONDS, left, y, columnW);
 		y += row;
 		y = heading("Day (minutes, 0 = no limit)", left, y + sectionGap);
-		EditBox discussionMinutes = field("Discussion", left, y, columnW, CircleNumber.format(section("day"), "discussionMinutes"));
+		EditBox discussionMinutes = field(NumberSetting.DISCUSSION_MINUTES, left, y, columnW);
 		y += row;
-		EditBox nominationMinutes = field("Nominations", left, y, columnW, CircleNumber.format(section("day"), "nominationMinutes"));
+		EditBox nominationMinutes = field(NumberSetting.NOMINATION_MINUTES, left, y, columnW);
 		y += row;
 		y = heading("Clock in the world", left, y + sectionGap);
 		int leftEnd = choice("Hands and hub", left, y, columnW, () -> drawnClock ? "Drawn" : "Blocks",
@@ -164,7 +165,7 @@ final class SettingsScreen extends Screen {
 		y = choice("Style", right, y, columnW, () -> label(deathStyles, deathStyle), () -> description(deathStyles, deathStyle),
 			() -> deathStyle = next(deathStyles, deathStyle));
 		y = heading("Circle", right, y + sectionGap);
-		EditBox radius = field("Radius (0 = fit)", right, y, columnW, CircleNumber.format(section("circle"), "radius"));
+		EditBox radius = field(NumberSetting.RADIUS, right, y, columnW);
 		y += row;
 		swatches.add(new Swatch(right + columnW - BLOCK_W - 12, y + (fieldH - 8) / 2, () -> cushion));
 		y = choice("Cushions", right, y, columnW, () -> colourName(cushion), () -> "The colour of a living player's cushion. Click for the next one.",
@@ -213,12 +214,11 @@ final class SettingsScreen extends Screen {
 		return y + row;
 	}
 
-	private EditBox field(String label, int x, int y, int columnW, String value) {
-		boolean wide = !value.matches("[0-9.]*");
-		int w = wide ? BLOCK_W : FIELD_W;
-		labels.add(new Label(Ui.fit(label, columnW - w - 6), x, y + (fieldH - 8) / 2, Ui.TEXT));
-		EditBox box = new EditBox(font, x + columnW - w, y, w, fieldH, Component.literal(label));
-		box.setValue(value);
+	/** A number's box, with the setting as it is now in it. */
+	private EditBox field(NumberSetting setting, int x, int y, int columnW) {
+		labels.add(new Label(Ui.fit(setting.label(), columnW - FIELD_W - 6), x, y + (fieldH - 8) / 2, Ui.TEXT));
+		EditBox box = new EditBox(font, x + columnW - FIELD_W, y, FIELD_W, fieldH, Component.literal(setting.label()));
+		box.setValue(CircleNumber.format(section(setting.section()), setting.key()));
 		addRenderableWidget(box);
 		return box;
 	}

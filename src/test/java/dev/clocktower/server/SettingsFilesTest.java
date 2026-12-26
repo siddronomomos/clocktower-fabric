@@ -5,14 +5,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.clocktower.action.Action;
+import dev.clocktower.action.NumberSetting;
 import dev.clocktower.action.SettingsChange;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -226,6 +229,44 @@ class SettingsFilesTest {
 					section.getName() + "." + part.getName());
 			}
 		}
+	}
+
+	@Test
+	void everyNumberAChangeCanHoldHasItsBoxAndItsRange() {
+		Set<String> numbers = new HashSet<>();
+		for (RecordComponent section : SettingsChange.class.getRecordComponents()) {
+			for (RecordComponent part : section.getType().getRecordComponents()) {
+				if (part.getType() == Double.class) {
+					numbers.add(section.getName() + "." + part.getName());
+				}
+			}
+		}
+		Set<String> known = new HashSet<>();
+		for (NumberSetting setting : NumberSetting.values()) {
+			known.add(setting.section() + "." + setting.key());
+		}
+		assertEquals(numbers, known);
+	}
+
+	@Test
+	void theFilesNumbersAreTakenFromOneEndOfTheirRangeToTheOtherAndNoFurther() {
+		for (NumberSetting setting : NumberSetting.values()) {
+			NumberSetting.Range range = setting.range();
+			assertEquals(List.of(), problemsWith(setting, range.from()), setting + ": its lowest");
+			assertEquals(List.of(), problemsWith(setting, range.to()), setting + ": its highest");
+			for (double outside : new double[] {range.from() - 0.01, range.to() + 0.01}) {
+				List<String> problems = problemsWith(setting, outside);
+				assertEquals(1, problems.size(), setting + ": " + outside);
+				assertTrue(problems.getFirst().startsWith("settings.json: \"" + setting.key() + "\" " + range.rule() + "; using "), problems.getFirst());
+			}
+		}
+	}
+
+	/** What is wrong with a settings file that holds only this number. */
+	private static List<String> problemsWith(NumberSetting setting, double number) {
+		List<String> problems = new ArrayList<>();
+		Settings.parse("{\"" + setting.section() + "\": {\"" + setting.key() + "\": " + number + "}}", problems);
+		return problems;
 	}
 
 	@Test

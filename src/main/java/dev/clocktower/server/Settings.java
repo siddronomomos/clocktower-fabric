@@ -8,6 +8,8 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import dev.clocktower.action.NumberSetting;
+import dev.clocktower.action.NumberSetting.Range;
 import dev.clocktower.action.SettingsChange;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,6 +59,9 @@ import java.util.regex.Pattern;
 public record Settings(Circle circle, Vote vote, Day day, boolean executionAnimation, String executionStyle,
                        NightDeaths nightDeaths, boolean drawnClock, Town town) {
 	public static final String FILE_NAME = "settings.json";
+	/** Where a place in the world can be, along the ground and up from it. */
+	private static final Range ACROSS = new Range(-3.0e7, 3.0e7);
+	private static final Range HEIGHT = new Range(-2048, 2048);
 	private static final Pattern BLOCK_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 	/** Writes the files, and turns a change into JSON: a NaN or an infinity as typed, for the checks to refuse. */
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
@@ -301,24 +306,24 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		Circle circle = new Circle(
 			bool(c, "placed", dc.placed()),
 			block(c, "dimension", dc.dimension(), problems),
-			number(c, "x", dc.x(), -3.0e7, 3.0e7, problems),
-			number(c, "y", dc.y(), -2048, 2048, problems),
-			number(c, "z", dc.z(), -3.0e7, 3.0e7, problems),
-			number(c, "radius", dc.radius(), 0, 64, problems),
+			number(c, "x", dc.x(), ACROSS, problems),
+			number(c, "y", dc.y(), HEIGHT, problems),
+			number(c, "z", dc.z(), ACROSS, problems),
+			number(c, NumberSetting.RADIUS, dc.radius(), problems),
 			colour(c, "cushion", dc.cushion(), problems),
 				colour(c, "deadCushion", dc.deadCushion(), problems),
 				places(c, "seats", problems),
 				places(c, "homes", problems));
 		// Older files have one "secondsPerPlayer": 60% of it moving, the rest stopped.
 		double legacy = v.has("secondsPerPlayer") && !v.has("moveSeconds")
-			? number(v, "secondsPerPlayer", 1.0, 0.25, 20, problems) : -1;
+			? number(v, "secondsPerPlayer", 1.0, new Range(0.25, 20), problems) : -1;
 		Vote vote = new Vote(
-			legacy > 0 ? legacy * 0.6 : number(v, "moveSeconds", d.vote().moveSeconds(), 0.1, 10, problems),
-			legacy > 0 ? legacy * 0.4 : number(v, "pauseSeconds", d.vote().pauseSeconds(), 0, 10, problems),
-			(int) number(v, "countdownSeconds", d.vote().countdownSeconds(), 0, 10, problems));
+			legacy > 0 ? legacy * 0.6 : number(v, NumberSetting.MOVE_SECONDS, d.vote().moveSeconds(), problems),
+			legacy > 0 ? legacy * 0.4 : number(v, NumberSetting.PAUSE_SECONDS, d.vote().pauseSeconds(), problems),
+			(int) number(v, NumberSetting.COUNTDOWN_SECONDS, d.vote().countdownSeconds(), problems));
 		Day day = new Day(
-			number(dy, "discussionMinutes", d.day().discussionMinutes(), 0, 60, problems),
-			number(dy, "nominationMinutes", d.day().nominationMinutes(), 0, 60, problems));
+			number(dy, NumberSetting.DISCUSSION_MINUTES, d.day().discussionMinutes(), problems),
+			number(dy, NumberSetting.NOMINATION_MINUTES, d.day().nominationMinutes(), problems));
 		String style = e.has("style") ? text(e, "style") : d.executionStyle();
 		if (!ExecutionStyle.settingValues().contains(style)) {
 			problems.add(FILE_NAME + ": \"style\" must be one of " + String.join(", ", ExecutionStyle.settingValues())
@@ -381,10 +386,10 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	private static Door door(JsonElement e, String what, List<String> problems) {
 		if (e instanceof JsonObject o && o.has("x") && o.has("y") && o.has("z")) {
 			List<String> found = new ArrayList<>();
-			double x = number(o, "x", 0, -3.0e7, 3.0e7, found);
-			double y = number(o, "y", 0, -2048, 2048, found);
-			double z = number(o, "z", 0, -3.0e7, 3.0e7, found);
-			int width = (int) Math.round(number(o, "width", 1, 1, WIDEST_DOOR, found));
+			double x = number(o, "x", 0, ACROSS, found);
+			double y = number(o, "y", 0, HEIGHT, found);
+			double z = number(o, "z", 0, ACROSS, found);
+			int width = (int) Math.round(number(o, "width", 1, new Range(1, WIDEST_DOOR), found));
 			String inside = o.has("inside") ? text(o, "inside") : "";
 			if (found.isEmpty() && SIDES.contains(inside)) {
 				return new Door(x, y, z, inside, width);
@@ -567,14 +572,14 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			}
 			if (e instanceof JsonObject p && p.has("x") && p.has("y") && p.has("z")) {
 				List<String> found = new ArrayList<>();
-				double x = number(p, "x", 0, -3.0e7, 3.0e7, found);
-				double y = number(p, "y", 0, -2048, 2048, found);
-				double z = number(p, "z", 0, -3.0e7, 3.0e7, found);
+				double x = number(p, "x", 0, ACROSS, found);
+				double y = number(p, "y", 0, HEIGHT, found);
+				double z = number(p, "z", 0, ACROSS, found);
 				if (found.isEmpty()) {
 					Pos pos = new Pos(x, y, z);
 					if (p.has("yaw")) {
 						// The way a home's player looks on arriving. A wrong one is only left out: the spot stands.
-						double yaw = number(p, "yaw", 0, -360, 360, found);
+						double yaw = number(p, "yaw", 0, new Range(-360, 360), found);
 						if (found.isEmpty()) {
 							pos = pos.facing(yaw);
 						} else {
@@ -640,19 +645,23 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		}
 	}
 
-	private static double number(JsonObject o, String key, double fallback, double min, double max, List<String> problems) {
+	private static double number(JsonObject section, NumberSetting setting, double fallback, List<String> problems) {
+		return number(section, setting.key(), fallback, setting.range(), problems);
+	}
+
+	private static double number(JsonObject o, String key, double fallback, Range range, List<String> problems) {
 		if (!o.has(key)) {
 			return fallback;
 		}
 		try {
 			double value = o.get(key).getAsDouble();
-			if (Double.isFinite(value) && value >= min && value <= max) {
+			if (range.holds(value)) {
 				return value;
 			}
 		} catch (RuntimeException ignored) {
 			// reported below
 		}
-		problems.add(FILE_NAME + ": \"" + key + "\" must be a number from " + fmt(min) + " to " + fmt(max) + "; using " + fmt(fallback) + ".");
+		problems.add(FILE_NAME + ": \"" + key + "\" " + range.rule() + "; using " + NumberSetting.words(fallback) + ".");
 		return fallback;
 	}
 
@@ -697,9 +706,5 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 		}
 		problems.add(FILE_NAME + ": \"" + key + "\" must be a colour (" + String.join(", ", CUSHION_COLOURS) + "); using " + fallback + ".");
 		return fallback;
-	}
-
-	private static String fmt(double d) {
-		return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
 	}
 }
