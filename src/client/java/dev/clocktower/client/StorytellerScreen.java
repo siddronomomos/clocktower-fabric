@@ -32,7 +32,8 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>left click selects them; by day, with no vote and no ability open, a left click on another player then
  *       records that the first nominated the second;</li>
- *   <li>left click on the top quarter puts the shroud on (kills; at night, first asks how they died) or
+ *   <li>while an ability waits for players, left click anywhere on a player picks them for it, or unpicks them;</li>
+ *   <li>otherwise, left click on the top quarter puts the shroud on (kills; at night, first asks how they died) or
  *       takes it off (revives);</li>
  *   <li>left click on the middle of a dead player's shroud puts the vote token on (their ghost vote is spent), or
  *       takes it off;</li>

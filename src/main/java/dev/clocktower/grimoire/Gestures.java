@@ -216,9 +216,10 @@ public final class Gestures {
 	}
 
 	/**
-	 * The Storyteller: an exile call being made takes any click; after the game a click reveals; by day, with a player
-	 * picked up and no vote or prompt, the others carry the hand; then a dead player's vote token, the top quarter (the
-	 * shroud), the open prompt's picks; else the player is picked up, or put down.
+	 * The Storyteller. Some clicks take the whole token, so that nobody is shrouded by mistake: the exile call being made;
+	 * after the game the reveal; by day, with a player picked up and no vote or prompt, the nomination (the others carry
+	 * the hand); and the picks of an open prompt that takes players. Else it matters where on the token it is: a dead
+	 * player's vote token, or the top quarter (the shroud); anywhere else the player is picked up, or put down.
 	 */
 	private static SeatClick storyteller(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
 		boolean shift) {
@@ -240,9 +241,19 @@ public final class Gestures {
 		}
 		boolean nominates = up != null && up != id && canNominate(state, phase) && prompt == null;
 		if (nominates) {
-			// Wherever on their token the click lands, they are nominated (never shrouded by mistake).
 			return new SeatClick(new Does.SendAndPutDown(new Action.Nominate(up, id)),
 				List.of("Click: " + name(state.seats(), up) + " nominates " + seat.name(), REST), Offer.HAND);
+		}
+		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
+			List<Integer> picks = new ArrayList<>(held.picks());
+			if (picks.remove(Integer.valueOf(id))) {
+				return new SeatClick(new Does.Picks(picks), List.of("Click: unpick them", REST), Offer.NONE);
+			}
+			if (picks.size() < prompt.max()) {
+				picks.add(id);
+				return new SeatClick(new Does.Picks(picks), List.of("Click: pick them", REST), Offer.NONE);
+			}
+			return new SeatClick(new Does.Nothing(), List.of(REST), Offer.NONE);
 		}
 		// The vote token's place lies mostly in the top quarter: a click there is for the vote token, not the shroud under it.
 		if (voteToken && !seat.alive() && shrouds) {
@@ -256,17 +267,6 @@ public final class Gestures {
 				: shift ? new Does.Send(new Action.Kill(id, true))
 				: phase == Phase.DAY ? new Does.Send(new Action.Kill(id, false)) : new Does.Ask(id);
 			return new SeatClick(does, shroud(seat, phase), seat.alive() ? Offer.SHROUD : Offer.NONE);
-		}
-		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
-			List<Integer> picks = new ArrayList<>(held.picks());
-			if (picks.remove(Integer.valueOf(id))) {
-				return new SeatClick(new Does.Picks(picks), List.of("Click: unpick them", REST), Offer.NONE);
-			}
-			if (picks.size() < prompt.max()) {
-				picks.add(id);
-				return new SeatClick(new Does.Picks(picks), List.of("Click: pick them", REST), Offer.NONE);
-			}
-			return new SeatClick(new Does.Nothing(), List.of(REST), Offer.NONE);
 		}
 		return new SeatClick(up != null && up == id ? new Does.PutDown() : new Does.PickUp(id), menu(state, phase), Offer.NONE);
 	}

@@ -93,6 +93,12 @@ class GesturesTest {
 		return new Gestures.Held(null, null, List.of(seats));
 	}
 
+	/** Whether an ability the mod works out waits for players, in a game that isn't over. */
+	private static boolean takesPicks(Snapshot state) {
+		Snapshot.Prompt prompt = state.prompt();
+		return prompt != null && prompt.automatic() && prompt.max() > 0 && state.phase() != Phase.ENDED;
+	}
+
 	/** A left click on a seat in the grimoire of whoever the state is for. */
 	private static Gestures.SeatClick click(Snapshot state, int seat, Gestures.Held held, boolean top, boolean voteToken, boolean shift) {
 		return Gestures.seatClick(state, state.role(), seat(state, seat), held, top, voteToken, shift);
@@ -229,6 +235,8 @@ class GesturesTest {
 		Snapshot first = t.state();
 		t.act(new Action.Next());
 		t.act(new Action.Next());
+		// (The Imp's step waits for a player: a click would pick.)
+		t.act(new Action.ClosePrompt());
 		Snapshot next = t.state();
 		assertEquals(Phase.FIRST_NIGHT, first.phase());
 		assertEquals(Phase.NIGHT, next.phase());
@@ -350,11 +358,41 @@ class GesturesTest {
 		assertSeatClick(new Gestures.Does.PickUp(2), NIGHT_MENU, Gestures.Offer.NONE, click(state, 2, NOBODY));
 	}
 
+	/** Also where the shroud and the vote token go: nobody is killed, revived or loses their ghost vote by mistake. */
 	@Test
-	void withAnAbilityOpenTheTopQuarterStillShrouds() {
-		Snapshot state = Nights.byDayAPrompt().state();
+	void withAnAbilityOpenAClickAnywhereOnATokenPicksThePlayer() {
+		Table t = Nights.byDayAPrompt();
+		t.act(new Action.Kill(3, true));
+		Snapshot state = t.state();
+		assertFalse(seat(state, 3).alive());
+		assertTrue(takesPicks(state), "the Slayer's shot waits for a player");
+		for (int id : new int[] {3, 4}) {
+			for (boolean top : new boolean[] {false, true}) {
+				for (boolean voteToken : new boolean[] {false, true}) {
+					for (boolean shift : new boolean[] {false, true}) {
+						assertSeatClick(new Gestures.Does.Picks(List.of(id)), PICK, Gestures.Offer.NONE,
+							click(state, id, NOBODY, top, voteToken, shift));
+						assertSeatClick(new Gestures.Does.Picks(List.of()), UNPICK, Gestures.Offer.NONE,
+							click(state, id, picks(id), top, voteToken, shift));
+						assertSeatClick(new Gestures.Does.Nothing(), List.of(REST), Gestures.Offer.NONE,
+							click(state, id, picks(5), top, voteToken, shift));
+					}
+				}
+			}
+		}
+		t.act(new Action.ClosePrompt());
 		assertSeatClick(new Gestures.Does.Send(new Action.Kill(4, false)), List.of("Click: shroud (kill)", SHIFT, REST),
-			Gestures.Offer.SHROUD, click(state, 4, NOBODY, true, false, false));
+			Gestures.Offer.SHROUD, click(t.state(), 4, NOBODY, true, false, false));
+	}
+
+	@Test
+	void withAnAbilityOpenThatTakesNoPlayerTheTopQuarterStillShrouds() {
+		Snapshot byHand = Nights.byDayAHandRunPrompt().state();
+		assertSeatClick(new Gestures.Does.Send(new Action.Kill(4, false)), List.of("Click: shroud (kill)", SHIFT, REST),
+			Gestures.Offer.SHROUD, click(byHand, 4, NOBODY, true, false, false));
+		Snapshot courtier = Nights.theCourtier().state();
+		assertSeatClick(new Gestures.Does.Ask(2), List.of("Click: shroud (choose how they died)", SHIFT, REST), Gestures.Offer.SHROUD,
+			click(courtier, 2, NOBODY, true, false, false));
 	}
 
 	@Test
@@ -528,15 +566,36 @@ class GesturesTest {
 	}
 
 	/**
-	 * Every seat in every night of {@link Nights} but those after the game, with nobody picked up: a click on a living
-	 * player's top quarter shrouds them, by day at once and at night after asking how they died; a click on a dead
-	 * player's vote token's place marks their ghost vote used, or gives it back.
+	 * Every place on every seat in every night of {@link Nights} where an ability waits for players, with nobody and with
+	 * each player picked up: a click there picks the player, and the seat shows the mouse nothing.
+	 */
+	@Test
+	void inEveryNightAClickPicksWhileAnAbilityWaitsForPlayers() throws ReflectiveOperationException {
+		int waiting = 0;
+		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
+			Snapshot state = night.getValue().state();
+			if (!takesPicks(state)) {
+				continue;
+			}
+			waiting++;
+			for (Place place : everyPlace(state)) {
+				assertEquals(new Gestures.SeatClick(new Gestures.Does.Picks(List.of(place.seat().id())), PICK, Gestures.Offer.NONE),
+					place.click(state), night.getKey() + ": " + place);
+			}
+		}
+		assertTrue(waiting > 5, waiting + " nights");
+	}
+
+	/**
+	 * Every seat in every night of {@link Nights} but those after the game and those where an ability waits for players,
+	 * with nobody picked up: a click on a living player's top quarter shrouds them, by day at once and at night after
+	 * asking how they died; a click on a dead player's vote token's place marks their ghost vote used, or gives it back.
 	 */
 	@Test
 	void inEveryNightTheTopQuarterShroudsAndTheVoteTokensPlaceMarksTheGhostVote() throws ReflectiveOperationException {
 		for (Map.Entry<String, Table> night : Nights.all().entrySet()) {
 			Snapshot state = night.getValue().state();
-			if (state.phase() == Phase.ENDED) {
+			if (state.phase() == Phase.ENDED || takesPicks(state)) {
 				continue;
 			}
 			boolean day = state.phase() == Phase.DAY;
