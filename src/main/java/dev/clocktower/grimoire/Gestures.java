@@ -268,7 +268,7 @@ public final class Gestures {
 			}
 			return new SeatClick(new Does.Nothing(), List.of(REST), Offer.NONE);
 		}
-		return new SeatClick(up != null && up == id ? new Does.PutDown() : new Does.PickUp(id), menu(phase), Offer.NONE);
+		return new SeatClick(up != null && up == id ? new Does.PutDown() : new Does.PickUp(id), menu(state, phase), Offer.NONE);
 	}
 
 	private static List<String> ended(Snapshot.Seat seat) {
@@ -281,9 +281,9 @@ public final class Gestures {
 			: "Click: remove the shroud (revive)", "Shift-click: the same, silently (no show, nothing said)", REST);
 	}
 
-	private static List<String> menu(Phase phase) {
-		return List.of(phase == Phase.DAY ? "Click: character, alignment, nominate"
-			: "Click: character and alignment" + (phase == Phase.SETUP ? "" : ", night card"), REST);
+	private static List<String> menu(Snapshot state, Phase phase) {
+		return List.of(canNominate(state, phase) ? "Click: character, alignment, nominate"
+			: "Click: character and alignment" + (phase.isNight() ? ", night card" : ""), REST);
 	}
 
 	/** The game's phase: setup, for a state that has none. */

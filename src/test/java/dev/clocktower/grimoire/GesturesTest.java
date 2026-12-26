@@ -298,7 +298,8 @@ class GesturesTest {
 		t.act(new Action.Nominate(1, 3));
 		Snapshot state = t.state();
 		assertNotNull(state.vote(), "a vote is on");
-		assertSeatClick(new Gestures.Does.PickUp(2), DAY_MENU, Gestures.Offer.NONE, click(state, 2, up(5)));
+		assertSeatClick(new Gestures.Does.PickUp(2), List.of("Click: character and alignment", REST), Gestures.Offer.NONE,
+			click(state, 2, up(5)));
 		noSeatCarriesTheHand(state, "the vote");
 	}
 
