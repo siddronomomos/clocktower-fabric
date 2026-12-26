@@ -746,8 +746,12 @@ public final class CircleStage implements Stage {
 		return show;
 	}
 
-	/** The end of the game: everyone watches it from where {@code place} puts them, a stand-in in their seat, until the game is closed. */
+	/**
+	 * The end of the game: everyone watches it from where {@code place} puts them, a stand-in in their seat, until the
+	 * game is closed. Whoever is at home is brought back for it: nobody is at home any more.
+	 */
 	void endingWatched(Function<SeatView, List<String>> place) {
+		atHome = false;
 		audience(new Playing(null, Long.MAX_VALUE), 0, place);
 	}
 

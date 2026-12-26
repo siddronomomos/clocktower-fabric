@@ -614,8 +614,16 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 	 */
 	private void theEnding() {
 		int seated = bots.size() + 1;
+		// It ends while everyone is at home: they are all brought to their seats to watch it.
+		onController(c -> c.handleAction(STORYTELLER, new Action.EveryoneHome()));
+		context.waitTicks(10);
 		onController(c -> c.handleAction(STORYTELLER, new Action.DeclareWinner("evil", null)));
 		context.waitTicks(CircleStage.tokensSettled(seated) + 10);
+		expectMode(me, "spectator", "watching the end of the game, brought from their home");
+		expectNear(me, x + 7.5, y + 3, z - 0.5, "at their own seat for the end of the game, brought from their home");
+		if (countTagged("ct_standin_s1") != 1) {
+			findings.add("the game ended while everyone was at home, but no stand-in sits in the player's seat");
+		}
 		// A face, what is on it, and the name under it.
 		if (countTagged("ct_seat_token") != seated * 3) {
 			findings.add("the game is over: expected " + seated * 3 + " parts of tokens over the seats, found " + countTagged("ct_seat_token"));

@@ -346,6 +346,57 @@ class NightDeathTest {
 		assertFalse(chat.lastState(players.get(0).id()).watching(), "told again when it is over");
 	}
 
+	/** Checks that everyone is brought to their own seat to watch the end of the game, a stand-in in each, by what has just run. */
+	private void assertEveryoneWatchesTheEndFromTheirSeat() {
+		for (int i = 1; i <= 5; i++) {
+			Actor player = players.get(i - 1);
+			assertFalse(commands.matching("execute as " + player.id() + " unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(),
+				player.name() + " is made a spectator");
+			assertFalse(commands.matching("execute as " + player.id() + " unless entity @s[tag=!ct_gm_survival,tag=!ct_gm_adventure,tag=!ct_gm_creative] in ").isEmpty(),
+				player.name() + " is put at their own seat");
+			assertTrue(chat.lastState(player.id()).watching(), player.name() + " sees it through the show's lens");
+		}
+	}
+
+	@Test
+	void theEndOfTheGameBringsEveryoneFromTheirHomesToTheirSeats() {
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.SetTownSpot("home", 1, false));
+		controller.handleAction(host, new Action.EveryoneHome());
+		commands.clear();
+		controller.handleAction(host, new Action.DeclareWinner("evil", null)); // at night, with everyone at home
+		ticks(1);
+		assertEveryoneWatchesTheEndFromTheirSeat();
+		for (int seat = 1; seat <= 5; seat++) {
+			assertEquals(1, commands.summons("ct_standin_s" + seat).size(), "a stand-in sits in seat " + seat);
+		}
+		// Taken back, it leaves them in the square: they sit down in the circle.
+		commands.clear();
+		controller.handleAction(host, new Action.CancelReveal());
+		players.forEach(player -> assertFalse(commands.seating(player.id()).isEmpty(), player.name()));
+	}
+
+	@Test
+	void sentHomeWhileTheEndOfTheGameWaitsForAnExecutionEveryoneIsInTheirSeatWhenItBegins() {
+		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));
+		controller.handleAction(host, new Action.SetTownSpot("home", 3, false));
+		controller.next(host); // day 1
+		controller.execute(host, chat.seat("Player4"), false, "axe"); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(20);
+		controller.handleAction(host, new Action.EveryoneHome());
+		commands.clear();
+		ticks(Execution.END - 21);
+		assertEveryoneWatchesTheEndFromTheirSeat();
+		commands.clear();
+		ticks(5);
+		for (Actor player : players) {
+			assertTrue(commands.matching("run tp " + player.id() + " ").isEmpty(), player.name() + " isn't sent home as the execution ends");
+			assertTrue(commands.seating(player.id()).isEmpty(), player.name() + " goes on watching");
+		}
+		assertTrue(commands.matching(whisked("ct_standin_s1")).isEmpty(), "and the stand-ins stay in their chairs");
+	}
+
 	@Test
 	void whileTheTownIsInTheSquareAShowEndsWithEveryoneSatDownThoughTheirSeatsHaveHomes() {
 		controller.handleAction(host, new Action.SetTownSpot("home", 0, false));

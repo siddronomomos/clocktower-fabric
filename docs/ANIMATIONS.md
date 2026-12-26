@@ -170,7 +170,7 @@ their seat is out of sight, and the seat keeps the look it had until they are se
 before the blow falls. When the show is over the stand-ins go and everyone sits down again, in the game mode they
 had. Shows that overlap are watched as one. Nobody who is at home (after *Everyone home*) is fetched to watch what
 happens in the square but the player the show is about, who watches it alone, then goes home again (or sits down, if
-their seat has no home spot).
+their seat has no home spot). The end of the game is for everyone: they are all brought back to their seats for it.
 
 ## The execution styles
 
@@ -278,9 +278,10 @@ model named `ct.angel`. The show plays when `"execution": {"animation": true}` (
 The end works as it does in the app, in the world, and grander. When the Storyteller says who won (*Reveal
 Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that show ends:
 
-- everyone becomes a spectator, free to fly round, with a stand-in in each chair, until the game is closed. They
-  watch from a step into the circle in front of their own seat, and the show turns them to what happens. Their
-  screens say **"Grimoire reveal"** for a moment: not who won, yet;
+- everyone becomes a spectator, free to fly round, with a stand-in in each chair, until the game is closed. Whoever is
+  at home is brought to their seat for it (and out of their home's voice group). They watch from a step into the
+  circle in front of their own seat, and the show turns them to what happens. Their screens say **"Grimoire reveal"**
+  for a moment: not who won, yet;
 - the clock goes, and **the grimoire itself comes up out of the floor** in the middle of the circle: a great book,
   shut, standing on its spine, with gold corners. It **falls open**. Light and letters pour out of it; there is
   writing on its pages, the mod's mark, and a red ribbon to keep the place;

@@ -396,8 +396,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     gives them that seat's home, and its voice group is "Seat 3's home". (`Controller.attachFiles`, `Settings.worldJson`,
     `Town.homeOf`)
 86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched, but the
-    player a show is about is, and watches it alone. The player a show is about has the show's own figure instead.
-    (`CircleStage.begins`)
+    player a show is about is, and watches it alone. The end of the game is everyone's: whoever is at home is brought
+    back to their seat for it. The player a show is about has the show's own figure instead. (`CircleStage.begins`,
+    `CircleStage.endingWatched`)
 87. **The end of the game is the Storyteller's to tell**, as in the app. A win (noticed by the mod and confirmed, or
     declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
     While an execution is being shown only the Storyteller knows it: the town learns it, from the chat and from their

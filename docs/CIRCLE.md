@@ -38,8 +38,8 @@ stays there for the next games, whoever runs them. Press it again to move the ci
   they see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere
   else. A **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. When the show
   is over they sit down again in their own game mode. Nobody at home is fetched to watch but the player the show is
-  about, who watches it alone, then goes home again (or sits down, if their seat has no home spot). See
-  [ANIMATIONS.md](ANIMATIONS.md).
+  about, who watches it alone, then goes home again (or sits down, if their seat has no home spot); for the end of the
+  game, everyone is. See [ANIMATIONS.md](ANIMATIONS.md).
 - When the game is closed, the circle is removed.
 
 ## Any map: seats and homes where you want them
@@ -62,9 +62,10 @@ beside a spot clears it.
   Chat, whoever walks through it at night is in that home's private voice group (see [VOICECHAT.md](VOICECHAT.md),
   which also covers the public places: a graveyard, a church..., in the same screen).
 - **Everyone home** sends every player with a home to it; the others stay put, and you're told who. Nobody is pulled back
-  to their seat until **Recall to the town square** (key **R**), which seats everyone again. Nothing moves home on its own. With Simple Voice
-  Chat, at night each player is also alone in their home's voice group, until they walk out of its door or the town
-  square (see [VOICECHAT.md](VOICECHAT.md)).
+  to their seat until **Recall to the town square** (key **R**), which seats everyone again, or the end of the game,
+  which brings everyone to watch it. Nothing moves home on its own. With Simple Voice Chat, at night each player is
+  also alone in their home's voice group, until they walk out of its door or the town square (see
+  [VOICECHAT.md](VOICECHAT.md)).
 - Minecraft's own **locator bar** (the dots where the experience bar is) shows every player which way the others are,
   through walls: at night it gives away who visits whom, and who you go to. While it is on, the first *Everyone home*
   of a game tells you so; clicking that line puts `/gamerule minecraft:locator_bar false` in your chat box. It is a rule

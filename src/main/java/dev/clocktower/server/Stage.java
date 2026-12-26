@@ -187,10 +187,11 @@ public interface Stage {
 	}
 
 	/**
-	 * The game is over, and the grimoire is about to be opened: everyone watches what follows as a spectator, with a
-	 * stand-in in each seat, and a token lies face down over each of these seats; and the {@code audience} read
-	 * across their screens that the game has ended. It lasts until the game is closed ({@link #clear}). Who won, and
-	 * who was who, are shown when the Storyteller says ({@link #gameOver}, {@link #reveal}).
+	 * The game is over, and the grimoire is about to be opened: everyone, brought back from their homes if they are there,
+	 * watches what follows as a spectator from their own seat, with a stand-in in each, and a token lies face down over
+	 * each of these seats; and the {@code audience} read across their screens that the game has ended. It lasts until the
+	 * game is closed ({@link #clear}). Who won, and who was who, are shown when the Storyteller says ({@link #gameOver},
+	 * {@link #reveal}).
 	 *
 	 * <p>While an execution is being shown, this waits until a tick before that show ends, and so do {@link #gameOver}
 	 * and {@link #reveal} if they are asked for meanwhile: they begin in that tick, in the order they were asked for. The
