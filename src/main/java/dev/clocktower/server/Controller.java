@@ -2762,6 +2762,7 @@ public final class Controller {
 			}
 		}
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
+		session.nightHelper.resume();
 
 		pushStates();
 		showStage();

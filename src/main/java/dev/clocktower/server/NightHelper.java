@@ -172,9 +172,15 @@ final class NightHelper {
 		goTo(next);
 	}
 
-	/** Back in the night after the ending is taken back, with the helper on no step: on to the first one still to do. */
+	/**
+	 * Something has happened that may have changed tonight's order (a death, a player back from the dead or gone, the
+	 * ending taken back). With the helper on none of its steps and no prompt open, it goes on to the first one still to do.
+	 */
 	void resume() {
-		if (game.phase().isNight() && current == null) {
+		if (prompt != null && game.findSeat(prompt.seat()).isEmpty()) {
+			prompt = null;
+		}
+		if (game.phase().isNight() && prompt == null && tonight(current).isEmpty()) {
 			advance();
 		}
 	}
@@ -228,10 +234,13 @@ final class NightHelper {
 	/**
 	 * A player learns which character they are. If the helper was on their step and the new character took it out of
 	 * tonight's order, the helper goes on as when a step is done: their new character's step comes in its own place, so
-	 * the Monk still protects before the Demon kills.
+	 * the Monk still protects before the Demon kills. An answer worked out for the character they had goes with it.
 	 */
 	void tellCharacter(Seat seat, RoleDefinition role) {
 		boolean onThem = playerOf(current).map(on -> on.id() == seat.id()).orElse(false);
+		if (!role.id().equals(seat.shownRole().id())) {
+			answers.remove(seat.id());
+		}
 		game.tellCharacter(seat.id(), role);
 		if (onThem && tonight(current).isEmpty()) {
 			advance();
@@ -307,9 +316,10 @@ final class NightHelper {
 
 	/**
 	 * Opens the prompt of a player's ability for the Storyteller: what it asks for now, or, for a character the mod
-	 * doesn't run, a prompt to run it by hand. At night the helper turns to them, and an answer that needs no choice is
-	 * worked out at once (the prompt closes then: nothing is left to work out). A choice whose answer still waits is open
-	 * to be made again ({@link #answer}). Returns the prompt as it was opened, with what may change their answer.
+	 * doesn't run, a prompt to run it by hand. At night the helper turns to them, unless they have no step tonight, and
+	 * an answer that needs no choice is worked out afresh (the prompt closes then: nothing is left to work out). A choice
+	 * whose answer still waits is open to be made again ({@link #answer}). Returns the prompt, with what may change their
+	 * answer.
 	 */
 	Snapshot.Prompt open(Seat seat) {
 		boolean night = game.phase().isNight();
@@ -322,18 +332,25 @@ final class NightHelper {
 		if (ability.isEmpty()) {
 			// (What the night sheet says about it is on its night card and in the night tabs; it isn't repeated here.)
 			RoleDefinition shown = seat.shownRole();
-			prompt = new Snapshot.Prompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"), "By hand",
+			Snapshot.Prompt byHand = new Snapshot.Prompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"), "By hand",
 				0, 0, true, false, 0, false, warnings);
-			if (night && shown != null) {
+			if (night) {
+				if (shown == null || tonight(stepOf(seat)).isEmpty()) {
+					return byHand;
+				}
 				current = stepOf(seat);
 			}
-			return prompt;
+			prompt = byHand;
+			return byHand;
 		}
 		AbilityPrompt p = ability.get();
 		Snapshot.Prompt opened = prompt(seat.id(), p, warnings);
 		prompt = opened;
 		if (night) {
 			current = stepOf(seat);
+			if (!p.needsChoice()) {
+				answers.remove(seat.id());
+			}
 			readyStep();
 			if (!p.needsChoice() && answers.containsKey(seat.id())) {
 				// Their answer is there already: nothing is left open to work out.
@@ -504,10 +521,12 @@ final class NightHelper {
 
 	/**
 	 * The Storyteller showed a player a card of their own where an answer was waiting for them: that answer is dropped,
-	 * and their step is done. (A card that only asks them to choose is not that.)
+	 * and their step is done. (A card that only asks them to choose is not that. Nor is one in the Storyteller's own
+	 * words while their choice is open again: it may be asking too.)
 	 */
 	void cardShown(Seat seat, InfoCard card) {
-		if (!card.asks() && answer(seat.id()).isPresent()) {
+		boolean mayAsk = card.asks() || card == InfoCard.CUSTOM && answer(seat.id()).isEmpty();
+		if (!mayAsk && answers.containsKey(seat.id())) {
 			told(seat);
 		}
 	}

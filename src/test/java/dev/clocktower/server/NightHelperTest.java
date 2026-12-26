@@ -571,6 +571,82 @@ class NightHelperTest {
 		assertEquals(List.of("Place \"Poisoned\" on Player5 (until dusk)"), toApply());
 	}
 
+	@Test
+	void whatTheyLearnOnACardOfTheStorytellersOwnTakesThePlaceOfAnAnswerWhoseChoiceIsOpenAgain() {
+		aFortuneTellersAnswerWaits();
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.ShowCard(1, "you_learn", List.of(Action.CardItem.word("Yes"))));
+		assertTrue(step("character:1:fortuneteller").done());
+		assertNull(pending(1));
+		assertEquals("character:2:poisoner", current());
+	}
+
+	@Test
+	void anAnswerWithNoChoiceIsWorkedOutAfreshWhenTheirAbilityIsOpenedAgain() {
+		controller.handleAction(host, new Action.GoToNightStep("character:1:empath"));
+		assertEquals("1", pending(1).brief());
+		controller.handleAction(host, new Action.SetTeam(2, "good"));
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertEquals("0", pending(1).brief());
+		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoner");
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertEquals(List.of("Poisoned (Poisoner)"), pending(1).caveats());
+	}
+
+	@Test
+	void anAnswerGoesWithTheCharacterItWasWorkedOutFor() {
+		controller.handleAction(host, new Action.GoToNightStep("character:1:empath"));
+		controller.handleAction(host, new Action.Assign(1, "chef"));
+		assertEquals("1", pending(1).brief(), "they still believe they are the Empath");
+		controller.handleAction(host, new Action.TellWhoTheyAre(1));
+		controller.handleAction(host, new Action.GoToNightStep("character:1:chef"));
+		assertEquals("0", pending(1).brief(), "the Chef's own");
+	}
+
+	@Test
+	void theHelperKeepsItsPlaceWhenSomeoneWithNoStepIsOpened() {
+		begin("tb", "soldier", "poisoner", "washerwoman", "imp", "investigator");
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).getLast().startsWith("Player1: by hand."));
+		assertEquals("character:2:poisoner", current());
+		assertEquals(2, state().prompt().seat());
+	}
+
+	@Test
+	void theHelperGoesOnToWhoeverNewlyHasToWakeAfterTheLastStep() {
+		for (boolean byHand : new boolean[] {false, true}) {
+			begin("tb", "imp", "ravenkeeper", "saint", "baron", "soldier");
+			controller.next(host);
+			controller.next(host); // night 2
+			assertEquals("character:1:imp", current());
+			if (byHand) {
+				controller.handleAction(host, new Action.MarkNightStep("character:1:imp", true));
+				assertNull(current(), "all done");
+				controller.handleAction(host, new Action.Kill(2, false));
+			} else {
+				controller.handleAction(host, new Action.WorkOut(1, List.of(2), List.of()));
+				assertNull(current(), "all done");
+				apply("Kill Player2");
+			}
+			assertEquals("character:2:ravenkeeper", current());
+			assertEquals(2, state().prompt().seat(), "with their choice open");
+		}
+	}
+
+	@Test
+	void theHelperGoesOnWhenWhoeverItIsOnLeavesTheNight() {
+		controller.addTraveller(host, UUID.randomUUID(), "Tess", "bureaucrat", "good");
+		int tess = chat.seat("Tess");
+		controller.handleAction(host, new Action.GoToNightStep("character:" + tess + ":bureaucrat"));
+		controller.handleAction(host, new Action.TravellerLeaves(tess));
+		assertEquals("character:2:poisoner", current());
+		controller.handleAction(host, new Action.AddFabled("angel"));
+		controller.handleAction(host, new Action.GoToNightStep("character:-1:angel"));
+		assertEquals("character:-1:angel", current());
+		controller.handleAction(host, new Action.RemoveFabled("angel"));
+		assertEquals("character:2:poisoner", current());
+	}
+
 	// ------------------------------------------------------------ Bad Moon Rising
 
 	/** Night 2 of a Bad Moon Rising game. */
