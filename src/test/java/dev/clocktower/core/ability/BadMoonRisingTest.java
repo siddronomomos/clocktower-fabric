@@ -271,6 +271,15 @@ class BadMoonRisingTest {
 	}
 
 	@Test
+	void aPukkasPoisonAppliedOnlyTheNextNightIsStillLastNights() {
+		Table t = Table.of("pacifist", "assassin", "chambermaid", "pukka", "innkeeper").start();
+		t.night(4, 1);
+		t.next().next();
+		t.applyAll();
+		assertEquals(List.of("Kill P1", "Remove \"Poisoned\" from P1", "Place \"Poisoned\" on P3"), texts(t.night(4, 3)));
+	}
+
+	@Test
 	void aPoisonedPukkaPoisonsAndKillsNobody() {
 		Table t = Table.of("pacifist", "assassin", "chambermaid", "pukka", "innkeeper").start();
 		t.nightApplied(4, 1);

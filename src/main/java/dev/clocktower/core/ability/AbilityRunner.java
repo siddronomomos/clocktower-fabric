@@ -63,7 +63,7 @@ public final class AbilityRunner implements GameListener {
 	private int nextSuggestionId = 1;
 	private final Map<Integer, AbilityContext.Expiry> tokenExpiry = new LinkedHashMap<>();
 	private final Map<Integer, Integer> tokenOwner = new HashMap<>();
-	/** The night each token an ability put down was put down in, or the last one before that day. */
+	/** The night each token an ability put down was suggested in, or the last one before that day. */
 	private final Map<Integer, Integer> tokenNight = new HashMap<>();
 	/** Suggestions that are alternatives to one another: applying one drops the rest. */
 	private final Map<Integer, Set<Integer>> alternatives = new HashMap<>();
@@ -75,6 +75,8 @@ public final class AbilityRunner implements GameListener {
 	private final Map<Integer, Integer> deaths = new HashMap<>();
 	/** Numbers abilities keep for later (the night a dead player's ability acts on). */
 	private final Map<String, Integer> numbers = new HashMap<>();
+	/** The night each suggestion was made in, or the last one before that day. */
+	private final Map<Integer, Integer> madeInNight = new HashMap<>();
 	/** The day each suggestion was made on, and for a token that lasts until a day's dusk, that day. */
 	private final Map<Integer, Integer> madeOnDay = new HashMap<>();
 	private final Map<Integer, Integer> tokenDuskDay = new HashMap<>();
@@ -340,6 +342,7 @@ public final class AbilityRunner implements GameListener {
 		Suggestion suggestion = new Suggestion(nextSuggestionId++, text, effect);
 		pending.put(suggestion.id(), suggestion);
 		fresh.add(suggestion);
+		madeInNight.put(suggestion.id(), game.night());
 		madeOnDay.put(suggestion.id(), game.day());
 		return suggestion;
 	}
@@ -431,7 +434,7 @@ public final class AbilityRunner implements GameListener {
 					tokenDuskDay.put(token.id(), madeOnDay.getOrDefault(suggestionId, game.day()) + t.days());
 				}
 				tokenOwner.put(token.id(), t.ownerSeatId());
-				tokenNight.put(token.id(), game.night());
+				tokenNight.put(token.id(), madeInNight.getOrDefault(suggestionId, game.night()));
 			}
 			case Suggestion.RemoveTokens r -> r.tokenIds().forEach(this::removeTokenIfPresent);
 			case Suggestion.Kill k -> {
@@ -764,7 +767,7 @@ public final class AbilityRunner implements GameListener {
 		return actedTonight.keySet().stream().anyMatch(ability -> ability.startsWith(seatId + ":"));
 	}
 
-	/** Whether an ability put this token down tonight. */
+	/** Whether an ability put this token down for a choice made tonight: last night's may have been applied late. */
 	boolean putDownTonight(ReminderToken token) {
 		return game.phase().isNight() && Integer.valueOf(game.night()).equals(tokenNight.get(token.id()));
 	}
