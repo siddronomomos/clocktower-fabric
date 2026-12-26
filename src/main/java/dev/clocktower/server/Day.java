@@ -254,16 +254,12 @@ final class Day {
 	/**
 	 * A nomination was recorded: the last vote's numbers and the hands up to speak come down (a raised hand is a vote
 	 * now), and one made while the town still talks opens the nominations, with no announcement of its own.
-	 *
-	 * @return whether it opened them
 	 */
-	boolean nominated() {
+	void nominated() {
 		voteOpened();
-		if (part != Part.DISCUSSION) {
-			return false;
+		if (part == Part.DISCUSSION) {
+			begin(Part.NOMINATIONS, settings.get().day().nominationSeconds());
 		}
-		begin(Part.NOMINATIONS, settings.get().day().nominationSeconds());
-		return true;
 	}
 
 	/** A call for a Traveller's exile was recorded: the last vote's numbers and the hands up to speak come down. */

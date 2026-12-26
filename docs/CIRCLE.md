@@ -61,11 +61,11 @@ beside a spot clears it.
 - **Door**: their home's door, apart from that spot. Stand in the doorway and look into the house. With Simple Voice
   Chat, whoever walks through it at night is in that home's private voice group (see [VOICECHAT.md](VOICECHAT.md),
   which also covers the public places: a graveyard, a church..., in the same screen).
-- **Everyone home** sends every player with a home to it; the others stay put, and you're told who. Nobody is pulled back
-  to their seat until **Recall to the town square** (key **R**), which seats everyone again, or the end of the game,
-  which brings everyone to watch it. Nothing moves home on its own. With Simple Voice Chat, at night each player is
-  also alone in their home's voice group, until they walk out of its door or the town square (see
-  [VOICECHAT.md](VOICECHAT.md)).
+- **Everyone home** (in the cog's menu once a seat has a home) sends every player with a home to it; the others stay
+  put, and you're told who. Nobody is pulled back to their seat until **Recall to the town square** (key **R**), *Seats
+  on circle*, nominations or a vote, which seat everyone again, or the end of the game, which brings everyone to watch
+  it. Nothing moves home on its own. With Simple Voice Chat, at night each player is also alone in their home's voice
+  group, until they walk out of its door or the town square (see [VOICECHAT.md](VOICECHAT.md)).
 - Minecraft's own **locator bar** (the dots where the experience bar is) shows every player which way the others are,
   through walls: at night it gives away who visits whom, and who you go to. While it is on, the first *Everyone home*
   of a game tells you so; clicking that line puts `/gamerule minecraft:locator_bar false` in your chat box. It is a rule

@@ -148,14 +148,16 @@ class DayTest {
 
 		game.nominate(seat(1), seat(2));
 		told();
-		assertTrue(day.nominated(), "a nomination ends the discussion");
-		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 300), day.timer());
+		day.nominated();
+		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 300), day.timer(), "a nomination ends the discussion");
 		assertEquals(List.of(), told(), "no announcement of its own: the nomination says it");
 		assertFalse(day.wantsToSpeak(seat(3)), "a raised hand is a vote now");
 
 		day.cancelVote();
+		day.setTimer(60);
 		game.nominate(seat(3), seat(4));
-		assertFalse(day.nominated(), "nominations were open already");
+		day.nominated();
+		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 60), day.timer(), "nominations were open already: their time goes on");
 	}
 
 	@Test

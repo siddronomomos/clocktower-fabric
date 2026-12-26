@@ -82,7 +82,7 @@ and every Storyteller who runs a game in that world has the same town. You can a
 | Button | What happens |
 |---|---|
 | *Everyone home* (cog) | Each player is sent to the home spot of the seat they sit in, looking the way that spot keeps, and counts as inside their home: at night, alone in its group. Sent home by day, they are in no group until night falls. A player with no home spot stays where they stand but is at home all the same |
-| *Recall to the town square*, *Seats on circle*, nominations opening, and the end of the game as it begins in the square | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
+| *Recall to the town square*, *Seats on circle*, nominations opening, each nomination, the voting clock, and the end of the game as it begins in the square | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
 | *Teleport to them* (a player's menu, **[TP]** in the chat) | A player who is at home: you land on their home spot (beside them, facing them, if they stand on it), inside their home and in its group. Anyone else: you land beside them, looking at them (in front of their seat if they sit in the circle), inside whatever they are inside |
 | *Join their voice group* (a player's menu) | You join the group that player is in, without walking there |
 | *Let someone into their group…* (a player's menu) | Puts another player into that player's group, without their walking there |
@@ -90,7 +90,7 @@ and every Storyteller who runs a game in that world has the same town. You can a
 | *Follow* (middle-click, or the menu) | Whoever follows a player goes into every group that player joins, and leaves it with them. People watching can follow from the lobby too; one who takes a seat stops following, and is out of that group |
 | Someone joins a game under way (a substitute, a Traveller, an empty seat taken) | Taken where the others are: their seat, or its home if everyone is at home (at night, in its group) |
 | Someone leaves it (their seat emptied or given to a substitute, a Traveller who leaves) | They are inside nothing, and out of the group a door put them in |
-| The game ends | Clocktower's groups are removed |
+| The game is closed | Clocktower's groups are removed |
 
 A group you put someone in by hand (*Join*, *Let someone into*) is left alone by the doors: it lasts until you take
 them out, or the town square.

@@ -179,6 +179,33 @@ class VoiceTest {
 	}
 
 	@Test
+	void aGroupJoinedDuringTheEndingIsKeptAsWhoWonIsShown() {
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.DeclareWinner("evil", null));
+		UUID own = UUID.randomUUID();
+		voice.groupOf.put(p(1).id(), own);
+		controller.handleAction(host, new Action.ShowResult());
+		for (int i = 0; i < 200; i++) {
+			controller.tick();
+		}
+		assertEquals(Optional.of(own), voice.groupOf(p(1).id()));
+	}
+
+	/** Whatever brings everyone back to their seats by day takes them out of their voice groups, each time. */
+	@Test
+	void everyNominationAndTheClockBringEveryoneOutOfTheirGroups() {
+		controller.next(host); // day 1
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
+		controller.handleAction(host, new Action.CloseVote());
+		voice.groupOf.put(p(1).id(), UUID.randomUUID());
+		controller.nominate(host, chat.seat("Player3"), chat.seat("Player4"));
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "a second nomination");
+		voice.groupOf.put(p(1).id(), UUID.randomUUID());
+		controller.startClock(host);
+		assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "the clock");
+	}
+
+	@Test
 	void whoeverFollowsAPlayerGoesWithThemFromGroupToGroup() {
 		everyoneHome();
 		controller.follow(host, 2);

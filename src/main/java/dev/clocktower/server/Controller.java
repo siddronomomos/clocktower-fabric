@@ -499,12 +499,10 @@ public final class Controller {
 			}
 			RuleWarning.check(warnings, override);
 			session.game.nominate(nominator.id(), nominee.id(), true);
-			if (session.day.nominated()) {
-				seatForNominations();
-			}
+			session.day.nominated();
 			afterVoteOpened();
 			flush();
-			stage.seatEveryone(seatViews());
+			everyoneToTheSquare();
 			soundToEveryone(Stage.Sound.NOMINATION);
 		});
 	}
@@ -2013,12 +2011,12 @@ public final class Controller {
 			requireStoryteller(actor);
 			session.day.startNominations();
 			soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
-			seatForNominations();
+			everyoneToTheSquare();
 		});
 	}
 
-	/** Nominations are open: everyone takes their seat, out of the houses, and is kept there until dusk. */
-	private void seatForNominations() {
+	/** Everyone takes their seat, out of the houses and out of their voice groups. */
+	private void everyoneToTheSquare() {
 		stage.seatEveryone(seatViews());
 		session.town.toTownSquare(session.storyteller);
 	}
@@ -2040,7 +2038,7 @@ public final class Controller {
 					soundToEveryone(Stage.Sound.TIME_UP);
 					if (up.nominationsOpen()) {
 						soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
-						seatForNominations();
+						everyoneToTheSquare();
 					}
 					flush();
 				}
@@ -2087,7 +2085,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.day.startClock(!now);
-			stage.seatEveryone(seatViews());
+			everyoneToTheSquare();
 		});
 	}
 
@@ -2273,7 +2271,7 @@ public final class Controller {
 			applySettings(settings.withCircle(settings.circle().withoutCustomSeats()));
 			reply(actor, Line.Kind.FEEDBACK, "Every seat is on the circle again.");
 			flush();
-			stage.seatEveryone(seatViews());
+			everyoneToTheSquare();
 		});
 	}
 
