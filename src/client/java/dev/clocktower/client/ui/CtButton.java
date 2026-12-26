@@ -14,7 +14,7 @@ public final class CtButton extends ClickButton {
 	/** How the button looks. */
 	public enum Style {
 		NORMAL("button"),
-		/** The step that moves the game on (Dawn, Dusk, Start the clock). */
+		/** The step that moves the game on (Dawn, Dusk, Send characters). */
 		PRIMARY("button_primary"),
 		/** Kills, executions, ending the game. */
 		DANGER("button_danger");

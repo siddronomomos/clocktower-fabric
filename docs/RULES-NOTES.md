@@ -100,8 +100,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     proposed all the same, and applying that suggestion dismisses it. A hook that crashes is skipped and reported to
     the Storyteller. (`Game.confirmWin`, `Game.dismissWin`, `GameListener`)
 25. Character-specific win conditions are **suggestions** made by their ability, like any other (#44). The game goes
-    on, and the phase can advance, until the Storyteller applies one: that ends the game at once, as *Declare a
-    winner…* in the grimoire does. (`Suggestion.DeclareWin`, `Game.declareWinner`)
+    on, and the phase can advance, until the Storyteller applies one: that ends the game at once, as *Reveal Grimoire*
+    does once it is told who won. (`Suggestion.DeclareWin`, `Game.declareWinner`)
 
 ## Robustness
 
@@ -201,8 +201,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 51. **When the hand is back at the nominee, the vote is counted automatically**, with the usual rules (#14–16). The
     Storyteller can still *Count now* without the clock, or cancel the vote at any time. (`Day.tick`)
 52. **Seats in the world go clockwise seen from above, starting north of the centre**, the same order as the grimoire
-    screens, so the hand points at the same player in both. Players are seated when the game starts, at every
-    nomination and at dusk, and the Storyteller can *Seat everyone* at any time. (`CircleStage`)
+    screens, so the hand points at the same player in both. Players are seated when the game starts, at every nomination
+    and at dusk, and whenever the Storyteller presses *Recall to the town square*. (`CircleStage`)
 53. **Only public things are shown in the world:** dead players (grey cushion, ☠, and a vote token once their ghost
     vote is spent), the player marked for execution (glowing red cushion, ⚖), raised and counted hands, and the vote
     count. Characters and tokens never appear there. (`CircleStage.label`)
@@ -213,8 +213,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `settings.json`; 0 = no limit). When the discussion time is up, nominations open by themselves; the Storyteller can
     open them early, and recording a nomination opens them too. (`Day`)
 56. **During nominations everyone stays seated.** Once a second, anyone not riding their own seat is sat back down.
-    A player a show is about (they are watching it as a spectator) is left alone until it ends.
-    (`CircleStage.keepSeated`)
+    Anyone watching a show (as a spectator) is left alone until it ends. (`CircleStage.keepSeated`)
 57. **When the nomination time is up nothing happens on its own** except a bell: the Storyteller decides when to go to
     dusk. A nomination after the time is up is a warning the Storyteller can confirm.
 58. **Dusk executes the player marked for execution** (#18), and the execution animation plays for them.
@@ -222,8 +221,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 ## Screens and people
 
 59. **Everything the Storyteller does is in the grimoire.** Chat only carries announcements, private information and a
-    log. The few commands left are for players without the client mod, and `reload`. (`Action`, `ActionDispatcher`,
-    `ClocktowerCommands`, `ChatCommands`)
+    log. The few commands left are for players without the client mod, for the buttons in the chat, `hud` (what the
+    screen shows of the game) and `reload`. (`Action`, `ActionDispatcher`, `ClocktowerCommands`, `ChatCommands`)
 60. **People outside the game see only public facts about it:** who the Storyteller is and whether they're online, the
     phase, the number of players and the script. (`Snapshots.lobby`)
 61. **Taking over needs the Storyteller to be offline**, permission to host, and not being a player in that game. The
@@ -355,14 +354,14 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 79. **In a show, a stand-in takes the player's place, and the player watches as a spectator.** The stand-in is a
     mannequin with their skin; it is what gets struck, beheaded or burnt. The player's game mode is remembered with a
     tag on the player (`ct_gm_<mode>`), which survives leaving and server restarts, and is given back when the show
-    ends, when the game ends, when they are next seated, or when they join the server again. Someone who was already
-    a spectator stays one. While it plays, *Seat everyone* and *Everyone home* leave them watching; when it ends they
-    are seated, or sent home if everyone went home meanwhile. If their seat was emptied or given to a substitute while
-    it played, they only get their game mode back, where they are, and whoever holds the seat by then is seated in it
-    (left where they are if everyone is at home and the seat has a home: whoever takes a seat then is sent to its home
-    at once). Other players can't hurt or push the stand-in, and the voting clock at the centre is hidden during an
-    execution. (`Show.toSpectator`, `Show.fromSpectator`, `CircleStage.playerJoined`, `CircleStage.tick`,
-    `CircleStage.reseated`)
+    ends, when the game is closed, when they are next seated, or when they join the server again. Someone who was
+    already a spectator stays one. While it plays, *Recall to the town square* and *Everyone home* leave them watching;
+    when it ends they are seated, or sent home if everyone went home meanwhile. If their seat was emptied or given to a
+    substitute while it played, they only get their game mode back, where they are, and whoever holds the seat by then
+    is seated in it (left where they are if everyone is at home and the seat has a home: whoever takes a seat then is
+    sent to its home at once). Other players can't hurt or push the stand-in, and the voting clock at the centre is
+    hidden while a show plays. (`Show.toSpectator`, `Show.fromSpectator`, `CircleStage.playerJoined`,
+    `CircleStage.tick`, `CircleStage.reseated`)
 80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
     who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
     last one sits them down and brings back the name over their seat. (`Controller.revive`, `Revival.play`,

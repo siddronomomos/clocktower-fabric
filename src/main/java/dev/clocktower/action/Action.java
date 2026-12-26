@@ -406,7 +406,7 @@ public sealed interface Action {
 
 	/**
 	 * Something put on a night card, or in an answer to one: a "player" (their seat id), a "character" (its id) or a
-	 * "word". Any other kind is read as a word.
+	 * "word". Anything else is shown as a word, "grimoire" too: a screen can't put the Grimoire itself there.
 	 */
 	record CardItem(@SerializedName("k") String kind, @SerializedName("v") String value) {
 		public CardItem {
@@ -430,7 +430,7 @@ public sealed interface Action {
 			return of(PieceKind.WORD, text);
 		}
 
-		/** The kind it is read as. */
+		/** The kind it names; a word where it names none. */
 		public PieceKind pieceKind() {
 			return Arrays.stream(PieceKind.values()).filter(known -> written(known).equals(kind)).findFirst().orElse(PieceKind.WORD);
 		}

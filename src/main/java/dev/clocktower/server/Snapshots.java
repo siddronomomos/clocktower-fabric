@@ -180,7 +180,7 @@ public final class Snapshots {
 
 	/**
 	 * After the game, a seat whose character the Storyteller has shown to everyone carries it: the character, the
-	 * alignment, and (for the Drunk) the character whose reminder token made them it.
+	 * alignment, and what the reminder tokens beside it say.
 	 */
 	private static Snapshot.Revealed revealed(Controller.Session session, Seat seat) {
 		if (!session.revealedSeats.contains(seat.id()) || !seat.hasRole()) {

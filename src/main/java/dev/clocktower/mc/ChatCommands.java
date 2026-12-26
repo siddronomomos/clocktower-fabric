@@ -42,8 +42,7 @@ final class ChatCommands<S> {
 			.then(literal("vote")
 				.then(literal("yes").executes(c -> act.run(c, (ctl, a) -> ctl.vote(a, true))))
 				.then(literal("no").executes(c -> act.run(c, (ctl, a) -> ctl.vote(a, false)))))
-			// The buttons of the Storyteller's chat lines run these. The controller
-			// refuses them from anyone who isn't the Storyteller.
+			// The buttons of the Storyteller's chat lines run these. The controller refuses them from anyone else.
 			.then(literal("st")
 				.then(literal("tp").then(seat().executes(c -> action(c, new Action.TeleportTo(seatOf(c))))))
 				.then(literal("card").then(seat().executes(c -> action(c, new Action.OpenCard(seatOf(c))))))

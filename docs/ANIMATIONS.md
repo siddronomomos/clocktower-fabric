@@ -132,11 +132,11 @@ their skin. It is the stand-in that is beheaded, hanged, drowned, burnt or flatt
 - When it ends, the stand-in is gone, the player gets back the game mode they had (survival, adventure or creative),
   and is sat on their cushion again. If the Storyteller sent everyone home while it played, they go to their home
   instead, like everyone else.
-- Nobody is left a spectator by accident. If the game is ended in the middle of a show, its player gets their game
-  mode back at once. Someone who left the server during their show gets it back when they join again, whatever
+- Nobody is left a spectator by accident. If the game is closed in the middle of a show, everyone watching gets their
+  game mode back at once. Someone who left the server during their show gets it back when they join again, whatever
   happened to the game meanwhile. Someone whose seat was emptied or given to a substitute during a show gets it back
-  when the show ends, where they are, and it is whoever holds the seat by then who is sat on its cushion (nobody is,
-  if everyone was sent home and the seat has a home). A player who was already a spectator stays one.
+  when the show ends, where they are, and it is whoever holds the seat by then who is sat on its cushion (nobody is, if
+  everyone was sent home and the seat has a home). A player who was already a spectator stays one.
 - Other players can't hurt the stand-in or push it about, so nobody ends a show early with their fists.
 - An offline player's stand-in still plays its part. A name Minecraft can't look a skin up for gets the default skin.
 
@@ -238,8 +238,8 @@ When it plays is a setting, *Shown* in **Settings…** (the cog's menu, or key *
 
 - **At dawn** (the default): it plays when the day begins. If everyone was sent home, it waits until the Storyteller
   calls everyone to the town square, so they see it.
-- **By button**: it plays only when the Storyteller presses *Show night deaths* (under the circle by day). The
-  drawer also has *Show night deaths again*.
+- **By button**: it plays only when the Storyteller presses *Show night deaths* (under the circle by day). The cog's
+  menu also has *Show night deaths again*.
 
 Only deaths in the night count: a player killed by day, or executed, isn't shown again at the next dawn.
 

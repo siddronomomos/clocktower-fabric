@@ -74,7 +74,7 @@ public final class CircleStage implements Stage {
 	 * step with the seats the shows playing took.
 	 */
 	private final Map<Integer, SeatView> pendingSeats = new HashMap<>();
-	/** Whether everyone was last sent home (not seated): a show that ends then sends its player home after them. */
+	/** Whether everyone was last sent home (not seated): a show that ends then sends those it took home after them. */
 	private boolean atHome;
 
 	public CircleStage(Settings settings, Consumer<String> commands) {
@@ -441,7 +441,7 @@ public final class CircleStage implements Stage {
 		}
 		atHome = false;
 		for (SeatView seat : seats) {
-			// Someone watching a show about themselves stays a spectator: the show seats them when it ends.
+			// Someone watching a show stays a spectator: the show seats them when it ends.
 			if (seat.player() != null && !pendingSeats.containsKey(seat.seatId())) {
 				seat(seat);
 			}
@@ -464,7 +464,7 @@ public final class CircleStage implements Stage {
 		for (int i = 0; i < seats.size(); i++) {
 			SeatView seat = seats.get(i);
 			Settings.Pos home = c.home(i);
-			// Someone watching a show about themselves goes home when it ends.
+			// Someone watching a show goes home when it ends.
 			if (seat.player() == null || home == null || pendingSeats.containsKey(seat.seatId())) {
 				continue;
 			}
@@ -486,7 +486,7 @@ public final class CircleStage implements Stage {
 		for (SeatView seat : seats) {
 			int index = builtSeats.indexOf(seat.seatId());
 			if (seat.player() == null || index < 0 || pendingSeats.containsKey(seat.seatId())) {
-				continue; // offline, not in the circle, or being executed
+				continue; // offline, not in the circle, or watching a show
 			}
 			double[] place = seatPlace(index, builtSeats.size());
 			double[] p = {place[0], place[2]};
@@ -1057,7 +1057,7 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void clear() {
-		// A show cut short by the end of the game: whoever was watching their own gets their game mode back.
+		// Every show still playing is cut: whoever was watching one gets their game mode back.
 		for (SeatView seat : pendingSeats.values()) {
 			Show.fromSpectator(seat.player()).forEach(this::run);
 		}
@@ -1076,8 +1076,8 @@ public final class CircleStage implements Stage {
 	}
 
 	/**
-	 * Someone who left during a show about them comes back as a spectator. Unless that show is still running, they
-	 * get their game mode back at once: the game may have ended, or the server restarted, while they were away.
+	 * Someone who left during a show they were watching comes back as a spectator. Unless that show is still running,
+	 * they get their game mode back at once: the game may have ended, or the server restarted, while they were away.
 	 */
 	@Override
 	public void playerJoined(UUID player) {

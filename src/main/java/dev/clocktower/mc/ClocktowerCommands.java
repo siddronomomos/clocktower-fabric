@@ -24,9 +24,11 @@ import net.minecraft.server.permissions.PermissionLevel;
  * <ul>
  *   <li>{@code /clocktower}: opens the grimoire (or, without the client mod, says what's going on)</li>
  *   <li>{@code /clocktower me | circle | watch | vote yes|no}: for players without the client mod</li>
+ *   <li>{@code /clocktower hud}: turns the timer and the count on the screen off or on; {@code hud night} the
+ *       Storyteller's night row</li>
  *   <li>{@code /clocktower reload}: rereads the config folder; also works from the server console</li>
  *   <li>{@code /clocktower st ...}: what the buttons in the Storyteller's chat run (go to a player, open their night
- *       card, tick a night step off)</li>
+ *       card, lower their hand, tick a night step off, give the Minions or the Demon their information)</li>
  * </ul>
  *
  * <p>Only the single top-level {@code /clocktower} command is registered, so it

@@ -23,7 +23,7 @@ final class PassiveAbilities {
 				ctx.suggestToken("Drunk", ctx.owner(), TokenEffect.DRUNK, AbilityContext.Expiry.NEVER);
 				if (ctx.owner().shownRole().type() != CharacterType.TOWNSFOLK) {
 					ctx.game().tellStoryteller(ctx.owner().name() + " is the " + ctx.role().name()
-						+ " and should believe they are a Townsfolk. Set their believed character.");
+						+ " and should believe they are a Townsfolk: show them a \"You are\" card.");
 				}
 			}
 		};

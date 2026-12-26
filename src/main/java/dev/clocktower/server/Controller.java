@@ -968,7 +968,7 @@ public final class Controller {
 		});
 	}
 
-	/** Deals random characters, believed characters and bluffs from the script. */
+	/** Deals random characters from the script. */
 	public void deal(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
@@ -2126,7 +2126,7 @@ public final class Controller {
 		}
 	}
 
-	/** Moves the circle to where the Storyteller is standing, and saves it. */
+	/** Moves the circle to this spot, and saves it. */
 	public void setCircle(Actor actor, String dimension, double x, double y, double z) {
 		run(actor, () -> placeCircle(actor, Optional.of(new Players.Location(dimension, x, y, z))));
 	}
@@ -2450,7 +2450,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			if (!settings.circle().placed()) {
-				throw new GameRuleException("Place the circle first: stand in the middle and press \"Build the circle here\".");
+				throw new GameRuleException("Place the circle first: stand in the middle and press \"Build circle here\".");
 			}
 			session.town.toTownSquare(session.storyteller);
 			// Deaths that happened while everyone was at home are shown now everyone is back.

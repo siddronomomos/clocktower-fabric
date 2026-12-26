@@ -27,7 +27,7 @@ Every reminder token belongs to a character and shows **that character's icon**,
 Townsfolk and Outsiders, red for Minions and Demons). The tokens sit on the inner side of their player's seat, towards
 the middle of the circle, like tokens laid in a grimoire. Hover one to see its text and which character it belongs to.
 
-*Add token…* shows the tokens of the characters that matter:
+The faint purple **+** beside a player (see [GRIMOIRE.md](GRIMOIRE.md)) shows the tokens of the characters that matter:
 
 - **The Storyteller:** the characters in play (every player's true and believed character, and the Fabled and Loric).
 - **A player:** the characters in their own grimoire (their own, and the ones they've guessed). Their tokens are

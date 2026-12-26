@@ -131,6 +131,7 @@ among other things requires community content to be free and non-commercial.
 | `src/main/java/dev/clocktower/core/script` | Script and role pack importer |
 | `src/main/java/dev/clocktower/core/ability` | Ability behaviours and the runner that applies them |
 | `src/main/java/dev/clocktower/server` | The server's game controller, permissions and message routing (plain Java, tested) |
+| `src/main/java/dev/clocktower/grimoire` | What a click on a seat, the menus on a player and the Storyteller's keys do, and the night helper's buttons, worked out from the game's state (plain Java, tested) |
 | `src/main/java/dev/clocktower/mc` | Minecraft glue: networking, the few `/clocktower` commands, chat formatting, server events |
 | `src/main/resources/clocktower` | The official characters' data, and which behaviour runs each |
 | `src/client/java` | Client-only code: the grimoire screens (`ui/` holds their widgets), info-card overlay, the HUD at the top of the screen, the G, Y and J keys, the follow glow and see-through souls (`mixin/`); never loaded on a dedicated server |

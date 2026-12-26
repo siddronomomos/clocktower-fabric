@@ -99,7 +99,8 @@ public final class ClocktowerClient implements ClientModInitializer {
 
 	/**
 	 * Opens the screen the server asks for: the grimoire, the night card for a seat (the Storyteller clicked [Card] in
-	 * the chat), a player's own night cards (one has just come), or the list of players to ping (the ping item).
+	 * the chat), a player's own night cards (one has just come), the Grimoire as the Storyteller shows it to them, or the
+	 * list of players to ping (the ping item).
 	 */
 	private static void open(Minecraft client, String screen, int seat) {
 		switch (screen) {

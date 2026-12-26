@@ -24,7 +24,7 @@ The grimoire is laid out like the table of the game, and like the online app for
   other nights.
 - **Reminder tokens** lie on the inner side of their seat, each showing its character's icon. Custom tokens are text
   notes further in still. **To add one**, move the mouse near a player: a faint purple **+** token appears at the
-  end of their row of tokens, towards the middle. Click it and choose the token. (It isn't in any menu.)
+  end of their row of tokens, towards the middle. Click it and choose the token. (It isn't in the Storyteller's menus.)
 - **The middle** shows the script, the phase, the day's timer, who is marked for execution, and the voting clock, drawn
   with the same slender hands and gear as the clock in the world: the grey hand points at the nominator, the gold hand
   at the nominee, then goes round while the votes are counted. Each counted voter gets a green number (1, 2, 3 ...);
@@ -105,8 +105,8 @@ the icons.
 - *Follow*, *Tell…*, *Teleport to them*, *Seat, home and door…* (opens the Town screen, below), *Substitute…*,
   *Traveller leaves*, and in setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online
   and not in the game, to click; *Someone else…* takes a name.)
-- an **empty seat** has only what can be done with one: *Seat a player here…*, *Change character…*, the Town screen,
-  and in setup *Remove from game*
+- an **empty seat** has only what can be done with one: *Seat a player here…* and the Town screen, and in setup *Change
+  character…* and *Remove from game*
 - **Show the Grimoire** / *Take the Grimoire away*: only for a player whose character looks at the Grimoire (the
   **Spy**, the **Widow**); nobody else has it. See below.
 - with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
@@ -159,10 +159,11 @@ everyone back to the town square; **Z** sets the day's timer; **Tab** opens or c
 **The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with
 their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add
 Traveller…*, **Reveal Grimoire**, *Close the game*), **During game** (*Go to the night* / *Go to the day*, the
-character and night order sheets; at night *Give Minion info*, *Give Demon info*, *Night order to chat*; by day *Set
-timer…*, *Timer name…*; *Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*) and **Server**
-(*Settings…*, *Reload config files*, *Leave my voice group*). It opens on New game before the game and on During game
-after; the page you pick is kept until the phase changes.
+character and night order sheets; on the first night *Give Minion info*, *Give Demon info* and *Demon bluffs…*; at night
+*Night order to chat*; by day *Set timer…*, *Timer name…* and, when someone died or came back in the night, *Show night
+deaths again* (or *Show the revival again*); *Announce…*, *Recall to the town square*, *Everyone home*, *Seats on
+circle*) and **Server** (*Settings…*, *Reload config files*, *Leave my voice group*). It opens on New game before the
+game and on During game after; the page you pick is kept until the phase changes.
 
 **The Town screen** (key **3**, or the cog) is where everything that is placed in the world is set, in one list:
 

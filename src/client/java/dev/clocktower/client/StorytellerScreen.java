@@ -755,9 +755,8 @@ class StorytellerScreen extends GrimoireScreen {
 	@Override
 	protected boolean hotkey(int key) {
 		if (key == InputConstants.KEY_SPACE && space != null && phase().isNight()) {
-			// The space bar is the night helper's first button: Apply, Send, Show, Ask, Work it out, Give.
-			// (Nothing, while what waits first would end the game, and while a warning or a win waits.)
-			// Pressed, it presses nothing more until the panel is built for the server's answer, or a second has passed.
+			// Once pressed, the space bar presses nothing more until the panel is built for the server's answer, or a second
+			// has passed.
 			long now = System.currentTimeMillis();
 			if (pressedOn != built || now - pressedAt >= ANSWER_MILLIS) {
 				pressedOn = built;

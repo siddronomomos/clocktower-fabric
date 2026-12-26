@@ -116,7 +116,7 @@ Files in that folder replace the mod's copies as a whole. Either way, the server
   the player, show cards and place tokens yourself, as with any custom character.
 - **Three scripts:** Trouble Brewing (`tb`), Sects & Violets (`snv`) and Bad Moon Rising (`bmr`), each with that
   edition's characters and Travellers. Choose them in the grimoire with *Choose script…*. Fabled and Loric can be added
-  to any game with *Add Fabled…*.
+  to any game with *Add Fabled or Loric* (key **4**).
 - **The night order** from `nightsheet.json`, unless you have your own `night_order.json`, which wins.
 
 If a character in `roles.json` has the same id as one already loaded (from `packs/`), the earlier one

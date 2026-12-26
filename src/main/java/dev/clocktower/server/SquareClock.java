@@ -151,7 +151,6 @@ final class SquareClock {
 	/** The circle has ticked, for the {@code tick}th time: while nobody is nominated, each hand steps on once a second. */
 	void tick(View view, long tick) {
 		if (ticking(view) && tick % TICK_EVERY == 0) {
-			// Nobody is nominated: the clock ticks, a step a second, like any clock.
 			longYaw = (longYaw + LONG_TICK) % 360;
 			shortYaw = (shortYaw + SHORT_TICK) % 360;
 			point(HAND, HAND_HEIGHT, longYaw, TICK_MOVE, 0, true);

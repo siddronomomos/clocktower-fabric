@@ -53,7 +53,7 @@ import net.minecraft.world.item.Items;
  *       orders on the right;</li>
  *   <li>in the top left corner whose grimoire this is (their picture and plate); in the top right the cog with the
  *       game's menu, and the latest message;</li>
- *   <li>a bar of the most-used buttons under the table (Dawn, Dusk, Start the clock...).</li>
+ *   <li>a bar of the most-used buttons under the table (Dawn, Dusk, Send characters...).</li>
  * </ul>
  * Mouse: what a left click on a seat does, the last lines of its tooltip and what it shows the mouse are one decision
  * ({@link Gestures#seatClick}), and what the menu of a right click offers is another ({@link Gestures#seatMenu}); a
