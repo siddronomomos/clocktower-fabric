@@ -208,6 +208,11 @@ abstract class WorldProbe {
 			.anyMatch(seat -> seat.id() == seatId && seat.revealed() != null));
 	}
 
+	/** Whether this player's own grimoire says who won (at the end of the game). */
+	boolean resultInGrimoire() {
+		return context.computeOnClient(client -> ClientState.ownState().result() != null);
+	}
+
 	/** The circle's own entities are all there, and no more: counted {@code when}, for so many seats. */
 	void expectCircle(String when, int seats) {
 		int found = countTagged("clocktower");

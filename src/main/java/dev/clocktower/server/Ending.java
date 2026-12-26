@@ -242,8 +242,8 @@ final class Ending extends Show {
 	private long bookOpen;
 	private final Map<Integer, Long> tokenOut = new HashMap<>();
 
-	/** Whether the town has seen it begin. */
-	private boolean begun;
+	/** How much of it the town may know by now ({@link Stage#endingSeen}): each part once it is shown, circle or not. */
+	private EndingSeen seen = EndingSeen.NOTHING;
 
 	/** The last of what is being shown is over by then: the curtain call waits for it. */
 	private long busyUntil;
@@ -256,14 +256,13 @@ final class Ending extends Show {
 		goodWon = null;
 		bookOpen = 0;
 		tokenOut.clear();
-		begun = false;
+		seen = EndingSeen.NOTHING;
 		busyUntil = 0;
 		curtainCalled = false;
 	}
 
-	/** How much of it the town may know by now: nothing until it has begun, circle or not. */
 	EndingSeen seen() {
-		return begun ? EndingSeen.WINNER : EndingSeen.NOTHING;
+		return seen;
 	}
 
 	/** What a figure's health says of it: its side, whether that side won (null: not known yet), and whether it bows. */
@@ -313,7 +312,7 @@ final class Ending extends Show {
 	 */
 	void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
 		forget();
-		begun = true;
+		seen = EndingSeen.BEGUN;
 		audience.forEach(id -> stage.title(id, "Grimoire reveal", "The game has ended", "gold", OVER_WORDS));
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {
@@ -420,6 +419,7 @@ final class Ending extends Show {
 			stage.cue((int) (bookOpen - stage.now()), () -> gameOver(goodWon, audience));
 			return;
 		}
+		seen = EndingSeen.WINNER;
 		audience.forEach(id -> stage.title(id, sideWord(goodWon), HAS_WON, sideColour(goodWon), RESULT_WORDS));
 		Settings.Circle c = circle();
 		if (!c.placed() || !stage.built()) {

@@ -405,10 +405,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     each player with a click (or the rest, one after another), in any order. Only what they click is shown: a reveal
     is seen at the seat and in the grimoires, never written in the chat, and closing the game reveals nobody more
     (only the Storyteller is reminded of how many were left hidden). The chat says what the app's log says: that the
-    game has ended, and, with the result (or when the game is closed), which team won. Until anything of it has been
-    clicked the Storyteller can take the ending back, and the game goes on from the phase it was in (the town hears
-    of neither if it hadn't seen the end begin). A host who starts a new game over one that is over closes it first,
-    as its Storyteller would. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
+    game has ended, and which team won, as the result is shown (or when the game is closed): nobody reads it in the
+    chat or in their grimoire before the book in the square lies open. Until anything of it has been clicked the
+    Storyteller can take the ending back, and the game goes on from the phase it was in (the town hears of neither if
+    it hadn't seen the end begin). A host who starts a new game over one that is over closes it first, as its
+    Storyteller would. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
     `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`,
     `Game.townHasSeen`, `Game.cancelEnding`)
 88. **The sky follows the game**, over the people of the game only: night while it is night in the game, and noon by

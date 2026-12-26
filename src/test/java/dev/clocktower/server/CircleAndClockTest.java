@@ -643,13 +643,18 @@ class CircleAndClockTest {
 		assertEquals(List.of(), commands.matching(whisked("ct_standin_s2")), "and no stand-in leaves its seat");
 		// What was clicked meanwhile comes as ever: who won once the book lies open, Player1 once their token is out.
 		int turned = -1;
+		int told = -1;
 		while (commands.now() < begins + Ending.tokensSettled(1) + Ending.REVEAL_LAND) {
 			ticks(1);
+			if (told < 0 && chat.received(p(2).id(), "The Good team has won!")) {
+				told = commands.now();
+			}
 			if (turned < 0 && chat.lastState(p(2).id()).seats().getFirst().revealed() != null) {
 				turned = commands.now();
 			}
 		}
 		assertEquals(begins + Ending.BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS, commands.firstTick(words + "GOOD\""), "who won");
+		assertEquals(commands.firstTick(words + "GOOD\""), told, "and in the chat with it");
 		int lands = commands.firstTick("\"ct_ending_s1_figure\"");
 		assertTrue(commands.firstTick("\"ct_ending_s1_beam\"") >= commands.firstTick("\"ct_ending_s1_name\""), "the light comes once the token is out");
 		assertEquals(lands, commands.firstTick("execute as @e[tag=ct_ending_s1_icon] run data merge entity @s {text:{text:\""), "face up as it lands");

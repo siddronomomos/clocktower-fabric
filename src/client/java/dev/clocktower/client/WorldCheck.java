@@ -614,25 +614,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 	 */
 	private void theEnding() {
 		int seated = bots.size() + 1;
-		// A wrong click first, as the app's Cancel undoes: the ending is taken back before anything of it was shown.
-		// Everything of it goes from the square, the game goes on, and the player sits in their seat again.
 		onController(c -> c.handleAction(STORYTELLER, new Action.DeclareWinner("evil", null)));
-		context.waitTicks(80);
-		if (countTagged("ct_book") == 0) {
-			findings.add("the game ended, but no grimoire came up in the middle of the circle");
-		}
-		onController(c -> c.handleAction(STORYTELLER, new Action.CancelReveal()));
-		context.waitTicks(30);
-		if (countTagged("ct_ending") != 0) {
-			findings.add("the ending was taken back, but " + countTagged("ct_ending") + " of its things are still in the square");
-		}
-		Phase phaseNow = context.computeOnClient(client -> ClientState.ownState().phase());
-		if (phaseNow == null || phaseNow == Phase.ENDED) {
-			findings.add("the ending was taken back, but the game hasn't gone on (the player's grimoire says " + phaseNow + ")");
-		}
-		expectMode(me, "adventure", "after the ending was taken back");
-		expectSeated(me, true, "in their seat again after the ending was taken back");
-		onController(c -> c.handleAction(STORYTELLER, new Action.DeclareWinner("good", null)));
 		context.waitTicks(CircleStage.tokensSettled(seated) + 10);
 		// A face, what is on it, and the name under it.
 		if (countTagged("ct_seat_token") != seated * 3) {
@@ -647,11 +629,34 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			findings.add("who won was written over the circle before the Storyteller showed it");
 		}
 		context.takeScreenshot("32-ending-tokens");
-		onController(c -> c.handleAction(STORYTELLER, new Action.ShowResult()));
+		// It was a wrong click, as the app's Cancel undoes: the ending is taken back before anything of it was shown.
+		// Everything of it goes from the square, the game goes on, and the player sits in their seat again.
+		onController(c -> c.handleAction(STORYTELLER, new Action.CancelReveal()));
 		context.waitTicks(30);
+		if (countTagged("ct_ending") != 0) {
+			findings.add("the ending was taken back, but " + countTagged("ct_ending") + " of its things are still in the square");
+		}
+		Phase phaseNow = context.computeOnClient(client -> ClientState.ownState().phase());
+		if (phaseNow == null || phaseNow == Phase.ENDED) {
+			findings.add("the ending was taken back, but the game hasn't gone on (the player's grimoire says " + phaseNow + ")");
+		}
+		expectMode(me, "adventure", "after the ending was taken back");
+		expectSeated(me, true, "in their seat again after the ending was taken back");
+		// Ended again, and who won is shown at once: it waits for the book to lie open, in the grimoires as in the square.
+		onController(c -> {
+			c.handleAction(STORYTELLER, new Action.DeclareWinner("good", null));
+			c.handleAction(STORYTELLER, new Action.ShowResult());
+		});
+		context.waitTicks(40);
+		if (countTagged("ct_ending_banner") != 0 || resultInGrimoire()) {
+			findings.add("who won was told before the book in the middle of the circle lay open (over the circle: " + countTagged("ct_ending_banner")
+				+ ", in the player's grimoire: " + resultInGrimoire() + ")");
+		}
+		context.waitTicks(CircleStage.tokensSettled(seated) - 30);
 		// Two lines of it, as the app writes it: the side, and "HAS WON!" under it.
-		if (countTagged("ct_ending_banner") != 2) {
-			findings.add("the Storyteller showed the result, but who won isn't written over the circle");
+		if (countTagged("ct_ending_banner") != 2 || !resultInGrimoire()) {
+			findings.add("the Storyteller showed the result, but who won isn't written over the circle (" + countTagged("ct_ending_banner")
+				+ " lines) or in the player's grimoire (" + resultInGrimoire() + ")");
 		}
 		if (revealedInGrimoire(1)) {
 			findings.add("the player's grimoire shows the first seat's character before the Storyteller clicked it");

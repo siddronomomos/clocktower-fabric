@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.core.EndingSeen;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -212,6 +213,32 @@ class StageTimeTest {
 		assertTrue(cancelled.chatWaits());
 		ticks(cancelled, 1);
 		assertFalse(cancelled.chatWaits());
+	}
+
+	@Test
+	void theTownMayKnowEachPartOfTheEndOnceItIsShownAndAllOfItAtOnceWhereNothingIs() {
+		CircleStage stage = circle();
+		execution(stage, ExecutionStyle.AXE);
+		stage.revealBegins(seats(), List.of());
+		stage.gameOver(true, List.of());
+		ticks(stage, Execution.END - 2);
+		assertEquals(EndingSeen.NOTHING, stage.endingSeen(), "an execution is still being shown");
+		ticks(stage, 1);
+		assertEquals(EndingSeen.BEGUN, stage.endingSeen());
+		ticks(stage, Ending.BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS - 1);
+		assertEquals(EndingSeen.BEGUN, stage.endingSeen(), "the book isn't open yet");
+		ticks(stage, 1);
+		assertEquals(EndingSeen.WINNER, stage.endingSeen());
+		stage.clear();
+		assertEquals(EndingSeen.NOTHING, stage.endingSeen(), "the next game hasn't ended");
+		// With no circle there is no book to wait for, and with no world nothing at all.
+		CircleStage noCircle = new CircleStage(Settings.defaults(), commands::add);
+		assertEquals(EndingSeen.NOTHING, noCircle.endingSeen());
+		noCircle.revealBegins(seats(), List.of());
+		assertEquals(EndingSeen.BEGUN, noCircle.endingSeen());
+		noCircle.gameOver(true, List.of());
+		assertEquals(EndingSeen.WINNER, noCircle.endingSeen());
+		assertEquals(EndingSeen.WINNER, new EmptyStage().endingSeen());
 	}
 
 	@Test

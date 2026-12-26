@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.action.SettingsChange;
+import dev.clocktower.core.Team;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -1354,6 +1355,35 @@ class ShowsTest {
 		assertTrue(pictures.getLast().startsWith(picture + Tokens.icon("imp", "demon", "e").text() + "\""), pictures.getLast());
 		// In the grimoires it turns over as its light lands.
 		assertEquals(lands, turned, "the grimoires turn it as the figure gets up at the seat");
+	}
+
+	@Test
+	void whoWonIsInTheChatAndTheGrimoiresOnceItRisesOutOfTheOpenBook() {
+		controller.declareWinner(host, "evil", null);
+		controller.handleAction(host, new Action.ShowResult());
+		assertTrue(chat.lastState(host.id()).result().announced(), "the Storyteller's own grimoire says so at the click");
+		ticks(Ending.BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS - 1);
+		assertFalse(chat.received(p(1).id(), "The Evil team has won!"), "nobody reads it before it is shown");
+		assertNull(chat.lastState(p(1).id()).result(), "nor in the middle of their table");
+		// Someone who starts to watch just before it is shown hears it with everyone.
+		Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
+		controller.watch(passerby);
+		ticks(1);
+		assertEquals(commands.now(), commands.firstTick("execute as " + p(1).id() + " run title @s title {text:\"EVIL\""), "it is across the screens");
+		for (Actor who : List.of(p(1), p(5), host, passerby)) {
+			assertEquals("The Evil team has won!", chat.texts(who.id(), Line.Kind.PUBLIC).getLast(), who.name());
+		}
+		assertEquals(Team.EVIL, chat.lastState(p(1).id()).result().team());
+	}
+
+	@Test
+	void aGameClosedBeforeTheBookLiesOpenTellsWhoWonAtOnce() {
+		controller.declareWinner(host, "evil", null);
+		controller.handleAction(host, new Action.ShowResult());
+		ticks(10);
+		controller.endGame(host);
+		ticks(Ending.BOOK_OPENS + GrimoireBook.BOOK_OPEN_TICKS);
+		assertEquals(1, chat.texts(p(1).id(), Line.Kind.PUBLIC).stream().filter("The Evil team has won!"::equals).count());
 	}
 
 	@Test

@@ -216,10 +216,10 @@ three buttons:
   its way to its chair, the reveal waits until it gets there). Your mouse over a token that is still face down shows
   you (only you) what it is;
 - **Game result** shows everyone who won: **GOOD** in blue or **EVIL** in orange-red, in great letters, with **HAS
-  WON!** under it, in the middle of every table, across every screen and over the circle with rockets (the screens and
-  the circle once the book there lies open). The reveal's box makes room for it: it is its row of buttons from then
-  on, under the winner's name. Whoever has been revealed takes it as a winner or a loser does, and so does whoever is
-  revealed afterwards;
+  WON!** under it, in the middle of every table, across every screen and over the circle with rockets (and in the
+  chat). It waits for the book there to lie open, and nobody reads it anywhere before that; only your own table has it
+  at once. The reveal's box makes room for it: it is its row of buttons from then on, under the winner's name. Whoever
+  has been revealed takes it as a winner or a loser does, and so does whoever is revealed afterwards;
 - **Remaining players** turns over all the rest, one after another round the circle, in the grimoires as in the
   square, once every token lies over its chair: a token every two and a half seconds, so that each player's moment at
   their seat is seen (the app turns one a second). When everyone has been shown, and who won, they all take a bow and
@@ -236,8 +236,8 @@ under the table instead.
 
 **Only what you click is shown.** Nobody's character is ever written in the chat: a reveal is seen at the seat and in
 the grimoires. Closing the game reveals nobody more: whoever you didn't click stays hidden for good, and you alone are
-reminded of how many that was. What the chat does say is what the app's log says: *The game has ended.*, and, when you
-press *Game result* (or close the game without having pressed it), *The Good team has won!* or *The Evil team has
+reminded of how many that was. What the chat does say is what the app's log says: *The game has ended.*, and, as the
+result is shown (or when you close the game without having shown it), *The Good team has won!* or *The Evil team has
 won!*
 
 *Close the game* in the cog's menu closes a game that is being played, with no winner and no reveal; it asks first.

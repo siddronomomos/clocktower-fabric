@@ -2570,7 +2570,10 @@ public final class Controller {
 		});
 	}
 
-	/** After the game: tells everyone who won, with the ending in the square and across their screens. */
+	/**
+	 * After the game: shows everyone who won, in the square and across their screens. The chat and their grimoires say it
+	 * when it is shown there ({@link #townSeesMore}), the Storyteller's own at once.
+	 */
 	public void showResult(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
@@ -2766,8 +2769,8 @@ public final class Controller {
 
 	/**
 	 * What the stage has shown by now, the town may know: the lines that waited for an execution's end are told once it is
-	 * seen (or the show is cut), and the game is over for them once its end has begun, with everyone back from their homes
-	 * for it. All that the town waits for is asked of the stage here, every tick and whenever anything is told.
+	 * seen (or the show is cut); the game is over for them once its end has begun, with everyone back from their homes
+	 * for it; and they know who won once that is shown. The stage is asked every tick, and whenever anything is told.
 	 *
 	 * @return whether there is news for the town: {@link #flush} brings it to them
 	 */

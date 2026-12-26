@@ -287,7 +287,8 @@ Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that s
 - **the tokens fly out of the book**, one after another, each up and over to its place above a chair, face down, each
   to a note a step higher than the last, with its player's name under it when it gets there. A glint then runs round
   them twice;
-- **Game result** shows who won (see [the result](#the-result));
+- **Game result** shows who won (see [the result](#the-result)). Nobody reads it before it is shown: it is in the chat
+  and in the players' grimoires as it rises out of the book;
 - **a click on a player** in the grimoire reveals them (in any order, before the result or after it), and
   **Remaining players** reveals all the rest, one after another round the circle;
 - what is clicked before the book and the tokens are out waits for them: a player's reveal for their token to lie

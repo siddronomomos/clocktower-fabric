@@ -233,7 +233,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
-	/** Who won, once the game is over; a player has it once the Storyteller has shown it. */
+	/** Who won, once the game is over; a player has it once they have seen it. */
 	default Result result() {
 		return null;
 	}
@@ -700,7 +700,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/**
 	 * Who won, and why.
 	 *
-	 * @param announced whether everyone has been told: until the Storyteller shows the result, only they know it
+	 * @param announced whether the Storyteller has shown it: until they do, only they know it
 	 */
 	record Result(Team team, String reason, boolean announced) {
 	}
