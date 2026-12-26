@@ -117,11 +117,11 @@ the world, the count of the living and the votes needed stay as they were at nig
 died, and who came back to life, and their shows play one after another. (A silent change puts every grimoire right
 at once: it was never the night's doing.)
 
-**Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn); **C**
-opens or closes the character sheet, **O** the night order; **Q** opens the settings; **R** calls everyone back to the
-town square; **Z** sets the day's timer; **Tab** opens or closes the INFO panel; **3** opens the **Town** screen (where
-the app has its rules); before the game, **1**, **2**, **4** and **5** are the setup screens (below; **4** works all
-game). The cog's menu shows each row's key.
+**Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
+vote open); **C** opens or closes the character sheet, **O** the night order; **Q** opens the settings; **R** calls
+everyone back to the town square; **Z** sets the day's timer; **Tab** opens or closes the INFO panel; **3** opens the
+**Town** screen (where the app has its rules); before the game, **1**, **2**, **4** and **5** are the setup screens
+(below; **4** works all game). The cog's menu shows each row's key.
 
 **Setting up** is done as in the app, from the bar under the table or with the keys:
 

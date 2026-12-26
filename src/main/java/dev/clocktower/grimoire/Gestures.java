@@ -267,7 +267,7 @@ public final class Gestures {
 	 * @param row   the row's words
 	 * @param bar   its button's words (1 to 5 have one before the game; N at night, and by day while no vote is
 	 *              open); null for a key without one
-	 * @param onKey what the key does, and its button; null where it does nothing
+	 * @param onKey what the key does, and its button
 	 * @param onRow what the row does
 	 */
 	public record Key(String name, String row, String bar, Does onKey, Does onRow) {
@@ -276,8 +276,8 @@ public final class Gestures {
 	/**
 	 * The Storyteller's keys in a grimoire drawn from this state, in the order of their rows in the cog's menu. Before
 	 * the game 1 is the seats, 2 the edition, 5 the characters; 3 the town; 4 the Fabled and Loric until the game is
-	 * over; N, by day and at night, the night or the day; C the character sheet, O the night order; Z, by day, the
-	 * day's timer; R everyone back to the town square; Q the settings.
+	 * over; N, by day while no vote is open, and at night, the night or the day; C the character sheet, O the night
+	 * order; Z, by day, the day's timer; R everyone back to the town square; Q the settings.
 	 *
 	 * @param seatsMode whether seats mode is on: the seats' button says so
 	 */
@@ -296,12 +296,11 @@ public final class Gestures {
 		if (setup) {
 			keys.add(entry("5", "Select characters", "Characters", new Does.Characters()));
 		}
-		if (phase == Phase.DAY || phase.isNight()) {
+		// Not during a vote: the game would refuse dusk then.
+		if ((phase == Phase.DAY || phase.isNight()) && state.vote() == null) {
 			Does next = new Does.Send(new Action.Next());
-			// During a vote the key does nothing and has no button: the game would refuse dusk then.
-			boolean voting = state.vote() != null;
 			keys.add(new Key("N", phase == Phase.DAY ? "Go to the night" : "Go to the day",
-				voting ? null : dawnOrDusk(state, phase), voting ? null : next, next));
+				dawnOrDusk(state, phase), next, next));
 		}
 		// The first night's order before and during it; every other time, the other nights'.
 		String night = phase == Phase.FIRST_NIGHT || setup ? "first" : "other";

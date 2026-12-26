@@ -165,13 +165,18 @@ class StorytellerKeysTest {
 		assertEquals(new Does.Sheet("other"), entry(state, "O").onKey());
 	}
 
+	/** While a vote is open the game would refuse dusk, so N is not there; once the vote is cancelled, it is back. */
 	@Test
-	void duringAVoteTheKeyNDoesNothingAndHasNoButtonAndItsRowStillSendsNext() {
-		Key n = entry(vote().state(), "N");
+	void duringAVoteTheNightIsNotOffered() {
+		Table t = vote();
+		assertEquals(List.of("3", "4", "C", "O", "Z", "R", "Q"), names(t.state(), false));
+		t.act(new Action.CancelVote());
+		assertNull(t.state().vote(), "the vote is cancelled");
+		Key n = entry(t.state(), "N");
 		assertEquals("Go to the night", n.row());
-		assertNull(n.onKey());
-		assertNull(n.bar());
-		assertEquals(new Does.Send(new Action.Next()), n.onRow());
+		assertEquals("Dusk", n.bar());
+		assertEquals(new Does.Send(new Action.Next()), n.onKey());
+		assertEquals(n.onKey(), n.onRow());
 	}
 
 	@Test
@@ -232,18 +237,12 @@ class StorytellerKeysTest {
 		List<String> belong = ORDER.stream().filter(name -> switch (name) {
 			case "1", "2", "5" -> setup;
 			case "4" -> phase != Phase.ENDED;
-			case "N" -> phase == Phase.DAY || phase.isNight();
+			case "N" -> (phase == Phase.DAY || phase.isNight()) && state.vote() == null;
 			case "Z" -> phase == Phase.DAY;
 			default -> true;
 		}).toList();
 		assertEquals(belong, keys.stream().map(Key::name).toList(), moment);
 		List<Key> rowDoesTheSame = new ArrayList<>(keys);
-		if (state.vote() != null) {
-			// During a vote N's key does nothing; its row still sends Next, which the game refuses then.
-			Key n = take(rowDoesTheSame, "N", moment);
-			assertNull(n.onKey(), moment);
-			assertEquals(new Does.Send(new Action.Next()), n.onRow(), moment);
-		}
 		for (Key key : keys) {
 			String bar = key.bar();
 			switch (key.name()) {
@@ -254,7 +253,7 @@ class StorytellerKeysTest {
 						assertNull(bar, moment + ": " + key.name());
 					}
 				}
-				case "N" -> assertEquals(state.vote() == null ? (phase.isNight() ? "Dawn" : dusk(state)) : null, bar, moment);
+				case "N" -> assertEquals(phase.isNight() ? "Dawn" : dusk(state), bar, moment);
 				default -> assertNull(bar, moment + ": " + key.name());
 			}
 		}

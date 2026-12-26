@@ -884,7 +884,7 @@ class StorytellerScreen extends GrimoireScreen {
 			return true;
 		}
 		Gestures.Key pressed = key(KEY_NAMES.get(key));
-		if (pressed == null || pressed.onKey() == null) {
+		if (pressed == null) {
 			return false;
 		}
 		perform(pressed.onKey());
