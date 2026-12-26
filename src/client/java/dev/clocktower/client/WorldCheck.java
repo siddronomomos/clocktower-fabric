@@ -21,6 +21,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
@@ -80,9 +81,9 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		} catch (IOException e) {
 			findings.add("couldn't reset the check's settings.json: " + e);
 		}
+		TestWorldSave save;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
-			server = world.getServer();
-			world.getConnection().waitForChunksRender();
+			enter(world);
 			layTheFloor();
 			startTheGame();
 			playerInput();
@@ -96,9 +97,20 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			nightRow();
 			theEnding();
 			endTheGame();
+			leaveDuringAGame();
+			save = world.getWorldSave();
+		}
+		try (TestSingleplayerContext world = save.open()) {
+			enter(world);
+			backWithoutTheGame();
 		}
 		readLog();
 		report();
+	}
+
+	private void enter(TestSingleplayerContext world) {
+		server = world.getServer();
+		world.getConnection().waitForChunksRender();
 	}
 
 	/** A flat floor to play on, early in the morning: the middle of it is where the circle goes. */
@@ -745,6 +757,29 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		}
 		for (String failure : ClocktowerServer.commandFailures()) {
 			findings.add("command failed: " + failure);
+		}
+	}
+
+	/** A game is on, with its items in the player's hands, when they close the world. */
+	private void leaveDuringAGame() {
+		onController(c -> {
+			c.newGame(STORYTELLER, "tb");
+			c.sameSeatsAgain(STORYTELLER);
+			c.deal(STORYTELLER);
+			c.start(STORYTELLER);
+		});
+		context.waitTicks(10);
+		if (gameItems(me)[0] == 0) {
+			findings.add("a second game has started, but the player holds none of its items");
+		}
+	}
+
+	/** The world opened again: its game is gone, and so are the game's items the player left with. */
+	private void backWithoutTheGame() {
+		context.waitTicks(10);
+		int kept = gameItems(me)[0];
+		if (kept != 0) {
+			findings.add("back in the world after its game was gone, the player still holds " + kept + " of the game's items");
 		}
 	}
 

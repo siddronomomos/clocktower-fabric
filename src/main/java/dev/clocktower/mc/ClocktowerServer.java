@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -81,8 +82,8 @@ public final class ClocktowerServer {
 				HUD_BARS.tick(srv, controller);
 			}
 		});
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, srv) -> {
-			ServerPlayer player = handler.getPlayer();
+		// Once they are in the world, not when their connection opens: until then no command and no line reaches them.
+		ServerPlayerEvents.JOIN.register(player -> {
 			if (controller != null) {
 				controller.playerJoined(player.getUUID(), player.getScoreboardName());
 			}
