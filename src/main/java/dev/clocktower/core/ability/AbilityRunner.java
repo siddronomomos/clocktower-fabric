@@ -741,11 +741,15 @@ public final class AbilityRunner implements GameListener {
 		return spared.isEmpty() ? List.of() : List.of(seat.name() + " wouldn't normally die: " + String.join(", ", spared) + ".");
 	}
 
-	/** The character whose working ability keeps this player from waking tonight (an Exorcist who chose the Demon), if any. */
+	/**
+	 * The character whose working ability keeps this player from waking tonight (an Exorcist who chose the Demon, though
+	 * they die later in the night), if any.
+	 */
 	Optional<String> keptAsleepBy(Seat sleeper) {
 		List<String> by = new ArrayList<>();
 		forEachTrueAbility((ability, ctx) -> {
-			if (ctx.owner().isAlive() && !ctx.broken() && ability.keepsAsleep(ctx, sleeper)) {
+			boolean aliveAtDusk = ctx.owner().isAlive() || game.diedTonight().contains(ctx.owner().id());
+			if (aliveAtDusk && !ctx.broken() && ability.keepsAsleep(ctx, sleeper)) {
 				by.add(ctx.role().name());
 			}
 		});

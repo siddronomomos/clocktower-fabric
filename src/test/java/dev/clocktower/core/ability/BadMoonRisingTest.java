@@ -135,6 +135,15 @@ class BadMoonRisingTest {
 		assertEquals(List.of("Place \"Chosen\" on P3 (until dawn)"), texts(t.night(1, 3)), "not the Demon: only the token");
 	}
 
+	@Test
+	void anExorcistWhoDiesLaterThatNightStillKeepsTheDemonAsleepUntilDawn() {
+		Table t = Table.of("exorcist", "assassin", "chambermaid", "imp", "pacifist").toNightTwo();
+		t.nightApplied(1, 4);
+		t.nightApplied(2, 1);
+		assertFalse(t.seat(1).isAlive());
+		assertEquals(new AbilityRunner.Wake(false, "Exorcist"), t.runner().wakeTonight(4), "they have been told that they don't wake");
+	}
+
 	// ------------------------------------------------------------ Professor
 
 	@Test

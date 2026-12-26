@@ -675,6 +675,18 @@ class NightHelperTest {
 	}
 
 	@Test
+	void theHelperDoesntTurnBackToTheDemonAsleepWhenTheExorcistDies() {
+		bmrNightTwo("exorcist", "assassin", "pacifist", "po", "tealady");
+		controller.handleAction(host, new Action.WorkOut(1, List.of(4), List.of()));
+		apply("Place \"Chosen\" on Player4 (until dawn)");
+		apply("Show Player4: This character selected you, Exorcist, Player1");
+		controller.handleAction(host, new Action.WorkOut(2, List.of(1), List.of()));
+		assertNull(current(), "all done");
+		apply("Kill Player1 (even if protected)");
+		assertNull(current(), "still");
+	}
+
+	@Test
 	void aGamblersAnswerWithAPlayerAndACharacterIsWorkedOut() {
 		bmrNightTwo("gambler", "assassin", "chambermaid", "po", "pacifist");
 		controller.handleAction(host, new Action.GoToNightStep("character:1:gambler"));

@@ -327,7 +327,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - The Spy's information is the Grimoire itself, shown on their screen (#63).
     - The Sailor: a Townsfolk they chose is suggested first as the drunk one, otherwise the Sailor.
     - The Devil's Advocate's and the Exorcist's tokens are what the mod goes by: while the token lies beside a player
-      and its character lives and is sober, the execution is warned of, and the Demon's step is passed over.
+      and its character lives and is sober, the execution is warned of, and the Demon's step is passed over (also
+      after the Exorcist dies later that night).
     - The Po chooses up to three after choosing nobody, even if they were drunk then; a night they didn't act at all
       doesn't count as choosing nobody.
     - The Pukka's poison is its "Poisoned" token, with no end: at the Pukka's next choice whoever carries it is
