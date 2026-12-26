@@ -6,7 +6,6 @@ import dev.clocktower.action.NumberSetting;
 import dev.clocktower.action.SettingsChange;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
-import dev.clocktower.core.GameRuleException;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -24,11 +23,14 @@ import net.minecraft.network.chat.Component;
 /**
  * The server's settings (config/clocktower/settings.json), for the Storyteller or a host to change
  * in game: the voting clock, the day's timers, executions, deaths in the night, and the circle. Saving
- * sends them to the server, which checks them, saves the file and applies them at once.
+ * sends them to the server, which checks them, saves the file and applies them at once. A Save with a wrong number in a
+ * box is refused here: nothing is sent, and the screen stays open as it is, with the wrong boxes in red.
  */
 final class SettingsScreen extends Screen {
 	private static final int FIELD_W = 44;
 	private static final int BLOCK_W = 96;
+	/** How small the note, and what is said of a wrong box, are written. */
+	private static final float SMALL = 0.75f;
 
 	/** A label drawn on the screen. */
 	private record Label(String text, int x, int y, int color) {
@@ -59,6 +61,8 @@ final class SettingsScreen extends Screen {
 	private String deathStyle;
 	private boolean deathsAutomatic;
 	private boolean drawnClock;
+	/** Whether the last Save was refused: from then on every box that is wrong is red, until it is put right. */
+	private boolean refused;
 	/** Sizes, smaller on short screens so everything fits. */
 	private int row;
 	private int fieldH;
@@ -66,7 +70,7 @@ final class SettingsScreen extends Screen {
 	private int sectionGap;
 	private int top;
 	private int buttonsY;
-	/** Where the note about the settings file goes: the room left under the left column. */
+	/** Where the note goes (about the settings file, or a refused Save): the room left under the left column. */
 	private int noteX;
 	private int noteY;
 
@@ -84,9 +88,8 @@ final class SettingsScreen extends Screen {
 		this.cushion = colour(ClientState.str(section("circle"), "cushion", "red"));
 		this.deadCushion = colour(ClientState.str(section("circle"), "deadCushion", "gray"));
 		for (NumberSetting setting : NumberSetting.values()) {
-			EditBox box = new EditBox(font, FIELD_W, 20, Component.literal(setting.label()));
-			box.setValue(CircleNumber.format(section(setting.section()), setting.key()));
-			boxes.put(setting, box);
+			boxes.put(setting, new EditBox(font, FIELD_W, 20, Component.literal(setting.label())));
+			type(setting, CircleNumber.format(section(setting.section()), setting.key()));
 		}
 	}
 
@@ -180,22 +183,39 @@ final class SettingsScreen extends Screen {
 		noteX = left;
 		noteY = leftEnd + 2;
 		buttonsY = Math.min(height - 16 - fieldH, Math.max(leftEnd, y) + sectionGap + 2);
-		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {
-			try {
-				ClientState.send(new Action.UpdateSettings(new SettingsChange(
-					new SettingsChange.Vote(number(NumberSetting.MOVE_SECONDS), number(NumberSetting.PAUSE_SECONDS),
-						number(NumberSetting.COUNTDOWN_SECONDS)),
-					new SettingsChange.Day(number(NumberSetting.DISCUSSION_MINUTES), number(NumberSetting.NOMINATION_MINUTES)),
-					new SettingsChange.Circle(number(NumberSetting.RADIUS), cushion, deadCushion),
-					new SettingsChange.Execution(animation, style),
-					new SettingsChange.NightDeaths(deathsAutomatic, deathStyle),
-					new SettingsChange.Clock(drawnClock))));
-			} catch (GameRuleException e) {
-				ClientState.log("error", e.getMessage());
-			}
-			minecraft.setScreenAndShow(parent);
-		}).style(CtButton.Style.PRIMARY));
+		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", this::save).style(CtButton.Style.PRIMARY));
 		addRenderableWidget(new CtButton(width / 2 + 2, buttonsY, 100, fieldH, "Cancel", () -> minecraft.setScreenAndShow(parent)));
+	}
+
+	/** Sends the settings and closes the screen; with a wrong number in a box, does neither. */
+	void save() {
+		refused = boxes.keySet().stream().anyMatch(this::wrong);
+		if (refused) {
+			return;
+		}
+		ClientState.send(new Action.UpdateSettings(new SettingsChange(
+			new SettingsChange.Vote(number(NumberSetting.MOVE_SECONDS), number(NumberSetting.PAUSE_SECONDS),
+				number(NumberSetting.COUNTDOWN_SECONDS)),
+			new SettingsChange.Day(number(NumberSetting.DISCUSSION_MINUTES), number(NumberSetting.NOMINATION_MINUTES)),
+			new SettingsChange.Circle(number(NumberSetting.RADIUS), cushion, deadCushion),
+			new SettingsChange.Execution(animation, style),
+			new SettingsChange.NightDeaths(deathsAutomatic, deathStyle),
+			new SettingsChange.Clock(drawnClock))));
+		minecraft.setScreenAndShow(parent);
+	}
+
+	/** Puts a text in a setting's box. */
+	void type(NumberSetting setting, String text) {
+		boxes.get(setting).setValue(text);
+	}
+
+	/** The number typed in a setting's box. */
+	private Double number(NumberSetting setting) {
+		return SettingsChange.number(boxes.get(setting).getValue());
+	}
+
+	private boolean wrong(NumberSetting setting) {
+		return !setting.takes(boxes.get(setting).getValue());
 	}
 
 	/** A heading; returns where the next row goes. */
@@ -217,18 +237,44 @@ final class SettingsScreen extends Screen {
 		return y + row;
 	}
 
-	/** A number's box, its label beside it; returns where the next row goes. */
+	/** A number's box, at the end of its row (what is written beside it is {@link #numberRow}'s); returns where the next row goes. */
 	private int field(NumberSetting setting, int x, int y, int columnW) {
-		labels.add(new Label(Ui.fit(setting.label(), columnW - FIELD_W - 6), x, y + (fieldH - 8) / 2, Ui.TEXT));
 		EditBox box = boxes.get(setting);
 		box.setRectangle(FIELD_W, fieldH, x + columnW - FIELD_W, y);
 		addRenderableWidget(box);
 		return y + row;
 	}
 
-	/** The number typed in a setting's box. */
-	private Double number(NumberSetting setting) {
-		return SettingsChange.number(boxes.get(setting).getValue());
+	/** What is written in a number's row: its label, beside its box. A wrong one is in red, with what it must be under its label. */
+	private void numberRow(GuiGraphicsExtractor g, NumberSetting setting, boolean wrong, int columnW) {
+		EditBox box = boxes.get(setting);
+		int x = box.getRight() - columnW;
+		int room = columnW - FIELD_W - 6;
+		int middle = box.getY() + fieldH / 2;
+		String label = Ui.fit(setting.label(), room);
+		box.setTextColor(wrong ? GrimoireScreen.RED : EditBox.DEFAULT_TEXT_COLOR);
+		if (wrong) {
+			g.text(font, label, x, middle - 8, GrimoireScreen.RED);
+			small(g, setting.range().rule(), x, middle + 2, room, GrimoireScreen.RED);
+		} else {
+			g.text(font, label, x, middle - 4, Ui.TEXT);
+		}
+	}
+
+	/** The two lines under the left column: inside the box, as the grimoire's own buttons show through along the bottom. */
+	private void note(GuiGraphicsExtractor g, String first, String second, int columnW, int colour) {
+		small(g, first, noteX, noteY, columnW, colour);
+		small(g, second, noteX, noteY + 11 * SMALL, columnW, colour);
+	}
+
+	/** Small words, and smaller still where the room is less than they need: a number in them is never cut off. */
+	private void small(GuiGraphicsExtractor g, String text, float x, float y, int room, int colour) {
+		float scale = Math.min(SMALL, (float) room / font.width(text));
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(scale, scale);
+		g.text(font, text, 0, 0, colour);
+		g.pose().popMatrix();
 	}
 
 	/** The label of a style ("random" or one from the list). */
@@ -277,13 +323,13 @@ final class SettingsScreen extends Screen {
 			g.fill(swatch.x() - 1, swatch.y() - 1, swatch.x() + 9, swatch.y() + 9, 0xFF000000);
 			g.fill(swatch.x(), swatch.y(), swatch.x() + 8, swatch.y() + 8, 0xFF000000 | COLOUR_RGB[colourIndex(swatch.colour().get())]);
 		}
-		// (Inside the box, not along the bottom of the screen, where the grimoire's own buttons show through.)
-		g.pose().pushMatrix();
-		g.pose().translate(noteX, noteY);
-		g.pose().scale(0.75f, 0.75f);
-		g.text(font, "Saved to config/clocktower/settings.json.", 0, 0, Ui.GREY);
-		g.text(font, "Applies at once.", 0, 11, Ui.GREY);
-		g.pose().popMatrix();
+		List<NumberSetting> red = refused ? boxes.keySet().stream().filter(this::wrong).toList() : List.of();
+		boxes.keySet().forEach(setting -> numberRow(g, setting, red.contains(setting), columnW));
+		if (red.isEmpty()) {
+			note(g, "Save writes config/clocktower/settings.json", "and applies it at once.", columnW, Ui.GREY);
+		} else {
+			note(g, "Nothing was saved. Change the boxes in red.", "Leave a box empty to keep its old number.", columnW, GrimoireScreen.RED);
+		}
 		super.extractRenderState(g, mx, my, delta);
 	}
 

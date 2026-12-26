@@ -108,6 +108,7 @@ class UiSamples {
 		write("9d4-storyteller-12-official-picker-loric.json", chat, host.id());
 		write("9e-storyteller-12-official-tokens.json", chat, host.id());
 		write("9g-storyteller-12-official-settings.json", chat, host.id());
+		write("9g2-storyteller-12-official-settings-refused.json", chat, host.id());
 		write("9h-storyteller-12-official-menu.json", chat, host.id());
 		// The frame of the grimoire: the table alone, the edge tabs and the cog.
 		c.addFabled(host, "angel");

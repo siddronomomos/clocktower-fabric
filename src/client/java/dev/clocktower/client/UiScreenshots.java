@@ -16,6 +16,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.action.NumberSetting;
 import dev.clocktower.mc.Talking;
 import dev.clocktower.server.IconPack;
 import dev.clocktower.snapshot.Snapshot;
@@ -26,10 +27,10 @@ import dev.clocktower.snapshot.Snapshot;
  * in that folder at a few window sizes, saves a screenshot of each, and quits. A sample whose
  * file name contains "-selected" is shown with the third seat selected, and one with "-picker"
  * shows the character picker ("-picker-travellers" its Travellers tab, "-picker-fabled" the picker of the Fabled and
- * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen,
- * "-menu" the right-click menu of the third seat, "-nightcard" the night card of the player being woken, "-mycards"
- * a player's own night cards, "-ping" the
- * list the ping item opens, and "-closed" the grimoire with its drawer folded away.
+ * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen
+ * ("-refused": after a Save it refused), "-menu" the right-click menu of the third seat, "-nightcard" the night card of
+ * the player being woken, "-mycards" a player's own night cards, "-ping" the list the ping item opens, and "-closed" the
+ * grimoire with its drawer folded away.
  * The sample states are written by the {@code UiSamples} test. Never active otherwise.
  */
 final class UiScreenshots {
@@ -177,6 +178,13 @@ final class UiScreenshots {
 			PingScreen.open(client);
 		} else if (sample.getFileName().toString().contains("-settings")) {
 			SettingsScreen.open(screen);
+			if (file.contains("-refused") && client.gui.screen() instanceof SettingsScreen settings) {
+				settings.type(NumberSetting.MOVE_SECONDS, "1.5s");
+				settings.type(NumberSetting.PAUSE_SECONDS, "99");
+				settings.type(NumberSetting.COUNTDOWN_SECONDS, "5");
+				settings.type(NumberSetting.RADIUS, "80");
+				settings.save();
+			}
 		} else if (sample.getFileName().toString().contains("-tokens") && screen instanceof StorytellerScreen storyteller) {
 			storyteller.pickToken(3);
 		} else if (sample.getFileName().toString().contains("-tokens") && screen instanceof PlayerScreen player) {

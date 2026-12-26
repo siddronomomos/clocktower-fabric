@@ -823,7 +823,7 @@ class CircleAndClockTest {
 	}
 
 	@Test
-	void aBoxThatSaysNaNOrInfinityIsRefusedInTheSettingsFilesWords() {
+	void aMessageWithNaNOrInfinityIsRefusedInTheSettingsFilesWords() {
 		controller.handleAction(host, ActionJson.write(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(Double.NaN, null, null)))));
 		assertEquals("Nothing was changed. \"moveSeconds\" must be a number from 0.1 to 10; using 0.6.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(null, Double.POSITIVE_INFINITY, null))));

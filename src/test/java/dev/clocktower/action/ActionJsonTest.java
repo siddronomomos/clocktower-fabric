@@ -88,7 +88,7 @@ class ActionJsonTest {
 		assertEquals(SAVED, ActionJson.write(new Action.UpdateSettings(shown)), "the names a server reads, in the screen's order");
 		assertEquals("{\"a\":\"settings\",\"changes\":{\"vote\":{\"moveSeconds\":NaN}}}",
 			ActionJson.write(new Action.UpdateSettings(new SettingsChange(new SettingsChange.Vote(Double.NaN, null, null)))),
-			"a box that says NaN is sent, for the server to refuse");
+			"NaN is written as it is, for the server to refuse");
 	}
 
 	@Test

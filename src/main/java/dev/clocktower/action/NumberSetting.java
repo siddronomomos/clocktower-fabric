@@ -2,8 +2,7 @@ package dev.clocktower.action;
 
 /**
  * The settings that are numbers: each with where the settings file has it, what its box on the settings screen is
- * called, and the numbers it can be. This is the only place those are written: the settings screen and the server both
- * ask here.
+ * called, and the numbers it can be. The settings screen and the server both ask here, so they never refuse differently.
  */
 public enum NumberSetting {
 	MOVE_SECONDS("vote", "moveSeconds", "Move to a player (s)", 0.1, 10),
@@ -45,7 +44,13 @@ public enum NumberSetting {
 		return range;
 	}
 
-	/** The numbers a setting can be: from one to another, both of them too. NaN and the infinities are in none. */
+	/** Whether a Save takes what is typed in its box: a number in its range, or nothing, which leaves it as it is. */
+	public boolean takes(String typed) {
+		Double number = SettingsChange.number(typed);
+		return number == null || range.holds(number);
+	}
+
+	/** The numbers a setting can be: from one number to another, both of them included. NaN and the infinities never are. */
 	public record Range(double from, double to) {
 		public boolean holds(double number) {
 			return number >= from && number <= to;

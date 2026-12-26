@@ -1,7 +1,5 @@
 package dev.clocktower.action;
 
-import dev.clocktower.core.GameRuleException;
-
 /**
  * A change to the settings, as the settings screen saves it: a setting left out (null) stays as it is. It holds only
  * what the screen changes, so not where the circle is. Its sections and their parts have the settings file's names:
@@ -49,10 +47,8 @@ public record SettingsChange(Vote vote, Day day, Circle circle, Execution execut
 	}
 
 	/**
-	 * A number as typed in a box of the settings screen, a comma read as a point. An empty box is left out (null); NaN
-	 * and infinities are passed on, for the server to refuse.
-	 *
-	 * @throws GameRuleException if it isn't a number, saying so in words
+	 * A number as typed in a box of the settings screen, a comma read as a point. An empty box is left out (null), and
+	 * one that isn't a number is NaN, which no setting can be.
 	 */
 	public static Double number(String text) {
 		String typed = text.trim();
@@ -62,7 +58,7 @@ public record SettingsChange(Vote vote, Day day, Circle circle, Execution execut
 		try {
 			return Double.parseDouble(typed.replace(',', '.'));
 		} catch (NumberFormatException e) {
-			throw new GameRuleException("Nothing was changed. \"" + typed + "\" isn't a number.");
+			return Double.NaN;
 		}
 	}
 }

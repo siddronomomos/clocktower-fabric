@@ -63,7 +63,7 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 	private static final Range ACROSS = new Range(-3.0e7, 3.0e7);
 	private static final Range HEIGHT = new Range(-2048, 2048);
 	private static final Pattern BLOCK_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
-	/** Writes the files, and turns a change into JSON: a NaN or an infinity as typed, for the checks to refuse. */
+	/** Writes the files, and turns a change into JSON: a NaN or an infinity as it was sent, for the checks to refuse. */
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create();
 
 	/** How deaths in the night are shown at dawn: by themselves, or when the Storyteller asks; in which style. */
