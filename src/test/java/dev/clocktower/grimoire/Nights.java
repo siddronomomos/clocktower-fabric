@@ -62,6 +62,22 @@ final class Nights {
 
 	/** A game with its Storyteller and its players, seat 1's first, and what it has sent them. */
 	record Table(Controller controller, Sent sent, Actor host, List<Actor> players) {
+		/** A circle on that script before its game starts, with these characters in seats 1, 2, ...: the seats can still be moved. */
+		static Table inSetup(String script, String... characters) {
+			Sent sent = new Sent();
+			Controller controller = new Controller(ServerData.builtInOnly(), sent, new Random(3), (message, error) -> fail(message, error));
+			Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
+			controller.newGame(host, script);
+			List<Actor> players = new ArrayList<>();
+			for (int i = 0; i < characters.length; i++) {
+				Actor player = new Actor(UUID.randomUUID(), NAMES[i], false);
+				players.add(player);
+				controller.addPlayer(host, player.id(), player.name());
+				controller.assign(host, i + 1, characters[i]);
+			}
+			return new Table(controller, sent, host, players);
+		}
+
 		/** The Storyteller's grimoire: the latest state the game sent them. */
 		Snapshot state() {
 			return sent.latest(host.id());
@@ -114,25 +130,9 @@ final class Nights {
 
 	/** A game on that script, started (the first night), with these characters in seats 1, 2, ... */
 	private static Table seated(String script, String... characters) {
-		Table t = inSetup(script, characters);
+		Table t = Table.inSetup(script, characters);
 		t.controller().start(t.host());
 		return t;
-	}
-
-	/** The same before it starts: the seats can still be moved. */
-	private static Table inSetup(String script, String... characters) {
-		Sent sent = new Sent();
-		Controller controller = new Controller(ServerData.builtInOnly(), sent, new Random(3), (message, error) -> fail(message, error));
-		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
-		controller.newGame(host, script);
-		List<Actor> players = new ArrayList<>();
-		for (int i = 0; i < characters.length; i++) {
-			Actor player = new Actor(UUID.randomUUID(), NAMES[i], false);
-			players.add(player);
-			controller.addPlayer(host, player.id(), player.name());
-			controller.assign(host, i + 1, characters[i]);
-		}
-		return new Table(controller, sent, host, players);
 	}
 
 	// ------------------------------------------------------------ Trouble Brewing, seven players
@@ -410,7 +410,7 @@ final class Nights {
 	 * step, her answer and the Washerwoman's wait, and hers is the first in seat order.
 	 */
 	static Table twoAnswersWaitInAMovedCircle() {
-		Table t = inSetup("tb", "washerwoman", "empath", "slayer", "scarletwoman", "imp");
+		Table t = Table.inSetup("tb", "washerwoman", "empath", "slayer", "scarletwoman", "imp");
 		t.act(new Action.MoveSeat(2, 0));
 		t.controller().start(t.host());
 		t.turnTo(2);
