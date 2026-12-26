@@ -53,7 +53,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `executedType` | nights = other | Learn the character type of the player executed today (only if someone was). |
 | `learnCharacter` | nights = each | Once per game, you may choose a player: learn their character. |
 | `demonCheck` | nights = each | Choose 2 players: learn whether either is the Demon. A "Red Herring" token counts as the Demon. |
-| `executedCharacter` | nights = other | Learn the character of the player executed today, if they died (only then do they wake). |
+| `executedCharacter` | nights = other | Learn the character of the player executed today, if they died of it (only then do they wake). |
 | `deathCharacter` | | If you die tonight, you wake: choose a player and learn their character. |
 | `demonMinionDistance` | nights = first | Learn how many steps the Demon is from its nearest Minion. |
 | `goodOrEvilCharacter` | nights = each | Choose a player (not you): learn their character and one of the other alignment from the script. |
@@ -140,9 +140,9 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
 **The night helper** works with them. It never decides; the Storyteller still chooses what each player learns:
 
 - **Who wakes.** The night order in the Storyteller's chat (and the night row at the top of the screen) greys out
-  the players who won't wake tonight, with the reason: *dead*, *not tonight* (an Undertaker when nobody was executed, a
-  Ravenkeeper who didn't die tonight, a first-night character, a Zombuul after a day with a death, a Moonchild who is
-  alive), *used up*, or the character that keeps them asleep (*Exorcist*). Their buttons still work.
+  the players who won't wake tonight, with the reason: *dead*, *not tonight* (an Undertaker when nobody died by
+  execution, a Ravenkeeper who didn't die tonight, a first-night character, a Zombuul after a day with a death, a
+  Moonchild who is alive), *used up*, or the character that keeps them asleep (*Exorcist*). Their buttons still work.
 - **A step at a time.** In the grimoire it is on one step of the night, with the next thing to do as its first button,
   and moves on when that step is done (see [GRIMOIRE.md](GRIMOIRE.md)). An ability that asks its player for no choice
   is worked out before you get to it; one that asks for a choice is worked out from the players (and the character)

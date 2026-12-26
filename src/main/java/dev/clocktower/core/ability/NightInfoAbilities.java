@@ -59,13 +59,13 @@ final class NightInfoAbilities {
 		};
 	}
 
-	/** Undertaker: the character of the player executed today, if they died. */
+	/** Undertaker: the character of the player executed today, if they died of it. */
 	static Ability executedCharacter(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
 		return new Ability() {
 			@Override
 			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
-				Optional<Seat> executed = ctx.executedToday();
+				Optional<Seat> executed = ctx.diedByExecutionToday();
 				if (!nights.includes(firstNight) || executed.isEmpty() || executed.get().isAlive()) {
 					return Optional.empty();
 				}
@@ -74,7 +74,7 @@ final class NightInfoAbilities {
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
-				Seat executed = ctx.executedToday().orElseThrow();
+				Seat executed = ctx.diedByExecutionToday().orElseThrow();
 				return ctx.info("The player executed today, " + executed.name() + ", is the " + ctx.game().characterOf(executed).name() + ".",
 					Part.character(ctx.game().characterOf(executed)));
 			}

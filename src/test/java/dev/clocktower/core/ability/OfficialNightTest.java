@@ -140,6 +140,24 @@ class OfficialNightTest {
 		t.next();
 		assertTrue(t.runner().wakeTonight(1).wakes());
 		assertEquals("The player executed today, P3, is the Washerwoman.", t.night(1).suggestedInfo());
+
+		Table spared = table("undertaker", "imp", "washerwoman", "chef", "poisoner").next();
+		spared.game().execute(3, false);
+		spared.next().nightApplied(2, 3);
+		assertFalse(spared.seat(3).isAlive());
+		assertEquals(new AbilityRunner.Wake(false, "not tonight"), spared.runner().wakeTonight(1), "the Imp killed them, not the execution");
+
+		Table dead = table("undertaker", "imp", "washerwoman", "chef", "poisoner").next();
+		dead.game().kill(3, DeathCause.STORYTELLER);
+		dead.game().execute(3, true);
+		dead.next();
+		assertEquals(new AbilityRunner.Wake(false, "not tonight"), dead.runner().wakeTonight(1), "they were dead already");
+
+		Table two = table("undertaker", "imp", "washerwoman", "chef", "poisoner").next();
+		two.game().execute(3, true);
+		two.game().execute(4, false, true);
+		two.next();
+		assertEquals("The player executed today, P3, is the Washerwoman.", two.night(1).suggestedInfo(), "the second execution killed nobody");
 	}
 
 	@Test

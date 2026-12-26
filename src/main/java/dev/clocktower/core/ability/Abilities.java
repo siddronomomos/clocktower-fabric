@@ -54,7 +54,7 @@ public final class Abilities {
 			InfoAbilities::learnCharacter, nights("each"));
 		kind("demonCheck", "Choose two players: learn whether either is the Demon (a \"Red Herring\" token counts as the Demon).",
 			NightInfoAbilities::demonCheck, nights("each"));
-		kind("executedCharacter", "Learn the character of the player executed today, if they died.",
+		kind("executedCharacter", "Learn the character of the player executed today, if they died of it.",
 			NightInfoAbilities::executedCharacter, nights("other"));
 		kind("deathCharacter", "If you die tonight, you wake: choose a player and learn their character.",
 			NightInfoAbilities::deathCharacter);

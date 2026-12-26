@@ -45,6 +45,10 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 		return runner.executedToday();
 	}
 
+	public Optional<Seat> diedByExecutionToday() {
+		return runner.diedByExecutionToday();
+	}
+
 	/** Suggests a change for the Storyteller to apply. */
 	public Suggestion suggest(String text, Suggestion.Effect effect) {
 		return runner.suggest(text, effect);

@@ -287,7 +287,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 77. **The official characters' behaviours are the mod's own reading of their abilities** (`official-behaviours.json`),
     for the three base editions. Choices worth knowing:
     - The Fortune Teller's Red Herring is any token labelled "Red Herring" on the player.
-    - The Undertaker wakes only if the player executed today died.
+    - The Undertaker wakes only if the player executed today died of it.
     - The Dreamer is shown the true character and a random one of the other alignment from the script.
     - The Sage wakes on the night they die; whether the Demon killed them is the Storyteller's call.
     - The Chambermaid counts the players whose ability was worked out in the grimoire tonight (players woken by hand

@@ -84,6 +84,8 @@ public final class AbilityRunner implements GameListener {
 	private final Map<String, List<Integer>> seatLists = new HashMap<>();
 	private Integer executedSeatId;
 	private int executedOnDay = -1;
+	/** Whom an execution killed during the day that is on, or has just ended; null: nobody. */
+	private Integer diedByExecutionSeatId;
 
 	/** A choice an ability's player made: the night it was made on, and the seats chosen (none: they chose nobody). */
 	record Choice(int night, List<Integer> seatIds) {
@@ -114,9 +116,9 @@ public final class AbilityRunner implements GameListener {
 
 	/**
 	 * Whether this player wakes tonight, for the night order: false (with the reason) if they are dead and their
-	 * ability doesn't work dead, or their ability has nothing to do tonight (nobody was executed for an Undertaker,
-	 * an ability used up, ...). Characters the mod can't run are assumed to wake if alive. Only a guide: the
-	 * Storyteller can still wake anyone.
+	 * ability doesn't work dead, or their ability has nothing to do tonight (an Undertaker when nobody died by
+	 * execution, an ability used up, ...). Characters the mod can't run are assumed to wake if alive. Only a guide:
+	 * the Storyteller can still wake anyone.
 	 */
 	public Wake wakeTonight(int seatId) {
 		Seat seat = game.seat(seatId);
@@ -496,6 +498,7 @@ public final class AbilityRunner implements GameListener {
 			case FIRST_NIGHT -> forEachTrueAbility((ability, ctx) -> ability.onGameStart(ctx));
 			case DAY -> {
 				diedToday.clear();
+				diedByExecutionSeatId = null;
 				suggestExpiry(AbilityContext.Expiry.DAWN, "It's dawn: remove the tokens that last one night");
 				forEachTrueAbility((ability, ctx) -> ability.onDawn(ctx));
 			}
@@ -512,6 +515,9 @@ public final class AbilityRunner implements GameListener {
 	public void onDeath(Game g, Seat dead, DeathCause cause) {
 		if (game.phase() == Phase.DAY) {
 			diedToday.put(dead.id(), game.characterOf(dead).type());
+		}
+		if (cause == DeathCause.EXECUTION) {
+			diedByExecutionSeatId = dead.id();
 		}
 		deaths.merge(dead.id(), 1, Integer::sum);
 		forEachTrueAbility((ability, ctx) -> ability.onDeath(ctx, dead, cause));
@@ -726,6 +732,10 @@ public final class AbilityRunner implements GameListener {
 			return Optional.empty();
 		}
 		return game.findSeat(executedSeatId);
+	}
+
+	Optional<Seat> diedByExecutionToday() {
+		return Optional.ofNullable(diedByExecutionSeatId).flatMap(game::findSeat);
 	}
 
 	private void suggestExpiry(AbilityContext.Expiry expiry, String why) {
