@@ -2658,26 +2658,21 @@ public final class Controller {
 
 	// ================================================== connections
 
-	/** A player joined the server: they're marked connected and caught up. */
+	/** Someone joined the server: one of the game's people is marked connected and caught up; anyone else keeps none of its items. */
 	public void playerJoined(UUID playerId, String name) {
 		lastState.remove(playerId);
 		stage.playerJoined(playerId);
 		Actor actor = new Actor(playerId, name, false);
 		run(actor, () -> {
-			if (session == null) {
-				return;
-			}
-			Game game = session.game;
-			if (playerId.equals(session.storyteller)) {
+			Optional<Seat> seat = seatOf(playerId);
+			if (isStoryteller(playerId)) {
 				session.storytellerOnline = true;
-				game.announce("The Storyteller is back.");
-				reply(actor, Line.Kind.FEEDBACK, "You are the Storyteller of the current game (" + phaseText(game)
+				session.game.announce("The Storyteller is back.");
+				reply(actor, Line.Kind.FEEDBACK, "You are the Storyteller of the current game (" + phaseText(session.game)
 					+ "). Press G to open your grimoire.");
 				giveItems();
-				return;
-			}
-			Optional<Seat> seat = seatOf(playerId);
-			if (seat.isPresent()) {
+			} else if (seat.isPresent()) {
+				Game game = session.game;
 				session.town.cameBack(playerId);
 				game.setConnected(playerId.toString(), true);
 				reply(actor, Line.Kind.FEEDBACK, "Welcome back to the game (" + phaseText(game) + ").");
@@ -2685,6 +2680,9 @@ public final class Controller {
 					sendRecap(playerId, game.viewFor(seat.get().id()));
 				}
 				giveItems();
+			} else {
+				// The game they left has closed, or gone on without them: its items can't be thrown away.
+				stage.takeItems(playerId);
 			}
 		});
 	}

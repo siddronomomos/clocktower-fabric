@@ -275,6 +275,30 @@ class FourthPlayTestTest {
 	}
 
 	@Test
+	void whoeverComesBackAfterTheirGameClosedGivesBackTheItems() {
+		String items = "execute as " + p(3).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:";
+		controller.playerLeft(p(3).id());
+		commands.clear();
+		controller.playerJoined(p(3).id(), "Player3");
+		assertEquals(List.of(), commands.matching(items), "back in their game, they keep them");
+		controller.playerLeft(p(3).id());
+		controller.endGame(host);
+		assertEquals(List.of(), commands.matching(items), "nothing can be taken from someone who isn't there");
+		controller.playerJoined(p(3).id(), "Player3");
+		assertEquals(3, commands.matching(items).size());
+	}
+
+	@Test
+	void whoeverComesBackToAGameThatGaveTheirSeatAwayGivesBackTheItems() {
+		controller.playerLeft(p(3).id());
+		Actor newcomer = new Actor(UUID.randomUUID(), "Newcomer", false);
+		controller.substitute(host, chat.seat("Player3"), newcomer.id(), newcomer.name());
+		commands.clear();
+		controller.playerJoined(p(3).id(), "Player3");
+		assertEquals(3, commands.matching("execute as " + p(3).id() + " run clear @s *[minecraft:custom_data~{clocktower_ui:").size());
+	}
+
+	@Test
 	void aTravellerWhoLeavesGivesBackTheItems() {
 		controller.next(host); // day 1
 		Actor tess = new Actor(UUID.randomUUID(), "Tess", false);

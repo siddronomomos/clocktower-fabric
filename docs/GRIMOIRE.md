@@ -345,7 +345,8 @@ to talk to you"). A hand raised to speak shows over the seat, gets a gold ring i
 chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire item.
 The items are given when the game starts (and at once to whoever joins later: a Traveller, a substitute, someone
 taking an empty seat), never replace anything a player carries, and are taken back when it ends or when someone leaves
-it. They can't be thrown away: one that is dropped comes straight back to the hand.
+it (from someone who wasn't on the server then, when they come back). They can't be thrown away: one that is dropped
+comes straight back to the hand.
 
 **Settings:** *Settings…* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
