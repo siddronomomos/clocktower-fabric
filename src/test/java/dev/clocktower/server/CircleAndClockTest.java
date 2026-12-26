@@ -859,6 +859,20 @@ class CircleAndClockTest {
 	}
 
 	@Test
+	void whoeverGivesTheirSeatAwayWhileTheEndStillWaitsGetsTheirOwnGameModeBack() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
+		controller.handleAction(host, new Action.ConfirmWin());
+		ticks(10);
+		String ownGameMode = "execute as " + p(3).id() + " if entity @s[tag=ct_gm_";
+		controller.substitute(host, chat.seat("Player3"), UUID.randomUUID(), "Newcomer");
+		commands.clear();
+		ticks(Execution.END);
+		assertEquals(Phase.ENDED, chat.lastState(host.id()).phase());
+		assertFalse(commands.matching(ownGameMode).isEmpty(), "they were watching the execution, and are out of the game");
+	}
+
+	@Test
 	void whoeverTakesASeatDuringTheEndingHasTheGamesItemsOnceItIsTakenBack() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.declareWinner(host, "good", null);

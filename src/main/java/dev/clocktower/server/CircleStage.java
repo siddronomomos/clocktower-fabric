@@ -735,10 +735,7 @@ public final class CircleStage implements Stage {
 	Playing begins(SeatView about, int from, int until, int keepsLook, Function<SeatView, List<String>> place) {
 		Playing show = audience(new Playing(about, now + until), from, place);
 		int id = about.seatId();
-		if (about.player() != null) {
-			show.taken.add(id);
-			pendingSeats.put(id, about);
-		}
+		take(show, about);
 		schedule(from, place.apply(about));
 		cue(until, () -> ended(show));
 		cue(until + 1, () -> reseated(show));
@@ -783,13 +780,27 @@ public final class CircleStage implements Stage {
 				continue;
 			}
 			show.seats.put(id, about ? null : place.apply(seat));
-			if (!about && seat.player() != null) {
-				show.taken.add(id);
-				pendingSeats.put(id, seat);
+			if (!about) {
+				take(show, seat);
 			}
 		}
 		audienceChanged |= !show.seats.isEmpty();
 		return show;
+	}
+
+	/**
+	 * The show takes a seat's player, if it has one. Someone else may have had the seat when an earlier show took it: no
+	 * show will seat them again, so they get their game mode back now.
+	 */
+	private void take(Playing show, SeatView seat) {
+		if (seat.player() == null) {
+			return;
+		}
+		show.taken.add(seat.seatId());
+		SeatView before = pendingSeats.put(seat.seatId(), seat);
+		if (before != null && !before.player().equals(seat.player())) {
+			Show.fromSpectator(before.player()).forEach(this::run);
+		}
 	}
 
 	/**
