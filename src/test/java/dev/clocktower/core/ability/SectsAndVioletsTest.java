@@ -10,6 +10,7 @@ import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import dev.clocktower.core.ability.AbilityResult.Part;
+import dev.clocktower.server.ServerData;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -239,6 +240,18 @@ class SectsAndVioletsTest {
 		assertEquals("This player is: P2, Evil Twin", t.seat(3).inbox().getLast().text());
 		t.next().next();
 		assertFalse(t.runner().wakeTonight(2).wakes(), "the first night only");
+	}
+
+	@Test
+	void aTwinWhoHasLeftIsLeftOutOfWhatTheOtherIsShown() {
+		Table t = Table.of("clockmaker", "eviltwin", "dreamer", "vortox", "oracle");
+		t.game().useScript(ServerData.builtInOnly().script("snv").orElseThrow());
+		t.start().game().addTraveller("uuid-6", "P6", Table.role("barista"), Team.GOOD);
+		Suggestion toTheEvilTwin = t.night(2, 6).suggestions().get(1);
+		assertEquals("Show P2: This player is, P6, Barista", toTheEvilTwin.text());
+		t.game().travellerLeaves(6);
+		t.runner().apply(toTheEvilTwin.id());
+		assertEquals("This player is: Barista", t.seat(2).inbox().getLast().text());
 	}
 
 	@Test

@@ -430,7 +430,8 @@ public final class AbilityRunner implements GameListener {
 				game.revive(r.seatId());
 			}
 			// In words, when nobody shows it as a card (see take).
-			case Suggestion.ShowCard c -> game.sendPrivate(c.seatId(), c.title() + ": " + String.join(", ", c.parts().stream().map(this::words).toList()));
+			case Suggestion.ShowCard c -> game.sendPrivate(c.seatId(), c.title() + ": "
+				+ String.join(", ", c.parts().stream().map(this::words).flatMap(Optional::stream).toList()));
 			case Suggestion.RemoveGhostVote g -> game.removeGhostVote(g.seatId());
 			case Suggestion.ChangeCharacter c -> {
 				// The grimoire changes; the player isn't told until the Storyteller shows them who they are now.
@@ -460,12 +461,12 @@ public final class AbilityRunner implements GameListener {
 		return Optional.ofNullable(executed);
 	}
 
-	/** A piece of an answer in words: a player's name, a character's name, the word. */
-	private String words(AbilityResult.Part part) {
+	/** A piece of an answer in words: a player's name, a character's name, the word. Nothing for a player who has left the game. */
+	private Optional<String> words(AbilityResult.Part part) {
 		return switch (part.kind()) {
-			case PLAYER -> game.findSeat(Integer.parseInt(part.value())).map(Seat::name).orElse("?");
-			case CHARACTER -> roleById(part.value()).map(RoleDefinition::name).orElse(part.value());
-			case WORD, GRIMOIRE -> part.value();
+			case PLAYER -> game.findSeat(Integer.parseInt(part.value())).map(Seat::name);
+			case CHARACTER -> Optional.of(roleById(part.value()).map(RoleDefinition::name).orElse(part.value()));
+			case WORD, GRIMOIRE -> Optional.of(part.value());
 		};
 	}
 
