@@ -645,7 +645,9 @@ class StorytellerScreen extends GrimoireScreen {
 				t -> ClientState.send(new Action.Announce(t)))));
 		}
 		keyedRows(m, keys, "R");
-		m.add("Everyone home", () -> ClientState.send(new Action.EveryoneHome()));
+		if (s.seats().stream().anyMatch(Snapshot.Seat::home)) {
+			m.add("Everyone home", () -> ClientState.send(new Action.EveryoneHome()));
+		}
 		m.add("Seats on circle", () -> ClientState.send(new Action.SeatsOnCircle()));
 
 		m.page("Server", "⚙");

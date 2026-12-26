@@ -457,6 +457,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		/** A Traveller's character (public), or null. */
 		String traveller();
 
+		/** A Traveller the town has exiled. */
+		default boolean exiled() {
+			return false;
+		}
+
 		/** The player's Minecraft UUID, for their face; an empty seat has an id of its own here. */
 		String uuid();
 
@@ -565,7 +570,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 
 	/** A seat in the Storyteller's grimoire: the Grimoire's, and what only the Storyteller works with. */
 	record StorytellerSeat(int id, String name, boolean alive, boolean ghost, boolean connected, String traveller,
-	                       String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
+	                       boolean exiled, String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
 	                       Team team, Team thinksTeam, boolean hand, List<Token> tokens, boolean awake,
 	                       List<NightCard> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
 	                       boolean grimoireShown, boolean home, boolean door, String inside,

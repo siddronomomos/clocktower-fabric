@@ -299,9 +299,9 @@ public final class Gestures {
 		return phase(state) == Phase.DAY && state.vote() == null;
 	}
 
-	/** A call for an exile also needs a Traveller in the circle to call for. */
+	/** A call for an exile also needs a Traveller in the circle who hasn't been exiled. */
 	private static boolean canCallForExile(Snapshot state) {
-		return betweenVotes(state) && state.seats().stream().anyMatch(seat -> seat.traveller() != null);
+		return betweenVotes(state) && state.seats().stream().anyMatch(seat -> seat.traveller() != null && !seat.exiled());
 	}
 
 	/** A Traveller leaves a game that is being played, but not while the open vote is on them or was called by them. */

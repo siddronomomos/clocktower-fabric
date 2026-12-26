@@ -165,8 +165,8 @@ public final class Snapshots {
 		Snapshot.GrimoireSeat g = grimoireSeat(session, seat);
 		int index = session.game.seats().indexOf(seat);
 		String inside = Controller.playerUuid(seat).flatMap(session.town::insideOf).orElse(null);
-		return new Snapshot.StorytellerSeat(g.id(), g.name(), g.alive(), g.ghost(), g.connected(), g.traveller(), g.uuid(),
-			g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(), g.hand(), g.tokens(),
+		return new Snapshot.StorytellerSeat(g.id(), g.name(), g.alive(), g.ghost(), g.connected(), g.traveller(),
+			seat.isExiled(), g.uuid(), g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(), g.hand(), g.tokens(),
 			session.nightHelper.isAwake(seat.id()), session.nightHelper.cards(seat.id()), session.revealedSeats.contains(seat.id()),
 			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,

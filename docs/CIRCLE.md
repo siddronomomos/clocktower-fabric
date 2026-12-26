@@ -196,12 +196,12 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 | `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `clock`. See [ANIMATIONS.md](ANIMATIONS.md). |
 | `clock.drawn` | `true`: the mod's drawn clock (slender hands, a small gear for a hub). `false`: thin bars of gold and iron and a netherite hub, for servers where players don't have the client mod. |
 
-The Storyteller can change everything in `settings.json` with **Settings…** in the cog's menu (or key **Q**), top right of the
-grimoire (hosts also have it in the lobby). It checks the values, saves the file and applies them at once. If a
-number is wrong, nothing is saved or changed: the screen stays open as you left it, with every wrong box in red and
-the numbers it takes under its label. You can also edit either file and press *Reload config files*, run
-`/clocktower reload`, or restart. Wrong values in the files fall back to the defaults (or, in the world's file, are
-left out), and the server log says which.
+The Storyteller can change everything in `settings.json` with **Settings…** in the cog's menu (or key **Q**), top
+right of the grimoire (hosts also have it in the lobby, while no game is being played). It checks the values, saves
+the file and applies them at once. If a number is wrong, nothing is saved or changed: the screen stays open as you
+left it, with every wrong box in red and the numbers it takes under its label. You can also edit either file and press
+*Reload config files*, run `/clocktower reload`, or restart. Wrong values in the files fall back to the defaults (or,
+in the world's file, are left out), and the server log says which.
 
 ## How this was checked
 

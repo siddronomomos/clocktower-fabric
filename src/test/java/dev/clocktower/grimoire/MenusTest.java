@@ -747,6 +747,11 @@ class MenusTest {
 				andWhilePlaying("Day ability…", "Mark for execution", "Kill"), Map.of()),
 			new Moment("the vote on an exile", () -> acting(withAlex(firstDay()), new Action.CallForExile(3, 8)),
 				andWhilePlaying("Day ability…", "Mark for execution", "Kill"), Map.of()),
+			new Moment("after the only Traveller's exile", () -> {
+				Table t = acting(withAlex(firstDay()), new Action.CallForExile(3, 8));
+				t.players().forEach(player -> t.controller().handleAction(player, new Action.Vote(true)));
+				return acting(t, new Action.CloseVote());
+			}, andBetweenVotes("Revive", "Mark ghost vote used", "Traveller leaves"), Map.of()),
 			new Moment("after the game", () -> over(acting(withAlex(firstDay()), twoDead)), andInEveryMoment(), Map.of()));
 	}
 

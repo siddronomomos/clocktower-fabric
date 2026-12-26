@@ -40,7 +40,9 @@ final class LobbyScreen extends GrimoireScreen {
 
 	@Override
 	protected void cogMenu(CtMenu m) {
-		if (ClientState.state().canHost()) {
+		Snapshot state = ClientState.state();
+		// (During a game the settings are its Storyteller's.)
+		if (state.canHost() && (state.game() == null || state.game().phase() == Phase.ENDED)) {
 			m.add("Settings…", () -> SettingsScreen.open(this));
 		}
 	}
