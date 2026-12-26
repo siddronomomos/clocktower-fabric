@@ -25,9 +25,9 @@ class TokenWordsTest {
 
 	@Test
 	void theOfficialTokensThatDoSomething() {
-		assertEquals(Map.of("Poisoned", TokenEffect.POISONED, "Drunk", TokenEffect.DRUNK, "Drunk 3", TokenEffect.DRUNK,
-			"Drunk 2", TokenEffect.DRUNK, "Drunk 1", TokenEffect.DRUNK, "Protected", TokenEffect.PROTECTED,
-			"Safe", TokenEffect.PROTECTED, "Everyone Is Drunk", TokenEffect.OTHERS_DRUNK),
+		assertEquals(Map.of("Poisoned", TokenEffect.POISONED, "Drunk", TokenEffect.DRUNK, "Is The Drunk", TokenEffect.DRUNK,
+			"Drunk 3", TokenEffect.DRUNK, "Drunk 2", TokenEffect.DRUNK, "Drunk 1", TokenEffect.DRUNK,
+			"Protected", TokenEffect.PROTECTED, "Safe", TokenEffect.PROTECTED, "Everyone Is Drunk", TokenEffect.OTHERS_DRUNK),
 			official().stream().filter(words -> TokenWords.effect(words) != TokenEffect.NONE)
 				.collect(Collectors.toMap(Function.identity(), TokenWords::effect)));
 	}

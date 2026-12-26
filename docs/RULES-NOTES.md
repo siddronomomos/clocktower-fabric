@@ -376,11 +376,12 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 83. **The Drunk is never dealt.** A character that only believes it is a Townsfolk (`believesTownsfolk`: the Drunk)
     is chosen like an Outsider, but nobody is handed its token: one more Townsfolk is dealt,
     and one of the Townsfolk gets its reminder token. That player holds the Townsfolk, is told they are it, and their
-    ability is broken (the token is drunk). The setup counts them as the Outsider, and true information (an
-    Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk, and so does their reveal after the game,
-    however the token got there, on any script or on none. Choosing the Drunk for a player who holds a Townsfolk puts
-    the token beside them and takes it from anyone else, also one placed by hand: there is one such token at a time.
-    (`Dealer`, `Game.makeSecretly`, `Game.characterOf`, `Controller.assign`)
+    ability is broken (the token is drunk, and so is an "Is The Drunk" placed by hand). The setup counts them as the
+    Outsider, and true information (an Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk, and
+    so does their reveal after the game, however the token got there, on any script or on none. Choosing the Drunk for
+    a player who holds a Townsfolk puts the token beside them and takes it from anyone else, also one placed by hand:
+    there is one such token at a time.
+    (`Dealer`, `Game.makeSecretly`, `Game.characterOf`, `TokenWords.effect`, `Controller.assign`)
 84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens.
     (`Game.removeFabled`)
 85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home

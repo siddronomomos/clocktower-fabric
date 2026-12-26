@@ -211,9 +211,22 @@ class ThirdPlayTestTest {
 	}
 
 	@Test
+	void theDrunksTokenPlacedByHandStopsTheirAbilityToo() {
+		game("tb", "chef", "poisoner", "washerwoman", "imp", "investigator", "empath");
+		controller.addToken(host, chat.seat("Player1"), "Is The Drunk", "drunk");
+		controller.start(host);
+		chat.clear();
+		controller.workOut(host, chat.seat("Player1"), List.of(), List.of());
+		assertTrue(chat.texts(host.id()).stream().anyMatch(t -> t.startsWith("Chef (Player1): ability not working (poisoned, drunk or misled).")),
+			chat.texts(host.id()).toString());
+		assertEquals(List.of("Drunk"), state().pendingInfo().stream().filter(answer -> answer.seat() == 1).findFirst().orElseThrow().caveats(),
+			"and the answer says so in gold");
+	}
+
+	@Test
 	void aDrunksTokenPlacedByHandWhenTheDrunkIsChosenForSomeoneElse() {
 		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
-		// As the token picker places it: the Drunk's own token, with no effect.
+		// The Drunk's own token, placed by hand.
 		controller.addToken(host, chat.seat("Player1"), "Is The Drunk", "drunk");
 		controller.assign(host, chat.seat("Player3"), "drunk");
 		assertEquals(0, seat(state(), 1).tokens().size(), "there is one Drunk, however the older token got there");
@@ -312,7 +325,7 @@ class ThirdPlayTestTest {
 		controller.handleAction(host, new Action.DealChosen(chosen));
 		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoner");
 		controller.addToken(host, chat.seat("Player2"), "A note", null);
-		// As the token picker places it: the Drunk's own token, with no effect.
+		// The Drunk's own token, placed by hand.
 		controller.addToken(host, chat.seat("Player3"), "Is The Drunk", "drunk");
 		controller.handleAction(host, new Action.DealChosen(chosen));
 		assertEquals("Poisoned", seat(state(), 1).tokens().get(0).label(), "another character's token stays");

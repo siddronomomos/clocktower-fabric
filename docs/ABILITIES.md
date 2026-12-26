@@ -150,8 +150,8 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   enter them yourself: the player a dead Moonchild chose aloud, the two the Demon picked for the Barber.
 - **The true answer** is what it shows, as it goes on a night card: a number, *Yes* or *No*, players, characters. In
   gold over it, in a few words, **what may change it**:
-  - the player is poisoned or drunk (a Poisoned or Drunk token on them, whoever placed it; or the Minstrel's token
-    that makes everyone drunk);
+  - the player is poisoned or drunk (a *Poisoned*, *Drunk* or *Is The Drunk* token on them, whoever placed it; or the
+    Minstrel's token that makes everyone drunk);
   - the Vortox is alive (for a Townsfolk: not for the Drunk, who only holds one);
   - the Spy is alive;
   - the Recluse is alive.

@@ -15,8 +15,8 @@ public final class TokenWords {
 	public static TokenEffect effect(String words) {
 		return switch (words.toLowerCase(Locale.ROOT)) {
 			case "poisoned" -> TokenEffect.POISONED;
-			// (The Courtier's count down: "Drunk 3", "Drunk 2", "Drunk 1".)
-			case "drunk", "drunk 3", "drunk 2", "drunk 1" -> TokenEffect.DRUNK;
+			// ("Is The Drunk" is the Drunk's own; "Drunk 3", "Drunk 2", "Drunk 1" are the Courtier's count down.)
+			case "drunk", "is the drunk", "drunk 3", "drunk 2", "drunk 1" -> TokenEffect.DRUNK;
 			case "protected", "safe" -> TokenEffect.PROTECTED;
 			// The Minstrel's: everyone else is drunk while it lies there.
 			case "everyone is drunk" -> TokenEffect.OTHERS_DRUNK;

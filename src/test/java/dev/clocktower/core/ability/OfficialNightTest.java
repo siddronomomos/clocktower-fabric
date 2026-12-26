@@ -212,7 +212,7 @@ class OfficialNightTest {
 	void aDrunksTokenPlacedByHandMakesThemTheDrunkToo() {
 		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
 		Game game = troubleBrewing(tb, "washerwoman", "chef", "empath", "monk", "poisoner", "imp");
-		// As the token picker places it: the Drunk's own token, with no effect.
+		// The Drunk's own token, with no effect of its own.
 		game.placeReminder("drunk", "Is The Drunk", 2, TokenEffect.NONE);
 		assertEquals("Drunk", game.characterOf(game.seat(2)).name());
 		assertEquals(List.of(), game.startWarnings());
@@ -225,7 +225,7 @@ class OfficialNightTest {
 		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
 		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
 		RoleDefinition drunk = tb.find("drunk").orElseThrow();
-		// As the token picker places it: the Drunk's own token, with no effect.
+		// The Drunk's own token, with no effect of its own.
 		game.placeReminder("drunk", "Is The Drunk", 3, TokenEffect.NONE);
 		ReminderToken poisoned = game.placeReminder("poisoner", "Poisoned", 3, TokenEffect.POISONED);
 		ReminderToken token = game.makeSecretly(4, drunk);
