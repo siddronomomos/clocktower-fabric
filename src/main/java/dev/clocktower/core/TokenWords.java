@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 /** What the words on a reminder token tell the mod. */
 public final class TokenWords {
 	/** Words that say how someone died: "Dead", "Killed", "Died today"... */
-	private static final Pattern DEATH = Pattern.compile("(?i)\\b(dead|died|dies|kill|killed|death)\\b");
+	private static final Pattern DEATH = Pattern.compile("(?i)\\b(dead|died|dies|killed|death)\\b");
 
 	private TokenWords() {
 	}

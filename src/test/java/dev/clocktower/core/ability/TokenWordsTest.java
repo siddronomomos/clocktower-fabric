@@ -106,7 +106,7 @@ class TokenWordsTest {
 
 	@Test
 	void theOfficialTokensThatSaySomeoneDied() {
-		assertEquals(Set.of("Dead", "Died Today", "Doesn't Kill"),
+		assertEquals(Set.of("Dead", "Died Today"),
 			official().stream().filter(TokenWords::sayDeath).collect(Collectors.toSet()));
 	}
 
