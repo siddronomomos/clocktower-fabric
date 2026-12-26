@@ -72,6 +72,13 @@ class MenusTest {
 		return t;
 	}
 
+	/** Alex (seat 8) is called for, and everyone votes for the exile. */
+	private static Table alexExiled(Table t) {
+		t.act(new Action.CallForExile(3, 8));
+		t.players().forEach(player -> t.controller().handleAction(player, new Action.Vote(true)));
+		return acting(t, new Action.CloseVote());
+	}
+
 	private static Table acting(Table t, Action... actions) {
 		for (Action action : actions) {
 			t.act(action);
@@ -311,13 +318,15 @@ class MenusTest {
 		}
 	}
 
-	/** Nobody can be called for with no Traveller in the circle. */
+	/** Nobody can be called for with no Traveller in the circle, or none but the exiled. */
 	@Test
 	void anExileIsCalledForOnlyWithATravellerInTheCircle() {
 		Table t = firstDay();
 		assertFalse(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
 		withAlex(t);
 		assertTrue(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
+		alexExiled(t);
+		assertFalse(words(rightClick(t.state(), 1)).contains("Calls for an exile…"), "exiled already");
 		t.act(new Action.TravellerLeaves(8));
 		assertFalse(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
 	}
@@ -747,11 +756,8 @@ class MenusTest {
 				andWhilePlaying("Day ability…", "Mark for execution", "Kill"), Map.of()),
 			new Moment("the vote on an exile", () -> acting(withAlex(firstDay()), new Action.CallForExile(3, 8)),
 				andWhilePlaying("Day ability…", "Mark for execution", "Kill"), Map.of()),
-			new Moment("after the only Traveller's exile", () -> {
-				Table t = acting(withAlex(firstDay()), new Action.CallForExile(3, 8));
-				t.players().forEach(player -> t.controller().handleAction(player, new Action.Vote(true)));
-				return acting(t, new Action.CloseVote());
-			}, andBetweenVotes("Revive", "Mark ghost vote used", "Traveller leaves"), Map.of()),
+			new Moment("after the only Traveller's exile", () -> alexExiled(withAlex(firstDay())),
+				andBetweenVotes("Revive", "Mark ghost vote used", "Traveller leaves"), Map.of()),
 			new Moment("after the game", () -> over(acting(withAlex(firstDay()), twoDead)), andInEveryMoment(), Map.of()));
 	}
 
