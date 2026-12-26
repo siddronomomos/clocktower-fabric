@@ -79,6 +79,11 @@ public interface Players {
 		return false;
 	}
 
+	/** The world's own time of day, in ticks of the overworld's clock. Without a world to ask, it is noon. */
+	default long worldTime() {
+		return Sky.NOON;
+	}
+
 	/** The online player with this name, ignoring case. */
 	default Optional<Person> named(String name) {
 		String wanted = name == null ? "" : name.trim();

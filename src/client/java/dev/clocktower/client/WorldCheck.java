@@ -101,7 +101,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		report();
 	}
 
-	/** A flat floor to play on, and daylight: the middle of it is where the circle goes. */
+	/** A flat floor to play on, early in the morning: the middle of it is where the circle goes. */
 	private void layTheFloor() {
 		double[] at = server.computeOnServer(s -> {
 			ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
@@ -111,7 +111,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		y = (int) at[1];
 		z = (int) at[2];
 		server.runCommand("fill " + (x - 9) + " " + (y - 1) + " " + (z - 9) + " " + (x + 9) + " " + (y - 1) + " " + (z + 9) + " minecraft:smooth_stone");
-		server.runCommand("time set noon");
+		server.runCommand("time set day");
 		server.runCommand("weather clear");
 		// Peaceful, as many play it: a show that summons a monster fails there.
 		server.runCommand("difficulty peaceful");
@@ -179,7 +179,8 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			}
 		}
 		lookAtCentre(me);
-		context.waitTicks(10);
+		context.waitTicks(60);
+		expectSky(18000, "in the first night");
 		shot("1-night-seated");
 	}
 
@@ -210,7 +211,8 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		}
 		onController(c -> c.toggleHud(me, "hud"));
 		onController(c -> c.closeVote(STORYTELLER));
-		context.waitTicks(20);
+		context.waitTicks(50);
+		expectSky(6000, "by day");
 		shot("3-marked-for-execution-and-dead");
 
 		// Nominations keep players seated: stand up and expect to be sat down again.
@@ -716,6 +718,12 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		int left = countTagged("clocktower");
 		if (left != 0) {
 			findings.add("after the game ends, " + left + " circle entities are still there");
+		}
+		// The world has kept its own time all along, and the player sees it again.
+		long worldTime = server.computeOnServer(s -> s.overworld().getOverworldClockTime());
+		expectSky((int) (worldTime % 24000), "once the game is closed");
+		if (worldTime >= 24000) {
+			findings.add("the game's nights moved the world's own time: it is " + worldTime);
 		}
 		for (String failure : ClocktowerServer.commandFailures()) {
 			findings.add("command failed: " + failure);

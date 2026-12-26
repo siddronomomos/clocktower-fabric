@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -64,6 +65,25 @@ class FakeMessenger implements Messenger {
 	@Override
 	public void open(UUID player, String screen, int seat) {
 		opened.add(player + " " + screen + " " + seat);
+	}
+
+	/** The sky each player sees now: its time and how far it goes each tick; nobody listed sees the world's own. */
+	final Map<UUID, Sun> skies = new LinkedHashMap<>();
+	/** How many times each player has been sent a sky. */
+	final Map<UUID, Integer> skiesSent = new LinkedHashMap<>();
+
+	record Sun(double time, double perTick) {
+	}
+
+	@Override
+	public void sky(UUID player, double time, double perTick) {
+		skies.put(player, new Sun(time, perTick));
+		skiesSent.merge(player, 1, Integer::sum);
+	}
+
+	@Override
+	public void worldSky(UUID player) {
+		assertNotNull(skies.remove(player), "they had the world's own sky already");
 	}
 
 	/** The latest grimoire state sent to this player, or null. */

@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -32,15 +33,21 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.clock.ClockNetworkState;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -184,6 +191,25 @@ public final class ClocktowerServer {
 			}
 
 			@Override
+			public void sky(UUID player, double time, double perTick) {
+				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
+				if (online != null) {
+					long ticks = (long) Math.floor(time);
+					Holder<WorldClock> clock = server.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
+					online.connection.send(new ClientboundSetTimePacket(server.overworld().getGameTime(),
+						Map.of(clock, new ClockNetworkState(ticks, (float) (time - ticks), (float) perTick))));
+				}
+			}
+
+			@Override
+			public void worldSky(UUID player) {
+				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
+				if (online != null) {
+					online.connection.send(server.clockManager().createFullSyncPacket());
+				}
+			}
+
+			@Override
 			public void state(UUID player, Snapshot state) {
 				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
 				if (online != null && ClocktowerNetwork.hasClientMod(online)) {
@@ -228,6 +254,11 @@ public final class ClocktowerServer {
 			public boolean solidAt(String dimension, double x, double y, double z) {
 				ServerLevel level = levelOf(dimension);
 				return level != null && !level.noBlockCollision(null, new AABB(x - 0.1, y - 0.1, z - 0.1, x + 0.1, y + 0.1, z + 0.1));
+			}
+
+			@Override
+			public long worldTime() {
+				return server == null ? Players.super.worldTime() : server.overworld().getOverworldClockTime();
 			}
 
 			@Override

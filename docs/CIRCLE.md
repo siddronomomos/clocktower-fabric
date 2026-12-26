@@ -90,6 +90,12 @@ the first world that is opened, once.)
 | A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... It stays until the next nomination or the end of the day |
 | | "N" badge | The nominee |
 
+**The sky.** When the game goes to the night, the sun goes down over everyone in the game (the Storyteller, the players
+and whoever is watching), and it comes up again with the day, in four seconds. An execution at dusk is watched in
+daylight first, and so is the end of the game, even one that comes in the night. Only the people of the game see this
+sky, with or without the client mod: the world's own time doesn't change (so beds, mobs and crops go by it as ever), and
+they see it again when the game is closed.
+
 ## The day
 
 1. **Discussion.** The day starts with no timer: players walk around and talk privately or publicly for as long as

@@ -129,6 +129,8 @@ public final class Controller {
 		final Town town;
 		/** The part of the day and its timer, the voting clock, and the hands raised to speak. */
 		final Day day;
+		/** The sun over the people of the game: up by day, down at night. */
+		final Sky sky;
 		/** The table everyone's grimoire is laid on (one of {@link #TABLES}); null for the script's own. */
 		String table;
 		/** When each player last pinged someone (in server ticks), so pings can't be spammed. */
@@ -153,7 +155,7 @@ public final class Controller {
 		}
 
 		Session(Game game, AbilityRunner runner, UUID storyteller, String storytellerName, Town town, NightHelper nightHelper,
-			Day day) {
+			Day day, Sky sky) {
 			this.game = game;
 			this.runner = runner;
 			this.storyteller = storyteller;
@@ -161,6 +163,7 @@ public final class Controller {
 			this.town = town;
 			this.nightHelper = nightHelper;
 			this.day = day;
+			this.sky = sky;
 		}
 	}
 
@@ -637,7 +640,8 @@ public final class Controller {
 			AbilityRunner runner = new AbilityRunner(game, random);
 			Session created = new Session(game, runner, actor.id(), actor.name(),
 				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks),
-				new NightHelper(game, runner, this::character), new Day(game, () -> settings));
+				new NightHelper(game, runner, this::character), new Day(game, () -> settings),
+				new Sky(game, () -> stage, () -> players, messenger));
 
 
 			if (scriptKey != null && !scriptKey.isBlank()) {
@@ -685,6 +689,7 @@ public final class Controller {
 		session = null;
 		voice.removeOwnGroups();
 		stage.clear();
+		closing.sky.close();
 		lastView = null;
 		messenger.send(closing.storyteller, Line.of(Line.Kind.FEEDBACK, "The game is closed." + untold));
 	}
@@ -2112,6 +2117,7 @@ public final class Controller {
 				});
 				pushStates();
 			}
+			s.sky.tick(audienceIds(s));
 			playDay(s.day.tick());
 			if (s.town.tick(s.storytellerOnline ? s.storyteller : null)) {
 				// Who is inside what is marked on the Storyteller's grimoire: it is told as someone walks in or out.

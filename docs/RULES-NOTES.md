@@ -401,3 +401,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the game goes on from the phase it was in. A host who starts a new game over one that is over closes it first,
     as its Storyteller would. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
     `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`, `Game.cancelEnding`)
+88. **The sky follows the game**, over the people of the game only: night while it is night in the game, and noon by
+    day and for the ending. The world's own time isn't touched, so nothing in the world changes with it and nothing is
+    left to put right after a crash. The sun waits for the end of an execution shown at dusk. Every night in the game is
+    the next one in the sky, so the moon changes. (`Sky`)

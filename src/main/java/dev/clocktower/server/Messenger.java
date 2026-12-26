@@ -32,6 +32,17 @@ public interface Messenger {
 	default void open(UUID player, String screen, int seat) {
 	}
 
+	/**
+	 * The sky as this player is to see it: the time of day, in ticks of the overworld's clock (6000 is noon, 18000
+	 * midnight), and how far it goes each tick. The world's own time stays as it is.
+	 */
+	default void sky(UUID player, double time, double perTick) {
+	}
+
+	/** The player sees the world's own sky again. */
+	default void worldSky(UUID player) {
+	}
+
 	/** The server's character icons, packed by {@link IconPack#pack}. Sent once to each client with the mod. */
 	default void icons(UUID player, byte[] packed) {
 	}

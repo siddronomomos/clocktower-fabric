@@ -227,6 +227,14 @@ abstract class WorldProbe {
 		}
 	}
 
+	/** The sun stands at this time of day in the player's own sky (6000 is noon, 18000 midnight). */
+	void expectSky(int hour, String when) {
+		long seen = context.computeOnClient(client -> client.level.getOverworldClockTime() % 24000);
+		if (Math.abs(seen - hour) > 5) {
+			findings.add(when + " the sun should stand at " + hour + " in the player's sky, but it stands at " + seen);
+		}
+	}
+
 	/** The player rides their seat, or (with {@code seated} false) does not. */
 	void expectSeated(Actor who, boolean seated, String what) {
 		boolean riding = server.computeOnServer(s -> {
