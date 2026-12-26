@@ -158,13 +158,14 @@ public interface Stage {
 	 *
 	 * <p>As it is handed over: what the town is told of an execution waits from now until its end is seen
 	 * ({@link #chatWaits}), so that the chat doesn't give the ending away; last night's shows begin, and each of their
-	 * seats keeps its look until its show gets there; back in the square, everyone sits down first; a taken-back ending
-	 * goes, with every show playing with it, so the chat waits for none.
+	 * seats keeps its look until its show gets there; back in the square, everyone sits down first; an ending taken back
+	 * once it had begun goes, with every show playing with it, so the chat waits for none (one that hadn't begun leaves
+	 * everything as it is: {@link Scene.EndingTakenBack}).
 	 *
 	 * <p>With the view, once it is drawn: at dusk the town sits down, then the execution begins; an execution or a
 	 * revival by day draws its seat as it was again, before anyone has seen the change, and keeps that look until the
-	 * show gets there (a spared player's seat keeps the look just drawn, without its mark); after a taken-back ending,
-	 * everyone sits down again. Seating leaves alone whoever a show has already taken.
+	 * show gets there (a spared player's seat keeps the look just drawn, without its mark); after an ending taken back
+	 * once it had begun, everyone sits down again. Seating leaves alone whoever a show has already taken.
 	 */
 	default void play(Scene scene) {
 	}

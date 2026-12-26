@@ -146,8 +146,7 @@ public final class Controller {
 		boolean locatorBarSaid;
 		/**
 		 * What the town is told while an execution is being shown, waiting for the show to reach its end
-		 * ({@link Stage#chatWaits}). A show that is cut (the game closed, its ending taken back) has no end to wait for: it
-		 * is told then.
+		 * ({@link Stage#chatWaits}). A show that is cut (the game closed) has no end to wait for: it is told then.
 		 */
 		final List<String> heldPublic = new ArrayList<>();
 
@@ -2552,7 +2551,8 @@ public final class Controller {
 
 	/**
 	 * The Storyteller takes the ending back, as the app's Cancel does: only until they have clicked anything of it to
-	 * be shown (who won, or anyone's character). The game goes on from the phase it was in, and everyone sits down again.
+	 * be shown (who won, or anyone's character). The game goes on from the phase it was in, and everyone sits down again
+	 * if the town had seen it begin.
 	 */
 	public void cancelReveal(Actor actor) {
 		run(actor, () -> {

@@ -20,7 +20,7 @@ class HeldLinesTest {
 	/**
 	 * A stage with no world, on which an execution is being shown while {@code showing} is set: everyone in the game
 	 * watches it, and the chat waits for its end. Of the end of the game the town has seen {@code ending}. Closing the
-	 * game, or taking its ending back, cuts the show and the ending, as on every stage.
+	 * game, or taking its ending back once the town has seen it begin, cuts the show and the ending, as on every stage.
 	 */
 	private static final class ShowingStage implements Stage {
 		boolean showing;
@@ -30,7 +30,7 @@ class HeldLinesTest {
 
 		@Override
 		public void play(Scene scene) {
-			if (scene instanceof Scene.EndingTakenBack) {
+			if (scene instanceof Scene.EndingTakenBack && ending != EndingSeen.NOTHING) {
 				clear();
 			}
 		}
@@ -153,20 +153,21 @@ class HeldLinesTest {
 	}
 
 	@Test
-	void anEndingTakenBackDuringItsExecutionTellsTheTownHowThatEndedAndNothingOfTheEnding() {
+	void anEndingTakenBackDuringItsExecutionTellsTheTownNothingBeforeThatEndsAndNothingOfTheEnding() {
 		stage.showing = true;
 		controller.handleAction(host, new Action.Execute(4, false, "axe")); // the Imp: the good team wins
 		controller.handleAction(host, new Action.ConfirmWin());
 		assertEquals(Phase.ENDED, chat.lastState(host.id()).phase(), "the Storyteller's grimoire turns to the reveal at once");
 		assertEquals(Phase.DAY, chat.lastState(p(1).id()).phase(), "the players' stay as they were");
 		controller.handleAction(host, new Action.CancelReveal());
-		// The execution goes with the ending: what waited for it is told at once. That the game was over for a moment,
-		// the town never learns.
-		List<String> told = List.of("Player4 is executed.", "Player4 dies.");
-		assertEquals(told, chat.texts(p(1).id(), Line.Kind.PUBLIC));
 		assertEquals("The ending is taken back: the game goes on (day 1).", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast());
+		// The execution goes on. That the game was over for a moment, the town never learns.
 		controller.tick();
-		assertEquals(told, chat.texts(p(1).id(), Line.Kind.PUBLIC), "once");
+		assertEquals(List.of(), chat.texts(p(1).id(), Line.Kind.PUBLIC), "the axe hasn't fallen");
+		stage.showing = false;
+		controller.tick();
+		controller.tick();
+		assertEquals(List.of("Player4 is executed.", "Player4 dies."), chat.texts(p(1).id(), Line.Kind.PUBLIC), "once");
 		assertEquals(Phase.DAY, chat.lastState(p(1).id()).phase());
 	}
 
