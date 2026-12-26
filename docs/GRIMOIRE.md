@@ -355,7 +355,7 @@ comes straight back to the hand.
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
 (*Animation*), how and when deaths in the night are shown, and the circle's size and cushions (their colours are
 picked from the sixteen dyes: click to go through them). They're saved to `settings.json` and apply at once, also to a
-clock that is counting.
+clock that is counting. What you have typed stays when the window changes size.
 
 ## Player's grimoire
 

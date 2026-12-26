@@ -9,8 +9,10 @@ import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -48,6 +50,8 @@ final class SettingsScreen extends Screen {
 	private final List<Snapshot.Style> deathStyles;
 	private final List<Label> labels = new ArrayList<>();
 	private final List<Swatch> swatches = new ArrayList<>();
+	/** The numbers' boxes: made once, and only moved when the window changes size, so what is typed in them stays. */
+	private final Map<NumberSetting, EditBox> boxes = new EnumMap<>(NumberSetting.class);
 	private String cushion;
 	private String deadCushion;
 	private String style;
@@ -79,6 +83,11 @@ final class SettingsScreen extends Screen {
 		this.drawnClock = flag("clock", "drawn");
 		this.cushion = colour(ClientState.str(section("circle"), "cushion", "red"));
 		this.deadCushion = colour(ClientState.str(section("circle"), "deadCushion", "gray"));
+		for (NumberSetting setting : NumberSetting.values()) {
+			EditBox box = new EditBox(font, FIELD_W, 20, Component.literal(setting.label()));
+			box.setValue(CircleNumber.format(section(setting.section()), setting.key()));
+			boxes.put(setting, box);
+		}
 	}
 
 	/** The colour's place among the sixteen (a setting written by hand may say "minecraft:red" or "red_wool"). */
@@ -135,17 +144,12 @@ final class SettingsScreen extends Screen {
 
 		// Left: the voting clock, the day, and the clock's look.
 		int y = heading("Voting clock", left, top);
-		EditBox moveSeconds = field(NumberSetting.MOVE_SECONDS, left, y, columnW);
-		y += row;
-		EditBox pauseSeconds = field(NumberSetting.PAUSE_SECONDS, left, y, columnW);
-		y += row;
-		EditBox countdownSeconds = field(NumberSetting.COUNTDOWN_SECONDS, left, y, columnW);
-		y += row;
+		y = field(NumberSetting.MOVE_SECONDS, left, y, columnW);
+		y = field(NumberSetting.PAUSE_SECONDS, left, y, columnW);
+		y = field(NumberSetting.COUNTDOWN_SECONDS, left, y, columnW);
 		y = heading("Day (minutes, 0 = no limit)", left, y + sectionGap);
-		EditBox discussionMinutes = field(NumberSetting.DISCUSSION_MINUTES, left, y, columnW);
-		y += row;
-		EditBox nominationMinutes = field(NumberSetting.NOMINATION_MINUTES, left, y, columnW);
-		y += row;
+		y = field(NumberSetting.DISCUSSION_MINUTES, left, y, columnW);
+		y = field(NumberSetting.NOMINATION_MINUTES, left, y, columnW);
 		y = heading("Clock in the world", left, y + sectionGap);
 		int leftEnd = choice("Hands and hub", left, y, columnW, () -> drawnClock ? "Drawn" : "Blocks",
 			() -> drawnClock ? "The mod's pixel-art hands and hub. Players need the Clocktower mod or the animation pack to see them."
@@ -165,8 +169,7 @@ final class SettingsScreen extends Screen {
 		y = choice("Style", right, y, columnW, () -> label(deathStyles, deathStyle), () -> description(deathStyles, deathStyle),
 			() -> deathStyle = next(deathStyles, deathStyle));
 		y = heading("Circle", right, y + sectionGap);
-		EditBox radius = field(NumberSetting.RADIUS, right, y, columnW);
-		y += row;
+		y = field(NumberSetting.RADIUS, right, y, columnW);
 		swatches.add(new Swatch(right + columnW - BLOCK_W - 12, y + (fieldH - 8) / 2, () -> cushion));
 		y = choice("Cushions", right, y, columnW, () -> colourName(cushion), () -> "The colour of a living player's cushion. Click for the next one.",
 			() -> cushion = nextColour(cushion));
@@ -180,10 +183,10 @@ final class SettingsScreen extends Screen {
 		addRenderableWidget(new CtButton(width / 2 - 102, buttonsY, 100, fieldH, "Save", () -> {
 			try {
 				ClientState.send(new Action.UpdateSettings(new SettingsChange(
-					new SettingsChange.Vote(SettingsChange.number(moveSeconds.getValue()), SettingsChange.number(pauseSeconds.getValue()),
-						SettingsChange.number(countdownSeconds.getValue())),
-					new SettingsChange.Day(SettingsChange.number(discussionMinutes.getValue()), SettingsChange.number(nominationMinutes.getValue())),
-					new SettingsChange.Circle(SettingsChange.number(radius.getValue()), cushion, deadCushion),
+					new SettingsChange.Vote(number(NumberSetting.MOVE_SECONDS), number(NumberSetting.PAUSE_SECONDS),
+						number(NumberSetting.COUNTDOWN_SECONDS)),
+					new SettingsChange.Day(number(NumberSetting.DISCUSSION_MINUTES), number(NumberSetting.NOMINATION_MINUTES)),
+					new SettingsChange.Circle(number(NumberSetting.RADIUS), cushion, deadCushion),
 					new SettingsChange.Execution(animation, style),
 					new SettingsChange.NightDeaths(deathsAutomatic, deathStyle),
 					new SettingsChange.Clock(drawnClock))));
@@ -214,13 +217,18 @@ final class SettingsScreen extends Screen {
 		return y + row;
 	}
 
-	/** A number's box, with the setting as it is now in it. */
-	private EditBox field(NumberSetting setting, int x, int y, int columnW) {
+	/** A number's box, its label beside it; returns where the next row goes. */
+	private int field(NumberSetting setting, int x, int y, int columnW) {
 		labels.add(new Label(Ui.fit(setting.label(), columnW - FIELD_W - 6), x, y + (fieldH - 8) / 2, Ui.TEXT));
-		EditBox box = new EditBox(font, x + columnW - FIELD_W, y, FIELD_W, fieldH, Component.literal(setting.label()));
-		box.setValue(CircleNumber.format(section(setting.section()), setting.key()));
+		EditBox box = boxes.get(setting);
+		box.setRectangle(FIELD_W, fieldH, x + columnW - FIELD_W, y);
 		addRenderableWidget(box);
-		return box;
+		return y + row;
+	}
+
+	/** The number typed in a setting's box. */
+	private Double number(NumberSetting setting) {
+		return SettingsChange.number(boxes.get(setting).getValue());
 	}
 
 	/** The label of a style ("random" or one from the list). */
