@@ -21,10 +21,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
@@ -54,7 +56,10 @@ public final class AbilityRunner implements GameListener {
 	private final long previewSalt = System.nanoTime();
 	private final Map<RoleDefinition, Optional<Ability>> abilities = new HashMap<>();
 	private final Set<String> used = new HashSet<>();
-	private final Set<Integer> actedTonight = new HashSet<>();
+	/** Who has acted tonight, by seat, and what of it is still to be told. */
+	private final Map<Integer, Acted> actedTonight = new HashMap<>();
+	/** What each player's ability suggested when it was last worked out tonight. */
+	private final Map<String, List<Suggestion>> suggestedTonight = new HashMap<>();
 	private final Map<Integer, Suggestion> pending = new LinkedHashMap<>();
 	private final List<Suggestion> fresh = new ArrayList<>();
 	private int nextSuggestionId = 1;
@@ -62,8 +67,8 @@ public final class AbilityRunner implements GameListener {
 	private final Map<Integer, Integer> tokenOwner = new HashMap<>();
 	/** Suggestions that are alternatives to one another: applying one drops the rest. */
 	private final Map<Integer, Set<Integer>> alternatives = new HashMap<>();
-	/** What a player last chose with their ability, and on which night. */
-	private final Map<String, Choice> lastChoice = new HashMap<>();
+	/** The seats each player chose with their ability, by night (none: they chose nobody). */
+	private final Map<String, NavigableMap<Integer, List<Integer>>> choices = new HashMap<>();
 	/** Who died during the day that is on, or has just ended (not in the night), with the type of their character. */
 	private final Map<Integer, CharacterType> diedToday = new LinkedHashMap<>();
 	/** How often each seat has died. */
@@ -87,8 +92,14 @@ public final class AbilityRunner implements GameListener {
 	/** Whom an execution killed during the day that is on, or has just ended; null: nobody. */
 	private Integer diedByExecutionSeatId;
 
-	/** A choice an ability's player made: the night it was made on, and the seats chosen (none: they chose nobody). */
-	record Choice(int night, List<Integer> seatIds) {
+	/**
+	 * How it stands with a player whose ability was worked out tonight. Until they are told its answer the choice is
+	 * still theirs to make.
+	 *
+	 * @param untold whether it gave an answer that they haven't been told
+	 * @param use    what goes into {@link #used} once they are told or the night is over; null: it uses nothing up
+	 */
+	private record Acted(boolean untold, String use) {
 	}
 
 	/** Creates a runner and attaches it to the game. Call before {@link Game#start()}. */
@@ -154,14 +165,18 @@ public final class AbilityRunner implements GameListener {
 		public static final Wake YES = new Wake(true, "");
 	}
 
-	/** Why waking this player would be unusual (dead, already acted tonight), for the Storyteller. */
+	/**
+	 * Why waking this player would be unusual (dead, already acted tonight), for the Storyteller. A player with an
+	 * answer still to be told hasn't finished: they may choose again.
+	 */
 	public List<String> wakeWarnings(int seatId) {
 		Seat seat = game.seat(seatId);
 		List<String> warnings = new ArrayList<>();
 		if (!game.reallyAlive(seat) && actingAbility(seat).map(a -> !a.worksWhileDead()).orElse(true)) {
 			warnings.add(seat.name() + " is dead.");
 		}
-		if (game.phase().isNight() && actedTonight.contains(seatId)) {
+		Acted acted = actedTonight.get(seatId);
+		if (game.phase().isNight() && acted != null && !acted.untold()) {
 			warnings.add(seat.name() + " has already acted tonight.");
 		}
 		return warnings;
@@ -195,7 +210,14 @@ public final class AbilityRunner implements GameListener {
 	/** The Storyteller has dealt with this player tonight: told them their answer, or run their ability by hand. */
 	public void markActed(int seatId) {
 		if (game.phase().isNight()) {
-			actedTonight.add(seatId);
+			countUse(actedTonight.put(seatId, new Acted(false, null)));
+		}
+	}
+
+	/** A once-per-game ability whose answer was still to be told is used up now. */
+	private void countUse(Acted acted) {
+		if (acted != null && acted.use() != null) {
+			used.add(acted.use());
 		}
 	}
 
@@ -204,7 +226,10 @@ public final class AbilityRunner implements GameListener {
 		return resolveNight(seatId, targetSeatIds, List.of(), override);
 	}
 
-	/** Works out a player's night action with the players, and the character, they chose. */
+	/**
+	 * Works out a player's night action with the players, and the character, they chose. Worked out again the same
+	 * night, it takes the place of the last time: what that suggested and still waits goes (what was applied stays).
+	 */
 	public AbilityResult resolveNight(int seatId, List<Integer> targetSeatIds, List<RoleDefinition> characters, boolean override) {
 		Seat seat = game.seat(seatId);
 		AbilityPrompt prompt = nightPrompt(seatId).orElseThrow(() -> new GameRuleException(
@@ -215,7 +240,13 @@ public final class AbilityRunner implements GameListener {
 		}
 		List<Seat> targets = checkTargets(seat, prompt, targetSeatIds, wakeWarnings(seatId), override);
 		AbilityResult result = collect(() -> actingAbility(seat).orElseThrow().night(actingContext(seat), targets, chosen));
-		actedTonight.add(seatId);
+		String ability = key(seat, seat.shownRole());
+		// With something to tell, a once-per-game ability is used once it is told: until then they may choose again.
+		actedTonight.put(seatId, new Acted(result.hasInfo(), result.hasInfo() && used.remove(ability) ? ability : null));
+		List<Suggestion> before = suggestedTonight.put(ability, result.suggestions());
+		if (before != null) {
+			before.forEach(this::drop);
+		}
 		game.tellStoryteller(result.storytellerNote());
 		return result;
 	}
@@ -327,6 +358,12 @@ public final class AbilityRunner implements GameListener {
 			throw new GameRuleException("There is no waiting suggestion " + suggestionId + ".");
 		}
 		alternatives.remove(suggestionId);
+	}
+
+	/** Takes a suggestion away, if it still waits. */
+	private void drop(Suggestion suggestion) {
+		pending.remove(suggestion.id());
+		alternatives.remove(suggestion.id());
 	}
 
 	/** Gives a waiting suggestion other words. */
@@ -493,7 +530,9 @@ public final class AbilityRunner implements GameListener {
 
 	@Override
 	public void onPhaseChange(Game g, Phase newPhase) {
+		actedTonight.values().forEach(this::countUse);
 		actedTonight.clear();
+		suggestedTonight.clear();
 		switch (newPhase) {
 			case FIRST_NIGHT -> forEachTrueAbility((ability, ctx) -> ability.onGameStart(ctx));
 			case DAY -> {
@@ -558,11 +597,11 @@ public final class AbilityRunner implements GameListener {
 
 	/** A number this ability's player's ability kept, or -1. */
 	int recall(Seat seat, RoleDefinition role, String what) {
-		return numbers.getOrDefault(seat.id() + ":" + role.id() + ":" + what, -1);
+		return numbers.getOrDefault(key(seat, role) + ":" + what, -1);
 	}
 
 	void remember(Seat seat, RoleDefinition role, String what, int number) {
-		numbers.put(seat.id() + ":" + role.id() + ":" + what, number);
+		numbers.put(key(seat, role) + ":" + what, number);
 	}
 
 	/** True while the Demon's own kill is being applied: the death an ability hears of is the Demon's doing. */
@@ -584,11 +623,11 @@ public final class AbilityRunner implements GameListener {
 
 	/** Seats this player's ability kept for later, or null if it kept none. */
 	List<Integer> recallSeats(Seat seat, RoleDefinition role, String what) {
-		return seatLists.get(seat.id() + ":" + role.id() + ":" + what);
+		return seatLists.get(key(seat, role) + ":" + what);
 	}
 
 	void rememberSeats(Seat seat, RoleDefinition role, String what, List<Integer> seats) {
-		seatLists.put(seat.id() + ":" + role.id() + ":" + what, List.copyOf(seats));
+		seatLists.put(key(seat, role) + ":" + what, List.copyOf(seats));
 	}
 
 	/** True if the player who has just died may live on after it (a Zombuul's first death): no Demon has died yet. */
@@ -639,11 +678,16 @@ public final class AbilityRunner implements GameListener {
 	}
 
 	boolean isUsed(Seat seat, RoleDefinition role) {
-		return used.contains(seat.id() + ":" + role.id());
+		return used.contains(key(seat, role));
 	}
 
 	void markUsed(Seat seat, RoleDefinition role) {
-		used.add(seat.id() + ":" + role.id());
+		used.add(key(seat, role));
+	}
+
+	/** What is kept for a player's ability goes by their seat and the character whose ability it is. */
+	private static String key(Seat seat, RoleDefinition role) {
+		return seat.id() + ":" + role.id();
 	}
 
 	/** Suggests removing every token an ability of this seat placed (e.g. when a poisoner dies). */
@@ -707,24 +751,14 @@ public final class AbilityRunner implements GameListener {
 		return diedToday;
 	}
 
-	/** The players this ability's player chose last night; empty if they chose nobody, or didn't act. */
-	List<Integer> chosenLastNight(Seat seat, RoleDefinition role) {
-		Choice choice = lastChoice.get(seat.id() + ":" + role.id());
-		return choice != null && choice.night() == game.night() - 1 ? choice.seatIds() : List.of();
-	}
-
-	/** The last choice this ability's player made, on whichever night it was. */
-	Optional<Choice> lastChoice(Seat seat, RoleDefinition role) {
-		return Optional.ofNullable(lastChoice.get(seat.id() + ":" + role.id()));
-	}
-
-	void rememberChoice(Seat seat, RoleDefinition role, List<Seat> chosen) {
-		lastChoice.put(seat.id() + ":" + role.id(), new Choice(game.night(), chosen.stream().map(Seat::id).toList()));
+	/** The seats this ability's player chose, by night, to read and to add to: only the nights they made a choice on. */
+	NavigableMap<Integer, List<Integer>> choices(Seat seat, RoleDefinition role) {
+		return choices.computeIfAbsent(key(seat, role), k -> new TreeMap<>());
 	}
 
 	/** True if this player's ability was worked out with the mod tonight (they woke for it). */
 	public boolean actedTonight(int seatId) {
-		return actedTonight.contains(seatId);
+		return actedTonight.containsKey(seatId);
 	}
 
 	Optional<Seat> executedToday() {

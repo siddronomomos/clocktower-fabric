@@ -619,13 +619,18 @@ class NightButtonsTest {
 	// ------------------------------------------------------------ whose step it is
 
 	@Test
-	void anAnswerComesBeforeAPromptForTheSameSeat() {
-		Table t = Nights.anAnswerAndAPromptForOneSeat();
-		NightButtons night = buttons(t);
-		assertEquals(List.of("[Send]* [Other…]", "[Go to them] [Skip]"), read(night.step()));
-		assertNull(night.step().prompt());
-		assertEquals(send(new Action.SendInfo(1)), night.space());
-		assertEquals(night, buttons(t, 1, 2), "the players picked change nothing");
+	void aChoiceOpenedAgainHasTheButtonsItHadBeforeItsAnswer() {
+		Table t = Nights.theFortuneTellerChoosesAgain();
+		assertEquals(read(buttons(Nights.theFortuneTeller()).step()), read(buttons(t).step()));
+		assertNull(buttons(t).step().answer());
+		assertEquals(List.of(), buttons(t).waiting(), "the answer it gave isn't there to send");
+		NightButtons night = buttons(t, 1, 5);
+		assertEquals(List.of("[Work it out]* [Ask]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(workOut(1, List.of(1, 5), List.of()), night.space());
+		// Her line in the list is clicked: the answer is back.
+		t.turnTo(1);
+		assertEquals(List.of("[Send]* [Other…]", "[Go to them] [Skip]"), read(buttons(t).step()));
+		assertEquals(buttons(Nights.theFortuneTellersAnswer()), buttons(t));
 	}
 
 	@Test

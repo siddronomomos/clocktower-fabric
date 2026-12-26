@@ -206,7 +206,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** The information worked out for players, waiting for the Storyteller to give it. */
+	/** The information worked out for players, waiting for the Storyteller to give it: none for a player whose choice is open again. */
 	default List<PendingInfo> pendingInfo() {
 		return List.of();
 	}

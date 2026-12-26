@@ -195,6 +195,17 @@ class SectsAndVioletsTest {
 	}
 
 	@Test
+	void whatThePhilosophersChoiceSuggestedStillWaitsWhenTheyActAsWhoTheyBecame() {
+		Table t = Table.of("philosopher", "witch", "dreamer", "vortox", "oracle").start();
+		AbilityResult becomes = t.runner().resolveNight(1, List.of(), List.of(Table.role("dreamer")), false);
+		t.runner().apply(becomes.suggestions().getFirst().id());
+		t.runner().apply(t.runner().pendingSuggestions().getLast().id()); // told who they are
+		t.runner().resolveNight(1, List.of(4), true);
+		assertEquals(List.of("Place \"Is The Philosopher\" on P1", "Place \"Drunk\" on P3"), waiting(t),
+			"the Dreamer's choice doesn't take the place of the Philosopher's");
+	}
+
+	@Test
 	void theCerenovussPlayerIsMarkedAndShownWhoChoseThemAndWhatToBe() {
 		Table t = Table.of("clockmaker", "cerenovus", "dreamer", "vortox", "oracle").start();
 		AbilityResult mad = t.runner().resolveNight(2, List.of(3), List.of(Table.role("oracle")), false);

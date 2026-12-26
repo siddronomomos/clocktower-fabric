@@ -453,6 +453,118 @@ class NightHelperTest {
 			"the game ends as with any other win: the reveal is the Storyteller's");
 	}
 
+	/** The Fortune Teller is Player1; their answer waits: "No", for Player3 and Player5 (the Imp is Player4). */
+	private void aFortuneTellersAnswerWaits() {
+		begin("tb", "fortuneteller", "poisoner", "washerwoman", "imp", "empath");
+		controller.handleAction(host, new Action.GoToNightStep("character:1:fortuneteller"));
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3, 5), List.of()));
+		assertEquals("No", pending(1).brief());
+	}
+
+	@Test
+	void aWrongClickIsPutRightByOpeningTheAbilityAgainBeforeTheAnswerIsSent() {
+		aFortuneTellersAnswerWaits();
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertEquals(1, state().prompt().seat(), "their choice is there again");
+		assertTrue(state().prompt().needsChoice());
+		assertEquals(List.of(), state().prompt().warnings(), "they haven't been told anything yet");
+		assertNull(pending(1), "the old answer isn't shown beside it");
+		controller.handleAction(host, new Action.SendInfo(1));
+		assertEquals("There is no suggested information waiting for Player1.", chat.texts(host.id(), Line.Kind.ERROR).getLast(),
+			"nor can it be sent");
+
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3, 4), List.of()));
+		assertNull(state().warning(), "nothing to do anyway: it is the same choice, made again");
+		assertEquals("Yes", pending(1).brief(), "the new answer, in place of the old");
+		assertNull(state().prompt());
+		assertEquals("character:1:fortuneteller", current());
+		assertFalse(step("character:1:fortuneteller").done(), "their step is done once it is sent");
+		controller.handleAction(host, new Action.SendInfo(1));
+		assertEquals(List.of("You learn: Yes"), chat.texts(players.getFirst().id(), Line.Kind.PRIVATE).stream()
+			.filter(text -> text.startsWith("You learn")).toList());
+		assertTrue(step("character:1:fortuneteller").done());
+	}
+
+	@Test
+	void aChoiceOpenedAgainAndLeftGivesItsAnswerBack() {
+		aFortuneTellersAnswerWaits();
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.ClosePrompt());
+		assertEquals("No", pending(1).brief(), "closed");
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.GoToNightStep("character:1:fortuneteller"));
+		assertEquals("No", pending(1).brief(), "their line in the list clicked");
+		assertNull(state().prompt());
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.GoToNightStep("character:2:poisoner"));
+		assertEquals("No", pending(1).brief(), "another step turned to");
+		assertFalse(step("character:1:fortuneteller").done());
+	}
+
+	@Test
+	void aPlayerAskedAgainAnswersInPlaceOfTheirFirstChoice() {
+		aFortuneTellersAnswerWaits();
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
+		assertEquals(1, state().prompt().seat(), "asking them isn't an answer");
+		controller.handleAction(players.getFirst(), new Action.ReplyToCard(List.of(Action.CardItem.player(4), Action.CardItem.player(5))));
+		assertEquals("Yes", pending(1).brief());
+		assertFalse(step("character:1:fortuneteller").done());
+	}
+
+	@Test
+	void aPlayerAskedAgainInTheStorytellersOwnWordsHasNotBeenToldAnything() {
+		aFortuneTellersAnswerWaits();
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.ShowCard(1, "custom", List.of(Action.CardItem.word("Which two?"))));
+		assertFalse(step("character:1:fortuneteller").done(), "as when they were asked the first time");
+		assertEquals(1, state().prompt().seat());
+		controller.handleAction(players.getFirst(), new Action.ReplyToCard(List.of(Action.CardItem.player(4), Action.CardItem.player(5))));
+		assertEquals("Yes", pending(1).brief());
+	}
+
+	@Test
+	void anUnusualChoiceMadeAgainIsStillAWarningAndTheOldAnswerStaysUntilItIsConfirmed() {
+		aFortuneTellersAnswerWaits();
+		controller.kill(host, chat.seat("Player1"));
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertEquals(List.of("Player1 is dead."), state().prompt().warnings());
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3, 4), List.of()));
+		assertEquals(List.of("Player1 is dead."), state().warning().lines());
+		controller.handleAction(host, new Action.DismissWarning());
+		controller.handleAction(host, new Action.ClosePrompt());
+		assertEquals("No", pending(1).brief(), "nothing was worked out, and nothing is lost");
+
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3, 4), List.of()));
+		controller.handleAction(host, new Action.Confirm(state().warning().id()));
+		assertEquals("Yes", pending(1).brief());
+	}
+
+	@Test
+	void aStepSkippedWithItsChoiceOpenAgainDropsTheAnswer() {
+		aFortuneTellersAnswerWaits();
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.MarkNightStep("character:1:fortuneteller", true));
+		assertNull(pending(1));
+		assertTrue(step("character:1:fortuneteller").done());
+		controller.handleAction(host, new Action.GoToNightStep("character:1:fortuneteller"));
+		assertNull(pending(1), "turned back to, there is only their choice");
+		assertEquals(1, state().prompt().seat());
+	}
+
+	@Test
+	void anEffectWorkedOutAgainIsToApplyOnce() {
+		controller.handleAction(host, new Action.WorkOut(2, List.of(1), List.of()));
+		controller.handleAction(host, new Action.OpenPrompt(2));
+		controller.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
+		assertEquals(List.of("Player2 has already acted tonight."), state().warning().lines());
+		assertEquals(List.of("Place \"Poisoned\" on Player1 (until dusk)"), toApply(), "nothing has changed yet");
+		controller.handleAction(host, new Action.Confirm(state().warning().id()));
+		assertEquals(List.of("Place \"Poisoned\" on Player3 (until dusk)"), toApply());
+		assertTrue(step("character:2:poisoner").done());
+	}
+
 	// ------------------------------------------------------------ Bad Moon Rising
 
 	/** Night 2 of a Bad Moon Rising game. */
@@ -656,6 +768,35 @@ class NightHelperTest {
 	}
 
 	// ------------------------------------------------------------ Sects & Violets
+
+	/** The Seamstress has one choice a game, or may choose nobody: it is hers to make again until she is told. */
+	@Test
+	void theSeamstressChoosesAgainUntilSheIsTold() {
+		begin("snv", "seamstress", "witch", "dreamer", "fanggu", "oracle");
+		controller.handleAction(host, new Action.GoToNightStep("character:1:seamstress"));
+		controller.handleAction(host, new Action.WorkOut(1, List.of(2, 3), List.of()));
+		assertEquals("No", pending(1).brief());
+		assertTrue(step("character:1:seamstress").wakes(), "not used up: she hasn't been told");
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		assertTrue(state().prompt().automatic(), "not by hand");
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3), List.of()));
+		assertEquals("Seamstress (Player1) chooses two players, or none.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3, 5), List.of()));
+		assertEquals("Yes", pending(1).brief());
+
+		// Nobody after all: there is nothing to tell her, and the answer she had goes.
+		controller.handleAction(host, new Action.OpenPrompt(1));
+		controller.handleAction(host, new Action.WorkOut(1, List.of(), List.of()));
+		assertNull(pending(1));
+		assertTrue(step("character:1:seamstress").done());
+		controller.next(host);
+		controller.next(host); // night 2
+		controller.handleAction(host, new Action.GoToNightStep("character:1:seamstress"));
+		assertEquals(1, state().prompt().seat(), "she still has her one choice");
+		controller.handleAction(host, new Action.WorkOut(1, List.of(3, 5), List.of()));
+		controller.handleAction(host, new Action.SendInfo(1));
+		assertEquals("used up", step("character:1:seamstress").why());
+	}
 
 	@Test
 	void theMathematiciansNumberIsTheTallyOfTheTokensTheStorytellerPlaced() {

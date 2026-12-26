@@ -107,6 +107,35 @@ class InfoAbilityTest {
 	}
 
 	@Test
+	void aChoiceIsMadeAgainWithoutAWarningUntilItsAnswerIsTold() {
+		Table t = Table.of("ravenkeeper=learnCharacter", "poisoner", "washerwoman", "imp", "empath").start();
+		assertEquals("P4 is the Imp.", t.night(1, 4).suggestedInfo());
+		assertEquals(List.of(), t.runner().wakeWarnings(1));
+		assertTrue(t.runner().nightPrompt(1).isPresent(), "their one use isn't spent before they are told");
+		assertEquals("P2 is the Poisoner.", t.night(1, 2).suggestedInfo());
+		assertTrue(t.runner().actedTonight(1), "they woke, whatever they are told");
+
+		t.runner().markActed(1);
+		assertEquals(List.of("P1 has already acted tonight."), t.runner().wakeWarnings(1));
+		assertEquals(new AbilityRunner.Wake(false, "used up"), t.runner().wakeTonight(1));
+	}
+
+	@Test
+	void aUseWhoseAnswerIsNeverToldIsSpentWhenTheNightIsOver() {
+		Table t = Table.of("ravenkeeper=learnCharacter", "poisoner", "washerwoman", "imp", "empath").start();
+		t.night(1, 4);
+		t.next().next();
+		assertTrue(t.runner().nightPrompt(1).isEmpty());
+
+		// Nobody after all: nothing is spent.
+		Table waits = Table.of("ravenkeeper=learnCharacter", "poisoner", "washerwoman", "imp", "empath").start();
+		waits.night(1, 4);
+		waits.night(1);
+		waits.next().next();
+		assertTrue(waits.runner().nightPrompt(1).isPresent());
+	}
+
+	@Test
 	void poisonedInformationIsFlaggedButTheTrueAnswerIsStillShownToTheStoryteller() {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start();
 		t.nightApplied(2, 1); // Poisoner poisons the Empath

@@ -81,9 +81,13 @@ final class NightHelper {
 		return prompt;
 	}
 
-	/** The answer waiting for a player, if one is. */
+	/**
+	 * The answer waiting for a player, if one is. While their choice is open again, the answer it gave before is kept
+	 * behind it, not here to be sent: a new one takes its place, and closing the choice brings it back.
+	 */
 	Optional<Answer> answer(int seatId) {
-		return Optional.ofNullable(answers.get(seatId));
+		boolean choosing = prompt != null && prompt.seat() == seatId && prompt.needsChoice();
+		return choosing ? Optional.empty() : Optional.ofNullable(answers.get(seatId));
 	}
 
 	boolean isAwake(int seatId) {
@@ -122,10 +126,10 @@ final class NightHelper {
 	/** The answers waiting for the Storyteller: in a few words and piece by piece, as they go on a night card. */
 	List<Snapshot.PendingInfo> waitingAnswers() {
 		List<Snapshot.PendingInfo> waiting = new ArrayList<>();
-		answers.forEach((seatId, answer) -> {
+		answers.keySet().forEach(seatId -> answer(seatId).ifPresent(answer -> {
 			String brief = answer.shown().isEmpty() ? answer.text() : String.join(", ", answer.shown().stream().map(Shown::label).toList());
 			waiting.add(new Snapshot.PendingInfo(seatId, answer.text(), brief, answer.shown(), answer.caveats()));
-		});
+		}));
 		return waiting;
 	}
 
@@ -304,8 +308,8 @@ final class NightHelper {
 	/**
 	 * Opens the prompt of a player's ability for the Storyteller: what it asks for now, or, for a character the mod
 	 * doesn't run, a prompt to run it by hand. At night the helper turns to them, and an answer that needs no choice is
-	 * worked out at once (the prompt closes then: nothing is left to work out). Returns the prompt as it was opened, with
-	 * what may change their answer.
+	 * worked out at once (the prompt closes then: nothing is left to work out). A choice whose answer still waits is open
+	 * to be made again ({@link #answer}). Returns the prompt as it was opened, with what may change their answer.
 	 */
 	Snapshot.Prompt open(Seat seat) {
 		boolean night = game.phase().isNight();
@@ -339,6 +343,7 @@ final class NightHelper {
 		return opened;
 	}
 
+	/** Closes the prompt with nothing worked out: an answer its choice gave before is there again. */
 	void closePrompt() {
 		prompt = null;
 	}
@@ -346,7 +351,8 @@ final class NightHelper {
 	/**
 	 * Works out a player's ability with the players (and the character) chosen: the answer is kept for the Storyteller,
 	 * and effects are suggested. Their own prompt closes (one open for the step the helper is on stays, if this was
-	 * someone else), and with nothing to tell them, their step is done.
+	 * someone else), and with nothing to tell them, their step is done. Worked out again, the new answer takes the place
+	 * of the one that waited; with nothing to tell them now, that one goes.
 	 */
 	void workOut(Seat seat, List<Integer> targets, List<RoleDefinition> chosen, boolean override) {
 		AbilityResult result = game.phase() == Phase.DAY
@@ -358,6 +364,7 @@ final class NightHelper {
 		if (result.hasInfo()) {
 			offer(seat, result);
 		} else {
+			answers.remove(seat.id());
 			dealtWith(seat);
 		}
 	}
@@ -500,7 +507,7 @@ final class NightHelper {
 	 * and their step is done. (A card that only asks them to choose is not that.)
 	 */
 	void cardShown(Seat seat, InfoCard card) {
-		if (!card.asks() && answers.containsKey(seat.id())) {
+		if (!card.asks() && answer(seat.id()).isPresent()) {
 			told(seat);
 		}
 	}

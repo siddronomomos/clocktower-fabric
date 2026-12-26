@@ -136,7 +136,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     them really being the Saint. (`AbilityRunner`)
 36. **Normally one action per player per night, and dead players don't act.** Acting twice, or for a dead player, is a
     warning the Storyteller can confirm (#46). Choosing nobody, where allowed, counts as tonight's action but doesn't use up a once-per-game
-    ability. (`AbilityRunner.resolveNight`)
+    ability. A player who hasn't been told their answer hasn't finished: until then the choice can be made again with
+    no warning, the new answer takes the place of the old, and a once-per-game ability isn't used up (it is once they
+    are told, or when the night is over). An ability worked out again also takes back what it suggested the last time
+    and still waits; what was applied stays. (`AbilityRunner.resolveNight`, `NightHelper.open`)
 37. **Protection** stops the Demon's kill only; it lasts until dawn. A "kill even if protected" ability ignores it.
     Executions ignore it. (`ActionAbilities.protect`, `demonKill`, `killOnce`)
 38. **Poison** lasts tonight and the following day, ending at dusk. A poisoner's poison also ends as soon as the

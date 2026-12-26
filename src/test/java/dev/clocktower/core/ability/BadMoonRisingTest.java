@@ -186,6 +186,26 @@ class BadMoonRisingTest {
 	}
 
 	@Test
+	void aChoiceMadeAgainTheSameNightIsAskedAsItWasTheFirstTime() {
+		Table t = Table.of("exorcist", "assassin", "chambermaid", "po", "innkeeper", "gossip", "tinker").toNightTwo();
+		t.night(1, 4);
+		t.night(4);
+		assertEquals(1, t.runner().nightPrompt(4).orElseThrow().maxTargets(), "nobody is tonight's choice, not the last one");
+		t.applyAll();
+
+		t.next().next();
+		t.runner().pendingSuggestions().forEach(s -> t.runner().dismiss(s.id()));
+		t.night(1, 3);
+		RuleWarning again = assertThrows(RuleWarning.class, () -> t.night(1, 4));
+		assertEquals(List.of("P1 has already acted tonight.", "Exorcist (P1) chose P4 last night; normally they must choose someone else."),
+			again.warnings());
+		t.runner().pendingSuggestions().forEach(s -> t.runner().dismiss(s.id()));
+		t.night(4, 1, 3, 5);
+		t.runner().resolveNight(4, List.of(1, 3, 6), true);
+		assertEquals(List.of("Kill P1", "Kill P3", "Kill P6"), waiting(t));
+	}
+
+	@Test
 	void theZombuulWakesOnlyAfterADayWithoutADeath() {
 		Table t = Table.of("pacifist", "assassin", "chambermaid", "zombuul", "innkeeper", "gossip").toNightTwo();
 		assertTrue(t.runner().wakeTonight(4).wakes(), "nobody died on the first day");

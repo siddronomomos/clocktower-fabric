@@ -213,6 +213,18 @@ class ActionAbilityTest {
 	}
 
 	@Test
+	void whatAnAbilitySuggestedAndStillWaitsGoesWhenItIsWorkedOutAgain() {
+		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "monk").toNightTwo();
+		t.nightApplied(2, 1);
+		t.night(5, 1);
+		t.runner().resolveNight(2, List.of(3), true);
+		t.runner().resolveNight(5, List.of(3), true);
+		assertEquals(List.of("Place \"Poisoned\" on P3 (until dusk)", "Place \"Safe\" on P3 (until dawn)"),
+			t.runner().pendingSuggestions().stream().map(Suggestion::text).toList(), "the Monk's first choice is gone");
+		assertEquals(1, t.game().remindersOn(1).size(), "what was applied stays: taking it back is the Storyteller's");
+	}
+
+	@Test
 	void wakingADeadPlayerIsAWarning() {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start().next();
 		t.game().kill(1, DeathCause.DAY_KILL);

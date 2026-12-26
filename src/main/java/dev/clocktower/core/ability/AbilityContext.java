@@ -9,6 +9,7 @@ import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
@@ -149,8 +150,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 
 	/** The players this ability's player chose tonight (by day: on the night just over); none if they chose nobody, or haven't. */
 	public List<Integer> choseTonight() {
-		return runner.lastChoice(owner, role).filter(choice -> choice.night() == game.night()).map(AbilityRunner.Choice::seatIds)
-			.orElse(List.of());
+		return runner.choices(owner, role).getOrDefault(game.night(), List.of());
 	}
 
 	/** This ability's own reminder tokens with that label, wherever they lie. */
@@ -218,17 +218,18 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 
 	/** The players this ability's player chose last night (none if they chose nobody, or didn't act). */
 	public List<Integer> chosenLastNight() {
-		return runner.chosenLastNight(owner, role);
+		return runner.choices(owner, role).getOrDefault(game.night() - 1, List.of());
 	}
 
-	/** Whether the last choice this ability's player made, on whichever night, was nobody. */
+	/** Whether the last choice this ability's player made before tonight, on whichever night, was nobody. */
 	public boolean lastChoseNobody() {
-		return runner.lastChoice(owner, role).map(choice -> choice.seatIds().isEmpty()).orElse(false);
+		Map.Entry<Integer, List<Integer>> last = runner.choices(owner, role).lowerEntry(game.night());
+		return last != null && last.getValue().isEmpty();
 	}
 
 	/** Remembers tonight's choice, for an ability that looks back at it. */
 	public void rememberChoice(List<Seat> chosen) {
-		runner.rememberChoice(owner, role, chosen);
+		runner.choices(owner, role).put(game.night(), chosen.stream().map(Seat::id).toList());
 	}
 
 	/** Why this player wouldn't simply die of a kill (see {@link Ability#spares}); empty if nothing stands in the way. */

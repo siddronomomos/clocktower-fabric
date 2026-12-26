@@ -273,6 +273,11 @@ nothing changes in your grimoire, unless you press a button for it.
     yourself (they said it aloud) and press *Work it out*. What they learn is then there to *Send*; what it does is
     under **To apply**, each with *Apply* or *Dismiss*. Until they answer, the step says *Asked*, with *Ask again*,
     whichever card asked them (*Use your ability?*, *Make a choice*, *Choose a player*, *Choose a character*).
+  - **A wrong click is easy to put right.** While the answer still waits, open *Their ability tonight* (in the
+    player's menu): the choice is there again. Click the right players, or *Ask* again, and *Work it out*: the new
+    answer takes the place of the old one. Until then the old answer is out of sight and can't be sent; click their
+    line in the list below to get it back. A choice with nothing to tell (a Poisoner's, a Monk's) can be worked out
+    again too, with *Do it anyway*: what the first one left under **To apply** goes, and what you have applied stays.
   - **Someone who chooses a character** (a Gambler, a Courtier, a Pit-Hag): the same, and their answer needs the
     character on it too. To enter it yourself, *Character…* picks it.
   - **A choice nobody is asked for tonight** (who a dead Moonchild chose by day, who the Sweetheart makes drunk, the

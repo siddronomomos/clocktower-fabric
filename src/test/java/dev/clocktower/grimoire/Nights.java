@@ -435,10 +435,16 @@ final class Nights {
 		return seated("tb", "fortuneteller", "mayor", "slayer", "scarletwoman", "imp");
 	}
 
-	/** Worked out, then "Their ability tonight" once more: their answer waits, with their prompt open behind it. */
-	static Table anAnswerAndAPromptForOneSeat() {
+	/** Worked out: their answer waits. */
+	static Table theFortuneTellersAnswer() {
 		Table t = theFortuneTeller();
 		t.act(new Action.WorkOut(1, List.of(2, 3), List.of()));
+		return t;
+	}
+
+	/** Then "Their ability tonight" once more, before it is sent: their choice is open again. */
+	static Table theFortuneTellerChoosesAgain() {
+		Table t = theFortuneTellersAnswer();
 		t.act(new Action.OpenPrompt(1));
 		return t;
 	}
