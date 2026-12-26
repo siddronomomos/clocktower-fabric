@@ -26,7 +26,7 @@ import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
-import dev.clocktower.core.TokenEffect;
+import dev.clocktower.core.TokenWords;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
@@ -2466,20 +2466,17 @@ public final class Controller {
 
 	// ======================================================= reminder tokens
 
-	public void addToken(Actor actor, int seatId, String label, String effect) {
-		addToken(actor, seatId, label, effect, null);
-	}
-
 	/**
-	 * Places a reminder token by a player. {@code source} is the character the token belongs to
-	 * (its picture comes from that character), or null/empty for a custom token (any text).
+	 * Places a reminder token by a player; it does what its words say. {@code source} is the character the token
+	 * belongs to (its picture comes from that character), or null/empty for a custom token (any text).
 	 */
-	public void addToken(Actor actor, int seatId, String label, String effect, String source) {
+	public void addToken(Actor actor, int seatId, String label, String source) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
 			String sourceId = source == null || source.isBlank() ? "" : character(source).id();
-			ReminderToken token = session.game.placeReminder(sourceId, requireText(label), seat.id(), effect(effect));
+			String words = requireText(label);
+			ReminderToken token = session.game.placeReminder(sourceId, words, seat.id(), TokenWords.effect(words));
 			reply(actor, Line.Kind.FEEDBACK, "Token " + token.id() + " \"" + token.label() + "\" placed on " + seat.name() + ".");
 		});
 	}
@@ -3009,20 +3006,6 @@ public final class Controller {
 			case "good" -> Team.GOOD;
 			case "evil" -> Team.EVIL;
 			default -> throw new GameRuleException("A team must be \"good\" or \"evil\", not \"" + text + "\".");
-		};
-	}
-
-	private static TokenEffect effect(String text) {
-		if (text == null || text.isBlank()) {
-			return TokenEffect.NONE;
-		}
-		return switch (text.toLowerCase(Locale.ROOT)) {
-			case "none", "note" -> TokenEffect.NONE;
-			case "poisoned", "poison" -> TokenEffect.POISONED;
-			case "drunk" -> TokenEffect.DRUNK;
-			case "protected", "protect" -> TokenEffect.PROTECTED;
-			case "others_drunk" -> TokenEffect.OTHERS_DRUNK;
-			default -> throw new GameRuleException("A token effect must be none, poisoned, drunk, protected or others_drunk, not \"" + text + "\".");
 		};
 	}
 

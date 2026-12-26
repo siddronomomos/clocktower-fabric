@@ -77,13 +77,13 @@ class UiSamples {
 				c.guess(jeb, i + 1, guesses[i]);
 			}
 		}
-		c.addToken(host, chat.seat("Papa"), "Poisoned", "poisoned", "poisoner");
-		c.addToken(host, chat.seat("Moo"), "Red herring", "none", "fortuneteller");
-		c.addToken(host, chat.seat("Kat"), "Is the Drunk", "drunk", "drunk");
-		c.addToken(host, chat.seat("Kat"), "said they're the Chef", "none", null);
-		c.addToken(host, chat.seat("Steve"), "Safe", "protected", "monk");
-		c.addToken(host, chat.seat("Steve"), "Townsfolk", "none", "washerwoman");
-		c.addToken(host, chat.seat("Steve"), "Wrong", "none", "washerwoman");
+		c.addToken(host, chat.seat("Papa"), "Poisoned", "poisoner");
+		c.addToken(host, chat.seat("Moo"), "Red herring", "fortuneteller");
+		c.addToken(host, chat.seat("Kat"), "Is the Drunk", "drunk");
+		c.addToken(host, chat.seat("Kat"), "said they're the Chef", null);
+		c.addToken(host, chat.seat("Steve"), "Safe", "monk");
+		c.addToken(host, chat.seat("Steve"), "Townsfolk", "washerwoman");
+		c.addToken(host, chat.seat("Steve"), "Wrong", "washerwoman");
 		c.nominate(host, chat.seat("Notch"), chat.seat("Papa"));
 		for (Actor voter : players.subList(4, 9)) {
 			c.vote(voter, true);
@@ -176,7 +176,7 @@ class UiSamples {
 				write("9i1-storyteller-12-official-night-helper-apply.json", nightChat, host.id());
 				n.handleAction(host, new Action.ApplySuggestion(nightChat.lastState(host.id()).suggestions().get(0).id()));
 			} else {
-				n.addToken(host, nightChat.seat(reader.name()), "Poisoned", "poisoned", "poisoner");
+				n.addToken(host, nightChat.seat(reader.name()), "Poisoned", "poisoner");
 			}
 			// On to the player who learns something: poisoned, so the true answer comes with what may change it.
 			n.handleAction(host, new Action.GoToNightStep(stepKey(nightChat.lastState(host.id()), seatId)));
@@ -216,10 +216,10 @@ class UiSamples {
 		Controller c = big.controller();
 		c.deal(big.host());
 		c.start(big.host());
-		c.addToken(big.host(), big.chat().seat("Papa"), "Poisoned", "poisoned");
-		c.addToken(big.host(), big.chat().seat("Papa"), "Is the Demon", "none");
-		c.addToken(big.host(), big.chat().seat("Papa"), "Red herring", "none");
-		c.addToken(big.host(), big.chat().seat("Notch"), "Protected", "protected");
+		c.addToken(big.host(), big.chat().seat("Papa"), "Poisoned", null);
+		c.addToken(big.host(), big.chat().seat("Papa"), "Is the Demon", null);
+		c.addToken(big.host(), big.chat().seat("Papa"), "Red herring", null);
+		c.addToken(big.host(), big.chat().seat("Notch"), "Protected", null);
 		c.next(big.host());
 		c.kill(big.host(), big.chat().seat("Alex"));
 		c.kill(big.host(), big.chat().seat("Lily"));
@@ -359,7 +359,7 @@ class UiSamples {
 		// A night: the Storyteller shows the Spy the Grimoire.
 		c.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor", "ravenkeeper")));
 		c.start(host);
-		c.addToken(host, chat.seat("Papa"), "Poisoned", "poisoned", "poisoner");
+		c.addToken(host, chat.seat("Papa"), "Poisoned", "poisoner");
 		Actor spy = null;
 		for (var e : chat.lastState(host.id()).seats()) {
 			if (e.character().id().equals("spy")) {

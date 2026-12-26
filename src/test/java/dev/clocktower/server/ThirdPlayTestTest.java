@@ -214,7 +214,7 @@ class ThirdPlayTestTest {
 	void aDrunksTokenPlacedByHandWhenTheDrunkIsChosenForSomeoneElse() {
 		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
 		// As the token picker places it: the Drunk's own token, with no effect.
-		controller.addToken(host, chat.seat("Player1"), "Is The Drunk", "none", "drunk");
+		controller.addToken(host, chat.seat("Player1"), "Is The Drunk", "drunk");
 		controller.assign(host, chat.seat("Player3"), "drunk");
 		assertEquals(0, seat(state(), 1).tokens().size(), "there is one Drunk, however the older token got there");
 		assertEquals(1, seat(state(), 3).tokens().size());
@@ -224,7 +224,7 @@ class ThirdPlayTestTest {
 	void choosingTheDrunkLeavesAnotherDrunkennessWhereItIs() {
 		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
 		// Made drunk by the Storyteller's hand: a token of nobody's, with the drunk effect.
-		controller.addToken(host, chat.seat("Player5"), "Drunk", "drunk");
+		controller.addToken(host, chat.seat("Player5"), "Drunk", null);
 		controller.assign(host, chat.seat("Player1"), "drunk");
 		controller.assign(host, chat.seat("Player3"), "drunk");
 		assertEquals(List.of("Drunk"), seat(state(), 5).tokens().stream().map(Snapshot.Token::label).toList(),
@@ -310,10 +310,10 @@ class ThirdPlayTestTest {
 		game("tb", 5);
 		List<String> chosen = List.of("empath", "chef", "washerwoman", "poisoner", "imp");
 		controller.handleAction(host, new Action.DealChosen(chosen));
-		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoned", "poisoner");
-		controller.addToken(host, chat.seat("Player2"), "A note", "none");
+		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoner");
+		controller.addToken(host, chat.seat("Player2"), "A note", null);
 		// As the token picker places it: the Drunk's own token, with no effect.
-		controller.addToken(host, chat.seat("Player3"), "Is The Drunk", "none", "drunk");
+		controller.addToken(host, chat.seat("Player3"), "Is The Drunk", "drunk");
 		controller.handleAction(host, new Action.DealChosen(chosen));
 		assertEquals("Poisoned", seat(state(), 1).tokens().get(0).label(), "another character's token stays");
 		assertEquals("A note", seat(state(), 2).tokens().get(0).label(), "and so does a token of nobody's");

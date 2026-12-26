@@ -120,7 +120,7 @@ final class ActionDispatcher {
 			case Action.GiveGhostVote(var seat) -> c.giveGhostVote(actor, seat);
 			case Action.TakeGhostVote(var seat) -> c.takeGhostVote(actor, seat);
 			case Action.CancelVote() -> c.cancelVote(actor);
-			case Action.AddToken(var seat, var label, var effect, var source) -> c.addToken(actor, seat, label, effect, source);
+			case Action.AddToken(var seat, var label, var source) -> c.addToken(actor, seat, label, source);
 			case Action.RemoveToken(var id) -> c.removeToken(actor, id);
 			case Action.MoveToken(var id, var seat) -> c.moveToken(actor, id, seat);
 			case Action.SetTokenPublic(var id, var isPublic) -> c.setTokenPublic(actor, id, isPublic);

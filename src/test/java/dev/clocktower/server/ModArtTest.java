@@ -67,13 +67,13 @@ class ModArtTest {
 		Actor player = new Actor(UUID.randomUUID(), "Player1", false);
 		controller.newGame(host, "tb");
 		controller.addPlayer(host, player.id(), player.name());
-		controller.handleAction(host, new Action.AddToken(1, "Outsider", "none", "Librarian"));
-		controller.handleAction(host, new Action.AddToken(1, "claims Ravenkeeper", "none", ""));
+		controller.handleAction(host, new Action.AddToken(1, "Outsider", "Librarian"));
+		controller.handleAction(host, new Action.AddToken(1, "claims Ravenkeeper", ""));
 		var tokens = chat.lastState(host.id()).seats().get(0).tokens();
 		var first = tokens.get(0);
 		assertEquals("librarian", first.source(), "found by name, stored by id");
 		assertEquals("", tokens.get(1).source(), "a custom token belongs to no character");
-		controller.handleAction(host, new Action.AddToken(1, "X", "none", "nobody"));
+		controller.handleAction(host, new Action.AddToken(1, "X", "nobody"));
 		assertEquals("Unknown character \"nobody\".", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 }

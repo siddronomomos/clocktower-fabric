@@ -87,7 +87,7 @@ class GrimoireSyncTest {
 	@Test
 	void playerStateHasNoOtherCharactersAlignmentsOrPrivateTokens() {
 		controller.start(host);
-		controller.addToken(host, chat.seat("Player2"), "Poisoned", "poisoned");
+		controller.addToken(host, chat.seat("Player2"), "Poisoned", null);
 		var state = stateOf(p(1));
 		assertEquals(Snapshot.Role.PLAYER, state.role());
 		assertEquals(chat.seat("Player1"), state.seatId(), "their own seat");
@@ -108,7 +108,7 @@ class GrimoireSyncTest {
 	@Test
 	void publicTokensReachPlayersWithTheirCharacter() {
 		controller.start(host);
-		controller.addToken(host, chat.seat("Player3"), "Poisoned", "poisoned", "poisoner");
+		controller.addToken(host, chat.seat("Player3"), "Poisoned", "poisoner");
 		var st = stateOf(host);
 		int tokenId = st.seats().get(2).tokens().get(0).id();
 		controller.handleAction(host, new Action.SetTokenPublic(tokenId, true));
@@ -120,6 +120,32 @@ class GrimoireSyncTest {
 		controller.handleAction(host, new Action.SetTokenPublic(tokenId, false));
 		assertEquals(0, stateOf(p(1)).publicTokens().size(), "only while the Storyteller says so");
 		assertTrue(chat.received(host.id(), "\"Poisoned\" is now private."));
+	}
+
+	@Test
+	void onlyTheStorytellerIsToldOfATokenPlacedByHand() {
+		controller.start(host);
+		chat.clear();
+		controller.handleAction(host, new Action.AddToken(2, "Poisoned", "poisoner"));
+		assertEquals(List.of("Token 1 \"Poisoned\" placed on Player2."), chat.texts(host.id(), Line.Kind.FEEDBACK));
+		for (Actor player : players) {
+			assertEquals(List.of(), chat.texts(player.id()), player.name());
+		}
+	}
+
+	@Test
+	void aTokenThatCannotBePlacedSaysWhyOneThingAtATime() {
+		assertEquals("Only the Storyteller (Host) can do that.", refused(p(1), new Action.AddToken(9, " ", "nobody")));
+		assertEquals("There is no seat 9.", refused(host, new Action.AddToken(9, " ", "nobody")));
+		assertEquals("Unknown character \"nobody\".", refused(host, new Action.AddToken(1, " ", "nobody")));
+		assertEquals("Some text is needed.", refused(host, new Action.AddToken(1, " ", "poisoner")));
+		assertEquals(0, stateOf(host).seats().getFirst().tokens().size());
+	}
+
+	/** What someone is told when an action of theirs is refused. */
+	private String refused(Actor actor, Action action) {
+		controller.handleAction(actor, action);
+		return chat.texts(actor.id(), Line.Kind.ERROR).getLast();
 	}
 
 	@Test

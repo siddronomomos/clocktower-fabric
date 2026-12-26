@@ -71,7 +71,7 @@ class NightHelperTest {
 		assertEquals(0, info.caveats().size(), "nothing bends it: the grimoire says \"You should say\"");
 
 		controller.handleAction(host, new Action.SendInfo(1));
-		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoned", "poisoner");
+		controller.addToken(host, chat.seat("Player1"), "Poisoned", "poisoner");
 		controller.next(host);
 		controller.next(host); // night 2
 		controller.handleAction(host, new Action.WorkOut(1, List.of(), List.of()));
@@ -83,6 +83,28 @@ class NightHelperTest {
 		var again = state().pendingInfo().get(0);
 		assertEquals(1, again.seat(), "turning to them again, their answer is there at once");
 		assertTrue(again.caveats().toString().contains("Poisoned"));
+	}
+
+	@Test
+	void aTokenPlacedByHandDoesWhatItsWordsSay() {
+		controller.handleAction(host, new Action.AddToken(1, " poisoned ", " "));
+		controller.handleAction(host, new Action.AddToken(3, "claims the Chef", "chef"));
+		assertEquals("poisoned", seat(1).tokens().getFirst().label(), "its words, without the spaces round them");
+		controller.handleAction(host, new Action.WorkOut(1, List.of(), List.of()));
+		assertEquals(List.of("Poisoned"), pending(1).caveats());
+		controller.handleAction(host, new Action.WorkOut(3, List.of(), List.of()));
+		assertEquals(List.of(), pending(3).caveats(), "a note does nothing");
+		int poison = seat(1).tokens().getFirst().id();
+		controller.handleAction(host, new Action.SetTokenPublic(poison, true));
+		controller.handleAction(host, new Action.MoveToken(poison, 5));
+		controller.handleAction(host, new Action.WorkOut(5, List.of(), List.of()));
+		assertEquals(List.of("Poisoned"), pending(5).caveats(), "shown to everyone and dragged to another player, it still does it");
+
+		controller.next(host);
+		controller.next(host); // night 2
+		controller.handleAction(host, new Action.AddToken(5, "Safe", "monk"));
+		controller.handleAction(host, new Action.WorkOut(4, List.of(5), List.of()));
+		assertEquals(List.of("Kill Player5 (they are protected!)"), toApply());
 	}
 
 	private String current() {
@@ -638,8 +660,8 @@ class NightHelperTest {
 	@Test
 	void theMathematiciansNumberIsTheTallyOfTheTokensTheStorytellerPlaced() {
 		begin("snv", "mathematician", "witch", "dreamer", "vortox", "oracle");
-		controller.addToken(host, chat.seat("Player3"), "Abnormal", "none", "mathematician");
-		controller.addToken(host, chat.seat("Player5"), "Abnormal", "none", "mathematician");
+		controller.addToken(host, chat.seat("Player3"), "Abnormal", "mathematician");
+		controller.addToken(host, chat.seat("Player5"), "Abnormal", "mathematician");
 		controller.handleAction(host, new Action.GoToNightStep("character:1:mathematician"));
 		var answer = pending(1);
 		assertEquals("2", answer.brief(), "there already, to send as it is");

@@ -73,6 +73,14 @@ class ActionJsonTest {
 	}
 
 	@Test
+	void aTokenIsSentWithItsWordsAndItsCharacterOnly() {
+		assertEquals("{\"a\":\"token.add\",\"seat\":3,\"label\":\"Poisoned\",\"source\":\"poisoner\"}",
+			ActionJson.write(new Action.AddToken(3, "Poisoned", "poisoner")));
+		assertEquals(new Action.AddToken(3, "A note", null), ActionJson.read("{\"a\":\"token.add\",\"seat\":3,\"label\":\"A note\"}"));
+		assertEquals("The action is missing \"label\".", refused("{\"a\":\"token.add\",\"seat\":3}"));
+	}
+
+	@Test
 	void theSettingsScreensChangeIsWrittenAsItAlwaysWas() {
 		SettingsChange shown = new SettingsChange(new SettingsChange.Vote(0.6, 0.4, 3.0), new SettingsChange.Day(5.0, 5.0),
 			new SettingsChange.Circle(0.0, "red", "gray"), new SettingsChange.Execution(true, "random"),

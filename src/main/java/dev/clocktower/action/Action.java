@@ -367,8 +367,8 @@ public sealed interface Action {
 	record CancelVote() implements Action {
 	}
 
-	/** A reminder token by a player: a character's (source), or a custom one. */
-	record AddToken(int seat, String label, @Nullable String effect, @Nullable String source) implements Action {
+	/** A reminder token by a player: a character's (source), or a custom one. Its words say what it does. */
+	record AddToken(int seat, String label, @Nullable String source) implements Action {
 	}
 
 	record RemoveToken(int id) implements Action {

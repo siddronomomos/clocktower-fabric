@@ -8,6 +8,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.core.TokenWords;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
@@ -21,7 +22,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 /**
  * The Storyteller's grimoire: every seat with its true character, believed
@@ -539,9 +539,6 @@ class StorytellerScreen extends GrimoireScreen {
 			o -> ClientState.send(new Action.BringIntoVoiceGroup(Integer.parseInt(o.id()), host))));
 	}
 
-	/** Words in a reminder token that say how someone died: "Dead", "Killed", "Died today"... */
-	private static final Pattern DEATH = Pattern.compile("(?i)\\b(dead|died|dies|kill|killed|death)\\b");
-
 	/**
 	 * At night, putting the shroud on asks how the player died: the "dead" and "killed" reminder tokens of the
 	 * characters in play (an Imp's "Dead", a Gossip's "Dead"...). The token is placed and the player killed.
@@ -553,7 +550,7 @@ class StorytellerScreen extends GrimoireScreen {
 		for (Snapshot.Character c : charactersInPlay()) {
 			String source = c.id();
 			for (String label : c.reminders()) {
-				if (DEATH.matcher(label).find() && seen.add(source + "|" + label)) {
+				if (TokenWords.sayDeath(label) && seen.add(source + "|" + label)) {
 					options.add(new PickerScreen.Option(source + "|" + label, label,
 						"From the " + c.name(), null, source));
 				}
@@ -565,7 +562,7 @@ class StorytellerScreen extends GrimoireScreen {
 			String source = o.id().substring(0, bar);
 			String label = o.id().substring(bar + 1);
 			if (!label.isEmpty()) {
-				addToken(seat, source, label);
+				ClientState.send(new Action.AddToken(seat, label, source));
 			}
 			ClientState.send(new Action.Kill(seat, false));
 		}));
@@ -1066,20 +1063,8 @@ class StorytellerScreen extends GrimoireScreen {
 		Snapshot s = ClientState.state();
 		List<Snapshot.Character> everyone = new ArrayList<>(s.bluffs());
 		everyone.addAll(s.characters());
-		TokenPicker.open(this, "Token for " + seatName(seat), charactersInPlay(), everyone, (source, label) -> addToken(seat, source, label));
-	}
-
-	private static void addToken(int seat, String source, String label) {
-		String effect = switch (label.toLowerCase(Locale.ROOT)) {
-			case "poisoned" -> "poisoned";
-			// (The Courtier's count down: "Drunk 3", "Drunk 2", "Drunk 1".)
-			case "drunk", "drunk 3", "drunk 2", "drunk 1" -> "drunk";
-			case "protected", "safe" -> "protected";
-			// The Minstrel's: everyone else is drunk while it lies there.
-			case "everyone is drunk" -> "others_drunk";
-			default -> "none";
-		};
-		ClientState.send(new Action.AddToken(seat, label, effect, source));
+		TokenPicker.open(this, "Token for " + seatName(seat), charactersInPlay(), everyone,
+			(source, label) -> ClientState.send(new Action.AddToken(seat, label, source)));
 	}
 
 	/** Asks how long is left of this part of the day: "5" (minutes), "2:30", or "0" for no limit. */
