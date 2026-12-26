@@ -99,7 +99,8 @@ the icons.
   (the list of characters has tabs: the characters that are dealt in one, the Travellers in another)
 - at night: *Wake* / *Put to sleep*, *Their ability tonight*
 - *Night card…*: what to show a player you have woken (see below)
-- by day: *Day ability…*, *Nominates themselves* (with no vote open), *Calls for an exile…* (then click the Traveller)
+- by day: *Day ability…*, *Nominates themselves* (with no vote open), *Calls for an exile…* (then click the Traveller,
+  anywhere on their token)
 - by day: *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is for when you decide
   otherwise)
 - *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*

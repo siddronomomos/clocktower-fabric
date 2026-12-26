@@ -226,13 +226,11 @@ public final class Gestures {
 		int id = seat.id();
 		Phase phase = phase(state);
 		boolean shrouds = phase != Phase.SETUP && phase != Phase.ENDED;
-		boolean onTop = top && shrouds;
 		Integer up = held.pickedUp();
 		Snapshot.Prompt prompt = state.prompt();
 		if (held.exileBy() != null) {
 			return new SeatClick(new Does.SendExileCall(new Action.CallForExile(held.exileBy(), id)),
-				List.of("Click: " + name(state.seats(), held.exileBy()) + " calls for the exile of " + seat.name(), REST),
-				onTop && seat.alive() ? Offer.SHROUD : Offer.NONE);
+				List.of("Click: " + name(state.seats(), held.exileBy()) + " calls for the exile of " + seat.name(), REST), Offer.NONE);
 		}
 		if (phase == Phase.ENDED) {
 			// After the game a click on a player shows everyone who they were.
@@ -261,7 +259,7 @@ public final class Gestures {
 				List.of(seat.ghost() ? "Click: mark their ghost vote used" : "Click: give back their ghost vote"),
 				seat.ghost() ? Offer.VOTE_TOKEN : Offer.NONE);
 		}
-		if (onTop) {
+		if (top && shrouds) {
 			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
 			Does does = !seat.alive() ? new Does.Send(new Action.Revive(id, shift))
 				: shift ? new Does.Send(new Action.Kill(id, true))

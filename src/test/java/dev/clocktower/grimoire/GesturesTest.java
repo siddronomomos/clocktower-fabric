@@ -435,7 +435,7 @@ class GesturesTest {
 	}
 
 	@Test
-	void whileAnExileIsCalledTheTooltipNamesTheCall() {
+	void whileAnExileIsCalledAClickAnywhereOnATokenIsTheCalls() {
 		Table t = Nights.seven();
 		t.act(new Action.Next());
 		Snapshot state = t.state();
@@ -443,7 +443,7 @@ class GesturesTest {
 		Gestures.Held exile = new Gestures.Held(null, 1, List.of());
 		List<String> names = List.of("Click: Notch calls for the exile of Papa", REST);
 		assertSeatClick(calls, names, Gestures.Offer.NONE, click(state, 3, exile));
-		assertSeatClick(calls, names, Gestures.Offer.SHROUD, click(state, 3, exile, true, false, false));
+		assertSeatClick(calls, names, Gestures.Offer.NONE, click(state, 3, exile, true, false, false));
 		assertSeatClick(calls, names, Gestures.Offer.NONE, click(state, 3, new Gestures.Held(5, 1, List.of())));
 		// Also on a dead player's vote token, which lies in the top quarter.
 		t.act(new Action.Kill(3, true));
