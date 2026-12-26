@@ -67,6 +67,8 @@ class ActionJsonTest {
 		assertEquals("{\"a\":\"card\",\"seat\":2,\"card\":\"this_player_is\",\"items\":[{\"k\":\"player\",\"v\":\"5\"},"
 			+ "{\"k\":\"character\",\"v\":\"imp\"}]}",
 			ActionJson.write(new Action.ShowCard(2, "this_player_is", List.of(Action.CardItem.player(5), Action.CardItem.character("imp")))));
+		assertEquals("{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}",
+			ActionJson.write(new Action.ReplyToCard(List.of(Action.CardItem.word("Yes")))));
 		assertEquals("{\"a\":\"ping\"}", ActionJson.write(new Action.Ping(null)), "a part with nothing in it is left out");
 	}
 

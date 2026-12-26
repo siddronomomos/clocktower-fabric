@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import dev.clocktower.action.Action;
 import dev.clocktower.action.SettingsChange;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -314,7 +315,7 @@ class NightHelperTest {
 		var answer = pending(2);
 		assertNotNull(answer, "there already, like any answer that needs no choice");
 		assertEquals("The Grimoire", answer.brief());
-		assertEquals("grimoire", answer.parts().get(0).kind());
+		assertEquals(PieceKind.GRIMOIRE, answer.parts().get(0).kind());
 		assertNull(state().prompt(), "nothing to do by hand");
 		assertNull(chat.lastState(players.get(1).id()).grimoire(), "not until the Storyteller shows it");
 
@@ -454,8 +455,9 @@ class NightHelperTest {
 		controller.handleAction(players.get(0), new Action.ReplyToCard(List.of(Action.CardItem.player(2))));
 		assertEquals(List.of(), toApply());
 		assertEquals("character:1:gambler", current());
-		controller.handleAction(players.get(0), new Action.ReplyToCard(List.of(Action.CardItem.player(2), Action.CardItem.character("godfather"))));
-		assertEquals(List.of("Kill Player1"), toApply(), "the Assassin is no Godfather");
+		controller.handleAction(players.get(0), new Action.ReplyToCard(List.of(Action.CardItem.player(2), Action.CardItem.character("godfather"),
+			Action.CardItem.word("Got it"))));
+		assertEquals(List.of("Kill Player1"), toApply(), "the Assassin is no Godfather; the words added are no part of the choice");
 		assertTrue(step("character:1:gambler").done());
 	}
 
@@ -674,6 +676,8 @@ class NightHelperTest {
 		assertEquals(0, pending(2).caveats().size(), "the Grimoire shows the Recluse as the Recluse");
 		controller.handleAction(host, new Action.GoToNightStep("character:5:empath"));
 		assertTrue(pending(5).caveats().toString().contains("Recluse"), "while the Empath's number may well depend on them");
+		controller.handleAction(host, new Action.GoToNightStep("character:1:washerwoman"));
+		assertEquals(List.of("Spy", "Recluse"), pending(1).caveats(), "and so may the players and the character the Washerwoman learns");
 	}
 
 	@Test

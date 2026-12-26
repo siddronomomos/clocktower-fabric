@@ -7,6 +7,7 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.ability.AbilityPrompt;
@@ -63,7 +64,7 @@ final class NightHelper {
 	record Answer(String text, List<Shown> shown, List<String> caveats) {
 		/** Whether what they learn is the Grimoire itself (the Spy's): sent, it opens on their screen. */
 		boolean isGrimoire() {
-			return shown.stream().anyMatch(piece -> piece.kind().equals("grimoire"));
+			return shown.stream().anyMatch(piece -> piece.kind() == PieceKind.GRIMOIRE);
 		}
 	}
 
@@ -373,10 +374,10 @@ final class NightHelper {
 			|| !game.phase().isNight()) {
 			return;
 		}
-		List<Integer> chosen = shown.stream().filter(s -> s.kind().equals("player")).map(s -> Integer.parseInt(s.value())).toList();
+		List<Integer> chosen = shown.stream().filter(s -> s.kind() == PieceKind.PLAYER).map(s -> Integer.parseInt(s.value())).toList();
 		// (A character on the card counts only where one is asked for.)
 		List<String> named = open.characters() == 0 ? List.of()
-			: shown.stream().filter(s -> s.kind().equals("character")).map(Shown::value).toList();
+			: shown.stream().filter(s -> s.kind() == PieceKind.CHARACTER).map(Shown::value).toList();
 		// The players it asks for, and the character if it asks for one: no fewer, no more.
 		boolean players = open.max() == 0 ? chosen.isEmpty()
 			: !chosen.isEmpty() && chosen.size() >= open.min() && chosen.size() <= open.max();
@@ -445,25 +446,23 @@ final class NightHelper {
 	/** Keeps a true answer for the Storyteller: to send as it is, to change, or to drop. */
 	private void offer(Seat seat, AbilityResult result) {
 		// (The Grimoire shows everyone as they are: who might read as what is nothing to do with it.)
-		boolean grimoire = result.answer().stream().anyMatch(part -> part.kind().equals("grimoire"));
+		boolean grimoire = result.answer().stream().anyMatch(part -> part.kind() == PieceKind.GRIMOIRE);
 		answers.put(seat.id(), new Answer(result.suggestedInfo(), shown(result.answer()),
 			grimoire ? Caveats.ownState(game, seat) : Caveats.of(game, seat)));
 	}
 
-	/** The pieces of an answer as a night card shows them. */
+	/** The pieces of an answer as a night card shows them; a player who has left the game is left out. */
 	List<Shown> shown(List<AbilityResult.Part> parts) {
-		List<Shown> shown = new ArrayList<>();
-		for (AbilityResult.Part part : parts) {
-			switch (part.kind()) {
-				case "player" -> game.findSeat(Integer.parseInt(part.value()))
-					.ifPresent(s -> shown.add(new Shown("player", part.value(), s.name())));
-				case "character" -> shown.add(new Shown("character", part.value(), characterName(part.value())));
-				// The Grimoire itself (the Spy): sent, it opens on their screen.
-				case "grimoire" -> shown.add(new Shown("grimoire", "", "The Grimoire"));
-				default -> shown.add(new Shown("word", part.value(), part.value()));
-			}
-		}
-		return shown;
+		return parts.stream().map(this::piece).flatMap(Optional::stream).toList();
+	}
+
+	private Optional<Shown> piece(AbilityResult.Part part) {
+		return switch (part.kind()) {
+			case PLAYER -> game.findSeat(Integer.parseInt(part.value())).map(Snapshots::playerPiece);
+			case CHARACTER -> Optional.of(Snapshots.characterPiece(part.value(), characterName(part.value())));
+			case WORD -> Optional.of(Snapshots.wordPiece(part.value()));
+			case GRIMOIRE -> Optional.of(Snapshots.grimoirePiece());
+		};
 	}
 
 	private String characterName(String roleId) {

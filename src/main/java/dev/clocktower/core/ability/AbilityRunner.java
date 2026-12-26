@@ -463,9 +463,9 @@ public final class AbilityRunner implements GameListener {
 	/** A piece of an answer in words: a player's name, a character's name, the word. */
 	private String words(AbilityResult.Part part) {
 		return switch (part.kind()) {
-			case "player" -> game.findSeat(Integer.parseInt(part.value())).map(Seat::name).orElse("?");
-			case "character" -> roleById(part.value()).map(RoleDefinition::name).orElse(part.value());
-			default -> part.value();
+			case PLAYER -> game.findSeat(Integer.parseInt(part.value())).map(Seat::name).orElse("?");
+			case CHARACTER -> roleById(part.value()).map(RoleDefinition::name).orElse(part.value());
+			case WORD, GRIMOIRE -> part.value();
 		};
 	}
 

@@ -6,6 +6,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.Team;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -639,10 +640,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	}
 
 	/**
-	 * One thing on a night card as it is shown: its kind ("player", "character", "word", or "grimoire" for the Grimoire
-	 * itself), its value (a seat id, a character id, the word) and how it reads.
+	 * One thing on a night card as it is shown: what it is, its value (a seat id, a character id, the word; nothing for
+	 * the Grimoire itself) and how it reads.
 	 */
-	record Shown(String kind, String value, String label) {
+	record Shown(PieceKind kind, String value, String label) {
 	}
 
 	/**

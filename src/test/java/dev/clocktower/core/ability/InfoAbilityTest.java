@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.PieceKind;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class InfoAbilityTest {
@@ -66,6 +68,31 @@ class InfoAbilityTest {
 		assertEquals("The player executed today, P2, is a Minion.", t.night(1).suggestedInfo());
 		t.next().next();
 		assertTrue(t.runner().nightPrompt(1).isEmpty(), "nobody was executed on day 2");
+	}
+
+	@Test
+	void aNumberAYesOrNoAndACharacterTypeAreWordsOnACard() {
+		Table t = Table.of("empath", "seamstress=sameTeam", "undertaker=executedType", "poisoner", "imp").start();
+		assertEquals(word("1"), t.night(1).answer());
+		assertEquals(word("Yes"), t.night(2, 1, 3).answer());
+		t.next();
+		t.game().execute(4, true);
+		t.next();
+		assertEquals(word("No"), t.night(2, 1, 4).answer());
+		assertEquals(word("Minion"), t.night(3).answer());
+	}
+
+	@Test
+	void aNumberAndWordsOnACardAreToldAsTheyAre() {
+		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start();
+		t.runner().suggest("Show P1", new Suggestion.ShowCard(1, "you_learn", "You learn",
+			List.of(AbilityResult.Part.number(2), AbilityResult.Part.word("Minion"))));
+		t.applyAll();
+		assertEquals("You learn: 2, Minion", t.seat(1).inbox().getLast().text());
+	}
+
+	private static List<AbilityResult.Part> word(String word) {
+		return List.of(new AbilityResult.Part(PieceKind.WORD, word));
 	}
 
 	@Test

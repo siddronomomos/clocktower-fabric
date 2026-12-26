@@ -5,6 +5,7 @@ import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -62,7 +63,7 @@ final class NightCardScreen extends Screen {
 	 *
 	 * @param filledIn true if the card put it there itself (it goes again when another card is picked)
 	 */
-	private record Piece(String kind, String value, String label, boolean filledIn) {
+	private record Piece(PieceKind kind, String value, String label, boolean filledIn) {
 	}
 
 	private final Screen parent;
@@ -96,8 +97,8 @@ final class NightCardScreen extends Screen {
 	}
 
 	/**
-	 * The Storyteller's card for a player with its message begun: a card, and what the night helper would put on it
-	 * (each a "kind", a "value" and a "label"). The Storyteller changes what they like before sending it.
+	 * The Storyteller's card for a player with its message begun: a card, and what the night helper would put on it. The
+	 * Storyteller changes what they like before sending it.
 	 */
 	static NightCardScreen forStoryteller(Screen parent, int seat, String card, List<Snapshot.Shown> parts) {
 		NightCardScreen screen = new NightCardScreen(parent, true, seat);
@@ -162,17 +163,17 @@ final class NightCardScreen extends Screen {
 	}
 
 	/** The colour of a box: a player by their alignment in the grimoire, a character by its type, Good and Evil by name. */
-	private int colourOf(String kind, String value) {
-		switch (kind) {
-			case "player" -> {
+	private int colourOf(PieceKind kind, String value) {
+		return switch (kind) {
+			case PLAYER -> {
 				// Only the Storyteller's grimoire knows: a player's own screen shows every player alike.
 				Snapshot.Seat s = GrimoireScreen.seatById(parse(value));
 				Team team = s == null ? null : s.team();
-				return team == Team.EVIL ? EVIL : team == Team.GOOD ? GOOD : PLAIN;
+				yield team == Team.EVIL ? EVIL : team == Team.GOOD ? GOOD : PLAIN;
 			}
-			case "character" -> {
+			case CHARACTER -> {
 				Snapshot.Character c = scriptCharacter(value);
-				return switch (c == null ? null : c.type()) {
+				yield switch (c == null ? null : c.type()) {
 					case TOWNSFOLK -> GOOD;
 					case OUTSIDER -> 0xFF3A8FA8;
 					case MINION -> 0xFFB0562A;
@@ -181,10 +182,13 @@ final class NightCardScreen extends Screen {
 					case null, default -> 0xFF8A6A1A;
 				};
 			}
-			default -> {
-				return value.equalsIgnoreCase("good") ? GOOD : value.equalsIgnoreCase("evil") ? EVIL : PLAIN;
-			}
-		}
+			case WORD, GRIMOIRE -> value.equalsIgnoreCase("good") ? GOOD : value.equalsIgnoreCase("evil") ? EVIL : PLAIN;
+		};
+	}
+
+	/** The character whose icon goes in a box; null if the box has none. */
+	private static Snapshot.Character characterOn(PieceKind kind, String value) {
+		return kind == PieceKind.CHARACTER ? scriptCharacter(value) : null;
 	}
 
 	private static int parse(String number) {
@@ -242,7 +246,7 @@ final class NightCardScreen extends Screen {
 			x += box.getWidth() + 3;
 		}
 		for (Piece piece : List.copyOf(pieces)) {
-			Snapshot.Character character = piece.kind().equals("character") ? scriptCharacter(piece.value()) : null;
+			Snapshot.Character character = characterOn(piece.kind(), piece.value());
 			Box box = new Box(x, y, Math.min(maxBox, boxWidth(piece.label(), character != null)), piece.label(), colourOf(piece.kind(), piece.value()),
 				character, () -> {
 					pieces.remove(piece);
@@ -268,7 +272,7 @@ final class NightCardScreen extends Screen {
 		x = left + (w - (firstRow * sw + (firstRow - 1) * 2)) / 2;
 		for (String[] quick : QUICK) {
 			addRenderableWidget(new Sign(x, y, sw, sh, quick[1], quick[0], 0xFF000000 | Integer.parseInt(quick[2], 16),
-				() -> add(new Piece("word", quick[3], quick[3], false))));
+				() -> add(new Piece(PieceKind.WORD, quick[3], quick[3], false))));
 			x += sw + 2;
 		}
 		if (!oneRow) {
@@ -282,7 +286,7 @@ final class NightCardScreen extends Screen {
 			() -> pickCharacter("A character", this::addCharacter)).tip("Add a character"));
 		x += addW + 2;
 		addRenderableWidget(new Sign(x, y, addW, sh, "q_custom", "Custom", Ui.WHITE, () -> minecraft.setScreenAndShow(new TextScreen(this,
-			storyteller ? "On the card" : "Your answer", "Any words", "", text -> add(new Piece("word", text, text, false))))).tip("Add any words"));
+			storyteller ? "On the card" : "Your answer", "Any words", "", text -> add(new Piece(PieceKind.WORD, text, text, false))))).tip("Add any words"));
 		y += sh + 4;
 
 		if (storyteller) {
@@ -334,11 +338,11 @@ final class NightCardScreen extends Screen {
 	}
 
 	private void addPlayer(PickerScreen.Option option) {
-		add(new Piece("player", option.id(), option.label(), false));
+		add(new Piece(PieceKind.PLAYER, option.id(), option.label(), false));
 	}
 
 	private void addCharacter(PickerScreen.Option option) {
-		add(new Piece("character", option.id(), option.label(), false));
+		add(new Piece(PieceKind.CHARACTER, option.id(), option.label(), false));
 	}
 
 	private void clear() {
@@ -369,11 +373,11 @@ final class NightCardScreen extends Screen {
 				Team team = s == null ? null : s.team();
 				if (team != null) {
 					String word = GrimoireScreen.capital(team.displayName());
-					pieces.add(new Piece("word", word, word, true));
+					pieces.add(new Piece(PieceKind.WORD, word, word, true));
 				}
 				Snapshot.Character character = s == null ? null : s.character();
 				if (character != null) {
-					pieces.add(new Piece("character", character.id(), character.name(), true));
+					pieces.add(new Piece(PieceKind.CHARACTER, character.id(), character.name(), true));
 				}
 			}
 			case "this_player_is" -> {
@@ -400,7 +404,7 @@ final class NightCardScreen extends Screen {
 	}
 
 	private void fillInPlayer(Snapshot.Seat s) {
-		pieces.add(new Piece("player", String.valueOf(s.id()), s.name(), true));
+		pieces.add(new Piece(PieceKind.PLAYER, String.valueOf(s.id()), s.name(), true));
 	}
 
 	private void pickPlayer(String title, Consumer<PickerScreen.Option> then) {
@@ -424,7 +428,7 @@ final class NightCardScreen extends Screen {
 			note = storyteller ? "Pick a card, or add something to show." : "Pick something to answer with.";
 			return;
 		}
-		List<Action.CardItem> items = pieces.stream().map(piece -> new Action.CardItem(piece.kind(), piece.value())).toList();
+		List<Action.CardItem> items = pieces.stream().map(piece -> Action.CardItem.of(piece.kind(), piece.value())).toList();
 		if (storyteller) {
 			// With no card, the first thing added is the card's own words.
 			ClientState.send(new Action.ShowCard(seat, card == null ? "custom" : card, items));
@@ -569,21 +573,17 @@ final class NightCardScreen extends Screen {
 		// What is on it, in a row under the card (or, with words alone, in its place).
 		int total = -3;
 		for (Snapshot.Shown item : items) {
-			total += boxWidth(item.label(), scriptCharacter(item.value()) != null && isCharacter(item)) + 3;
+			total += boxWidth(item.label(), characterOn(item.kind(), item.value()) != null) + 3;
 		}
 		int x = width / 2 - total / 2;
 		int by = id.isEmpty() ? y + shownCardH / 2 - BOX_H / 2 : y + shownCardH + 4;
 		for (Snapshot.Shown item : items) {
 			String label = item.label();
-			Snapshot.Character character = isCharacter(item) ? scriptCharacter(item.value()) : null;
+			Snapshot.Character character = characterOn(item.kind(), item.value());
 			int bw = boxWidth(label, character != null);
 			drawBox(g, x, by, bw, label, colourOf(item.kind(), item.value()), character, false);
 			x += bw + 3;
 		}
-	}
-
-	private static boolean isCharacter(Snapshot.Shown item) {
-		return "character".equals(item.kind());
 	}
 
 	private void drawBox(GuiGraphicsExtractor g, int x, int y, int w, String label, int colour, Snapshot.Character character, boolean hovered) {

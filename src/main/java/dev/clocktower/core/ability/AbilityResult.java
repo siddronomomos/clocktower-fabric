@@ -1,6 +1,7 @@
 package dev.clocktower.core.ability;
 
 import java.util.List;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 
@@ -17,33 +18,30 @@ import dev.clocktower.core.Seat;
  *                        characters); empty if there are only the words of {@code suggestedInfo}
  */
 public record AbilityResult(boolean worked, String storytellerNote, String suggestedInfo, List<Suggestion> suggestions, List<Part> answer) {
-	/**
-	 * A piece of an answer: a "player" (their seat's id), a "character" (its id), a "word", or the "grimoire" itself
-	 * (for a character that looks at it).
-	 */
-	public record Part(String kind, String value) {
+	/** A piece of an answer: what it is, and the seat's id, the character's id or the word (nothing for the Grimoire). */
+	public record Part(PieceKind kind, String value) {
 		public static Part grimoire() {
-			return new Part("grimoire", "");
+			return new Part(PieceKind.GRIMOIRE, "");
 		}
 
 		public static Part player(Seat seat) {
-			return new Part("player", String.valueOf(seat.id()));
+			return new Part(PieceKind.PLAYER, String.valueOf(seat.id()));
 		}
 
 		public static Part character(RoleDefinition role) {
-			return new Part("character", role.id());
+			return new Part(PieceKind.CHARACTER, role.id());
 		}
 
 		public static Part word(String word) {
-			return new Part("word", word);
+			return new Part(PieceKind.WORD, word);
 		}
 
 		public static Part number(long number) {
-			return new Part("word", String.valueOf(number));
+			return new Part(PieceKind.WORD, String.valueOf(number));
 		}
 
 		public static Part yes(boolean yes) {
-			return new Part("word", yes ? "Yes" : "No");
+			return new Part(PieceKind.WORD, yes ? "Yes" : "No");
 		}
 	}
 

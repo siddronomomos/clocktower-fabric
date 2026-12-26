@@ -1,11 +1,14 @@
 package dev.clocktower.action;
 
 import com.google.gson.annotations.SerializedName;
+import dev.clocktower.core.PieceKind;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -401,23 +404,39 @@ public sealed interface Action {
 	record DeclareWinner(String team, @Nullable String reason) implements Action {
 	}
 
-	/** Something put on a night card, or in an answer to one: a "player" (their seat id), a "character" (its id) or a "word". */
+	/**
+	 * Something put on a night card, or in an answer to one: a "player" (their seat id), a "character" (its id) or a
+	 * "word". Any other kind is read as a word.
+	 */
 	record CardItem(@SerializedName("k") String kind, @SerializedName("v") String value) {
 		public CardItem {
 			Objects.requireNonNull(kind);
 			Objects.requireNonNull(value);
 		}
 
+		public static CardItem of(PieceKind kind, String value) {
+			return new CardItem(written(kind), value);
+		}
+
 		public static CardItem player(int seat) {
-			return new CardItem("player", String.valueOf(seat));
+			return of(PieceKind.PLAYER, String.valueOf(seat));
 		}
 
 		public static CardItem character(String id) {
-			return new CardItem("character", id);
+			return of(PieceKind.CHARACTER, id);
 		}
 
 		public static CardItem word(String text) {
-			return new CardItem("word", text);
+			return of(PieceKind.WORD, text);
+		}
+
+		/** The kind it is read as. */
+		public PieceKind pieceKind() {
+			return Arrays.stream(PieceKind.values()).filter(known -> written(known).equals(kind)).findFirst().orElse(PieceKind.WORD);
+		}
+
+		private static String written(PieceKind kind) {
+			return kind.name().toLowerCase(Locale.ROOT);
 		}
 	}
 

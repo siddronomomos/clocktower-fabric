@@ -2,6 +2,7 @@ package dev.clocktower.grimoire;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.core.NightStep;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -239,7 +240,7 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		Press send = new Press.Send(new Action.SendInfo(seat));
 		List<Snapshot.Shown> parts = info.parts();
 		// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
-		if (parts.stream().anyMatch(part -> "grimoire".equals(part.kind()))) {
+		if (parts.stream().anyMatch(part -> part.kind() == PieceKind.GRIMOIRE)) {
 			return new Row("Show", send, "Other…", new Press.Card(seat, null, List.of()), main);
 		}
 		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief()) : new Press.Card(seat, "you_learn", parts);

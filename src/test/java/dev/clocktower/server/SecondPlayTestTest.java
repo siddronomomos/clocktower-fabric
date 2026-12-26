@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -152,9 +153,8 @@ class SecondPlayTestTest {
 		assertEquals(Snapshot.NightCard.From.STORYTELLER, card.from());
 		assertEquals("this_player_is", card.card());
 		assertEquals("This player is", card.title());
-		List<String> labels = new ArrayList<>();
-		card.items().forEach(i -> labels.add(i.kind() + ":" + i.label()));
-		assertEquals(List.of("player:Player2", "character:Poisoner", "word:Evil"), labels);
+		assertEquals(List.of(new Snapshot.Shown(PieceKind.PLAYER, "2", "Player2"), new Snapshot.Shown(PieceKind.CHARACTER, "poisoner", "Poisoner"),
+			new Snapshot.Shown(PieceKind.WORD, "Evil", "Evil")), card.items());
 		// Their game opens it, they are awake, and nobody else has it.
 		assertTrue(chat.opened.contains(p(1).id() + " cards -1"), chat.opened.toString());
 		assertTrue(seatForHost(1).awake());

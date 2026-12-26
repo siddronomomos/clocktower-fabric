@@ -18,6 +18,7 @@ import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PhaseChange;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -1342,10 +1343,10 @@ public final class Controller {
 			List<Seat> minions = seatsOfType(CharacterType.MINION);
 			for (Seat minion : minions) {
 				List<Shown> shown = new ArrayList<>();
-				seatsOfType(CharacterType.DEMON).forEach(demon -> shown.add(new Shown("player", String.valueOf(demon.id()), demon.name())));
+				seatsOfType(CharacterType.DEMON).forEach(demon -> shown.add(Snapshots.playerPiece(demon)));
 				if (minions.size() > 1) {
-					shown.add(new Shown("word", "The other Minions:", "The other Minions:"));
-					minions.stream().filter(other -> other != minion).forEach(other -> shown.add(new Shown("player", String.valueOf(other.id()), other.name())));
+					shown.add(Snapshots.wordPiece("The other Minions:"));
+					minions.stream().filter(other -> other != minion).forEach(other -> shown.add(Snapshots.playerPiece(other)));
 				}
 				alsoAsCard(minion, InfoCard.THIS_IS_THE_DEMON, shown);
 			}
@@ -1359,8 +1360,8 @@ public final class Controller {
 			requireStoryteller(actor);
 			session.game.giveDemonInfo(override);
 			// What they were told in words is on their screen as night cards as well: their Minions, then the bluffs.
-			List<Shown> minions = seatsOfType(CharacterType.MINION).stream().map(m -> new Shown("player", String.valueOf(m.id()), m.name())).toList();
-			List<Shown> bluffs = session.game.demonBluffs().stream().map(b -> new Shown("character", b.id(), b.name())).toList();
+			List<Shown> minions = seatsOfType(CharacterType.MINION).stream().map(Snapshots::playerPiece).toList();
+			List<Shown> bluffs = session.game.demonBluffs().stream().map(b -> Snapshots.characterPiece(b.id(), b.name())).toList();
 			for (Seat demon : seatsOfType(CharacterType.DEMON)) {
 				if (!minions.isEmpty()) {
 					alsoAsCard(demon, InfoCard.THESE_ARE_YOUR_MINIONS, minions);
@@ -1426,31 +1427,28 @@ public final class Controller {
 
 	/** Reads what was put on a card, in the order it was put there. */
 	private List<Shown> shown(List<Action.CardItem> items) {
-		List<Shown> out = new ArrayList<>();
-		for (Action.CardItem item : items) {
-			switch (item.kind()) {
-				case "player" -> {
-					Seat seat;
-					try {
-						seat = seat(Integer.parseInt(item.value()));
-					} catch (NumberFormatException e) {
-						throw new GameRuleException("A player on a card is given by seat number.");
-					}
-					out.add(new Shown("player", String.valueOf(seat.id()), seat.name()));
-				}
-				case "character" -> {
-					RoleDefinition role = character(item.value());
-					out.add(new Shown("character", role.id(), role.name()));
-				}
-				default -> {
-					String word = item.value().strip();
-					if (!word.isEmpty()) {
-						out.add(new Shown("word", word, word.length() > 80 ? word.substring(0, 80) : word));
-					}
+		return items.stream().map(this::piece).flatMap(Optional::stream).toList();
+	}
+
+	/** One thing put on a card; nothing for a blank word. A screen can't put the Grimoire itself there: that is a word too. */
+	private Optional<Shown> piece(Action.CardItem item) {
+		return switch (item.pieceKind()) {
+			case PLAYER -> {
+				try {
+					yield Optional.of(Snapshots.playerPiece(seat(Integer.parseInt(item.value()))));
+				} catch (NumberFormatException e) {
+					throw new GameRuleException("A player on a card is given by seat number.");
 				}
 			}
-		}
-		return out;
+			case CHARACTER -> {
+				RoleDefinition role = character(item.value());
+				yield Optional.of(Snapshots.characterPiece(role.id(), role.name()));
+			}
+			case WORD, GRIMOIRE -> {
+				String word = item.value().strip();
+				yield word.isEmpty() ? Optional.empty() : Optional.of(Snapshots.wordPiece(word));
+			}
+		};
 	}
 
 	/**
@@ -1469,11 +1467,11 @@ public final class Controller {
 			// A card that says who they are is how a player learns of a change the Storyteller made quietly: from now on
 			// their own screen shows what the card said.
 			if (card == InfoCard.YOU_ARE || card == InfoCard.YOUR_ALIGNMENT) {
-				List<String> characters = shown.stream().filter(s -> s.kind().equals("character")).map(Shown::value).toList();
+				List<String> characters = shown.stream().filter(s -> s.kind() == PieceKind.CHARACTER).map(Shown::value).toList();
 				if (card == InfoCard.YOU_ARE && characters.size() == 1) {
 					session.nightHelper.tellCharacter(seat, character(characters.getFirst()));
 				}
-				String words = shown.stream().filter(s -> s.kind().equals("word")).map(Shown::label).collect(Collectors.joining(" "));
+				String words = shown.stream().filter(s -> s.kind() == PieceKind.WORD).map(Shown::label).collect(Collectors.joining(" "));
 				alignmentIn(words).ifPresent(team -> session.game.tellAlignment(seat.id(), team));
 			}
 		});
@@ -1561,8 +1559,9 @@ public final class Controller {
 		session.game.tellAlignment(seat.id(), seat.team());
 		session.game.sendPrivate(seat.id(), InfoCard.YOU_ARE.title() + ": " + detail);
 		if (session.game.phase().isNight()) {
-			session.nightHelper.keep(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(new Shown("word",
-				seat.team().displayName(), seat.team().displayName()), new Shown("character", seat.trueRole().id(), seat.trueRole().name())));
+			session.nightHelper.keep(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(
+				Snapshots.wordPiece(seat.team().displayName()),
+				Snapshots.characterPiece(seat.trueRole().id(), seat.trueRole().name())));
 		}
 		playerUuid(seat).ifPresent(id -> messenger.card(id, InfoCard.YOU_ARE.title(), detail));
 	}

@@ -11,6 +11,7 @@ import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightOrderSheet;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -40,6 +41,7 @@ import java.util.Set;
  */
 public final class Snapshots {
 	private static final int INBOX_LIMIT = 30;
+	private static final int WORD_LIMIT = 80;
 
 	private Snapshots() {
 	}
@@ -360,5 +362,25 @@ public final class Snapshots {
 		List<String> reminders = new ArrayList<>(role.reminders());
 		reminders.addAll(role.globalReminders());
 		return new Snapshot.Character(role.id(), role.name(), role.type(), role.ability(), reminders, role.neverDealt());
+	}
+
+	/** A player on a night card. */
+	static Snapshot.Shown playerPiece(Seat seat) {
+		return new Snapshot.Shown(PieceKind.PLAYER, String.valueOf(seat.id()), seat.name());
+	}
+
+	/** A character on a night card. */
+	static Snapshot.Shown characterPiece(String id, String name) {
+		return new Snapshot.Shown(PieceKind.CHARACTER, id, name);
+	}
+
+	/** Words on a night card: kept whole, and cut short where they are read. */
+	static Snapshot.Shown wordPiece(String word) {
+		return new Snapshot.Shown(PieceKind.WORD, word, word.length() > WORD_LIMIT ? word.substring(0, WORD_LIMIT) : word);
+	}
+
+	/** The Grimoire itself (the Spy's answer): sent, it opens on their screen. */
+	static Snapshot.Shown grimoirePiece() {
+		return new Snapshot.Shown(PieceKind.GRIMOIRE, "", "The Grimoire");
 	}
 }

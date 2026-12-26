@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightStep;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
@@ -113,7 +114,7 @@ class NightStepsTest {
 	void onceAnAnswerIsToldItsStepIsDoneAndTheNextAnswerIsReady() {
 		toTheWasherwoman();
 		NightHelper.Answer answer = helper.answer(3).orElseThrow();
-		assertEquals(List.of("player", "player", "character"), answer.shown().stream().map(Shown::kind).toList(),
+		assertEquals(List.of(PieceKind.PLAYER, PieceKind.PLAYER, PieceKind.CHARACTER), answer.shown().stream().map(Shown::kind).toList(),
 			"two players and a Townsfolk, as the night card shows them");
 		assertEquals(List.of(), answer.caveats());
 
@@ -151,7 +152,7 @@ class NightStepsTest {
 	@Test
 	void aPlayersChoiceOnTheirCardIsWorkedOutWhileTheirPromptIsOpen() {
 		toThePoisoner();
-		helper.answered(game.seat(2), List.of(new Shown("player", "1", "Player1")));
+		helper.answered(game.seat(2), List.of(Snapshots.playerPiece(game.seat(1))));
 		assertEquals(1, helper.cards(2).size(), "kept with tonight's cards");
 		assertTrue(step(POISONER).done(), "worked out: there is nothing to tell the Poisoner");
 		assertEquals(WASHERWOMAN, on());
@@ -174,7 +175,7 @@ class NightStepsTest {
 
 	@Test
 	void dayTakesTheNightsCardsAndTheGrimoireAway() {
-		helper.keep(game.seat(1), "you_learn", "You learn", List.of(new Shown("word", "0", "0")));
+		helper.keep(game.seat(1), "you_learn", "You learn", List.of(Snapshots.wordPiece("0")));
 		helper.wake(1);
 		helper.showGrimoireTo(2);
 

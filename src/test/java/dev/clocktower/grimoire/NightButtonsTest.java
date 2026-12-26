@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PieceKind;
 import dev.clocktower.grimoire.NightButtons.Press;
 import dev.clocktower.grimoire.NightButtons.Row;
 import dev.clocktower.grimoire.Nights.Table;
@@ -410,7 +411,7 @@ class NightButtonsTest {
 		assertEquals(List.of("[Ask]* [Card…]", "[Character…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
 		assertEquals(t.state().seats().getFirst().exchange().getLast(), night.step().reply());
-		assertEquals(List.of("player"), night.step().reply().items().stream().map(Snapshot.Shown::kind).toList());
+		assertEquals(List.of(PieceKind.PLAYER), night.step().reply().items().stream().map(Snapshot.Shown::kind).toList());
 	}
 
 	// ------------------------------------------------------------ the space bar never ends the game

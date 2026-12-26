@@ -162,6 +162,7 @@ class FifthPlayTestTest {
 		doItAnyway();
 		assertEquals(1, toldInChat(p(4), "Your Minions are: Player2."));
 		assertEquals(0, toldInChat(p(4), "not in play"), "and nothing is said of bluffs there aren't");
+		assertEquals(List.of("these_are_your_minions: Player2"), cardsOf(p(4)), "nor is there a card for them");
 	}
 
 	@Test
