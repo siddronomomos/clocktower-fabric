@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures.Does;
 import dev.clocktower.grimoire.Gestures.Entry;
 import dev.clocktower.grimoire.Gestures.NightLine;
@@ -32,9 +33,6 @@ import org.junit.jupiter.api.Test;
 /** What the menus of a grimoire offer, and that the game takes it, in real games. */
 class MenusTest {
 	private static final String VOTE_ON = "A vote is already in progress.";
-	private static final String CLOSE_THE_VOTE = "Close or cancel the current vote first.";
-	private static final String BY_DAY_ONLY = "That can only be done during the day.";
-	private static final String OVER = "The game is over.";
 
 	// ------------------------------------------------------------ the games
 
@@ -46,11 +44,6 @@ class MenusTest {
 		return t;
 	}
 
-	/** The seven's game, over on its first night. */
-	private static Table afterTheGame() {
-		return over(Nights.seven());
-	}
-
 	private static Table over(Table t) {
 		t.act(new Action.DeclareWinner("evil", null));
 		assertEquals(Phase.ENDED, t.state().phase());
@@ -59,7 +52,7 @@ class MenusTest {
 
 	/** Before the next game: Alex, the Spy, in seat 1 and Steve, with no character yet, in seat 2. */
 	private static Table beforeTheNextGame() {
-		Table t = afterTheGame();
+		Table t = over(Nights.seven());
 		t.act(new Action.NewGame("tb"));
 		assertEquals(Phase.SETUP, t.state().phase());
 		t.controller().addPlayer(t.host(), UUID.randomUUID(), "Alex");
@@ -177,6 +170,10 @@ class MenusTest {
 			.orElseThrow(() -> new AssertionError("no " + words + " in " + menu));
 	}
 
+	private static List<String> words(List<Entry> menu) {
+		return menu.stream().map(Entry::words).toList();
+	}
+
 	/** What an entry sends to the game; null if it opens something, or is a heading. */
 	private static Action sent(Entry entry) {
 		return entry.does() == null ? null : sent(entry.does());
@@ -197,13 +194,13 @@ class MenusTest {
 		Table t = Nights.seven();
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(4), sends("Make good", new Action.SetTeam(4, "good")),
 			heading("Tonight"), sends("Wake", new Action.Wake(4)), sends("Their ability tonight", new Action.OpenPrompt(4)),
-			nightCard(4)), executions(4), List.of(red("Kill", new Does.Ask(4))), player(4)), rightClick(t.state(), 4));
+			nightCard(4), red("Kill", new Does.Ask(4))), player(4)), rightClick(t.state(), 4));
 		t.act(new Action.Wake(4));
 		t.act(new Action.Follow(4));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(4), sends("Make good", new Action.SetTeam(4, "good")),
 			heading("Tonight"), sends("Put to sleep", new Action.Sleep(4)), sends("Their ability tonight", new Action.OpenPrompt(4)),
-			nightCard(4)), executions(4), List.of(red("Kill", new Does.Ask(4)), heading("Player"),
-			sends("Stop following", new Action.Follow(4))), player(4).subList(2, 6)), rightClick(t.state(), 4));
+			nightCard(4), red("Kill", new Does.Ask(4)), heading("Player"), sends("Stop following", new Action.Follow(4))),
+			player(4).subList(2, 6)), rightClick(t.state(), 4));
 		assertEquals(sends("Follow", new Action.Follow(3)), fromPlayer(rightClick(t.state(), 3)).get(1), "Papa isn't the one followed");
 	}
 
@@ -215,13 +212,13 @@ class MenusTest {
 		Entry evil = sends("Make evil", new Action.SetTeam(1, "evil"));
 		Entry vote = sends("Mark ghost vote used", new Action.TakeGhostVote(1));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(1), evil, heading("Tonight"), sends("Wake", new Action.Wake(1)),
-			sends("Their ability tonight", new Action.OpenPrompt(1)), nightCard(1)), executions(1),
-			List.of(sends("Revive", new Action.Revive(1, false)), vote), player(1)), rightClick(t.state(), 1));
+			sends("Their ability tonight", new Action.OpenPrompt(1)), nightCard(1), sends("Revive", new Action.Revive(1, false)), vote),
+			player(1)), rightClick(t.state(), 1));
 		assertEquals(List.of(nightCard(1), changeCharacter(1), evil, vote), pickedUp(t, 1));
 		evil = sends("Make evil", new Action.SetTeam(3, "evil"));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(3), evil, heading("Tonight"),
-			sends("Put to sleep", new Action.Sleep(3)), sends("Their ability tonight", new Action.OpenPrompt(3)), nightCard(3)),
-			executions(3), List.of(red("Kill", new Does.Ask(3))), player(3)), rightClick(t.state(), 3));
+			sends("Put to sleep", new Action.Sleep(3)), sends("Their ability tonight", new Action.OpenPrompt(3)), nightCard(3),
+			red("Kill", new Does.Ask(3))), player(3)), rightClick(t.state(), 3));
 		assertEquals(List.of(nightCard(3), changeCharacter(3), evil), pickedUp(t, 3));
 	}
 
@@ -231,7 +228,7 @@ class MenusTest {
 		Table t = Nights.seven();
 		List<Entry> start = joined(List.of(heading("Character"), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
 			heading("Tonight"), sends("Wake", new Action.Wake(2)), sends("Their ability tonight", new Action.OpenPrompt(2)),
-			nightCard(2)), executions(2), List.of(red("Kill", new Does.Ask(2))), player(2).subList(0, 3));
+			nightCard(2), red("Kill", new Does.Ask(2))), player(2).subList(0, 3));
 		Entry show = sends("Show the Grimoire", new Action.ShowGrimoire(2, false));
 		Entry takeAway = sends("Take the Grimoire away", new Action.ShowGrimoire(2, true));
 		assertEquals(joined(start, List.of(show), player(2).subList(3, 6)), rightClick(t.state(), 2));
@@ -245,7 +242,7 @@ class MenusTest {
 
 	@Test
 	void theRightClickMenuByDay() {
-		Table t = firstDay();
+		Table t = withAlex(firstDay());
 		List<Entry> start = List.of(heading("Character"), changeCharacter(1), sends("Make evil", new Action.SetTeam(1, "evil")),
 			heading("Today"), nightCard(1), sends("Day ability…", new Action.OpenPrompt(1)),
 			sends("Nominates themselves", new Action.Nominate(1, 1)), opens("Calls for an exile…", new Does.CallForExile(1)));
@@ -258,7 +255,7 @@ class MenusTest {
 
 	@Test
 	void theRightClickMenuOfTheDead() {
-		Table t = acting(firstDay(), new Action.Kill(1, false));
+		Table t = acting(withAlex(firstDay()), new Action.Kill(1, false));
 		List<Entry> start = joined(List.of(heading("Character"), changeCharacter(1), sends("Make evil", new Action.SetTeam(1, "evil")),
 			heading("Today"), nightCard(1), sends("Day ability…", new Action.OpenPrompt(1)),
 			sends("Nominates themselves", new Action.Nominate(1, 1)), opens("Calls for an exile…", new Does.CallForExile(1)),
@@ -300,11 +297,40 @@ class MenusTest {
 			rightClick(t.state(), 3));
 	}
 
+	/** Nothing about the game changes any more, for the living, the dead or a Traveller. */
 	@Test
 	void theRightClickMenuAfterTheGame() {
-		assertEquals(joined(List.of(heading("Character"), changeCharacter(5), sends("Make evil", new Action.SetTeam(5, "evil")),
-			heading("Game"), nightCard(5)), executions(5), List.of(red("Kill", new Does.Send(new Action.Kill(5, false)))), player(5)),
-			rightClick(afterTheGame().state(), 5));
+		Table t = over(acting(withAlex(firstDay()), new Action.Kill(1, false)));
+		for (int seat : new int[] {1, 5, 8}) {
+			assertEquals(joined(List.of(heading("Game"), nightCard(seat)), player(seat)), rightClick(t.state(), seat));
+		}
+	}
+
+	/** Nobody can be called for with no Traveller in the circle. */
+	@Test
+	void anExileIsCalledForOnlyWithATravellerInTheCircle() {
+		Table t = firstDay();
+		assertFalse(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
+		withAlex(t);
+		assertTrue(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
+		t.act(new Action.TravellerLeaves(8));
+		assertFalse(words(rightClick(t.state(), 1)).contains("Calls for an exile…"));
+	}
+
+	/** Neither the Traveller an open vote is on nor the one who made it leaves before it is counted or cancelled. */
+	@Test
+	void aTravellerLeavesUnlessTheOpenVoteIsTheirs() {
+		Table t = withAlex(firstDay());
+		for (Action vote : List.of(new Action.Nominate(8, 3), new Action.Nominate(2, 8), new Action.CallForExile(5, 8))) {
+			t.act(vote);
+			assertNotNull(t.state().vote(), vote.toString());
+			assertFalse(words(rightClick(t.state(), 8)).contains("Traveller leaves"), vote.toString());
+			t.act(new Action.CancelVote());
+			assertTrue(words(rightClick(t.state(), 8)).contains("Traveller leaves"), vote.toString());
+		}
+		t.act(new Action.Nominate(1, 4));
+		assertNotNull(t.state().vote(), "a vote on two others");
+		assertTrue(words(rightClick(t.state(), 8)).contains("Traveller leaves"));
 	}
 
 	@Test
@@ -344,26 +370,29 @@ class MenusTest {
 		assertEquals(sends("Give back ghost vote", new Action.GiveGhostVote(1)), pickedUp(t, 1).getLast());
 
 		t = over(acting(firstDay(), new Action.Kill(1, false)));
-		assertEquals(List.of(changeCharacter(1), sends("Make evil", new Action.SetTeam(1, "evil")),
-			sends("Mark ghost vote used", new Action.TakeGhostVote(1))), pickedUp(t, 1));
+		assertEquals(List.of(), pickedUp(t, 1), "after the game");
 
 		t = beforeTheNextGame();
 		assertEquals(List.of(changeCharacter(1), sends("Make good", new Action.SetTeam(1, "good"))), pickedUp(t, 1));
 	}
 
+	/** Those wait for the vote to be counted or cancelled. */
 	@Test
-	void duringAVoteNeitherMenuHasNominatesThemselves() {
-		Table t = acting(firstDay(), new Action.Nominate(1, 3));
+	void duringAVoteTheMenusHaveNoNominationNoExileCallAndNoExecution() {
+		Table t = withAlex(firstDay());
+		List<Entry> before = rightClick(t.state(), 5);
+		t.act(new Action.Nominate(1, 3));
 		assertNotNull(t.state().vote(), "a vote is on");
 		Entry evil = sends("Make evil", new Action.SetTeam(5, "evil"));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(5), evil, heading("Today"), nightCard(5),
-			sends("Day ability…", new Action.OpenPrompt(5)), opens("Calls for an exile…", new Does.CallForExile(5)),
-			sends("Mark for execution", new Action.Mark(5))), executions(5),
-			List.of(red("Kill", new Does.Send(new Action.Kill(5, false)))), player(5)), rightClick(t.state(), 5));
+			sends("Day ability…", new Action.OpenPrompt(5)), sends("Mark for execution", new Action.Mark(5)),
+			red("Kill", new Does.Send(new Action.Kill(5, false)))), player(5)), rightClick(t.state(), 5));
 		assertEquals(List.of(changeCharacter(5), evil), pickedUp(t, 5));
 		t.act(new Action.CancelVote());
 		assertNull(t.state().vote(), "the vote is cancelled");
-		assertEquals(sends("Nominates themselves", new Action.Nominate(5, 5)), entry(rightClick(t.state(), 5), "Nominates themselves"));
+		assertEquals(before, rightClick(t.state(), 5));
+		assertTrue(words(before).containsAll(
+			List.of("Nominates themselves", "Calls for an exile…", "Execute (dies)", "Execute (survives)")));
 		assertEquals("Nominates themselves", pickedUp(t, 5).getLast().words());
 	}
 
@@ -492,7 +521,7 @@ class MenusTest {
 		NightLine both = line(t.state(), true, "empath");
 		assertEquals(List.of(3, 5), seats(both));
 		assertEquals(List.of("Papa", "Night card…", "Their ability tonight", "Teleport to them", "Done", "Dinnerbone", "Night card…",
-			"Their ability tonight", "Teleport to them", "Done"), both.menu().stream().map(Entry::words).toList());
+			"Their ability tonight", "Teleport to them", "Done"), words(both.menu()));
 		assertFalse(both.done());
 		t.act(new Action.MarkNightStep("character:3:empath", true));
 		assertFalse(line(t.state(), true, "empath").done(), "one of the two");
@@ -631,51 +660,57 @@ class MenusTest {
 	private record Moment(String name, Supplier<Table> game, Set<String> offered, Map<String, String> refused) {
 	}
 
-	/** What is sent from the Storyteller's menus and keys in every moment of the seven's game, and these. */
+	/** What is sent from the Storyteller's menus and keys in every moment of the seven's game, after it too, and these. */
 	private static Set<String> andInEveryMoment(String... words) {
-		Set<String> all = new TreeSet<>(List.of("Make good", "Make evil", "Execute (dies)", "Execute (survives)", "Follow",
-			"Show the Grimoire", "Teleport to them", "Recall to the town square"));
+		Set<String> all = new TreeSet<>(List.of("Follow", "Show the Grimoire", "Teleport to them", "Recall to the town square"));
 		all.addAll(List.of(words));
 		return all;
 	}
 
-	/** The game says why; the rows stay, as the way to that line. */
+	/** The same in every moment until the game is over, and these. */
+	private static Set<String> andWhilePlaying(String... words) {
+		Set<String> all = andInEveryMoment(words);
+		all.addAll(List.of("Make good", "Make evil"));
+		return all;
+	}
+
+	/** The same by day with no vote open, and these. */
+	private static Set<String> andBetweenVotes(String... words) {
+		Set<String> all = andWhilePlaying(words);
+		all.addAll(List.of("Day ability…", "Nominates themselves", "Mark for execution", "Execute (dies)", "Execute (survives)", "Kill",
+			"Go to the night"));
+		return all;
+	}
+
+	/** Who is in a voice group the state doesn't say: that row alone may be refused. */
 	private static List<Moment> moments() {
-		Map<String, String> atNight = Map.of("Execute (dies)", BY_DAY_ONLY, "Execute (survives)", BY_DAY_ONLY);
-		Map<String, String> inAVote = Map.of("Execute (dies)", CLOSE_THE_VOTE, "Execute (survives)", CLOSE_THE_VOTE);
-		Map<String, String> inAnExile = new LinkedHashMap<>(inAVote);
-		inAnExile.put("Traveller leaves", "Finish or cancel the current vote first.");
-		Map<String, String> after = new LinkedHashMap<>(atNight);
-		List.of("Make good", "Make evil", "Kill", "Revive", "Mark ghost vote used", "Give back ghost vote", "Traveller leaves")
-			.forEach(words -> after.put(words, OVER));
 		// Notch and Dinnerbone dead, Dinnerbone's ghost vote spent.
 		Action[] twoDead = {new Action.Kill(1, false), new Action.Kill(5, false), new Action.TakeGhostVote(5)};
 		return List.of(
 			new Moment("before the game", () -> acting(beforeTheNextGame(), new Action.AddSeat()),
 				Set.of("Make good", "Make evil", "Follow", "Teleport to them", "Remove from game", "Recall to the town square"), Map.of()),
-			new Moment("the first night", Nights::seven, andInEveryMoment("Wake", "Their ability tonight", "Give Minion info",
-				"Give Demon info", "Done", "Go to the day"), atNight),
+			new Moment("the first night", Nights::seven, andWhilePlaying("Wake", "Their ability tonight", "Give Minion info",
+				"Give Demon info", "Done", "Go to the day"), Map.of()),
 			new Moment("the second night, with a Traveller, everyone in one voice group", () -> {
 				Table t = acting(acting(withAlex(firstDay()), twoDead), new Action.Next(), new Action.Wake(3));
 				t.controller().attachVoice(new Voice(Optional.of(UUID.randomUUID())));
 				return acting(t, new Action.MarkNightStep(t.step(NightStep.Kind.DUSK), true));
-			}, andInEveryMoment("Wake", "Put to sleep", "Their ability tonight", "Revive", "Mark ghost vote used", "Give back ghost vote",
-				"Join their voice group", "Traveller leaves", "Done", "Not done yet", "Go to the day"), atNight),
+			}, andWhilePlaying("Wake", "Put to sleep", "Their ability tonight", "Revive", "Mark ghost vote used", "Give back ghost vote",
+				"Join their voice group", "Traveller leaves", "Done", "Not done yet", "Go to the day"), Map.of()),
 			new Moment("the first day, nobody in a voice group", () -> {
 				Table t = acting(firstDay(), new Action.Mark(3));
 				t.controller().attachVoice(new Voice(Optional.empty()));
 				return t;
-			}, andInEveryMoment("Day ability…", "Nominates themselves", "Mark for execution", "Clear the mark", "Kill",
-				"Join their voice group", "Go to the night"), Map.of("Join their voice group", "Notch isn't in a voice group.")),
-			new Moment("a vote", () -> acting(acting(firstDay(), twoDead), new Action.Nominate(2, 3)),
-				andInEveryMoment("Day ability…", "Mark for execution", "Kill", "Revive", "Mark ghost vote used", "Give back ghost vote"),
-				inAVote),
-			new Moment("a Traveller's day", () -> withAlex(firstDay()), andInEveryMoment("Day ability…", "Nominates themselves",
-				"Mark for execution", "Kill", "Traveller leaves", "Go to the night"), Map.of()),
+			}, andBetweenVotes("Clear the mark", "Join their voice group"), Map.of("Join their voice group", "Notch isn't in a voice group.")),
+			new Moment("a vote", () -> acting(acting(withAlex(firstDay()), twoDead), new Action.Nominate(2, 3)), andWhilePlaying(
+				"Day ability…", "Mark for execution", "Kill", "Revive", "Mark ghost vote used", "Give back ghost vote", "Traveller leaves"),
+				Map.of()),
+			new Moment("a Traveller's day", () -> withAlex(firstDay()), andBetweenVotes("Traveller leaves"), Map.of()),
+			new Moment("a Traveller's nomination", () -> acting(withAlex(firstDay()), new Action.Nominate(8, 3)),
+				andWhilePlaying("Day ability…", "Mark for execution", "Kill"), Map.of()),
 			new Moment("the vote on an exile", () -> acting(withAlex(firstDay()), new Action.CallForExile(3, 8)),
-				andInEveryMoment("Day ability…", "Mark for execution", "Kill", "Traveller leaves"), inAnExile),
-			new Moment("after the game", () -> over(acting(withAlex(firstDay()), twoDead)), andInEveryMoment("Kill", "Revive",
-				"Mark ghost vote used", "Give back ghost vote", "Traveller leaves"), after));
+				andWhilePlaying("Day ability…", "Mark for execution", "Kill"), Map.of()),
+			new Moment("after the game", () -> over(acting(withAlex(firstDay()), twoDead)), andInEveryMoment(), Map.of()));
 	}
 
 	/**
@@ -696,6 +731,52 @@ class MenusTest {
 			});
 			assertEquals(moment.refused(), refused, moment.name());
 		}
+	}
+
+	/**
+	 * In each moment, each row about a player's character, life or ghost vote, about the day's nominations, exiles and
+	 * executions, or about a Traveller leaving, that isn't on that player's menus: the game refuses it, "Do it anyway"
+	 * pressed if it warns first.
+	 */
+	@Test
+	void theGameRefusesWhatTheMenusLeaveOut() {
+		for (Moment moment : moments()) {
+			Table t = played(moment);
+			Snapshot state = t.state();
+			for (Snapshot.Seat seat : state.seats()) {
+				if (seat.empty()) {
+					continue;
+				}
+				List<String> menu = words(rightClick(state, seat.id()));
+				assertTrue(menu.containsAll(words(Gestures.shortMenu(state, seat))), "the short menu has nothing of its own");
+				changes(state, seat).forEach((words, action) -> {
+					if (!menu.contains(words)) {
+						// (What is refused changes nothing: the next is asked in the same moment.)
+						assertNotNull(refusal(t, action), moment.name() + ": " + words + " on " + seat.name());
+					}
+				});
+			}
+		}
+	}
+
+	/** What those rows ask of the game for that player, by their words. */
+	private static Map<String, Action> changes(Snapshot state, Snapshot.Seat seat) {
+		int id = seat.id();
+		String other = seat.team() == Team.EVIL ? "good" : "evil";
+		int called = state.seats().stream().filter(s -> s.traveller() != null).map(Snapshot.Seat::id).findFirst().orElse(id);
+		Map<String, Action> rows = new LinkedHashMap<>();
+		rows.put("Change character…", new Action.Assign(id, "chef"));
+		rows.put("Make " + other, new Action.SetTeam(id, other));
+		rows.put("Nominates themselves", new Action.Nominate(id, id));
+		rows.put("Calls for an exile…", new Action.CallForExile(id, called));
+		rows.put("Execute (dies)", new Action.Execute(id, false, null));
+		rows.put("Execute (survives)", new Action.Execute(id, true, null));
+		rows.put("Kill", new Action.Kill(id, false));
+		rows.put("Revive", new Action.Revive(id, false));
+		rows.put("Mark ghost vote used", new Action.TakeGhostVote(id));
+		rows.put("Give back ghost vote", new Action.GiveGhostVote(id));
+		rows.put("Traveller leaves", new Action.TravellerLeaves(id));
+		return rows;
 	}
 
 	private static Table played(Moment moment) {

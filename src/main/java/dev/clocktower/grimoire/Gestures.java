@@ -225,7 +225,6 @@ public final class Gestures {
 		boolean shift) {
 		int id = seat.id();
 		Phase phase = phase(state);
-		boolean shrouds = phase != Phase.SETUP && phase != Phase.ENDED;
 		Integer up = held.pickedUp();
 		Snapshot.Prompt prompt = state.prompt();
 		if (held.exileBy() != null) {
@@ -237,7 +236,7 @@ public final class Gestures {
 			Does does = seat.shownToAll() || seat.revealing() ? new Does.Nothing() : new Does.Send(new Action.RevealCharacter(id));
 			return new SeatClick(does, ended(seat), Offer.NONE);
 		}
-		boolean nominates = up != null && up != id && canNominate(state, phase) && prompt == null;
+		boolean nominates = up != null && up != id && betweenVotes(state) && prompt == null;
 		if (nominates) {
 			return new SeatClick(new Does.SendAndPutDown(new Action.Nominate(up, id)),
 				List.of("Click: " + name(state.seats(), up) + " nominates " + seat.name(), REST), Offer.HAND);
@@ -254,12 +253,12 @@ public final class Gestures {
 			return new SeatClick(new Does.Nothing(), List.of(REST), Offer.NONE);
 		}
 		// The vote token's place lies mostly in the top quarter: a click there is for the vote token, not the shroud under it.
-		if (voteToken && !seat.alive() && shrouds) {
+		if (voteToken && !seat.alive() && playing(state)) {
 			return new SeatClick(new Does.Send(ghostVote(seat)),
 				List.of(seat.ghost() ? "Click: mark their ghost vote used" : "Click: give back their ghost vote"),
 				seat.ghost() ? Offer.VOTE_TOKEN : Offer.NONE);
 		}
-		if (top && shrouds) {
+		if (top && playing(state)) {
 			// With Shift it is a correction: no show, nothing said to the town (and no question about how they died).
 			Does does = !seat.alive() ? new Does.Send(new Action.Revive(id, shift))
 				: shift ? new Does.Send(new Action.Kill(id, true))
@@ -280,7 +279,7 @@ public final class Gestures {
 	}
 
 	private static List<String> menu(Snapshot state, Phase phase) {
-		return List.of(canNominate(state, phase) ? "Click: character, alignment, nominate"
+		return List.of(betweenVotes(state) ? "Click: character, alignment, nominate"
 			: "Click: character and alignment" + (phase.isNight() ? ", night card" : ""), REST);
 	}
 
@@ -289,9 +288,27 @@ public final class Gestures {
 		return Objects.requireNonNullElse(state.phase(), Phase.SETUP);
 	}
 
-	/** By day with no vote open: the only time the game takes a nomination. */
-	private static boolean canNominate(Snapshot state, Phase phase) {
-		return phase == Phase.DAY && state.vote() == null;
+	/** From the first night until the game is over: the only time the game takes a death, a revival or a ghost vote. */
+	private static boolean playing(Snapshot state) {
+		Phase phase = phase(state);
+		return phase != Phase.SETUP && phase != Phase.ENDED;
+	}
+
+	/** By day with no vote open: the only time the game takes a nomination, a call for an exile or an execution. */
+	private static boolean betweenVotes(Snapshot state) {
+		return phase(state) == Phase.DAY && state.vote() == null;
+	}
+
+	/** A call for an exile also needs a Traveller in the circle to call for. */
+	private static boolean canCallForExile(Snapshot state) {
+		return betweenVotes(state) && state.seats().stream().anyMatch(seat -> seat.traveller() != null);
+	}
+
+	/** A Traveller leaves a game that is being played, but not while the open vote is on them or was called by them. */
+	private static boolean canLeave(Snapshot state, Snapshot.Seat seat) {
+		Snapshot.Vote vote = state.vote();
+		return seat.traveller() != null && playing(state)
+			&& (vote == null || vote.nominee() != seat.id() && vote.nominator() != seat.id());
 	}
 
 	/** A dead player's ghost vote marked used, or given back. */
@@ -325,8 +342,8 @@ public final class Gestures {
 	}
 
 	/**
-	 * The menu of a right click on this seat in a viewer's grimoire drawn from this state. (A grimoire that is only looked
-	 * at opens none.)
+	 * The menu of a right click on this seat in a viewer's grimoire drawn from this state: only what the game may take
+	 * just now, as far as the state can tell. (A grimoire that is only looked at opens none.)
 	 *
 	 * @param viewer whose grimoire it is: the Storyteller's, a player's or an onlooker's
 	 */
@@ -374,61 +391,89 @@ public final class Gestures {
 
 	/** On a player: their character; in a game, what can be done to them tonight or today; and the rest. */
 	private static List<Entry> storytellersMenu(Snapshot state, Snapshot.Seat seat) {
+		Phase phase = phase(state);
+		List<Entry> menu = new ArrayList<>();
+		addPart(menu, "Character", characterRows(state, seat));
+		addPart(menu, phase.isNight() ? "Tonight" : phase == Phase.DAY ? "Today" : "Game", gameRows(state, seat));
+		addPart(menu, "Player", playerRows(state, seat));
+		return menu;
+	}
+
+	/** Rows under their heading: a heading with none under it isn't there. */
+	private static void addPart(List<Entry> menu, String heading, List<Entry> rows) {
+		if (!rows.isEmpty()) {
+			menu.add(Entry.heading(heading));
+			menu.addAll(rows);
+		}
+	}
+
+	/** Their character and their alignment, to change until the game is over. */
+	private static List<Entry> characterRows(Snapshot state, Snapshot.Seat seat) {
+		return phase(state) == Phase.ENDED ? List.of() : List.of(changeCharacter(seat.id()), changeTeam(seat));
+	}
+
+	/** What can be done to a player tonight or today; after the game, only their night card. None before the game. */
+	private static List<Entry> gameRows(Snapshot state, Snapshot.Seat seat) {
 		int id = seat.id();
 		Phase phase = phase(state);
-		boolean setup = phase == Phase.SETUP;
-		List<Entry> menu = new ArrayList<>();
-		menu.add(Entry.heading("Character"));
-		menu.add(changeCharacter(id));
-		menu.add(changeTeam(seat));
-		if (!setup) {
-			boolean night = phase.isNight();
-			boolean day = phase == Phase.DAY;
-			menu.add(Entry.heading(night ? "Tonight" : day ? "Today" : "Game"));
-			if (night) {
-				menu.add(seat.awake() ? Entry.sends("Put to sleep", new Action.Sleep(id))
-					: Entry.sends("Wake", new Action.Wake(id)));
-				menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(id)));
+		List<Entry> rows = new ArrayList<>();
+		if (phase.isNight()) {
+			rows.add(seat.awake() ? Entry.sends("Put to sleep", new Action.Sleep(id)) : Entry.sends("Wake", new Action.Wake(id)));
+			rows.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(id)));
+		}
+		if (phase != Phase.SETUP) {
+			rows.add(Entry.of("Night card…", new Does.NightCard(id)));
+		}
+		if (phase == Phase.DAY) {
+			rows.add(Entry.sends("Day ability…", new Action.OpenPrompt(id)));
+			if (betweenVotes(state)) {
+				rows.add(Entry.sends("Nominates themselves", new Action.Nominate(id, id)));
 			}
-			menu.add(Entry.of("Night card…", new Does.NightCard(id)));
-			if (day) {
-				menu.add(Entry.sends("Day ability…", new Action.OpenPrompt(id)));
-				if (canNominate(state, phase)) {
-					menu.add(Entry.sends("Nominates themselves", new Action.Nominate(id, id)));
-				}
-				menu.add(Entry.of("Calls for an exile…", new Does.CallForExile(id)));
-				// The count of a vote marks by the rules; this is for when you decide otherwise.
-				menu.add(Objects.equals(state.aboutToDie(), id) ? Entry.sends("Clear the mark", new Action.Mark(null))
-					: Entry.sends("Mark for execution", new Action.Mark(id)));
+			if (canCallForExile(state)) {
+				rows.add(Entry.of("Calls for an exile…", new Does.CallForExile(id)));
 			}
-			menu.add(Entry.red("Execute (dies)", new Does.Send(new Action.Execute(id, false, null))));
-			menu.add(Entry.sends("Execute (survives)", new Action.Execute(id, true, null)));
+			// The count of a vote marks by the rules; this is for when you decide otherwise.
+			rows.add(Objects.equals(state.aboutToDie(), id) ? Entry.sends("Clear the mark", new Action.Mark(null))
+				: Entry.sends("Mark for execution", new Action.Mark(id)));
+		}
+		if (betweenVotes(state)) {
+			rows.add(Entry.red("Execute (dies)", new Does.Send(new Action.Execute(id, false, null))));
+			rows.add(Entry.sends("Execute (survives)", new Action.Execute(id, true, null)));
+		}
+		if (playing(state)) {
 			if (seat.alive()) {
-				menu.add(Entry.red("Kill", night ? new Does.Ask(id) : new Does.Send(new Action.Kill(id, false))));
+				rows.add(Entry.red("Kill", phase.isNight() ? new Does.Ask(id) : new Does.Send(new Action.Kill(id, false))));
 			} else {
-				menu.add(Entry.sends("Revive", new Action.Revive(id, false)));
-				menu.add(voteToken(seat));
+				rows.add(Entry.sends("Revive", new Action.Revive(id, false)));
+				rows.add(voteToken(seat));
 			}
 		}
-		menu.add(Entry.heading("Player"));
-		menu.add(follow(state, seat));
-		menu.add(Entry.of("Tell…", new Does.Tell(id)));
-		addGrimoire(menu, seat, phase);
-		menu.add(Entry.sends("Teleport to them", new Action.TeleportTo(id)));
+		return rows;
+	}
+
+	/** The rest: the person, their seat and their voice group. */
+	private static List<Entry> playerRows(Snapshot state, Snapshot.Seat seat) {
+		int id = seat.id();
+		Phase phase = phase(state);
+		List<Entry> rows = new ArrayList<>();
+		rows.add(follow(state, seat));
+		rows.add(Entry.of("Tell…", new Does.Tell(id)));
+		addGrimoire(rows, seat, phase);
+		rows.add(Entry.sends("Teleport to them", new Action.TeleportTo(id)));
 		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
-		menu.add(town());
+		rows.add(town());
 		if (state.voice()) {
-			menu.add(Entry.sends("Join their voice group", new Action.JoinVoiceGroup(id)));
-			menu.add(Entry.of("Let someone into their group…", new Does.LetIntoGroup(id)));
+			rows.add(Entry.sends("Join their voice group", new Action.JoinVoiceGroup(id)));
+			rows.add(Entry.of("Let someone into their group…", new Does.LetIntoGroup(id)));
 		}
-		menu.add(Entry.of("Substitute…", new Does.Substitute(id)));
-		if (seat.traveller() != null && !setup) {
-			menu.add(Entry.sends("Traveller leaves", new Action.TravellerLeaves(id)));
+		rows.add(Entry.of("Substitute…", new Does.Substitute(id)));
+		if (canLeave(state, seat)) {
+			rows.add(Entry.sends("Traveller leaves", new Action.TravellerLeaves(id)));
 		}
-		if (setup) {
-			menu.add(remove(id));
+		if (phase == Phase.SETUP) {
+			rows.add(remove(id));
 		}
-		return menu;
+		return rows;
 	}
 
 	/**
@@ -444,13 +489,12 @@ public final class Gestures {
 		if (phase.isNight()) {
 			menu.add(Entry.of("Night card…", new Does.NightCard(id)));
 		}
-		menu.add(changeCharacter(id));
-		menu.add(changeTeam(seat));
+		menu.addAll(characterRows(state, seat));
 		addGrimoire(menu, seat, phase);
-		if (canNominate(state, phase)) {
+		if (betweenVotes(state)) {
 			menu.add(Entry.of("Nominates themselves", new Does.SendAndPutDown(new Action.Nominate(id, id))));
 		}
-		if (!seat.alive()) {
+		if (playing(state) && !seat.alive()) {
 			menu.add(voteToken(seat));
 		}
 		return menu;
@@ -606,7 +650,7 @@ public final class Gestures {
 			keys.add(key("5", "Select characters", "Characters", new Does.Characters()));
 		}
 		// Not during a vote: the game would refuse dusk then.
-		if ((phase == Phase.DAY || phase.isNight()) && state.vote() == null) {
+		if (phase.isNight() || betweenVotes(state)) {
 			keys.add(new Key("N", phase == Phase.DAY ? "Go to the night" : "Go to the day",
 				dawnOrDusk(state, phase), new Does.Send(new Action.Next())));
 		}

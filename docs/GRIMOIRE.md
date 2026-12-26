@@ -93,20 +93,21 @@ the icons.
 | Right | Everything else about the player (below). |
 | Middle | **Follow** the player: they glow for you, through walls. Again to stop. |
 
-**The right-click menu** has, depending on the phase:
+**The right-click menu** has, depending on what the game takes just then:
 
-- *Change character…*, *Make good/evil*
+- until the game is over: *Change character…*, *Make good/evil*
   (the list of characters has tabs: the characters that are dealt in one, the Travellers in another)
 - at night: *Wake* / *Put to sleep*, *Their ability tonight*
 - *Night card…*: what to show a player you have woken (see below)
-- by day: *Day ability…*, *Nominates themselves* (with no vote open), *Calls for an exile…* (then click the Traveller,
-  anywhere on their token)
-- by day: *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is for when you decide
-  otherwise)
-- *Execute (dies)*, *Execute (survives)*, *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*
-- *Follow*, *Tell…*, *Teleport to them*, *Seat, home and door…* (opens the Town screen, below), *Substitute…*,
-  *Traveller leaves*, and in setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online
-  and not in the game, to click; *Someone else…* takes a name.)
+- by day: *Day ability…*, and *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is
+  for when you decide otherwise)
+- by day with no vote open: *Nominates themselves*, *Execute (dies)*, *Execute (survives)*, and with a Traveller in the
+  circle *Calls for an exile…* (then click the Traveller, anywhere on their token)
+- by night or day: *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*
+- *Follow*, *Tell…*, *Teleport to them*, *Seat, home and door…* (opens the Town screen, below), *Substitute…*, and in
+  setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online and not in the game, to click;
+  *Someone else…* takes a name.)
+- for a Traveller, by night or day: *Traveller leaves* (not while the open vote is on them, or was called by them)
 - an **empty seat** has only what can be done with one: *Seat a player here…* and the Town screen, and in setup *Change
   character…* and *Remove from game*
 - **Show the Grimoire** / *Take the Grimoire away*: only for a player whose character looks at the Grimoire (the

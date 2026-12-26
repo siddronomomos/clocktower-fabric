@@ -181,7 +181,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - a dead target where a living one is normal
 
     Things that can't make sense stay errors: a vote already in progress, the wrong number of choices, or killing
-    someone already dead. (`RuleWarning`)
+    someone already dead. The grimoire's menus leave out what would only be such an error just then (executing someone
+    at night, killing after the game). (`RuleWarning`, `Gestures.seatMenu`)
 47. **Nominations and exile calls are entered by the Storyteller** from what players say in voice chat. Players only
     raise and lower their own hands; the Storyteller counts the vote. (`Controller.nominate`, `vote`, `closeVote`)
 48. **Waking and info cards.** The Storyteller wakes and puts to sleep players, and shows them generic cards ("This is
