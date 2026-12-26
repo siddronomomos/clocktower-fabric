@@ -11,8 +11,10 @@ import dev.clocktower.core.Team;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What one person's screens know of the game: the state the server sends them whenever it changes.
@@ -169,6 +171,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/** The Demon's bluffs. */
 	default List<Character> bluffs() {
 		return List.of();
+	}
+
+	/** The ids of the characters in play, for choosing the Demon's bluffs: those players have or believe they have. */
+	default Set<String> inPlay() {
+		return Set.of();
 	}
 
 	/** How many of each type a game of this size has; null when the size has none. */
@@ -362,7 +369,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record Storyteller(Phase phase, int day, int night, int threshold, List<Character> characters, String script,
 	                   List<Character> fabled, NightOrder nightOrder, Integer aboutToDie, String table,
 	                   List<String> tables, List<String> places, Town town, List<ScriptChoice> scripts,
-	                   List<StorytellerSeat> seats, List<Character> bluffs, Counts distribution,
+	                   List<StorytellerSeat> seats, List<Character> bluffs, Set<String> inPlay, Counts distribution,
 	                   Map<String, Integer> setupChanges, Vote vote, JsonObject settings, List<Style> executionStyles,
 	                   List<Style> nightDeathStyles, Map<Integer, Integer> voteCounts, DayTimer dayTimer,
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
@@ -377,6 +384,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			scripts = copy(scripts);
 			seats = copy(seats);
 			bluffs = copy(bluffs);
+			inPlay = copy(inPlay);
 			setupChanges = copy(setupChanges);
 			settings = settings == null ? null : settings.deepCopy();
 			executionStyles = copy(executionStyles);
@@ -807,6 +815,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 
 	private static <T> List<T> copy(List<T> list) {
 		return list == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(list));
+	}
+
+	private static <T> Set<T> copy(Set<T> set) {
+		return set == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(set));
 	}
 
 	private static <K, V> Map<K, V> copy(Map<K, V> map) {

@@ -997,18 +997,11 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/**
-	 * The good characters a bluff is chosen from, without those chosen already. The ones nobody has come first; the
+	 * The good characters a bluff is chosen from, without those chosen already. The ones not in play come first; the
 	 * ones in play are kept apart, in a tab of their own: still there to choose, but never by mistake.
 	 */
 	private static List<PickerScreen.Option> bluffOptions(Collection<String> chosen) {
 		Snapshot s = ClientState.state();
-		Set<String> inPlay = new HashSet<>();
-		for (Snapshot.Seat seat : s.seats()) {
-			Snapshot.Character character = seat.character();
-			if (character != null) {
-				inPlay.add(character.id());
-			}
-		}
 		List<PickerScreen.Option> free = new ArrayList<>();
 		List<PickerScreen.Option> played = new ArrayList<>();
 		for (Snapshot.Character c : s.characters()) {
@@ -1016,7 +1009,7 @@ class StorytellerScreen extends GrimoireScreen {
 			if (c.type() != CharacterType.TOWNSFOLK && c.type() != CharacterType.OUTSIDER || chosen.contains(id)) {
 				continue;
 			}
-			boolean taken = inPlay.contains(id);
+			boolean taken = s.inPlay().contains(id);
 			(taken ? played : free).add(new PickerScreen.Option(id, c.name(), c.ability(), c, null,
 				taken ? "In play" : "Not in play"));
 		}

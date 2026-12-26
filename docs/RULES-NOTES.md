@@ -15,9 +15,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
    or *Cancel* (#46); so is a world with no circle built, where nobody would be seated. (`Game.startWarnings`,
    `Controller.startAsking`)
 3. **The same character held twice** produces a warning, not an error. (`Game.startWarnings`)
-4. **Demon bluffs** are normally up to 3 different good characters (Townsfolk or Outsiders) that nobody holds. Anything
-   else is a warning the Storyteller can confirm (#46). **The mod never chooses them**: dealing, at random or the
-   chosen characters, leaves them to the Storyteller. (`Game.setDemonBluffs`, `Dealer`)
+4. **Demon bluffs** are normally up to 3 different good characters (Townsfolk or Outsiders) that aren't in play. A
+   character is in play if a player has it or only believes they have it: with the Drunk's token beside the Chef, both
+   the Drunk and the Chef are, for two players would claim the Chef. Anything else is a warning the Storyteller can
+   confirm (#46). **The mod never chooses them**: dealing, at random or the chosen characters, leaves them to the
+   Storyteller. (`Game.setDemonBluffs`, `Game.charactersInPlay`, `Dealer`)
 
 ## Information
 

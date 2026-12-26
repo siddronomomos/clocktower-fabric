@@ -257,7 +257,7 @@ public final class Game {
 		if (bluffs.size() > 3) {
 			warnings.add("The Demon is normally shown at most 3 bluffs, not " + bluffs.size() + ".");
 		}
-		Set<String> inPlay = seats.stream().filter(Seat::hasRole).map(s -> s.trueRole().id()).collect(Collectors.toSet());
+		Set<String> inPlay = charactersInPlay();
 		for (RoleDefinition bluff : bluffs) {
 			if (bluff.type() != CharacterType.TOWNSFOLK && bluff.type() != CharacterType.OUTSIDER) {
 				warnings.add(bluff.name() + " is not a good character; bluffs are normally good.");
@@ -602,6 +602,16 @@ public final class Game {
 			}
 		}
 		return seat.trueRole();
+	}
+
+	/**
+	 * The characters in play, by id: the ones the players have, the ones they believe they have, and the one that is
+	 * never dealt, by its token ({@link #characterOf}). With the Drunk's token beside the Chef, both are in play: the
+	 * Drunk is, and somebody claims the Chef.
+	 */
+	public Set<String> charactersInPlay() {
+		return seats.stream().flatMap(seat -> Stream.of(seat.trueRole(), seat.shownRole(), characterOf(seat)))
+			.filter(Objects::nonNull).map(RoleDefinition::id).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	/**

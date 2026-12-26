@@ -153,7 +153,9 @@ opens or closes the INFO panel; **3** opens the **Town** screen (where the app h
     rather; choosing the Drunk for a player in *Change character…* puts the token beside their Townsfolk too, and
     takes it from whoever had it.
   - **The Demon's bluffs are yours to choose** (BLUFFS tab, or *Demon bluffs…* in the cog): dealing never picks them.
-    The list has the characters nobody holds; those in play are kept apart, in a tab of their own.
+    The list has the characters that aren't in play; those in play are kept apart, in a tab of their own, and choosing
+    one is a warning. The Drunk is in play once its token is beside someone, and so is the Townsfolk they hold; so is
+    any character a player only believes they are.
 - Change any token by clicking it, as much as you like (that is the Gardener's way: you assign the characters). Then
   **Send characters**: everyone learns their character (a *You are* card on their screen, and a line in their chat)
   and the first night begins. What is unusual is said first, with *Do it anyway* or *Cancel*: the wrong number of a

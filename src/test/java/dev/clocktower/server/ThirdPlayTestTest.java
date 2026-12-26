@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,6 +124,22 @@ class ThirdPlayTestTest {
 		assertEquals(0, state().bluffs().size(), "and so does dealing the chosen characters");
 		controller.start(host);
 		assertEquals(0, state().bluffs().size(), "starting the game doesn't choose them either");
+	}
+
+	@Test
+	void theStorytellerIsToldWhichCharactersAreInPlayForTheBluffs() {
+		game("tb", "empath", "poisoner", "washerwoman", "imp", "investigator");
+		assertEquals(Set.of("empath", "poisoner", "washerwoman", "imp", "investigator"), state().inPlay());
+		controller.assign(host, chat.seat("Player1"), "drunk");
+		assertEquals(Set.of("empath", "drunk", "poisoner", "washerwoman", "imp", "investigator"), state().inPlay(),
+			"the Drunk, and the Empath they take themselves for");
+		controller.handleAction(host, new Action.Bluffs(List.of("chef", "drunk", "empath")));
+		assertEquals(List.of("Drunk is in play.", "Empath is in play."), state().warning().lines());
+
+		// Changed quietly during the game, Player5 would still claim what they were.
+		controller.start(host);
+		controller.assign(host, chat.seat("Player5"), "chef");
+		assertTrue(state().inPlay().containsAll(List.of("chef", "investigator")), state().inPlay().toString());
 	}
 
 	@Test

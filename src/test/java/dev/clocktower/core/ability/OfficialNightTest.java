@@ -12,6 +12,7 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Caveats;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.TokenEffect;
 import dev.clocktower.core.script.Script;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -224,6 +226,18 @@ class OfficialNightTest {
 		assertEquals(2, game.startWarnings().size(), "four Townsfolk and no Outsider is not what six players have");
 		game.makeSecretly(2, tb.find("drunk").orElseThrow());
 		assertEquals(List.of(), game.startWarnings());
+	}
+
+	@Test
+	void theDrunkAndTheTownsfolkTheyHoldAreBothInPlayForTheDemonsBluffs() {
+		Script tb = ServerData.builtInOnly().script("tb").orElseThrow();
+		Game game = troubleBrewing(tb, "undertaker", "imp", "chef", "washerwoman", "poisoner");
+		List<RoleDefinition> bluffs = Stream.of("chef", "drunk", "monk").map(id -> tb.find(id).orElseThrow()).toList();
+		assertEquals(List.of("Chef is in play."), assertThrows(RuleWarning.class, () -> game.setDemonBluffs(bluffs)).warnings());
+		game.makeSecretly(3, tb.find("drunk").orElseThrow());
+		assertEquals(List.of("Chef is in play.", "Drunk is in play."),
+			assertThrows(RuleWarning.class, () -> game.setDemonBluffs(bluffs)).warnings());
+		assertEquals(List.of(), game.demonBluffs());
 	}
 
 	@Test

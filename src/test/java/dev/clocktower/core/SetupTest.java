@@ -110,6 +110,16 @@ class SetupTest {
 	}
 
 	@Test
+	void aCharacterAPlayerOnlyBelievesTheyAreIsNoBluffEither() {
+		Game game = seatedGame(7);
+		game.tellCharacter(2, SOLDIER);
+		for (RoleDefinition claimed : List.of(SOLDIER, WASHERWOMAN)) {
+			RuleWarning warning = assertThrows(RuleWarning.class, () -> game.setDemonBluffs(List.of(claimed, MAYOR)));
+			assertEquals(List.of(claimed.name() + " is in play."), warning.warnings(), "what they think they are, and what they are");
+		}
+	}
+
+	@Test
 	void setupActionsAreRejectedAfterStart() {
 		Game game = startedGame(5);
 		assertThrows(GameRuleException.class, () -> game.addPlayer("x", "X"));

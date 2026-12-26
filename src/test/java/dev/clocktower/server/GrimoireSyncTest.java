@@ -99,7 +99,7 @@ class GrimoireSyncTest {
 				assertFalse(seat.getAsJsonObject().has(hidden), "a player's seat list must not include \"" + hidden + "\"");
 			}
 		}
-		for (String key : List.of("suggestions", "nightSheet", "bluffs", "pendingInfo", "prompt", "warning", "scripts")) {
+		for (String key : List.of("suggestions", "nightSheet", "bluffs", "inPlay", "pendingInfo", "prompt", "warning", "scripts")) {
 			assertFalse(sent.has(key), "player state must not include \"" + key + "\"");
 		}
 	}
