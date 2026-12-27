@@ -465,6 +465,22 @@ class HeldLinesTest {
 		assertEquals(3, chat.opened.size(), "two cards and the Grimoire: " + chat.opened);
 	}
 
+	@Test
+	void whateverWaitsIsDoneAsItsOwnEndIsSeen() {
+		stage.showing = true;
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		controller.startNominations(host);
+		controller.next(host); // dusk
+		controller.handleAction(host, new Action.Tell(1, "Psst."));
+		stage.blowSeen = true;
+		controller.tick();
+		assertTrue(stage.heard.contains(Stage.Sound.NOMINATIONS_OPEN), "the bell waited for the blow");
+		assertFalse(chat.received(p(1).id(), "Psst."), "the words for the show to end");
+		stage.showing = false;
+		controller.tick();
+		assertTrue(chat.received(p(1).id(), "Psst."));
+	}
+
 	/** The Saint is executed at dusk: the Storyteller goes on with the night, and then accepts that evil has won. */
 	@Test
 	void whatWaitsInANightIsDroppedWhenTheGameEndsFirst() {
