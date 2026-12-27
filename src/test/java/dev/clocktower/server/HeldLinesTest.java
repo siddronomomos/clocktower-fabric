@@ -23,11 +23,14 @@ import org.junit.jupiter.api.Test;
 class HeldLinesTest {
 	/**
 	 * A stage with no world, on which an execution is being shown while {@code showing} is set: everyone in the game
-	 * watches it, and hasn't seen its end. Of the end of the game the town has seen {@code ending}. Closing the
-	 * game, or taking its ending back once the town has seen it begin, cuts the show and the ending, as on every stage.
+	 * watches it, and hasn't seen how it ends until {@code blowSeen}. Of the end of the game the town has seen
+	 * {@code ending}. Closing the game, or taking its ending back once the town has seen it begin, cuts the show and the
+	 * ending, as on every stage.
 	 */
 	private static final class ShowingStage implements Stage {
 		boolean showing;
+		/** Whether what is shown has got to its blow: the rest of the show is still to play. */
+		boolean blowSeen;
 		EndingSeen ending = EndingSeen.NOTHING;
 		/** Whether the execution was being shown when the controller last asked who is in a show. */
 		private boolean shownWhenAsked;
@@ -54,7 +57,7 @@ class HeldLinesTest {
 
 		@Override
 		public boolean executionUnseen() {
-			return showing;
+			return showing && !blowSeen;
 		}
 
 		@Override
@@ -443,15 +446,39 @@ class HeldLinesTest {
 		assertEquals(before, town.stream().map(chat::lastState).toList());
 		assertTrue(chat.received(host.id(), "Player1 is awake."), "the Storyteller goes on at once");
 
+		stage.blowSeen = true;
+		controller.tick();
+		assertTrue(chat.received(p(1).id(), "Player2 dies."));
+		assertFalse(chat.received(p(1).id(), "Wake up"), "the rest of the show isn't covered");
+		assertEquals(List.of(), chat.opened);
+		controller.handleAction(host, new Action.Tell(4, "And again."));
+		controller.tick();
+		assertFalse(chat.received(p(4).id(), "And again."), "nor by what comes after the blow");
+
 		stage.showing = false;
 		controller.tick();
 		assertEquals(List.of("Wake up", "You learn: 0"), chat.texts(p(1).id()).stream().filter(List.of("Wake up", "You learn: 0")::contains).toList());
-		assertTrue(chat.texts(p(1).id()).indexOf("Player2 dies.") < chat.texts(p(1).id()).indexOf("Wake up"), "once the town knows");
 		assertEquals(1, chat.lastState(p(1).id()).nightCards().size());
 		assertNotNull(chat.lastState(p(3).id()).grimoire());
-		assertTrue(chat.received(p(4).id(), "Psst."));
+		assertEquals(List.of("Psst.", "And again."), chat.texts(p(4).id(), Line.Kind.PRIVATE));
 		assertEquals("imp", chat.lastState(p(5).id()).me().character().id());
 		assertEquals(3, chat.opened.size(), "two cards and the Grimoire: " + chat.opened);
+	}
+
+	/** The Saint is executed at dusk: the Storyteller goes on with the night, and then accepts that evil has won. */
+	@Test
+	void whatWaitsInANightIsDroppedWhenTheGameEndsFirst() {
+		controller.handleAction(host, new Action.Mark(2));
+		stage.showing = true;
+		controller.next(host); // dusk
+		controller.handleAction(host, new Action.TellWhoTheyAre(1));
+		controller.handleAction(host, new Action.ShowCard(3, "you_learn", List.of(new Action.CardItem("word", "0"))));
+		controller.declareWinner(host, "evil", null);
+		stage.showing = false;
+		controller.tick();
+		assertEquals(List.of(), chat.opened);
+		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR));
+		assertFalse(alive(p(1), 2), "and the town still sees how it ended");
 	}
 
 	@Test

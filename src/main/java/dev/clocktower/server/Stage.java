@@ -114,8 +114,8 @@ public interface Stage {
 	sealed interface Scene {
 		/**
 		 * An execution by day (the Storyteller's, or one an ability called for), at the circle's centre, in its style.
-		 * {@code seat} is the condemned; only {@code dies} says how it ends: false when they are spared, or were dead
-		 * already.
+		 * {@code seat} is the condemned. How it ends is for {@code dies} alone to say, not their look: false when they are
+		 * spared, or were dead already.
 		 */
 		record Executed(SeatView seat, boolean dies, ExecutionStyle style) implements Scene {
 		}

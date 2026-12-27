@@ -51,6 +51,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -104,6 +105,10 @@ public final class Controller {
 	/** Who sat in the circle of the game that closed last, in its order: offered again when the next one is set up. */
 	private List<Players.Person> lastCircle = List.of();
 
+	/** Something to do, once it may be done. */
+	private record Waiting(BooleanSupplier ready, Runnable then) {
+	}
+
 	/** One running game. Package-private so {@link Snapshots} can read it. */
 	static final class Session {
 		final Game game;
@@ -143,8 +148,8 @@ public final class Controller {
 		List<Integer> nightRevivals = List.of();
 		/** Whether last night's deaths and revivals have been shown (at dawn, at the town square, or by the Storyteller). */
 		boolean nightDeathsShown = true;
-		/** What is still to be done once the town has seen how the day's execution ended ({@link #onceSeen}). */
-		final List<Runnable> waiting = new ArrayList<>();
+		/** What is still to be done, as soon as each may be ({@link #onceSeen}, {@link #putBefore}). */
+		final List<Waiting> waiting = new ArrayList<>();
 		/** Whether the Storyteller has been told, in this game, that Minecraft's locator bar is on. */
 		boolean locatorBarSaid;
 
@@ -2118,7 +2123,11 @@ public final class Controller {
 				flush();
 			}
 			if (stage.audienceChanged()) {
-				// A show has begun or ended for someone: their computer is told, for the show's lens.
+				// A show has begun or ended for someone: their computer is told, for the show's lens, and whatever waited
+				// for its end is put before them.
+				if (s != null) {
+					doWhatWaited();
+				}
 				pushStates();
 			}
 			if (s == null) {
@@ -2764,12 +2773,7 @@ public final class Controller {
 		}
 		townSeesMore();
 		deliver();
-		if (!session.waiting.isEmpty() && !session.game.townIsWatching()) {
-			List<Runnable> waited = List.copyOf(session.waiting);
-			session.waiting.clear();
-			waited.forEach(Runnable::run);
-			deliver();
-		}
+		doWhatWaited();
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
 		session.nightHelper.resume();
 
@@ -2782,22 +2786,39 @@ public final class Controller {
 	 * none.
 	 */
 	private void onceSeen(Runnable then) {
-		if (session.game.townIsWatching()) {
-			session.waiting.add(then);
-		} else {
-			then.run();
-		}
+		once(() -> !session.game.townIsWatching(), then);
 	}
 
 	/**
-	 * Something the Storyteller puts before a player: at once, but in a night the town doesn't know of yet, once it does.
-	 * It would tell them that night has fallen, and come up through the show they are watching.
+	 * Something the Storyteller puts before a player: at once, but in a night that fell with an execution, once the show
+	 * of it lets them go. Before its blow it would tell them that night has fallen, and after it, cover the rest.
 	 */
 	private void putBefore(Seat seat, Runnable put) {
-		if (session.game.phase().isNight()) {
-			onceSeen(() -> session.game.findSeat(seat.id()).ifPresent(still -> put.run()));
-		} else {
+		if (!session.game.phase().isNight()) {
 			put.run();
+			return;
+		}
+		once(() -> !session.game.townIsWatching() && !stage.inAShow(seat.id()), () -> {
+			if (session.game.phase() != Phase.ENDED && session.game.findSeat(seat.id()).isPresent()) {
+				put.run();
+			}
+		});
+	}
+
+	private void once(BooleanSupplier ready, Runnable then) {
+		if (ready.getAsBoolean()) {
+			then.run();
+		} else {
+			session.waiting.add(new Waiting(ready, then));
+		}
+	}
+
+	private void doWhatWaited() {
+		List<Waiting> due = session.waiting.stream().filter(one -> one.ready().getAsBoolean()).toList();
+		if (!due.isEmpty()) {
+			session.waiting.removeAll(due);
+			due.forEach(one -> one.then().run());
+			deliver();
 		}
 	}
 

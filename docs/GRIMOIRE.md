@@ -121,8 +121,8 @@ died, and who came back to life, and their shows play one after another. (A sile
 at once: it was never the night's doing.)
 
 **How an execution ends is yours alone until its show gets there.** Your grimoire has it at once, and at dusk you can go
-on with the night. Everything the players see waits for the blow, nightfall too, and so does whatever you show or tell
-one of them in that night meanwhile.
+on with the night. Everything the players see waits for the blow, nightfall too. What you show or tell one of them in
+that night waits for the end of the show.
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens
