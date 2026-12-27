@@ -143,8 +143,8 @@ public final class Controller {
 		List<Integer> nightRevivals = List.of();
 		/** Whether last night's deaths and revivals have been shown (at dawn, at the town square, or by the Storyteller). */
 		boolean nightDeathsShown = true;
-		/** Whether a vote has been opened that the town hasn't been told of yet ({@link #askForHands}). */
-		boolean voteOpened;
+		/** What is still to be done once the town has seen how the day's execution ended ({@link #onceSeen}). */
+		final List<Runnable> waiting = new ArrayList<>();
 		/** Whether the Storyteller has been told, in this game, that Minecraft's locator bar is on. */
 		boolean locatorBarSaid;
 
@@ -1188,18 +1188,26 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
 			if (off) {
-				if (session.nightHelper.hideGrimoireFrom(seat.id())) {
-					reply(actor, Line.Kind.FEEDBACK, seat.name() + " no longer sees the Grimoire.");
-				}
+				putBefore(seat, () -> {
+					if (session.nightHelper.hideGrimoireFrom(seat.id())) {
+						reply(actor, Line.Kind.FEEDBACK, seat.name() + " no longer sees the Grimoire.");
+					}
+				});
 				return;
 			}
 			if (!NightHelper.seesGrimoire(seat)) {
 				throw new GameRuleException(seat.name() + "'s character doesn't look at the Grimoire. (The Spy and the Widow do.)");
 			}
+			putGrimoireBefore(actor, seat);
+		});
+	}
+
+	private void putGrimoireBefore(Actor actor, Seat seat) {
+		putBefore(seat, () -> {
 			session.nightHelper.showGrimoireTo(seat.id());
 			playerUuid(seat).ifPresent(id -> messenger.open(id, "grimoire", -1));
-			reply(actor, Line.Kind.FEEDBACK, seat.name() + " sees the Grimoire, until you take it away or day comes.");
 		});
+		reply(actor, Line.Kind.FEEDBACK, seat.name() + " sees the Grimoire, until you take it away or day comes.");
 	}
 
 	/** Takes a Fabled or Loric out of the game (clicking it in the NPCS tab). */
@@ -1310,11 +1318,9 @@ public final class Controller {
 				new GameRuleException("There is no suggested information waiting for " + seat.name() + "."));
 			if (answer.isGrimoire()) {
 				// What they learn is the Grimoire: it opens on their screen, until it is taken away or day comes.
-				session.nightHelper.showGrimoireTo(seat.id());
-				playerUuid(seat).ifPresent(id -> messenger.open(id, "grimoire", -1));
-				reply(actor, Line.Kind.FEEDBACK, seat.name() + " sees the Grimoire, until you take it away or day comes.");
+				putGrimoireBefore(actor, seat);
 			} else if (answer.shown().isEmpty()) {
-				session.game.sendPrivate(seat.id(), answer.text());
+				putBefore(seat, () -> session.game.sendPrivate(seat.id(), answer.text()));
 			} else {
 				// As a night card: it opens on their screen, wakes them, and stays with tonight's cards.
 				deliverCard(seat, InfoCard.YOU_LEARN, answer.shown());
@@ -1327,7 +1333,8 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
-			session.game.sendPrivate(seat.id(), requireText(text));
+			String told = requireText(text);
+			putBefore(seat, () -> session.game.sendPrivate(seat.id(), told));
 			session.nightHelper.told(seat);
 		});
 	}
@@ -1414,7 +1421,8 @@ public final class Controller {
 			}
 			RuleWarning.check(warnings, override);
 			session.nightHelper.wake(seat.id());
-			playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card("Wake up", "The Storyteller is waking you.")));
+			putBefore(seat, () -> playerUuid(seat).ifPresent(id ->
+				messenger.send(id, Line.card("Wake up", "The Storyteller is waking you."))));
 			reply(actor, Line.Kind.FEEDBACK, seat.name() + " is awake.");
 		});
 	}
@@ -1424,7 +1432,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
 			session.nightHelper.sleep(seat.id());
-			playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card("Close your eyes", "")));
+			putBefore(seat, () -> playerUuid(seat).ifPresent(id -> messenger.send(id, Line.card("Close your eyes", ""))));
 			reply(actor, Line.Kind.FEEDBACK, seat.name() + " goes back to sleep.");
 		});
 	}
@@ -1472,11 +1480,13 @@ public final class Controller {
 			// their own screen shows what the card said.
 			if (card == InfoCard.YOU_ARE || card == InfoCard.YOUR_ALIGNMENT) {
 				List<String> characters = shown.stream().filter(s -> s.kind() == PieceKind.CHARACTER).map(Shown::value).toList();
-				if (card == InfoCard.YOU_ARE && characters.size() == 1) {
-					session.nightHelper.tellCharacter(seat, character(characters.getFirst()));
-				}
 				String words = shown.stream().filter(s -> s.kind() == PieceKind.WORD).map(Shown::label).collect(Collectors.joining(" "));
-				alignmentIn(words).ifPresent(team -> session.game.tellAlignment(seat.id(), team));
+				putBefore(seat, () -> {
+					if (card == InfoCard.YOU_ARE && characters.size() == 1) {
+						session.nightHelper.tellCharacter(seat, character(characters.getFirst()));
+					}
+					alignmentIn(words).ifPresent(team -> session.game.tellAlignment(seat.id(), team));
+				});
 			}
 		});
 	}
@@ -1491,12 +1501,14 @@ public final class Controller {
 		String detail = String.join(", ", parts);
 		// Showing someone a card wakes them, if they weren't awake already.
 		session.nightHelper.wake(seat.id());
-		session.game.sendPrivate(seat.id(), title + (detail.isEmpty() ? "" : ": " + detail));
-		session.nightHelper.keep(seat, card == InfoCard.CUSTOM ? "" : card.id(), card == InfoCard.CUSTOM ? "" : card.title(), shown);
-		// (The words are in their chat already: the card is only put on their screen.)
-		playerUuid(seat).ifPresent(id -> {
-			messenger.card(id, title, detail);
-			messenger.open(id, "cards", -1);
+		putBefore(seat, () -> {
+			session.game.sendPrivate(seat.id(), title + (detail.isEmpty() ? "" : ": " + detail));
+			session.nightHelper.keep(seat, card == InfoCard.CUSTOM ? "" : card.id(), card == InfoCard.CUSTOM ? "" : card.title(), shown);
+			// (The words are in their chat already: the card is only put on their screen.)
+			playerUuid(seat).ifPresent(id -> {
+				messenger.card(id, title, detail);
+				messenger.open(id, "cards", -1);
+			});
 		});
 	}
 
@@ -1558,22 +1570,25 @@ public final class Controller {
 		if (!seat.hasRole()) {
 			throw new GameRuleException(seat.name() + " has no character yet.");
 		}
-		String detail = seat.trueRole().name() + ", " + seat.team().displayName();
-		session.nightHelper.tellCharacter(seat, seat.trueRole());
-		session.game.tellAlignment(seat.id(), seat.team());
-		session.game.sendPrivate(seat.id(), InfoCard.YOU_ARE.title() + ": " + detail);
+		RoleDefinition character = seat.trueRole();
+		Team team = seat.team();
+		String detail = character.name() + ", " + team.displayName();
 		boolean night = session.game.phase().isNight();
-		if (night) {
-			session.nightHelper.keep(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(
-				Snapshots.wordPiece(seat.team().displayName()),
-				Snapshots.characterPiece(seat.trueRole().id(), seat.trueRole().name())));
-		}
-		playerUuid(seat).ifPresent(id -> {
-			messenger.card(id, InfoCard.YOU_ARE.title(), detail);
+		putBefore(seat, () -> {
+			session.nightHelper.tellCharacter(seat, character);
+			session.game.tellAlignment(seat.id(), team);
+			session.game.sendPrivate(seat.id(), InfoCard.YOU_ARE.title() + ": " + detail);
 			if (night) {
-				// Like any card of the night, it opens on their screen. By day it is a notice only.
-				messenger.open(id, "cards", -1);
+				session.nightHelper.keep(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(
+					Snapshots.wordPiece(team.displayName()), Snapshots.characterPiece(character.id(), character.name())));
 			}
+			playerUuid(seat).ifPresent(id -> {
+				messenger.card(id, InfoCard.YOU_ARE.title(), detail);
+				if (night) {
+					// Like any card of the night, it opens on their screen. By day it is a notice only.
+					messenger.open(id, "cards", -1);
+				}
+			});
 		});
 	}
 
@@ -1850,7 +1865,7 @@ public final class Controller {
 			RuleWarning.check(game.duskWouldExecute().map(seat -> session.runner.executionWarnings(seat.id())).orElse(List.of()), override);
 			PhaseChange change = game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
-			// The night helper starts each phase afresh (and by day, the night's cards and a Grimoire being shown go).
+			// The night helper starts each phase afresh (and at dawn, the night's cards and a Grimoire being shown go).
 			session.nightHelper.newPhase(change);
 			session.day.newPhase(change);
 			Stage.Scene scene = switch (change) {
@@ -2011,7 +2026,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.day.startNominations();
-			soundToEveryone(Stage.Sound.NOMINATIONS_OPEN);
+			onceSeen(() -> soundToEveryone(Stage.Sound.NOMINATIONS_OPEN));
 			everyoneToTheSquare();
 		});
 	}
@@ -2749,14 +2764,40 @@ public final class Controller {
 		}
 		townSeesMore();
 		deliver();
+		if (!session.waiting.isEmpty() && !session.game.townIsWatching()) {
+			List<Runnable> waited = List.copyOf(session.waiting);
+			session.waiting.clear();
+			waited.forEach(Runnable::run);
+			deliver();
+		}
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
 		session.nightHelper.resume();
 
 		pushStates();
 		showStage();
-		if (session.voteOpened && !session.game.townIsWatching()) {
-			session.voteOpened = false;
-			askForHands();
+	}
+
+	/**
+	 * Does this once the town has seen how the day's execution ended, and has been told so: at once, if it is watching
+	 * none.
+	 */
+	private void onceSeen(Runnable then) {
+		if (session.game.townIsWatching()) {
+			session.waiting.add(then);
+		} else {
+			then.run();
+		}
+	}
+
+	/**
+	 * Something the Storyteller puts before a player: at once, but in a night the town doesn't know of yet, once it does.
+	 * It would tell them that night has fallen, and come up through the show they are watching.
+	 */
+	private void putBefore(Seat seat, Runnable put) {
+		if (session.game.phase().isNight()) {
+			onceSeen(() -> session.game.findSeat(seat.id()).ifPresent(still -> put.run()));
+		} else {
+			put.run();
 		}
 	}
 
@@ -2787,8 +2828,9 @@ public final class Controller {
 		Game game = session.game;
 		Phase before = game.publicPhase();
 		boolean more = game.townWatches(stage.executionUnseen());
-		if (more) {
-			session.day.dayBegins();
+		if (!game.townIsWatching()) {
+			session.day.changeSeen();
+			session.nightHelper.changeSeen();
 		}
 		more |= game.townHasSeen(stage.endingSeen());
 		if (!more || game.publicPhase() == before) {
@@ -2961,8 +3003,8 @@ public final class Controller {
 
 	/** A vote has just been opened: the town is told, and then whoever may vote is asked for their hand. */
 	private void afterVoteOpened() {
-		session.voteOpened = true;
 		flush();
+		onceSeen(this::askForHands);
 	}
 
 	/** Whoever may vote is given the buttons for it in the chat. */

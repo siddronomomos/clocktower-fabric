@@ -145,6 +145,11 @@ final class RecordingStage implements Stage {
 	}
 
 	@Override
+	public boolean takenByAShow(int seatId) {
+		return stage.takenByAShow(seatId);
+	}
+
+	@Override
 	public boolean audienceChanged() {
 		return stage.audienceChanged();
 	}

@@ -26,11 +26,11 @@ class TownTest {
 
 	private final Map<UUID, Players.Location> at = new HashMap<>();
 	private final VoiceTest.FakeVoice voice = new VoiceTest.FakeVoice();
-	/** The seats whose players watch a show. */
+	/** The seats whose players a show has taken. */
 	private final Set<Integer> inAShow = new HashSet<>();
 	private final RecordingStage stage = new RecordingStage(new EmptyStage() {
 		@Override
-		public boolean inAShow(int seatId) {
+		public boolean takenByAShow(int seatId) {
 			return inAShow.contains(seatId);
 		}
 	}, new Commands());
@@ -185,6 +185,25 @@ class TownTest {
 		stand(p1, 20.5, 17.0);
 		town.tick(storyteller);
 		assertEquals(Optional.empty(), town.insideOf(p1), "out of their door on their own feet");
+	}
+
+	@Test
+	void whoeverIsFetchedFromAVisitForAShowIsInTheirOwnHomeAsItEnds() {
+		UUID p2 = players.get(1);
+		town.everyoneHome();
+		stand(p2, 20.5, 17.0);
+		town.tick(storyteller);
+		stand(p2, 20.5, 19.0);
+		town.tick(storyteller);
+		assertEquals("Seat 1's home (Player1)", voice.groupName(p2), "a visit");
+		inAShow.add(2);
+		ticks++;
+		town.tick(storyteller);
+		assertEquals("Seat 1's home (Player1)", voice.groupName(p2));
+		inAShow.clear();
+		ticks++;
+		town.tick(storyteller);
+		assertEquals("Seat 2's home (Player2)", voice.groupName(p2), "the show has put them in their own home");
 	}
 
 	/** The condemned is fetched from their home for their own execution, and put back in it. */

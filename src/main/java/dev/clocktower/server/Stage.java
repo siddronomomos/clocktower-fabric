@@ -114,13 +114,13 @@ public interface Stage {
 	sealed interface Scene {
 		/**
 		 * An execution by day (the Storyteller's, or one an ability called for), at the circle's centre, in its style.
-		 * {@code seat} is the condemned, as it leaves them; {@code dies} is false when they are spared, or were dead
+		 * {@code seat} is the condemned; only {@code dies} says how it ends: false when they are spared, or were dead
 		 * already.
 		 */
 		record Executed(SeatView seat, boolean dies, ExecutionStyle style) implements Scene {
 		}
 
-		/** A player comes back to life by day, at their seat: {@code seat} is them alive, as the town now sees them. */
+		/** A player comes back to life by day, at their seat ({@code seat}). */
 		record Revived(SeatView seat) implements Scene {
 		}
 
@@ -163,10 +163,10 @@ public interface Stage {
 	 * taken back once it had begun goes, with every show playing with it, so the town waits for none (one that hadn't begun leaves
 	 * everything as it is: {@link Scene.EndingTakenBack}).
 	 *
-	 * <p>With the view, once it is drawn: at dusk the town sits down, then the execution begins; an execution or a
-	 * revival by day draws its seat as it was again, before anyone has seen the change, and keeps that look until the
-	 * show gets there (a spared player's seat keeps the look just drawn, without its mark); after an ending taken back
-	 * once it had begun, everyone sits down again. Seating leaves alone whoever a show has already taken.
+	 * <p>With the view, once it is drawn: at dusk the town sits down, then the execution begins; a revival by day draws its
+	 * seat as it was again, before anyone has seen the change, and either keeps its seat's look until the show gets there
+	 * (an execution's view is still the one from before it, mark and all, and so its seat tells nothing); after an ending
+	 * taken back once it had begun, everyone sits down again. Seating leaves alone whoever a show has already taken.
 	 */
 	default void play(Scene scene) {
 	}
@@ -269,6 +269,11 @@ public interface Stage {
 	 * computer shows it to them through the show's lens.)
 	 */
 	default boolean inAShow(int seatId) {
+		return false;
+	}
+
+	/** Whether a show has taken a seat's player from where they were: one that has begun, not one still to come. */
+	default boolean takenByAShow(int seatId) {
 		return false;
 	}
 

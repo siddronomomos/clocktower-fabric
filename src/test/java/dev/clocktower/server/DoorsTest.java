@@ -258,6 +258,36 @@ class DoorsTest {
 		assertEquals("Graveyard", voice.groupName(p(2).id()), "still in there as day breaks");
 	}
 
+	/** Last night's deaths are shown one after another to those they are about, while everyone else stays at home. */
+	@Test
+	void whoeverIsInAPrivatePlaceIsInItUntilTheirOwnShowTakesThem() {
+		controller.handleAction(host, new Action.EveryoneHome());
+		controller.kill(host, chat.seat("Player2"));
+		controller.kill(host, chat.seat("Player3"));
+		controller.next(host); // day 1
+		for (int i = 0; i < 30; i++) {
+			controller.tick();
+		}
+		stand(p(3), -29.0, 5.5);
+		controller.tick();
+		controller.tick();
+		walk(p(3), -32.0, 5.5);
+		assertEquals("Graveyard", voice.groupName(p(3).id()));
+		controller.handleAction(host, new Action.ShowNightDeaths());
+		for (int i = 0; i < 20; i++) {
+			controller.tick();
+		}
+		assertEquals("Graveyard", voice.groupName(p(3).id()), "Player2's death is being shown, theirs is still to come");
+		walk(p(3), -29.0, 5.5);
+		assertEquals(Optional.empty(), voice.groupOf(p(3).id()), "they are free to walk out");
+		walk(p(3), -32.0, 5.5);
+		assertEquals("Graveyard", voice.groupName(p(3).id()));
+		for (int i = 0; i < NightDeath.EVERY + NightDeath.NIGHT_END; i++) {
+			controller.tick();
+		}
+		assertEquals(Optional.empty(), voice.groupOf(p(3).id()), "their show has put them in their home");
+	}
+
 	// ------------------------------------------------------------ the Storyteller's teleports
 
 	@Test

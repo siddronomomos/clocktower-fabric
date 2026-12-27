@@ -6,6 +6,7 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.core.Seat;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -58,6 +59,11 @@ final class Town {
 	private final Map<UUID, Players.Location> lastSeen = new HashMap<>();
 	/** Until which tick a jump of this person is the mod's own teleport, not theirs. */
 	private final Map<UUID, Long> jumpExpected = new HashMap<>();
+	/**
+	 * Whom a show has taken while everyone is at home (their own execution, or one that was playing when everyone was sent
+	 * home): as it ends they are put in their home, and are inside it again.
+	 */
+	private final Set<UUID> awayFromHome = new HashSet<>();
 	/** When to look again at the voice group of someone who has just come back (their voice chat needs a moment). */
 	private final Map<UUID, Long> syncAgainAt = new HashMap<>();
 
@@ -223,6 +229,7 @@ final class Town {
 	void leftTheGame(UUID person) {
 		insideOf.remove(person);
 		lastSeen.remove(person);
+		awayFromHome.remove(person);
 		if (doorVoice.remove(person) != null) {
 			voice.get().leave(person);
 		}
@@ -388,8 +395,14 @@ final class Town {
 			people.add(storyteller);
 		}
 		for (UUID person : people) {
-			if (atHome && backHomeFromAShow(person)) {
+			if (atHome && takenByAShow(person)) {
+				// Where the show puts them is no walk of theirs.
+				movedByTheMod(person);
+				awayFromHome.add(person);
 				continue;
+			}
+			if (awayFromHome.remove(person) && atHome) {
+				seatOf(person).ifPresent(seat -> arrivedInside(person, homeOf(seat)));
 			}
 			Players.Location now = players.get().locationOf(person).orElse(null);
 			if (now == null) {
@@ -422,23 +435,12 @@ final class Town {
 		}
 	}
 
-	/**
-	 * Everyone is at home, but this player watches a show (their own execution, or one that was playing when everyone was
-	 * sent home) and is put in their home as it ends: they count as inside it all the while. Where the show puts them is
-	 * no walk of theirs.
-	 *
-	 * @return whether they are in a show
-	 */
-	private boolean backHomeFromAShow(UUID person) {
-		Seat seat = game.seats().stream().filter(s -> Controller.playerUuid(s).filter(person::equals).isPresent()).findFirst().orElse(null);
-		if (seat == null || !stage.get().inAShow(seat.id())) {
-			return false;
-		}
-		movedByTheMod(person);
-		if (!homeOf(seat).equals(insideOf.put(person, homeOf(seat)))) {
-			syncVoice(person);
-		}
-		return true;
+	private boolean takenByAShow(UUID person) {
+		return seatOf(person).filter(seat -> stage.get().takenByAShow(seat.id())).isPresent();
+	}
+
+	private Optional<Seat> seatOf(UUID person) {
+		return game.seats().stream().filter(seat -> Controller.playerUuid(seat).filter(person::equals).isPresent()).findFirst();
 	}
 
 	/**

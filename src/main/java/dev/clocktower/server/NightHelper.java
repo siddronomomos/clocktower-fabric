@@ -19,6 +19,7 @@ import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * The night helper: the Storyteller's work with abilities, one step of tonight's order at a time. It keeps the step it
@@ -53,10 +55,13 @@ final class NightHelper {
 	/** The answer worked out for each player, by seat, until it is told, something else is, or it is dropped. */
 	private final Map<Integer, Answer> answers = new HashMap<>();
 	private final Set<Integer> awake = new LinkedHashSet<>();
-	/** Tonight's cards and answers, by seat: what the Storyteller showed each player and what they sent back. */
-	private final Map<Integer, List<NightCard>> cards = new HashMap<>();
-	/** The seats the Storyteller is showing the Grimoire to (a Spy, a Widow), until they take it away or day comes. */
-	private final Set<Integer> grimoireShownTo = new LinkedHashSet<>();
+	/** What the Storyteller has put before the players since dawn. */
+	private OnScreens onScreens = new OnScreens();
+	/**
+	 * What was there before that dawn, until the town knows of it ({@link #changeSeen}): that is at once, or once it has
+	 * seen how the last day's execution ended, as its going would tell of it. Null from then on.
+	 */
+	private OnScreens stillThere;
 
 	/**
 	 * An answer worked out for a player, waiting for the Storyteller: in words; piece by piece, as a night card shows it
@@ -66,6 +71,20 @@ final class NightHelper {
 		/** Whether what they learn is the Grimoire itself (the Spy's): sent, it opens on their screen. */
 		boolean isGrimoire() {
 			return shown.stream().anyMatch(piece -> piece.kind() == PieceKind.GRIMOIRE);
+		}
+	}
+
+	/**
+	 * What is on players' screens, by seat: the cards the Storyteller showed each and what they sent back, and the seats
+	 * being shown the Grimoire (a Spy, a Widow), until the Storyteller takes it away or day comes.
+	 */
+	private record OnScreens(Map<Integer, List<NightCard>> cards, Set<Integer> grimoire) {
+		private OnScreens() {
+			this(new HashMap<>(), new HashSet<>());
+		}
+
+		private void add(int seatId, NightCard card) {
+			cards.computeIfAbsent(seatId, k -> new ArrayList<>()).add(card);
 		}
 	}
 
@@ -97,12 +116,16 @@ final class NightHelper {
 
 	/** A player's cards tonight, and their answers to them, in order. */
 	List<NightCard> cards(int seatId) {
-		return List.copyOf(cards.getOrDefault(seatId, List.of()));
+		return onScreens().flatMap(on -> on.cards().getOrDefault(seatId, List.of()).stream()).toList();
 	}
 
 	/** Whether the Storyteller is showing this player the Grimoire. */
 	boolean showsGrimoireTo(int seatId) {
-		return grimoireShownTo.contains(seatId);
+		return onScreens().anyMatch(on -> on.grimoire().contains(seatId));
+	}
+
+	private Stream<OnScreens> onScreens() {
+		return Stream.of(Optional.ofNullable(stillThere), Optional.of(onScreens)).flatMap(Optional::stream);
 	}
 
 	/**
@@ -144,12 +167,19 @@ final class NightHelper {
 	void newPhase(PhaseChange change) {
 		awake.clear();
 		if (change instanceof PhaseChange.Dawn) {
-			cards.clear();
-			grimoireShownTo.clear();
+			if (stillThere == null) {
+				stillThere = onScreens;
+			}
+			onScreens = new OnScreens();
 		}
 		prompt = null;
 		answers.clear();
 		advance();
+	}
+
+	/** The town knows what phase it is by now. */
+	void changeSeen() {
+		stillThere = null;
 	}
 
 	/**
@@ -395,7 +425,7 @@ final class NightHelper {
 	 * still decides what is told and what is applied.
 	 */
 	void answered(Seat seat, List<Shown> shown) {
-		cards.computeIfAbsent(seat.id(), k -> new ArrayList<>()).add(new NightCard(NightCard.From.PLAYER, "", "", shown));
+		onScreens.add(seat.id(), new NightCard(NightCard.From.PLAYER, "", "", shown));
 		Snapshot.Prompt open = prompt;
 		if (open == null || open.seat() != seat.id() || !open.automatic() || !open.ask() || !open.needsChoice()
 			|| !game.phase().isNight()) {
@@ -519,7 +549,7 @@ final class NightHelper {
 
 	/** Keeps a card the Storyteller put before a player with tonight's cards. */
 	void keep(Seat seat, String card, String title, List<Shown> shown) {
-		cards.computeIfAbsent(seat.id(), k -> new ArrayList<>()).add(new NightCard(NightCard.From.STORYTELLER, card, title, shown));
+		onScreens.add(seat.id(), new NightCard(NightCard.From.STORYTELLER, card, title, shown));
 	}
 
 	/**
@@ -545,11 +575,13 @@ final class NightHelper {
 
 	/** The Grimoire is shown to a player, until the Storyteller takes it away or day comes. */
 	void showGrimoireTo(int seatId) {
-		grimoireShownTo.add(seatId);
+		onScreens.grimoire().add(seatId);
 	}
 
 	/** The Grimoire is taken away from a player: false if they weren't being shown it. */
 	boolean hideGrimoireFrom(int seatId) {
-		return grimoireShownTo.remove(seatId);
+		boolean shown = showsGrimoireTo(seatId);
+		onScreens().forEach(on -> on.grimoire().remove(seatId));
+		return shown;
 	}
 }

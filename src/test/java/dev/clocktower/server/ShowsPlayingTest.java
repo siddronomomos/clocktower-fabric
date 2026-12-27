@@ -375,7 +375,12 @@ class ShowsPlayingTest {
 		int second = first + NightDeath.EVERY;
 		commands.clear();
 		assertTrue(stage.inAShow(1) && circle.watching(1), "in both from the moment they are handed over");
+		tickUntil(first - 1);
+		assertFalse(stage.takenByAShow(1), "but where they were until the first begins");
+		tickUntil(first);
+		assertTrue(stage.takenByAShow(1));
 		tickUntil(first + NightDeath.NIGHT_END);
+		assertFalse(stage.takenByAShow(1), "nor has the second taken them yet");
 		assertEquals(first, commands.firstTick(spectator(1)), "the first death takes its audience when it begins, after the pause");
 		assertEquals(first, commands.firstTick(standInSummoned(5)), "Player5 among them, a stand-in in their seat");
 		assertEquals(first + ReaperDeath.REAPER_KILL, commands.firstTick(cushion(3)), "its seat looks as it did until the reaper strikes");
@@ -390,6 +395,40 @@ class ShowsPlayingTest {
 		assertEquals(second + ReaperDeath.REAPER_KILL, commands.firstTick(cushion(5)));
 		assertTrue(commands.matching(cushion(5)).getFirst().contains("color:\"gray\""), commands.matching(cushion(5)).getFirst());
 		assertFalse(circle.keepsLook(5));
+	}
+
+	@Test
+	void aCircleLaidAgainDuringADeathKeepsTheSeatAsItWasUntilTheBlow() {
+		aDeathInTheNightIsShownAtSeat3();
+		List<SeatView> withATraveller = new ArrayList<>(seats(3));
+		withATraveller.add(seat(8, true));
+		stage.show(new View(withATraveller, null, ""));
+		assertTrue(cushionLaid(3).contains("color:\"red\""), cushionLaid(3));
+		assertTrue(commands.contains(nameOver(3, false)), "nor does the name over it come back before the show is over");
+		tickUntil(handedOver + ReaperDeath.REAPER_KILL);
+		assertEquals(handedOver + ReaperDeath.REAPER_KILL, commands.firstTick(cushion(3)));
+		assertTrue(commands.matching(cushion(3)).getFirst().contains("color:\"gray\""), commands.matching(cushion(3)).getFirst());
+	}
+
+	@Test
+	void aCircleLaidAfterItsShowsWereCutIsLaidAsItIs() {
+		aDeathInTheNightIsShownAtSeat3();
+		stage.clear();
+		stage.show(new View(seats(3), null, ""));
+		assertTrue(cushionLaid(3).contains("color:\"gray\""), cushionLaid(3));
+	}
+
+	private void aDeathInTheNightIsShownAtSeat3() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(3), new Scene.LastNight(List.of(new Stage.Died(seat(3, false), NightDeathStyle.REAPER)), List.of(), false));
+		tickUntil(handedOver + 10);
+		commands.clear();
+	}
+
+	/** What summoned a seat's cushion. */
+	private String cushionLaid(int seatId) {
+		return commands.matching("summon minecraft:cushion").stream().filter(c -> c.contains("\"ct_s" + seatId + "\"")).findFirst().orElseThrow();
 	}
 
 	@Test

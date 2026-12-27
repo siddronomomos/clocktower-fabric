@@ -7,7 +7,9 @@ import dev.clocktower.core.EndingSeen;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,19 @@ class HeldLinesTest {
 		EndingSeen ending = EndingSeen.NOTHING;
 		/** Whether the execution was being shown when the controller last asked who is in a show. */
 		private boolean shownWhenAsked;
+		/** What the square shows. */
+		private View square;
+		private final List<Sound> heard = new ArrayList<>();
+
+		@Override
+		public void sound(UUID player, Sound sound) {
+			heard.add(sound);
+		}
+
+		@Override
+		public void show(View view) {
+			square = view;
+		}
 
 		@Override
 		public void play(Scene scene) {
@@ -196,6 +211,16 @@ class HeldLinesTest {
 			new Click("they die", 2, () -> controller.handleAction(host, new Action.Execute(2, false, "axe"))),
 			new Click("they are spared", 2, () -> controller.handleAction(host, new Action.Execute(2, true, "axe"))),
 			new Click("night falls", 2, () -> controller.next(host)),
+			new Click("night falls during a show by day", 2, () -> {
+				controller.handleAction(host, new Action.Execute(2, false, "axe"));
+				controller.tick();
+				controller.next(host);
+			}),
+			new Click("day breaks", 2, () -> {
+				controller.next(host);
+				controller.next(host);
+				assertEquals(2, chat.lastState(host.id()).day());
+			}),
 			new Click("a win waits", 4, () -> {
 				controller.next(host);
 				assertNotNull(chat.lastState(host.id()).pendingWin());
@@ -211,24 +236,35 @@ class HeldLinesTest {
 			Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
 			controller.requestState(passerby);
 			controller.startNominations(host);
-			controller.setDayTimer(host, 11);
 			controller.addToken(host, 5, "Poisoned", "poisoner");
 			controller.handleAction(host, new Action.SetTokenPublic(chat.lastState(host.id()).seats().get(4).tokens().getFirst().id(), true));
 			controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
 			controller.handleAction(host, new Action.Assign(3, "spy"));
 			controller.handleAction(host, new Action.ShowGrimoire(3, false));
 			assertNotNull(chat.lastState(p(3).id()).grimoire());
+			controller.nominate(host, 1, 5);
+			controller.vote(p(3), true);
+			controller.startClock(host);
+			while (chat.lastState(host.id()).vote() != null) {
+				controller.tick();
+			}
+			controller.setDayTimer(host, 11);
+			controller.handleAction(p(4), new Action.ToggleHand());
+			assertEquals(Map.of(3, 1), chat.lastState(p(1).id()).voteCounts());
+			assertTrue(stage.square.seats().get(3).handRaised());
 			controller.handleAction(host, new Action.Mark(clicked.marked()));
 			stage.showing = true;
 			controller.tick(); // everyone is in the show from here on
 			List<Actor> town = List.of(p(1), p(3), p(5), passerby);
 			List<List<Snapshot>> before = town.stream().map(who -> chat.states(who.id())).toList();
 			Controller.Bar bar = controller.timerBar();
+			Stage.View square = stage.square;
 			clicked.click().run();
 			for (int i = 0; i < 100; i++) {
 				controller.tick();
 				assertEquals(before, town.stream().map(who -> chat.states(who.id())).toList(), what);
 				assertEquals(bar, controller.timerBar(), what);
+				assertEquals(square, stage.square, what);
 			}
 			stage.showing = false;
 			controller.tick();
@@ -295,6 +331,7 @@ class HeldLinesTest {
 		assertEquals(bar, controller.timerBar());
 		controller.circle(host);
 		assertTrue(chat.texts(host.id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 2, "));
+		assertEquals(-1, chat.lastState(host.id()).dayTimer().seconds(), "the Storyteller has the new day at once");
 		stage.showing = false;
 		controller.tick();
 		assertEquals(2, chat.lastState(p(3).id()).day());
@@ -303,12 +340,23 @@ class HeldLinesTest {
 	}
 
 	@Test
-	void aTimerSetForADayThatHasBrokenBeforeTheEndIsSeenIsThatDays() {
+	void whatTheStorytellerDoesInADayThatHasBrokenBeforeTheEndIsSeenIsThatDays() {
+		controller.startNominations(host);
+		controller.setDayTimer(host, 1);
+		for (int i = 0; i < 20; i++) {
+			controller.tick();
+		}
+		assertEquals(0, chat.lastState(host.id()).dayTimer().seconds(), "the time for nominations is up");
 		stage.showing = true;
 		controller.handleAction(host, new Action.Mark(2));
 		controller.next(host); // dusk
 		controller.next(host); // dawn, before the blow
+		controller.startNominations(host);
 		controller.setDayTimer(host, 120);
+		controller.nominate(host, 1, 3);
+		assertNotNull(chat.lastState(host.id()).vote(), "with no warning that the time is up");
+		assertEquals(120, chat.lastState(host.id()).dayTimer().seconds());
+		assertEquals(0, chat.lastState(p(3).id()).dayTimer().seconds());
 		stage.showing = false;
 		controller.tick();
 		controller.tick();
@@ -343,24 +391,82 @@ class HeldLinesTest {
 		assertFalse(chat.received(p(1).id(), "[Raise your hand]"));
 		stage.showing = false;
 		controller.tick();
-		controller.tick();
+		controller.handleAction(p(3), new Action.ToggleHand());
 		List<String> told = chat.texts(p(1).id(), Line.Kind.PUBLIC);
 		assertEquals(1, told.stream().filter("[Raise your hand]"::equals).count(), "once");
 		assertTrue(told.indexOf("[Raise your hand]") > told.indexOf("Player2 dies."));
 	}
 
+	/** With the condemned dead the votes needed fall from 3 to 2. */
 	@Test
-	void whatAPlayerIsToldInANightTheTownDoesntKnowOfIsStillTheDaysToThem() {
+	void theVotesNeededOverEveryonesScreenWaitForTheEnd() {
+		condemnedAndAVoteOpened();
+		controller.startClock(host, true);
+		assertTrue(controller.timerBar().title().endsWith(", 3 needed"), controller.timerBar().title());
+		stage.showing = false;
+		controller.tick();
+		assertTrue(controller.timerBar().title().endsWith(", 2 needed"), controller.timerBar().title());
+	}
+
+	@Test
+	void theBellForTheNominationsWaitsWithTheWordsForThem() {
+		stage.showing = true;
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		controller.startNominations(host);
+		assertFalse(stage.heard.contains(Stage.Sound.NOMINATIONS_OPEN));
+		assertEquals(List.of(), chat.texts(p(1).id(), Line.Kind.PUBLIC));
+		stage.showing = false;
+		controller.tick();
+		assertTrue(stage.heard.contains(Stage.Sound.NOMINATIONS_OPEN));
+	}
+
+	/** The Storyteller goes on with the night while the town still watches: it would tell whoever they wake that it is night. */
+	@Test
+	void whatIsPutBeforeAPlayerInANightTheTownDoesntKnowOfWaitsForTheEnd() {
+		controller.handleAction(host, new Action.Assign(3, "spy"));
 		controller.handleAction(host, new Action.Mark(2));
 		stage.showing = true;
 		controller.next(host); // dusk
-		controller.tell(host, 1, "Psst.");
+		List<UUID> town = players.stream().map(Actor::id).toList();
+		List<Snapshot> before = town.stream().map(chat::lastState).toList();
+		chat.clear();
+		controller.handleAction(host, new Action.Wake(1));
+		controller.handleAction(host, new Action.ShowCard(1, "you_learn", List.of(new Action.CardItem("word", "0"))));
+		controller.handleAction(host, new Action.Sleep(1));
+		controller.handleAction(host, new Action.ShowGrimoire(3, false));
+		controller.handleAction(host, new Action.Tell(4, "Psst."));
+		controller.handleAction(host, new Action.Assign(5, "imp"));
+		controller.handleAction(host, new Action.TellWhoTheyAre(5));
+		controller.tick();
+		assertEquals(List.of(), town.stream().flatMap(id -> chat.texts(id).stream()).toList());
+		assertEquals(List.of(), chat.opened);
+		assertEquals(before, town.stream().map(chat::lastState).toList());
+		assertTrue(chat.received(host.id(), "Player1 is awake."), "the Storyteller goes on at once");
+
+		stage.showing = false;
+		controller.tick();
+		assertEquals(List.of("Wake up", "You learn: 0"), chat.texts(p(1).id()).stream().filter(List.of("Wake up", "You learn: 0")::contains).toList());
+		assertTrue(chat.texts(p(1).id()).indexOf("Player2 dies.") < chat.texts(p(1).id()).indexOf("Wake up"), "once the town knows");
+		assertEquals(1, chat.lastState(p(1).id()).nightCards().size());
+		assertNotNull(chat.lastState(p(3).id()).grimoire());
+		assertTrue(chat.received(p(4).id(), "Psst."));
+		assertEquals("imp", chat.lastState(p(5).id()).me().character().id());
+		assertEquals(3, chat.opened.size(), "two cards and the Grimoire: " + chat.opened);
+	}
+
+	@Test
+	void whatAPlayerAnswersInANightTheTownDoesntKnowOfIsStillTheDaysToThem() {
+		controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
+		controller.handleAction(host, new Action.Mark(2));
+		stage.showing = true;
+		controller.next(host); // dusk
+		controller.replyToCard(p(1), List.of(new Action.CardItem("word", "Psst.")));
 		controller.me(p(1));
-		assertEquals("[day 1] Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
+		assertEquals("[day 1] You answered: Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
 		stage.showing = false;
 		controller.tick();
 		controller.me(p(1));
-		assertEquals("[night] Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
+		assertEquals("[night] You answered: Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
 	}
 
 	@Test

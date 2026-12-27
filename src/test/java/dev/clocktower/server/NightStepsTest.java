@@ -10,6 +10,7 @@ import dev.clocktower.core.Seat;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
 import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.List;
 import java.util.Random;
@@ -177,10 +178,15 @@ class NightStepsTest {
 		helper.keep(game.seat(1), "you_learn", "You learn", List.of(Snapshots.wordPiece("0")));
 		helper.wake(1);
 		helper.showGrimoireTo(2);
+		List<NightCard> tonights = helper.cards(1);
 
 		helper.newPhase(game.advancePhase());
-		assertEquals(List.of(), helper.cards(1));
 		assertFalse(helper.isAwake(1));
+		assertEquals(tonights, helper.cards(1), "until the town knows it is day");
+		assertTrue(helper.showsGrimoireTo(2));
+		helper.keep(game.seat(1), "you_learn", "You learn", List.of(Snapshots.wordPiece("1")));
+		helper.changeSeen();
+		assertEquals(List.of("1"), helper.cards(1).stream().map(card -> card.items().getFirst().label()).toList(), "one shown since stays");
 		assertFalse(helper.showsGrimoireTo(2));
 		assertNull(helper.prompt());
 		assertEquals(List.of(), helper.sheet());

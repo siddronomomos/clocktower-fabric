@@ -65,6 +65,13 @@ final class Day {
 		}
 	}
 
+	/**
+	 * What the town sees of a day: its part and timer (on their screens, in the middle of the circle and in the boss bar),
+	 * the last count's numbers and the hands up to speak.
+	 */
+	private record Seen(Snapshot.DayTimer timer, String text, Controller.Bar bar, Map<Integer, Integer> count, Set<Integer> hands) {
+	}
+
 	private final Game game;
 	private final Supplier<Settings> settings;
 
@@ -78,8 +85,11 @@ final class Day {
 	private String timerName;
 	/** Ticks since this part of the day began. */
 	private int partTicks;
-	/** Whether a day has broken for a town that still watches the last one's execution ({@link #dayBegins}). */
-	private boolean dawnWaits;
+	/**
+	 * What the town still sees of the day, from dusk until it knows of that ({@link #changeSeen}): at once, or once it has
+	 * seen how the day's execution ended, and by then even the next day may have broken. The Storyteller has that at once.
+	 */
+	private Seen asItWas;
 	/** The voting clock, while it runs. */
 	private VoteClock clock;
 	/**
@@ -98,11 +108,20 @@ final class Day {
 	// ======================================================= what it shows
 
 	/**
-	 * The part of the day and the seconds left on its timer (-1: no limit), for the screens; null once it isn't day for
-	 * the town.
+	 * The part of the day and the seconds left on its timer (-1: no limit), for the Storyteller's screens; null once it
+	 * isn't day for the town.
 	 */
 	Snapshot.DayTimer timer() {
-		return isDay() ? new Snapshot.DayTimer(part, secondsLeft()) : null;
+		return isDay() ? dayTimer() : null;
+	}
+
+	private Snapshot.DayTimer dayTimer() {
+		return new Snapshot.DayTimer(part, secondsLeft());
+	}
+
+	/** The same for everyone else's. */
+	Snapshot.DayTimer townTimer() {
+		return asItWas != null ? asItWas.timer() : timer();
 	}
 
 	/** Whether it is day for the town, and this day's part and timer with it. */
@@ -122,6 +141,9 @@ final class Day {
 
 	/** What the middle of the circle says while no vote is open: "Discussion 4:32", "Nominations: time's up" or "Day 2". */
 	String text() {
+		if (asItWas != null) {
+			return asItWas.text();
+		}
 		if (part == null) {
 			return "Day " + game.townView().day();
 		}
@@ -139,6 +161,9 @@ final class Day {
 		if (game.publicPhase() != Phase.DAY) {
 			return null;
 		}
+		if (asItWas != null) {
+			return asItWas.bar();
+		}
 		Nomination vote = game.currentVote().orElse(null);
 		if (clock != null && vote != null) {
 			String nominee = game.seat(vote.nomineeSeatId()).name();
@@ -150,6 +175,10 @@ final class Day {
 			return new Controller.Bar("Vote on " + nominee + ": " + counted + " vote" + (counted == 1 ? "" : "s") + ", "
 				+ game.townView().votesNeeded() + " needed", 1f - Math.min(size, clock.index()) / (float) size, "vote");
 		}
+		return timerBar();
+	}
+
+	private Controller.Bar timerBar() {
 		if (part == null || timerTicks <= 0) {
 			return null;
 		}
@@ -168,7 +197,7 @@ final class Day {
 	 * vote being counted, or the last one counted, until the next vote or the end of the day.
 	 */
 	Map<Integer, Integer> voteNumbers() {
-		return game.currentVote().map(Day::numbers).orElse(lastCount);
+		return game.currentVote().map(Day::numbers).orElse(asItWas != null ? asItWas.count() : lastCount);
 	}
 
 	private static Map<Integer, Integer> numbers(Nomination vote) {
@@ -183,7 +212,11 @@ final class Day {
 
 	/** Whether a player's hand is up to speak. */
 	boolean wantsToSpeak(int seatId) {
-		return wantsToSpeak.contains(seatId);
+		return hands().contains(seatId);
+	}
+
+	private Set<Integer> hands() {
+		return asItWas != null ? asItWas.hands() : wantsToSpeak;
 	}
 
 	// ======================================================= the parts of the day
@@ -191,31 +224,24 @@ final class Day {
 	/**
 	 * Dawn or dusk ({@code change}): what the last phase left goes (the voting clock, the counted votes' numbers, the
 	 * hands up to speak). A day begins with discussion, with no timer until the Storyteller sets one. A dusk leaves its part
-	 * and the timer, which are there for as long as it is that day for the town ({@link #dayBegins}).
+	 * and the timer, which are there for as long as it is that day for the town ({@link #changeSeen}).
 	 */
 	void newPhase(PhaseChange change) {
+		if (change instanceof PhaseChange.Dusk && asItWas == null) {
+			asItWas = new Seen(dayTimer(), text(), timerBar(), voteNumbers(), new LinkedHashSet<>(wantsToSpeak));
+		}
 		wantsToSpeak.clear();
 		clock = null;
 		lastCount = Map.of();
-		boolean dawn = change instanceof PhaseChange.Dawn;
-		dawnWaits = dawn && game.townIsWatching();
-		if (dawn) {
-			if (!dawnWaits) {
-				begin(Part.DISCUSSION, 0);
-			}
+		if (change instanceof PhaseChange.Dawn) {
+			begin(Part.DISCUSSION, 0);
 			game.announce("Talk to anyone, privately or publicly.");
 		}
 	}
 
-	/**
-	 * If a day has broken while the town still watched the last one's execution, it begins: once they have seen how that
-	 * ended, or before that as the Storyteller times it or records a nomination.
-	 */
-	void dayBegins() {
-		if (dawnWaits) {
-			dawnWaits = false;
-			begin(Part.DISCUSSION, 0);
-		}
+	/** The town knows what phase it is by now. */
+	void changeSeen() {
+		asItWas = null;
 	}
 
 	/** The Storyteller ends the discussion early. */
@@ -223,7 +249,6 @@ final class Day {
 		if (game.phase() != Phase.DAY) {
 			throw new GameRuleException("Nominations happen during the day.");
 		}
-		dayBegins();
 		if (part == Part.NOMINATIONS) {
 			throw new GameRuleException("Nominations are already open.");
 		}
@@ -254,7 +279,6 @@ final class Day {
 		if (seconds < 0 || seconds > 3600) {
 			throw new GameRuleException("Choose a time from 0 to 60 minutes.");
 		}
-		dayBegins();
 		timerTicks = seconds == 0 ? -1 : seconds * VoteClock.TICKS_PER_SECOND;
 		timerTotal = timerTicks;
 		String name = title(part).toLowerCase(Locale.ROOT);
@@ -278,7 +302,6 @@ final class Day {
 	 * now), and one made while the town still talks opens the nominations, with no announcement of its own.
 	 */
 	void nominated() {
-		dayBegins();
 		voteOpened();
 		if (part == Part.DISCUSSION) {
 			begin(Part.NOMINATIONS, settings.get().day().nominationSeconds());
@@ -336,16 +359,16 @@ final class Day {
 
 	/** A player's hand goes up to speak, or comes down again. Returns whether it is up now. */
 	boolean toggleHand(int seatId) {
-		if (wantsToSpeak.remove(seatId)) {
+		if (hands().remove(seatId)) {
 			return false;
 		}
-		wantsToSpeak.add(seatId);
+		hands().add(seatId);
 		return true;
 	}
 
 	/** The Storyteller lowers a hand that was up to speak. */
 	void lowerHand(int seatId) {
-		wantsToSpeak.remove(seatId);
+		hands().remove(seatId);
 	}
 
 	// ======================================================= time

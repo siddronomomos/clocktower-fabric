@@ -51,6 +51,7 @@ class DayTest {
 	/** Dawn or dusk, as the Storyteller's "next" does it. */
 	private void next() {
 		day.newPhase(game.advancePhase());
+		day.changeSeen();
 	}
 
 	private int seat(int n) {

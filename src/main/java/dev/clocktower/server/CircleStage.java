@@ -691,6 +691,7 @@ public final class CircleStage implements Stage {
 		/** The tag of whatever it puts in the world, which goes at its end ({@link CircleStage#over}). */
 		private String props;
 		private boolean holdsLook;
+		private boolean begun;
 		private boolean ended;
 
 		private Playing(SeatView about, long ends) {
@@ -709,6 +710,11 @@ public final class CircleStage implements Stage {
 	@Override
 	public boolean inAShow(int seatId) {
 		return playing.stream().anyMatch(show -> !show.ended && show.seats.containsKey(seatId));
+	}
+
+	@Override
+	public boolean takenByAShow(int seatId) {
+		return playing.stream().anyMatch(show -> show.begun && !show.ended && show.seats.containsKey(seatId));
 	}
 
 	@Override
@@ -839,6 +845,7 @@ public final class CircleStage implements Stage {
 
 	/** A show begins: the seat it is about loses its stand-in, and everyone else is put where it wants them, a stand-in in their seat. */
 	private void begun(Playing show) {
+		show.begun = true;
 		show.seats.forEach((id, place) -> {
 			if (place == null) {
 				show.figures.add(id);

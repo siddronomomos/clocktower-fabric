@@ -115,7 +115,7 @@ public final class Snapshots {
 		return new Snapshot.ShownGrimoire(town.phase(), town.day(), town.night(), night ? game.currentThreshold() : town.votesNeeded(),
 			List.of(), scriptName(game), characters(game.fabled()), null, town.aboutToDie(), session.table,
 			game.seats().stream().map(seat -> night ? grimoireSeat(session, seat) : grimoireSeat(session, seat, town)).toList(),
-			vote(session, null), session.day.voteNumbers(), session.day.timer());
+			vote(session, null), session.day.voteNumbers(), session.day.townTimer());
 	}
 
 	/**
@@ -140,7 +140,7 @@ public final class Snapshots {
 		return new Snapshot.Player(town.phase(), town.day(), town.night(), town.votesNeeded(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), town.aboutToDie(), session.table, seat.id(),
 			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), tokens(town.tokens()), notes.guesses(),
-			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.timer(),
+			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.townTimer(),
 			session.nightHelper.cards(seat.id()),
 			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
 			result, hud, watching);
