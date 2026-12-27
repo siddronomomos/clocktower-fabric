@@ -550,10 +550,10 @@ public final class CircleStage implements Stage {
 	/** When each revealed token turns over, by this stage's ticks. */
 	private final TokenTurns turns = new TokenTurns();
 	/**
-	 * What the town is told waits until then (by this stage's ticks): the end of the execution being shown. Not once the
+	 * When the end of the execution being shown is seen, by this stage's ticks: the town waits until then. Not once the
 	 * stage is cleared ({@link #clear}): the show is cut, and there is no end left to wait for.
 	 */
-	private long quietUntil;
+	private long unseenUntil;
 	/** What the scenes just handed over do with the town's view, once it is drawn (in the same call: see {@link #play}). */
 	private final List<Runnable> withTheView = new ArrayList<>();
 	/** The parts of the end of the game that wait for an execution to be seen ({@link #afterTheExecution}). */
@@ -597,16 +597,16 @@ public final class CircleStage implements Stage {
 		}
 	}
 
-	/** An execution: what the town is told of it waits from now until its end is seen; the show plays with the view. */
+	/** An execution: how it ends is unseen from now until its show gets there; the show plays with the view. */
 	private Runnable execution(Scene.Executed executed) {
 		Execution show = Execution.of(this, executed.style());
-		quietUntil = Math.max(quietUntil, now + show.outcomeTicks());
+		unseenUntil = Math.max(unseenUntil, now + show.outcomeTicks());
 		return () -> show.play(executed.seat(), executed.dies());
 	}
 
 	@Override
-	public boolean chatWaits() {
-		return now < quietUntil;
+	public boolean executionUnseen() {
+		return now < unseenUntil;
 	}
 
 	@Override
@@ -1094,7 +1094,7 @@ public final class CircleStage implements Stage {
 		scheduled.clear();
 		withTheView.clear();
 		endWaits.clear();
-		quietUntil = 0;
+		unseenUntil = 0;
 		ending.forget();
 		turns.clear();
 		clock.showsCut();

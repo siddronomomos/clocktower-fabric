@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.core.Phase;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -48,8 +49,8 @@ class DayFlowTest {
 			}
 
 			@Override
-			public boolean chatWaits() {
-				return circle.chatWaits();
+			public boolean executionUnseen() {
+				return circle.executionUnseen();
 			}
 
 			@Override
@@ -196,7 +197,7 @@ class DayFlowTest {
 		assertEquals(5, commands.stream().filter(c -> c.contains(" unless entity @s[tag=ct_seated] run ride @s mount ")).count(),
 			"everyone sits down for the night, the condemned too, before the show begins");
 		assertFalse(chat.received(p(3).id(), "Player2 is executed."), "the chat waits for the show");
-		assertNull(chat.lastState(p(3).id()).dayTimer(), "the day's timer is gone at night");
+		assertEquals(Phase.DAY, chat.lastState(p(3).id()).phase(), "and so does their grimoire");
 		ticks(1);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("summon") && c.contains("\"ct_exec\"")), "the execution animation starts");
 		commands.clear();
@@ -204,5 +205,7 @@ class DayFlowTest {
 		assertEquals(0, keepSeatedChecks(), "nothing to keep seated at night");
 		ticks(Execution.END);
 		assertTrue(chat.received(p(3).id(), "Player2 is executed."), "and says it once the show has shown it");
+		assertEquals(Phase.NIGHT, chat.lastState(p(3).id()).phase());
+		assertNull(chat.lastState(p(3).id()).dayTimer(), "the day's timer is gone at night");
 	}
 }

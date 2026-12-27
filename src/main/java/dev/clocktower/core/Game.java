@@ -32,12 +32,10 @@ import java.util.stream.Stream;
  *       {@link GameRuleException}, nothing has changed.</li>
  *   <li>Information is never handed out directly. Everything the game says goes
  *       through {@link #drainOutbox()} with an {@link Audience}. A player's own view
- *       of themselves and of the circle is {@link #viewFor(int)}; what the whole
- *       town sees has questions of its own: {@link #publicSeat},
- *       {@link #publicVoteThreshold} and {@link #publicCurrentThreshold}, because the
- *       night's deaths and revivals come out at dawn; {@link #publicPhase} and
- *       {@link #publicResult}, because the end of the game is news only once they have
- *       seen it ({@link #townHasSeen}).</li>
+ *       of themselves is {@link #viewFor(int)}; what the whole town sees is
+ *       {@link #townView()}: the night's deaths and revivals come out at dawn, how an
+ *       execution ends once they have watched it ({@link #townWatches}), and the end of
+ *       the game as they see it ({@link #townHasSeen}, {@link #publicResult}).</li>
  *   <li>Win conditions are checked immediately after every death and execution,
  *       once ability hooks ({@link GameListener}) have run. A win is only
  *       <em>proposed</em> to the Storyteller; the game ends when they confirm it
@@ -760,10 +758,43 @@ public final class Game {
 		ghostBeforeRevival.clear();
 	}
 
-	/** A seat as the whole town sees it: who dies or comes back to life in the night shows at dawn. */
-	public PlayerView.PublicSeat publicSeat(Seat seat) {
-		return new PlayerView.PublicSeat(seat.id(), seat.name(), looksAlive(seat), looksToHaveGhostVote(seat),
+	/**
+	 * What the whole town sees of the game by now. While they watch an execution ({@link #townWatches}) the game is to
+	 * them as it was before it: who is alive, the votes needed, the mark, and whether it is day or night. (Who comes or
+	 * goes meanwhile does so at once.)
+	 */
+	public TownView townView() {
+		if (!watching) {
+			return viewToShow();
+		}
+		return view(beforeExecution.phase(), beforeExecution.day(), beforeExecution.night(), beforeExecution.aboutToDie(),
+			seats.stream().map(this::seatBeforeExecution).toList());
+	}
+
+	/** What the town is to see of the game, once they have seen all that is being shown to them. */
+	private TownView viewToShow() {
+		return view(phaseToShow(), day, night, aboutToDieSeatId, seats.stream().map(this::seatToShow).toList());
+	}
+
+	private TownView view(Phase phase, int day, int night, Integer aboutToDie, List<TownView.PublicSeat> circle) {
+		return new TownView(phase, day, night, exileOpen() ? exileThreshold() : TownView.votesToExecute(circle),
+			aboutToDie != null && findSeat(aboutToDie).isPresent() ? aboutToDie : null, circle);
+	}
+
+	/**
+	 * A seat as the town is to be shown it: who dies or comes back to life in the night shows at dawn. How an execution
+	 * ended for them is here at once, for whoever shows it; what the town has seen of it is {@link #townView}'s.
+	 */
+	public TownView.PublicSeat seatToShow(Seat seat) {
+		return new TownView.PublicSeat(seat.id(), seat.name(), looksAlive(seat), looksToHaveGhostVote(seat),
 			seat.isTraveller() ? seat.trueRole().name() : null, seat.isConnected());
+	}
+
+	/** A seat to a town that still watches an execution: as alive or dead as it was before it. */
+	private TownView.PublicSeat seatBeforeExecution(Seat seat) {
+		TownView.PublicSeat now = seatToShow(seat);
+		return beforeExecution.seat(seat.id()).map(was -> new TownView.PublicSeat(now.seatId(), now.name(), was.alive(),
+			was.hasGhostVote(), now.travellerCharacter(), now.connected())).orElse(now);
 	}
 
 	/**
@@ -772,22 +803,16 @@ public final class Game {
 	 * grimoire right.
 	 */
 	private boolean looksAlive(Seat seat) {
-		return publicPhase().isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
+		return phaseToShow().isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
 	}
 
 	/** The ghost vote the town sees on a player it takes to be dead. */
 	private boolean looksToHaveGhostVote(Seat seat) {
-		if (publicPhase().isNight() && !aliveAtNightfall.contains(seat.id())) {
+		if (phaseToShow().isNight() && !aliveAtNightfall.contains(seat.id())) {
 			// Came back to life tonight (and perhaps died again): as it was before, until dawn.
 			return ghostBeforeRevival.getOrDefault(seat.id(), seat.hasGhostVote());
 		}
 		return seat.hasGhostVote();
-	}
-
-	/** The votes the town takes an execution to need: half of those it takes to be alive, rounded up. */
-	public int publicVoteThreshold() {
-		int living = (int) seats.stream().filter(this::looksAlive).count();
-		return (living + 1) / 2;
 	}
 
 	/** Whom dusk would execute: by day, whoever is about to die, unless today has had its execution. */
@@ -966,6 +991,9 @@ public final class Game {
 		}
 		Seat seat = seat(seatId);
 		RuleWarning.check(executedToday ? List.of("There has already been an execution today.") : List.of(), override);
+		if (beforeExecution == null) {
+			beforeExecution = viewToShow();
+		}
 		executedToday = true;
 		aboutToDieSeatId = null;
 		announce(seat.name() + " is executed.");
@@ -1165,11 +1193,6 @@ public final class Game {
 		return exileOpen() ? exileThreshold() : voteThreshold();
 	}
 
-	/** The same as the town knows it: who died in the night comes out at dawn. */
-	public int publicCurrentThreshold() {
-		return exileOpen() ? exileThreshold() : publicVoteThreshold();
-	}
-
 	private boolean exileOpen() {
 		return currentVote != null && currentVote.kind() == Nomination.Kind.EXILE;
 	}
@@ -1355,6 +1378,32 @@ public final class Game {
 		return result;
 	}
 
+	/** How the town saw the game before the execution they haven't seen yet (the first of them); null when there is none. */
+	private TownView beforeExecution;
+	/** Whether the town still watches an execution, and hasn't seen its end. */
+	private boolean watching;
+
+	/**
+	 * Whether the town is being shown an execution now, and is still to see how it ends. Until they have, the game stays
+	 * to them as it was before it ({@link #townView}), and what everyone is told waits ({@link #drainOutbox}): neither
+	 * their screens nor the chat run ahead of the show. The Storyteller knows at once.
+	 *
+	 * @return whether there is news for the town: they watched one until now
+	 */
+	public boolean townWatches(boolean execution) {
+		boolean was = watching;
+		watching = execution && beforeExecution != null;
+		if (!watching) {
+			beforeExecution = null;
+		}
+		return was && !watching;
+	}
+
+	/** Whether the town still watches an execution whose end it hasn't seen. */
+	public boolean townIsWatching() {
+		return watching;
+	}
+
 	/**
 	 * The town has seen this much of the end of the game by now, or all there is of it, if that is less: each part of it
 	 * is said to everyone when they first see it. What they have seen, they have seen.
@@ -1377,8 +1426,13 @@ public final class Game {
 		return true;
 	}
 
-	/** The phase the town takes the game to be in: the one it ended from, until they have seen it end. */
+	/** The phase the town takes the game to be in ({@link #townView}). */
 	public Phase publicPhase() {
+		return watching ? beforeExecution.phase() : phaseToShow();
+	}
+
+	/** The phase the town is to be shown: the one the game ended from, until they have seen it end. */
+	private Phase phaseToShow() {
 		return phase == Phase.ENDED && seen == EndingSeen.NOTHING ? endedFrom : phase;
 	}
 
@@ -1432,7 +1486,7 @@ public final class Game {
 	/** Sends private information to one player. */
 	public void sendPrivate(int seatId, String text) {
 		Seat seat = seat(seatId);
-		Message message = new Message(Audience.player(seatId), text, publicPhase(), day);
+		Message message = new Message(Audience.player(seatId), text, phaseToShow(), day);
 		seat.receive(message);
 		emit(message);
 	}
@@ -1442,7 +1496,7 @@ public final class Game {
 	 * belongs in that list (what they answered the Storyteller's card with).
 	 */
 	public void note(int seatId, String text) {
-		seat(seatId).receive(new Message(Audience.player(seatId), text, publicPhase(), day));
+		seat(seatId).receive(new Message(Audience.player(seatId), text, phaseToShow(), day));
 	}
 
 	public void announce(String text) {
@@ -1453,11 +1507,19 @@ public final class Game {
 		emit(new Message(Audience.storyteller(), text, phase, day));
 	}
 
-	/** Returns and clears the messages waiting to be delivered. */
+	/**
+	 * Returns and clears the messages to be delivered now, in the order they were said. What everyone is told stays while
+	 * the town watches an execution ({@link #townWatches}).
+	 */
 	public List<Message> drainOutbox() {
-		List<Message> pending = List.copyOf(outbox);
+		List<Message> due = new ArrayList<>();
+		List<Message> waiting = new ArrayList<>();
+		for (Message message : outbox) {
+			(watching && message.audience().kind() == Audience.Kind.EVERYONE ? waiting : due).add(message);
+		}
 		outbox.clear();
-		return pending;
+		outbox.addAll(waiting);
+		return due;
 	}
 
 	/** Every message so far, for the Storyteller's game log. */
@@ -1465,12 +1527,12 @@ public final class Game {
 		return Collections.unmodifiableList(log);
 	}
 
-	/** One player's own view of themselves and of the circle. */
+	/** One player's own view of themselves. */
 	public PlayerView viewFor(int seatId) {
 		Seat seat = seat(seatId);
 		// Nobody is told their character before the game starts.
 		return new PlayerView(phase == Phase.SETUP ? null : seat.shownRole(), toldTeam(seat),
-			seats.stream().map(this::publicSeat).toList(), List.copyOf(seat.inbox()), publicReminders());
+			List.copyOf(seat.inbox()), publicReminders());
 	}
 
 	// ------------------------------------------------------- listeners

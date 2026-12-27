@@ -172,7 +172,7 @@ class CircleAndClockTest {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.kill(host, chat.seat("Player2"));
 		controller.execute(host, chat.seat("Player3"), false, "anvil");
-		assertFalse(chat.lastState(p(1).id()).seats().get(2).alive(), "the anvil kills them");
+		assertFalse(chat.lastState(host.id()).seats().get(2).alive(), "the anvil kills them");
 		ticks(5);
 		List<String> withBlocks = commands.matching("block_state");
 		assertTrue(withBlocks.size() >= 1, "the anvil and its chain (the cushions are entities, the clock is drawn with items)");
@@ -686,7 +686,8 @@ class CircleAndClockTest {
 			assertNotNull(chat.lastState(who.id()).dayTimer(), "and so does its timer");
 			assertTrue(chat.lastState(who.id()).hud().timer(), "in the bar too");
 		}
-		assertEquals(1 - (Execution.END - 2) / (300f * 20), controller.timerBar().progress(), 1e-4, "which counts down as ever");
+		assertEquals(1 - (Execution.END - 2 - Execution.AXE_CHOP + 1) / (300f * 20), controller.timerBar().progress(), 1e-4,
+			"which goes on from where it stood as they watched");
 		assertEquals(Phase.DAY, chat.lastState(passerby.id()).game().phase(), "the lobby says no more");
 		assertFalse(chat.received(p(1).id(), "The game has ended."));
 		// The execution is all but over: the end of the game begins, and everyone is told so.

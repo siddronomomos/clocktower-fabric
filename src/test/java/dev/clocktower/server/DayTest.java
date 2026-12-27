@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
+import dev.clocktower.core.Phase;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.script.Script;
 import dev.clocktower.server.Day.Event;
@@ -241,6 +242,37 @@ class DayTest {
 		assertTrue(game.pendingWin().isPresent(), "good's win waits for the Storyteller, and it stays day");
 		assertEquals(nominations, day.timer());
 		assertFalse(told().contains("Talk to anyone, privately or publicly."), "no new day begins");
+	}
+
+	@Test
+	void theTimerStandsStillWhileTheTownWatchesAnExecution() {
+		day.setTimer(11);
+		ticks(19);
+		game.execute(seat(2), true);
+		game.townWatches(true);
+		DayTimer watched = day.timer();
+		Controller.Bar bar = day.bar();
+		assertEquals(List.of(), ticks(300), "neither ten seconds left nor the end of the discussion");
+		assertEquals(watched, day.timer());
+		assertEquals(bar, day.bar());
+		game.townWatches(false);
+		assertEquals(List.of(new Event.TenSecondsLeft(), new Event.Second()), ticks(1), "it goes on from there");
+	}
+
+	@Test
+	void aDuskWithAnExecutionLeavesTheTimerThereUntilTheTownHasSeenIt() {
+		day.startNominations();
+		DayTimer nominations = day.timer();
+		game.markForExecution(seat(2));
+		next(); // dusk
+		game.townWatches(true);
+		assertEquals(Phase.NIGHT, game.phase());
+		assertEquals(nominations, day.timer(), "to them it is still day");
+		assertNotNull(day.bar());
+		game.townWatches(false);
+		assertNull(day.timer());
+		assertNull(day.bar());
+		assertFalse(day.nominationsOpen());
 	}
 
 	@Test

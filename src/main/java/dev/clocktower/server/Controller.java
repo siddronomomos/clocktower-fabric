@@ -27,6 +27,7 @@ import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
+import dev.clocktower.core.TownView;
 import dev.clocktower.core.TokenWords;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.AbilityRunner;
@@ -144,11 +145,6 @@ public final class Controller {
 		boolean nightDeathsShown = true;
 		/** Whether the Storyteller has been told, in this game, that Minecraft's locator bar is on. */
 		boolean locatorBarSaid;
-		/**
-		 * What the town is told while an execution is being shown, waiting for the show to reach its end
-		 * ({@link Stage#chatWaits}). A show that is cut (the game closed) has no end to wait for: it is told then.
-		 */
-		final List<String> heldPublic = new ArrayList<>();
 
 		PlayerNotes notesOf(UUID player) {
 			return notes.computeIfAbsent(player, k -> new PlayerNotes());
@@ -357,10 +353,11 @@ public final class Controller {
 			Game game = requireGame();
 			// The Storyteller is told how it is; everyone else what the town knows (the night's deaths come out at dawn).
 			boolean truth = isStoryteller(actor);
+			TownView town = game.townView();
 			reply(actor, Line.Kind.HEADER, "The circle (" + phaseText(actor) + ", "
-				+ (truth ? game.voteThreshold() : game.publicVoteThreshold()) + " votes to execute)");
+				+ (truth ? game.voteThreshold() : town.votesToExecute()) + " votes to execute)");
 			for (Seat seat : game.seats()) {
-				PlayerView.PublicSeat seen = game.publicSeat(seat);
+				TownView.PublicSeat seen = town.seat(seat.id()).orElseThrow();
 				boolean alive = truth ? seat.isAlive() : seen.alive();
 				boolean ghost = truth ? seat.hasGhostVote() : seen.hasGhostVote();
 				String status = alive ? "alive" : ghost ? "dead, has ghost vote" : "dead, no vote";
@@ -682,7 +679,8 @@ public final class Controller {
 		String untold = untold(game);
 		flush();
 		// The shows are cut as the game closes: what the town waited to hear of an execution, it hears now.
-		tellHeld(closing);
+		game.townWatches(false);
+		deliver();
 		takeItems();
 		rememberCircle(game);
 		session = null;
@@ -1862,7 +1860,7 @@ public final class Controller {
 					}
 					Stage.Scene.Executed executed = dusk.executed() == null ? null
 						: new Stage.Scene.Executed(seatView(dusk.executed().seat()), dusk.executed().died(), shown);
-					yield new Stage.Scene.Dusk(dusk.nightFell() && !session.town.atHome() ? seatViews() : List.of(), executed);
+					yield new Stage.Scene.Dusk(session.town.atHome() ? List.of() : seatViews(), executed);
 				}
 			};
 			if (scene != null) {
@@ -2746,26 +2744,8 @@ public final class Controller {
 			pushStates();
 			return;
 		}
-		// What has just been said comes after what waited for something the town has seen by now.
 		townSeesMore();
-		Game game = session.game;
-		for (Message message : game.drainOutbox()) {
-			Audience audience = message.audience();
-			switch (audience.kind()) {
-				case EVERYONE -> {
-					if (stage.chatWaits()) {
-						session.heldPublic.add(message.text());
-					} else {
-						audienceIds(session).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, message.text())));
-					}
-				}
-				case STORYTELLER -> messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, message.text()));
-				case PLAYER -> game.findSeat(audience.seatId()).ifPresent(seat -> {
-					playerUuid(seat).ifPresent(id -> messenger.send(id, Line.of(Line.Kind.PRIVATE, message.text())));
-					messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "[to " + seat.name() + "] " + message.text()));
-				});
-			}
-		}
+		deliver();
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
 		session.nightHelper.resume();
 
@@ -2773,33 +2753,44 @@ public final class Controller {
 		showStage();
 	}
 
+	/** Sends the game's messages that are due to the people allowed to see them. */
+	private void deliver() {
+		Game game = session.game;
+		for (Message message : game.drainOutbox()) {
+			Audience audience = message.audience();
+			switch (audience.kind()) {
+				case EVERYONE -> audienceIds(session).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, message.text())));
+				case STORYTELLER -> messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, message.text()));
+				case PLAYER -> game.findSeat(audience.seatId()).ifPresent(seat -> {
+					playerUuid(seat).ifPresent(id -> messenger.send(id, Line.of(Line.Kind.PRIVATE, message.text())));
+					messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "[to " + seat.name() + "] " + message.text()));
+				});
+			}
+		}
+	}
+
 	/**
-	 * What the stage has shown by now, the town may know: the lines that waited for an execution's end are told once it is
-	 * seen (or the show is cut); the game is over for them once its end has begun, with everyone back from their homes
-	 * for it; and they know who won once that is shown. The stage is asked every tick, and whenever anything is told.
+	 * What the stage has shown by now, the town may know: how an execution ended, and all that waited with it, once that
+	 * is seen (or the show is cut); that the game is over once its end has begun, with everyone back from their homes for
+	 * it; and who won once that is shown. The stage is asked every tick, and whenever anything is told.
 	 *
 	 * @return whether there is news for the town: {@link #flush} brings it to them
 	 */
 	private boolean townSeesMore() {
-		boolean more = !session.heldPublic.isEmpty() && !stage.chatWaits();
-		if (more) {
-			tellHeld(session);
+		Game game = session.game;
+		Phase before = game.publicPhase();
+		boolean more = game.townWatches(stage.executionUnseen());
+		more |= game.townHasSeen(stage.endingSeen());
+		if (!more || game.publicPhase() == before) {
+			return more;
 		}
-		boolean playing = session.game.publicPhase() != Phase.ENDED;
-		if (session.game.townHasSeen(stage.endingSeen())) {
-			more = true;
-			if (playing) {
-				session.town.toTownSquare(session.storyteller);
-			}
+		if (game.publicPhase() == Phase.ENDED) {
+			session.town.toTownSquare(session.storyteller);
+		} else {
+			// Night falls once the day's execution has been seen: in their homes too.
+			session.town.phaseChanged();
 		}
-		return more;
-	}
-
-	/** Tells a game's town at once what waited for an execution's end, and forgets it. */
-	private void tellHeld(Session s) {
-		List<String> due = List.copyOf(s.heldPublic);
-		s.heldPublic.clear();
-		due.forEach(text -> audienceIds(s).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, text))));
+		return true;
 	}
 
 	// ======================================================= stage
@@ -2833,7 +2824,7 @@ public final class Controller {
 		boolean marked = game.aboutToDie().map(s -> s.id() == seat.id()).orElse(false);
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
-		PlayerView.PublicSeat seen = game.publicSeat(seat);
+		TownView.PublicSeat seen = game.seatToShow(seat);
 		return new Stage.SeatView(seat.id(), body, seat.name(), seen.alive(), seen.hasGhostVote(),
 			marked, raised, counted);
 	}
@@ -3057,7 +3048,7 @@ public final class Controller {
 		return switch (phaseFor(actor)) {
 			case SETUP -> "setting up";
 			case FIRST_NIGHT, NIGHT -> "night " + game.night();
-			case DAY -> "day " + game.day();
+			case DAY -> "day " + (isStoryteller(actor) ? game.day() : game.townView().day());
 			case ENDED -> "game over";
 		};
 	}

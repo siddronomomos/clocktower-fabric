@@ -92,6 +92,11 @@ class FakeMessenger implements Messenger {
 		return sent == null || sent.isEmpty() ? null : sent.getLast();
 	}
 
+	/** Every grimoire state sent to this player so far, in order. */
+	List<Snapshot> states(UUID player) {
+		return List.copyOf(states.getOrDefault(player, List.of()));
+	}
+
 	int stateCount(UUID player) {
 		return states.getOrDefault(player, List.of()).size();
 	}

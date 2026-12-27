@@ -10,8 +10,8 @@ import java.util.UUID;
  * marked for execution, the voting clock's hand, executions and sounds. The
  * controller hands the stage the town's view and the scenes the town is to
  * watch; the stage keeps their order and their time, and the controller asks it
- * what the town has seen by now: whether the chat must wait ({@link #chatWaits}),
- * how much of the end of the game has been shown ({@link #endingSeen}), and which
+ * what the town has seen by now: whether an execution's end is still to come
+ * ({@link #executionUnseen}), how much of the end of the game has been shown ({@link #endingSeen}), and which
  * tokens have turned over ({@link #tokensTurned}). {@link CircleStage} turns it
  * all into vanilla commands; {@link EmptyStage}, with no world, keeps only the
  * reveals' time.
@@ -124,9 +124,9 @@ public interface Stage {
 		}
 
 		/**
-		 * The day ends: the town sits down for the night ({@code seated}: nobody while everyone is at home, or when it
-		 * stays day because a win waits for the Storyteller or the game is over), then watches the execution the day
-		 * ended with ({@code executed}: null when none).
+		 * The day ends: the town sits down ({@code seated}: nobody while everyone is at home), then watches the execution
+		 * the day ended with ({@code executed}: null when none). They sit down all the same when it stays day because a
+		 * win waits for the Storyteller: they aren't to know that before they have seen it.
 		 */
 		record Dusk(List<SeatView> seated, Executed executed) implements Scene {
 		}
@@ -156,10 +156,10 @@ public interface Stage {
 	 * anything of it, and then at once the town's view ({@link #show}), changed or not. The order of the rest is the
 	 * stage's to keep, all in this tick.
 	 *
-	 * <p>As it is handed over: what the town is told of an execution waits from now until its end is seen
-	 * ({@link #chatWaits}), so that the chat doesn't give the ending away; last night's shows begin, and each of their
-	 * seats keeps its look until its show gets there; back in the square, everyone sits down first; an ending taken back
-	 * once it had begun goes, with every show playing with it, so the chat waits for none (one that hadn't begun leaves
+	 * <p>As it is handed over: how an execution ends is unseen from now until its show gets there
+	 * ({@link #executionUnseen}), so that neither the chat nor anyone's grimoire gives it away; last night's shows begin, and
+	 * each of their seats keeps its look until its show gets there; back in the square, everyone sits down first; an ending
+	 * taken back once it had begun goes, with every show playing with it, so the town waits for none (one that hadn't begun leaves
 	 * everything as it is: {@link Scene.EndingTakenBack}).
 	 *
 	 * <p>With the view, once it is drawn: at dusk the town sits down, then the execution begins; an execution or a
@@ -171,10 +171,10 @@ public interface Stage {
 	}
 
 	/**
-	 * Whether what the town is told must wait now: an execution is being shown, and its end hasn't been seen yet. A show
-	 * that is cut ({@link #clear}) has no end to see: nothing waits for it any more.
+	 * Whether an execution is being shown whose end hasn't been seen yet: the town knows nothing of it before that, from
+	 * the chat or from their screens. A show that is cut ({@link #clear}) has no end to see: nothing waits for it any more.
 	 */
-	default boolean chatWaits() {
+	default boolean executionUnseen() {
 		return false;
 	}
 
@@ -278,7 +278,7 @@ public interface Stage {
 
 	/**
 	 * The game ended: remove the circle's labels and the clock, and forget the tokens still to turn. Every show still
-	 * playing is cut, so the chat waits for none ({@link #chatWaits}).
+	 * playing is cut, so the town waits for none ({@link #executionUnseen}).
 	 */
 	default void clear() {
 	}

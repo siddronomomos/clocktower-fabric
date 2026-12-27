@@ -191,7 +191,7 @@ class StageTimeTest {
 	void aSceneByDayPlaysWithTheTownsViewEvenAnUnchangedOne() {
 		CircleStage stage = circle();
 		stage.play(new Stage.Scene.Executed(seat(2), true, ExecutionStyle.AXE));
-		assertTrue(stage.chatWaits(), "what the town is told waits from the moment the execution is handed over");
+		assertTrue(stage.executionUnseen(), "what the town is told waits from the moment the execution is handed over");
 		assertFalse(stage.inAShow(2), "but the show waits for the town's view");
 		stage.show(new Stage.View(seats(), null, ""));
 		assertTrue(stage.inAShow(2), "which plays it, though nothing in it changed");
@@ -205,20 +205,20 @@ class StageTimeTest {
 	@Test
 	void theChatWaitsUntilTheEndOfAnExecutionIsSeen() {
 		CircleStage stage = circle();
-		assertFalse(stage.chatWaits());
+		assertFalse(stage.executionUnseen());
 		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, Execution.AXE_CHOP - 1);
-		assertTrue(stage.chatWaits(), "not before the axe falls");
+		assertTrue(stage.executionUnseen(), "not before the axe falls");
 		ticks(stage, 1);
-		assertFalse(stage.chatWaits(), "at the stroke");
+		assertFalse(stage.executionUnseen(), "at the stroke");
 		// A second execution while the first is still being shown: the chat waits for whichever ends later.
 		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, 10);
 		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, Execution.AXE_CHOP - 1);
-		assertTrue(stage.chatWaits());
+		assertTrue(stage.executionUnseen());
 		ticks(stage, 1);
-		assertFalse(stage.chatWaits());
+		assertFalse(stage.executionUnseen());
 		ExecutionStyle longest = Arrays.stream(ExecutionStyle.values())
 			.max(Comparator.comparingInt(style -> Execution.of(stage, style).outcomeTicks())).orElseThrow();
 		int longer = Execution.of(stage, longest).outcomeTicks();
@@ -227,13 +227,13 @@ class StageTimeTest {
 		ticks(stage, 10);
 		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, longer - 11);
-		assertTrue(stage.chatWaits(), "the axe ends first, but " + longest + " is still being shown");
+		assertTrue(stage.executionUnseen(), "the axe ends first, but " + longest + " is still being shown");
 		ticks(stage, 1);
-		assertFalse(stage.chatWaits());
+		assertFalse(stage.executionUnseen());
 		// With no circle, or no world, no execution is shown: nothing waits for one.
 		for (Stage none : List.<Stage>of(new CircleStage(Settings.defaults(), commands::add), new EmptyStage())) {
 			execution(none, ExecutionStyle.AXE);
-			assertFalse(none.chatWaits());
+			assertFalse(none.executionUnseen());
 		}
 	}
 
@@ -243,9 +243,9 @@ class StageTimeTest {
 		CircleStage closed = circle();
 		execution(closed, ExecutionStyle.AXE);
 		ticks(closed, 10);
-		assertTrue(closed.chatWaits());
+		assertTrue(closed.executionUnseen());
 		closed.clear();
-		assertFalse(closed.chatWaits(), "the game is closed");
+		assertFalse(closed.executionUnseen(), "the game is closed");
 		// The chat only stopped waiting because nothing more of the show plays.
 		commands.clear();
 		ticks(closed, Execution.END);
@@ -253,9 +253,9 @@ class StageTimeTest {
 		// The next execution is waited for as ever.
 		execution(closed, ExecutionStyle.AXE);
 		ticks(closed, Execution.AXE_CHOP - 1);
-		assertTrue(closed.chatWaits());
+		assertTrue(closed.executionUnseen());
 		ticks(closed, 1);
-		assertFalse(closed.chatWaits());
+		assertFalse(closed.executionUnseen());
 	}
 
 	@Test

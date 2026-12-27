@@ -73,11 +73,11 @@ class WinConditionTest {
 		Game game = startedGame(7);
 		game.kill(7, DeathCause.NIGHT_KILL);
 		game.confirmWin();
-		assertTrue(game.publicSeat(game.seat(7)).alive(), "it is still night for the town");
-		assertEquals(4, game.publicVoteThreshold());
+		assertTrue(town(game, 7).alive(), "it is still night for the town");
+		assertEquals(4, game.townView().votesToExecute());
 		game.townHasSeen(EndingSeen.BEGUN);
-		assertFalse(game.publicSeat(game.seat(7)).alive());
-		assertEquals(3, game.publicVoteThreshold());
+		assertFalse(town(game, 7).alive());
+		assertEquals(3, game.townView().votesToExecute());
 	}
 
 	@Test
@@ -115,9 +115,9 @@ class WinConditionTest {
 		game.advancePhase(); // night 2
 		game.revive(1);
 		game.declareWinner(Team.GOOD, null);
-		assertFalse(game.publicSeat(game.seat(1)).alive(), "for the town it is still night");
+		assertFalse(town(game, 1).alive(), "for the town it is still night");
 		game.townHasSeen(EndingSeen.BEGUN);
-		assertTrue(game.publicSeat(game.seat(1)).alive());
+		assertTrue(town(game, 1).alive());
 	}
 
 	@Test

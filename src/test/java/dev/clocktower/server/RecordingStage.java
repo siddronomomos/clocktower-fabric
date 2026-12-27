@@ -67,8 +67,8 @@ final class RecordingStage implements Stage {
 	}
 
 	@Override
-	public boolean chatWaits() {
-		return stage.chatWaits();
+	public boolean executionUnseen() {
+		return stage.executionUnseen();
 	}
 
 	@Override

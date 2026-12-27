@@ -16,6 +16,7 @@ import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.TownView;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.Abilities;
 import dev.clocktower.core.ability.Suggestion;
@@ -34,7 +35,7 @@ import java.util.Set;
  * <ul>
  *   <li>{@link #storyteller}: everything, for the Storyteller's grimoire.</li>
  *   <li>{@link #player}: only what that player may know: their own view
- *       ({@link Game#viewFor}), what the whole town may see of the game, tonight's
+ *       ({@link Game#viewFor}), what the whole town sees of the game ({@link Game#townView}), tonight's
  *       cards, their own notes, and the Grimoire while the Storyteller shows it to
  *       them (the Spy, the Widow).</li>
  * </ul>
@@ -59,11 +60,11 @@ public final class Snapshots {
 		Snapshot.RunningGame running = null;
 		List<Snapshot.PublicSeat> seats = List.of();
 		if (session != null) {
-			Game game = session.game;
-			running = new Snapshot.RunningGame(session.storytellerName, session.storytellerOnline, game.publicPhase(), game.day(),
-				game.night(), game.seats().size(), scriptName(game));
+			TownView town = session.game.townView();
+			running = new Snapshot.RunningGame(session.storytellerName, session.storytellerOnline, town.phase(), town.day(),
+				town.night(), town.seats().size(), scriptName(session.game));
 			// Who sits where is public: people watching can follow a player from here.
-			seats = game.seats().stream().map(seat -> publicSeat(session, game.publicSeat(seat))).toList();
+			seats = publicSeats(session, town);
 		}
 		// The server's settings and the ways of showing deaths, for the settings screen: hosts only.
 		return new Snapshot.Lobby(canHost, watching, canHost ? settingsJson(settings) : null,
@@ -90,7 +91,7 @@ public final class Snapshots {
 			session.nightRevivals.forEach(id -> game.findSeat(id).ifPresent(seat -> revivals.add(seat.name())));
 		}
 		return new Snapshot.Storyteller(game.phase(), game.day(), game.night(), game.currentThreshold(), characters(pool),
-			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table,
+			scriptName(game), characters(game.fabled()), nightOrder(game, pool), game.aboutToDie().map(Seat::id).orElse(null), session.table,
 			Controller.TABLES, settings.town().places().stream().map(Settings.Place::name).toList(), town(settings),
 			scriptChoices, seats, characters(game.demonBluffs()), game.charactersInPlay(), distribution(game),
 			setupChanges(game, pool), vote(session, null), settingsJson(settings), executionStyles(), nightDeathStyles(),
@@ -104,14 +105,17 @@ public final class Snapshots {
 
 	/**
 	 * The Grimoire as the Storyteller shows it to a player whose character looks at it (the Spy, the Widow): every
-	 * seat with its character, alignment and reminder tokens, and the vote, which the Grimoire shows too.
+	 * seat with its character, alignment and reminder tokens, and the vote, which the Grimoire shows too. In the night
+	 * it says who has died in it; by day, no more of an execution than the town has seen.
 	 */
 	static Snapshot.ShownGrimoire shownGrimoire(Controller.Session session) {
 		Game game = session.game;
-		return new Snapshot.ShownGrimoire(game.publicPhase(), game.day(), game.night(), game.currentThreshold(), List.of(),
-			scriptName(game), characters(game.fabled()), null, aboutToDie(game), session.table,
-			game.seats().stream().map(seat -> grimoireSeat(session, seat)).toList(), vote(session, null), session.day.voteNumbers(),
-			session.day.timer());
+		TownView town = game.townView();
+		boolean night = town.phase().isNight();
+		return new Snapshot.ShownGrimoire(town.phase(), town.day(), town.night(), night ? game.currentThreshold() : town.votesNeeded(),
+			List.of(), scriptName(game), characters(game.fabled()), null, town.aboutToDie(), session.table,
+			game.seats().stream().map(seat -> night ? grimoireSeat(session, seat) : grimoireSeat(session, seat, town)).toList(),
+			vote(session, null), session.day.voteNumbers(), session.day.timer());
 	}
 
 	/**
@@ -121,8 +125,8 @@ public final class Snapshots {
 	static Snapshot.Player player(Controller.Session session, Seat seat, PlayerNotes notes, List<RoleDefinition> pool,
 	                              Snapshot.Hud hud, boolean watching) {
 		Game game = session.game;
+		TownView town = game.townView();
 		PlayerView view = game.viewFor(seat.id());
-		List<Snapshot.PublicSeat> seats = view.circle().stream().map(s -> publicSeat(session, s)).toList();
 		Snapshot.Me me = new Snapshot.Me(view.character() == null ? null : character(view.character()),
 			view.toldTeam());
 		List<Snapshot.Note> playerNotes = notes.notes().stream()
@@ -133,9 +137,9 @@ public final class Snapshots {
 		// (Not why: it may name a character the Storyteller hasn't shown.)
 		Snapshot.Result result = game.publicResult().map(r -> new Snapshot.Result(r.winner(), "", true)).orElse(null);
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
-		return new Snapshot.Player(game.publicPhase(), game.day(), game.night(), game.publicCurrentThreshold(), characters(pool),
-			scriptName(game), characters(game.fabled()), nightOrder(game, pool), aboutToDie(game), session.table, seat.id(),
-			session.storytellerName, session.storyteller.toString(), me, seats, tokens(view.publicTokens()), notes.guesses(),
+		return new Snapshot.Player(town.phase(), town.day(), town.night(), town.votesNeeded(), characters(pool),
+			scriptName(game), characters(game.fabled()), nightOrder(game, pool), town.aboutToDie(), session.table, seat.id(),
+			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), tokens(view.publicTokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.timer(),
 			session.nightHelper.cards(seat.id()),
 			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
@@ -144,17 +148,29 @@ public final class Snapshots {
 
 	// ------------------------------------------------------------ seats
 
-	/** The town's seat ({@link Game#publicSeat}) for the screens, with who sits there and what has been revealed. */
-	private static Snapshot.PublicSeat publicSeat(Controller.Session session, PlayerView.PublicSeat s) {
-		Seat at = session.game.seat(s.seatId());
-		return new Snapshot.PublicSeat(s.seatId(), s.name(), s.alive(), s.hasGhostVote(), s.connected(),
-			s.travellerCharacter(), at.playerId(), at.isEmpty(), revealed(session, at));
+	/** The circle as the town sees it, for the screens, with who sits in each seat and what has been revealed. */
+	private static List<Snapshot.PublicSeat> publicSeats(Controller.Session session, TownView town) {
+		return town.seats().stream().map(s -> {
+			Seat at = session.game.seat(s.seatId());
+			return new Snapshot.PublicSeat(s.seatId(), s.name(), s.alive(), s.hasGhostVote(), s.connected(),
+				s.travellerCharacter(), at.playerId(), at.isEmpty(), revealed(session, at));
+		}).toList();
 	}
 
 	/** A seat as the Grimoire has it, as it is, whatever the town has been told so far. */
 	private static Snapshot.GrimoireSeat grimoireSeat(Controller.Session session, Seat seat) {
+		return grimoireSeat(session, seat, seat.isAlive(), seat.hasGhostVote());
+	}
+
+	/** The same, with its player as alive or dead as the town sees them. */
+	private static Snapshot.GrimoireSeat grimoireSeat(Controller.Session session, Seat seat, TownView town) {
+		TownView.PublicSeat seen = town.seat(seat.id()).orElseThrow();
+		return grimoireSeat(session, seat, seen.alive(), seen.hasGhostVote());
+	}
+
+	private static Snapshot.GrimoireSeat grimoireSeat(Controller.Session session, Seat seat, boolean alive, boolean ghostVote) {
 		boolean misled = seat.hasRole() && !seat.shownRole().id().equals(seat.trueRole().id());
-		return new Snapshot.GrimoireSeat(seat.id(), seat.name(), seat.isAlive(), seat.hasGhostVote(), seat.isConnected(),
+		return new Snapshot.GrimoireSeat(seat.id(), seat.name(), alive, ghostVote, seat.isConnected(),
 			traveller(seat), seat.playerId(), seat.isEmpty(), seat.hasRole() ? character(seat.trueRole()) : null,
 			misled ? character(seat.shownRole()) : null, seat.team(), seat.hasRole() ? seat.knownTeam() : null,
 			session.day.wantsToSpeak(seat.id()), tokens(session.game.remindersOn(seat.id())));
@@ -342,10 +358,6 @@ public final class Snapshots {
 
 	private static String scriptName(Game game) {
 		return game.script().map(script -> script.name()).orElse(null);
-	}
-
-	private static Integer aboutToDie(Game game) {
-		return game.aboutToDie().map(Seat::id).orElse(null);
 	}
 
 	/** Reminder tokens: their label, seat, whether they're public, and the character they belong to. */

@@ -85,6 +85,11 @@ final class TestRoles {
 		return game;
 	}
 
+	/** A seat as the whole town sees it. */
+	static TownView.PublicSeat town(Game game, int seatId) {
+		return game.townView().seat(seatId).orElseThrow();
+	}
+
 	private static void assign(Game game, int n, RoleDefinition role) {
 		Seat seat = game.addPlayer("uuid-" + n, "P" + n);
 		game.assignCharacter(seat.id(), role);

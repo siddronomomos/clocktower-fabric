@@ -48,7 +48,7 @@ class InformationTest {
 		game.addTraveller("t", "Tess", SCAPEGOAT, Team.EVIL);
 		PlayerView view = game.viewFor(1);
 		assertEquals(EMPATH, view.character());
-		for (PlayerView.PublicSeat s : view.circle()) {
+		for (TownView.PublicSeat s : game.townView().seats()) {
 			if (s.name().equals("Tess")) {
 				assertEquals("Scapegoat", s.travellerCharacter());
 			} else {
@@ -123,7 +123,7 @@ class InformationTest {
 		game.advancePhase();
 		assertEquals(Phase.DAY, game.phase(), "a disconnect never pauses or changes the game");
 		assertFalse(game.seat(1).isConnected());
-		assertFalse(game.viewFor(2).circle().getFirst().connected(), "the others see them offline");
+		assertFalse(town(game, 1).connected(), "the others see them offline");
 		game.sendPrivate(1, "You learn a 2.");
 		assertTrue(game.setConnected("uuid-1", true));
 		List<String> inbox = game.viewFor(1).inbox().stream().map(Message::text).toList();

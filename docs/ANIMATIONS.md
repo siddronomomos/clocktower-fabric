@@ -309,8 +309,8 @@ Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that s
 square or across the screens: it all begins as the execution's show ends. Nobody is taken from the execution before
 it is over, and the book doesn't come up through it. What the Storyteller clicks meanwhile waits with it, and then
 for the book and the tokens, as above. Only the Storyteller knows until then that the game is over: their grimoire
-turns to the reveal at once, while the players' go on with the day (and its timer with it), and *The game has ended.*
-is in the chat as the reveal begins, not at the blow.
+turns to the reveal at once, while the players' go on with the day (and its timer with it, once the blow has been
+seen), and *The game has ended.* is in the chat as the reveal begins, not at the blow.
 
 ### A reveal
 

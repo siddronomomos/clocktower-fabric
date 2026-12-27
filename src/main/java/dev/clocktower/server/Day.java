@@ -68,7 +68,7 @@ final class Day {
 	private final Game game;
 	private final Supplier<Settings> settings;
 
-	/** The part of the day; null at night and before the game starts. */
+	/** The part of the day; null before the first. In the night it is the last day's: nothing is timed then ({@link #tick}). */
 	private Part part;
 	/** Ticks left on the timer: -1 for no time limit, 0 once the time is up. */
 	private int timerTicks = -1;
@@ -100,23 +100,28 @@ final class Day {
 	 * the town.
 	 */
 	Snapshot.DayTimer timer() {
-		return part == null || game.publicPhase() != Phase.DAY ? null : new Snapshot.DayTimer(part, secondsLeft());
+		return isDay() ? new Snapshot.DayTimer(part, secondsLeft()) : null;
+	}
+
+	/** Whether it is day for the town, and this day's part and timer with it. */
+	private boolean isDay() {
+		return part != null && game.publicPhase() == Phase.DAY;
 	}
 
 	/** Whether nominations are open: everyone stays seated until dusk. */
 	boolean nominationsOpen() {
-		return part == Part.NOMINATIONS;
+		return isDay() && part == Part.NOMINATIONS;
 	}
 
 	/** Whether the time for nominations is up: a nomination now is a warning the Storyteller can override. */
 	boolean nominationTimeIsUp() {
-		return part == Part.NOMINATIONS && timerTicks == 0;
+		return nominationsOpen() && timerTicks == 0;
 	}
 
 	/** What the middle of the circle says while no vote is open: "Discussion 4:32", "Nominations: time's up" or "Day 2". */
 	String text() {
 		if (part == null) {
-			return "Day " + game.day();
+			return "Day " + game.townView().day();
 		}
 		if (timerTicks < 0) {
 			return title(part);
@@ -141,7 +146,7 @@ final class Day {
 			int counted = (int) vote.raisedHands().stream().filter(vote::isLocked).count();
 			int size = Math.max(1, clock.order().size());
 			return new Controller.Bar("Vote on " + nominee + ": " + counted + " vote" + (counted == 1 ? "" : "s") + ", "
-				+ game.currentThreshold() + " needed", 1f - Math.min(size, clock.index()) / (float) size, "vote");
+				+ game.townView().votesNeeded() + " needed", 1f - Math.min(size, clock.index()) / (float) size, "vote");
 		}
 		if (part == null || timerTicks <= 0) {
 			return null;
@@ -183,7 +188,8 @@ final class Day {
 
 	/**
 	 * Dawn or dusk ({@code change}): what the last phase left goes (the voting clock, the counted votes' numbers, the
-	 * hands up to speak). A day begins with discussion, with no timer until the Storyteller sets one.
+	 * hands up to speak). A day begins with discussion, with no timer until the Storyteller sets one. A dusk leaves its part
+	 * and the timer, which are there for as long as it is day for the town.
 	 */
 	void newPhase(PhaseChange change) {
 		wantsToSpeak.clear();
@@ -192,9 +198,6 @@ final class Day {
 		if (change instanceof PhaseChange.Dawn) {
 			begin(Part.DISCUSSION, 0);
 			game.announce("Talk to anyone, privately or publicly.");
-		} else if (game.phase() != Phase.DAY) {
-			part = null;
-			timerTicks = -1;
 		}
 	}
 
@@ -328,8 +331,8 @@ final class Day {
 	// ======================================================= time
 
 	/**
-	 * Called once per server tick (20 times a second): runs the timer, for as long as it is day for the town, then the
-	 * voting clock.
+	 * Called once per server tick (20 times a second): runs the timer, for as long as it is day for the town (it stands
+	 * still while they watch an execution), then the voting clock.
 	 */
 	List<Event> tick() {
 		List<Event> events = new ArrayList<>();
@@ -339,7 +342,7 @@ final class Day {
 	}
 
 	private void tickTimer(List<Event> events) {
-		if (part == null || game.publicPhase() != Phase.DAY) {
+		if (!isDay() || game.townIsWatching()) {
 			return;
 		}
 		partTicks++;

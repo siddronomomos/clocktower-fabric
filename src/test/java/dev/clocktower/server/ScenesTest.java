@@ -165,14 +165,14 @@ class ScenesTest {
 	}
 
 	@Test
-	void atDuskAnExecutionThatMeetsAWinLeavesTheTownWhereItIs() {
+	void atDuskAnExecutionThatMeetsAWinSitsTheTownDownAsAnyOtherDoes() {
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.Mark(4)); // the Imp
 		stage.scenes.clear();
 		controller.next(host); // dusk: good's win waits for the Storyteller, and it stays day
 		Stage.Scene.Dusk dusk = assertInstanceOf(Stage.Scene.Dusk.class, stage.scenes.getLast());
 		assertEquals(1, stage.scenes.size());
-		assertEquals(List.of(), dusk.seated(), "nobody sits down for a night that hasn't fallen");
+		assertEquals(List.of(1, 2, 3, 4, 5), seatIds(dusk.seated()), "staying up would tell them that a win waits");
 		assertEquals(4, dusk.executed().seat().seatId());
 		assertTrue(dusk.executed().dies());
 	}

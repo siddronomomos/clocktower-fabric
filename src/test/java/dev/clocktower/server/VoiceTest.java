@@ -145,13 +145,17 @@ class VoiceTest {
 		assertEquals("Player2 isn't in a voice group.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
 	}
 
-	/** The game ends at night, everyone at home, while the execution at dusk is still being shown: its end waits for that. */
+	/** The game ends at night, everyone at home, while the execution at dusk is still being shown: its end waits for that. The axe has fallen. */
 	private void endsWhileADuskExecutionIsShown() {
 		controller.next(host); // day 1
 		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
 		controller.handleAction(host, new Action.Mark(2));
 		everyoneHome();
 		controller.next(host); // dusk: Player2 is executed, the others are at home
+		for (int i = 0; i < Execution.AXE_CHOP; i++) {
+			assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "for the town it is still day");
+			controller.tick();
+		}
 		assertTrue(voice.groupOf(p(1).id()).isPresent(), "alone at home, as at night");
 		controller.handleAction(host, new Action.DeclareWinner("evil", null));
 	}
@@ -171,7 +175,7 @@ class VoiceTest {
 	@Test
 	void aGameThatEndsAtNightTakesEveryoneOutOfTheirHomesGroupsAsItsEndBegins() {
 		endsWhileADuskExecutionIsShown();
-		for (int i = 0; i < Execution.END - 2; i++) {
+		for (int i = Execution.AXE_CHOP; i < Execution.END - 2; i++) {
 			controller.tick();
 		}
 		assertTrue(voice.groupOf(p(1).id()).isPresent(), "and still so while the execution is shown: nobody learns by it that the game is over");
