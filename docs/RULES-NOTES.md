@@ -421,8 +421,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     left to put right after a crash. The sun waits for the end of an execution shown at dusk. Every night in the game is
     the next one in the sky, so the moon changes. (`Sky`)
 89. **The town learns how an execution ends from its show**, and from nothing else first. Until the show gets there, what
-    everyone is told, their grimoires, the lobby, the votes needed, the day's timer (which stands still), the sky and
-    the homes' voice groups all stay as they were before it: whether the condemned dies, is spared, whether night falls
-    or a win waits for the Storyteller, it all looks the same. The Storyteller's grimoire has it at once. Whoever joins,
-    leaves or changes seats meanwhile does so at once. With no show there is nothing to wait for. (`Game.townWatches`,
-    `Game.townView`, `Stage.executionUnseen`)
+    everyone is told, their grimoires (and one they are shown, but for the tokens and characters in it), the lobby, the
+    seats in the square, the votes needed, the public tokens, the day's timer (which stands still), the sky and the
+    homes' voice groups all stay as they were before it, the condemned's mark with them: whether they die or are spared,
+    whether night falls or a win waits for the Storyteller, it all looks the same. The Storyteller's grimoire has it at
+    once. Whoever joins, leaves or changes seats meanwhile does so at once. With no show there is nothing to wait for.
+    (`Game.townWatches`, `Game.townView`, `Stage.executionUnseen`)

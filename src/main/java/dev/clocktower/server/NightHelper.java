@@ -7,6 +7,7 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
@@ -136,12 +137,13 @@ final class NightHelper {
 	// ======================================================= tonight's steps
 
 	/**
-	 * A new phase. Nobody is awake, no prompt is open, and no answer is waiting: whatever was is the last phase's. By day
-	 * the night's cards go too, and so does a Grimoire being shown. At night the helper starts on the first step to do.
+	 * Dawn or dusk ({@code change}). Nobody is awake, no prompt is open, and no answer is waiting: whatever was is the last
+	 * phase's. At dawn the night's cards go too, and so does a Grimoire being shown. (Not at a dusk that a win keeps day:
+	 * their going would tell of it.) At night the helper starts on the first step to do.
 	 */
-	void newPhase() {
+	void newPhase(PhaseChange change) {
 		awake.clear();
-		if (!game.phase().isNight()) {
+		if (change instanceof PhaseChange.Dawn) {
 			cards.clear();
 			grimoireShownTo.clear();
 		}

@@ -674,11 +674,6 @@ public final class Game {
 		return token;
 	}
 
-	/** Tokens the Storyteller has made public. */
-	public List<ReminderToken> publicReminders() {
-		return tokens.stream().filter(ReminderToken::isPublic).toList();
-	}
-
 	private ReminderToken replaceToken(int tokenId, UnaryOperator<ReminderToken> change) {
 		for (int i = 0; i < tokens.size(); i++) {
 			if (tokens.get(i).id() == tokenId) {
@@ -760,32 +755,32 @@ public final class Game {
 
 	/**
 	 * What the whole town sees of the game by now. While they watch an execution ({@link #townWatches}) the game is to
-	 * them as it was before it: who is alive, the votes needed, the mark, and whether it is day or night. (Who comes or
-	 * goes meanwhile does so at once.)
+	 * them as it was before it: who is alive, the votes needed, the mark, the public tokens, and whether it is day or
+	 * night. (Who comes or goes meanwhile does so at once.)
 	 */
 	public TownView townView() {
 		if (!watching) {
 			return viewToShow();
 		}
 		return view(beforeExecution.phase(), beforeExecution.day(), beforeExecution.night(), beforeExecution.aboutToDie(),
-			seats.stream().map(this::seatBeforeExecution).toList());
+			seats.stream().map(this::seatBeforeExecution).toList(), beforeExecution.tokens());
 	}
 
 	/** What the town is to see of the game, once they have seen all that is being shown to them. */
 	private TownView viewToShow() {
-		return view(phaseToShow(), day, night, aboutToDieSeatId, seats.stream().map(this::seatToShow).toList());
+		return view(phaseToShow(), day, night, aboutToDieSeatId, seats.stream().map(this::seatToShow).toList(),
+			tokens.stream().filter(ReminderToken::isPublic).toList());
 	}
 
-	private TownView view(Phase phase, int day, int night, Integer aboutToDie, List<TownView.PublicSeat> circle) {
+	/** The town's view of these, less what lay beside a seat that has gone. */
+	private TownView view(Phase phase, int day, int night, Integer aboutToDie, List<TownView.PublicSeat> circle, List<ReminderToken> beside) {
 		return new TownView(phase, day, night, exileOpen() ? exileThreshold() : TownView.votesToExecute(circle),
-			aboutToDie != null && findSeat(aboutToDie).isPresent() ? aboutToDie : null, circle);
+			aboutToDie != null && findSeat(aboutToDie).isPresent() ? aboutToDie : null, circle,
+			beside.stream().filter(token -> findSeat(token.seatId()).isPresent()).toList());
 	}
 
-	/**
-	 * A seat as the town is to be shown it: who dies or comes back to life in the night shows at dawn. How an execution
-	 * ended for them is here at once, for whoever shows it; what the town has seen of it is {@link #townView}'s.
-	 */
-	public TownView.PublicSeat seatToShow(Seat seat) {
+	/** A seat as the town is to be shown it: who dies or comes back to life in the night shows at dawn. */
+	private TownView.PublicSeat seatToShow(Seat seat) {
 		return new TownView.PublicSeat(seat.id(), seat.name(), looksAlive(seat), looksToHaveGhostVote(seat),
 			seat.isTraveller() ? seat.trueRole().name() : null, seat.isConnected());
 	}
@@ -1531,8 +1526,7 @@ public final class Game {
 	public PlayerView viewFor(int seatId) {
 		Seat seat = seat(seatId);
 		// Nobody is told their character before the game starts.
-		return new PlayerView(phase == Phase.SETUP ? null : seat.shownRole(), toldTeam(seat),
-			List.copyOf(seat.inbox()), publicReminders());
+		return new PlayerView(phase == Phase.SETUP ? null : seat.shownRole(), toldTeam(seat), List.copyOf(seat.inbox()));
 	}
 
 	// ------------------------------------------------------- listeners

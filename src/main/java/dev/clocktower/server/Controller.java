@@ -143,6 +143,8 @@ public final class Controller {
 		List<Integer> nightRevivals = List.of();
 		/** Whether last night's deaths and revivals have been shown (at dawn, at the town square, or by the Storyteller). */
 		boolean nightDeathsShown = true;
+		/** Whether a vote has been opened that the town hasn't been told of yet ({@link #askForHands}). */
+		boolean voteOpened;
 		/** Whether the Storyteller has been told, in this game, that Minecraft's locator bar is on. */
 		boolean locatorBarSaid;
 
@@ -524,7 +526,8 @@ public final class Controller {
 				game.announce(seat.name() + (raised ? " raises their hand." : " lowers their hand."));
 				// A dead player's hand is their one vote: said as it goes up, while it can still come down.
 				boolean exile = game.currentVote().map(n -> n.kind() == Nomination.Kind.EXILE).orElse(false);
-				if (raised && !seat.isAlive() && !exile) {
+				boolean alive = game.townView().seat(seat.id()).orElseThrow().alive();
+				if (raised && !alive && !exile) {
 					reply(actor, Line.Kind.FEEDBACK, "You are dead: this is your one vote. It is spent if your hand is up when the clock reaches you.");
 				}
 			}
@@ -1848,7 +1851,7 @@ public final class Controller {
 			PhaseChange change = game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
 			// The night helper starts each phase afresh (and by day, the night's cards and a Grimoire being shown go).
-			session.nightHelper.newPhase();
+			session.nightHelper.newPhase(change);
 			session.day.newPhase(change);
 			Stage.Scene scene = switch (change) {
 				case PhaseChange.Dawn told -> dawn(told);
@@ -2294,7 +2297,7 @@ public final class Controller {
 			}
 			List<String> silent = session.town.everyoneHome();
 			if (voice.available()) {
-				reply(actor, Line.Kind.FEEDBACK, session.game.publicPhase().isNight()
+				reply(actor, Line.Kind.FEEDBACK, session.game.phase().isNight()
 					? "Each player is in their own home's voice group." + (silent.isEmpty() ? "" : " Not using voice chat: " + String.join(", ", silent) + ".")
 					: "It is day: homes become private voice groups when night falls.");
 			}
@@ -2751,6 +2754,10 @@ public final class Controller {
 
 		pushStates();
 		showStage();
+		if (session.voteOpened && !session.game.townIsWatching()) {
+			session.voteOpened = false;
+			askForHands();
+		}
 	}
 
 	/** Sends the game's messages that are due to the people allowed to see them. */
@@ -2780,6 +2787,9 @@ public final class Controller {
 		Game game = session.game;
 		Phase before = game.publicPhase();
 		boolean more = game.townWatches(stage.executionUnseen());
+		if (more) {
+			session.day.dayBegins();
+		}
 		more |= game.townHasSeen(stage.endingSeen());
 		if (!more || game.publicPhase() == before) {
 			return more;
@@ -2816,21 +2826,26 @@ public final class Controller {
 	}
 
 	private Stage.SeatView seatView(Seat seat) {
+		return seatView(seat, session.game.townView());
+	}
+
+	/** A seat for the stage, as the town sees it. */
+	private Stage.SeatView seatView(Seat seat, TownView town) {
 		Game game = session.game;
+		TownView.PublicSeat seen = town.seat(seat.id()).orElseThrow();
 		Nomination vote = game.currentVote().orElse(null);
 		// A hand is up for the vote, or (when there is none) because they want to speak.
 		boolean raised = vote != null ? vote.raisedHands().contains(seat.id()) : session.day.wantsToSpeak(seat.id());
 		int counted = session.day.voteNumbers().getOrDefault(seat.id(), 0);
-		boolean marked = game.aboutToDie().map(s -> s.id() == seat.id()).orElse(false);
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
-		TownView.PublicSeat seen = game.seatToShow(seat);
 		return new Stage.SeatView(seat.id(), body, seat.name(), seen.alive(), seen.hasGhostVote(),
-			marked, raised, counted);
+			Objects.equals(town.aboutToDie(), seat.id()), raised, counted);
 	}
 
 	private List<Stage.SeatView> seatViews() {
-		return session.game.seats().stream().map(this::seatView).toList();
+		TownView town = session.game.townView();
+		return session.game.seats().stream().map(seat -> seatView(seat, town)).toList();
 	}
 
 	private Stage.View stageView() {
@@ -2840,7 +2855,7 @@ public final class Controller {
 		if (c != null) {
 			int counted = game.currentVote().map(v -> (int) v.raisedHands().stream().filter(v::isLocked).count()).orElse(0);
 			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(), counted,
-				game.currentThreshold());
+				game.townView().votesNeeded());
 		}
 		String centre = switch (game.publicPhase()) {
 			case SETUP -> "";
@@ -2944,8 +2959,14 @@ public final class Controller {
 		}
 	}
 
+	/** A vote has just been opened: the town is told, and then whoever may vote is asked for their hand. */
 	private void afterVoteOpened() {
+		session.voteOpened = true;
 		flush();
+	}
+
+	/** Whoever may vote is given the buttons for it in the chat. */
+	private void askForHands() {
 		Game game = session.game;
 		game.currentVote().ifPresent(vote -> {
 			String what = vote.kind() == Nomination.Kind.EXILE ? "exile" : "execution";
@@ -3053,11 +3074,14 @@ public final class Controller {
 		};
 	}
 
-	private static String dayLabel(Message message) {
-		return switch (message.phase()) {
+	/** When a player was told this, as they know it: what came while they watch the day's execution was still that day. */
+	private String dayLabel(Message message) {
+		TownView town = session.game.townView();
+		boolean today = town.phase() == Phase.DAY && message.day() >= town.day();
+		return switch (today ? Phase.DAY : message.phase()) {
 			case FIRST_NIGHT -> "[night 1] ";
 			case NIGHT -> "[night] ";
-			case DAY -> "[day " + message.day() + "] ";
+			case DAY -> "[day " + (today ? town.day() : message.day()) + "] ";
 			default -> "";
 		};
 	}

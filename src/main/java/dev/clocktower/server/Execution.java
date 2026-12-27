@@ -116,8 +116,8 @@ abstract class Execution extends Show {
 		turned = own == null ? 0 : CircleStage.yawToward(own.ox(), own.oz()) - staging.from();
 		camera = cameraFor(own == null ? 3 : Math.hypot(own.x() - c.x(), own.z() - c.z()));
 		// Everyone watches as a spectator from the camera, a stand-in in each of their seats; the condemned too. Their
-		// seat keeps its look until they are seen to die: no grey cushion before the blow falls.
-		Playing playing = watched(seat, camera, END, dies ? staging.dead() : END);
+		// seat keeps its look, mark and all, until it is seen how this ends: nothing in the square tells it before.
+		Playing playing = watched(seat, camera, END, staging.dead());
 		at(0, seatLabel(seat, false), in() + "playsound minecraft:block.bell.resonate master @a " + centre(0) + " 2 0.6");
 		// The voting clock lies at the centre, where this happens: it is out of sight until the show is over.
 		clockOutOfSight();

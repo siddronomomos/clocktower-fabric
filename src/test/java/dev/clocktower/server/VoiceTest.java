@@ -32,6 +32,11 @@ class VoiceTest {
 		}
 
 		@Override
+		public boolean uses(UUID player) {
+			return connected.contains(player);
+		}
+
+		@Override
 		public boolean join(UUID player, String key, String name) {
 			if (!connected.contains(player)) {
 				return false;
@@ -143,6 +148,24 @@ class VoiceTest {
 		controller.handleAction(host, new Action.SeatEveryone());
 		controller.handleAction(host, new Action.JoinVoiceGroup(2));
 		assertEquals("Player2 isn't in a voice group.", chat.texts(host.id(), Line.Kind.ERROR).getLast());
+	}
+
+	/** The Storyteller, sending everyone home while they still watch the day's execution, is told of the night that has fallen. */
+	@Test
+	void everyoneSentHomeWhileTheyWatchTheDaysExecutionIsInTheirHomesGroupOnceTheyHaveSeenIt() {
+		controller.next(host); // day 1
+		controller.handleAction(host, new Action.UpdateSettings(new SettingsChange(new SettingsChange.Execution(null, "axe"))));
+		controller.handleAction(host, new Action.Mark(2));
+		controller.next(host); // dusk
+		everyoneHome();
+		assertTrue(chat.received(host.id(), "Each player is in their own home's voice group. Not using voice chat: Player5."));
+		for (int i = 0; i < Execution.AXE_CHOP; i++) {
+			assertEquals(Optional.empty(), voice.groupOf(p(1).id()), "for the town it is still day");
+			controller.tick();
+		}
+		for (int i = 1; i <= 4; i++) {
+			assertEquals("Seat " + i + "'s home (Player" + i + ")", voice.groupName(p(i).id()));
+		}
 	}
 
 	/** The game ends at night, everyone at home, while the execution at dusk is still being shown: its end waits for that. The axe has fallen. */

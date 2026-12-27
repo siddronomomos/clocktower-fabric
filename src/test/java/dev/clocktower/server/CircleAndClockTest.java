@@ -599,14 +599,60 @@ class CircleAndClockTest {
 	}
 
 	@Test
-	void aSparedPlayersSeatIsDrawnWithoutTheMarkAsTheShowBeginsAndKeepsThatLook() {
+	void aSparedPlayersSeatLosesTheMarkAtTheStrokeToo() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
 		controller.handleAction(host, new Action.Mark(2));
 		controller.handleAction(host, new Action.Execute(2, true, "axe"));
+		ticks(Execution.AXE_CHOP - 1);
+		assertEquals(MARKED, cushion(commands, 2), "as if they were to die");
+		ticks(1);
 		assertEquals(ALIVE, cushion(commands, 2));
 		commands.clear();
-		ticks(Execution.END + 5);
-		assertEquals("", cushion(commands, 2), "nothing changes it while they are watched");
+		ticks(Execution.END);
+		assertEquals("", cushion(commands, 2), "nothing changes it after that");
+	}
+
+	/** Whoever is marked and whoever is condemned: until the blow, the seats are drawn the same whether they die or are spared. */
+	@Test
+	void untilItsEndIsSeenNothingInTheSquareTellsHowAnExecutionEnds() {
+		for (int marked : new int[] {2, 3}) {
+			List<List<String>> seats = new ArrayList<>();
+			for (boolean spared : new boolean[] {false, true}) {
+				FivePlayerGame game = FivePlayerGame.seated();
+				game.controller().setCircle(game.host(), "minecraft:overworld", 0, 64, 0);
+				game.controller().start(game.host());
+				game.controller().next(game.host()); // day 1
+				game.controller().handleAction(game.host(), new Action.Mark(marked));
+				game.controller().handleAction(game.host(), new Action.Execute(2, spared, "axe"));
+				for (int i = 1; i < Execution.AXE_CHOP; i++) {
+					game.controller().tick();
+				}
+				seats.add(game.commands().stream().filter(c -> c.contains("ct_cushion") || c.contains("ct_pad") || c.contains("ct_label")).toList());
+			}
+			assertEquals(seats.getFirst(), seats.getLast(), "with seat " + marked + " marked");
+		}
+	}
+
+	@Test
+	void aCircleLaidAgainDuringAnExecutionStillTellsNothingOfItsEnd() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.handleAction(host, new Action.Mark(2));
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		List<Runnable> laidAgain = List.of(
+			() -> controller.addTraveller(host, UUID.randomUUID(), "Tess", "scapegoat", "good"),
+			() -> controller.setCircle(host, "minecraft:overworld", 30, 64, 0));
+		for (Runnable again : laidAgain) {
+			commands.clear();
+			again.run();
+			ticks(10);
+			List<String> seat = commands.stream().filter(c -> c.startsWith("in minecraft:overworld run summon minecraft:cushion")
+				|| c.contains("summon minecraft:cushion")).filter(c -> c.contains("\"ct_s2\"")).toList();
+			assertEquals(1, seat.size());
+			assertTrue(seat.getFirst().endsWith(MARKED.substring(1)), seat.getFirst());
+			assertFalse(commands.contains("Dead"), "nor do the words over it");
+		}
+		ticks(Execution.AXE_CHOP - 20);
+		assertEquals(DEAD, cushion(commands, 2), "it turns at the stroke, as ever");
 	}
 
 	@Test

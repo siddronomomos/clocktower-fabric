@@ -94,6 +94,11 @@ class MenusTest {
 		}
 
 		@Override
+		public boolean uses(UUID player) {
+			return true;
+		}
+
+		@Override
 		public boolean join(UUID player, String key, String name) {
 			return false;
 		}

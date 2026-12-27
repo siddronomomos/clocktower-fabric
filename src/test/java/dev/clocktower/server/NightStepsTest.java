@@ -166,8 +166,7 @@ class NightStepsTest {
 		helper.turnTo(INVESTIGATOR);
 		assertEquals(INVESTIGATOR, on());
 
-		game.advancePhase();
-		helper.newPhase();
+		helper.newPhase(game.advancePhase());
 		assertNull(on());
 		assertEquals("The night order is for the night.",
 			assertThrows(GameRuleException.class, () -> helper.turnTo(INVESTIGATOR)).getMessage());
@@ -179,8 +178,7 @@ class NightStepsTest {
 		helper.wake(1);
 		helper.showGrimoireTo(2);
 
-		game.advancePhase();
-		helper.newPhase();
+		helper.newPhase(game.advancePhase());
 		assertEquals(List.of(), helper.cards(1));
 		assertFalse(helper.isAwake(1));
 		assertFalse(helper.showsGrimoireTo(2));

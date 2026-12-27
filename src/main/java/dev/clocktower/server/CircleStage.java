@@ -314,7 +314,8 @@ public final class CircleStage implements Stage {
 		run("team add " + MARKED_TEAM);
 		run("team modify " + MARKED_TEAM + " color red");
 		for (int i = 0; i < count; i++) {
-			SeatView seat = view.seats().get(i);
+			// (A seat that a show keeps as it was is laid again as it was.)
+			SeatView seat = shown.getOrDefault(view.seats().get(i).seatId(), view.seats().get(i));
 			double[] place = seatPlace(i, count);
 			double[] p = {place[0], place[2]};
 			double floor = place[1];
@@ -347,6 +348,8 @@ public final class CircleStage implements Stage {
 		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"" + CENTRE + "\"],billboard:\"center\",text:" + shownCentre + "}");
 		clock.laid();
+		playing.stream().filter(show -> show.about != null && show.figures.contains(show.about.seatId()))
+			.forEach(show -> run(Show.seatLabel(show.about, false)));
 		built = true;
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
 	}
@@ -370,7 +373,7 @@ public final class CircleStage implements Stage {
 		run("kill @e[tag=" + TAG + "]");
 		schedule(1, List.of("execute as @e[tag=" + GONE + "] run data merge entity @s {DeathTime:19s}", "kill @e[tag=" + GONE + "]"));
 		standIns.clear();
-		shown.clear();
+		shown.keySet().removeIf(id -> !keepsLook(id));
 		shownNumbers.clear();
 		clock.removed();
 		shownCentre = "";
@@ -729,8 +732,8 @@ public final class CircleStage implements Stage {
 	 * A show about this seat plays from {@code from} ticks from now until {@code until}: its player watches it from
 	 * where {@code place} puts them, with no stand-in in their seat (the show has its own figure of them), and so does
 	 * the circle ({@link #audience}); a tick after it ends, the seats it took are sat in again. Until {@code keepsLook} the
-	 * seat keeps the look it had (its cushion's colour, the pad on its chair, its label): nobody reads the end of an
-	 * execution off a cushion that turned grey before the blow.
+	 * seat keeps the look it had (its cushion's colour, the pad on its chair, its label): nobody reads off a cushion what
+	 * the show hasn't got to yet.
 	 */
 	Playing begins(SeatView about, int from, int until, int keepsLook, Function<SeatView, List<String>> place) {
 		Playing show = audience(new Playing(about, now + until), from, place);
@@ -1098,9 +1101,9 @@ public final class CircleStage implements Stage {
 		ending.forget();
 		turns.clear();
 		clock.showsCut();
-		removeAll();
 		pendingSeats.clear();
 		playing.clear();
+		removeAll();
 		audienceChanged = true;
 		atHome = false;
 		lastView = null;

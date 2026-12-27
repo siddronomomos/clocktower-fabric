@@ -131,7 +131,8 @@ final class Town {
 	 * stand, but is at home all the same: alone, as at night. At night a home is a private voice group: nobody hears
 	 * anyone until they walk out of their door, or the town square. By day a home is only a house.
 	 *
-	 * @return the players who should be in their home's voice group now, but aren't using voice chat
+	 * @return at night, the players no voice group can take, as they aren't using voice chat (the Storyteller knows that
+	 *         night has fallen before the town does: the others may still be watching the day's execution)
 	 */
 	List<String> everyoneHome() {
 		atHome = true;
@@ -148,7 +149,7 @@ final class Town {
 			}
 			insideOf.put(id.get(), homeOf(seat));
 			syncVoice(id.get());
-			if (voice.get().available() && isPrivate(homeOf(seat)) && !doorVoice.containsKey(id.get())) {
+			if (voice.get().available() && game.phase().isNight() && !voice.get().uses(id.get())) {
 				silent.add(seat.name());
 			}
 		}
@@ -387,6 +388,9 @@ final class Town {
 			people.add(storyteller);
 		}
 		for (UUID person : people) {
+			if (atHome && backHomeFromAShow(person)) {
+				continue;
+			}
 			Players.Location now = players.get().locationOf(person).orElse(null);
 			if (now == null) {
 				lastSeen.remove(person);
@@ -416,6 +420,25 @@ final class Town {
 				crossed(person, placeKey(place), Doors.crossing(place.door(), before, now));
 			}
 		}
+	}
+
+	/**
+	 * Everyone is at home, but this player watches a show (their own execution, or one that was playing when everyone was
+	 * sent home) and is put in their home as it ends: they count as inside it all the while. Where the show puts them is
+	 * no walk of theirs.
+	 *
+	 * @return whether they are in a show
+	 */
+	private boolean backHomeFromAShow(UUID person) {
+		Seat seat = game.seats().stream().filter(s -> Controller.playerUuid(s).filter(person::equals).isPresent()).findFirst().orElse(null);
+		if (seat == null || !stage.get().inAShow(seat.id())) {
+			return false;
+		}
+		movedByTheMod(person);
+		if (!homeOf(seat).equals(insideOf.put(person, homeOf(seat)))) {
+			syncVoice(person);
+		}
+		return true;
 	}
 
 	/**

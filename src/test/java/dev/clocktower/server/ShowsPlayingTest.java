@@ -176,22 +176,24 @@ class ShowsPlayingTest {
 	}
 
 	@Test
-	void revivedThenSparedAtOnceTheSeatTakesItsLookWhenTheExecutionIsOver() {
+	void revivedThenSparedAtOnceTheSeatTakesItsLookOnceBothHaveBeenSeen() {
 		place(PLACED, seats(2));
 		tickUntil(3);
 		handOver(seats(), new Scene.Revived(seat(2, true)), new Scene.Executed(seat(2, true), false, ExecutionStyle.AXE));
 		int back = handedOver + Revival.REVIVE_BACK;
+		int stroke = handedOver + Execution.AXE_CHOP;
 		int end = handedOver + Execution.END;
 		commands.clear();
 		tickUntil(back);
-		assertTrue(circle.keepsLook(2), "the revival has brought them back, but the execution still plays");
-		tickUntil(end - 1);
-		assertEquals(List.of(), commands.matching(cushion(2)), "the seat stays a dead player's while either show plays");
+		assertTrue(circle.keepsLook(2), "the revival has brought them back, but the axe hasn't fallen");
+		tickUntil(stroke - 1);
+		assertEquals(List.of(), commands.matching(cushion(2)), "the seat stays a dead player's until then");
 		assertTrue(circle.keepsLook(2));
-		tickUntil(end);
+		tickUntil(stroke);
 		assertFalse(circle.keepsLook(2));
-		assertEquals(end, commands.firstTick(cushion(2)));
+		assertEquals(stroke, commands.firstTick(cushion(2)));
 		assertTrue(commands.matching(cushion(2)).getFirst().contains("color:\"red\""), commands.matching(cushion(2)).getFirst());
+		tickUntil(end);
 		assertEquals(List.of(), commands.seating(player(2)));
 		tickUntil(end + 1);
 		assertEquals(1, commands.seating(player(2)).size(), "sat down once, when both are over");

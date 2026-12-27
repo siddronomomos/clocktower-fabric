@@ -7,9 +7,7 @@ import dev.clocktower.core.EndingSeen;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -187,37 +185,46 @@ class HeldLinesTest {
 		return chat.lastState(who.id()).seats().get(seat - 1).alive();
 	}
 
+	/** What the Storyteller does with this player marked for execution. */
+	private record Click(String what, int marked, Runnable click) {
+	}
+
 	/** Whatever the execution comes to, no player's screen changes in anything from the click until its end is seen. */
 	@Test
 	void untilTheEndIsSeenNothingOnAPlayersScreenTellsHowItEndsOrWhatFollows() {
-		Map<String, Runnable> clicks = new LinkedHashMap<>();
-		clicks.put("they die", () -> controller.handleAction(host, new Action.Execute(2, false, "axe")));
-		clicks.put("they are spared", () -> controller.handleAction(host, new Action.Execute(2, true, "axe")));
-		clicks.put("night falls", () -> controller.next(host));
-		clicks.put("a win waits", () -> {
-			controller.assign(host, 2, "imp");
-			controller.assign(host, 4, "poisoner");
-			controller.next(host);
-			assertNotNull(chat.lastState(host.id()).pendingWin());
-		});
-		clicks.put("the game is over", () -> {
-			controller.next(host);
-			controller.declareWinner(host, "evil", null);
-			controller.handleAction(host, new Action.ShowResult());
-		});
-		clicks.forEach((what, click) -> {
+		List<Click> clicks = List.of(
+			new Click("they die", 2, () -> controller.handleAction(host, new Action.Execute(2, false, "axe"))),
+			new Click("they are spared", 2, () -> controller.handleAction(host, new Action.Execute(2, true, "axe"))),
+			new Click("night falls", 2, () -> controller.next(host)),
+			new Click("a win waits", 4, () -> {
+				controller.next(host);
+				assertNotNull(chat.lastState(host.id()).pendingWin());
+			}),
+			new Click("the game is over", 2, () -> {
+				controller.next(host);
+				controller.declareWinner(host, "evil", null);
+				controller.handleAction(host, new Action.ShowResult());
+			}));
+		clicks.forEach(clicked -> {
+			String what = clicked.what();
 			setUp();
 			Actor passerby = new Actor(UUID.randomUUID(), "Passerby", false);
 			controller.requestState(passerby);
 			controller.startNominations(host);
 			controller.setDayTimer(host, 11);
-			controller.handleAction(host, new Action.Mark(2));
+			controller.addToken(host, 5, "Poisoned", "poisoner");
+			controller.handleAction(host, new Action.SetTokenPublic(chat.lastState(host.id()).seats().get(4).tokens().getFirst().id(), true));
+			controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
+			controller.handleAction(host, new Action.Assign(3, "spy"));
+			controller.handleAction(host, new Action.ShowGrimoire(3, false));
+			assertNotNull(chat.lastState(p(3).id()).grimoire());
+			controller.handleAction(host, new Action.Mark(clicked.marked()));
 			stage.showing = true;
 			controller.tick(); // everyone is in the show from here on
 			List<Actor> town = List.of(p(1), p(3), p(5), passerby);
 			List<List<Snapshot>> before = town.stream().map(who -> chat.states(who.id())).toList();
 			Controller.Bar bar = controller.timerBar();
-			click.run();
+			clicked.click().run();
 			for (int i = 0; i < 100; i++) {
 				controller.tick();
 				assertEquals(before, town.stream().map(who -> chat.states(who.id())).toList(), what);
@@ -236,13 +243,14 @@ class HeldLinesTest {
 			game.controller().setCircle(game.host(), "minecraft:overworld", 0, 64, 0);
 			game.controller().start(game.host());
 			game.controller().next(game.host()); // day 1
+			game.controller().handleAction(game.host(), new Action.Mark(2));
 			game.controller().execute(game.host(), 2, false, style.id());
 			UUID someone = game.players().getFirst().id();
-			assertEquals(SeatLooks.ALIVE, SeatLooks.cushion(game.commands(), 2), style + ": drawn as it was again");
+			assertEquals(SeatLooks.MARKED, SeatLooks.cushion(game.commands(), 2), style + ": as it was");
 			int ticks = 0;
 			while (game.chat().lastState(someone).seats().get(1).alive()) {
 				assertFalse(game.chat().received(someone, "Player2 dies."), style + " after " + ticks);
-				assertEquals(SeatLooks.ALIVE, SeatLooks.cushion(game.commands(), 2), style + " after " + ticks);
+				assertEquals(SeatLooks.MARKED, SeatLooks.cushion(game.commands(), 2), style + " after " + ticks);
 				game.controller().tick();
 				ticks++;
 			}
@@ -273,6 +281,9 @@ class HeldLinesTest {
 
 	@Test
 	void aDawnThatComesBeforeTheEndIsSeenIsNoNewDayToTheTownYet() {
+		controller.setDayTimer(host, 90);
+		Snapshot.DayTimer timer = chat.lastState(p(3).id()).dayTimer();
+		Controller.Bar bar = controller.timerBar();
 		stage.showing = true;
 		controller.handleAction(host, new Action.Mark(2));
 		controller.next(host); // dusk
@@ -280,11 +291,76 @@ class HeldLinesTest {
 		controller.circle(p(3));
 		assertTrue(chat.texts(p(3).id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 1, "));
 		assertEquals(1, chat.lastState(p(3).id()).day());
+		assertEquals(timer, chat.lastState(p(3).id()).dayTimer(), "the last day's timer stands");
+		assertEquals(bar, controller.timerBar());
 		controller.circle(host);
 		assertTrue(chat.texts(host.id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 2, "));
 		stage.showing = false;
 		controller.tick();
 		assertEquals(2, chat.lastState(p(3).id()).day());
+		assertEquals(-1, chat.lastState(p(3).id()).dayTimer().seconds(), "a day begins with no timer");
+		assertNull(controller.timerBar());
+	}
+
+	@Test
+	void aTimerSetForADayThatHasBrokenBeforeTheEndIsSeenIsThatDays() {
+		stage.showing = true;
+		controller.handleAction(host, new Action.Mark(2));
+		controller.next(host); // dusk
+		controller.next(host); // dawn, before the blow
+		controller.setDayTimer(host, 120);
+		stage.showing = false;
+		controller.tick();
+		controller.tick();
+		assertEquals(120, chat.lastState(p(3).id()).dayTimer().seconds());
+	}
+
+	/** An execution, and a vote opened before its end is seen (the Storyteller may do as they like). */
+	private void condemnedAndAVoteOpened() {
+		controller.startNominations(host);
+		stage.showing = true;
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		controller.nominate(host, 1, 3);
+		controller.confirm(host, chat.lastState(host.id()).warning().id());
+		assertNotNull(chat.lastState(host.id()).vote());
+	}
+
+	@Test
+	void theCondemnedIsntToldTheyAreDeadAsTheyRaiseTheirHandBeforeTheBlow() {
+		condemnedAndAVoteOpened();
+		controller.vote(p(2), true);
+		assertFalse(chat.texts(p(2).id()).stream().anyMatch(line -> line.startsWith("You are dead")));
+		controller.vote(p(2), false);
+		stage.showing = false;
+		controller.tick();
+		controller.vote(p(2), true);
+		assertTrue(chat.texts(p(2).id()).stream().anyMatch(line -> line.startsWith("You are dead")));
+	}
+
+	@Test
+	void theTownIsAskedForItsHandsOnceItHasHeardOfTheVote() {
+		condemnedAndAVoteOpened();
+		assertFalse(chat.received(p(1).id(), "[Raise your hand]"));
+		stage.showing = false;
+		controller.tick();
+		controller.tick();
+		List<String> told = chat.texts(p(1).id(), Line.Kind.PUBLIC);
+		assertEquals(1, told.stream().filter("[Raise your hand]"::equals).count(), "once");
+		assertTrue(told.indexOf("[Raise your hand]") > told.indexOf("Player2 dies."));
+	}
+
+	@Test
+	void whatAPlayerIsToldInANightTheTownDoesntKnowOfIsStillTheDaysToThem() {
+		controller.handleAction(host, new Action.Mark(2));
+		stage.showing = true;
+		controller.next(host); // dusk
+		controller.tell(host, 1, "Psst.");
+		controller.me(p(1));
+		assertEquals("[day 1] Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
+		stage.showing = false;
+		controller.tick();
+		controller.me(p(1));
+		assertEquals("[night] Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
 	}
 
 	@Test

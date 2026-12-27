@@ -7,9 +7,11 @@ import dev.clocktower.core.Seat;
 import dev.clocktower.core.script.Script;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,14 @@ class TownTest {
 
 	private final Map<UUID, Players.Location> at = new HashMap<>();
 	private final VoiceTest.FakeVoice voice = new VoiceTest.FakeVoice();
-	private final RecordingStage stage = new RecordingStage();
+	/** The seats whose players watch a show. */
+	private final Set<Integer> inAShow = new HashSet<>();
+	private final RecordingStage stage = new RecordingStage(new EmptyStage() {
+		@Override
+		public boolean inAShow(int seatId) {
+			return inAShow.contains(seatId);
+		}
+	}, new Commands());
 	private final UUID storyteller = UUID.randomUUID();
 	private final List<UUID> players = new ArrayList<>();
 	private long ticks;
@@ -150,6 +159,57 @@ class TownTest {
 		voice.joinGroup(watcher, theirOwn);
 		town.stopFollowing(watcher);
 		assertEquals(Optional.of(theirOwn), voice.groupOf(watcher));
+	}
+
+	/** Everyone is sent home in the middle of a show: Player1 watches it from its camera, and goes home as it ends. */
+	@Test
+	void whoeverIsSentHomeWhileTheyWatchAShowIsInsideTheirHomeWhereverTheShowPutsThem() {
+		UUID p1 = players.getFirst();
+		inAShow.add(1);
+		stand(p1, 0.5, 6.5);
+		town.tick(storyteller);
+		town.everyoneHome();
+		// Long after, the show moves its camera, and then it is over.
+		for (double z : new double[] {-9.5, 19.5}) {
+			ticks += 100;
+			stand(p1, 20.5, z);
+			town.tick(storyteller);
+			assertEquals(Optional.of("home:1"), town.insideOf(p1));
+			assertEquals("Seat 1's home (Player1)", voice.groupName(p1));
+		}
+		inAShow.clear();
+		town.tick(storyteller);
+		stand(p1, 20.5, 18.0);
+		town.tick(storyteller);
+		assertEquals(Optional.of("home:1"), town.insideOf(p1), "at home, and no jump of theirs");
+		stand(p1, 20.5, 17.0);
+		town.tick(storyteller);
+		assertEquals(Optional.empty(), town.insideOf(p1), "out of their door on their own feet");
+	}
+
+	/** The condemned is fetched from their home for their own execution, and put back in it. */
+	@Test
+	void whoeverIsFetchedFromHomeForAShowIsInTheirHomeAgainAsItEnds() {
+		UUID p1 = players.getFirst();
+		stand(p1, 20.5, 19.5);
+		town.everyoneHome();
+		ticks += 100;
+		town.tick(storyteller);
+		stand(p1, 20.5, 17.0); // they have stepped out to look
+		town.tick(storyteller);
+		assertEquals(Optional.empty(), town.insideOf(p1));
+		inAShow.add(1);
+		ticks++;
+		stand(p1, 0.5, 6.5);
+		town.tick(storyteller);
+		ticks += 100;
+		stand(p1, 20.5, 19.5);
+		town.tick(storyteller);
+		inAShow.clear();
+		ticks++;
+		town.tick(storyteller);
+		assertEquals(Optional.of("home:1"), town.insideOf(p1));
+		assertEquals("Seat 1's home (Player1)", voice.groupName(p1));
 	}
 
 	@Test

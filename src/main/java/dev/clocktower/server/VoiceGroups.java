@@ -20,6 +20,11 @@ public interface VoiceGroups {
 		}
 
 		@Override
+		public boolean uses(UUID player) {
+			return false;
+		}
+
+		@Override
 		public boolean join(UUID player, String key, String name) {
 			return false;
 		}
@@ -45,6 +50,9 @@ public interface VoiceGroups {
 
 	/** True while voice chat is running on this server. */
 	boolean available();
+
+	/** Whether a player is using voice chat. */
+	boolean uses(UUID player);
 
 	/**
 	 * Puts a player into Clocktower's group for {@code key} ("home:3"), made the first time it's used.

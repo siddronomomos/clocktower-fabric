@@ -23,7 +23,6 @@ class TownWatchesTest {
 		assertEquals(4, game.townView().votesToExecute(), "the town still counts seven");
 		assertEquals(4, game.townView().votesNeeded());
 		assertEquals(2, game.townView().aboutToDie(), "and sees them marked");
-		assertFalse(game.seatToShow(p2).alive(), "whoever shows it to them has to know");
 
 		assertTrue(game.townWatches(false), "now there is news");
 		assertFalse(town(game, 2).alive());
@@ -70,6 +69,21 @@ class TownWatchesTest {
 		winWaits.townWatches(false);
 		assertEquals(Phase.DAY, winWaits.publicPhase());
 		assertFalse(town(winWaits, 2).alive());
+	}
+
+	@Test
+	void thePublicTokensStayAsTheyWereToo() {
+		Game game = dayOne(7);
+		int beside2 = game.placeReminder("", "Poisoned", 2, TokenEffect.NONE).id();
+		int beside3 = game.placeReminder("", "Drunk", 3, TokenEffect.NONE).id();
+		game.setReminderPublic(beside2, true);
+		game.execute(2, true);
+		game.townWatches(true);
+		game.removeReminder(beside2);
+		game.setReminderPublic(beside3, true);
+		assertEquals(List.of(beside2), game.townView().tokens().stream().map(ReminderToken::id).toList());
+		game.townWatches(false);
+		assertEquals(List.of(beside3), game.townView().tokens().stream().map(ReminderToken::id).toList());
 	}
 
 	private static Game markedOnDayOne() {

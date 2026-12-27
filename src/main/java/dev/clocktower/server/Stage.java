@@ -38,7 +38,8 @@ public interface Stage {
 	}
 
 	/**
-	 * Everything the stage shows. {@code clock} is null when no clock is running.
+	 * Everything the stage shows, as the town sees it: while an execution is being shown, as it was before it
+	 * ({@link #executionUnseen}). {@code clock} is null when no clock is running.
 	 * {@code nominator} and {@code nominee} are seat ids while a vote is open, otherwise -1:
 	 * the clock's short hand points at the nominator and its long hand at the nominee.
 	 */
@@ -113,8 +114,8 @@ public interface Stage {
 	sealed interface Scene {
 		/**
 		 * An execution by day (the Storyteller's, or one an ability called for), at the circle's centre, in its style.
-		 * {@code seat} is the condemned as the town now sees them; {@code dies} is false when they are spared, or were
-		 * dead already.
+		 * {@code seat} is the condemned, as it leaves them; {@code dies} is false when they are spared, or were dead
+		 * already.
 		 */
 		record Executed(SeatView seat, boolean dies, ExecutionStyle style) implements Scene {
 		}

@@ -10,8 +10,10 @@ import java.util.Optional;
  * @param votesNeeded the votes the vote that is open needs (an exile's, or an execution's); with none open, an execution's
  * @param aboutToDie  the seat that is marked for execution, or null
  * @param seats       everyone in the circle, in seat order
+ * @param tokens      the reminder tokens the Storyteller has made public
  */
-public record TownView(Phase phase, int day, int night, int votesNeeded, Integer aboutToDie, List<PublicSeat> seats) {
+public record TownView(Phase phase, int day, int night, int votesNeeded, Integer aboutToDie, List<PublicSeat> seats,
+                       List<ReminderToken> tokens) {
 	/**
 	 * What everyone can see about a seat. Traveller characters are public;
 	 * everyone else's character is not.
@@ -28,6 +30,7 @@ public record TownView(Phase phase, int day, int night, int votesNeeded, Integer
 
 	public TownView {
 		seats = List.copyOf(seats);
+		tokens = List.copyOf(tokens);
 	}
 
 	/** A seat of the circle; empty when there is no such seat. */

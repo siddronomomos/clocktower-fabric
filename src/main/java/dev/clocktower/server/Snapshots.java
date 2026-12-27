@@ -106,7 +106,7 @@ public final class Snapshots {
 	/**
 	 * The Grimoire as the Storyteller shows it to a player whose character looks at it (the Spy, the Widow): every
 	 * seat with its character, alignment and reminder tokens, and the vote, which the Grimoire shows too. In the night
-	 * it says who has died in it; by day, no more of an execution than the town has seen.
+	 * it says who has died in it; by day the living, the dead and the mark are as the town has seen them.
 	 */
 	static Snapshot.ShownGrimoire shownGrimoire(Controller.Session session) {
 		Game game = session.game;
@@ -139,7 +139,7 @@ public final class Snapshots {
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
 		return new Snapshot.Player(town.phase(), town.day(), town.night(), town.votesNeeded(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), town.aboutToDie(), session.table, seat.id(),
-			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), tokens(view.publicTokens()), notes.guesses(),
+			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), tokens(town.tokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.timer(),
 			session.nightHelper.cards(seat.id()),
 			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,

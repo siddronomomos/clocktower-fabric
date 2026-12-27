@@ -105,6 +105,11 @@ public final class VoiceChat implements VoicechatPlugin, VoiceGroups {
 	}
 
 	@Override
+	public boolean uses(UUID player) {
+		return connection(player) != null;
+	}
+
+	@Override
 	public boolean join(UUID player, String key, String name) {
 		VoicechatConnection connection = connection(player);
 		if (connection == null) {

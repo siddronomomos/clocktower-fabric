@@ -78,6 +78,8 @@ final class Day {
 	private String timerName;
 	/** Ticks since this part of the day began. */
 	private int partTicks;
+	/** Whether a day has broken for a town that still watches the last one's execution ({@link #dayBegins}). */
+	private boolean dawnWaits;
 	/** The voting clock, while it runs. */
 	private VoteClock clock;
 	/**
@@ -189,15 +191,30 @@ final class Day {
 	/**
 	 * Dawn or dusk ({@code change}): what the last phase left goes (the voting clock, the counted votes' numbers, the
 	 * hands up to speak). A day begins with discussion, with no timer until the Storyteller sets one. A dusk leaves its part
-	 * and the timer, which are there for as long as it is day for the town.
+	 * and the timer, which are there for as long as it is that day for the town ({@link #dayBegins}).
 	 */
 	void newPhase(PhaseChange change) {
 		wantsToSpeak.clear();
 		clock = null;
 		lastCount = Map.of();
-		if (change instanceof PhaseChange.Dawn) {
-			begin(Part.DISCUSSION, 0);
+		boolean dawn = change instanceof PhaseChange.Dawn;
+		dawnWaits = dawn && game.townIsWatching();
+		if (dawn) {
+			if (!dawnWaits) {
+				begin(Part.DISCUSSION, 0);
+			}
 			game.announce("Talk to anyone, privately or publicly.");
+		}
+	}
+
+	/**
+	 * If a day has broken while the town still watched the last one's execution, it begins: once they have seen how that
+	 * ended, or before that as the Storyteller times it or records a nomination.
+	 */
+	void dayBegins() {
+		if (dawnWaits) {
+			dawnWaits = false;
+			begin(Part.DISCUSSION, 0);
 		}
 	}
 
@@ -206,6 +223,7 @@ final class Day {
 		if (game.phase() != Phase.DAY) {
 			throw new GameRuleException("Nominations happen during the day.");
 		}
+		dayBegins();
 		if (part == Part.NOMINATIONS) {
 			throw new GameRuleException("Nominations are already open.");
 		}
@@ -236,6 +254,7 @@ final class Day {
 		if (seconds < 0 || seconds > 3600) {
 			throw new GameRuleException("Choose a time from 0 to 60 minutes.");
 		}
+		dayBegins();
 		timerTicks = seconds == 0 ? -1 : seconds * VoteClock.TICKS_PER_SECOND;
 		timerTotal = timerTicks;
 		String name = title(part).toLowerCase(Locale.ROOT);
@@ -259,6 +278,7 @@ final class Day {
 	 * now), and one made while the town still talks opens the nominations, with no announcement of its own.
 	 */
 	void nominated() {
+		dayBegins();
 		voteOpened();
 		if (part == Part.DISCUSSION) {
 			begin(Part.NOMINATIONS, settings.get().day().nominationSeconds());
