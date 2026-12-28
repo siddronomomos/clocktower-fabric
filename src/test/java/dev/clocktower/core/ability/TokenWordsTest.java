@@ -10,34 +10,52 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** What the words on a reminder token tell the mod, over the tokens of every official character. */
 class TokenWordsTest {
-	/** The words of every official character's reminder tokens. */
-	private static List<String> official() {
-		return Table.PACK.all().stream().flatMap(r -> Stream.concat(r.reminders().stream(), r.globalReminders().stream()))
-			.distinct().toList();
+	/** A character's reminder token. */
+	private record Token(String source, String words) {
+		private TokenEffect effect() {
+			return TokenWords.effect(words, source);
+		}
+	}
+
+	/** Every official character's reminder tokens. */
+	private static List<Token> official() {
+		return Table.PACK.all().stream().flatMap(r -> Stream.concat(r.reminders().stream(), r.globalReminders().stream())
+			.map(words -> new Token(r.id(), words))).distinct().toList();
 	}
 
 	@Test
 	void theOfficialTokensThatDoSomething() {
 		assertEquals(Map.of("Poisoned", TokenEffect.POISONED, "Drunk", TokenEffect.DRUNK, "Is The Drunk", TokenEffect.DRUNK,
 			"Drunk 3", TokenEffect.DRUNK, "Drunk 2", TokenEffect.DRUNK, "Drunk 1", TokenEffect.DRUNK,
-			"Protected", TokenEffect.PROTECTED, "Safe", TokenEffect.PROTECTED, "Everyone Is Drunk", TokenEffect.OTHERS_DRUNK),
-			official().stream().filter(words -> TokenWords.effect(words) != TokenEffect.NONE)
-				.collect(Collectors.toMap(Function.identity(), TokenWords::effect)));
+			"Safe", TokenEffect.PROTECTED, "Everyone Is Drunk", TokenEffect.OTHERS_DRUNK),
+			official().stream().filter(token -> token.effect() != TokenEffect.NONE)
+				.collect(Collectors.toMap(Token::words, Token::effect, (one, same) -> {
+					assertEquals(one, same);
+					return one;
+				})));
+	}
+
+	/** (The one official token with that word, the Angel's, stops no death. A server's own characters may have one that does.) */
+	@Test
+	void protectedStopsTheDemonUnlessItIsTheAngels() {
+		assertEquals(List.of("angel"), official().stream().filter(token -> token.words().equals("Protected")).map(Token::source).toList());
+		assertEquals(TokenEffect.NONE, TokenWords.effect("Protected", "angel"));
+		assertEquals(TokenEffect.PROTECTED, TokenWords.effect("Protected", "monk"));
+		assertEquals(TokenEffect.PROTECTED, TokenWords.effect("Protected", ""));
 	}
 
 	@Test
 	void onlyTheWholeWordsCountInAnyCase() {
-		assertEquals(TokenEffect.POISONED, TokenWords.effect("POISONED"));
-		assertEquals(TokenEffect.DRUNK, TokenWords.effect("drunk 2"));
+		assertEquals(TokenEffect.POISONED, TokenWords.effect("POISONED", ""));
+		assertEquals(TokenEffect.DRUNK, TokenWords.effect("drunk 2", ""));
 		for (String note : List.of("Drunk 4", "Poisoned?", "Not poisoned", "Poison", "Protect", "")) {
-			assertEquals(TokenEffect.NONE, TokenWords.effect(note), note);
+			assertEquals(TokenEffect.NONE, TokenWords.effect(note, ""), note);
 		}
 	}
 
@@ -47,7 +65,7 @@ class TokenWordsTest {
 		Locale usual = Locale.getDefault();
 		Locale.setDefault(Locale.of("tr"));
 		try {
-			assertEquals(TokenEffect.OTHERS_DRUNK, TokenWords.effect("Everyone Is Drunk"));
+			assertEquals(TokenEffect.OTHERS_DRUNK, TokenWords.effect("Everyone Is Drunk", ""));
 		} finally {
 			Locale.setDefault(usual);
 		}
@@ -93,7 +111,7 @@ class TokenWordsTest {
 				if (suggestion.effect() instanceof Suggestion.PlaceToken token) {
 					String whose = token.sourceRoleId() + ": " + token.label();
 					met.add(whose);
-					assertEquals(token.tokenEffect(), TokenWords.effect(token.label()), whose);
+					assertEquals(token.tokenEffect(), TokenWords.effect(token.label(), token.sourceRoleId()), whose);
 				}
 			}
 		}
@@ -106,8 +124,8 @@ class TokenWordsTest {
 
 	@Test
 	void theOfficialTokensThatSaySomeoneDied() {
-		assertEquals(Set.of("Dead", "Died Today"),
-			official().stream().filter(TokenWords::sayDeath).collect(Collectors.toSet()));
+		assertEquals(Set.of("Dead"),
+			official().stream().map(Token::words).filter(TokenWords::sayDeath).collect(Collectors.toSet()));
 	}
 
 	@Test
@@ -115,7 +133,7 @@ class TokenWordsTest {
 		for (String death : List.of("DEAD", "killed by the Demon", "Dies at dawn", "A quiet death")) {
 			assertTrue(TokenWords.sayDeath(death), death);
 		}
-		for (String none : List.of("Deadly", "Skilled", "About To Die", "Cannot Die", "")) {
+		for (String none : List.of("Deadly", "Skilled", "About To Die", "Cannot Die", "DIED TODAY", "")) {
 			assertFalse(TokenWords.sayDeath(none), none);
 		}
 	}

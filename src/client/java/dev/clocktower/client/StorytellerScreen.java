@@ -8,7 +8,6 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
-import dev.clocktower.core.TokenWords;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
@@ -541,21 +540,15 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/**
-	 * At night, putting the shroud on asks how the player died: the "dead" and "killed" reminder tokens of the
-	 * characters in play (an Imp's "Dead", a Gossip's "Dead"...). The token is placed and the player killed.
-	 * The Storyteller can also kill without a token.
+	 * At night, putting the shroud on asks how the player died: a reminder token of the characters in play
+	 * ({@link Gestures#deathTokens}), or none. The token is placed and the player killed.
 	 */
 	private void pickDeath(int seat) {
 		List<PickerScreen.Option> options = new ArrayList<>();
-		Set<String> seen = new HashSet<>();
-		for (Snapshot.Character c : charactersInPlay()) {
-			String source = c.id();
-			for (String label : c.reminders()) {
-				if (TokenWords.sayDeath(label) && seen.add(source + "|" + label)) {
-					options.add(new PickerScreen.Option(source + "|" + label, label,
-						"From the " + c.name(), null, source));
-				}
-			}
+		for (Gestures.TokenOf token : Gestures.deathTokens(ClientState.state())) {
+			String source = token.character().id();
+			options.add(new PickerScreen.Option(source + "|" + token.words(), token.words(),
+				"From the " + token.character().name(), null, source));
 		}
 		options.add(new PickerScreen.Option("|", "No token, just kill", "Kills the player without a reminder token"));
 		minecraft.setScreenAndShow(new PickerScreen(this, "How did " + seatName(seat) + " die?", options, o -> {
@@ -567,23 +560,6 @@ class StorytellerScreen extends GrimoireScreen {
 			}
 			ClientState.send(new Action.Kill(seat, false));
 		}));
-	}
-
-	/** Every seat's true and believed character, the Drunk by its token, and the Fabled and Loric in play. */
-	private static List<Snapshot.Character> charactersInPlay() {
-		Snapshot s = ClientState.state();
-		List<Snapshot.Character> inPlay = new ArrayList<>();
-		for (Snapshot.Seat other : s.seats()) {
-			if (other.character() != null) {
-				inPlay.add(other.character());
-			}
-			if (other.believes() != null) {
-				inPlay.add(other.believes());
-			}
-		}
-		s.characters().stream().filter(c -> s.inPlay().contains(c.id())).forEach(inPlay::add);
-		inPlay.addAll(s.fabled());
-		return inPlay;
 	}
 
 	/**
@@ -1045,7 +1021,7 @@ class StorytellerScreen extends GrimoireScreen {
 		Snapshot s = ClientState.state();
 		List<Snapshot.Character> everyone = new ArrayList<>(s.bluffs());
 		everyone.addAll(s.characters());
-		TokenPicker.open(this, "Token for " + seatName(seat), charactersInPlay(), everyone,
+		TokenPicker.open(this, "Token for " + seatName(seat), List.copyOf(Gestures.charactersInPlay(s)), everyone,
 			(source, label) -> ClientState.send(new Action.AddToken(seat, label, source)));
 	}
 

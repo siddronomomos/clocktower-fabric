@@ -15,8 +15,10 @@ import dev.clocktower.server.Actor;
 import dev.clocktower.server.Line;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -245,6 +247,34 @@ class GesturesTest {
 				click(state, 1, NOBODY, true, false, false));
 			assertEquals(new Gestures.Does.Send(new Action.Kill(1, true)), click(state, 1, NOBODY, true, false, true).does());
 		}
+	}
+
+	/** The answers offered to how a player died in the night, in a game with these characters. */
+	private static List<String> deathTokens(String script, String... characters) {
+		Table t = Table.inSetup(script, characters);
+		t.controller().start(t.host());
+		return Gestures.deathTokens(t.state()).stream().map(token -> token.character().name() + ": " + token.words()).toList();
+	}
+
+	/** (The Undertaker's, the Godfather's and the Zombuul's "Died Today" notes a death by day: nobody dies of it.) */
+	@Test
+	void howTheyDiedIsAnsweredWithTheTokensOfDeathsAndNoOthers() {
+		assertEquals(List.of("Imp: Dead"), deathTokens("tb", "undertaker", "imp", "washerwoman", "empath", "poisoner"));
+		assertEquals(List.of("Zombuul: Dead", "Godfather: Dead", "Gossip: Dead"),
+			deathTokens("bmr", "zombuul", "godfather", "gossip", "fool", "tealady"));
+	}
+
+	/** (To be put beside a player: the Drunk's as well as the Chef's it holds, the Fabled's, and the Undertaker's note.) */
+	@Test
+	void theTokensToPlaceAreThoseOfEveryCharacterInPlay() {
+		Table t = Table.inSetup("tb", "undertaker", "imp", "washerwoman", "chef", "poisoner");
+		t.act(new Action.AddToken(4, "Is The Drunk", "drunk"));
+		t.act(new Action.AddFabled("angel"));
+		t.controller().start(t.host());
+		Map<String, List<String>> tokens = new HashMap<>();
+		Gestures.charactersInPlay(t.state()).forEach(c -> assertNull(tokens.put(c.name(), c.reminders()), c.name() + " is there once"));
+		assertEquals(Set.of("Undertaker", "Imp", "Washerwoman", "Chef", "Drunk", "Poisoner", "Angel"), tokens.keySet());
+		assertEquals(List.of("Died Today"), tokens.get("Undertaker"));
 	}
 
 	@Test

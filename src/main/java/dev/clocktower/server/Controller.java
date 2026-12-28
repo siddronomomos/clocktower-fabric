@@ -2503,7 +2503,7 @@ public final class Controller {
 			Seat seat = seat(seatId);
 			String sourceId = source == null || source.isBlank() ? "" : character(source).id();
 			String words = requireText(label);
-			ReminderToken token = session.game.placeReminder(sourceId, words, seat.id(), TokenWords.effect(words));
+			ReminderToken token = session.game.placeReminder(sourceId, words, seat.id(), TokenWords.effect(words, sourceId));
 			reply(actor, Line.Kind.FEEDBACK, "Token " + token.id() + " \"" + token.label() + "\" placed on " + seat.name() + ".");
 		});
 	}

@@ -107,6 +107,17 @@ class NightHelperTest {
 		assertEquals(List.of("Kill Player5 (they are protected!)"), toApply());
 	}
 
+	/** The Angel looks after a new player by what happens to whoever kills them: the Demon still can. */
+	@Test
+	void theAngelsProtectedStopsNoDeath() {
+		controller.handleAction(host, new Action.AddFabled("angel"));
+		controller.handleAction(host, new Action.AddToken(5, "Protected", "angel"));
+		controller.next(host);
+		controller.next(host); // night 2
+		controller.handleAction(host, new Action.WorkOut(4, List.of(5), List.of()));
+		assertEquals(List.of("Kill Player5"), toApply());
+	}
+
 	private String current() {
 		for (var e : state().nightSheet()) {
 			if (e.current()) {

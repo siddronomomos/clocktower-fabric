@@ -4,10 +4,13 @@ import dev.clocktower.action.Action;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.core.TokenWords;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -622,6 +625,35 @@ public final class Gestures {
 			menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
 		}
 		return menu;
+	}
+
+	/** A character's reminder token, to put beside a player. */
+	public record TokenOf(Snapshot.Character character, String words) {
+	}
+
+	/**
+	 * What the Storyteller may answer when asked how a player died in the night ({@link Does.Ask}): the tokens of the
+	 * characters in play that say so (an Imp's "Dead", a Gossip's "Dead"...), each once.
+	 */
+	public static List<TokenOf> deathTokens(Snapshot state) {
+		return charactersInPlay(state).stream().flatMap(character -> character.reminders().stream().distinct()
+			.filter(TokenWords::sayDeath).map(words -> new TokenOf(character, words))).toList();
+	}
+
+	/** Every seat's true and believed character, the Drunk by its token, and the Fabled and Loric in play, each once. */
+	public static Collection<Snapshot.Character> charactersInPlay(Snapshot state) {
+		Map<String, Snapshot.Character> inPlay = new LinkedHashMap<>();
+		for (Snapshot.Seat seat : state.seats()) {
+			for (Snapshot.Character character : Arrays.asList(seat.character(), seat.believes())) {
+				if (character != null) {
+					inPlay.putIfAbsent(character.id(), character);
+				}
+			}
+		}
+		state.characters().stream().filter(character -> state.inPlay().contains(character.id()))
+			.forEach(character -> inPlay.putIfAbsent(character.id(), character));
+		state.fabled().forEach(character -> inPlay.putIfAbsent(character.id(), character));
+		return inPlay.values();
 	}
 
 	/** Which players have which character (the one they truly are, and the one they believe they are). */

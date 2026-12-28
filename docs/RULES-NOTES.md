@@ -144,7 +144,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     worked out again also takes back what it suggested the last time and still waits; what was applied stays.
     (`AbilityRunner.resolveNight`, `NightHelper.open`)
 37. **Protection** stops the Demon's kill only; it lasts until dawn. A "kill even if protected" ability ignores it.
-    Executions ignore it. (`ActionAbilities.protect`, `demonKill`, `killOnce`)
+    Executions ignore it. The Angel's "Protected" stops no death: it marks the players the Angel looks after.
+    (`ActionAbilities.protect`, `demonKill`, `killOnce`, `TokenWords`)
 38. **Poison** lasts tonight and the following day, ending at dusk. A poisoner's poison also ends as soon as the
     poisoner dies. (`ActionAbilities.poison`)
 39. **Becoming the Demon** (`inheritDemon`) counts the players alive at the moment the Demon died, including the Demon
