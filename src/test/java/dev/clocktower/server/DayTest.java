@@ -93,7 +93,7 @@ class DayTest {
 	@Test
 	void aDayBeginsWithADiscussionThatHasNoTimerUntilTheStorytellerSetsOne() {
 		assertTrue(opening.contains("Talk to anyone, privately or publicly."));
-		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, -1), day.timer());
+		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, -1, false), day.timer());
 		assertEquals("Discussion", day.text());
 		assertNull(day.bar(), "nothing is timed");
 		assertEquals(Collections.nCopies(5, new Event.Second()), ticks(100), "a second at a time, and nothing else");
@@ -101,7 +101,7 @@ class DayTest {
 		day.setTimer(75);
 		assertEquals(List.of("1:15 left for discussion."), told());
 		ticks(1);
-		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, 75), day.timer(), "seconds are rounded up");
+		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, 75, false), day.timer(), "seconds are rounded up");
 		assertEquals("Discussion 1:15", day.text());
 		assertEquals(new Controller.Bar("Discussion 1:15", 1499 / 1500f, "discussion"), day.bar());
 	}
@@ -116,7 +116,7 @@ class DayTest {
 		assertEquals(Collections.nCopies(9, new Event.Second()), rest.subList(0, rest.size() - 1));
 		assertEquals(List.of("Time's up.", "Nominations are open (5 minutes). Take your seats."), told());
 		assertTrue(day.nominationsOpen());
-		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 300), day.timer());
+		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 300, false), day.timer());
 	}
 
 	@Test
@@ -151,7 +151,7 @@ class DayTest {
 		game.nominate(seat(1), seat(2));
 		told();
 		day.nominated();
-		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 300), day.timer(), "a nomination ends the discussion");
+		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 300, false), day.timer(), "a nomination ends the discussion");
 		assertEquals(List.of(), told(), "no announcement of its own: the nomination says it");
 		assertFalse(day.wantsToSpeak(seat(3)), "a raised hand is a vote now");
 
@@ -159,7 +159,7 @@ class DayTest {
 		day.setTimer(60);
 		game.nominate(seat(3), seat(4));
 		day.nominated();
-		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 60), day.timer(), "nominations were open already: their time goes on");
+		assertEquals(new DayTimer(DayTimer.Part.NOMINATIONS, 60, false), day.timer(), "nominations were open already: their time goes on");
 	}
 
 	@Test
@@ -230,7 +230,7 @@ class DayTest {
 		assertEquals("Nominations happen during the day.", nominations.getMessage());
 
 		next(); // day 2
-		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, -1), day.timer());
+		assertEquals(new DayTimer(DayTimer.Part.DISCUSSION, -1, false), day.timer());
 	}
 
 	@Test
@@ -252,11 +252,13 @@ class DayTest {
 		game.execute(seat(2), true);
 		game.townWatches(true);
 		DayTimer watched = day.timer();
+		assertTrue(watched.still(), "nor does it run on by itself on their screens");
 		Controller.Bar bar = day.bar();
 		assertEquals(List.of(), ticks(300), "neither ten seconds left nor the end of the discussion");
 		assertEquals(watched, day.timer());
 		assertEquals(bar, day.bar());
 		game.townWatches(false);
+		assertEquals(new DayTimer(watched.part(), watched.seconds(), false), day.timer());
 		assertEquals(List.of(new Event.TenSecondsLeft(), new Event.Second()), ticks(1), "it goes on from there");
 	}
 
@@ -268,7 +270,7 @@ class DayTest {
 		next(); // dusk
 		game.townWatches(true);
 		assertEquals(Phase.NIGHT, game.phase());
-		assertEquals(nominations, day.timer(), "to them it is still day");
+		assertEquals(new DayTimer(nominations.part(), nominations.seconds(), true), day.timer(), "to them it is still day");
 		assertNotNull(day.bar());
 		game.townWatches(false);
 		assertNull(day.timer());

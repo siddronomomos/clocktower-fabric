@@ -867,8 +867,13 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		}
 	}
 
-	/** The part of the day, and its seconds left (-1: no limit). */
-	record DayTimer(Part part, int seconds) {
+	/**
+	 * The part of the day, and its seconds left.
+	 *
+	 * @param seconds -1 for no limit
+	 * @param still   whether they stand still now: while everyone watches an execution
+	 */
+	record DayTimer(Part part, int seconds, boolean still) {
 		public enum Part {
 			DISCUSSION,
 			NOMINATIONS

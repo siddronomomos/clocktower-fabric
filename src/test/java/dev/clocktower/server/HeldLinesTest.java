@@ -264,15 +264,23 @@ class HeldLinesTest {
 			Controller.Bar bar = controller.timerBar();
 			Stage.View square = stage.square;
 			clicked.click().run();
+			// The one thing the players hear is that the day's timer stands still, for as long as they watch.
+			List<List<Snapshot>> watching = town.stream().map(who -> chat.states(who.id())).toList();
+			assertEquals(before.getLast(), watching.getLast(), "not even that, for whoever isn't in the game");
+			for (int who = 0; who < town.size() - 1; who++) {
+				assertEquals(before.get(who).size() + 1, watching.get(who).size(), what);
+				assertEquals(before.get(who).getLast().toString().replace("still=false", "still=true"), watching.get(who).getLast().toString(), what);
+				assertTrue(watching.get(who).getLast().dayTimer().still(), what);
+			}
 			for (int i = 0; i < 100; i++) {
 				controller.tick();
-				assertEquals(before, town.stream().map(who -> chat.states(who.id())).toList(), what);
+				assertEquals(watching, town.stream().map(who -> chat.states(who.id())).toList(), what);
 				assertEquals(bar, controller.timerBar(), what);
 				assertEquals(square, stage.square, what);
 			}
 			stage.showing = false;
 			controller.tick();
-			assertNotEquals(before, town.stream().map(who -> chat.states(who.id())).toList(), what);
+			assertNotEquals(watching, town.stream().map(who -> chat.states(who.id())).toList(), what);
 		});
 	}
 
@@ -312,7 +320,8 @@ class HeldLinesTest {
 		controller.circle(p(3));
 		assertTrue(chat.texts(p(3).id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 1, "));
 		assertEquals(1, chat.lastState(p(3).id()).day());
-		assertEquals(timer, chat.lastState(p(3).id()).dayTimer(), "the last day's timer stands");
+		assertFalse(timer.still());
+		assertEquals(new Snapshot.DayTimer(timer.part(), timer.seconds(), true), chat.lastState(p(3).id()).dayTimer(), "the last day's timer stands");
 		assertEquals(bar, controller.timerBar());
 		controller.circle(host);
 		assertTrue(chat.texts(host.id(), Line.Kind.HEADER).getLast().startsWith("The circle (day 2, "));

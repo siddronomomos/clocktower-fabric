@@ -90,11 +90,11 @@ public final class ClientState {
 	 * the server sent; -1 for no time limit or outside the day.
 	 */
 	public static int daySecondsLeft() {
-		int seconds = state.dayTimer() == null ? -1 : state.dayTimer().seconds();
-		if (seconds < 0) {
+		Snapshot.DayTimer timer = state.dayTimer();
+		if (timer == null || timer.seconds() < 0) {
 			return -1;
 		}
-		return Math.max(0, seconds - (int) ((System.currentTimeMillis() - dayTimerChangedAt) / 1000));
+		return timer.still() ? timer.seconds() : Math.max(0, timer.seconds() - (int) ((System.currentTimeMillis() - dayTimerChangedAt) / 1000));
 	}
 
 	/** The game as this client knows it. */

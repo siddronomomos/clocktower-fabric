@@ -74,7 +74,7 @@ final class Day {
 	private final Game game;
 	private final Supplier<Settings> settings;
 
-	/** The part of the day; null before the first. In the night it is the last day's: nothing is timed then ({@link #tick}). */
+	/** The part of the day; null before the first day. In the night it is the last day's: nothing is timed then ({@link #tick}). */
 	private Part part;
 	/** Ticks left on the timer: -1 for no time limit, 0 once the time is up. */
 	private int timerTicks = -1;
@@ -111,11 +111,16 @@ final class Day {
 	 * isn't day for the town.
 	 */
 	Snapshot.DayTimer timer() {
-		return isDay() ? dayTimer() : null;
+		return isDay() ? timer(standsStill()) : null;
 	}
 
-	private Snapshot.DayTimer dayTimer() {
-		return new Snapshot.DayTimer(part, secondsLeft());
+	private Snapshot.DayTimer timer(boolean still) {
+		return part == null ? null : new Snapshot.DayTimer(part, secondsLeft(), still);
+	}
+
+	/** Whether the day's timer waits: while they watch an execution. */
+	private boolean standsStill() {
+		return game.townIsWatching();
 	}
 
 	/** The same for everyone else's. */
@@ -217,7 +222,7 @@ final class Day {
 	 */
 	void newPhase(PhaseChange change) {
 		if (change instanceof PhaseChange.Dusk && asItWas == null) {
-			asItWas = new Seen(dayTimer(), text(), timerBar(), voteNumbers(), new LinkedHashSet<>(wantsToSpeak));
+			asItWas = new Seen(timer(true), text(), timerBar(), voteNumbers(), new LinkedHashSet<>(wantsToSpeak));
 		}
 		wantsToSpeak.clear();
 		clock = null;
@@ -382,7 +387,7 @@ final class Day {
 	}
 
 	private void tickTimer(List<Event> events) {
-		if (!isDay() || game.townIsWatching()) {
+		if (!isDay() || standsStill()) {
 			return;
 		}
 		partTicks++;
