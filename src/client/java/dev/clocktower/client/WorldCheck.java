@@ -93,6 +93,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			deathsInTheNight();
 			twoDeathsInOneNight();
 			ownExecutionAndRevival();
+			aSecretVote();
 			seatsAndAHomeByHand();
 			following();
 			nightRow();
@@ -468,6 +469,40 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		expectMode(me, "adventure", "after their revival");
 		expectSeated(me, true, "back in their seat after their revival");
 		onController(c -> c.next(STORYTELLER)); // night, as the rest expects
+	}
+
+	/** A secret vote: from when its clock starts until it is over, this player's screen is dark, with their own hand on it. */
+	private void aSecretVote() {
+		onController(c -> {
+			c.next(STORYTELLER); // day
+			c.handleAction(STORYTELLER, new Action.Assign(seatOfBot(6), "organgrinder"));
+			c.nominate(STORYTELLER, seatOfBot(1), seatOfBot(2));
+			c.vote(bots.get(2), true);
+			c.vote(bots.get(3), true);
+		});
+		context.waitTicks(20);
+		shot("29f-secret-vote");
+		onController(c -> c.startClock(STORYTELLER));
+		context.waitTicks(20);
+		if (!context.computeOnClient(client -> client.gui.screen() instanceof EyesClosedScreen)) {
+			findings.add("the clock of a secret vote has started, but the player's screen isn't dark");
+		}
+		context.getInput().pressKey(InputConstants.KEY_SPACE);
+		context.waitTicks(5);
+		if (!context.computeOnClient(client -> ClientState.state().vote() != null && ClientState.state().vote().myHand())) {
+			findings.add("in the dark of a secret vote, the space bar didn't raise the player's hand");
+		}
+		context.takeScreenshot("29g-eyes-closed");
+		context.waitFor(client -> ClientState.state().vote() == null, 600);
+		context.waitTicks(3);
+		if (context.computeOnClient(client -> client.gui.screen() != null)) {
+			findings.add("the secret vote is over, but the player's screen is still dark");
+		}
+		onController(c -> {
+			c.handleAction(STORYTELLER, new Action.Mark(null));
+			c.handleAction(STORYTELLER, new Action.Assign(seatOfBot(6), "chef"));
+			c.next(STORYTELLER); // night again
+		});
 	}
 
 	/**

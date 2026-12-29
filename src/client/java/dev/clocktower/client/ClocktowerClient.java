@@ -78,6 +78,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			// (What is put before them waits for one that is still to begin, too.)
 			boolean inAShow = ClientState.inAShow();
 			NightCardsScreen.tick(client, inAShow);
+			EyesClosedScreen.tick(client);
 		});
 
 		HudElementRegistry.addLast(ClocktowerMod.id("hud"), HudOverlay::extractRenderState);

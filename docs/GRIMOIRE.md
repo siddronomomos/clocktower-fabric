@@ -131,10 +131,10 @@ that night waits for the end of the show.
 **A secret vote.** While an **Organ Grinder**'s ability works, a vote for an execution is secret by itself: at the end
 of the box's first line *Secret* is ticked. A click switches it, for this vote, until you start the clock; every hand
 comes down then, and everyone is told. Your grimoire shows the hands and the count as ever. The town has neither, in no
-grimoire, in the chat, in the square or by a sound: each player learns only of their own hand. Whom the vote marked is
-yours alone until dusk (*Ann is marked for execution (secret)*), and so is a ghost vote spent in it, which its player
-knows of. An exile is never secret. A Butler's hand counts only with their master's up: your line in the chat says so
-when it doesn't.
+grimoire, in the chat, in the square or by a sound: each player learns only of their own hand. From the start of the
+clock to its end their screen is dark, with their own hand on it. Whom the vote marked is yours alone until dusk (*Ann
+is marked for execution (secret)*), and so is a ghost vote spent in it, which its player knows of. An exile is never
+secret. A Butler's hand counts only with their master's up: your line in the chat says so when it doesn't.
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens
@@ -451,6 +451,8 @@ have typed stays when the window changes size.
   (under the table in a small window; your hand item does the same). Once the clock reaches you, your vote is locked in.
   Dead, you are told that this is your one vote: it is spent if your hand is up when the clock reaches you. The space
   bar raises and lowers your hand too.
+- **A secret vote** is dark: from when the clock starts until it is over all you see is your own hand. Click it, or
+  press the space bar, to raise or lower it, until the clock has passed you.
 - **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival, the end of the game), with any
   box over it, so that you see it. Open it again when you like: it stays open then, though another show may follow at
   once.
