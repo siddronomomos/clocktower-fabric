@@ -52,6 +52,10 @@ public sealed interface Action {
 	record MyBluff(int slot, @Nullable String character) implements Action {
 	}
 
+	/** A player puts the Grimoire they were sent with this message into their own grimoire. */
+	record CopyToMyGrimoire(int message) implements Action {
+	}
+
 	/** A reminder token in a player's own grimoire: a character's (source), or a custom one. */
 	record AddNote(int seat, String label, @Nullable String source) implements Action {
 	}

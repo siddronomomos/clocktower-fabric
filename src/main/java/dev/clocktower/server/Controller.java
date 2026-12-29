@@ -549,12 +549,11 @@ public final class Controller {
 		run(actor, () -> {
 			requireSeat(actor);
 			session.game.seat(seatId);
-			String id = characterId == null || characterId.isBlank() ? null : character(characterId).id();
-			session.notesOf(actor.id()).guess(seatId, id);
+			session.notesOf(actor.id()).guess(seatId, noted(characterId));
 		});
 	}
 
-	/** A character as the screens have it; null for none. */
+	/** A character a player notes down; null for none. */
 	private Snapshot.Character noted(String characterId) {
 		return characterId == null || characterId.isBlank() ? null : Snapshots.character(character(characterId));
 	}
@@ -563,8 +562,7 @@ public final class Controller {
 	public void myBluff(Actor actor, int slot, String characterId) {
 		run(actor, () -> {
 			requireSeat(actor);
-			String id = characterId == null || characterId.isBlank() ? null : character(characterId).id();
-			session.notesOf(actor.id()).bluff(slot, id);
+			session.notesOf(actor.id()).bluff(slot, noted(characterId));
 		});
 	}
 
@@ -1468,6 +1466,18 @@ public final class Controller {
 	/** What they put together on their screen has been taken: until they are told, it stays there. */
 	private void taken(Actor actor) {
 		opening.add(() -> messenger.open(actor.id(), "sent", -1));
+	}
+
+	/** A player puts the Grimoire they were sent into their own grimoire: only their own notes change. */
+	public void copyToMyGrimoire(Actor actor, int message) {
+		run(actor, () -> {
+			Seat seat = requireSeat(actor);
+			Snapshot.GrimoireCopy copy = session.messages.grimoire(seat, message);
+			// (Someone may have left since.)
+			session.notesOf(actor.id()).take(copy.withSeats(copy.seats().stream()
+				.filter(copied -> session.game.findSeat(copied.id()).isPresent()).toList()), seat.id());
+			reply(actor, Line.Kind.FEEDBACK, "It is in your grimoire now.");
+		});
 	}
 
 	/**

@@ -7,8 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What a seat's token shows in someone's grimoire. In the Grimoire that is who the player truly is; in a player's own,
- * what they know of themself and guess of the others; to someone outside the game, only who has been revealed.
+ * What a seat's token shows in someone's grimoire. In the Grimoire, and in a copy of it, that is who the player truly is;
+ * in a player's own, what they know of themself and guess of the others; to someone outside the game, only who has been
+ * revealed.
  *
  * @param character the character whose icon is on it; null for none
  * @param second    a second, smaller icon: the character they believe they are, or held while they were really another;
@@ -85,13 +86,13 @@ record SeatLook(Snapshot.Character character, Snapshot.Character second, Team te
 			Team team = told != null ? told : Icons.usualTeam(own);
 			return new SeatLook(own, null, team, ring(team == null ? Team.GOOD : team), own == null ? "You" : own.name(), chips, faceDown);
 		}
-		String guess = state.guesses().get(id);
+		Snapshot.Guess guess = state.guesses().get(id);
 		if (guess == null) {
 			return new SeatLook(null, null, null, NONE, "", chips, faceDown);
 		}
-		// (A guess says nothing of their side.)
-		Snapshot.Character character = state.characters().stream().filter(one -> one.id().equals(guess)).findFirst().orElse(null);
-		return new SeatLook(character, null, null, NONE, (character == null ? guess : character.name()) + "?", chips, faceDown);
+		// (A guess says nothing of their side, unless it came with a copy of the Grimoire.)
+		String label = guess.character().name() + (guess.team() == null ? "" : ", " + guess.team().displayName()) + "?";
+		return new SeatLook(guess.character(), null, guess.team(), ring(guess.team()), label, chips, faceDown);
 	}
 
 	/** As anyone may see it: nothing, until the Storyteller has revealed them. */

@@ -82,8 +82,8 @@ final class PlayerScreen extends GrimoireScreen {
 
 	@Override
 	Snapshot.Character bluffAt(int slot) {
-		List<String> mine = state().myBluffs();
-		return slot < mine.size() && mine.get(slot) != null ? Icons.characterById(mine.get(slot)) : null;
+		List<Snapshot.Character> mine = state().myBluffs();
+		return slot < mine.size() ? mine.get(slot) : null;
 	}
 
 	@Override

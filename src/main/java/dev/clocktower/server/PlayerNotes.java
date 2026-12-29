@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -19,8 +20,9 @@ public final class PlayerNotes {
 	 * A reminder token next to a seat in this player's grimoire.
 	 *
 	 * @param source the character it belongs to (its icon is shown), or "" for a custom token
+	 * @param copied whether it came with a copy of the Grimoire: the next copy takes its place
 	 */
-	public record Note(int id, int seatId, String label, String source) {
+	public record Note(int id, int seatId, String label, String source, boolean copied) {
 	}
 
 	public static final int MAX_NOTES = 200;
@@ -29,17 +31,17 @@ public final class PlayerNotes {
 	/** How many bluff tokens a player's grimoire has room for, like the Demon's three. */
 	public static final int BLUFFS = 3;
 
-	private final Map<Integer, String> guesses = new LinkedHashMap<>();
-	private final String[] bluffs = new String[BLUFFS];
+	private final Map<Integer, Snapshot.Guess> guesses = new LinkedHashMap<>();
+	private final Snapshot.Character[] bluffs = new Snapshot.Character[BLUFFS];
 	private final List<Note> notes = new ArrayList<>();
 	private int nextId = 1;
 
-	/** Marks which character this player thinks a seat has, or clears it with null. */
-	public void guess(int seatId, String characterId) {
-		if (characterId == null || characterId.isBlank()) {
+	/** Marks which character this player thinks a seat has, or clears it with null. A guess says nothing of their side. */
+	public void guess(int seatId, Snapshot.Character character) {
+		if (character == null) {
 			guesses.remove(seatId);
 		} else {
-			guesses.put(seatId, characterId);
+			guesses.put(seatId, new Snapshot.Guess(character, null));
 		}
 	}
 
@@ -56,16 +58,43 @@ public final class PlayerNotes {
 		if (notes.size() >= MAX_NOTES) {
 			throw new GameRuleException("You have too many notes; remove some first.");
 		}
-		Note note = new Note(nextId++, seatId, text.length() > MAX_LABEL ? text.substring(0, MAX_LABEL) : text,
-			source == null ? "" : source);
+		Note note = new Note(nextId++, seatId, shortened(text), source == null ? "" : source, false);
 		notes.add(note);
 		return note;
+	}
+
+	/**
+	 * Puts a copy of the Grimoire into this player's own: the character and the side of every other player who has one in
+	 * it, its reminder tokens in place of those an earlier copy brought, and its bluffs if it has any. The tokens they put
+	 * down themselves stay, and so does what they know of themselves.
+	 *
+	 * @param own the seat of whose grimoire this is
+	 */
+	public void take(Snapshot.GrimoireCopy copy, int own) {
+		// (A public token lies on every player's table already.)
+		List<Snapshot.Token> tokens = copy.seats().stream().flatMap(seat -> seat.tokens().stream()).filter(token -> !token.isPublic()).toList();
+		List<Note> theirs = notes.stream().filter(note -> !note.copied()).toList();
+		if (theirs.size() + tokens.size() > MAX_NOTES) {
+			throw new GameRuleException("There is no room for its reminder tokens: remove some of yours first.");
+		}
+		copy.seats().stream().filter(seat -> seat.id() != own && seat.character() != null)
+			.forEach(seat -> guesses.put(seat.id(), new Snapshot.Guess(seat.character(), seat.team())));
+		notes.retainAll(theirs);
+		tokens.forEach(token -> notes.add(new Note(nextId++, token.seat(), shortened(token.label()), token.source(), true)));
+		for (int slot = 0; slot < BLUFFS && !copy.bluffs().isEmpty(); slot++) {
+			bluff(slot, slot < copy.bluffs().size() ? copy.bluffs().get(slot) : null);
+		}
+	}
+
+	private static String shortened(String label) {
+		return label.length() > MAX_LABEL ? label.substring(0, MAX_LABEL) : label;
 	}
 
 	public void move(int noteId, int seatId) {
 		for (int i = 0; i < notes.size(); i++) {
 			if (notes.get(i).id() == noteId) {
-				notes.set(i, new Note(noteId, seatId, notes.get(i).label(), notes.get(i).source()));
+				Note note = notes.get(i);
+				notes.set(i, new Note(noteId, seatId, note.label(), note.source(), note.copied()));
 				return;
 			}
 		}
@@ -82,19 +111,19 @@ public final class PlayerNotes {
 	 * Puts a character in one of the player's three bluff places (or empties it with null): characters they were
 	 * shown as not in play, or mean to claim. Only they see them.
 	 */
-	public void bluff(int slot, String characterId) {
+	public void bluff(int slot, Snapshot.Character character) {
 		if (slot < 0 || slot >= BLUFFS) {
 			throw new GameRuleException("There are " + BLUFFS + " bluff places.");
 		}
-		bluffs[slot] = characterId == null || characterId.isBlank() ? null : characterId;
+		bluffs[slot] = character;
 	}
 
 	/** The three bluff places, in order; an empty one is null. */
-	public List<String> bluffs() {
+	public List<Snapshot.Character> bluffs() {
 		return Collections.unmodifiableList(Arrays.asList(bluffs));
 	}
 
-	public Map<Integer, String> guesses() {
+	public Map<Integer, Snapshot.Guess> guesses() {
 		return Collections.unmodifiableMap(guesses);
 	}
 

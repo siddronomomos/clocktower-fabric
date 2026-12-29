@@ -252,7 +252,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     previous Storyteller returns as someone outside the game. (`Controller.takeOver`)
 62. **A substitute gets the seat as it is:** character, alignment, alive or dead, votes and the private messages the seat
     has received, tonight's among them (one that waited for whoever was away opens for them). The person who left keeps
-    nothing. The Storyteller can't be a substitute. Private guesses and notes
+    nothing. The Storyteller can't be a substitute. Private guesses and notes (also those copied from the Grimoire)
     belong to a person, so the substitute starts with none. (`Controller.substitute`)
 63. **The Grimoire is shown on screen, and only to a character that looks at it** (the official data says so of the Spy,
     the Widow and the Apprentice), at night. What the player gets is a copy: every seat's character, alignment, deaths
@@ -260,7 +260,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     it. Nothing of the Storyteller's own work (prompts, suggestions, messages) is in it, nor in what order the tokens
     were laid down. It can't be taken away; it goes at dawn. The official jinxes (the Magician, the Poppy Grower, being
     the Alchemist) are named to the Storyteller, who changes the copy or doesn't show it: nothing is taken out by itself.
-    (`SpecialCards.looksAtGrimoire`, `Snapshots.grimoireCopy`, `GrimoireCopies`)
+    A player can copy it into their own grimoire; what they know of themselves stays. (`SpecialCards.looksAtGrimoire`,
+    `Snapshots.grimoireCopy`, `GrimoireCopies`, `PlayerNotes.take`)
 
 ## Art
 
@@ -268,7 +269,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     it sends them once to each client, which checks them again (PNG, at most 64 pixels a side, 16 KB each, 2,000
     icons). (`Icons`, `IconPack`)
 65. **An icon's colour never tells a player anything new.** The Storyteller's grimoire colours icons by true alignment.
-    A player sees their own icon in their own alignment, and every guess in the neutral version. (`SeatLook`)
+    A player sees their own icon in their own alignment, and every guess in the neutral version, but for what came with a
+    copy of the Grimoire, which told them the side. (`SeatLook`)
 66. **A character with no icon uses its type's icon**, then the generic one. (`IconPack.candidates`)
 67. **Every reminder token belongs to a character and shows its icon**, in its usual colours. A custom token belongs to
     no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as
@@ -401,8 +403,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the art covers a whole number of screen pixels, so it never blurs. (`Icons.crispSize`)
 82. **A hand-designed icon shows its alignment by its outline:** blue for good, red for evil, near-black for neutral.
     The object inside keeps its own colours. This is the mod's choice, and #65 still holds: a player sees their own
-    icon in their own alignment and every guess in the neutral version. The few thin lines drawn as *ink* (a wheel's
-    spokes, steam, a pair of scales' chains) take the outline's colour too. (The icons in `textures/character`.)
+    icon in their own alignment and every guess of their own in the neutral version. The few thin lines drawn as *ink*
+    (a wheel's spokes, steam, a pair of scales' chains) take the outline's colour too. (The icons in
+    `textures/character`.)
 83. **The Drunk is never dealt.** A character that only believes it is a Townsfolk (`believesTownsfolk`: the Drunk)
     is chosen like an Outsider, but nobody is handed its token: one more Townsfolk is dealt,
     and one of the Townsfolk gets its reminder token. That player holds the Townsfolk, is told they are it, and their

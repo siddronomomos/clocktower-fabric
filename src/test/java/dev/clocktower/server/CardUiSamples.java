@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
+import dev.clocktower.snapshot.Snapshot;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -106,6 +107,10 @@ class CardUiSamples {
 		Actor spy = t.players().get(1);
 		write("c4-player-cards-showngrimoire.json", t.chat(), spy.id());
 		write("c5-player-cards-mycards.json", t.chat(), spy.id());
+		Snapshot own = t.chat().lastState(spy.id());
+		t.controller().handleAction(spy, new Action.CopyToMyGrimoire(own.nightMessages().getFirst().id()));
+		write("c6-player-cards-closed.json", t.chat(), spy.id());
+		assertEquals(7, t.chat().lastState(spy.id()).guesses().size(), "everyone's character but their own");
 
 		// The Widow's step is the Storyteller's to run: the Grimoire is one of its buttons.
 		t = SeatedGame.of("tb", "washerwoman", "widow", "chef", "imp", "empath", "butler", "saint");

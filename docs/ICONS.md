@@ -9,9 +9,9 @@ server and you can change any of them.
 
 | File | Size | Used for |
 |---|---|---|
-| `<id>_g.png` | 16×16 | Good (blue): a good player, in the Storyteller's grimoire and your own seat |
+| `<id>_g.png` | 16×16 | Good (blue): a good player, in the Storyteller's grimoire, on your own seat, and in a copy of the Grimoire or what came with one |
 | `<id>_e.png` | 16×16 | Evil (red): an evil player, the same way |
-| `<id>_n.png` | 16×16 | Neutral (a dark outline): your guesses about others, Fabled and Loric |
+| `<id>_n.png` | 16×16 | Neutral (a dark outline): your own guesses about others, Fabled and Loric |
 
 `<id>` is the character's id: lower case, letters and digits only (`fortuneteller`). There are icons for every official
 character. The Fabled and the Loric take no side, so they have only the `_n` file. A character without icons of

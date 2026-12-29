@@ -1,16 +1,20 @@
 package dev.clocktower.client;
 
+import dev.clocktower.action.Action;
+import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * The Grimoire as it was sent to a player whose character looks at it (a Spy, a Widow): on their own screen, or on the
- * Storyteller's, who looks back at what they sent. It is only looked at, and it closes when its message goes, at dawn.
+ * The Grimoire as it was sent to a player whose character looks at it (a Spy, a Widow): on their own screen, where they
+ * can put it into their own grimoire; or on the Storyteller's, who looks back at what they sent. It is only looked at, and
+ * it closes when its message goes, at dawn.
  */
 final class SentGrimoireScreen extends GrimoireCopyScreen {
 	private final int message;
@@ -51,6 +55,9 @@ final class SentGrimoireScreen extends GrimoireCopyScreen {
 		text(sentTo == null ? "As the Storyteller sent it to you." : "As you sent it to " + seatName(sentTo) + ".", WHITE);
 		bluffs(copy.bluffs().stream().map(TokenButton.Token::of).toList());
 		backButton("Back");
+		if (sentTo == null) {
+			quick("Copy to my grimoire", CtButton.Style.PRIMARY, this::copyToMine);
+		}
 	}
 
 	@Override
@@ -63,6 +70,23 @@ final class SentGrimoireScreen extends GrimoireCopyScreen {
 	@Override
 	protected String selfTitle() {
 		return sentTo == null ? "Shown to you" : "Sent to " + seatName(sentTo);
+	}
+
+	/** Their guesses and bluffs give way to what is in the copy: with any of their own to lose, it asks first. */
+	private void copyToMine() {
+		Snapshot own = ClientState.state();
+		if (own.guesses().isEmpty() && own.myBluffs().stream().allMatch(Objects::isNull)) {
+			copyNow();
+			return;
+		}
+		minecraft.setScreenAndShow(new PickerScreen(this, "Replace your guesses?", List.of(new PickerScreen.Option("copy", "Copy to my grimoire",
+			"Your guesses and bluffs give way to these. Your own reminder tokens stay")), copy -> copyNow()));
+	}
+
+	/** Theirs opens, to see it there. */
+	private void copyNow() {
+		ClientState.send(new Action.CopyToMyGrimoire(message));
+		minecraft.setScreenAndShow(forRole());
 	}
 
 	@Override

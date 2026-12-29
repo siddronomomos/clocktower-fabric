@@ -190,7 +190,8 @@ class GrimoireSyncTest {
 		controller.handleAction(p(1), new Action.AddNote(3, "claims Ravenkeeper", ""));
 		controller.handleAction(p(1), new Action.AddNote(5, "trust", null));
 		var mine = stateOf(p(1));
-		assertEquals("poisoner", mine.guesses().get(2));
+		assertEquals("Poisoner", mine.guesses().get(2).character().name());
+		assertNull(mine.guesses().get(2).team(), "a guess says nothing of their side");
 		var notes = mine.notes();
 		assertEquals(3, notes.size());
 		assertEquals("poisoner", notes.get(0).source(), "a character's token shows its icon");

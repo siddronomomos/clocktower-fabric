@@ -321,6 +321,12 @@ final class NightMessages {
 		return keep(seat, From.PLAYER, List.of(NightCard.loose(answer)), null);
 	}
 
+	/** The copy of the Grimoire that went with this message to a player. */
+	GrimoireCopy grimoire(Seat seat, int messageId) {
+		return of(seat.id()).stream().filter(message -> message.id() == messageId && message.grimoire() != null).findFirst()
+			.map(NightMessage::grimoire).orElseThrow(() -> new GameRuleException("That Grimoire is gone."));
+	}
+
 	// ======================================================= reading what a screen sent
 
 	private NightCard card(Action.Card card, List<Seat> to) {

@@ -423,7 +423,8 @@ have typed stays when the window changes size.
 ## Player's grimoire
 
 - **Your token** shows the character you've been told, in your alignment's colour. Your ability is in the INFO panel.
-- **Other tokens** show *your* guesses, or a faint "?" when you haven't guessed.
+- **Other tokens** show *your* guesses, or a faint "?" when you haven't guessed. A guess has no side's colour, unless it
+  came with a copy of the Grimoire.
   - **Left-click** a player to guess their character (the Travellers are in a tab of their own).
   - **Right-click** for a menu: *Guess their character…*, *Clear guess*, *Add a reminder token…*.
   - **The faint purple + beside a player** adds one of your own reminder tokens there.
@@ -445,7 +446,9 @@ have typed stays when the window changes size.
   Townsfolk they held as a smaller icon). When the Storyteller shows the result, the winner's name is written in the
   middle of your table.
 - **If you are the Spy or the Widow**, the Storyteller can show you the Grimoire, with the Demon's bluffs. It opens on
-  your screen as it was sent, and a click on its card brings it back until morning.
+  your screen as it was sent, and a click on its card brings it back until morning. **Copy to my grimoire** puts it into
+  your own: everyone's character and side in place of your guesses, its reminder tokens (in place of those of an earlier
+  copy), and its bluffs. Your own reminder tokens stay. If you have guesses or bluffs of your own, it asks first.
 - **What you've been told:** your character, the cards and information the Storyteller has given you, and what you
   answered. New messages open the INFO panel.
 

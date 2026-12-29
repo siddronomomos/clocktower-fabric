@@ -282,8 +282,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** A player's guesses at who is what (seat to character id). */
-	default Map<Integer, String> guesses() {
+	/** A player's guesses at who is what, by seat. */
+	default Map<Integer, Guess> guesses() {
 		return Map.of();
 	}
 
@@ -292,8 +292,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** A player's three bluff places, as character ids; an empty place is null. */
-	default List<String> myBluffs() {
+	/** A player's three bluff places; an empty place is null. */
+	default List<Character> myBluffs() {
 		return List.of();
 	}
 
@@ -344,7 +344,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record Player(Phase phase, int day, int night, int threshold, List<Character> characters, String script,
 	              List<Character> fabled, NightOrder nightOrder, Integer aboutToDie, String table, int seatId,
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
-	              Map<Integer, String> guesses, List<Note> notes, List<String> myBluffs, Vote vote,
+	              Map<Integer, Guess> guesses, List<Note> notes, List<Character> myBluffs, Vote vote,
 	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
 	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching)
 		implements Snapshot {
@@ -893,6 +893,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 
 	/** A player's own character (null until the game starts) and alignment, as they have been told them. */
 	record Me(@SerializedName("char") Character character, Team team) {
+	}
+
+	/** A player's guess at who someone is: their character, and their side where a copy of the Grimoire told it (else null). */
+	record Guess(@SerializedName("char") Character character, Team team) {
 	}
 
 	/** A player's note on a seat. */

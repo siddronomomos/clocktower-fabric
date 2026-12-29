@@ -33,6 +33,7 @@ public final class ActionJson {
 		entry("ping", Action.Ping.class),
 		entry("guess", Action.Guess.class),
 		entry("mybluff", Action.MyBluff.class),
+		entry("grimoire.copy", Action.CopyToMyGrimoire.class),
 		entry("note.add", Action.AddNote.class),
 		entry("note.move", Action.MoveNote.class),
 		entry("note.remove", Action.RemoveNote.class),

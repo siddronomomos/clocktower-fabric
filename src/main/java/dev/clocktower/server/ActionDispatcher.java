@@ -29,6 +29,7 @@ final class ActionDispatcher {
 			case Action.Ping(var seat) -> c.ping(actor, seat);
 			case Action.Guess(var seat, var character) -> c.guess(actor, seat, character);
 			case Action.MyBluff(var slot, var character) -> c.myBluff(actor, slot, character);
+			case Action.CopyToMyGrimoire(var message) -> c.copyToMyGrimoire(actor, message);
 			case Action.AddNote(var seat, var label, var source) -> c.addNote(actor, seat, label, source);
 			case Action.MoveNote(var id, var seat) -> c.moveNote(actor, id, seat);
 			case Action.RemoveNote(var id) -> c.removeNote(actor, id);
