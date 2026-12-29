@@ -26,7 +26,7 @@ import net.minecraft.network.chat.Component;
  * sends them to the server, which checks them, saves the file and applies them at once. A Save with a wrong number in a
  * box is refused here: nothing is sent, and the screen stays open as it is, with the wrong boxes in red.
  */
-final class SettingsScreen extends Screen {
+final class SettingsScreen extends BoxScreen {
 	private static final int FIELD_W = 44;
 	private static final int BLOCK_W = 96;
 	/** How small the note, and what is said of a wrong box, are written. */
@@ -46,7 +46,6 @@ final class SettingsScreen extends Screen {
 	private static final int[] COLOUR_RGB = {0xF9FFFE, 0x9D9D97, 0x474F52, 0x1D1D21, 0x835432, 0xB02E26, 0xF9801D, 0xFED83D, 0x80C71F, 0x5E7C16,
 		0x169C9C, 0x3AB3DA, 0x3C44AA, 0x8932B8, 0xC74EBD, 0xF38BAA};
 
-	private final Screen parent;
 	private final JsonObject settings;
 	private final List<Snapshot.Style> styles;
 	private final List<Snapshot.Style> deathStyles;
@@ -75,8 +74,7 @@ final class SettingsScreen extends Screen {
 	private int noteY;
 
 	SettingsScreen(Screen parent, JsonObject settings, List<Snapshot.Style> styles, List<Snapshot.Style> deathStyles) {
-		super(Component.literal("Clocktower settings"));
-		this.parent = parent;
+		super(parent, "Clocktower settings");
 		this.settings = settings == null ? new JsonObject() : settings;
 		this.styles = styles;
 		this.deathStyles = deathStyles;
@@ -305,13 +303,6 @@ final class SettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!Ui.backdrop(g, parent, width, height, delta)) {
-			super.extractBackground(g, mx, my, delta);
-		}
-	}
-
-	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		int columnW = Math.min(200, (width - 30) / 2);
 		// The box the other dialogs have, its title over a rule (Ui.box: what is in it begins 21 under its top).
@@ -331,16 +322,6 @@ final class SettingsScreen extends Screen {
 			note(g, "Nothing was saved. Change the boxes in red.", "Leave a box empty to keep its old number.", columnW, GrimoireScreen.RED);
 		}
 		super.extractRenderState(g, mx, my, delta);
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		minecraft.setScreenAndShow(parent);
 	}
 
 	/** Opens the settings for the current state, if it has them (Storytellers and hosts). */

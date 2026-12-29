@@ -17,7 +17,6 @@ import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 /**
  * Choosing the characters to deal (key 5 in the Storyteller's grimoire, before the game), in a box over the grimoire
@@ -30,7 +29,7 @@ import net.minecraft.network.chat.Component;
  * <p>The Drunk is chosen like any Outsider but is never dealt: one more Townsfolk is, and one of the Townsfolk gets
  * the Drunk's reminder token. So with the Drunk chosen, the Townsfolk row asks for one more.
  */
-final class CharactersScreen extends Screen {
+final class CharactersScreen extends BoxScreen {
 	/**
 	 * The types, in their order here, each with its colours on this screen's dark box: its name's (the types' colours
 	 * for words on dark, as on the HUD), and the glow round a chosen token, a darker one of the same hue.
@@ -47,15 +46,13 @@ final class CharactersScreen extends Screen {
 	private record Tile(Snapshot.Character character, int x, int y, int size) {
 	}
 
-	private final Screen parent;
 	private final Set<String> chosen = new LinkedHashSet<>();
 	private final List<Tile> tiles = new ArrayList<>();
 	private boolean sorted;
 	private CtButton assign;
 
 	CharactersScreen(Screen parent) {
-		super(Component.literal("Characters"));
-		this.parent = parent;
+		super(parent, "Characters");
 		// What is on the table already is what is chosen to begin with.
 		for (Snapshot.Seat seat : ClientState.state().seats()) {
 			Snapshot.Character character = seat.character();
@@ -201,13 +198,6 @@ final class CharactersScreen extends Screen {
 		refreshAssign();
 	}
 
-	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!Ui.backdrop(g, parent, width, height, delta)) {
-			super.extractBackground(g, mx, my, delta);
-		}
-	}
-
 	private void refreshAssign() {
 		int n = chosen.size() - notDealtChosen();
 		assign.setLabel("Pass out " + n + " character" + (n == 1 ? "" : "s"));
@@ -313,10 +303,7 @@ final class CharactersScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (super.mouseClicked(event, doubleClick)) {
-			return true;
-		}
+	protected boolean clicked(MouseButtonEvent event) {
 		Box b = box();
 		if (!Ui.inside(event.x(), event.y(), b.x(), b.y(), b.w(), b.h())) {
 			// A click beside the box closes it, as in the app.
@@ -334,15 +321,5 @@ final class CharactersScreen extends Screen {
 			}
 		}
 		return false;
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		minecraft.setScreenAndShow(parent);
 	}
 }

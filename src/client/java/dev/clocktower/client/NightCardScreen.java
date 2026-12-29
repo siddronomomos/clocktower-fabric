@@ -14,10 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.network.chat.Component;
 
 /**
  * The night card, from both sides.
@@ -39,7 +36,7 @@ import net.minecraft.network.chat.Component;
  * the same things to answer with. It opens when a card arrives, the player closes it when they like, and they can
  * bring it back all night from their grimoire. When day comes the night's cards are gone.
  */
-final class NightCardScreen extends Screen {
+final class NightCardScreen extends BoxScreen {
 	/** The cards, in the order they are laid out: id, the colour of its back, and the sign drawn large on it. */
 	private static final String[][] CARDS = {
 		{"use_your_ability", "8A5A3A", "?"}, {"make_a_choice", "8A5A3A", "⚖"}, {"not_in_play", "3A6EA8", "✗"},
@@ -65,7 +62,6 @@ final class NightCardScreen extends Screen {
 	private record Piece(PieceKind kind, String value, String label, boolean filledIn) {
 	}
 
-	private final Screen parent;
 	private final boolean storyteller;
 	/** The Storyteller's: the seat being shown the card. */
 	private final int seat;
@@ -84,8 +80,7 @@ final class NightCardScreen extends Screen {
 	private int lastVersion = -1;
 
 	private NightCardScreen(Screen parent, boolean storyteller, int seat) {
-		super(Component.literal("Night card"));
-		this.parent = parent;
+		super(parent, "Night card");
 		this.storyteller = storyteller;
 		this.seat = seat;
 	}
@@ -256,7 +251,7 @@ final class NightCardScreen extends Screen {
 			x += box.getWidth() + 3;
 		}
 		if (card != null || !pieces.isEmpty()) {
-			addRenderableWidget(new Sign(left + w - 18, y - 1, 18, 18, "q_bin", "", Ui.WHITE, this::clear).tip("Empty the message"));
+			addRenderableWidget(new Sign(left + w - 18, y - 1, 18, 18, "q_bin", "", Ui.WHITE, this::clear).saying("Empty the message"));
 		}
 		y += BOX_H + 4;
 
@@ -279,13 +274,13 @@ final class NightCardScreen extends Screen {
 			x = left + (w - (3 * (sw + 8) + 2 * 2)) / 2;
 		}
 		int addW = oneRow ? sw : sw + 8;
-		addRenderableWidget(new Sign(x, y, addW, sh, "q_player", "Player", Ui.WHITE, () -> pickPlayer("A player", this::addPlayer)).tip("Add a player"));
+		addRenderableWidget(new Sign(x, y, addW, sh, "q_player", "Player", Ui.WHITE, () -> pickPlayer("A player", this::addPlayer)).saying("Add a player"));
 		x += addW + 2;
 		addRenderableWidget(new Sign(x, y, addW, sh, "q_character", oneRow ? "Char." : "Character", Ui.WHITE,
-			() -> pickCharacter("A character", this::addCharacter)).tip("Add a character"));
+			() -> pickCharacter("A character", this::addCharacter)).saying("Add a character"));
 		x += addW + 2;
 		addRenderableWidget(new Sign(x, y, addW, sh, "q_custom", "Custom", Ui.WHITE, () -> minecraft.setScreenAndShow(new TextScreen(this,
-			storyteller ? "On the card" : "Your answer", "Any words", "", text -> add(new Piece(PieceKind.WORD, text, text, false))))).tip("Add any words"));
+			storyteller ? "On the card" : "Your answer", "Any words", "", text -> add(new Piece(PieceKind.WORD, text, text, false))))).saying("Add any words"));
 		y += sh + 4;
 
 		if (storyteller) {
@@ -620,17 +615,8 @@ final class NightCardScreen extends Screen {
 	}
 
 	@Override
-	public boolean isPauseScreen() {
+	protected boolean isOverTheGrimoire() {
 		return false;
-	}
-
-	@Override
-	public void onClose() {
-		if (parent == null) {
-			super.onClose();
-		} else {
-			minecraft.setScreenAndShow(parent);
-		}
 	}
 
 	// ------------------------------------------------------------ widgets
@@ -640,20 +626,13 @@ final class NightCardScreen extends Screen {
 		private final String label;
 		private final int colour;
 		private final Snapshot.Character character;
-		private final Runnable remove;
 
 		Box(int x, int y, int w, String label, int colour, Snapshot.Character character, Runnable remove) {
-			super(x, y, w, BOX_H, Component.literal(label));
+			super(x, y, w, BOX_H, label, remove);
 			this.label = label;
 			this.colour = colour;
 			this.character = character;
-			this.remove = remove;
-			setTooltip(Tooltip.create(Component.literal(label + " (click to take it off)")));
-		}
-
-		@Override
-		public void onPress(InputWithModifiers input) {
-			remove.run();
+			tip(label + " (click to take it off)");
 		}
 
 		@Override
@@ -667,24 +646,17 @@ final class NightCardScreen extends Screen {
 		private final String sprite;
 		private final String words;
 		private final int tint;
-		private final Runnable onPress;
 
 		Sign(int x, int y, int w, int h, String sprite, String words, int tint, Runnable onPress) {
-			super(x, y, w, h, Component.literal(words));
+			super(x, y, w, h, words, onPress);
 			this.sprite = sprite;
 			this.words = words;
 			this.tint = tint;
-			this.onPress = onPress;
 		}
 
-		Sign tip(String text) {
-			setTooltip(Tooltip.create(Component.literal(text)));
+		Sign saying(String text) {
+			tip(text);
 			return this;
-		}
-
-		@Override
-		public void onPress(InputWithModifiers input) {
-			onPress.run();
 		}
 
 		@Override
@@ -708,16 +680,11 @@ final class NightCardScreen extends Screen {
 		private final String sign;
 
 		CardButton(int x, int y, int w, int h, String id, String words, int colour, String sign) {
-			super(x, y, w, h, Component.literal(words));
+			super(x, y, w, h, words, () -> pickCard(id));
 			this.id = id;
 			this.words = words;
 			this.colour = colour;
 			this.sign = sign;
-		}
-
-		@Override
-		public void onPress(InputWithModifiers input) {
-			pickCard(id);
 		}
 
 		@Override

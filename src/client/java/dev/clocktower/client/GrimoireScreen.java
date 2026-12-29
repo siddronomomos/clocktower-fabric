@@ -141,9 +141,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 		/** The button of this: greyed, and doing nothing, when it has nothing to do. */
 		CtButton button(int x, int y, int w, int h) {
-			CtButton button = new CtButton(x, y, w, h, label, onPress == null ? () -> { } : onPress).style(style);
-			button.active = onPress != null;
-			return tip == null ? button : button.tooltip(tip);
+			return new CtButton(x, y, w, h, label, onPress).style(style).tooltip(tip);
 		}
 	}
 
@@ -852,7 +850,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 	}
 
-	/** A button in the bar under the circle, always visible: the next step of the game. */
+	/** A button in the bar under the circle, always visible: the next step of the game. With nothing to do it is greyed. */
 	protected void quick(String label, CtButton.Style style, Runnable onPress) {
 		quick.add(new Quick(label, style, onPress, null));
 	}

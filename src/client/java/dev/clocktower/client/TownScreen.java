@@ -9,7 +9,6 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 
 /**
  * The town (key 3 in the Storyteller's grimoire, or the cog): everything that is placed in the world, in one screen.
@@ -25,7 +24,7 @@ import net.minecraft.network.chat.Component;
  * side the house is on. They are kept with the world, so they are set once and are the same for every Storyteller
  * who runs a game there.
  */
-final class TownScreen extends Screen {
+final class TownScreen extends BoxScreen {
 	private static final int ROW = 15;
 	private static final int BUTTON_H = 13;
 	private static final int GREEN = 0xFF7BD88F;
@@ -35,7 +34,6 @@ final class TownScreen extends Screen {
 	private record Hit(int x, int y, int w, int h, Runnable action, List<String> tip) {
 	}
 
-	private final Screen parent;
 	private final List<Hit> hits = new ArrayList<>();
 	/** How far the list is scrolled, and how many more seats it shows: as they were left, the next time it opens. */
 	private static int scroll;
@@ -43,8 +41,7 @@ final class TownScreen extends Screen {
 	private int contentHeight;
 
 	TownScreen(Screen parent) {
-		super(Component.literal("The town"));
-		this.parent = parent;
+		super(parent, "The town");
 	}
 
 	private static Snapshot.Town town() {
@@ -76,6 +73,11 @@ final class TownScreen extends Screen {
 			minecraft.setScreenAndShow(null);
 		}).tooltip("Closes this and marks every door in the world for ten seconds"));
 		addRenderableWidget(new CtButton(x + 3 * (bw + 4), y, bw, 20, "Back", this::onClose));
+	}
+
+	@Override
+	protected boolean isOverTheGrimoire() {
+		return false;
 	}
 
 	@Override
@@ -241,10 +243,7 @@ final class TownScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (super.mouseClicked(event, doubleClick)) {
-			return true;
-		}
+	protected boolean clicked(MouseButtonEvent event) {
 		if (event.y() < listTop() || event.y() >= listBottom()) {
 			return false;
 		}
@@ -261,15 +260,5 @@ final class TownScreen extends Screen {
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
 		scroll = Math.clamp(scroll - (int) (scrollY * ROW * 2), 0, Math.max(0, contentHeight - (listBottom() - listTop())));
 		return true;
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		minecraft.setScreenAndShow(parent);
 	}
 }

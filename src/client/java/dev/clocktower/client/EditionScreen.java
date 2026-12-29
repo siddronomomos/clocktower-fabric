@@ -20,7 +20,7 @@ import net.minecraft.util.FormattedCharSequence;
  * a few words about it and the tables it can be played on. Clicking a script chooses it, with its own table; clicking
  * a table chooses that script on that table. The table is what everyone's grimoire is laid on.
  */
-final class EditionScreen extends Screen {
+final class EditionScreen extends BoxScreen {
 	/** What to say about a script, by a word of its name. The words are the mod's own. */
 	private static final String[][] ABOUT = {
 		{"trouble brewing", "Beginner. A little of everything: some learn things by themselves, some must act to learn them, and some just hope to be attacked."},
@@ -34,14 +34,12 @@ final class EditionScreen extends Screen {
 	private record Line(String script, int y) {
 	}
 
-	private final Screen parent;
 	private final List<Swatch> swatches = new ArrayList<>();
 	private final List<Line> lines = new ArrayList<>();
 	private int scroll;
 
 	EditionScreen(Screen parent) {
-		super(Component.literal("Edition"));
-		this.parent = parent;
+		super(parent, "Edition");
 	}
 
 	/** The box, over the grimoire as in the app: x, y, w, h. */
@@ -56,13 +54,6 @@ final class EditionScreen extends Screen {
 	protected void init() {
 		int[] b = box();
 		addRenderableWidget(new CtButton(b[0] + b[2] / 2 - 50, b[1] + b[3] - 22, 100, 18, "Back", this::onClose));
-	}
-
-	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!Ui.backdrop(g, parent, width, height, delta)) {
-			super.extractBackground(g, mx, my, delta);
-		}
 	}
 
 	private static String about(String name) {
@@ -163,10 +154,7 @@ final class EditionScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (super.mouseClicked(event, doubleClick)) {
-			return true;
-		}
+	protected boolean clicked(MouseButtonEvent event) {
 		double x = event.x();
 		double y = event.y();
 		int[] b = box();
@@ -204,15 +192,5 @@ final class EditionScreen extends Screen {
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
 		scroll = Math.max(0, scroll - (int) (scrollY * 20));
 		return true;
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		minecraft.setScreenAndShow(parent);
 	}
 }

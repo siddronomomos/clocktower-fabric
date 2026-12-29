@@ -11,8 +11,7 @@ import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
 
 /** Asks for a line of text (a note, a message to a player, a name...). */
-final class TextScreen extends Screen {
-	private final Screen parent;
+final class TextScreen extends BoxScreen {
 	private final String hint;
 	private final String initial;
 	private final Consumer<String> onDone;
@@ -26,8 +25,7 @@ final class TextScreen extends Screen {
 	}
 
 	TextScreen(Screen parent, String title, String hint, String initial, int maxLength, Consumer<String> onDone) {
-		super(Component.literal(title));
-		this.parent = parent;
+		super(parent, title);
 		this.hint = hint;
 		this.initial = initial == null ? "" : initial;
 		this.maxLength = maxLength;
@@ -75,13 +73,6 @@ final class TextScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!Ui.backdrop(g, parent, width, height, delta)) {
-			super.extractBackground(g, mx, my, delta);
-		}
-	}
-
-	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		int boxWidth = maxLength > 256 ? Math.max(300, width - 40) : Math.min(300, width - 20);
 		Ui.panel(g, width / 2 - boxWidth / 2 - 10, height / 2 - 46, boxWidth + 20, 92);
@@ -90,15 +81,5 @@ final class TextScreen extends Screen {
 			Ui.centred(g, Ui.fit(hint, (int) (boxWidth / 0.75f)), width / 2, height / 2 - 22, 0.75f, Ui.TEXT_DIM, false);
 		}
 		super.extractRenderState(g, mx, my, delta);
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		minecraft.setScreenAndShow(parent);
 	}
 }

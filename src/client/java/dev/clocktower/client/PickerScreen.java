@@ -7,10 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.network.chat.Component;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.snapshot.Snapshot;
 
@@ -19,7 +16,7 @@ import dev.clocktower.snapshot.Snapshot;
  * {@link Option#tab tab} they belong to are sorted into tabs along the top: a list of characters keeps the
  * Travellers, the Fabled and the Loric each in a tab of their own, apart from the characters players are dealt.
  */
-final class PickerScreen extends Screen {
+final class PickerScreen extends BoxScreen {
 	/** The tabs of a list of characters, in the order they are shown. */
 	static final String CHARACTERS = "Characters";
 	static final String TRAVELLERS = "Travellers";
@@ -70,7 +67,6 @@ final class PickerScreen extends Screen {
 
 	private final List<PlacedIcon> icons = new ArrayList<>();
 
-	private final Screen parent;
 	private final List<Option> options;
 	private final Consumer<Option> onPick;
 	/** The tabs these options are sorted into: none, unless they belong to two or more. */
@@ -81,8 +77,7 @@ final class PickerScreen extends Screen {
 	private int maxScroll;
 
 	PickerScreen(Screen parent, String title, List<Option> options, Consumer<Option> onPick) {
-		super(Component.literal(title));
-		this.parent = parent;
+		super(parent, title);
 		this.options = options;
 		this.onPick = onPick;
 		List<String> named = new ArrayList<>(TAB_ORDER.stream().filter(t -> options.stream().anyMatch(o -> t.equals(o.tab()))).toList());
@@ -145,13 +140,6 @@ final class PickerScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (!Ui.backdrop(g, parent, width, height, delta)) {
-			super.extractBackground(g, mx, my, delta);
-		}
-	}
-
-	@Override
 	protected void init() {
 		icons.clear();
 		Icons.refresh();
@@ -194,7 +182,7 @@ final class PickerScreen extends Screen {
 			String tip = fits ? option.tooltip() : option.tooltip() == null || option.tooltip().isEmpty() ? option.label()
 				: option.label() + ": " + option.tooltip();
 			CtButton b = new CtButton(x, y, buttonW, 20, shown, () -> {
-				back();
+				onClose();
 				onPick.accept(option);
 			}).tooltip(tip);
 			b.visible = y > listTop - 10 && y + 20 <= listBottom + 2;
@@ -203,7 +191,7 @@ final class PickerScreen extends Screen {
 				icons.add(new PlacedIcon(option, x + 2, y + 2));
 			}
 		}
-		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::back));
+		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::onClose));
 	}
 
 	private static final int TOKEN = 36;
@@ -240,7 +228,7 @@ final class PickerScreen extends Screen {
 				addRenderableWidget(name.equals(tab) ? button.style(CtButton.Style.PRIMARY) : button);
 			}
 		}
-		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::back));
+		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::onClose));
 	}
 
 	/** A character to pick, as its token: the square tile with its icon, and its name under it. */
@@ -248,16 +236,12 @@ final class PickerScreen extends Screen {
 		private final Option option;
 
 		TokenButton(int x, int y, Option option) {
-			super(x, y, CELL_W - 2, CELL_H - 2, Component.literal(option.label()));
+			super(x, y, CELL_W - 2, CELL_H - 2, option.label(), () -> {
+				onClose();
+				onPick.accept(option);
+			});
 			this.option = option;
-			String tip = option.tooltip() == null || option.tooltip().isEmpty() ? option.label() : option.label() + ": " + option.tooltip();
-			setTooltip(Tooltip.create(Component.literal(tip)));
-		}
-
-		@Override
-		public void onPress(InputWithModifiers input) {
-			back();
-			onPick.accept(option);
+			tip(option.tooltip() == null || option.tooltip().isEmpty() ? option.label() : option.label() + ": " + option.tooltip());
 		}
 
 		@Override
@@ -301,25 +285,6 @@ final class PickerScreen extends Screen {
 		if (scroll < maxScroll) {
 			// (A row that doesn't fit isn't shown at all here, so nothing is cut off to hint at the rest: it is said beside Back.)
 			Ui.moreBeside(g, b[0] + b[2] - 8, b[1] + b[3] - 18, b[2] / 2 - 62);
-		}
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
-	}
-
-	@Override
-	public void onClose() {
-		back();
-	}
-
-	/** Back to the screen this list was opened from; with none (opened from the world), it just closes. */
-	private void back() {
-		if (parent == null) {
-			super.onClose();
-		} else {
-			minecraft.setScreenAndShow(parent);
 		}
 	}
 }

@@ -1,9 +1,8 @@
 package dev.clocktower.client.ui;
 
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -27,18 +26,16 @@ public final class CtButton extends ClickButton {
 	}
 
 	private String label;
-	private final Runnable onPress;
 	private Style style = Style.NORMAL;
 	/** For a row of a list: no board behind it, its words at its left in this colour (0: an ordinary button). */
 	private int rowColour;
 
+	/** @param onPress what it does; null for one that is greyed, as there is nothing for it to do */
 	public CtButton(int x, int y, int w, int h, String label, Runnable onPress) {
-		super(x, y, w, h, Component.literal(label));
+		super(x, y, w, h, label, onPress);
 		this.label = label;
-		this.onPress = onPress;
-		String shown = Ui.fit(label, (int) ((w - MARGIN) / SMALL));
-		if (!shown.equals(label)) {
-			setTooltip(Tooltip.create(Component.literal(label)));
+		if (!Ui.fit(label, (int) ((w - MARGIN) / SMALL)).equals(label)) {
+			tip(label);
 		}
 	}
 
@@ -66,14 +63,17 @@ public final class CtButton extends ClickButton {
 
 	public CtButton tooltip(String text) {
 		if (text != null && !text.isEmpty()) {
-			setTooltip(Tooltip.create(Component.literal(text)));
+			tip(text);
 		}
 		return this;
 	}
 
+	/** (Greyed, the mouse says that it can't be pressed now, also where there is nothing for it to do.) */
 	@Override
-	public void onPress(InputWithModifiers input) {
-		onPress.run();
+	protected void handleCursor(GuiGraphicsExtractor g) {
+		if (isHovered()) {
+			g.requestCursor(isActive() ? CursorTypes.POINTING_HAND : CursorTypes.NOT_ALLOWED);
+		}
 	}
 
 	@Override
