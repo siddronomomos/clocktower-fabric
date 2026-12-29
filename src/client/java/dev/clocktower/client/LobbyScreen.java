@@ -3,10 +3,8 @@ package dev.clocktower.client;
 import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.core.Phase;
-import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
-import java.util.List;
 
 /**
  * For people outside the game: hosts can start one; while one runs, anyone can watch it, see who sits
@@ -100,44 +98,14 @@ final class LobbyScreen extends GrimoireScreen {
 		text("You become the Storyteller. Choose a different script from your grimoire afterwards.", GREY);
 	}
 
-	@Override
-	protected int seatColor(Snapshot.Seat seat) {
-		Snapshot.Revealed revealed = seat.revealed();
-		return revealed == null ? NEUTRAL : revealed.team() == Team.EVIL ? EVIL : GOOD;
-	}
-
-	@Override
-	protected String seatLabel(Snapshot.Seat seat) {
-		Snapshot.Revealed revealed = seat.revealed();
-		return revealed == null ? "" : PlayerScreen.revealedText(revealed);
-	}
-
 	/** After the game, people watching see who was who too, as the Storyteller reveals them. */
 	@Override
-	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
-		return seat.revealed() == null ? null : seat.revealed().character();
-	}
-
-	@Override
-	protected Team seatTeam(Snapshot.Seat seat) {
-		return seat.revealed() == null ? null : seat.revealed().team();
-	}
-
-	@Override
-	protected List<Chip> chipsFor(Snapshot.Seat seat) {
-		return List.of();
+	protected SeatLook look(Snapshot.Seat seat) {
+		return SeatLook.toOnlookers(seat);
 	}
 
 	@Override
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
 		perform(Gestures.seatClick(state(), role(), seat, held(), false, false, false).does());
-	}
-
-	@Override
-	protected void chipMoved(Chip chip, int toSeat) {
-	}
-
-	@Override
-	protected void chipAltClicked(Chip chip, boolean shift) {
 	}
 }

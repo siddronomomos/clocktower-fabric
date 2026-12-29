@@ -250,7 +250,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     it sends them once to each client, which checks them again (PNG, at most 64 pixels a side, 16 KB each, 2,000
     icons). (`Icons`, `IconPack`)
 65. **An icon's colour never tells a player anything new.** The Storyteller's grimoire colours icons by true alignment.
-    A player sees their own icon in their own alignment, and every guess in the neutral version. (`PlayerScreen.seatTeam`)
+    A player sees their own icon in their own alignment, and every guess in the neutral version. (`SeatLook`)
 66. **A character with no icon uses its type's icon**, then the generic one. (`IconPack.candidates`)
 67. **Every reminder token belongs to a character and shows its icon**, in its usual colours. A custom token belongs to
     no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as

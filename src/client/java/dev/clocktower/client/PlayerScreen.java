@@ -9,9 +9,10 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * A player's own grimoire: one seat per player, their own character filled in,
@@ -201,24 +202,9 @@ final class PlayerScreen extends GrimoireScreen {
 			o -> ClientState.send(new Action.Guess(seat, o.id()))));
 	}
 
-	/** The character this player guessed for a seat, from the script's list, or null. */
-	private Snapshot.Character guessCharacter(int seatId) {
-		String id = state().guesses().get(seatId);
-		if (id == null) {
-			return null;
-		}
-		for (Snapshot.Character c : state().characters()) {
-			if (id.equals(c.id())) {
-				return c;
-			}
-		}
-		return null;
-	}
-
-	/** During the reveal every token lies face down, your own too, until the Storyteller turns it over. */
 	@Override
-	protected boolean faceDown(Snapshot.Seat seat) {
-		return revealing() && seat.revealed() == null && !seat.empty();
+	protected SeatLook look(Snapshot.Seat seat) {
+		return SeatLook.inTheirOwn(state(), seat);
 	}
 
 	/** Who won, once the Storyteller has shown it (until then this grimoire isn't told). */
@@ -228,31 +214,6 @@ final class PlayerScreen extends GrimoireScreen {
 		return result == null ? null : result.team();
 	}
 
-	@Override
-	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
-		int id = seat.id();
-		Snapshot.Revealed revealed = seat.revealed();
-		if (revealed != null) {
-			// After the game: the Storyteller has shown everyone who this player was.
-			return revealed.character();
-		}
-		return id == mySeat() ? myCharacter() : guessCharacter(id);
-	}
-
-	/** Your own icon is in your alignment's colour; guesses are neutral, since a guess says nothing about alignment. */
-	@Override
-	protected Team seatTeam(Snapshot.Seat seat) {
-		Snapshot.Revealed revealed = seat.revealed();
-		if (revealed != null) {
-			return revealed.team();
-		}
-		if (seat.id() != mySeat()) {
-			return null;
-		}
-		Snapshot.Me me = state().me();
-		return me.team() != null ? me.team() : Icons.usualTeam(me.character());
-	}
-
 	/**
 	 * Chooses a reminder token for your own grimoire: those of the characters in it (yours and the
 	 * ones you've guessed), then "Other…" for every other character on the script, then "Custom…"
@@ -260,90 +221,10 @@ final class PlayerScreen extends GrimoireScreen {
 	 */
 	void pickToken(int seat) {
 		Snapshot s = state();
-		List<Snapshot.Character> inMyGrimoire = new ArrayList<>();
-		Snapshot.Character mine = myCharacter();
-		if (mine != null) {
-			inMyGrimoire.add(mine);
-		}
-		for (Snapshot.Seat seat2 : s.seats()) {
-			Snapshot.Character guess = guessCharacter(seat2.id());
-			if (guess != null) {
-				inMyGrimoire.add(guess);
-			}
-		}
+		List<Snapshot.Character> inMyGrimoire = Stream.concat(Stream.ofNullable(myCharacter()),
+			s.seats().stream().filter(at -> at.id() != mySeat()).map(at -> look(at).character())).filter(Objects::nonNull).toList();
 		TokenPicker.open(this, "Token for " + seatName(seat), inMyGrimoire, s.characters(),
 			(source, label) -> ClientState.send(new Action.AddNote(seat, label, source)));
-	}
-
-	private String guessName(int seatId) {
-		String id = state().guesses().get(seatId);
-		if (id == null) {
-			return null;
-		}
-		for (Snapshot.Character c : state().characters()) {
-			if (id.equals(c.id())) {
-				return c.name();
-			}
-		}
-		return id;
-	}
-
-	// ------------------------------------------------------------ circle
-
-	@Override
-	protected int seatColor(Snapshot.Seat seat) {
-		int id = seat.id();
-		Snapshot.Revealed revealed = seat.revealed();
-		if (revealed != null) {
-			return revealed.team() == Team.EVIL ? EVIL : GOOD;
-		}
-		if (id == mySeat()) {
-			// (As the icon on it is: the alignment they were told, or else their character's usual one.)
-			return seatTeam(seat) == Team.EVIL ? EVIL : GOOD;
-		}
-		return NEUTRAL;
-	}
-
-	@Override
-	protected String seatLabel(Snapshot.Seat seat) {
-		int id = seat.id();
-		Snapshot.Revealed revealed = seat.revealed();
-		if (revealed != null) {
-			return revealedText(revealed);
-		}
-		if (id == mySeat()) {
-			Snapshot.Character c = myCharacter();
-			return c == null ? "You" : c.name();
-		}
-		String guess = guessName(id);
-		return guess == null ? "" : guess + "?";
-	}
-
-	/** Who a revealed player was: their character, their alignment, and the reminder tokens that were beside them. */
-	static String revealedText(Snapshot.Revealed revealed) {
-		String text = (revealed.character() == null ? "?" : revealed.character().name()) + " ("
-			+ (revealed.team() == null ? "?" : revealed.team().displayName()) + ")";
-		List<String> tokens = revealed.tokens();
-		return tokens.isEmpty() ? text : text + " [" + String.join(", ", tokens) + "]";
-	}
-
-	@Override
-	protected List<Chip> chipsFor(Snapshot.Seat seat) {
-		int id = seat.id();
-		List<Chip> chips = new ArrayList<>();
-		for (Snapshot.Token t : state().publicTokens()) {
-			if (t.seat() == id) {
-				// A public token shows its character's icon, as the physical token would on the table.
-				chips.add(new Chip("public", t.id(), id, t.label(), 0xFF8A6A1A, t.source(), true));
-			}
-		}
-		for (Snapshot.Note n : state().notes()) {
-			if (n.seat() == id) {
-				// Your own tokens: their character's icon, or text for a custom one.
-				chips.add(new Chip("note", n.id(), id, n.label(), 0xFF2F5F3F, n.source(), false));
-			}
-		}
-		return chips;
 	}
 
 	@Override
@@ -357,7 +238,7 @@ final class PlayerScreen extends GrimoireScreen {
 
 	/** A player's own reminder tokens are added from the faint purple token on the inner side of a player's token. */
 	@Override
-	protected boolean canAddTokens(Snapshot.Seat seat) {
+	protected boolean changesTokens() {
 		return true;
 	}
 
@@ -375,14 +256,12 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void chipMoved(Chip chip, int toSeat) {
+	protected void chipMoved(SeatLook.Chip chip, int toSeat) {
 		ClientState.send(new Action.MoveNote(chip.id(), toSeat));
 	}
 
 	@Override
-	protected void chipAltClicked(Chip chip, boolean shift) {
-		if (chip.kind().equals("note")) {
-			ClientState.send(new Action.RemoveNote(chip.id()));
-		}
+	protected void chipAltClicked(SeatLook.Chip chip, boolean shift) {
+		ClientState.send(new Action.RemoveNote(chip.id()));
 	}
 }

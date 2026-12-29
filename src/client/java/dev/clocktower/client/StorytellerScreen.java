@@ -482,8 +482,7 @@ class StorytellerScreen extends GrimoireScreen {
 		Team team = seat.team();
 		heading(seat.name());
 		icon(character, team);
-		text((character == null ? "No character" : character.name())
-			+ (believes == null ? "" : " (believes " + believes.name() + ")")
+		text((character == null ? "No character" : SeatLook.names(seat))
 			+ (team == null ? "" : ", " + team.displayName()), WHITE);
 		if (character != null) {
 			text(character.ability(), GREY);
@@ -1061,9 +1060,8 @@ class StorytellerScreen extends GrimoireScreen {
 	// ------------------------------------------------------------ circle
 
 	@Override
-	protected int seatColor(Snapshot.Seat seat) {
-		Team team = seat.team();
-		return team == Team.GOOD ? GOOD : team == Team.EVIL ? EVIL : NEUTRAL;
+	protected SeatLook look(Snapshot.Seat seat) {
+		return SeatLook.inTheGrimoire(state(), seat);
 	}
 
 	@Override
@@ -1082,12 +1080,6 @@ class StorytellerScreen extends GrimoireScreen {
 		return seat.awake() ? 0xFFFFFF40 : 0;
 	}
 
-	/** During the reveal a token lies face down until it has been shown to everyone, as in the app. */
-	@Override
-	protected boolean faceDown(Snapshot.Seat seat) {
-		return ended() && seat.character() != null && !seat.shownToAll();
-	}
-
 	/** The Storyteller's mouse over a face-down token shows what it is. */
 	@Override
 	protected boolean peeks() {
@@ -1101,52 +1093,13 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
-		return seat.character();
-	}
-
-	@Override
-	protected Snapshot.Character seatSecondCharacter(Snapshot.Seat seat) {
-		return seat.believes();
-	}
-
-	@Override
-	protected Team seatTeam(Snapshot.Seat seat) {
-		return seat.team();
-	}
-
-	@Override
-	protected String seatLabel(Snapshot.Seat seat) {
-		Snapshot.Character c = seat.character();
-		Snapshot.Character b = seat.believes();
-		if (c == null && b == null) {
-			// No character yet: a blank token, with a blank token's faint question mark.
-			return "";
-		}
-		String name = c == null ? "?" : c.name();
-		return b == null ? name : name + " (believes " + b.name() + ")";
-	}
-
-	@Override
-	protected List<Chip> chipsFor(Snapshot.Seat seat) {
-		int id = seat.id();
-		List<Chip> chips = new ArrayList<>();
-		for (Snapshot.Token t : seat.tokens()) {
-			boolean isPublic = t.isPublic();
-			chips.add(new Chip("token", t.id(), id, t.label(),
-				isPublic ? 0xFF8A6A1A : 0xFF3A3A5A, t.source(), isPublic));
-		}
-		return chips;
-	}
-
-	@Override
 	protected Gestures.Held held() {
 		return new Gestures.Held(selectedSeat, exileBy, targets);
 	}
 
 	/** Reminder tokens are added from the faint purple token on the inner side of a player's token. */
 	@Override
-	protected boolean canAddTokens(Snapshot.Seat seat) {
+	protected boolean changesTokens() {
 		return true;
 	}
 
@@ -1156,16 +1109,16 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	@Override
-	protected void chipMoved(Chip chip, int toSeat) {
+	protected void chipMoved(SeatLook.Chip chip, int toSeat) {
 		ClientState.send(new Action.MoveToken(chip.id(), toSeat));
 	}
 
 	@Override
-	protected void chipAltClicked(Chip chip, boolean shift) {
+	protected void chipAltClicked(SeatLook.Chip chip, boolean shift) {
 		if (shift) {
 			ClientState.send(new Action.RemoveToken(chip.id()));
 		} else {
-			ClientState.send(new Action.SetTokenPublic(chip.id(), !chip.isPublic()));
+			ClientState.send(new Action.SetTokenPublic(chip.id(), !chip.marked()));
 		}
 	}
 }

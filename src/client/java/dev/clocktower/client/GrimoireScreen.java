@@ -66,9 +66,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected static final int RED = 0xFFFF6060;
 	/** What is said to one player alone: an answer, a night card, a private message. */
 	protected static final int PRIVATE = 0xFFE0B0FF;
-	protected static final int GOOD = 0xFF3A7ADE;
-	protected static final int EVIL = 0xFFD83A32;
-	protected static final int NEUTRAL = 0;
 	/** The mouse's buttons, by the game's own numbers (they aren't 0, 1 and 2: left is 1, middle 2, right 3). */
 	static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
 	static final int RIGHT = InputConstants.MOUSE_BUTTON_RIGHT;
@@ -81,35 +78,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The height of the strip along the bottom of a token where the character's name is written. */
 	private static final int NAME_STRIP = 7;
 
-	/**
-	 * Something by a seat: a reminder token, shown as the icon of the character it belongs to; a
-	 * custom token (it belongs to no character) or a player's note, shown as text.
-	 *
-	 * @param source the character a token belongs to, or null/empty for a custom token or a note
-	 */
-	protected record Chip(String kind, int id, int seatId, String label, int color, String source, boolean isPublic) {
-		Chip(String kind, int id, int seatId, String label, int color) {
-			this(kind, id, seatId, label, color, null, false);
-		}
-
-		boolean isToken() {
-			return kind.equals("token") || kind.equals("public");
-		}
-
-		/** A token (the Storyteller's, a public one, or a player's own) that belongs to a character: drawn as its icon. */
-		boolean hasIcon() {
-			return (isToken() || kind.equals("note")) && source != null && !source.isBlank();
-		}
-
-		/**
-		 * Whether it can be picked up and dragged to another seat: not a public token in a player's grimoire, which
-		 * is the Storyteller's to move.
-		 */
-		boolean lifts() {
-			return !kind.equals("public");
-		}
-	}
-
 	/** Text in the drawer. */
 	private record PanelText(int y, List<FormattedCharSequence> lines, int color, int scale) {
 	}
@@ -118,9 +86,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private record PanelIcon(int y, Snapshot.Character character, Team team, int size) {
 	}
 
-	private record Placed(Chip chip, int x, int y, int w, int h) {
+	private record Placed(SeatLook.Chip chip, int x, int y, int w, int h) {
 		TableLayout.Area area() {
 			return new TableLayout.Area(x, y, w, h);
+		}
+
+		boolean under(double mx, double my) {
+			return Ui.inside(mx, my, x, y, w, h);
 		}
 	}
 
@@ -205,14 +177,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Adds the drawer's buttons and text, and the bar's buttons, for the current state. */
 	protected abstract void buildPanel(Snapshot state);
 
-	/** The colour of the ring round a seat's token (the alignment shown), or 0 for none. */
-	protected abstract int seatColor(Snapshot.Seat seat);
-
-	/** The seat's character (or guess) as text: shown in the tooltip, and on the token when there's no icon. */
-	protected abstract String seatLabel(Snapshot.Seat seat);
-
-	/** The chips shown by a seat. */
-	protected abstract List<Chip> chipsFor(Snapshot.Seat seat);
+	/** What this seat's token shows here. */
+	protected abstract SeatLook look(Snapshot.Seat seat);
 
 	/** What this grimoire holds that a click on a seat reads: the player picked up. */
 	protected Gestures.Held held() {
@@ -257,11 +223,18 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
 	}
 
+	/** Whether reminder tokens are added, moved and taken off here. */
+	protected boolean changesTokens() {
+		return false;
+	}
+
 	/** A chip was dropped on a seat. */
-	protected abstract void chipMoved(Chip chip, int toSeat);
+	protected void chipMoved(SeatLook.Chip chip, int toSeat) {
+	}
 
 	/** A chip was right-clicked (or shift-clicked). */
-	protected abstract void chipAltClicked(Chip chip, boolean shift);
+	protected void chipAltClicked(SeatLook.Chip chip, boolean shift) {
+	}
 
 	/**
 	 * What needs attention now (a prompt, information to send, a vote...), as text that changes when something new
@@ -274,24 +247,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Something new to read but nothing to do (a message from the Storyteller): opens the drawer, no "!" on its tab. */
 	protected String news(Snapshot state) {
 		return "";
-	}
-
-	/**
-	 * The character whose icon a seat shows (from the grimoire state), or null for none.
-	 * The Storyteller sees the true character; a player sees their own, and their guesses for others.
-	 */
-	protected Snapshot.Character seatCharacter(Snapshot.Seat seat) {
-		return null;
-	}
-
-	/** A second, smaller icon on the token: the character the player believes they are, for the Storyteller. */
-	protected Snapshot.Character seatSecondCharacter(Snapshot.Seat seat) {
-		return null;
-	}
-
-	/** Which version of the seat's icon to show: the good one, the evil one, or (null) the neutral one. */
-	protected Team seatTeam(Snapshot.Seat seat) {
-		return null;
 	}
 
 	// ------------------------------------------------------------ the grimoire's reveal
@@ -313,11 +268,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Whether this grimoire has the sheets down its edges (the text, the characters, the night orders...) besides INFO. */
 	protected boolean hasSheets() {
 		return true;
-	}
-
-	/** Whether a seat's token lies face down: during the reveal, until the Storyteller turns it over. */
-	protected boolean faceDown(Snapshot.Seat seat) {
-		return false;
 	}
 
 	/** Whether the mouse over a face-down token shows what it is: the Storyteller's, as in the app. */
@@ -496,8 +446,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The table for the state on screen: the seats, the room the tabs and the bar of buttons leave it, and what is in the middle. */
 	private TableLayout table() {
 		Snapshot state = state();
-		return new TableLayout(measure, new TableLayout.Room(circleLeft(), circleRight(), tableBottom()), state.seats(), this::seatCharacter,
-			movesSeats(), middle(state));
+		return new TableLayout(measure, new TableLayout.Room(circleLeft(), circleRight(), tableBottom()), state.seats(),
+			seat -> look(seat).character(), movesSeats(), middle(state));
 	}
 
 	/** Where the table ends: just over the bar of buttons, or at the foot of the screen without one. */
@@ -859,12 +809,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (movingSeat != null && Math.hypot(mx - movingFromX, my - movingFromY) > 4) {
 			drawTooltip(g, List.of("Drop " + seatName(movingSeat) + " on the seat whose place it takes"), mx, my, null, null);
 		} else if (dragging != null) {
-			Chip c = dragging.chip();
+			SeatLook.Chip c = dragging.chip();
 			int w = dragging.w();
 			if (c.hasIcon()) {
 				drawTokenChip(g, c, mx - w / 2, my - w / 2, w);
 			} else {
-				g.fill(mx - w / 2, my - 5, mx + w / 2, my + 6, c.color());
+				g.fill(mx - w / 2, my - 5, mx + w / 2, my + 6, c.colour());
 				g.centeredText(font, fit(c.label(), w - 4), mx, my - 4, WHITE);
 			}
 		} else if (overGear(mx, my)) {
@@ -991,6 +941,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		for (int i = 0; i < n; i++) {
 			Snapshot.Seat seat = seats.get(i);
 			int id = seat.id();
+			SeatLook look = look(seat);
 			TableLayout.SeatSpot spot = asDrawn.spots().get(id);
 			double angle = spot.angle();
 			int size = spot.size();
@@ -1022,7 +973,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			boolean hover = menu == null && spot.on(mx, my);
 			// During the reveal a token lies face down until the Storyteller turns it over: its back, with the mod's mark
 			// on it. (Under the Storyteller's mouse it shows what it is: a peek, as in the app.)
-			boolean down = faceDown(seat) && !(peeks() && hover);
+			boolean down = look.faceDown() && !(peeks() && hover);
 			if (down) {
 				Ui.sprite(g, "seat", x, y, size, size, TOKEN_BACK);
 				Ui.sprite(g, "seat_rim", x, y, size, size, hover ? 0xFFC8B890 : TOKEN_BACK_RIM);
@@ -1035,7 +986,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 					ring = WHITE;
 				}
 				if (ring == 0) {
-					ring = seatColor(seat);
+					ring = look.ring();
 				}
 				if (ring == 0 && hover) {
 					ring = 0xFFC8B890;
@@ -1046,33 +997,32 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 
 			// The character's icon in the middle, a little low so the shroud doesn't hide it.
-			Snapshot.Character character = down ? null : seatCharacter(seat);
+			Snapshot.Character character = down ? null : look.character();
 			// Icons are 16x16 pixel art: drawn at a size where every one of their pixels is the same size on screen.
 			// The character's name runs along the bottom of the token, as on the tokens of the game.
 			String written = character == null ? null : character.name();
 			boolean strip = !down && spot.named();
 			int iconSize = spot.icon();
 			int iconY = strip ? y + (size - NAME_STRIP - iconSize) / 2 + 1 : cy - iconSize / 2 + size / 14;
-			boolean drawn = character != null && Icons.draw(g, character, seatTeam(seat), cx - iconSize / 2, iconY, iconSize,
+			boolean drawn = character != null && Icons.draw(g, character, look.team(), cx - iconSize / 2, iconY, iconSize,
 				alive || reveal ? WHITE : 0xFF9A9A9A);
 			if (down) {
 				// Face down: nothing of its face.
 			} else if (!drawn && seat.empty()) {
 				// Nobody sits here yet: a blank token (the picture says so).
-			} else if (!drawn && (seatLabel(seat) == null || seatLabel(seat).isBlank())) {
+			} else if (!drawn && look.label().isBlank()) {
 				// Nothing known about this player: a faint question mark, as on a blank token.
 				float scale = Math.max(1f, size / 20f);
 				drawLines(g, List.of("?"), cx, (int) (cy - 4 * scale + size / 14), scale, 0x60402A14, false);
 			} else if (!drawn) {
-				String text = seatLabel(seat);
-				List<String> lines = Ui.wrap(text, (int) ((size - 8) / 0.5f), 3);
+				List<String> lines = Ui.wrap(look.label(), (int) ((size - 8) / 0.5f), 3);
 				drawLines(g, lines, cx, cy - lines.size() * 2 - 1 + size / 14, 0.5f, Ui.INK, false);
 			}
 			if (strip) {
 				g.fill(x + 2, y + size - NAME_STRIP - 1, x + size - 2, y + size - 2, 0xC0241A10);
 				drawLines(g, List.of(fit(written, (int) ((size - 6) / 0.5f))), cx, y + size - NAME_STRIP + 1, 0.5f, alive ? Ui.TEXT : 0xFFB0A898, false);
 			}
-			Snapshot.Character second = down ? null : seatSecondCharacter(seat);
+			Snapshot.Character second = down ? null : look.second();
 			if (second != null) {
 				int small = Icons.crispSize(Math.max(8, (int) (size * 0.4)));
 				Icons.draw(g, second, null, x + size - small, y + size - small - NAME_STRIP - 1, small, alive ? WHITE : 0xFF9A9A9A);
@@ -1188,9 +1138,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 			// Reminder tokens: their character's icon, on the inner side of the seat towards the middle of the
 			// circle, like tokens laid in a grimoire. Custom tokens and notes go under the banner as text.
-			List<Chip> chips = down ? List.of() : chipsFor(seat);
-			int arcs = drawTokenRing(g, chips.stream().filter(Chip::hasIcon).toList(), angle, n);
-			boolean addsTokens = !reveal && !lookOnly && canAddTokens(seat);
+			List<SeatLook.Chip> chips = down ? List.of() : look.chips();
+			int arcs = drawTokenRing(g, chips.stream().filter(SeatLook.Chip::hasIcon).toList(), angle, n);
+			boolean addsTokens = !reveal && !lookOnly && changesTokens();
 			if (addsTokens) {
 				// As in the app: on the inner side of a player's token, just past their reminder tokens, a faint purple
 				// token shows while the mouse is by that player. Clicking it adds a reminder token.
@@ -1203,7 +1153,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				}
 				boolean onSpot = addSpots.containsKey(id) && Ui.inside(mx, my, px, py, addSize, addSize);
 				boolean near = onSpot || spot.on(mx, my)
-					|| placedChips.stream().anyMatch(p -> p.chip().seatId() == id && Ui.inside(mx, my, p.x(), p.y(), p.w(), p.h()));
+					|| placedChips.stream().anyMatch(p -> p.chip().seatId() == id && p.under(mx, my));
 				if (near && menu == null && dragging == null && addSpots.containsKey(id)) {
 					g.fill(px, py, px + addSize, py + addSize, onSpot ? 0xFF7A4AC8 : 0xA05A3A98);
 					g.outline(px, py, addSize, addSize, onSpot ? WHITE : 0xFF2A1A48);
@@ -1211,7 +1161,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				}
 			}
 			// Custom tokens and notes (text): further in still, past the reminder tokens, going towards the middle.
-			List<Chip> notes = chips.stream().filter(ch -> !ch.hasIcon()).toList();
+			List<SeatLook.Chip> notes = chips.stream().filter(ch -> !ch.hasIcon()).toList();
 			if (!notes.isEmpty()) {
 				int noteInset = (int) (l.token() / 2.0 + 4) + arcs * (Icons.SIZE + 2) + (addsTokens ? Icons.SIZE + 2 : 0) + 4;
 				int room = (int) Math.max(9, l.reach(angle) - noteInset - Math.max(30, l.radius() * 0.42));
@@ -1341,10 +1291,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Custom tokens and notes: short text chips inside a seat's tokens, going towards the middle ({@code step} up or down). */
-	private void drawNotes(GuiGraphicsExtractor g, List<Chip> notes, int cx, int top, int step, int chipW, int fits) {
+	private void drawNotes(GuiGraphicsExtractor g, List<SeatLook.Chip> notes, int cx, int top, int step, int chipW, int fits) {
 		int y = top;
 		for (int c = 0; c < notes.size(); c++) {
-			Chip chip = notes.get(c);
+			SeatLook.Chip chip = notes.get(c);
 			int x = cx - chipW / 2;
 			if (c == fits - 1 && notes.size() > fits) {
 				moreMarks.add(new TableLayout.Area(x, y, chipW, 8));
@@ -1358,8 +1308,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 			placedChips.add(new Placed(chip, x, y, chipW, 8));
 			if (dragging == null || dragging.chip() != chip) {
-				g.fill(x, y, x + chipW, y + 8, chip.color());
-				String shownLabel = (chip.isToken() && chip.isPublic() && chip.kind().equals("token") ? "★ " : "") + chip.label();
+				g.fill(x, y, x + chipW, y + 8, chip.colour());
+				String shownLabel = (chip.marked() ? "★ " : "") + chip.label();
 				drawLines(g, List.of(fit(shownLabel, (int) ((chipW - 4) / 0.75f))), cx, y + 1, 0.75f, WHITE, true);
 			}
 			y += step;
@@ -1370,7 +1320,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * A seat's tokens in arcs between the seat and the middle of the circle: the first arc just
 	 * inside the seat, then further in. What doesn't fit shows as "+n".
 	 */
-	private int drawTokenRing(GuiGraphicsExtractor g, List<Chip> tokens, double angle, int seats) {
+	private int drawTokenRing(GuiGraphicsExtractor g, List<SeatLook.Chip> tokens, double angle, int seats) {
 		if (tokens.isEmpty()) {
 			return 0;
 		}
@@ -1404,7 +1354,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 					placed = tokens.size();
 					break;
 				}
-				Chip chip = tokens.get(placed++);
+				SeatLook.Chip chip = tokens.get(placed++);
 				if (hidden) {
 					continue;
 				}
@@ -1466,12 +1416,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A reminder token: its character's icon on a small disc, with a gold corner when the Storyteller made it public. */
-	private void drawTokenChip(GuiGraphicsExtractor g, Chip chip, int x, int y, int size) {
+	private void drawTokenChip(GuiGraphicsExtractor g, SeatLook.Chip chip, int x, int y, int size) {
 		Ui.sprite(g, "seat", x - 1, y - 1, size + 2, size + 2);
 		if (!Icons.drawToken(g, chip.source(), x, y, size, WHITE)) {
-			g.fill(x, y, x + size, y + size, chip.color());
+			g.fill(x, y, x + size, y + size, chip.colour());
 		}
-		if (chip.isPublic() && chip.kind().equals("token")) {
+		if (chip.marked()) {
 			g.fill(x + size - 4, y, x + size, y + 4, 0xFF1A1408);
 			g.fill(x + size - 3, y + 1, x + size - 1, y + 3, GOLD);
 		}
@@ -1755,15 +1705,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** A token's or note's full label under the mouse; false if the mouse isn't over one. */
 	private boolean drawChipTooltip(GuiGraphicsExtractor g, int mx, int my) {
 		for (Placed p : placedChips) {
-			if (mx >= p.x() && mx < p.x() + p.w() && my >= p.y() && my < p.y() + p.h()) {
-				Chip chip = p.chip();
+			if (p.under(mx, my)) {
+				SeatLook.Chip chip = p.chip();
 				List<String> lines = new ArrayList<>();
 				lines.add(chip.label());
 				String owner = chip.source() == null || chip.source().isBlank() ? null : characterName(chip.source());
 				if (owner != null) {
 					lines.add("From the " + owner);
 				}
-				if (chip.isPublic() && chip.kind().equals("token")) {
+				if (chip.marked()) {
 					lines.add("Public: everyone sees it");
 				}
 				drawTooltip(g, lines, mx, my, null, null);
@@ -1795,16 +1745,15 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		List<String> hints = seatClickAt(seat, mx, my, false).hints();
 		List<String> lines = new ArrayList<>();
 		lines.add(seat.name() + (seat.connected() ? "" : " (offline)"));
-		// A token that lies face down says nothing of itself (but to whoever may peek).
-		boolean down = faceDown(seat) && !peeks();
-		String label = down ? null : seatLabel(seat);
-		if (label != null && !label.isEmpty()) {
-			lines.add(label);
-		}
-		if (down) {
+		SeatLook look = look(seat);
+		if (look.faceDown() && !peeks()) {
+			// A token that lies face down says nothing of itself (but to whoever may peek).
 			lines.addAll(hints);
 			drawTooltip(g, lines, mx, my, null, null);
 			return;
+		}
+		if (!look.label().isEmpty()) {
+			lines.add(look.label());
 		}
 		if (!seat.alive()) {
 			lines.add(seat.ghost() ? "Dead, has a ghost vote" : "Dead, ghost vote used");
@@ -1817,7 +1766,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			lines.add(where);
 		}
 		lines.addAll(hints);
-		drawTooltip(g, lines, mx, my, seatCharacter(seat), seatTeam(seat));
+		drawTooltip(g, lines, mx, my, look.character(), look.team());
 	}
 
 	/** "Discussion 4:31", "Nominations 1:05", "Nominations: time's up", or null outside the day. */
@@ -1949,11 +1898,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	private boolean menuLetsClicksThrough;
 
-	/** True if this grimoire can put reminder tokens by this seat (the Storyteller's tokens, a player's own notes). */
-	protected boolean canAddTokens(Snapshot.Seat seat) {
-		return false;
-	}
-
 	/** Where the "add a reminder token" spot of each seat was drawn this frame: x, y, size. */
 	private final Map<Integer, int[]> addSpots = new LinkedHashMap<>();
 
@@ -2030,12 +1974,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 		}
 		for (Placed p : placedChips) {
-			if (x >= p.x() && x < p.x() + p.w() && y >= p.y() && y < p.y() + p.h()) {
+			if (p.under(x, y)) {
 				boolean shift = event.hasShiftDown();
-				if (!lookOnly) {
+				if (!lookOnly && changesTokens() && p.chip().theirs()) {
 					if (button == RIGHT || shift) {
 						chipAltClicked(p.chip(), shift);
-					} else if (button == LEFT && p.chip().lifts()) {
+					} else if (button == LEFT) {
 						dragging = p;
 					}
 				}
@@ -2095,7 +2039,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		if (dragging != null) {
 			Integer seat = seatAt(event.x(), event.y());
-			Chip chip = dragging.chip();
+			SeatLook.Chip chip = dragging.chip();
 			dragging = null;
 			if (seat != null && seat != chip.seatId()) {
 				chipMoved(chip, seat);
