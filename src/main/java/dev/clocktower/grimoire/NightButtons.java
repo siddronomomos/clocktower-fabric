@@ -175,6 +175,10 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 			Press give = new Press.Send(on.kind() == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo());
 			return new Own(new Step(on, null, null, false, null, List.of(new Row("Give", give, "Skip", skip, first))), give);
 		}
+		if (seat < 0) {
+			// A line with no player: a Fabled's or a Loric's; or that of a character who is nobody's (Lil' Monsta).
+			return new Own(new Step(on, null, null, false, null, List.of(new Row("Done", skip, null, null, false))), null);
+		}
 		Press goTo = new Press.Send(new Action.TeleportTo(seat));
 		Press openCard = new Press.Card(seat, null, List.of());
 		Row goOrSkip = new Row("Go to them", goTo, "Skip", skip, false);

@@ -31,7 +31,7 @@ class SetupTest {
 	}
 
 	@Test
-	void startRefusesTooFewPlayersAPlayerWithoutACharacterAndNoDemon() {
+	void startRefusesTooFewPlayersAndAPlayerWithoutACharacter() {
 		Game four = new Game();
 		for (int i = 1; i <= 4; i++) {
 			Seat s = four.addPlayer("id" + i, "P" + i);
@@ -43,11 +43,6 @@ class SetupTest {
 		Game late = seatedGame(5);
 		late.addPlayer("late", "Late");
 		assertEquals("Late has not been given a character.", assertThrows(GameRuleException.class, late::start).getMessage());
-
-		Game noDemon = seatedGame(5);
-		noDemon.assignCharacter(5, SPY);
-		assertThrows(GameRuleException.class, noDemon::start);
-		assertEquals(Phase.SETUP, noDemon.phase());
 	}
 
 	@Test

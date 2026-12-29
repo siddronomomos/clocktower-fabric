@@ -13,6 +13,7 @@ import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Abilities that change the game: protection, poison, kills, and triggered
@@ -652,7 +653,8 @@ final class ActionAbilities {
 				if (ctx.broken()) {
 					return ctx.effect("");
 				}
-				boolean inPlay = ctx.game().seats().stream().anyMatch(seat -> seat.hasRole() && ctx.game().characterOf(seat).id().equals(chosen.id()));
+				boolean inPlay = Stream.concat(ctx.game().seats().stream().filter(Seat::hasRole).map(ctx.game()::characterOf), ctx.game().nobodys().stream())
+					.anyMatch(role -> role.id().equals(chosen.id()));
 				if (inPlay) {
 					return ctx.effect("The " + chosen.name() + " is in play; nothing would happen.");
 				}
@@ -715,7 +717,7 @@ final class ActionAbilities {
 
 			@Override
 			public void onDeath(AbilityContext ctx, Seat dead, DeathCause cause) {
-				boolean lastDemon = dead.trueRole().type() == CharacterType.DEMON && !ctx.game().demonAlive();
+				boolean lastDemon = ctx.game().isTheDemon(dead) && !ctx.game().demonAlive();
 				if (lastDemon && ctx.owner().isAlive() && !ctx.broken() && twinLives(ctx) && !ctx.runner().mayLiveOn(dead)) {
 					ctx.game().tellStoryteller(ctx.label() + ": good can't win while both twins live.");
 				}
@@ -839,7 +841,7 @@ final class ActionAbilities {
 			public AbilityResult day(AbilityContext ctx, List<Seat> targets) {
 				ctx.markUsed();
 				Seat target = targets.getFirst();
-				boolean hit = !ctx.broken() && ctx.game().reallyAlive(target) && target.trueRole().type() == CharacterType.DEMON;
+				boolean hit = !ctx.broken() && ctx.game().reallyAlive(target) && ctx.game().isTheDemon(target);
 				if (hit) {
 					ctx.suggestKill(target, DeathCause.DAY_KILL, "they are the Demon");
 					return ctx.effect(target.name() + " is the Demon and would die.");

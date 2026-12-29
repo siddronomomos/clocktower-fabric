@@ -24,8 +24,9 @@ final class NightInfoAbilities {
 	private NightInfoAbilities() {
 	}
 
-	private static boolean isDemon(Seat seat) {
-		return seat.hasRole() && seat.trueRole().type() == CharacterType.DEMON;
+	/** What the Demon is called: by their character; or "Demon", where it is someone else's token they have (Lil' Monsta's). */
+	private static String demonName(Seat demon) {
+		return demon.trueRole().type() == CharacterType.DEMON ? demon.trueRole().name() : "Demon";
 	}
 
 	private static boolean isMinion(AbilityContext ctx, Seat seat) {
@@ -47,8 +48,8 @@ final class NightInfoAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				List<String> why = new ArrayList<>();
 				for (Seat target : targets) {
-					if (isDemon(target)) {
-						why.add(target.name() + " is the " + target.trueRole().name());
+					if (ctx.game().isTheDemon(target)) {
+						why.add(target.name() + " is the " + demonName(target));
 					} else if (ctx.game().remindersOn(target.id()).stream().anyMatch(t -> t.label().equalsIgnoreCase("Red Herring"))) {
 						why.add(target.name() + " is the Red Herring");
 					}
@@ -122,11 +123,12 @@ final class NightInfoAbilities {
 				int n = circle.size();
 				int best = Integer.MAX_VALUE;
 				for (int d = 0; d < n; d++) {
-					if (!isDemon(circle.get(d))) {
+					if (!ctx.game().isTheDemon(circle.get(d))) {
 						continue;
 					}
 					for (int m = 0; m < n; m++) {
-						if (isMinion(ctx, circle.get(m))) {
+						// (Another one: whoever babysits Lil' Monsta is a Minion too.)
+						if (m != d && isMinion(ctx, circle.get(m))) {
 							int steps = Math.abs(d - m);
 							best = Math.min(best, Math.min(steps, n - steps));
 						}
@@ -185,7 +187,7 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat target = targets.getFirst();
-				return ctx.info(isDemon(target)
+				return ctx.info(ctx.game().isTheDemon(target)
 					? target.name() + " is the Demon (" + target.trueRole().name() + "): they swap characters and alignments, "
 						+ "and the new Demon is poisoned. Change them in the grimoire."
 					: target.name() + " is not the Demon.");
@@ -231,9 +233,9 @@ final class NightInfoAbilities {
 
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
-				List<Seat> demons = ctx.game().seats().stream().filter(NightInfoAbilities::isDemon).toList();
+				List<Seat> demons = ctx.game().seats().stream().filter(ctx.game()::isTheDemon).toList();
 				if (demons.isEmpty()) {
-					return ctx.info("There is no Demon in play.");
+					return ctx.note("There is no Demon in play.");
 				}
 				Seat demon = demons.get(ctx.random().nextInt(demons.size()));
 				List<Seat> others = ctx.game().seats().stream()
@@ -265,7 +267,7 @@ final class NightInfoAbilities {
 				List<String> voters = new ArrayList<>();
 				for (Nomination nomination : ctx.game().nominationsToday()) {
 					for (int voter : nomination.raisedHands()) {
-						ctx.game().findSeat(voter).filter(NightInfoAbilities::isDemon).ifPresent(seat -> {
+						ctx.game().findSeat(voter).filter(ctx.game()::isTheDemon).ifPresent(seat -> {
 							if (!voters.contains(seat.name())) {
 								voters.add(seat.name());
 							}

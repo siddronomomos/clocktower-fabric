@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * The order characters wake in at night: the Storyteller's night sheet for one
@@ -14,7 +15,7 @@ import java.util.Set;
  * sheet wakes at its place there. A character not on the sheet but with its own
  * night-order number wakes just before dawn, ordered by that number. On the
  * Storyteller's night sheet, characters that tie (the same character held twice,
- * or the same number) wake with the Fabled and Loric first, then in seat order.
+ * or the same number) wake with the Fabled and Loric and the ones that are nobody's first, then in seat order.
  *
  * <p>Characters are woken as the character the player <em>believes</em> they are
  * (so a player misled about their character is still woken and given an
@@ -70,9 +71,9 @@ public final class NightOrder {
 			}
 		}
 
-		for (RoleDefinition fabled : game.fabled()) {
-			addCharacter(ranked, sheet, firstNight, dawnSlot, fabled,
-				new Pending(NightStep.Kind.CHARACTER, fabled.name(), fabled.id(), -1, false, reminder(fabled, firstNight)));
+		for (RoleDefinition role : Stream.concat(game.fabled().stream(), game.nobodys().stream()).toList()) {
+			addCharacter(ranked, sheet, firstNight, dawnSlot, role,
+				new Pending(NightStep.Kind.CHARACTER, role.name(), role.id(), -1, false, reminder(role, firstNight)));
 		}
 
 		// In circle order, so that the same character held twice wakes in seat order.

@@ -52,6 +52,15 @@ public record RoleDefinition(
 	}
 
 	/**
+	 * Whether a token of this character with these words says that the player beside it is the Demon now, whatever they
+	 * hold: "Is The Demon", of a Demon that no player is (Lil' Monsta).
+	 */
+	public boolean marksTheDemon(String words) {
+		return type == CharacterType.DEMON && has(SpecialFeature.Kind.NOT_IN_THE_BAG) && !globalReminders.isEmpty()
+			&& globalReminders.getFirst().equalsIgnoreCase(words);
+	}
+
+	/**
 	 * True for a character that is never handed out as a token (the Drunk): it believes it is a Townsfolk, so a
 	 * Townsfolk is dealt in its place and its reminder token sits beside whoever is secretly it.
 	 */

@@ -431,8 +431,8 @@ Outside the grimoire, three rows sit at the top of the screen:
    isn't the mod's (a map's data pack, another mod). Players without the client mod get it in the timer's title
    instead.
 3. **The night row**, for the Storyteller at night: one icon per step of tonight's night order, from dusk on the left
-   to dawn on the right. Done steps are dimmed with a ✔, the next step has a gold frame, and dead players' steps are
-   grey.
+   to dawn on the right. Done steps are dimmed with a ✔, the step the night helper is on has a gold frame, and dead
+   players' steps are grey.
 
 **Y** hides or shows the timer and count, **J** the night row (change them in Controls → Clocktower, or use
 `/clocktower hud` and `/clocktower hud night`). The choice is per person.

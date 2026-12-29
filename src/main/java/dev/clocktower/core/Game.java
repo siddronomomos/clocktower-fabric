@@ -69,6 +69,9 @@ public final class Game {
 
 	private final List<RoleDefinition> demonBluffs = new ArrayList<>();
 	private final List<RoleDefinition> fabled = new ArrayList<>();
+	private final List<RoleDefinition> nobodys = new ArrayList<>();
+	/** Whether a player has been the Demon, by their own character, since the game began. */
+	private boolean hasHadADemon;
 	private final List<ReminderToken> tokens = new ArrayList<>();
 	private int nextTokenId = 1;
 
@@ -192,6 +195,7 @@ public final class Game {
 		requirePhase(Phase.SETUP);
 		seats.clear();
 		tokens.clear();
+		nobodys.clear();
 	}
 
 	/** Removes a player before the game starts. */
@@ -209,6 +213,7 @@ public final class Game {
 		Seat seat = seat(seatId);
 		requireSeatable(role);
 		seat.setRoles(role, role);
+		nobodys.remove(role);
 		seat.setTeam(characterOf(seat).type().defaultTeam());
 		tellTeamIfUnusual(seat);
 	}
@@ -306,6 +311,7 @@ public final class Game {
 			fabled.removeIf(f -> gone.contains(f.id()));
 			tokens.removeIf(t -> gone.contains(t.sourceRoleId()) && !script.contains(t.sourceRoleId()));
 		}
+		nobodys.removeIf(role -> !script.contains(role.id()));
 		this.script = script;
 		for (RoleDefinition role : script.characters()) {
 			boolean storytellerSide = role.type() == CharacterType.FABLED || role.type() == CharacterType.LORIC;
@@ -342,14 +348,18 @@ public final class Game {
 		}
 	}
 
-	/** Takes a Fabled or Loric character out of the game. */
+	/**
+	 * Takes a character that no player has out of the game, with its tokens: a Fabled or Loric character, which everyone
+	 * is told; or one that is nobody's ({@link #nobodys}), which only the Storyteller knows of.
+	 */
 	public void removeFabled(String roleId) {
 		requireNotEnded();
-		RoleDefinition role = fabled.stream().filter(f -> f.id().equals(roleId)).findFirst()
+		RoleDefinition role = Stream.concat(fabled.stream(), nobodys.stream()).filter(r -> r.id().equals(roleId)).findFirst()
 			.orElseThrow(() -> new GameRuleException("That character isn't in play."));
-		fabled.remove(role);
+		nobodys.remove(role);
+		boolean everyoneSawIt = fabled.remove(role);
 		tokens.removeIf(t -> t.sourceRoleId().equals(role.id()));
-		if (phase != Phase.SETUP) {
+		if (everyoneSawIt && phase != Phase.SETUP) {
 			announce("The Storyteller removes the " + role.name() + ".");
 		}
 	}
@@ -365,6 +375,7 @@ public final class Game {
 		List<String> warnings = startWarnings();
 		phase = Phase.FIRST_NIGHT;
 		night = 1;
+		noteADemon();
 		nightBegins();
 		announce("The game begins. Night 1 falls.");
 		tokens.forEach(this::sayWhereItIs);
@@ -384,7 +395,7 @@ public final class Game {
 	/**
 	 * What is unusual about the setup as it stands (the wrong number of a type, a character twice, one that isn't on
 	 * the script), for the Storyteller to see before the game starts; nothing changes. A setup the game can't start
-	 * with at all (an empty seat, nobody the Demon) is refused, as {@link #start} refuses it.
+	 * with at all (an empty seat, a player with no character) is refused, as {@link #start} refuses it.
 	 */
 	public List<String> startWarnings() {
 		requirePhase(Phase.SETUP);
@@ -408,14 +419,15 @@ public final class Game {
 				tellStoryteller("A setup rule failed and was skipped: " + e.getMessage());
 			}
 		}
-		if (seats.stream().noneMatch(s -> s.trueRole().type() == CharacterType.DEMON)) {
-			throw new GameRuleException("There is no Demon in play.");
-		}
-
 		List<String> warnings = new ArrayList<>();
 		Map<CharacterType, Integer> actual = new EnumMap<>(CharacterType.class);
 		seats.stream().filter(s -> !s.isTraveller())
 			.forEach(s -> actual.merge(characterOf(s).type(), 1, Integer::sum));
+		for (RoleDefinition role : nobodys) {
+			// It is there, and so is the one more that was dealt in its place.
+			actual.merge(role.type(), 1, Integer::sum);
+			role.dealtInItsPlace().ifPresent(type -> actual.merge(type, -1, Integer::sum));
+		}
 		for (CharacterType type : List.of(CharacterType.TOWNSFOLK, CharacterType.OUTSIDER, CharacterType.MINION, CharacterType.DEMON)) {
 			int have = actual.getOrDefault(type, 0);
 			int want = expected.countOf(type);
@@ -536,6 +548,7 @@ public final class Game {
 		requireInProgress();
 		Seat seat = seat(seatId);
 		requireSeatable(role);
+		nobodys.remove(role);
 		if (tellPlayer) {
 			seat.setRoles(role, role);
 			tellTeamIfUnusual(seat);
@@ -546,6 +559,7 @@ public final class Game {
 			seat.setRoles(role, seat.shownRole() == null ? role : seat.shownRole());
 			tellStoryteller(seat.name() + " is now the " + role.name() + ". They haven't been told.");
 		}
+		noteADemon();
 	}
 
 	/** First night, 7+ players: each Minion learns the Demon and the other Minions. */
@@ -674,11 +688,28 @@ public final class Game {
 	/**
 	 * The characters in play, by id: the ones the players have, the ones they believe they have, and the one that is
 	 * never dealt, by its token ({@link #characterOf}). With the Drunk's token beside the Chef, both are in play: the
-	 * Drunk is, and somebody claims the Chef.
+	 * Drunk is, and somebody claims the Chef. Then the ones that are nobody's ({@link #nobodys}).
 	 */
 	public Set<String> charactersInPlay() {
-		return seats.stream().flatMap(seat -> Stream.of(seat.trueRole(), seat.shownRole(), characterOf(seat)))
+		return Stream.concat(seats.stream().flatMap(seat -> Stream.of(seat.trueRole(), seat.shownRole(), characterOf(seat))), nobodys.stream())
 			.filter(Objects::nonNull).map(RoleDefinition::id).collect(Collectors.toCollection(LinkedHashSet::new));
+	}
+
+	/** Puts the characters in the game that no player has: chosen for it, but dealt to nobody (Lil' Monsta). Setup only. */
+	public void setNobodys(List<RoleDefinition> characters) {
+		requirePhase(Phase.SETUP);
+		nobodys.clear();
+		nobodys.addAll(characters);
+	}
+
+	/** The characters in the game that no player has. */
+	public List<RoleDefinition> nobodys() {
+		return List.copyOf(nobodys);
+	}
+
+	/** Whether a character is in the game and nobody's. */
+	public boolean isNobodys(String roleId) {
+		return nobodys.stream().anyMatch(role -> role.id().equals(roleId));
 	}
 
 	/**
@@ -1371,9 +1402,9 @@ public final class Game {
 	// ------------------------------------------------------------ win
 
 	/**
-	 * Checks the standard win conditions: good wins when no Demon is alive; evil
-	 * wins when only two players (not counting Travellers) are alive. If one is
-	 * met and no win is already waiting, it is proposed to the Storyteller.
+	 * Checks the standard win conditions: good wins when no Demon is alive any more ({@link #hasLostItsDemon}); evil
+	 * wins when only two players (not counting Travellers) are alive. If one is met and no win is already waiting, it is
+	 * proposed to the Storyteller.
 	 * Runs after deaths and executions.
 	 */
 	private void checkWin() {
@@ -1382,7 +1413,7 @@ public final class Game {
 		}
 		if (pendingWin == null) {
 			long living = seats.stream().filter(s -> reallyAlive(s) && !s.isTraveller()).count();
-			if (!demonAlive()) {
+			if (!demonAlive() && hasLostItsDemon()) {
 				if (!asksListeners(l -> l.playsOnWithoutDemon(this))) {
 					propose(DEMON_IS_DEAD);
 				}
@@ -1394,7 +1425,28 @@ public final class Game {
 
 	/** Whether a Demon is alive: one who only looks dead counts. */
 	public boolean demonAlive() {
-		return seats.stream().anyMatch(s -> reallyAlive(s) && s.trueRole().type() == CharacterType.DEMON);
+		return seats.stream().anyMatch(s -> reallyAlive(s) && isTheDemon(s));
+	}
+
+	/**
+	 * With no Demon alive: whether there was one. They died, or became someone else. (Lil' Monsta isn't gone between one
+	 * babysitter and the next. And a game that hasn't had a Demon has lost none: the Atheist's.)
+	 */
+	private boolean hasLostItsDemon() {
+		return seats.stream().anyMatch(this::isTheDemon) || hasHadADemon && nobodys.isEmpty();
+	}
+
+	private void noteADemon() {
+		hasHadADemon |= seats.stream().anyMatch(seat -> seat.hasRole() && seat.trueRole().type() == CharacterType.DEMON);
+	}
+
+	/** Whether a player is the Demon: by their character, or by the token of a Demon that is nobody's (Lil' Monsta's babysitter). */
+	public boolean isTheDemon(Seat seat) {
+		return seat.hasRole() && seat.trueRole().type() == CharacterType.DEMON || remindersOn(seat.id()).stream().anyMatch(this::marksTheDemon);
+	}
+
+	private boolean marksTheDemon(ReminderToken token) {
+		return characterOf(token.sourceRoleId()).filter(role -> role.marksTheDemon(token.label())).isPresent();
 	}
 
 	/** Alive, or dead only to everyone's eyes (see {@link #onlyLooksDead}). */

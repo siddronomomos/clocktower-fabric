@@ -567,11 +567,14 @@ public final class Gestures {
 	 * dawn).
 	 *
 	 * @param players the players with the character, or who believe they have it: only the Storyteller's grimoire knows
+	 * @param inPlay  whether the character is in play, though it may be no player's (Lil' Monsta): only the Storyteller's
+	 *                grimoire knows
 	 * @param steps   tonight's steps for the line: a marker's own, or one for each player with the character; none on
 	 *                another night's order, and none in a player's grimoire
-	 * @param menu    what can be done for its players, or for Minion or Demon info, and its tick; empty with no steps
+	 * @param menu    what can be done for its players, or for Minion or Demon info, and its tick, with its steps; and for a
+	 *                character that is nobody's, that it goes from the game
 	 */
-	public record NightLine(Snapshot.NightOrderEntry entry, List<Snapshot.Seat> players, List<Snapshot.SheetStep> steps,
+	public record NightLine(Snapshot.NightOrderEntry entry, List<Snapshot.Seat> players, boolean inPlay, List<Snapshot.SheetStep> steps,
 	                        List<Entry> menu) {
 		/** Whether all of it is done tonight: it is ticked. */
 		public boolean done() {
@@ -597,10 +600,17 @@ public final class Gestures {
 		for (Snapshot.NightOrderEntry entry : first ? order.first() : order.other()) {
 			// (A marker has no id: nobody is on its line.)
 			List<Snapshot.Seat> players = inPlay.getOrDefault(entry.id(), List.of());
+			// (In play too, and nobody's: Lil' Monsta. Its step has no player.)
+			boolean isInPlay = !players.isEmpty() || entry.id() != null && state.inPlay().contains(entry.id());
 			List<Snapshot.SheetStep> steps = sheet.stream().filter(step -> step.kind() == entry.kind()
-				&& (step.kind() != NightStep.Kind.CHARACTER || players.stream().anyMatch(player -> player.id() == step.seat())))
+				&& (step.kind() != NightStep.Kind.CHARACTER || players.stream().anyMatch(player -> player.id() == step.seat())
+					|| isInPlay && step.key().equals(NightStep.characterKey(-1, entry.id()))))
 				.toList();
-			lines.add(new NightLine(entry, players, steps, nightMenu(state, steps)));
+			List<Entry> menu = nightMenu(state, steps);
+			if (isInPlay && players.isEmpty() && state.phase() != Phase.ENDED) {
+				menu.add(takenOut(entry.id()));
+			}
+			lines.add(new NightLine(entry, players, isInPlay, steps, menu));
 		}
 		return lines;
 	}
@@ -610,13 +620,12 @@ public final class Gestures {
 		List<Entry> menu = new ArrayList<>();
 		for (Snapshot.SheetStep step : steps) {
 			switch (step.kind()) {
-				case CHARACTER -> {
-					Snapshot.Seat seat = state.seats().stream().filter(s -> s.id() == step.seat()).findFirst().orElseThrow();
+				case CHARACTER -> state.seats().stream().filter(s -> s.id() == step.seat()).findFirst().ifPresent(seat -> {
 					menu.add(Entry.heading(seat.name()));
 					menu.add(Entry.of("Night card…", new Does.NightCard(seat.id())));
 					menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(seat.id())));
 					addTeleport(menu, state, seat);
-				}
+				});
 				case MINION_INFO -> menu.add(Entry.sends("Give Minion info", new Action.MinionInfo()));
 				case DEMON_INFO -> menu.add(Entry.sends("Give Demon info", new Action.DemonInfo()));
 				case DUSK, DAWN -> {
@@ -625,6 +634,11 @@ public final class Gestures {
 			menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
 		}
 		return menu;
+	}
+
+	/** A character that no player has goes from the game: a Fabled, a Loric, or one that is nobody's (Lil' Monsta). */
+	private static Entry takenOut(String character) {
+		return Entry.red("Remove from the game", new Does.Send(new Action.RemoveFabled(character)));
 	}
 
 	/** A character's reminder token, to put beside a player. */
@@ -640,7 +654,7 @@ public final class Gestures {
 			.filter(TokenWords::sayDeath).map(words -> new TokenOf(character, words))).toList();
 	}
 
-	/** Every seat's true and believed character, the Drunk by its token, and the Fabled and Loric in play, each once. */
+	/** Every character in play ({@link Snapshot#inPlay}), and the Fabled and Loric in the game, each once. */
 	public static Collection<Snapshot.Character> charactersInPlay(Snapshot state) {
 		Map<String, Snapshot.Character> inPlay = new LinkedHashMap<>();
 		for (Snapshot.Seat seat : state.seats()) {

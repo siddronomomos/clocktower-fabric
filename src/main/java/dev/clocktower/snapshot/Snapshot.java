@@ -173,7 +173,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** The ids of the characters in play (had, believed, or the Drunk by its token), for the bluffs and the token picker. */
+	/**
+	 * The ids of the characters in play, for the bluffs and the token picker: those the players have or believe they have,
+	 * those a token says they really are (the Drunk's), and those that are nobody's (Lil' Monsta).
+	 */
 	default Set<String> inPlay() {
 		return Set.of();
 	}

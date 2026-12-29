@@ -1492,7 +1492,8 @@ public final class Controller {
 				List<String> characters = shown.stream().filter(s -> s.kind() == PieceKind.CHARACTER).map(Shown::value).toList();
 				String words = shown.stream().filter(s -> s.kind() == PieceKind.WORD).map(Shown::label).collect(Collectors.joining(" "));
 				putBefore(seat, () -> {
-					if (card == InfoCard.YOU_ARE && characters.size() == 1) {
+					// (Not whoever babysits Lil' Monsta tonight: they are shown its token, and keep their own character.)
+					if (card == InfoCard.YOU_ARE && characters.size() == 1 && !session.game.isNobodys(characters.getFirst())) {
 						session.nightHelper.tellCharacter(seat, character(characters.getFirst()));
 					}
 					alignmentIn(words).ifPresent(team -> session.game.tellAlignment(seat.id(), team));
@@ -1644,9 +1645,9 @@ public final class Controller {
 					line = Line.of(Line.Kind.STORYTELLER, text);
 					if (step.seatId() >= 0) {
 						line = line.button("[TP]", CMD + " st tp " + step.seatId(), "Go to them")
-							.button("[Card]", CMD + " st card " + step.seatId(), step.reminder().isEmpty() ? "Show them a night card" : step.reminder())
-							.button("[Done]", CMD + " st done " + step.key(), "Tick this step off");
+							.button("[Card]", CMD + " st card " + step.seatId(), step.reminder().isEmpty() ? "Show them a night card" : step.reminder());
 					}
+					line = line.button("[Done]", CMD + " st done " + step.key(), "Tick this step off");
 				}
 				default -> line = Line.of(Line.Kind.STORYTELLER, step.label());
 			}

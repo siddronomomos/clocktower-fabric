@@ -614,6 +614,7 @@ class MenusTest {
 		assertTrue(state.nightSheet().stream().anyMatch(s -> s.key().equals(step)));
 		assertTrue(Gestures.nightLines(state, true).stream().flatMap(line -> line.steps().stream()).noneMatch(s -> s.key().equals(step)));
 		assertEquals(List.of(), line(state, true, "angel").menu());
+		assertFalse(line(state, true, "angel").inPlay());
 	}
 
 	/** The Imp kills on the other nights: they have no line in the first night's order. */

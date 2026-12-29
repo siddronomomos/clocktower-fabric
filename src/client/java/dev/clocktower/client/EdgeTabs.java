@@ -446,10 +446,10 @@ final class EdgeTabs {
 			List<Snapshot.Seat> players = night.players();
 			boolean done = night.done();
 			boolean sleeps = night.asleep();
-			boolean marked = !players.isEmpty();
+			boolean marked = night.inPlay();
 			List<FormattedCharSequence> text = open.nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
 			List<String> who = players.stream().map(p -> p.name()).toList();
-			int rowH = Math.max(14 + (open.nightWide && marked ? 6 : 0), text.size() * 8 + 4);
+			int rowH = Math.max(14 + (open.nightWide && !who.isEmpty() ? 6 : 0), text.size() * 8 + 4);
 
 			int top = y;
 			if (marked) {
@@ -470,7 +470,7 @@ final class EdgeTabs {
 				}, x + 7, y + 3, colour);
 			}
 			g.text(font, Ui.fit((done ? "✔ " : "") + name, nameW), x + 16, y + 3, colour, false);
-			if (open.nightWide && marked) {
+			if (open.nightWide && !who.isEmpty()) {
 				small(g, Ui.fit(String.join(", ", who), (int) (nameW / 0.75f)), x + 16, y + 13, nameW, IN_PLAY);
 			}
 			int ty = y + 3;
@@ -495,7 +495,7 @@ final class EdgeTabs {
 				}
 			}
 			Runnable click = null;
-			if (!night.steps().isEmpty()) {
+			if (!night.menu().isEmpty()) {
 				tip.add("Click for what to do");
 				click = () -> host.openMenu(host.menuOf(name, night.menu()));
 			}

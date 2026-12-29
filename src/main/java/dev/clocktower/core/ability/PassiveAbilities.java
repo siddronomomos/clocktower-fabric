@@ -190,7 +190,7 @@ final class PassiveAbilities {
 		return new Ability() {
 			@Override
 			public void onDeath(AbilityContext ctx, Seat dead, DeathCause cause) {
-				if (cause != DeathCause.EXECUTION || dead.trueRole().type() != CharacterType.DEMON || dead.id() == ctx.owner().id()
+				if (cause != DeathCause.EXECUTION || !ctx.game().isTheDemon(dead) || dead.id() == ctx.owner().id()
 					|| !ctx.owner().isAlive() || ctx.broken() || ctx.runner().mayLiveOn(dead)) {
 					return;
 				}

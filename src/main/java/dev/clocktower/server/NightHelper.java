@@ -184,7 +184,7 @@ final class NightHelper {
 
 	/**
 	 * The helper moves on: to the first step of tonight's order that isn't done and has something in it to do (a player
-	 * who wakes tonight, Minion or Demon info). The Storyteller can turn to any other step ({@link #turnTo}).
+	 * who wakes tonight, Minion or Demon info, Lil' Monsta). The Storyteller can turn to any other step ({@link #turnTo}).
 	 */
 	void advance() {
 		String next = null;
@@ -192,7 +192,8 @@ final class NightHelper {
 			for (NightStep step : NightOrder.tonight(game)) {
 				boolean toDo = switch (step.kind()) {
 					case MINION_INFO, DEMON_INFO -> true;
-					case CHARACTER -> step.seatId() >= 0 && runner.wakeTonight(step).wakes();
+					// (Of the lines with no player: Lil' Monsta's, for whom the Minions wake; a Fabled's asks for nothing.)
+					case CHARACTER -> step.seatId() >= 0 ? runner.wakeTonight(step).wakes() : game.isNobodys(step.roleId());
 					default -> false;
 				};
 				if (toDo && !doneTonight().contains(step.key())) {

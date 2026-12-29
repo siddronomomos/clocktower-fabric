@@ -657,6 +657,13 @@ class NightButtonsTest {
 	}
 
 	@Test
+	void aLineWithNoPlayerIsOnlyTickedOff() {
+		NightButtons night = buttons(Nights.aFabledsLine());
+		assertEquals(List.of("[Done]"), read(night.step()));
+		assertNull(night.space());
+	}
+
+	@Test
 	void anotherPlayersAnswerIsAnOrdinaryPairWhileTheHelperIsOnAStepOrSomethingIsToApply() {
 		NightButtons night = buttons(Nights.anotherSeatsAnswerWaits());
 		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));

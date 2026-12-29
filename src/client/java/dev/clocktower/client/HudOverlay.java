@@ -103,15 +103,19 @@ final class HudOverlay {
 		}
 	}
 
-	/** The first step that isn't done yet (not counting dusk), or -1. */
-	static int nextStep(List<Snapshot.SheetStep> steps) {
+	/** The step the night helper is on; with it on none, the first that isn't done yet (not counting dusk), or -1. */
+	private static int nextStep(List<Snapshot.SheetStep> steps) {
+		int first = -1;
 		for (int i = 0; i < steps.size(); i++) {
 			Snapshot.SheetStep step = steps.get(i);
-			if (step.kind() != NightStep.Kind.DUSK && !step.done() && step.wakes()) {
+			if (step.current()) {
 				return i;
 			}
+			if (first < 0 && step.kind() != NightStep.Kind.DUSK && !step.done() && step.wakes()) {
+				first = i;
+			}
 		}
-		return -1;
+		return first;
 	}
 
 	private static void drawStep(GuiGraphicsExtractor g, Snapshot.SheetStep s, int x, int y, boolean next) {
@@ -126,8 +130,9 @@ final class HudOverlay {
 			case DEMON_INFO -> letter(g, "D", x, y, done ? 0xFF4A1414 : 0xFF8E1E1E);
 			case CHARACTER -> {
 				Snapshot.Seat seat = seat(s);
-				Snapshot.Character character = seat == null ? null : seat.character();
-				if (character == null || !Icons.draw(g, character, seat.team(), x, y, ICON, tint)) {
+				// (With no player, it is a Fabled's or a Loric's, or Lil' Monsta's.)
+				Snapshot.Character character = seat == null ? Icons.characterById(NightStep.characterIn(s.key())) : seat.character();
+				if (!Icons.draw(g, character, seat == null ? Icons.usualTeam(character) : seat.team(), x, y, ICON, tint)) {
 					letter(g, initial(s.label()), x, y, done ? 0xFF303040 : 0xFF2E6FB0);
 				}
 			}

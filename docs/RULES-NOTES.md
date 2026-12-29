@@ -11,9 +11,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 1. **Player counts.** 5–15 players who aren't Travellers, using the standard Townsfolk/Outsider/Minion/Demon numbers.
    Travellers are extra, up to 20 seats in total. (`Distribution`, `Game.MAX_SEATS`)
 2. **Counts that differ from the standard numbers produce a warning, not an error**, because some characters change the
-   setup. A game with no Demon is refused. The warning is said **before** the characters go out, with *Do it anyway*
-   or *Cancel* (#46); so is a world with no circle built, where nobody would be seated. (`Game.startWarnings`,
-   `Controller.startAsking`)
+   setup; so does a game with no Demon (#92). An empty seat, or a player with no character, is refused. The warning is
+   said **before** the characters go out, with *Do it anyway* or *Cancel* (#46); so is a world with no circle built,
+   where nobody would be seated. (`Game.startWarnings`, `Controller.startAsking`)
 3. **The same character held twice** produces a warning, not an error. (`Game.startWarnings`)
 4. **Demon bluffs** are normally up to 3 different good characters (Townsfolk or Outsiders) that aren't in play. A
    character is in play if a player has it or only believes they have it: with the Drunk's token beside the Chef, both
@@ -91,9 +91,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 
 ## Winning
 
-23. **Win conditions:** good when no Demon is alive; evil when only two players (not counting Travellers) are alive while
-    a Demon lives. If one death causes both (the Demon dies leaving two alive), good. These are checked right after
-    every death and execution. (`Game.checkWin`)
+23. **Win conditions:** good when no Demon is alive any more; evil when only two players (not counting Travellers) are
+    alive. If one death causes both (the Demon dies leaving two alive), good. These are checked right after every death
+    and execution. In a game that has had no Demon, see #92. (`Game.checkWin`)
 24. **The Storyteller confirms every win.** A met condition is only *proposed*, privately, to the Storyteller. The game
     ends when they confirm it. If they dismiss it (because an ability prevents or delays it), the game carries on and
     conditions are checked again at the next death or execution. While a win is waiting, the phase can't advance. If
@@ -447,3 +447,12 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     game is over, every grimoire shows who they truly were, with the character they held as a smaller icon.
     (`Game.characterOf`, `Game.sideToTell`, `Game.isGivenAsAToken`, `RoleDefinition.isNamedBy`,
     `TokenEffect.MARIONETTE`, `Snapshots.revealed`)
+92. **A game can have no Demon among its players.** Starting one is a warning, like any other number that is unusual (the
+    Atheist's game). *The Demon is dead* is proposed only where there has been one, who died or became someone else; and
+    with none, two players left alive are still evil's win. **Lil' Monsta** can be in play and nobody's, with its own
+    line in every night's order.
+    Whoever its *Is The Demon* token lies beside is the Demon: to the abilities that look for one (a Fortune Teller, a
+    Slayer), and their death is the Demon's. Two go by the character a player holds, so with a babysitter they are the
+    Storyteller's by hand: the Scarlet Woman (who babysits in their place if they die with five or more alive) and the
+    Exorcist. Shown *You are* with Lil' Monsta, whoever babysits keeps their own character and their own step of the
+    night. (`Featured.dealtInItsPlace`, `Game.nobodys`, `Game.isTheDemon`, `Game.hasLostItsDemon`)
