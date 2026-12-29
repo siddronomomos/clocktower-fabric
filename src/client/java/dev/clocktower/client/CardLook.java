@@ -23,6 +23,8 @@ final class CardLook {
 	static final int BOX_H = 16;
 	/** What a player has answered. */
 	static final int ANSWER = 0xFF9FE0A0;
+	/** Laid over what isn't new any more. */
+	static final int OLD = 0x78080810;
 	/** Laid over a card that is in the message already. */
 	static final int PICKED = 0xA0101014;
 	/** The least height a card has its sign at: under it there is only room for its words. */
@@ -110,7 +112,7 @@ final class CardLook {
 		private final int over;
 
 		/**
-		 * @param over    what is laid over it: {@link #PICKED}, or 0 for nothing
+		 * @param over    what is laid over it: {@link #PICKED}, {@link #OLD} (while the mouse isn't on it), or 0 for nothing
 		 * @param click   what a click does, in words, for under the mouse; "" where that says itself
 		 * @param onPress what a click does; null for one that is only looked at
 		 */
@@ -142,6 +144,7 @@ final class CardLook {
 		private final int colour;
 		private final Snapshot.Character character;
 		private final UUID face;
+		private boolean old;
 
 		private Box(String words, int colour, Snapshot.Character character, UUID face, Runnable takeOut) {
 			super(0, 0, Ui.font().width(words) + 8 + (character != null ? PICTURE : face != null ? FACE + 2 : 0), BOX_H, words, takeOut);
@@ -187,6 +190,11 @@ final class CardLook {
 			};
 		}
 
+		/** Dimmed, for what isn't new any more. */
+		void dim(boolean isOld) {
+			old = isOld;
+		}
+
 		@Override
 		protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
 			int x = getX();
@@ -202,6 +210,9 @@ final class CardLook {
 				tx += FACE + 2;
 			}
 			g.text(Ui.font(), Ui.fit(words, x + getWidth() - tx - 3), tx, y + 4, Ui.WHITE, true);
+			if (old) {
+				g.fill(x, y, x + getWidth(), y + BOX_H, OLD);
+			}
 		}
 	}
 }

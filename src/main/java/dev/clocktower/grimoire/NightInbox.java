@@ -1,0 +1,63 @@
+package dev.clocktower.grimoire;
+
+import dev.clocktower.snapshot.Snapshot.NightMessage;
+import java.util.List;
+
+/**
+ * What a player has yet to see of the night's messages. One that comes waits until they are free to look; then their cards
+ * open. In their cards what came since they last had them open is new. All of it is forgotten once the messages are gone,
+ * at dawn.
+ */
+public final class NightInbox {
+	/** What opens for the player. */
+	public sealed interface Opens {
+		record Nothing() implements Opens {
+		}
+
+		/** Their night cards, at what is new. */
+		record Cards() implements Opens {
+		}
+	}
+
+	private boolean waiting;
+	/** The newest message they have had in their open cards; 0 for none. */
+	private int read;
+
+	/** A message has come. */
+	public void arrived() {
+		waiting = true;
+	}
+
+	/** Whether one has come that nothing has opened for yet. */
+	public boolean isWaiting() {
+		return waiting;
+	}
+
+	/**
+	 * What opens now, with these messages there tonight.
+	 *
+	 * @param free whether the player isn't in the middle of something: while they are, what has come waits
+	 */
+	public Opens next(List<NightMessage> tonight, boolean free) {
+		if (tonight.isEmpty()) {
+			waiting = false;
+			read = 0;
+		}
+		if (!waiting || !free) {
+			return new Opens.Nothing();
+		}
+		waiting = false;
+		return new Opens.Cards();
+	}
+
+	/**
+	 * The player has all of tonight's messages in their open cards now.
+	 *
+	 * @return the last one that isn't new to them (0 if all are)
+	 */
+	public int read(List<NightMessage> tonight) {
+		int before = read;
+		read = tonight.isEmpty() ? 0 : tonight.getLast().id();
+		return before;
+	}
+}

@@ -422,6 +422,70 @@ class NightMessagesTest {
 
 	// ------------------------------------------------------------ how long it lasts
 
+	@Test
+	void whoeverIsAwayGetsItWhenTheyAreBack() {
+		t.controller().playerLeft(t.player(5));
+		t.chat().opened.clear();
+		send(List.of(1, 5), Action.Card.of(InfoCard.MAKE_A_CHOICE));
+		assertTrue(t.chat().received(t.host().id(), "Not here now: Dinnerbone. It waits for them."));
+		t.chat().opened.clear();
+		t.controller().playerJoined(t.player(5), "Dinnerbone");
+		assertEquals(List.of(t.player(5) + " cards -1"), t.chat().opened);
+		assertEquals(1, of(5).size());
+		// It is said of whatever is sent, in whatever way.
+		t.controller().playerLeft(t.player(3));
+		t.act(new Action.MinionInfo());
+		assertEquals("Not here now: Papa. It waits for them.", t.chat().texts(t.host().id(), Line.Kind.WARNING).getLast());
+		t.controller().playerJoined(t.player(3), "Papa");
+		t.chat().opened.clear();
+		t.controller().playerLeft(t.player(5));
+		t.controller().playerJoined(t.player(5), "Dinnerbone");
+		assertEquals(List.of(), t.chat().opened, "once");
+		// What was sent in the night is nothing to come back to by day.
+		t.controller().playerLeft(t.player(5));
+		send(List.of(5), Action.Card.of(InfoCard.MAKE_A_CHOICE));
+		t.controller().next(t.host());
+		t.chat().opened.clear();
+		t.controller().playerJoined(t.player(5), "Dinnerbone");
+		assertEquals(List.of(), t.chat().opened);
+	}
+
+	@Test
+	void itOpensForWhoeverTakesTheSeat() {
+		t.controller().playerLeft(t.player(3));
+		send(List.of(3), Action.Card.of(InfoCard.MAKE_A_CHOICE));
+		t.chat().opened.clear();
+		UUID lily = UUID.randomUUID();
+		t.controller().substitute(t.host(), 3, lily, "Lily");
+		assertEquals(List.of(lily + " cards -1"), t.chat().opened);
+		// Or for whoever claims it, once it has been emptied.
+		t.controller().playerLeft(t.player(5));
+		send(List.of(5), Action.Card.of(InfoCard.MAKE_A_CHOICE));
+		t.controller().vacateSeat(t.host(), 5);
+		t.chat().opened.clear();
+		Actor bo = new Actor(UUID.randomUUID(), "Bo", false);
+		t.controller().claimSeat(bo, 5);
+		assertEquals(List.of(bo.id() + " cards -1"), t.chat().opened);
+	}
+
+	@Test
+	void whoeverIsSeatedFromTheLastGameWithoutBeingThereIsAway() {
+		t.controller().endGame(t.host());
+		t.controller().newGame(t.host(), "tb");
+		t.controller().sameSeatsAgain(t.host()); // nobody is online here
+		assertFalse(t.seat(3).connected());
+		List<String> characters = List.of("chef", "poisoner", "washerwoman", "imp", "empath", "monk", "saint");
+		for (int seat = 1; seat <= 7; seat++) {
+			t.act(new Action.Assign(seat, characters.get(seat - 1)));
+		}
+		t.controller().start(t.host());
+		send(List.of(3), Action.Card.of(InfoCard.MAKE_A_CHOICE));
+		assertEquals("Not here now: Papa. It waits for them.", t.chat().texts(t.host().id(), Line.Kind.WARNING).getLast());
+		t.chat().opened.clear();
+		t.controller().playerJoined(t.player(3), "Papa");
+		assertEquals(List.of(t.player(3) + " cards -1"), t.chat().opened);
+	}
+
 	/** By day it wakes nobody, and is still there until the next dawn. */
 	@Test
 	void aMessageByDayWakesNobody() {

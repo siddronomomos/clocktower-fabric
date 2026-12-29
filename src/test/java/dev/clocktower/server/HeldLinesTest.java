@@ -445,6 +445,8 @@ class HeldLinesTest {
 		assertEquals(List.of(), chat.opened);
 		assertEquals(before, town.stream().map(chat::lastState).toList());
 		assertTrue(chat.received(host.id(), "Player1 is awake."), "the Storyteller goes on at once");
+		assertEquals(List.of("Watching a show: Player1. It waits for them.", "Watching a show: Player5. It waits for them."),
+			chat.texts(host.id(), Line.Kind.WARNING), "and is told what waits");
 
 		stage.blowSeen = true;
 		controller.tick();

@@ -362,13 +362,18 @@ woken:
 - Player boxes are red or blue by their alignment in your grimoire (the player you send it to sees them all alike).
 - *Send* shows it to the player, and wakes them if they weren't awake. Under the cards you see tonight's exchange
   with that player: what you showed, and what they answered.
+- Whoever is away gets it when they are back, and whoever is watching a show once that is over: you are told so.
 
 **On the player's side** it opens on their screen: all of tonight's cards in a row, oldest first, with what is on each
-under it and their own answers between. Under the row is their answer, put together from the same signs (*Got it*,
-*Yes*, *No*, a number, a player, a character, words). It stays there until it has been taken: if something in it can't
-be sent, the reason is said over the buttons and nothing is lost. It comes to your chat with **[Card]** and **[TP]**,
-and is kept with what they have been told. They close it when they like, and can bring it back until morning with
-*Night cards* in their grimoire (*Cards*, for what they are sent by day). When day comes, the night's cards are gone.
+under it and their own answers between. What is new is in full colour. Under the row is their answer, put together from
+the same signs (*Got it*, *Yes*, *No*, a number, a player, a character, words). It stays there until it has been taken:
+if something in it can't be sent, the reason is said over the buttons and nothing is lost. It comes to your chat with
+**[Card]** and **[TP]**, and is kept with what they have been told.
+
+- If they are in the middle of something (choosing, typing, their inventory, a show), it opens once they are back.
+- They close it when they like, and can bring it back until morning with *Night cards* in their grimoire (*Cards*, for
+  what they are sent by day).
+- When day comes the night's cards are gone.
 
 **Changes are quiet.** Changing a player's character or alignment in your grimoire tells them nothing: their own
 screen goes on showing what they knew, and your grimoire says "Not told yet". They learn of it when you send them a
@@ -406,8 +411,8 @@ have typed stays when the window changes size.
 - **Votes:** when someone is nominated, the box in the middle of the table has your two hands, **Down** and **Up**
   (under the table in a small window; your hand item does the same). Once the clock reaches you, your vote is locked in.
   Dead, you are told that this is your one vote: it is spent if your hand is up when the clock reaches you.
-- **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival), so that you see it. Open
-  it again when you like.
+- **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival), with any box over it, so
+  that you see it. Open it again when you like.
 - **The cog** has what your hotbar items do: *Raise or lower my hand*, *Ping a player…*, and *Night cards* while
   you have any.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.
@@ -455,9 +460,9 @@ Outside the grimoire, three rows sit at the top of the screen:
 ## Info cards
 
 When the Storyteller shows you a card ("This is the Demon", "These characters are not in play", …), it opens on your
-screen (see *On the player's side* above) and is added to *What you've been told*. If you are busy in another screen,
-a line at the top of the screen says a card is waiting. Without the client mod, cards appear as an on-screen title
-instead. Who you are comes as a card too, when the game starts; the chat says each thing once.
+screen (see *On the player's side* above) and is added to *What you've been told*. If you are busy in another screen, it
+opens once you are back. Without the client mod, cards appear as an on-screen title instead. Who you are comes as a
+card too, when the game starts; the chat says each thing once.
 
 ## Whispers
 

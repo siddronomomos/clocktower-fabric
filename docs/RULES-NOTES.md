@@ -251,7 +251,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 61. **Taking over needs the Storyteller to be offline**, permission to host, and not being a player in that game. The
     previous Storyteller returns as someone outside the game. (`Controller.takeOver`)
 62. **A substitute gets the seat as it is:** character, alignment, alive or dead, votes and the private messages the seat
-    has received. The person who left keeps nothing. The Storyteller can't be a substitute. Private guesses and notes
+    has received, tonight's among them (one that waited for whoever was away opens for them). The person who left keeps
+    nothing. The Storyteller can't be a substitute. Private guesses and notes
     belong to a person, so the substitute starts with none. (`Controller.substitute`)
 63. **The Grimoire is shown on screen, and only to a character that looks at it** (its ability says "Grimoire": the
     Spy, the Widow). The player sees the Storyteller's grimoire, read-only: every seat's character, alignment, deaths

@@ -733,7 +733,7 @@ public final class Controller {
 			players.online().forEach(p -> online.add(p.id()));
 			List<String> away = new ArrayList<>();
 			for (Players.Person person : again) {
-				newcomerArrives(game.addPlayer(person.id().toString(), person.name()));
+				newcomerArrives(game.addPlayer(person.id().toString(), person.name(), online.contains(person.id())));
 				if (online.contains(person.id())) {
 					messenger.send(person.id(), Line.of(Line.Kind.FEEDBACK,
 						"You have joined " + session.storytellerName + "'s game of Clocktower."));
@@ -888,6 +888,7 @@ public final class Controller {
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, actor.name() + " took seat " + (seatIndex(seat) + 1) + "."));
 			if (session.game.phase() != Phase.SETUP) {
 				sendRecap(actor.id(), session.game.viewFor(seat.id()));
+				session.messages.cameBack(seat);
 			}
 			newcomerArrives(seat);
 		});
@@ -1176,6 +1177,7 @@ public final class Controller {
 			session.game.substitutePlayer(seat.id(), newPlayer.toString(), newName);
 			leaving.ifPresent(this::leavesTheGame);
 			sendRecap(newPlayer, session.game.viewFor(seat.id()));
+			session.messages.cameBack(seat);
 			newcomerArrives(seat);
 		});
 	}
@@ -1335,6 +1337,7 @@ public final class Controller {
 			} else {
 				session.messages.send(seat, NightMessages.message(InfoCard.YOU_LEARN, answer.shown()));
 			}
+			sayWhoItWaitsFor(actor, List.of(seat));
 			session.nightHelper.told(seat);
 		});
 	}
@@ -1379,9 +1382,10 @@ public final class Controller {
 		if (!session.game.evilInfo().isEmpty(step)) {
 			session.nightHelper.given(step);
 		}
-		String done = !told.isEmpty() ? what + " sent to " + told.stream().map(Seat::name).collect(Collectors.joining(", "))
+		String done = !told.isEmpty() ? what + " sent to " + String.join(", ", names(told, seat -> true))
 			: what + (session.game.evilInfo().toTell(step).isEmpty() ? ": there is nobody to tell" : ": there is nothing to tell");
 		reply(actor, Line.Kind.FEEDBACK, done + "." + (about.isEmpty() ? "" : " " + String.join(". ", about) + "."));
+		sayWhoItWaitsFor(actor, told);
 	}
 
 	// --------------------------------------------------- waking
@@ -1429,7 +1433,27 @@ public final class Controller {
 			List<Seat> to = seatIds.stream().distinct().map(this::seat).toList();
 			session.messages.send(to, session.messages.read(to, cards));
 			taken(actor);
+			sayWhoItWaitsFor(actor, to);
 		});
+	}
+
+	private static List<String> names(List<Seat> seats, Predicate<Seat> which) {
+		return seats.stream().filter(which).map(Seat::name).toList();
+	}
+
+	/**
+	 * What the Storyteller can't see from where they are of something just sent: that it waits, for whoever is in a show or
+	 * away.
+	 */
+	private void sayWhoItWaitsFor(Actor actor, List<Seat> sentTo) {
+		List<String> watching = names(sentTo, seat -> session.game.phase().isNight() && !maySeeThatItIsNight(seat));
+		if (!watching.isEmpty()) {
+			reply(actor, Line.Kind.WARNING, "Watching a show: " + String.join(", ", watching) + ". It waits for them.");
+		}
+		List<String> away = names(sentTo, seat -> !seat.isConnected());
+		if (!away.isEmpty()) {
+			reply(actor, Line.Kind.WARNING, "Not here now: " + String.join(", ", away) + ". It waits for them.");
+		}
 	}
 
 	/** Puts a message on a player's screen: the words are in their chat already. */
@@ -1473,11 +1497,11 @@ public final class Controller {
 	public void tellWhoTheyAre(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			tellWho(seat(seatId));
+			tellWho(actor, seat(seatId));
 		});
 	}
 
-	private void tellWho(Seat seat) {
+	private void tellWho(Actor actor, Seat seat) {
 		if (!seat.hasRole()) {
 			throw new GameRuleException(seat.name() + " has no character yet.");
 		}
@@ -1485,6 +1509,7 @@ public final class Controller {
 		if (session.game.phase().isNight()) {
 			// Like any card of the night, it opens on their screen.
 			session.messages.put(seat, youAre);
+			sayWhoItWaitsFor(actor, List.of(seat));
 		} else {
 			// By day it is a notice only.
 			putBefore(seat, () -> {
@@ -1721,14 +1746,15 @@ public final class Controller {
 				Seat seat = session.game.seat(card.seatId());
 				session.messages.put(seat, NightMessages.message(card.card(), session.nightHelper.shown(card.parts())));
 				reply(actor, Line.Kind.FEEDBACK, "Done.");
+				sayWhoItWaitsFor(actor, List.of(seat));
 				session.nightHelper.readyStep();
 				return;
 			}
 			if (effect instanceof Suggestion.TellCharacter tell) {
 				// After a change an ability made (a Pit-Hag's): the "You are" card, as from their menu.
 				session.runner.take(suggestionId);
-				tellWho(session.game.seat(tell.seatId()));
 				reply(actor, Line.Kind.FEEDBACK, "Done.");
+				tellWho(actor, session.game.seat(tell.seatId()));
 				session.nightHelper.readyStep();
 				return;
 			}
@@ -2622,6 +2648,7 @@ public final class Controller {
 				if (seat.get().hasRole()) {
 					sendRecap(playerId, game.viewFor(seat.get().id()));
 				}
+				session.messages.cameBack(seat.get());
 			}
 			if ((isStoryteller(playerId) || seat.isPresent()) && session.game.phase() != Phase.SETUP) {
 				giveItems();
@@ -2706,11 +2733,16 @@ public final class Controller {
 			put.run();
 			return;
 		}
-		once(() -> !session.game.townIsWatching() && !stage.inAShow(seat.id()), () -> {
+		once(() -> maySeeThatItIsNight(seat), () -> {
 			if (session.game.phase() != Phase.ENDED && session.game.findSeat(seat.id()).isPresent()) {
 				put.run();
 			}
 		});
+	}
+
+	/** Whether nothing of the day's end is still to be shown to them. */
+	private boolean maySeeThatItIsNight(Seat seat) {
+		return !session.game.townIsWatching() && !stage.inAShow(seat.id());
 	}
 
 	private void once(BooleanSupplier ready, Runnable then) {

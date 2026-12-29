@@ -20,10 +20,12 @@ import dev.clocktower.snapshot.Snapshot.Shown;
 import dev.clocktower.snapshot.Snapshot.Told;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -56,6 +58,8 @@ final class NightMessages {
 	 * how the last day's execution ended, as their going would tell of it.
 	 */
 	private Map<Integer, List<NightMessage>> stillThere = Map.of();
+	/** Whoever has been sent something while they were away. */
+	private final Set<Integer> away = new HashSet<>();
 
 	NightMessages(Game game, NightHelper helper, Function<String, RoleDefinition> characters, BiConsumer<Seat, Runnable> putBefore,
 		BiConsumer<Seat, NightMessage> open) {
@@ -86,6 +90,14 @@ final class NightMessages {
 	/** The town knows what phase it is by now. */
 	void changeSeen() {
 		stillThere = Map.of();
+	}
+
+	/** Someone is back: what was sent them while they were away opens now, if it still stands. */
+	void cameBack(Seat seat) {
+		List<NightMessage> tonight = of(seat.id());
+		if (away.remove(seat.id()) && !tonight.isEmpty()) {
+			open.accept(seat, tonight.getLast());
+		}
 	}
 
 	private NightMessage keep(Seat seat, From from, List<NightCard> cards) {
@@ -169,6 +181,9 @@ final class NightMessages {
 		putBefore.accept(seat, () -> {
 			NightMessage sent = keep(seat, From.STORYTELLER, theirs);
 			game.sendPrivate(seat.id(), sent.words());
+			if (!seat.isConnected()) {
+				away.add(seat.id());
+			}
 			open.accept(seat, sent);
 			tellThemWhoTheyAre(seat, message);
 		});

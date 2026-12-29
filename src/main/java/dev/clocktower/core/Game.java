@@ -105,9 +105,15 @@ public final class Game {
 
 	/** Seats a new player at the end of the circle. Setup only. */
 	public Seat addPlayer(String playerId, String name) {
+		return addPlayer(playerId, name, true);
+	}
+
+	/** Seats a new player, who may be away ({@link #setConnected}). Setup only. */
+	public Seat addPlayer(String playerId, String name, boolean isHere) {
 		requirePhase(Phase.SETUP);
 		checkNewPlayer(playerId, name);
 		Seat seat = new Seat(nextSeatId++, playerId, name);
+		seat.setConnected(isHere);
 		seats.add(seat);
 		return seat;
 	}

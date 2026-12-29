@@ -5,23 +5,26 @@ import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.grimoire.Draft;
+import dev.clocktower.grimoire.NightInbox;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
  * A player's cards of tonight, in a row: what the Storyteller has sent them, oldest first, each card with what is on it
- * under it, and their own answers between. Under the row is the answer they put together, with the same signs the
- * Storyteller has.
+ * under it, and their own answers between. What is new since they last looked is in full colour, and the row opens at the
+ * first of it. Under the row is the answer they put together, with the same signs the Storyteller has.
  *
- * <p>It opens when a message comes. They can close it, and open it again from their grimoire until day comes: then the
- * night's cards are gone.
+ * <p>It opens by itself when a message comes, unless they are in the middle of something: then once they are back. They can
+ * close it, and open it again from their grimoire until day comes: then the night's cards are gone, and with them an answer
+ * that wasn't sent.
  */
 final class NightCardsScreen extends DraftScreen {
 	private static final int TOP = 20;
@@ -34,9 +37,13 @@ final class NightCardsScreen extends DraftScreen {
 	/** Over an answer, that it is theirs. */
 	private static final int YOU_H = 9;
 
-	private Draft answer = Draft.EMPTY;
-	/** The newest message in the row; 0 for none. */
+	// What outlives the screen, until the night's messages go.
+	private static final NightInbox INBOX = new NightInbox();
+	private static Draft answer = Draft.EMPTY;
+
+	/** The newest message in the row, and the last before what is new in it; 0 for none. */
 	private int newest;
+	private int newFrom;
 	/** The first column seen, of all of them. */
 	private int first;
 	private int columns;
@@ -44,6 +51,37 @@ final class NightCardsScreen extends DraftScreen {
 
 	NightCardsScreen(Screen parent) {
 		super(parent, "Your cards");
+	}
+
+	// ------------------------------------------------------------ messages coming
+
+	/** The server says a message has come. */
+	static void arrived() {
+		INBOX.arrived();
+	}
+
+	/**
+	 * Each tick: what has come opens once the player is free, in the world, in their grimoire or at their cards. With the
+	 * night's messages gone, so is the answer they were putting together.
+	 *
+	 * @param busy whether a show has them: nothing is put over it
+	 */
+	static void tick(Minecraft client, boolean busy) {
+		List<NightMessage> tonight = ClientState.state().nightMessages();
+		if (tonight.isEmpty()) {
+			answer = Draft.EMPTY;
+		}
+		Screen open = client.gui.screen();
+		boolean free = !busy && (open == null || open instanceof PlayerScreen || open instanceof NightCardsScreen);
+		if (INBOX.next(tonight, free) instanceof NightInbox.Opens.Nothing) {
+			return;
+		}
+		ClientState.clearCard();
+		if (!(open instanceof NightCardsScreen)) {
+			NightCardsScreen cards = new NightCardsScreen(open);
+			cards.settling.byItself();
+			client.setScreenAndShow(cards);
+		}
 	}
 
 	// ------------------------------------------------------------ the answer
@@ -122,7 +160,6 @@ final class NightCardsScreen extends DraftScreen {
 		addBoxes(left + font.width("Your answer:") + 6, y, boxes);
 		answerY = y;
 		addRow(ClientState.state().nightMessages(), y - 6);
-		ClientState.readCards();
 		addButtons(List.of(footButton("Send answer", this::send).style(CtButton.Style.PRIMARY), footButton("Close", this::onClose)));
 	}
 
@@ -139,11 +176,14 @@ final class NightCardsScreen extends DraftScreen {
 		int top = TOP + Math.max(0, (room - cardH - 2 - deepest * PIECE_H) / 2);
 
 		if (messages.getLast().id() > newest) {
-			// Opened, or something has come: the last of it is in view.
-			int before = newest;
+			// Opened, or something has come: the row begins with the first that is new to them.
 			newest = messages.getLast().id();
-			first = row.size() - 1;
-			if (messages.stream().anyMatch(message -> message.id() > before && message.from() == NightMessage.From.STORYTELLER)) {
+			newFrom = INBOX.read(messages);
+			first = 0;
+			while (first < row.size() - 1 && (row.get(first).answer() || row.get(first).message().id() <= newFrom)) {
+				first++;
+			}
+			if (messages.stream().anyMatch(message -> message.id() > newFrom && message.from() == NightMessage.From.STORYTELLER)) {
 				// (Not by their own answer, which comes with the word that it was sent.)
 				forgetNote();
 			}
@@ -181,8 +221,9 @@ final class NightCardsScreen extends DraftScreen {
 
 	private void addColumn(Column column, int x, int top, int columnW, int cardH) {
 		int middle = x + columnW / 2;
+		boolean old = !column.answer() && column.message().id() <= newFrom && newFrom < newest;
 		if (!column.loose()) {
-			addRenderableWidget(new CardLook.CardButton(middle - cardH * 3 / 8, top, cardH * 3 / 4, cardH, column.card(), 0, "", null));
+			addRenderableWidget(new CardLook.CardButton(middle - cardH * 3 / 8, top, cardH * 3 / 4, cardH, column.card(), old ? CardLook.OLD : 0, "", null));
 		}
 		// (What goes with no card stands in the middle of the row, as a card would; an answer under the word that says whose.)
 		int y = column.loose() ? Math.max(column.answer() ? top + YOU_H : top, top + (cardH - column.boxes().size() * PIECE_H) / 2) : top + cardH + 2;
@@ -193,6 +234,7 @@ final class NightCardsScreen extends DraftScreen {
 			box.setWidth(Math.min(columnW, box.getWidth()));
 			box.setX(middle - box.getWidth() / 2);
 			box.setY(y);
+			box.dim(old);
 			addRenderableWidget(box);
 			y += PIECE_H;
 		}

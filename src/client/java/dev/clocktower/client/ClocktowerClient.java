@@ -35,7 +35,10 @@ public final class ClocktowerClient implements ClientModInitializer {
 				ClientState.update(payload.json());
 				PackCheck.afterState(context.client());
 			}));
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> PackCheck.reset());
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			PackCheck.reset();
+			ClientState.forget();
+		});
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.CardPayload.TYPE,
 			(payload, context) -> context.client().execute(() -> ClientState.showCard(payload.title(), payload.detail())));
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.LinePayload.TYPE,
@@ -64,10 +67,12 @@ public final class ClocktowerClient implements ClientModInitializer {
 				toggleHud("night");
 			}
 			TalkingCues.tick(client);
-			// A show has begun for this player (they are in its audience, or it is about them): it is the thing to look
-			// at, so their grimoire gets out of its way. Once, as it begins: they can open it again while it plays.
+			// A show has begun for this player (they are in its audience, or it is about them): it is the thing to look at, so
+			// their grimoire gets out of its way, with any box over it. Once, as it begins: they can open it again while it
+			// plays. (Only a player is ever in a show.)
 			boolean inAShow = ClientState.inAShow();
-			if (inAShow && !wasInAShow && client.gui.screen() instanceof PlayerScreen) {
+			Screen open = client.gui.screen();
+			if (inAShow && !wasInAShow && (open instanceof GrimoireScreen || open instanceof BoxScreen)) {
 				client.setScreenAndShow(null);
 			}
 			wasInAShow = inAShow;
@@ -81,6 +86,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 					client.setScreenAndShow(new ShownGrimoireScreen(current));
 				}
 			}
+			NightCardsScreen.tick(client, inAShow);
 		});
 
 		HudElementRegistry.addLast(ClocktowerMod.id("hud"), HudOverlay::extractRenderState);
@@ -110,19 +116,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 				// in the chat while walking the town.
 				client.setScreenAndShow(NightCardScreen.forStoryteller(current instanceof GrimoireScreen ? current : null, seat));
 			}
-			case "cards" -> {
-				// A night card has come. It is shown at once, unless the player is in the middle of something else:
-				// then a line on the screen says it is waiting.
-				if (current == null || current instanceof GrimoireScreen) {
-					ClientState.clearCard();
-					client.setScreenAndShow(new NightCardsScreen(current));
-				} else if (current instanceof NightCardsScreen) {
-					// They are looking at their cards: the new one is there already, so no notice behind it.
-					ClientState.clearCard();
-				} else {
-					ClientState.cardArrived();
-				}
-			}
+			case "cards" -> NightCardsScreen.arrived();
 			case "grimoire" -> {
 				// The Storyteller is showing this player the Grimoire (a Spy, a Widow).
 				if (current == null || current instanceof GrimoireScreen && !(current instanceof ShownGrimoireScreen)) {

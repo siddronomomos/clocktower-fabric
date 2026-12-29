@@ -38,6 +38,13 @@ public final class ClientState {
 	private ClientState() {
 	}
 
+	/** They have come to a world: nothing of a game they were in elsewhere holds here. */
+	static void forget() {
+		update("{}");
+		log.clear();
+		card = null;
+	}
+
 	static void update(String json) {
 		try {
 			state = SnapshotJson.read(json);
@@ -158,26 +165,6 @@ public final class ClientState {
 
 	public static void clearCard() {
 		card = null;
-	}
-
-	private static boolean unreadCards;
-
-	/** A night card came while the player was busy with another screen: it waits for them. */
-	static void cardArrived() {
-		unreadCards = true;
-	}
-
-	/** The player has their night cards open. */
-	static void readCards() {
-		unreadCards = false;
-	}
-
-	/** True while a night card the player hasn't looked at is waiting (and the night it came in isn't over). */
-	public static boolean unreadCards() {
-		if (unreadCards && state.nightMessages().isEmpty()) {
-			unreadCards = false;
-		}
-		return unreadCards;
 	}
 
 	public static Snapshot.Role role() {
