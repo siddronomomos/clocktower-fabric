@@ -25,6 +25,7 @@ public final class Nomination {
 	private final Set<Integer> demonsVotes = new LinkedHashSet<>();
 	private int voteCount;
 	private int threshold;
+	private boolean secret;
 
 	Nomination(int id, Kind kind, int nominatorSeatId, int nomineeSeatId, int day) {
 		this.id = id;
@@ -68,6 +69,11 @@ public final class Nomination {
 		return lockedHands.contains(seatId);
 	}
 
+	/** Whether nobody but the Storyteller sees a hand or the count of it (with an Organ Grinder at work). */
+	public boolean isSecret() {
+		return secret;
+	}
+
 	/**
 	 * Whoever had their hand raised and was a Demon as the vote closed. (By the night somebody else may be the Demon: Lil'
 	 * Monsta has a new babysitter before the Flowergirl learns whether the Demon voted.)
@@ -84,6 +90,10 @@ public final class Nomination {
 	/** Votes that were needed; only meaningful once closed. */
 	public int threshold() {
 		return threshold;
+	}
+
+	void setSecret(boolean secret) {
+		this.secret = secret;
 	}
 
 	void raise(int seatId) {

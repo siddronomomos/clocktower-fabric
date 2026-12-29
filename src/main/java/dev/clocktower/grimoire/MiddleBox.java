@@ -76,7 +76,8 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 		boolean storyteller = state.role() == Snapshot.Role.STORYTELLER;
 		boolean exile = vote.kind() == Nomination.Kind.EXILE;
 		Snapshot.Clock clock = vote.clock();
-		String end = "  ✋ " + (clock == null ? vote.hands().size() : vote.counted());
+		// (A player doesn't see how many hands are up in a secret vote, nor that it is being kept from them that some are.)
+		String end = vote.secret() && !storyteller ? " in secret" : "  ✋ " + (clock == null ? vote.hands().size() : vote.counted());
 		Line line = new Line(name(state, vote.nominator()), exile ? " exiles " : " nominated ", name(state, vote.nominee()), end);
 		List<Button> buttons = new ArrayList<>();
 		Gestures.Does space = null;

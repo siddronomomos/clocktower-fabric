@@ -20,7 +20,6 @@ public final class Caveats {
 	static final String RECLUSE = "recluse";
 	private static final String LEGION = "legion";
 	private static final String POPPY_GROWER = "poppygrower";
-	private static final String ALCHEMIST = "alchemist";
 
 	private Caveats() {
 	}
@@ -47,7 +46,7 @@ public final class Caveats {
 	 */
 	public static List<String> ofTheGrimoire(Game game, Seat seat) {
 		List<String> out = ownState(game, seat);
-		if (seat.hasRole() && game.characterOf(seat).id().equals(ALCHEMIST)) {
+		if (seat.hasRole() && game.characterOf(seat).id().equals(CharacterIds.ALCHEMIST)) {
 			out.add(game.characterOf(seat).name());
 		}
 		for (String id : List.of(CharacterIds.MAGICIAN, POPPY_GROWER)) {

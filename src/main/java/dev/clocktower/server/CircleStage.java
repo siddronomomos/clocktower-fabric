@@ -443,7 +443,8 @@ public final class CircleStage implements Stage {
 			if (clock.countdown() > 0) {
 				return component(String.valueOf(clock.countdown()), "gold", true);
 			}
-			return component(clock.counted() + " vote" + (clock.counted() == 1 ? "" : "s") + " (" + clock.needed() + " needed)", "gold", true);
+			return component(clock.secret() ? "Secret vote" : clock.counted() + " vote" + (clock.counted() == 1 ? "" : "s") + " (" + clock.needed() + " needed)",
+				"gold", true);
 		}
 		return view.centre() == null || view.centre().isEmpty() ? "\"\"" : component(view.centre(), "white", false);
 	}

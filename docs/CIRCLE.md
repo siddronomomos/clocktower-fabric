@@ -131,6 +131,10 @@ How long the hand takes to reach each player and how long it stops there are set
 (top right of the grimoire), or by editing `settings.json` and reloading. A clock that is counting takes the new
 speed from the hand's next move.
 
+**A secret vote** (with an Organ Grinder; see [GRIMOIRE.md](GRIMOIRE.md)) shows nothing in the square: no hand, no
+number, no sound for a hand or for the clock reaching anyone, and nobody's hand goes up. Over the clock it says *Secret
+vote*. Whom it marked for execution is on no seat until dusk.
+
 ## Executions
 
 At dusk the player marked for execution is executed; the Storyteller can also press *Execute* on any player during

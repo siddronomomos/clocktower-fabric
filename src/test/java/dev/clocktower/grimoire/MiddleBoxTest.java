@@ -93,4 +93,14 @@ class MiddleBoxTest {
 		assertEquals("", read(boxOf(t, 4)), "a dead player without a vote has no hand to raise");
 		assertNull(boxOf(t, 4).space());
 	}
+
+	@Test
+	void theHandsUpInASecretVoteAreTheStorytellersToSee() {
+		Table t = aDay("washerwoman", "empath", "chef", "organgrinder", "imp");
+		t.act(new Action.Nominate(1, 3));
+		as(t, 2, new Action.Vote(true));
+		assertEquals("Notch nominated Papa  ✋ 1", box(t).line().whole());
+		assertEquals("Notch nominated Papa in secret", boxOf(t, 1).line().whole());
+		assertEquals("[✋ Down] [✋ Up]*", read(boxOf(t, 2)), "and everyone their own");
+	}
 }

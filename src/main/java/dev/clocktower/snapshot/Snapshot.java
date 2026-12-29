@@ -95,6 +95,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
+	/** Whether {@link #aboutToDie} is the Storyteller's alone to know until dusk. */
+	default boolean markIsSecret() {
+		return false;
+	}
+
 	/** The number above each voter the clock counted (seat to number): the vote being counted, or the last one. */
 	default Map<Integer, Integer> voteCounts() {
 		return Map.of();
@@ -378,7 +383,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
 	                   List<SheetStep> nightSheet, List<Suggestion> suggestions, List<PendingInfo> pendingInfo,
 	                   Prompt prompt, Warning warning, Result pendingWin, Result result, EvilInfo evilInfo,
-	                   Integer following, Integer lastCircle, Hud hud, boolean voice) implements Snapshot {
+	                   Integer following, Integer lastCircle, Hud hud, boolean voice, boolean markIsSecret) implements Snapshot {
 		public Storyteller {
 			characters = copy(characters);
 			fabled = copy(fabled);
@@ -842,9 +847,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/**
 	 * The open vote: who nominated whom, raised hands, the hands the clock has locked in and what they came to, and the
 	 * clock, so screens can draw its hand. For a player, their own hand too.
+	 *
+	 * @param secret whether only the Storyteller sees the hands and the count: a player's has none of them, but their own
 	 */
 	record Vote(Nomination.Kind kind, int nominator, int nominee, List<Integer> hands, List<Integer> locked, int counted,
-	            Clock clock, boolean myHand, boolean canVote, boolean myVoteLocked) {
+	            Clock clock, boolean myHand, boolean canVote, boolean myVoteLocked, boolean secret) {
 		public Vote {
 			hands = copy(hands);
 			locked = copy(locked);

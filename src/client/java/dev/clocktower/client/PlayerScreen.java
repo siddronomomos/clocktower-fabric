@@ -159,8 +159,9 @@ final class PlayerScreen extends GrimoireScreen {
 		if (vote != null) {
 			boolean exile = vote.kind() == Nomination.Kind.EXILE;
 			heading(exile ? "Exile vote" : "Vote");
+			// (Of a secret vote nobody is told how many hands are up.)
 			text(seatName(vote.nominator()) + (exile ? " calls for the exile of " : " nominated ") + seatName(vote.nominee())
-				+ ". " + handsUp(vote.hands().size()) + ", " + s.threshold() + " needed.", WHITE);
+				+ ". " + (vote.secret() ? "The vote is secret" : handsUp(vote.hands().size())) + ", " + s.threshold() + " needed.", WHITE);
 			Snapshot.Clock clock = vote.clock();
 			boolean locked = vote.myVoteLocked();
 			boolean canVote = !locked && vote.canVote();

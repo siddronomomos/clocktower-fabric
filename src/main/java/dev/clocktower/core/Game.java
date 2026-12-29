@@ -50,8 +50,8 @@ public final class Game {
 	/** Most people that can sit in the circle, including Travellers. */
 	public static final int MAX_SEATS = 20;
 
-	private static final String ALCHEMIST = "alchemist";
 	private static final String VIZIER = "vizier";
+	private static final String BUTLER = "butler";
 
 	/** Good's win when no Demon is alive. */
 	private static final GameResult DEMON_IS_DEAD = new GameResult(Team.GOOD, "The Demon is dead.");
@@ -90,6 +90,10 @@ public final class Game {
 	private final Set<Integer> exileCalledToday = new HashSet<>();
 	private Nomination currentVote;
 	private Integer aboutToDieSeatId;
+	/** Whether only the Storyteller knows who is about to die, or that nobody is: a secret vote has been counted today. Until dusk. */
+	private boolean markIsSecret;
+	/** The dead who have spent their ghost vote in a secret vote today: the town sees it go at the end of the day. */
+	private final Set<Integer> spentInSecret = new HashSet<>();
 	private int highestVoteCount;
 	private boolean executedToday;
 	private int nextNominationId = 1;
@@ -631,7 +635,7 @@ public final class Game {
 		boolean good = held == CharacterType.TOWNSFOLK || held == CharacterType.OUTSIDER;
 		return switch (really.id()) {
 			case "philosopher", CharacterIds.MARIONETTE -> good;
-			case ALCHEMIST -> held == CharacterType.MINION;
+			case CharacterIds.ALCHEMIST -> held == CharacterType.MINION;
 			default -> really.neverDealt() ? held == CharacterType.TOWNSFOLK : held != CharacterType.DEMON;
 		};
 	}
@@ -926,6 +930,8 @@ public final class Game {
 		aliveAtNightfall.clear();
 		seats.stream().filter(Seat::isAlive).forEach(seat -> aliveAtNightfall.add(seat.id()));
 		ghostBeforeRevival.clear();
+		spentInSecret.clear();
+		markIsSecret = false;
 	}
 
 	/**
@@ -941,15 +947,25 @@ public final class Game {
 			lastSeen.tokens());
 	}
 
+	/** The vote that is open, as the town sees it: of a secret one, that there is one. */
+	private TownView.Vote voteToShow() {
+		if (currentVote == null) {
+			return null;
+		}
+		boolean secret = currentVote.isSecret();
+		return new TownView.Vote(currentVote.kind(), currentVote.nominatorSeatId(), currentVote.nomineeSeatId(), secret,
+			secret ? List.of() : List.copyOf(currentVote.raisedHands()), secret ? List.of() : List.copyOf(currentVote.lockedHands()), secret ? 0 : votesCounted());
+	}
+
 	/** What the town is to see of the game, once they have seen all that is being shown to them. */
 	private TownView viewToShow() {
-		return view(phaseToShow(), day, night, aboutToDieSeatId, seats.stream().map(this::seatToShow).toList(),
+		return view(phaseToShow(), day, night, markIsSecret ? null : aboutToDieSeatId, seats.stream().map(this::seatToShow).toList(),
 			tokens.stream().filter(ReminderToken::isPublic).toList());
 	}
 
 	/** The town's view of these, less what lay beside a seat that has gone. */
 	private TownView view(Phase phase, int day, int night, Integer aboutToDie, List<TownView.PublicSeat> circle, List<ReminderToken> beside) {
-		return new TownView(phase, day, night, exileOpen() ? exileThreshold() : TownView.votesToExecute(circle),
+		return new TownView(phase, day, night, exileOpen() ? exileThreshold() : TownView.votesToExecute(circle), voteToShow(),
 			aboutToDie != null && findSeat(aboutToDie).isPresent() ? aboutToDie : null, circle,
 			beside.stream().filter(token -> findSeat(token.seatId()).isPresent()).toList());
 	}
@@ -990,7 +1006,7 @@ public final class Game {
 			// Came back to life tonight (and perhaps died again): as it was before, until dawn.
 			return ghostBeforeRevival.getOrDefault(seat.id(), seat.hasGhostVote());
 		}
-		return seat.hasGhostVote();
+		return seat.hasGhostVote() || spentInSecret.contains(seat.id());
 	}
 
 	/** Whom dusk would execute: by day, whoever is about to die, unless today has had its execution. */
@@ -1061,6 +1077,7 @@ public final class Game {
 		}
 		seat.setAlive(true);
 		seat.setGhostVote(true);
+		spentInSecret.remove(seatId);
 		diedTonight.remove(Integer.valueOf(seatId));
 		if (quiet) {
 			// Put right in the grimoire: alive as far as the town knows, at once.
@@ -1075,20 +1092,29 @@ public final class Game {
 
 	/**
 	 * The Storyteller marks a player for execution themself, or (with null) clears the mark: the count of a vote
-	 * marks by the rules, and this is for when the Storyteller decides otherwise.
+	 * marks by the rules, and this is for when the Storyteller decides otherwise. After a secret vote it is theirs alone
+	 * to know, as what that vote did is.
 	 */
 	public void markForExecution(Integer seatId) {
 		requireInProgress();
 		if (seatId == null) {
 			if (aboutToDieSeatId != null) {
 				aboutToDieSeatId = null;
-				announce("Nobody is marked for execution now.");
+				tellOfTheMark("Nobody is marked for execution now.");
 			}
 			return;
 		}
 		Seat seat = seat(seatId);
 		aboutToDieSeatId = seat.id();
-		announce(seat.name() + " is marked for execution.");
+		tellOfTheMark(seat.name() + " is marked for execution.");
+	}
+
+	private void tellOfTheMark(String text) {
+		if (markIsSecret) {
+			tellStoryteller(text);
+		} else {
+			announce(text);
+		}
 	}
 
 	/** Takes away a dead player's ghost vote (for abilities that remove it). */
@@ -1122,7 +1148,12 @@ public final class Game {
 			throw new GameRuleException(seat.name() + " still has their ghost vote.");
 		}
 		seat.setGhostVote(true);
-		announce(seat.name() + " has their ghost vote back.");
+		// (One spent in a secret vote is still theirs as far as the town knows.)
+		if (spentInSecret.remove(seatId)) {
+			tellStoryteller(seat.name() + " has their ghost vote back.");
+		} else {
+			announce(seat.name() + " has their ghost vote back.");
+		}
 	}
 
 	/** The Storyteller gives every dead player who has spent it their ghost vote back (the Ferryman's doing). Public. */
@@ -1133,7 +1164,13 @@ public final class Game {
 			throw new GameRuleException("Nobody has spent their ghost vote.");
 		}
 		spent.forEach(seat -> seat.setGhostVote(true));
-		announce("The dead have their ghost votes back: " + spent.stream().map(Seat::name).collect(Collectors.joining(", ")) + ".");
+		List<Seat> seen = spent.stream().filter(seat -> !spentInSecret.remove(seat.id())).toList();
+		if (seen.size() < spent.size()) {
+			tellStoryteller("The dead have their ghost votes back: " + names(spent) + ".");
+		}
+		if (!seen.isEmpty()) {
+			announce("The dead have their ghost votes back: " + names(seen) + ".");
+		}
 	}
 
 	/**
@@ -1285,13 +1322,29 @@ public final class Game {
 		Seat nominee = seat(nomineeSeatId);
 		RuleWarning.check(nominationWarnings(nominator, nominee), override);
 		Nomination nomination = new Nomination(nextNominationId++, Nomination.Kind.EXECUTION, nominatorSeatId, nomineeSeatId, day);
+		nomination.setSecret(votesAreSecret());
 		nominatorsToday.add(nominatorSeatId);
 		nominatedToday.add(nomineeSeatId);
 		nominationsToday.add(nomination);
 		currentVote = nomination;
-		announce(nominator.name() + " nominates " + nominee.name() + ".");
+		announce(nominator.name() + " nominates " + nominee.name() + "." + (nomination.isSecret() ? " The vote is secret." : ""));
 		notifyListeners(l -> l.onNomination(this, nomination));
 		return nomination;
+	}
+
+	/**
+	 * Whether votes for an execution are secret of themselves: while a character that has them so is at work (the Organ
+	 * Grinder). By their official jinx the Organ Grinder and an Alchemist with that ability are both drunk, when both would
+	 * be at work.
+	 */
+	private boolean votesAreSecret() {
+		List<Seat> grinding = seats.stream().filter(seat -> seat.hasRole() && hidesVotes(seat.trueRole()) && isAtWork(seat, seat.trueRole().id())).toList();
+		boolean bothDrunk = grinding.stream().map(seat -> characterOf(seat).id().equals(CharacterIds.ALCHEMIST)).distinct().count() == 2;
+		return !grinding.isEmpty() && !bothDrunk || fabled.stream().anyMatch(this::hidesVotes);
+	}
+
+	private boolean hidesVotes(RoleDefinition role) {
+		return role.specials().stream().anyMatch(special -> special.kind() == SpecialFeature.Kind.HIDDEN_VOTE && special.time().isNow(phase, day));
 	}
 
 	/** Anyone, alive or dead, may call for a Traveller's exile, once per Traveller per day. */
@@ -1389,17 +1442,32 @@ public final class Game {
 
 	/**
 	 * What a raised hand counts for: one vote, or as many as the tokens beside its player make of it (the Bureaucrat's
-	 * three, the Thief's one fewer; with both, three fewer). Each does so while its character's ability works. An exile is
-	 * no matter of abilities: there every hand is one vote.
+	 * three, the Thief's one fewer; with both, three fewer). Each does so while its character's ability works. A Butler's may
+	 * count for nothing ({@link #masterWhoDidnt}). An exile is no matter of abilities: there every hand is one vote.
 	 */
 	private int votesOf(Nomination vote, int voterSeatId) {
 		if (vote.kind() == Nomination.Kind.EXILE) {
 			return 1;
 		}
+		if (masterWhoDidnt(vote, voterSeatId).isPresent()) {
+			return 0;
+		}
 		return remindersOn(voterSeatId).stream().map(ReminderToken::sourceRoleId).distinct().filter(this::hasItsAbility)
 			.map(this::characterOf).flatMap(Optional::stream).flatMap(role -> role.specials().stream())
 			.filter(special -> special.kind() == SpecialFeature.Kind.VOTE_COUNTS_AS)
 			.mapToInt(special -> Integer.parseInt(special.value())).reduce(1, (votes, times) -> votes * times);
+	}
+
+	/**
+	 * In a secret vote a Butler can't see whether their master votes: by the Butler's official jinx with the Organ Grinder
+	 * they may raise their hand, and it counts only if their master's is up too. The master whose hand isn't.
+	 */
+	private Optional<Seat> masterWhoDidnt(Nomination vote, int voterSeatId) {
+		if (!vote.isSecret() || !isAtWork(seat(voterSeatId), BUTLER)) {
+			return Optional.empty();
+		}
+		return tokens.stream().filter(token -> token.sourceRoleId().equals(BUTLER)).map(token -> seat(token.seatId()))
+			.filter(master -> !vote.raisedHands().contains(master.id())).findFirst();
 	}
 
 	/**
@@ -1448,6 +1516,9 @@ public final class Game {
 				Seat voter = seat(voterId);
 				if (!voter.isAlive()) {
 					voter.setGhostVote(false);
+					if (vote.isSecret()) {
+						spentInSecret.add(voterId);
+					}
 				}
 			}
 			if (votes < threshold || votes < highestVoteCount) {
@@ -1460,12 +1531,14 @@ public final class Game {
 				aboutToDieSeatId = nominee.id();
 				highestVoteCount = votes;
 			}
-			announce(nominee.name() + " received " + votes + " vote" + (votes == 1 ? "" : "s") + " (" + threshold + " needed). "
-				+ switch (outcome) {
+			sayHowItWent(vote.isSecret(), nominee.name() + " received " + votes + " vote" + (votes == 1 ? "" : "s") + " (" + threshold + " needed).",
+				switch (outcome) {
 					case ABOUT_TO_DIE -> nominee.name() + " is about to die.";
 					case TIED -> "That ties the highest vote today, so nobody is about to die.";
 					default -> aboutToDie().map(s -> s.name() + " is still about to die.").orElse("Nobody is about to die.");
 				});
+			vote.raisedHands().forEach(voter -> masterWhoDidnt(vote, voter)
+				.ifPresent(master -> tellStoryteller(seat(voter).name() + "'s vote doesn't count: " + master.name() + " didn't vote.")));
 		} else {
 			if (votes >= threshold) {
 				outcome = VoteResult.Outcome.EXILED;
@@ -1481,6 +1554,21 @@ public final class Game {
 			}
 		}
 		return new VoteResult(vote, votes, threshold, outcome);
+	}
+
+	/**
+	 * Says what a vote for an execution came to, and who is about to die now. Of a secret vote the town hears only that it is
+	 * over; and from then on, whatever votes follow, not who is about to die: how a vote they see went against the others
+	 * would tell them what the secret one had come to.
+	 */
+	private void sayHowItWent(boolean secret, String count, String mark) {
+		markIsSecret |= secret;
+		if (!markIsSecret) {
+			announce(count + " " + mark);
+			return;
+		}
+		announce((secret ? "The vote is over." : count) + " Who is about to die is secret until dusk.");
+		tellStoryteller(secret ? count + " " + mark : mark);
 	}
 
 	/** The Storyteller abandons the current vote without counting it. */
@@ -1903,6 +1991,11 @@ public final class Game {
 
 	public Optional<Nomination> currentVote() {
 		return Optional.ofNullable(currentVote);
+	}
+
+	/** Whether who is about to die is the Storyteller's alone to know until dusk: a secret vote has been counted today. */
+	public boolean markIsSecret() {
+		return markIsSecret;
 	}
 
 	public Optional<Seat> aboutToDie() {

@@ -1590,8 +1590,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// (As wide as the table is between the tokens at its sides: a long name isn't cut short.)
 			int room = Math.max((int) (l.radius() * 1.5), 2 * (int) (l.rx() * 0.85 - l.token() / 2.0) - 6);
 			room = Math.max(24, Math.min(room, 2 * asDrawn.clear(y + 11, y + 18, tokensBefore)));
-			String whole = "⚖ " + seatName(marked) + " is marked for execution";
-			String shorter = "⚖ " + seatName(marked) + " is marked";
+			// (Whom a secret vote marked is the Storyteller's alone to know until dusk: their table says so.)
+			String secret = state.markIsSecret() ? " (secret)" : "";
+			String whole = "⚖ " + seatName(marked) + " is marked for execution" + secret;
+			String shorter = "⚖ " + seatName(marked) + " is marked" + secret;
 			String shown = font.width(whole) * 0.75f <= room || font.width(shorter) * 0.75f > room ? whole : shorter;
 			middleText(g, fit(shown, (int) (room / 0.75f)), l.cx(), y + 11, 0.75f, MARKED, halo);
 		}

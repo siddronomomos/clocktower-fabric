@@ -34,8 +34,9 @@ public interface Stage {
 	/**
 	 * The voting clock: the hand moves from one seat to the next over {@code moveTicks}, then stops
 	 * there until {@code ticks} have passed. {@code countdown} is the second shown before it starts (0 once it moves).
+	 * {@code secret}: what the vote has come to isn't shown.
 	 */
-	record ClockView(int fromSeat, int toSeat, int ticks, int moveTicks, int countdown, int counted, int needed) {
+	record ClockView(int fromSeat, int toSeat, int ticks, int moveTicks, int countdown, int counted, int needed, boolean secret) {
 	}
 
 	/**

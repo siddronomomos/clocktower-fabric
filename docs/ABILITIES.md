@@ -127,8 +127,8 @@ the official reminder.
 | Bad Moon Rising | 20 of 25: Grandmother, Sailor, Chambermaid, Exorcist, Innkeeper, Gambler, Courtier, Professor, Minstrel, Tea Lady, Fool, Moonchild, Godfather, Devil's Advocate, Assassin, Mastermind, Zombuul, Pukka, Shabaloth, Po | Gossip, Pacifist, Goon, Tinker, Lunatic |
 | Sects & Violets | 22 of 25: Clockmaker, Dreamer, Snake Charmer, Mathematician, Flowergirl, Town Crier, Oracle, Seamstress, Philosopher, Juggler, Sage, Sweetheart, Klutz, Barber, Evil Twin, Witch, Cerenovus, Pit-Hag, Fang Gu, Vigormortis, Vortox, No Dashii | Savant, Artist, Mutant |
 
-Of the other official characters the mod works out that the **Vizier** can't die by day (see
-[RULES-NOTES.md](RULES-NOTES.md) #98).
+Of the other official characters the mod works out that the **Vizier** can't die by day; and with the characters' own
+tools (see [RULES-NOTES.md](RULES-NOTES.md) #96 and #98) the **Organ Grinder**'s secret votes.
 
 **Why those are by hand.** Their abilities are the Storyteller's own judgment, with nothing for the mod to work out:
 how the Recluse registers (the helper names them over every answer); whether the Gossip spoke true, and who dies of

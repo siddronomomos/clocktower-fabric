@@ -105,7 +105,7 @@ public final class Snapshots {
 			session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
-			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice);
+			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice, game.markIsSecret());
 	}
 
 	/**
@@ -172,8 +172,8 @@ public final class Snapshots {
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
 		return new Snapshot.Player(town.phase(), town.day(), town.night(), town.votesNeeded(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), town.aboutToDie(), session.table, seat.id(),
-			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), publicTokens(town.tokens()), notes.guesses(),
-			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.townTimer(),
+			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town, seat), publicTokens(town.tokens()), notes.guesses(),
+			playerNotes, notes.bluffs(), vote(session, seat), session.day.townNumbers(), session.day.townTimer(),
 			// (With the game over the night's messages are put away, as the app's are.)
 			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()), SpecialCards.answers(seat, town.phase(), town.day()), inbox, result,
 			hud, watching);
@@ -183,9 +183,14 @@ public final class Snapshots {
 
 	/** The circle as the town sees it, for the screens, with who sits in each seat and what has been revealed. */
 	private static List<Snapshot.PublicSeat> publicSeats(Controller.Session session, TownView town) {
+		return publicSeats(session, town, null);
+	}
+
+	/** The same for one of the players: whoever has spent their ghost vote in a secret vote knows it before the town does. */
+	private static List<Snapshot.PublicSeat> publicSeats(Controller.Session session, TownView town, Seat viewer) {
 		return town.seats().stream().map(s -> {
 			Seat at = session.game.seat(s.seatId());
-			return new Snapshot.PublicSeat(s.seatId(), s.name(), s.alive(), s.hasGhostVote(), s.connected(),
+			return new Snapshot.PublicSeat(s.seatId(), s.name(), s.alive(), s.hasGhostVote() && (at != viewer || at.hasGhostVote()), s.connected(),
 				s.travellerCharacter(), at.playerId(), at.isEmpty(), revealed(session, at));
 		}).toList();
 	}
@@ -350,9 +355,9 @@ public final class Snapshots {
 
 	/**
 	 * The current vote: who nominated whom, raised hands, hands the clock has locked in, and the clock itself so
-	 * screens can draw its hand; for a player, their own hand too.
+	 * screens can draw its hand; for a player what the town may see of that, and their own hand too.
 	 *
-	 * @param viewer the player it is for, or null
+	 * @param viewer the player it is for, or null for the Storyteller
 	 */
 	private static Snapshot.Vote vote(Controller.Session session, Seat viewer) {
 		Nomination vote = session.game.currentVote().orElse(null);
@@ -362,12 +367,14 @@ public final class Snapshots {
 		VoteClock clock = session.day.voteClock();
 		Snapshot.Clock hand = clock == null ? null : new Snapshot.Clock(clock.countdownLeft(), clock.fromSeat(),
 			clock.toSeat(), clock.moveTicks() + clock.pauseTicks(), clock.moveTicks(), clock.order());
-		boolean myHand = viewer != null && vote.raisedHands().contains(viewer.id());
-		boolean canVote = viewer != null && (vote.kind() == Nomination.Kind.EXILE || viewer.canVoteForExecution())
-			&& !vote.isLocked(viewer.id());
-		boolean myVoteLocked = viewer != null && vote.isLocked(viewer.id());
-		return new Snapshot.Vote(vote.kind(), vote.nominatorSeatId(), vote.nomineeSeatId(), List.copyOf(vote.raisedHands()),
-			List.copyOf(vote.lockedHands()), session.game.votesCounted(), hand, myHand, canVote, myVoteLocked);
+		if (viewer == null) {
+			return new Snapshot.Vote(vote.kind(), vote.nominatorSeatId(), vote.nomineeSeatId(), List.copyOf(vote.raisedHands()),
+				List.copyOf(vote.lockedHands()), session.game.votesCounted(), hand, false, false, false, vote.isSecret());
+		}
+		TownView.Vote seen = session.game.townView().vote();
+		boolean mayVote = vote.kind() == Nomination.Kind.EXILE || viewer.canVoteForExecution();
+		return new Snapshot.Vote(seen.kind(), seen.nominator(), seen.nominee(), seen.hands(), seen.locked(), seen.count(), hand,
+			vote.raisedHands().contains(viewer.id()), mayVote && !vote.isLocked(viewer.id()), vote.isLocked(viewer.id()), seen.secret());
 	}
 
 	// ------------------------------------------------------------ parts

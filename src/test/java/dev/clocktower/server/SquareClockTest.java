@@ -52,7 +52,7 @@ class SquareClockTest {
 
 	/** The votes on Player2's nomination of Player3 being counted, the long hand bound for {@code seat}. */
 	private static Stage.View counting(int seat, int moveTicks, int countdown) {
-		return new Stage.View(seats(), new Stage.ClockView(3, seat, 0, moveTicks, countdown, 0, 3), "", 2, 3);
+		return new Stage.View(seats(), new Stage.ClockView(3, seat, 0, moveTicks, countdown, 0, 3, false), "", 2, 3);
 	}
 
 	private static Settings changed(SettingsChange.Circle circle, SettingsChange.Clock clock) {
@@ -274,7 +274,7 @@ class SquareClockTest {
 	@Test
 	void theClockOnlyTicksWhileNobodyIsNominatedAndNothingIsCounted() {
 		List<Stage.View> busy = List.of(NOMINATED, counting(4, 12, 0), new Stage.View(seats(), null, "", 2, -1),
-			new Stage.View(seats(), null, "", -1, 3), new Stage.View(seats(), new Stage.ClockView(3, 4, 0, 12, 0, 0, 3), "", -1, -1));
+			new Stage.View(seats(), null, "", -1, 3), new Stage.View(seats(), new Stage.ClockView(3, 4, 0, 12, 0, 0, 3, false), "", -1, -1));
 		for (Stage.View view : busy) {
 			clock.tick(view, 20);
 		}

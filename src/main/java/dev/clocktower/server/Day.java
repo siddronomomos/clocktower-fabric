@@ -5,6 +5,7 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PhaseChange;
+import dev.clocktower.core.TownView;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.DayTimer.Part;
@@ -62,6 +63,10 @@ final class Day {
 		/** The vote was gone from under the clock, which stopped. */
 		record Stopped() implements Clock {
 		}
+
+		/** Something it did in a vote that is secret: for the Storyteller alone. */
+		record InSecret(Clock what) implements Event {
+		}
 	}
 
 	/**
@@ -96,6 +101,8 @@ final class Day {
 	 * the next vote or the end of the day.
 	 */
 	private Map<Integer, Integer> lastCount = Map.of();
+	/** Whether those are the Storyteller's alone to see: the vote was secret. */
+	private boolean countIsSecret;
 	/** Players whose hand is up while no vote is open: they want to speak. The Storyteller sees it. */
 	private final Set<Integer> wantsToSpeak = new LinkedHashSet<>();
 
@@ -168,16 +175,16 @@ final class Day {
 		if (asItWas != null) {
 			return asItWas.bar();
 		}
-		Nomination vote = game.currentVote().orElse(null);
+		TownView town = game.townView();
+		TownView.Vote vote = town.vote();
 		if (clock != null && vote != null) {
-			String nominee = game.seat(vote.nomineeSeatId()).name();
+			String what = (vote.secret() ? "Secret vote on " : "Vote on ") + game.seat(vote.nominee()).name();
 			if (clock.countdownLeft() > 0) {
-				return new Controller.Bar("Vote on " + nominee + " in " + clock.countdownLeft(), 1f, "vote");
+				return new Controller.Bar(what + " in " + clock.countdownLeft(), 1f, "vote");
 			}
-			int counted = game.votesCounted();
 			int size = Math.max(1, clock.order().size());
-			return new Controller.Bar("Vote on " + nominee + ": " + counted + " vote" + (counted == 1 ? "" : "s") + ", "
-				+ game.townView().votesNeeded() + " needed", 1f - Math.min(size, clock.index()) / (float) size, "vote");
+			return new Controller.Bar(vote.secret() ? what : what + ": " + vote.count() + " vote" + (vote.count() == 1 ? "" : "s") + ", "
+				+ town.votesNeeded() + " needed", 1f - Math.min(size, clock.index()) / (float) size, "vote");
 		}
 		return timerBar();
 	}
@@ -201,7 +208,15 @@ final class Day {
 	 * the vote being counted, or the last one counted, until the next vote or the end of the day.
 	 */
 	Map<Integer, Integer> voteNumbers() {
-		return game.currentVote().isPresent() ? game.runningCount() : asItWas != null ? asItWas.count() : lastCount;
+		return game.currentVote().isPresent() ? game.runningCount() : lastCount.isEmpty() && asItWas != null ? asItWas.count() : lastCount;
+	}
+
+	/** The same as the town sees them: none of a secret vote, while it is counted or after. */
+	Map<Integer, Integer> townNumbers() {
+		if (game.currentVote().isEmpty() && asItWas != null) {
+			return asItWas.count();
+		}
+		return game.currentVote().map(Nomination::isSecret).orElse(countIsSecret) ? Map.of() : voteNumbers();
 	}
 
 	/** Whether a player's hand is up to speak. */
@@ -222,7 +237,7 @@ final class Day {
 	 */
 	void newPhase(PhaseChange change) {
 		if (change instanceof PhaseChange.Dusk && asItWas == null) {
-			asItWas = new Seen(timer(true), text(), timerBar(), voteNumbers(), new LinkedHashSet<>(wantsToSpeak));
+			asItWas = new Seen(timer(true), text(), timerBar(), townNumbers(), new LinkedHashSet<>(wantsToSpeak));
 		}
 		wantsToSpeak.clear();
 		clock = null;
@@ -320,8 +335,9 @@ final class Day {
 		}
 		Settings.Vote timing = settings.get().vote();
 		clock = new VoteClock(game.votingOrder(), timing.moveTicks(), timing.pauseTicks(), countdown ? timing.countdownSeconds() : 0);
-		game.announce("The vote begins. The clock hand starts at " + game.seat(vote.nomineeSeatId()).name()
-			+ " and goes clockwise; raise your hand before it reaches you.");
+		game.announce(vote.isSecret() ? "The vote begins. Close your eyes: nobody sees who raises their hand."
+			: "The vote begins. The clock hand starts at " + game.seat(vote.nomineeSeatId()).name()
+				+ " and goes clockwise; raise your hand before it reaches you.");
 	}
 
 	/** The settings changed: a clock going round takes the new speed from the hand's next move. */
@@ -424,20 +440,22 @@ final class Day {
 			return;
 		}
 		for (VoteClock.Event event : clock.tick(seatId -> vote.raisedHands().contains(seatId))) {
-			switch (event) {
-				case VoteClock.Event.Countdown c -> events.add(new Event.Countdown(c.secondsLeft()));
-				case VoteClock.Event.Moving m -> events.add(new Event.HandMoves(m.index(), m.seatId()));
+			Event.Clock did = switch (event) {
+				case VoteClock.Event.Countdown c -> new Event.Countdown(c.secondsLeft());
+				case VoteClock.Event.Moving m -> new Event.HandMoves(m.index(), m.seatId());
 				case VoteClock.Event.Locked l -> {
 					game.lockHand(l.seatId());
-					events.add(new Event.Locked(l.seatId(), l.counted()));
+					yield new Event.Locked(l.seatId(), l.counted());
 				}
 				case VoteClock.Event.Finished f -> {
 					lastCount = game.runningCount();
+					countIsSecret = vote.isSecret();
 					clock = null;
 					game.closeVote();
-					events.add(new Event.Counted());
+					yield new Event.Counted();
 				}
-			}
+			};
+			events.add(vote.isSecret() ? new Event.InSecret(did) : did);
 		}
 	}
 

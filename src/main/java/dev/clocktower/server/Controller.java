@@ -523,7 +523,7 @@ public final class Controller {
 		});
 	}
 
-	/** Raises or lowers the actor's hand in the current vote. Hands are public. */
+	/** Raises or lowers the actor's hand in the current vote. Hands are public, unless the vote is secret. */
 	public void vote(Actor actor, boolean raised) {
 		run(actor, () -> vote(actor, requireSeat(actor), raised));
 	}
@@ -533,7 +533,13 @@ public final class Controller {
 		boolean before = game.currentVote().map(n -> n.raisedHands().contains(seat.id())).orElse(false);
 		game.setHand(seat.id(), raised);
 		if (before != raised) {
-			game.announce(seat.name() + (raised ? " raises their hand." : " lowers their hand."));
+			String line = seat.name() + (raised ? " raises their hand." : " lowers their hand.");
+			if (game.currentVote().orElseThrow().isSecret()) {
+				reply(actor, Line.Kind.FEEDBACK, raised ? "Your hand is up." : "Your hand is down.");
+				game.tellStoryteller(line);
+			} else {
+				game.announce(line);
+			}
 			// A dead player's hand is their one vote: said as it goes up, while it can still come down.
 			boolean exile = game.currentVote().map(n -> n.kind() == Nomination.Kind.EXILE).orElse(false);
 			boolean alive = game.townView().seat(seat.id()).orElseThrow().alive();
@@ -1990,20 +1996,28 @@ public final class Controller {
 					}
 					showStage();
 				}
-				case Day.Event.Countdown c -> soundToEveryone(Stage.Sound.COUNTDOWN);
-				case Day.Event.HandMoves m -> {
-					if (m.index() == 0) {
-						soundToEveryone(Stage.Sound.COUNTDOWN_GO);
-					}
-				}
-				case Day.Event.Locked l -> soundToEveryone(l.counted() ? Stage.Sound.VOTE_COUNTED : Stage.Sound.VOTE_NOT_COUNTED);
-				case Day.Event.Counted c -> soundToEveryone(Stage.Sound.CLOCK_DONE);
-				case Day.Event.Stopped s -> {
-				}
+				case Day.Event.Clock clock -> playClock(clock, this::soundToEveryone);
+				case Day.Event.InSecret secret -> playClock(secret.what(), sound -> stage.sound(session.storyteller, sound));
 			}
 		}
-		if (events.stream().anyMatch(Day.Event.Clock.class::isInstance)) {
+		if (events.stream().anyMatch(event -> event instanceof Day.Event.Clock || event instanceof Day.Event.InSecret)) {
 			flush();
+		}
+	}
+
+	/** Plays what the voting clock did, to whoever is to hear it. */
+	private static void playClock(Day.Event.Clock clock, Consumer<Stage.Sound> sound) {
+		switch (clock) {
+			case Day.Event.Countdown c -> sound.accept(Stage.Sound.COUNTDOWN);
+			case Day.Event.HandMoves m -> {
+				if (m.index() == 0) {
+					sound.accept(Stage.Sound.COUNTDOWN_GO);
+				}
+			}
+			case Day.Event.Locked l -> sound.accept(l.counted() ? Stage.Sound.VOTE_COUNTED : Stage.Sound.VOTE_NOT_COUNTED);
+			case Day.Event.Counted c -> sound.accept(Stage.Sound.CLOCK_DONE);
+			case Day.Event.Stopped s -> {
+			}
 		}
 	}
 
@@ -2840,15 +2854,13 @@ public final class Controller {
 
 	/** A seat for the stage, as the town sees it. */
 	private Stage.SeatView seatView(Seat seat, TownView town) {
-		Game game = session.game;
 		TownView.PublicSeat seen = town.seat(seat.id()).orElseThrow();
-		Nomination vote = game.currentVote().orElse(null);
 		// A hand is up for the vote, or (when there is none) because they want to speak.
-		boolean raised = vote != null ? vote.raisedHands().contains(seat.id()) : session.day.wantsToSpeak(seat.id());
+		boolean raised = town.vote() != null ? town.vote().hands().contains(seat.id()) : session.day.wantsToSpeak(seat.id());
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
 		return new Stage.SeatView(seat.id(), body, seat.name(), seen.alive(), seen.hasGhostVote(),
-			Objects.equals(town.aboutToDie(), seat.id()), raised, session.day.voteNumbers().get(seat.id()));
+			Objects.equals(town.aboutToDie(), seat.id()), raised, session.day.townNumbers().get(seat.id()));
 	}
 
 	private List<Stage.SeatView> seatViews() {
@@ -2858,21 +2870,21 @@ public final class Controller {
 
 	private Stage.View stageView() {
 		Game game = session.game;
+		TownView town = game.townView();
+		TownView.Vote vote = town.vote();
 		Stage.ClockView clock = null;
 		VoteClock c = session.day.voteClock();
 		if (c != null) {
 			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(),
-				game.currentVote().isPresent() ? game.votesCounted() : 0, game.townView().votesNeeded());
+				vote == null ? 0 : vote.count(), town.votesNeeded(), vote != null && vote.secret());
 		}
 		String centre = switch (game.publicPhase()) {
 			case SETUP -> "";
 			case FIRST_NIGHT, NIGHT -> "Night " + game.night();
-			case DAY -> game.currentVote().map(v -> game.seat(v.nomineeSeatId()).name() + " is nominated").orElse(session.day.text());
+			case DAY -> vote == null ? session.day.text() : game.seat(vote.nominee()).name() + " is nominated";
 			case ENDED -> "Game over";
 		};
-		Nomination vote = game.currentVote().orElse(null);
-		return new Stage.View(seatViews(), clock, centre, vote == null ? -1 : vote.nominatorSeatId(),
-			vote == null ? -1 : vote.nomineeSeatId());
+		return new Stage.View(seatViews(), clock, centre, vote == null ? -1 : vote.nominator(), vote == null ? -1 : vote.nominee());
 	}
 
 	private void soundToEveryone(Stage.Sound sound) {

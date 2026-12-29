@@ -128,6 +128,12 @@ at once: it was never the night's doing.)
 on with the night. Everything the players see waits for the blow, nightfall too. What you show or tell one of them in
 that night waits for the end of the show.
 
+**A secret vote.** While an **Organ Grinder**'s ability works, a vote for an execution is secret by itself. Your
+grimoire shows the hands and the count as ever. The town has neither, in no grimoire, in the chat, in the square or by a
+sound: each player learns only of their own hand. Whom the vote marked is yours alone until dusk (*Ann is marked for
+execution (secret)*), and so is a ghost vote spent in it, which its player knows of. An exile is never secret. A
+Butler's hand counts only with their master's up: your line in the chat says so when it doesn't.
+
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens
 the settings; **R** calls everyone back to the town square, once the circle is built; **Z** sets the day's timer; **Tab**
@@ -478,7 +484,8 @@ its public announcements. **Click a player** to follow them: they glow for you. 
 Outside the grimoire, three rows sit at the top of the screen:
 
 1. **The timer**, a boss bar, only while a timer is running: the day's discussion or nominations (green, then yellow),
-   or the voting clock (red, with the votes so far). It is hidden at night, in setup, and when there's no time limit.
+   or the voting clock (red, with the votes so far, but for a secret vote). It is hidden at night, in setup, and when
+   there's no time limit.
    The Storyteller can rename it (*Timer name…*). Players without the client mod see it too.
 2. **T : O : M : D**, the setup count for everyone in a game: how many Townsfolk, Outsiders, Minions and Demons a game
    of this many players (Travellers not counted) has. It's the usual count, not the real one: a Baron's extra

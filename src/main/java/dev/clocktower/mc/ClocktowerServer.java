@@ -103,7 +103,8 @@ public final class ClocktowerServer {
 				return InteractionResult.PASS;
 			}
 			controller.useItem(ClocktowerNetwork.actor(user), item);
-			return InteractionResult.SUCCESS;
+			// (Used up with no swing of the arm: everyone near would see that, and who raises their hand can be secret.)
+			return InteractionResult.CONSUME;
 		});
 	}
 

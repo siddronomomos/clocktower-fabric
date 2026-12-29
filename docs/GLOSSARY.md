@@ -25,11 +25,13 @@ gives a character of its own.
 the special cards are three of them; the others are about votes, tokens, the bag, the night and the end of the game.
 *Not:* special card, for one that isn't a card.
 
+**Secret vote**: a vote in which nobody but the Storyteller sees whose hand is up, or what it came to, until dusk.
+
 **The bag**: the characters chosen for a game, before they are passed out. One can be chosen and still not be **dealt**,
 handed to a player: the Drunk's and the Marionette's tokens lie beside someone who was dealt another character, and Lil'
 Monsta is **nobody's**.
 
-**Who a player truly is**: the character the Grimoire has for them, or the one whose *Is the …* token lies beside them (the
-Drunk, the Marionette).
+**Who a player truly is**: the character the Grimoire has for them, or the one whose *Is the …* token lies beside them
+(the Drunk, the Marionette).
 
 **Who a player believes they are**: the character they were last told, by the bag or on a *You are* card.

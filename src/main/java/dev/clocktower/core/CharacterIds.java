@@ -10,6 +10,8 @@ import java.util.Locale;
 public final class CharacterIds {
 	/** The Atheist: with it in the game nobody is evil. */
 	public static final String ATHEIST = "atheist";
+	/** The Alchemist: a Townsfolk with a Minion's ability. */
+	public static final String ALCHEMIST = "alchemist";
 	/** The Marionette: a good player's character is dealt in its place, beside the Demon. */
 	public static final String MARIONETTE = "marionette";
 	/** The Magician: to the Minions one of the Demons, and to the Demon one of the Minions. */
