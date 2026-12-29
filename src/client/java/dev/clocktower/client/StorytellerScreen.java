@@ -10,6 +10,7 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.NightButtons;
+import dev.clocktower.grimoire.SteadyButtons;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -55,6 +56,8 @@ final class StorytellerScreen extends GrimoireScreen {
 	private Snapshot pressedOn;
 	private long pressedAt;
 	private int targetsForPromptSeat = -1;
+	/** The warning's "Do it anyway" comes up where another button was: a double click there was meant for that one. */
+	private final SteadyButtons warned = new SteadyButtons(System::currentTimeMillis);
 
 	StorytellerScreen() {
 		super("Grimoire");
@@ -77,11 +80,16 @@ final class StorytellerScreen extends GrimoireScreen {
 		Phase phase = phase();
 
 		Snapshot.Warning warning = s.warning();
+		warned.show(warning == null ? List.of() : List.of("Do it anyway " + warning.id()));
 		if (warning != null) {
 			heading("Warning");
 			warning.lines().forEach(line -> text(line, GOLD));
 			int id = warning.id();
-			buttons("Do it anyway", () -> ClientState.send(new Action.Confirm(id)), "Cancel", () -> ClientState.send(new Action.DismissWarning()));
+			buttons("Do it anyway", () -> {
+				if (warned.takes(0)) {
+					ClientState.send(new Action.Confirm(id));
+				}
+			}, "Cancel", () -> ClientState.send(new Action.DismissWarning()));
 		}
 
 		Snapshot.Result win = s.pendingWin();

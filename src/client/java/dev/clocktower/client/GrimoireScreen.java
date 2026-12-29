@@ -10,6 +10,7 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.MiddleBox;
+import dev.clocktower.grimoire.SteadyButtons;
 import dev.clocktower.grimoire.TableLayout;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -119,6 +120,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected final Settling settling = new Settling();
 	/** The box in the middle of the table while the town decides something together, as the screen was last built; else null. */
 	private MiddleBox deciding;
+	/** Its buttons: what each place says, and since when. */
+	private final SteadyButtons decidingButtons = new SteadyButtons(System::currentTimeMillis);
 	/** Whether the INFO panel has anything in it this frame; with nothing, it and its tab aren't there. */
 	private boolean infoContent;
 
@@ -453,16 +456,23 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return deciding != null;
 	}
 
-	/** That box's buttons, in their places. */
+	/** That box's buttons, in their places. A press counts once what its button says has stood there for a moment. */
 	private void addDecidingButtons() {
 		List<MiddleBox.Button> buttons = deciding == null ? List.of() : deciding.buttons();
-		for (MiddleBox.Button button : buttons) {
+		decidingButtons.show(buttons.stream().map(MiddleBox.Button::words).toList());
+		for (int i = 0; i < buttons.size(); i++) {
+			MiddleBox.Button button = buttons.get(i);
+			int place = i;
 			CtButton.Style style = switch (button.look()) {
 				case MAIN -> CtButton.Style.PRIMARY;
 				case PLAIN -> CtButton.Style.NORMAL;
 				case DANGER -> CtButton.Style.DANGER;
 			};
-			centreButtons.add(new Quick(button.words(), style, () -> perform(button.does()), null));
+			centreButtons.add(new Quick(button.words(), style, () -> {
+				if (decidingButtons.takes(place)) {
+					perform(button.does());
+				}
+			}, null));
 		}
 	}
 

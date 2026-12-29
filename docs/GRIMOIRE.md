@@ -349,11 +349,12 @@ nothing changes in your grimoire, unless you press a button for it.
 - **Under it, the whole night**, a line a step: done (✔), the one it is on (▶), and greyed with the reason whoever
   won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
   back to keeps its tick.
-- **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's
-  own (*Send*, *Show*, *Ask*, *Work it out*, *Give*), or, when the helper is on no step, the *Send* (or *Show*) of the
-  first answer still waiting, in seat order. A choice that is yours to enter has no first button until you have
-  clicked the players. Once pressed, it does nothing more until your grimoire has the server's answer, or a second
-  has passed: pressed twice, it sends once.
+- **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's own
+  (*Send*, *Show*, *Ask*, *Work it out*, *Give*), or, when the helper is on no step, the *Send* (or *Show*) of the first
+  answer still waiting, in seat order. A choice that is yours to enter has no first button until you have clicked the
+  players. Once pressed, it does nothing more until your grimoire has the server's answer, or a second has passed:
+  pressed twice, it sends once. In the box in the middle, and where *Do it anyway* has just come up, a button takes no
+  press for half a second after its words have changed.
 - **The space bar never ends the game, and a warning or a win stops it.** While what waits to be applied would end it
   (*Evil wins: The Saint was executed*), and while a warning or a win to confirm waits, the space bar does nothing:
   click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss* yourself.
