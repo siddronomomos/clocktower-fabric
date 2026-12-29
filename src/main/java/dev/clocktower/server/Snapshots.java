@@ -105,7 +105,8 @@ public final class Snapshots {
 			session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
-			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice, game.markIsSecret());
+			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice, session.pointing.storytellers(),
+			game.markIsSecret());
 	}
 
 	/**
@@ -176,7 +177,7 @@ public final class Snapshots {
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.townNumbers(), session.day.townTimer(),
 			// (With the game over the night's messages are put away, as the app's are.)
 			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()), SpecialCards.answers(seat, town.phase(), town.day()), inbox, result,
-			hud, watching);
+			hud, watching, session.pointing.seenBy(seat));
 	}
 
 	// ------------------------------------------------------------ seats

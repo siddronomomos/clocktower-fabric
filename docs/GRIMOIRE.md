@@ -489,9 +489,9 @@ its public announcements. **Click a player** to follow them: they glow for you. 
 
 Outside the grimoire, three rows sit at the top of the screen:
 
-1. **The timer**, a boss bar, only while a timer is running: the day's discussion or nominations (green, then yellow),
-   or the voting clock (red, with the votes so far, but for a secret vote). It is hidden at night, in setup, and when
-   there's no time limit.
+1. **The timer**, a boss bar: the day's discussion or nominations, while they are timed (green, then yellow); what is
+   asked, and then what it came to, while players point by day (red); or the voting clock (red, with the votes so far,
+   but for a secret vote). It is hidden at night, in setup, and when there's no time limit.
    The Storyteller can rename it (*Timer name…*). Players without the client mod see it too.
 2. **T : O : M : D**, the setup count for everyone in a game: how many Townsfolk, Outsiders, Minions and Demons a game
    of this many players (Travellers not counted) has. It's the usual count, not the real one: a Baron's extra

@@ -1,0 +1,344 @@
+package dev.clocktower.server;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.clocktower.action.Action;
+import dev.clocktower.core.Phase;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** Players pointing at players, as the Storyteller runs it and everyone sees it. */
+class PointingHelperTest {
+	/** A stage with no world that notes what it was shown, and who heard what. */
+	private static final class Watched extends EmptyStage {
+		private final List<View> square = new ArrayList<>();
+		private final Map<UUID, List<Sound>> heard = new HashMap<>();
+
+		@Override
+		public void show(View view) {
+			square.add(view);
+		}
+
+		@Override
+		public void sound(UUID player, Sound sound) {
+			heard.computeIfAbsent(player, k -> new ArrayList<>()).add(sound);
+		}
+	}
+
+	private final Watched stage = new Watched();
+	private SeatedGame t;
+
+	/** Seven players on the first day: the Boomdandy in seat 5, the Imp in seat 7. */
+	private void aDay() {
+		t = SeatedGame.of("tb", "chef", "empath", "washerwoman", "librarian", "boomdandy", "monk", "imp");
+		t.controller().attachStage(stage);
+		t.next();
+		t.chat().clear();
+		stage.square.clear();
+	}
+
+	private Snapshot.Pointing seen(int seat) {
+		return ((Snapshot.Player) t.stateOf(seat)).pointing();
+	}
+
+	private void points(int from, Integer at) {
+		t.controller().handleAction(t.players().get(from - 1), new Action.Point(at));
+	}
+
+	private List<String> lines(int seat) {
+		return t.chat().texts(t.player(seat));
+	}
+
+	/** Everyone is asked to point. */
+	private void everyonePoints() {
+		t.act(new Action.StartPointing("boomdandy", List.of()));
+	}
+
+	/** Somebody more joins, as a good Traveller, in the last seat. */
+	private void joins(String name) {
+		Actor player = new Actor(UUID.randomUUID(), name, false);
+		t.controller().addTraveller(t.host(), player.id(), name, "thief", "good");
+		t.players().add(player);
+	}
+
+	@Test
+	void everyonePointsAndTheOneWithTheMostDies() {
+		aDay();
+		t.act(new Action.Kill(3, true));
+		t.chat().clear();
+		everyonePoints();
+		assertEquals("Who dies?", t.state().pointing().title());
+		assertEquals("0 of 7 point", t.state().pointing().line());
+		assertEquals("Click a player", seen(3).line());
+		assertTrue(seen(3).mine(), "the dead too");
+		assertEquals(List.of("Who dies? Everyone points, the dead too: click a player in your grimoire. It costs no vote."),
+			lines(3));
+		points(3, 7);
+		points(4, 7);
+		points(1, 2);
+		assertEquals(Map.of(3, 7, 4, 7, 1, 2), seen(6).fingers());
+		assertEquals("Who dies?", stage.square.getLast().centre());
+		assertEquals("3 of 7 point", t.state().pointing().line());
+		points(1, null);
+		assertEquals("2 of 7 point", t.state().pointing().line());
+		t.act(new Action.CountDownPointing());
+		assertEquals(10, seen(1).countdown());
+		t.ticks(20 * 9 + 1);
+		assertEquals(1, seen(1).countdown());
+		assertEquals("1", stage.square.getLast().centre());
+		assertFalse(seen(1).frozen());
+		t.ticks(20);
+		assertTrue(seen(1).frozen());
+		assertEquals("2 point at Grumm", seen(1).line());
+		assertEquals("2 point at Grumm.", lines(1).getLast());
+		points(1, 7);
+		assertTrue(t.chat().received(t.player(1), "It is frozen: nobody can change their mind now."));
+		assertNull(seen(1).outcome(), "what comes of it is the Storyteller's");
+		assertEquals("Grumm dies", t.state().pointing().outcome().button());
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		assertNull(t.state().pointing());
+		assertNull(seen(1));
+		assertEquals(Team.GOOD, t.state().pendingWin().team());
+	}
+
+	@Test
+	void frozenByMistakeTheyPointAgainAndClosedNobodyDies() {
+		aDay();
+		everyonePoints();
+		points(1, 7);
+		points(2, 1);
+		t.act(new Action.FreezePointing());
+		assertEquals("A tie", t.state().pointing().title());
+		assertEquals("Notch and Grumm, 1 each", t.state().pointing().line());
+		assertNull(t.state().pointing().outcome());
+		t.act(new Action.PointAgain());
+		assertFalse(seen(1).frozen());
+		points(2, 7);
+		t.act(new Action.FreezePointing());
+		assertNotNull(t.state().pointing().outcome());
+		t.chat().clear();
+		t.act(new Action.ClosePointing());
+		assertNull(t.state().pointing());
+		assertEquals(List.of(), t.state().suggestions(), "nothing comes of it");
+		assertEquals(List.of(), lines(1), "nobody is told that it was cancelled: it was frozen");
+		assertTrue(t.state().warning() == null && t.state().vote() == null);
+		// Again, and thought better of before it is frozen.
+		t.act(new Action.StartPointing("boomdandy", List.of()));
+		t.act(new Action.ClosePointing());
+		assertEquals("The pointing is cancelled.", lines(1).getLast());
+	}
+
+	/** A Traveller has to go once it is frozen on them: they may point again, are told so, and every screen goes on. */
+	@Test
+	void whenWhoeverTheyPointAtLeavesTheyPointAgain() {
+		aDay();
+		joins("Tom");
+		everyonePoints();
+		points(1, 8);
+		points(2, 8);
+		points(3, 7);
+		t.act(new Action.FreezePointing());
+		assertEquals("Tom dies", t.state().pointing().outcome().button());
+		t.chat().clear();
+		t.act(new Action.TravellerLeaves(8));
+		assertEquals(List.of(), t.errors());
+		assertEquals(List.of("Tom the Thief leaves the game.", "You may point again."), lines(1));
+		assertEquals("Who dies?", t.state().pointing().title());
+		assertEquals("1 of 7 point", t.state().pointing().line());
+		assertNull(t.state().pointing().outcome());
+		assertEquals(List.of(), t.state().suggestions(), "nor is it offered anywhere else");
+		assertEquals(7, seen(2).among().size());
+		points(1, 7);
+		assertEquals(Map.of(3, 7, 1, 7), seen(2).fingers());
+		t.act(new Action.FreezePointing());
+		assertEquals("2 point at Grumm", seen(2).line());
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		assertFalse(t.stateOf(2).seats().get(6).alive());
+	}
+
+	/** Once it is frozen whoever pointed may leave: it stands, words and button. */
+	@Test
+	void whoeverPointedStillCountsWhenTheyLeaveOnceItIsFrozen() {
+		aDay();
+		joins("Tom");
+		everyonePoints();
+		points(8, 7);
+		points(3, 7);
+		points(2, 7);
+		points(1, 2);
+		points(6, 2);
+		t.act(new Action.FreezePointing());
+		t.act(new Action.TravellerLeaves(8));
+		t.act(new Action.VacateSeat(3));
+		assertEquals("Who dies?", t.state().pointing().title());
+		assertEquals("3 point at Grumm, 2 at TheOneAndOnly", t.state().pointing().line());
+		assertEquals("3 point at Grumm, 2 at TheOneAndOnly", seen(1).line());
+		assertEquals("Grumm dies", t.state().pointing().outcome().button());
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		assertFalse(t.seat(7).alive());
+	}
+
+	/** Whoever takes an empty seat meanwhile, or joins as a Traveller, points too, and can be pointed at. */
+	@Test
+	void whoeverComesWhileTheyPointPointsToo() {
+		aDay();
+		t.act(new Action.VacateSeat(3));
+		everyonePoints();
+		assertEquals("0 of 6 point", t.state().pointing().line());
+		Actor late = new Actor(UUID.randomUUID(), "Late", false);
+		t.controller().handleAction(late, new Action.ClaimSeat(3));
+		t.players().set(2, late);
+		joins("Tom");
+		assertEquals("0 of 8 point", t.state().pointing().line());
+		for (int seat : new int[] {3, 8}) {
+			assertTrue(seen(seat).mine());
+			assertEquals("Click a player", seen(seat).line());
+		}
+		points(3, 8);
+		points(8, 3);
+		points(1, 8);
+		assertEquals(Map.of(3, 8, 8, 3, 1, 8), seen(2).fingers());
+		t.act(new Action.FreezePointing());
+		assertEquals("Tom dies", t.state().pointing().outcome().button());
+	}
+
+	/** A contest is between the two there were: whoever comes points at one of them. */
+	@Test
+	void nobodyPointsAtWhoeverComesDuringAContest() {
+		aDay();
+		t.act(new Action.AddFabled("fiddler"));
+		t.act(new Action.StartPointing("fiddler", List.of(6, 7)));
+		joins("Tom");
+		assertEquals(List.of(6, 7), seen(8).among());
+		points(1, 8);
+		assertTrue(t.chat().received(t.player(1), "You can't point at Tom."));
+		points(8, 6);
+		t.act(new Action.FreezePointing());
+		assertEquals("ABCDEFGHIJKLMNOP won", t.state().pointing().title());
+	}
+
+	/** Once it is frozen the bar has what it came to. Opened again, everyone is told, with the bell it began with. */
+	@Test
+	void whenTheyMayPointAgainEveryoneIsTold() {
+		aDay();
+		everyonePoints();
+		points(3, 7);
+		points(4, 7);
+		points(1, 2);
+		String how = "Who dies?";
+		assertEquals(how, t.controller().timerBar().title());
+		t.act(new Action.FreezePointing());
+		assertEquals("2 point at Grumm, 1 at TheOneAndOnly", t.controller().timerBar().title());
+		t.chat().clear();
+		stage.heard.clear();
+		t.act(new Action.PointAgain());
+		assertEquals(how, t.controller().timerBar().title());
+		for (int seat = 1; seat <= 7; seat++) {
+			assertEquals(List.of("You may point again."), lines(seat));
+			assertEquals(List.of(Stage.Sound.NOMINATION), stage.heard.get(t.player(seat)));
+		}
+	}
+
+	/** Two of them, in the order they sit, whoever was picked first; the side with more fingers wins. */
+	@Test
+	void theFiddlersContest() {
+		aDay();
+		t.act(new Action.AddFabled("fiddler"));
+		t.act(new Action.StartPointing("fiddler", List.of(7, 6)));
+		assertEquals("Who wins?", seen(1).title(), "the two are in the light on the table");
+		assertTrue(t.chat().texts(t.player(1)).stream().anyMatch(line -> line.startsWith("Who wins: ABCDEFGHIJKLMNOP or Grumm? Everyone points")));
+		assertEquals(List.of(6, 7), seen(1).among());
+		points(1, 2);
+		assertTrue(t.chat().received(t.player(1), "You can't point at TheOneAndOnly."));
+		points(1, 6);
+		t.act(new Action.FreezePointing());
+		assertEquals("ABCDEFGHIJKLMNOP won", t.state().pointing().title());
+		assertEquals("Good won", t.state().pointing().outcome().button());
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		assertEquals(Phase.ENDED, t.state().phase());
+		assertEquals(Team.GOOD, t.state().result().team());
+	}
+
+	@Test
+	void twoOfTheSameSideIsAWarning() {
+		aDay();
+		t.act(new Action.AddFabled("fiddler"));
+		t.act(new Action.StartPointing("fiddler", List.of(5, 7)));
+		assertEquals(List.of("Dinnerbone and Grumm are both evil."), t.state().warning().lines());
+		assertNull(t.state().pointing());
+	}
+
+	/** Nor a word of it; and should the ending be taken back, nothing is left of it, though it had been frozen. */
+	@Test
+	void theEndOfTheGameByDayGoesWithoutAWordOfIt() {
+		aDay();
+		everyonePoints();
+		points(1, 7);
+		t.act(new Action.FreezePointing());
+		t.chat().clear();
+		t.act(new Action.DeclareWinner("evil", null));
+		t.act(new Action.CancelReveal());
+		assertTrue(lines(1).stream().noneMatch(line -> line.contains("point")), lines(1).toString());
+		assertNull(t.state().pointing());
+		everyonePoints();
+		assertEquals(Map.of(), t.state().pointing().fingers());
+	}
+
+	/** Killed by hand once it is frozen: there is no button left to kill them with. */
+	@Test
+	void whoeverIsDeadByThenIsNotToDieOnceMore() {
+		aDay();
+		everyonePoints();
+		points(1, 2);
+		t.act(new Action.FreezePointing());
+		assertEquals("TheOneAndOnly dies", t.state().pointing().outcome().button());
+		t.act(new Action.Kill(2, true));
+		assertEquals("TheOneAndOnly is dead already", t.state().pointing().title());
+		assertNull(t.state().pointing().outcome());
+		assertEquals(List.of(), t.state().suggestions());
+		t.act(new Action.ClosePointing());
+		assertNull(t.state().pointing());
+	}
+
+	/** Without the mod they point with the buttons in the chat. */
+	@Test
+	void whoeverHasNoModHasButtons() {
+		aDay();
+		t.chat().withoutTheMod.add(t.player(2));
+		everyonePoints();
+		Line buttons = t.chat().lines(t.player(2)).getLast();
+		assertEquals("Point at:", buttons.text());
+		assertEquals(8, buttons.buttons().size());
+		assertEquals("/clocktower point 1", buttons.buttons().getFirst().command());
+		assertTrue(t.chat().lines(t.player(1)).stream().noneMatch(line -> line.text().equals("Point at:")));
+		t.chat().clear();
+		points(2, 7);
+		points(1, 7);
+		assertEquals(List.of("You point at Grumm."), lines(2));
+		assertEquals(List.of(), lines(1));
+	}
+
+	/** However long they take to point, the day has as much time left as when they began. */
+	@Test
+	void theDaysTimeStandsStillWhileTheyPoint() {
+		aDay();
+		t.act(new Action.AddFabled("fiddler"));
+		t.act(new Action.StartNominations());
+		t.act(new Action.SetDayTimer(20));
+		t.act(new Action.StartPointing("fiddler", List.of(6, 7)));
+		t.ticks(20 * 30);
+		points(1, 6);
+		assertEquals(20, t.stateOf(1).dayTimer().seconds());
+		assertFalse(t.chat().received(t.player(1), "The time for nominations is up."));
+		t.act(new Action.ClosePointing());
+		assertEquals("Nominations 0:20", t.controller().timerBar().title());
+		t.ticks(20 * 5);
+		assertEquals("Nominations 0:15", t.controller().timerBar().title());
+	}
+}

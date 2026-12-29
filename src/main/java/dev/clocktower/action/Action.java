@@ -40,6 +40,10 @@ public sealed interface Action {
 	record ToggleHand() implements Action {
 	}
 
+	/** Points at a player, while players point at players; no seat: at nobody. */
+	record Point(@Nullable Integer seat) implements Action {
+	}
+
 	/** Pings a player, or the Storyteller (no seat). */
 	record Ping(@Nullable Integer seat) implements Action {
 	}
@@ -294,6 +298,30 @@ public sealed interface Action {
 	}
 
 	record CallForExile(int caller, int traveller) implements Action {
+	}
+
+	/**
+	 * Has players point at players, as this character has them do (the Boomdandy, the Fiddler, Lil' Monsta).
+	 *
+	 * @param between the two they are to choose between; empty: anyone
+	 */
+	record StartPointing(@SerializedName("char") String character, List<Integer> between) implements Action {
+	}
+
+	/** Counts down to the freeze. */
+	record CountDownPointing() implements Action {
+	}
+
+	/** Nobody can change their mind any more. */
+	record FreezePointing() implements Action {
+	}
+
+	/** They may change their mind again, from whom they point at now. */
+	record PointAgain() implements Action {
+	}
+
+	/** The pointing is over, with nothing come of it. */
+	record ClosePointing() implements Action {
 	}
 
 	/** Has the vote that is open be secret, or not. */

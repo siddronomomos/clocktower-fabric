@@ -20,6 +20,7 @@ import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PhaseChange;
+import dev.clocktower.core.Pointing;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -138,6 +139,8 @@ public final class Controller {
 		final Town town;
 		/** The part of the day and its timer, the voting clock, and the hands raised to speak. */
 		final Day day;
+		/** Players pointing at players: the countdown, who sees it, and its words. */
+		final PointingHelper pointing;
 		/** The sun over the people of the game: up by day, down at night. */
 		final Sky sky;
 		/** The table everyone's grimoire is laid on (one of {@link #TABLES}); null for the script's own. */
@@ -170,6 +173,7 @@ public final class Controller {
 			this.messages = messages;
 			this.day = day;
 			this.sky = sky;
+			pointing = new PointingHelper(game, runner.blastAndPointing());
 		}
 	}
 
@@ -415,11 +419,12 @@ public final class Controller {
 
 	/**
 	 * The boss bar at the top of everyone's screen, or null when no timer is running: the day's timer while it
-	 * counts down (named by the Storyteller), or the voting clock while it goes round.
+	 * counts down (named by the Storyteller), the voting clock while it goes round, or, while everyone points at
+	 * somebody, what for.
 	 */
 	public Bar timerBar() {
 		Session s = session;
-		return s == null ? null : s.day.bar();
+		return s == null ? null : Optional.ofNullable(s.pointing.bar()).orElseGet(s.day::bar);
 	}
 
 	/**
@@ -521,6 +526,137 @@ public final class Controller {
 			session.day.exileCalled();
 			afterVoteOpened();
 		});
+	}
+
+	// ======================================================= players pointing at players
+
+	/** The Storyteller has players point at players, as this character has them do: {@code between} two of them, or at anyone. */
+	public void startPointing(Actor actor, String character, List<Integer> between) {
+		runOverridable(actor, override -> {
+			requireStoryteller(actor);
+			RoleDefinition by = character(character);
+			Set<Integer> two = new LinkedHashSet<>(between);
+			requireNothingShown();
+			RuleWarning.check(session.pointing.warnings(by, two), override);
+			beginPointing(by, two);
+		});
+	}
+
+	/** What would tell anyone more than they have seen waits for the show. */
+	private void requireNothingShown() {
+		if (somebodyWatches()) {
+			throw new GameRuleException("Everyone is still watching: wait until the show is over.");
+		}
+	}
+
+	/** Whether anyone in the circle is still being shown something in the square. */
+	private boolean somebodyWatches() {
+		return session.game.townIsWatching() || session.game.seats().stream().anyMatch(seat -> stage.inAShow(seat.id()));
+	}
+
+	/**
+	 * They are asked to point: everyone, who take their seats for it. Whoever plays without the mod gets the buttons for it in
+	 * the chat.
+	 */
+	private void beginPointing(RoleDefinition by, Set<Integer> between) {
+		Pointing pointing = session.game.startPointing(by, between);
+		session.day.pointingStarts();
+		session.game.announce(session.pointing.asking(pointing));
+		flush();
+		everyoneToTheSquare();
+		soundToEveryone(Stage.Sound.NOMINATION);
+		pointing.pointers().stream().map(session.game::seat).filter(Seat::isConnected).flatMap(seat -> playerUuid(seat).stream())
+			.filter(id -> !messenger.hasScreens(id)).forEach(id -> messenger.send(id, pointAt(pointing)));
+	}
+
+	/** For whoever plays without the mod: a button for each they may point at, and one for nobody. */
+	private Line pointAt(Pointing pointing) {
+		Line line = Line.of(Line.Kind.PUBLIC, "Point at:");
+		for (int at : pointing.among()) {
+			line = line.button("[" + session.game.seat(at).name() + "]", CMD + " point " + at, "Point at them");
+		}
+		return line.button("[Nobody]", CMD + " point none", "Point at nobody");
+	}
+
+	/** A player points at another ({@code at} null: at nobody). Whoever plays without the mod can't see that they do, so they are told. */
+	public void point(Actor actor, Integer at) {
+		run(actor, () -> {
+			session.game.point(requireSeat(actor).id(), at);
+			if (!messenger.hasScreens(actor.id())) {
+				reply(actor, Line.Kind.FEEDBACK, "You point at " + (at == null ? "nobody" : session.game.seat(at).name()) + ".");
+			}
+		});
+	}
+
+	public void countDownPointing(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.pointing.countDown();
+			soundToEveryone(Stage.Sound.COUNTDOWN);
+		});
+	}
+
+	public void freezePointing(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.game.freezePointing();
+		});
+	}
+
+	public void pointAgain(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.game.pointAgain();
+		});
+	}
+
+	/** The Storyteller closes it: once it is frozen, with nothing come of it; or before, and then it is cancelled. */
+	public void closePointing(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.game.closePointing();
+		});
+	}
+
+	/** Something has become of a pointing, whoever's doing it was: everyone is told. */
+	private void tellOf(PointingHelper.Became became) {
+		Pointing pointing = became.pointing();
+		switch (became.moment()) {
+			// (They were asked as it began.)
+			case BEGUN -> {
+			}
+			case FROZEN -> {
+				session.game.announce(session.pointing.count(pointing) + ".");
+				soundToEveryone(Stage.Sound.CLOCK_DONE);
+			}
+			case AGAIN -> {
+				session.game.announce("You may point again.");
+				soundToEveryone(Stage.Sound.NOMINATION);
+			}
+			case OVER -> {
+				if (!pointing.isFrozen() && session.game.phase() != Phase.ENDED) {
+					// (The end of the game goes without a word of it.)
+					session.game.announce("The pointing is cancelled.");
+				}
+			}
+		}
+	}
+
+	/** Plays what a pointing did in a tick. */
+	private void playPointing(List<PointingHelper.Event> events) {
+		for (PointingHelper.Event event : events) {
+			switch (event) {
+				case SECOND -> soundToEveryone(Stage.Sound.COUNTDOWN);
+				case CHANGED -> {
+				}
+			}
+		}
+		if (!events.isEmpty()) {
+			flush();
+		}
+		if (session.game.currentPointing().isPresent() && !session.town.atHome() && ticks % VoteClock.TICKS_PER_SECOND == 0) {
+			stage.keepSeated(seatViews());
+		}
 	}
 
 	// ======================================================= votes
@@ -1810,6 +1946,7 @@ public final class Controller {
 			session.nightHelper.newPhase();
 			session.messages.newPhase(change);
 			session.day.newPhase(change);
+			session.pointing.newPhase();
 			Stage.Scene scene = switch (change) {
 				case PhaseChange.Dawn told -> dawn(told);
 				case PhaseChange.Dusk dusk -> {
@@ -2090,6 +2227,7 @@ public final class Controller {
 			}
 			s.sky.tick(audienceIds(s));
 			playDay(s.day.tick());
+			playPointing(s.pointing.tick());
 			if (s.town.tick(s.storytellerOnline ? s.storyteller : null)) {
 				// Who is inside what is marked on the Storyteller's grimoire: it is told as someone walks in or out.
 				pushStates();
@@ -2726,6 +2864,7 @@ public final class Controller {
 			return;
 		}
 		townSeesMore();
+		session.pointing.toTell().forEach(this::tellOf);
 		deliver();
 		doWhatWaited();
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));
@@ -2897,6 +3036,11 @@ public final class Controller {
 			case DAY -> vote == null ? session.day.text() : game.seat(vote.nominee()).name() + " is nominated";
 			case ENDED -> "Game over";
 		};
+		if (game.currentPointing().isPresent()) {
+			// (Only the seconds, while they are counted.)
+			centre = session.pointing.secondsLeft() > 0 ? String.valueOf(session.pointing.secondsLeft())
+				: session.pointing.question(game.currentPointing().orElseThrow());
+		}
 		return new Stage.View(seatViews(), clock, centre, vote == null ? -1 : vote.nominator(), vote == null ? -1 : vote.nominee());
 	}
 

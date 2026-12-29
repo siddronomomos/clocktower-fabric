@@ -25,6 +25,7 @@ final class ActionDispatcher {
 			// ---- everyone
 			case Action.RequestState() -> c.requestState(actor);
 			case Action.Vote(var raised) -> c.vote(actor, raised);
+			case Action.Point(var seat) -> c.point(actor, seat);
 			case Action.ToggleHand() -> c.toggleHand(actor);
 			case Action.Ping(var seat) -> c.ping(actor, seat);
 			case Action.Guess(var seat, var character) -> c.guess(actor, seat, character);
@@ -93,6 +94,11 @@ final class ActionDispatcher {
 			case Action.Execute(var seat, var survives, var style) -> c.execute(actor, seat, survives, style);
 			case Action.Nominate(var nominator, var nominee) -> c.nominate(actor, nominator, nominee);
 			case Action.CallForExile(var caller, var traveller) -> c.callForExile(actor, caller, traveller);
+			case Action.StartPointing(var character, var between) -> c.startPointing(actor, character, between);
+			case Action.CountDownPointing() -> c.countDownPointing(actor);
+			case Action.FreezePointing() -> c.freezePointing(actor);
+			case Action.PointAgain() -> c.pointAgain(actor);
+			case Action.ClosePointing() -> c.closePointing(actor);
 			case Action.SetVoteSecret(var secret) -> c.setVoteSecret(actor, secret);
 			case Action.CloseVote() -> c.closeVote(actor);
 			case Action.StartClock(var now) -> c.startClock(actor, now);

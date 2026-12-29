@@ -125,9 +125,9 @@ final class Day {
 		return part == null ? null : new Snapshot.DayTimer(part, secondsLeft(), still);
 	}
 
-	/** Whether the day's timer waits: while they watch an execution. */
+	/** Whether the day's timer waits: while they watch an execution, or point. */
 	private boolean standsStill() {
-		return game.townIsWatching();
+		return game.townIsWatching() || game.currentPointing().isPresent();
 	}
 
 	/** The same for everyone else's. */
@@ -322,6 +322,11 @@ final class Day {
 		voteOpened();
 	}
 
+	/** Players are asked to point: the last vote's numbers and the hands up to speak come down. */
+	void pointingStarts() {
+		voteOpened();
+	}
+
 	private void voteOpened() {
 		lastCount = Map.of();
 		wantsToSpeak.clear();
@@ -401,7 +406,7 @@ final class Day {
 
 	/**
 	 * Called once per server tick (20 times a second): runs the timer, for as long as it is day for the town (it stands
-	 * still while they watch an execution), then the voting clock.
+	 * still while they watch an execution, or point), then the voting clock.
 	 */
 	List<Event> tick() {
 		List<Event> events = new ArrayList<>();

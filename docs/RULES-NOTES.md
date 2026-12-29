@@ -197,6 +197,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - a player choosing themselves when they normally can't
     - a dead target where a living one is normal
     - executing somebody who wouldn't normally die of it
+    - pointing between two of the same side
 
     Things that can't make sense stay errors: a vote already in progress, the wrong number of choices, or killing
     someone already dead. The grimoire's menus leave out what would only be such an error just then (executing someone
@@ -505,7 +506,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     pointing at either, is evil's win of the Fiddler's. Somebody who comes into the circle meanwhile points too. Once it
     is frozen it stands, though one who pointed leaves; if somebody they pointed at does, they may point again, and
     whoever has left points at nobody any more. The end of the game ends it without a word. (`Pointing`,
-    `Game.startPointing`, `BlastAndPointing`)
+    `Game.startPointing`, `BlastAndPointing`, `PointingHelper`)
 96. **A vote is secret while an Organ Grinder's ability works**, from the nomination on; the Storyteller may switch it
     for each vote, until the clock starts. The town knows that there was a vote, on whom, and that it is over. It
     doesn't learn how many voted, or who is about to die, before dusk; once one secret vote was counted that day, that

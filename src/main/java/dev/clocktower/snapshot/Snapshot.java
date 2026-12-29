@@ -95,6 +95,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
+	/** Players pointing at players, as they see it; or null. */
+	default Pointing pointing() {
+		return null;
+	}
+
 	/** Whether {@link #aboutToDie} is the Storyteller's alone to know until dusk. */
 	default boolean markIsSecret() {
 		return false;
@@ -351,7 +356,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
 	              Map<Integer, Guess> guesses, List<Note> notes, List<Character> myBluffs, Vote vote,
 	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
-	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching)
+	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching, Pointing pointing)
 		implements Snapshot {
 		public Player {
 			characters = copy(characters);
@@ -383,7 +388,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
 	                   List<SheetStep> nightSheet, List<Suggestion> suggestions, List<PendingInfo> pendingInfo,
 	                   Prompt prompt, Warning warning, Result pendingWin, Result result, EvilInfo evilInfo,
-	                   Integer following, Integer lastCircle, Hud hud, boolean voice, boolean markIsSecret) implements Snapshot {
+	                   Integer following, Integer lastCircle, Hud hud, boolean voice, Pointing pointing, boolean markIsSecret) implements Snapshot {
 		public Storyteller {
 			characters = copy(characters);
 			fabled = copy(fabled);
@@ -880,7 +885,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * The part of the day, and its seconds left.
 	 *
 	 * @param seconds -1 for no limit
-	 * @param still   whether they stand still now: while everyone watches an execution
+	 * @param still   whether they stand still now: while everyone watches an execution, or points
 	 */
 	record DayTimer(Part part, int seconds, boolean still) {
 		public enum Part {
@@ -932,6 +937,30 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 
 	/** Something the mod suggests the Storyteller does. One that ends the game is never the space bar's: it takes a click. */
 	record Suggestion(int id, String text, boolean ends) {
+	}
+
+	/**
+	 * Players pointing at players, as whoever this is for sees it.
+	 *
+	 * @param title     what they are asked, or what has come of it
+	 * @param line      what to do, or how many point at whom
+	 * @param countdown the seconds left before it is frozen; 0 while none are counted
+	 * @param frozen    whether nobody can change their mind any more
+	 * @param mine      whether they are one of those who point
+	 * @param among     whom may be pointed at, by seat
+	 * @param fingers   whom each points at, by seat
+	 * @param outcome   for the Storyteller, what comes of it; null for nothing
+	 */
+	record Pointing(String title, String line, int countdown, boolean frozen, boolean mine, List<Integer> among, Map<Integer, Integer> fingers,
+	                Outcome outcome) {
+		public Pointing {
+			among = copy(among);
+			fingers = copy(fingers);
+		}
+	}
+
+	/** What comes of a pointing: a suggestion to apply, the words of the button that does, and whether that ends the game. */
+	record Outcome(int suggestion, String button, boolean ends) {
 	}
 
 	/**
