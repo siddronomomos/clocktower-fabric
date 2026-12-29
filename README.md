@@ -55,8 +55,10 @@ someone shares.
 What the mod takes from the file:
 
 - **Official characters**, named by id. `"fortuneteller"`, `"Fortune_Teller"` and `"fortune-teller"` all mean the same.
-- **Characters of the script's own**, with their ability text, reminders and night order. The Storyteller runs them
-  by hand. They show their type's icon unless the server has one for them (see [docs/ICONS.md](docs/ICONS.md)).
+- **Characters of the script's own**, with their ability text, reminders and night order, and cards, answers and other
+  special features if the script gives them any. The Storyteller runs them by hand, unless the script gives them a
+  `behaviour` (see [docs/ABILITIES.md](docs/ABILITIES.md)). They show their type's icon unless the server has one for
+  them (see [docs/ICONS.md](docs/ICONS.md)).
 - **Its Fabled and Loric**, which join the game when the script is chosen.
 - **Its night order**, if it has one.
 - **Its own rules** (the `bootlegger` list). The Storyteller is shown them when the script is chosen and again when

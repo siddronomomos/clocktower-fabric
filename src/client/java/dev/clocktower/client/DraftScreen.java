@@ -9,6 +9,7 @@ import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -349,12 +350,12 @@ abstract class DraftScreen extends BoxScreen {
 	private static final int SMALLEST = 22;
 
 	/**
-	 * The signs, then the ways to add something: in a tall window large and in two rows; else in one row, if they fit when
-	 * all of them give way a little; else in two.
+	 * The signs everyone has, then this player's own, then the ways to add something: in a tall window large and in two
+	 * rows; else in one row, if they fit when all of them give way a little; else in two.
 	 */
-	protected final SignRows signs() {
+	protected final SignRows signs(List<SignLook> own) {
 		List<SignLook> usual = QUICK.stream().map(quick -> new SignLook(quick.words(), quick.sprite(), quick.tint(), null, () -> add(Shown.word(quick.word())))).toList();
-		List<SignLook> rest = adding();
+		List<SignLook> rest = Stream.concat(own.stream(), adding().stream()).toList();
 		SignRows large = new SignRows(List.of(usual, rest), LARGE, LARGE_H, 0.75f);
 		if (tall() && large.fits(w)) {
 			return large;
@@ -422,6 +423,56 @@ abstract class DraftScreen extends BoxScreen {
 			if (!alone) {
 				Ui.centred(g, look.words(), getX() + getWidth() / 2, getY() + size + 3, scale, Ui.TEXT, false);
 			}
+		}
+	}
+
+	/**
+	 * Something only one character brings, to click: its words, whose icon it has, and whether it is in the message already.
+	 */
+	protected record Special(String words, Snapshot.Character character, boolean lit, Runnable onPress) {
+	}
+
+	/** One of those as a button: its words in orange, with the icon before them. */
+	protected static final class SpecialButton extends ClickButton {
+		static final int H = 18;
+		private static final float SCALE = 0.75f;
+		private static final int PICTURE = 12;
+
+		private final Special special;
+
+		SpecialButton(int x, int y, int w, Special special) {
+			super(x, y, w, H, special.words(), special.onPress());
+			this.special = special;
+			if (width(special) > w) {
+				tip(special.words());
+			}
+		}
+
+		/** How wide it is with all of its words. */
+		static int width(Special special) {
+			return (int) Math.ceil(Ui.font().width(special.words()) * SCALE) + PICTURE + 12;
+		}
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
+			int x = getX();
+			int y = getY();
+			g.fill(x, y, x + getWidth(), y + H, special.lit() ? CardLook.SPECIAL : 0xFF3A2414);
+			g.outline(x, y, getWidth(), H, isHoveredOrFocused() ? Ui.WHITE : CardLook.brighter(CardLook.SPECIAL));
+			Icons.draw(g, special.character(), Icons.usualTeam(special.character()), x + 4, y + 3, PICTURE, Ui.WHITE);
+			int room = getWidth() - PICTURE - 10;
+			Ui.centred(g, Ui.fit(special.words(), (int) (room / SCALE)), x + PICTURE + 6 + room / 2, y + 6, SCALE, Ui.WHITE, true);
+		}
+	}
+
+	/** These in a line in the middle: each as wide as its words, and where they don't fit the longest give way. */
+	protected final void addSpecials(int y, List<Special> specials) {
+		int gaps = (specials.size() - 1) * GAP;
+		int[] widths = Ui.givingWay(specials.stream().mapToInt(SpecialButton::width).toArray(), w - gaps);
+		int x = left + (w - Arrays.stream(widths).sum() - gaps) / 2;
+		for (int i = 0; i < widths.length; i++) {
+			addRenderableWidget(new SpecialButton(x, y, widths[i], specials.get(i)));
+			x += widths[i] + GAP;
 		}
 	}
 

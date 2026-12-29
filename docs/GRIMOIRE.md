@@ -356,7 +356,10 @@ one card or several, sent together. From the top down:
   that is on it); the bin empties it.
 - In gold, what may change what they are told, and under it what the night sheet says to do with that character tonight.
 - **Signs to show**: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player* (then click one
-  at the table), *Character* and *Custom* to add one of those. What you pick goes on the last card.
+  at the table), *Character* and *Custom* to add one of those. The Shugenja also has *Clockwise* and *Anticlockwise*,
+  and the General *Neutral*. What you pick goes on the last card.
+- In orange, **what only their character is shown**: the cards a script gives a character of its own (see
+  [SCRIPTS.md](SCRIPTS.md)).
 - **The cards.** Picking one puts it in the message and greys it; picked again, it is taken out. Some fill in what your
   grimoire knows:
   - *Use your ability?*, *Make a choice*: the card alone.
@@ -374,8 +377,9 @@ Player boxes are red or blue by their alignment in your grimoire (the player you
 
 **On the player's side** it opens on their screen: all of tonight's cards in a row, oldest first, with what is on each
 under it and their own answers between. What is new is in full colour. Under the row is their answer, put together from
-the same signs, with the same way to pick a player at the table. Their answer comes to your chat with **[Message]** and
-**[TP]**, and is kept with what they have been told.
+the same signs, with the same way to pick a player at the table. A script may give a character answers of its own: they
+are in orange over the signs. Their answer comes to your chat with **[Message]** and **[TP]**, and is kept with what
+they have been told.
 
 - If they are in the middle of something (choosing, typing, their inventory, a show), it opens once they are back.
 - They close it when they like, and can bring it back until morning with *Night cards* in their grimoire (*Cards*, for

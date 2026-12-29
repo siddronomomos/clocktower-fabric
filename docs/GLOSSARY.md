@@ -15,8 +15,11 @@ themselves. Nobody else sees it.
 loose signs and words. Shown at night, it is a **night card**.
 *Not:* info token.
 
+**Special card**: a card, or an answer, that only one character brings: the words a script gives a character of its own.
+
 **Special feature**: anything a character brings to the game's own tools. The official data lists them under `special`:
-they are about cards, votes, tokens, the bag, the night and the end of the game.
+the special cards are two of them; the others are about votes, tokens, the bag, the night and the end of the game.
+*Not:* special card, for one that isn't a card.
 
 **The bag**: the characters chosen for a game, before they are passed out. One can be chosen and still not be **dealt**,
 handed to a player: the Drunk's and the Marionette's tokens lie beside someone who was dealt another character, and Lil'

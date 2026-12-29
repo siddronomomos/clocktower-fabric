@@ -534,7 +534,7 @@ final class NightHelper {
 	 * <p>With the helper on Minion or Demon info, that is done, once one of those who learn it is sent what they learn.
 	 * (What is made up for the Lunatic doesn't tell the Demon.) Or else, where an answer is waiting for the one player it
 	 * goes to, that answer is dropped, and their step is done. (Not by one that asks them something. Nor by one in the
-	 * Storyteller's own words while their choice is open again: it may be asking too.)
+	 * Storyteller's own words, or a script's, while their choice is open again: it may be asking too.)
 	 */
 	void sends(List<Seat> to, NightMessage message) {
 		if (tonight(current).filter(step -> isWhatEvilLearns(step.kind(), to, message)).isPresent()) {

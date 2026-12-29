@@ -7,6 +7,7 @@ import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.SpecialCards;
 import dev.clocktower.grimoire.Draft;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
@@ -14,6 +15,7 @@ import dev.clocktower.snapshot.Snapshot.NightMessage;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -26,6 +28,7 @@ import net.minecraft.network.chat.Component;
  *   <li>what is in it so far: each card with what is on it, in order;</li>
  *   <li>in gold, what may change what they are told (they are poisoned); under it, what the night sheet says to do;</li>
  *   <li>the signs to show, and a player, a character or any words to add;</li>
+ *   <li>in orange, what only this player's character is shown: a script's own cards;</li>
  *   <li>the cards. Picking one puts it in the message with what the grimoire knows for it: "This is the Demon" brings the
  *       Demon, "You are" the player's own side and character; "This player is" asks for the player and the character.
  *       Picked again, it is taken out;</li>
@@ -39,6 +42,8 @@ final class MessageScreen extends DraftScreen {
 	/** The cards everyone is shown, in the order they are laid out. */
 	private static final List<InfoCard> USUAL = List.of(InfoCard.USE_YOUR_ABILITY, InfoCard.MAKE_A_CHOICE, InfoCard.NOT_IN_PLAY,
 		InfoCard.THIS_IS_THE_DEMON, InfoCard.THESE_ARE_YOUR_MINIONS, InfoCard.YOU_ARE, InfoCard.THIS_PLAYER_IS, InfoCard.THIS_CHARACTER_SELECTED_YOU);
+	/** What the signs are drawn as that only some characters are shown; any other has the one for words. */
+	private static final Map<String, String> OWN_SIGNS = Map.of("Clockwise", "q_clockwise", "Anticlockwise", "q_anticlockwise", "Neutral", "q_neutral");
 	private static final int HEAD_H = 22;
 	private static final int LINE_H = 10;
 	private static final int BETWEEN = 4;
@@ -123,12 +128,14 @@ final class MessageScreen extends DraftScreen {
 		addBoxes(left, HEAD_H, boxes);
 		textY = HEAD_H + boxesHeight(boxes) + BETWEEN;
 
-		SignRows signs = signs();
+		SignRows signs = signs(ownSigns(seats));
+		List<Special> specials = specials(seats);
+		int specialsH = specials.isEmpty() ? 0 : SpecialButton.H + BETWEEN;
 		List<NightCard> cards = Stream.concat(USUAL.stream().map(card -> NightCard.of(card, List.of())), begunWith.stream()).toList();
 		int cardW = Math.min(MOST_CARD_W, (w - (cards.size() - 1) * BETWEEN) / cards.size());
 		int cardH = cardW * 4 / 3;
 		// What is said of the player has the room that is left: a line at least, for which the cards give way.
-		int room = bottom - textY - signs.height() - BETWEEN - cardH - BETWEEN - leastSaid * LINE_H;
+		int room = bottom - textY - signs.height() - BETWEEN - specialsH - cardH - BETWEEN - leastSaid * LINE_H;
 		String about = seats.size() > 1 ? "" : String.join(" · ", seats.getFirst().caveats());
 		String toDo = seats.size() > 1 ? "" : toDo(seats.getFirst());
 		int least = about.isEmpty() && toDo.isEmpty() ? 0 : LINE_H + 2;
@@ -143,6 +150,8 @@ final class MessageScreen extends DraftScreen {
 
 		addSigns(signs, y);
 		y += signs.height() + BETWEEN;
+		addSpecials(y, specials);
+		y += specialsH;
 		int x = left + (w - (cards.size() * cardW + (cards.size() - 1) * BETWEEN)) / 2;
 		for (NightCard card : cards) {
 			addRenderableWidget(new CardLook.CardButton(x, y, cardW, cardH, card, draft.has(card.card()) ? CardLook.PICKED : 0, "", () -> pick(card)));
@@ -190,6 +199,19 @@ final class MessageScreen extends DraftScreen {
 		sheet = Ui.wrap(toDo, w, lines - gold.size());
 		boolean cut = Stream.concat(gold.stream(), sheet.stream()).anyMatch(line -> line.endsWith("…")) || sheet.isEmpty() && !toDo.isEmpty();
 		wholeText = cut ? (about.isEmpty() ? "" : about + "\n") + toDo : "";
+	}
+
+	/** The signs that only this player's character is shown (the Shugenja's Clockwise). */
+	private List<SignLook> ownSigns(List<? extends Snapshot.Seat> seats) {
+		return seats.getFirst().ownSigns().stream().filter(sign -> seats.stream().allMatch(seat -> seat.ownSigns().contains(sign)))
+			.map(sign -> new SignLook(sign, OWN_SIGNS.getOrDefault(sign, "q_custom"), Ui.WHITE, null, () -> add(Shown.word(sign)))).toList();
+	}
+
+	/** What only this player's character is shown: the cards a script gives them. */
+	private List<Special> specials(List<? extends Snapshot.Seat> seats) {
+		return seats.getFirst().specialCards().stream().filter(card -> seats.stream().allMatch(seat -> seat.specialCards().contains(card)))
+			.map(card -> new Special(card.title(), SpecialCards.characterOf(card.card()).map(Icons::characterById).orElse(null),
+				draft.has(card.card()), () -> pick(card))).toList();
 	}
 
 	/** A card is picked: it goes in the message, with what the grimoire can fill in for it; or, picked again, out of it. */

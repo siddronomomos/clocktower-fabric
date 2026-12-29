@@ -4,6 +4,7 @@ import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.PieceKind;
+import dev.clocktower.core.SpecialCards;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
@@ -11,6 +12,7 @@ import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -21,6 +23,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 final class CardLook {
 	static final int BOX_H = 16;
+	/** What only one character brings is in orange, as in the app. */
+	static final int SPECIAL = 0xFFB0622A;
 	/** What a player has answered. */
 	static final int ANSWER = 0xFF9FE0A0;
 	/** Laid over what isn't new any more. */
@@ -51,11 +55,16 @@ final class CardLook {
 
 	/** The colour of a card's back. */
 	static int colour(String card) {
-		return back(card).colour();
+		return special(card) ? SPECIAL : back(card).colour();
 	}
 
 	private static Back back(String card) {
 		return InfoCard.byId(card).map(known -> BACKS.getOrDefault(known, OTHER)).orElse(OTHER);
+	}
+
+	/** Whether only one character brings it: a card a script gives a character of its own. */
+	private static boolean special(String card) {
+		return SpecialCards.characterOf(card).isPresent();
 	}
 
 	/** A card: its back, its sign, and its words small and in capitals along the bottom. */
@@ -93,10 +102,17 @@ final class CardLook {
 		return words(title, w, h).stream().noneMatch(line -> line.endsWith("…"));
 	}
 
-	/** The large sign in the upper part of a card this wide. */
+	/** The large sign in the upper part of a card this wide: whose card it is, or the card's own. */
 	private static void drawSign(GuiGraphicsExtractor g, String card, int cx, int cy, int w) {
-		float big = Math.max(2f, w / 16f);
-		Ui.centred(g, back(card).sign(), cx, (int) (cy - 4 * big), big, 0xD8FFFFFF, false);
+		Optional<String> whose = SpecialCards.characterOf(card);
+		if (whose.isPresent()) {
+			int picture = Icons.crispSize(w * 5 / 8);
+			Snapshot.Character character = Icons.characterById(whose.get());
+			Icons.draw(g, character, Icons.usualTeam(character), cx - picture / 2, cy - picture / 2, picture, Ui.WHITE);
+		} else {
+			float big = Math.max(2f, w / 16f);
+			Ui.centred(g, back(card).sign(), cx, (int) (cy - 4 * big), big, 0xD8FFFFFF, false);
+		}
 	}
 
 	static int brighter(int argb) {
@@ -157,7 +173,8 @@ final class CardLook {
 
 		/** A card's words, in the colour of its back. */
 		static Box of(NightCard card, Runnable takeOut) {
-			return new Box(card.title(), CardLook.colour(card.card()), null, null, takeOut);
+			Snapshot.Character whose = SpecialCards.characterOf(card.card()).map(Icons::characterById).orElse(null);
+			return new Box(card.title(), CardLook.colour(card.card()), whose, null, takeOut);
 		}
 
 		/** A thing on a card. */

@@ -11,6 +11,7 @@ import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
+import dev.clocktower.snapshot.Snapshot.Shown;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -529,5 +530,39 @@ class NightMessagesTest {
 		c.start(t.host());
 		c.handleAction(t.host(), Action.SendMessage.to(1, Action.Card.of(InfoCard.MAKE_A_CHOICE)));
 		assertTrue(chat.opened.contains(t.player(1) + " cards -1"));
+	}
+
+	// ------------------------------------------------------------ what only one character brings
+
+	/** A card a script gives a character: only whoever thinks they are it sees whose it is. */
+	@Test
+	void aCharactersOwnCardNamesThemOnlyToThemselves(@TempDir Path config) throws Exception {
+		Files.createDirectories(config.resolve("scripts"));
+		Files.writeString(config.resolve("scripts/own.json"), """
+			[{"id": "_meta", "name": "Own cards"},
+			 {"id": "savant", "name": "Savant", "team": "townsfolk", "ability": "Visit the Storyteller.",
+			  "special": [{"type": "signal", "name": "card", "time": "night", "value": "One of these is true"},
+			   {"type": "signal", "name": "player", "time": "night", "value": "Tell me more"}]},
+			 "chef", "empath", "poisoner", "imp"]""");
+		t = SeatedGame.of(ServerData.load(config), "own", "savant", "poisoner", "chef", "imp", "empath");
+		String id = t.seat(1).specialCards().getFirst().card();
+		assertEquals(List.of(), t.seat(3).specialCards());
+		assertEquals(List.of("Tell me more"), t.chat().lastState(t.player(1)).ownAnswers());
+		assertEquals(List.of(), t.chat().lastState(t.player(3)).ownAnswers());
+		send(List.of(1, 3), new Action.Card(id, List.of(Action.CardItem.word("Yes"))));
+		assertEquals(new NightCard(id, "One of these is true", List.of(Shown.word("Yes"))), of(1).getFirst().cards().getFirst());
+		assertEquals(new NightCard("", "One of these is true", List.of(Shown.word("Yes"))), of(3).getFirst().cards().getFirst());
+		assertEquals(List.of(), t.errors());
+		t.controller().next(t.host());
+		assertEquals(List.of(), t.seat(1).specialCards(), "by night only");
+	}
+
+	/** The Shugenja's signs, and the General's third answer. */
+	@Test
+	void theSignsOfOneCharacterAreOffered() {
+		t = SeatedGame.of("tb", "shugenja", "poisoner", "general", "imp", "empath");
+		assertEquals(List.of("Clockwise", "Anticlockwise"), t.seat(1).ownSigns());
+		assertEquals(List.of("Neutral"), t.seat(3).ownSigns());
+		assertEquals(List.of(), t.seat(2).ownSigns());
 	}
 }

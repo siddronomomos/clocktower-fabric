@@ -6,6 +6,7 @@ import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.grimoire.Draft;
 import dev.clocktower.grimoire.NightInbox;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
 import dev.clocktower.snapshot.Snapshot.Shown;
@@ -152,10 +153,15 @@ final class NightCardsScreen extends DraftScreen {
 
 	@Override
 	protected void layOut() {
-		SignRows signs = signs();
+		SignRows signs = signs(List.of());
 		int boxes = tall() ? 2 : 1;
 		int y = height - 28 - signs.height();
 		addSigns(signs, y);
+		List<Special> own = ownAnswers();
+		if (!own.isEmpty()) {
+			y -= SpecialButton.H + 4;
+			addSpecials(y, own);
+		}
 		y -= boxesHeight(boxes) + 4;
 		addBoxes(left + font.width("Your answer:") + 6, y, boxes);
 		answerY = y;
@@ -164,6 +170,12 @@ final class NightCardsScreen extends DraftScreen {
 	}
 
 	private int answerY;
+
+	/** What only this player's character answers with. */
+	private List<Special> ownAnswers() {
+		Snapshot.Character me = ClientState.state().me() == null ? null : ClientState.state().me().character();
+		return ClientState.state().ownAnswers().stream().map(words -> new Special(words, me, false, () -> add(Shown.word(words)))).toList();
+	}
 
 	/** The row, from the top down to {@code bottom}: as many columns as fit, from the first one seen. */
 	private void addRow(List<NightMessage> messages, int bottom) {

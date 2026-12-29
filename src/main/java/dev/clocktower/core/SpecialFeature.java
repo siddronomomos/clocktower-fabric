@@ -87,5 +87,19 @@ public record SpecialFeature(Kind kind, String value, Time time) {
 		public static Optional<Time> of(String word) {
 			return Arrays.stream(values()).filter(time -> time.word.equals(word)).findFirst();
 		}
+
+		/** Whether it is that time in a game in this phase, on this day (1 for the first). */
+		public boolean isNow(Phase phase, int day) {
+			return switch (this) {
+				case ANY -> true;
+				case BEFORE_THE_GAME -> phase == Phase.SETUP;
+				case DAY -> phase == Phase.DAY;
+				case NIGHT -> phase.isNight();
+				case FIRST_DAY -> phase == Phase.DAY && day == 1;
+				case OTHER_DAYS -> phase == Phase.DAY && day > 1;
+				case FIRST_NIGHT -> phase == Phase.FIRST_NIGHT;
+				case OTHER_NIGHTS -> phase == Phase.NIGHT;
+			};
+		}
 	}
 }

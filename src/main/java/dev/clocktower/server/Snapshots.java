@@ -14,6 +14,7 @@ import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.SpecialCards;
 import dev.clocktower.core.TownView;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.Abilities;
@@ -140,8 +141,8 @@ public final class Snapshots {
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.townTimer(),
 			// (With the game over the night's messages are put away, as the app's are.)
 			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()),
-			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
-			result, hud, watching);
+			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null,
+			SpecialCards.answers(seat, town.phase(), town.day()), inbox, result, hud, watching);
 	}
 
 	// ------------------------------------------------------------ seats
@@ -188,6 +189,8 @@ public final class Snapshots {
 			session.nightHelper.isAwake(seat.id()), session.messages.of(seat.id()), session.revealedSeats.contains(seat.id()),
 			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
 			Caveats.ownState(session.game, seat),
+			SpecialCards.cards(session.game, seat).stream().map(card -> new Snapshot.NightCard(card.id(), card.title(), List.of())).toList(),
+			SpecialCards.signs(seat),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,
 			inside != null && session.town.isPrivate(inside));
 	}

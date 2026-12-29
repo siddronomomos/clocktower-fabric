@@ -4,15 +4,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.core.EndingSeen;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * What the town is told while an execution is being shown waits for the show's end, and then goes to whoever is in the
@@ -465,6 +469,33 @@ class HeldLinesTest {
 		assertEquals(List.of("Psst.", "And again."), chat.texts(p(4).id(), Line.Kind.PRIVATE));
 		assertEquals("imp", chat.lastState(p(5).id()).me().character().id());
 		assertEquals(3, chat.opened.size(), "two cards and the Grimoire: " + chat.opened);
+	}
+
+	/** A character's own answers for the day and for the night: they would tell its player that night has fallen. */
+	@Test
+	void aCharactersOwnAnswersChangeOnceTheTownKnowsThatItIsNight(@TempDir Path config) throws Exception {
+		Files.createDirectories(config.resolve("scripts"));
+		Files.writeString(config.resolve("scripts/own.json"), """
+			[{"id": "_meta", "name": "Own answers"},
+			 {"id": "savant", "name": "Savant", "team": "townsfolk", "ability": "Visit the Storyteller.",
+			  "special": [{"type": "signal", "name": "player", "time": "day", "value": "Until tonight"},
+			   {"type": "signal", "name": "player", "time": "night", "value": "Until tomorrow"}]},
+			 "chef", "empath", "poisoner", "imp"]""");
+		SeatedGame t = SeatedGame.of(ServerData.load(config), "own", "savant", "poisoner", "chef", "imp", "empath");
+		ShowingStage town = new ShowingStage();
+		t.controller().attachStage(town);
+		t.next(); // day 1
+		t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.MAKE_A_CHOICE)));
+		t.act(new Action.Mark(3));
+		town.showing = true;
+		t.next(); // dusk
+		assertEquals(List.of("Until tonight"), t.stateOf(1).ownAnswers());
+		t.controller().handleAction(t.players().getFirst(), new Action.Answer(List.of(Action.CardItem.word("Until tonight"))));
+		assertEquals(0, t.stateOf(1).nightMessages().getLast().night(), "said by day, for all they know");
+		town.blowSeen = true;
+		town.showing = false;
+		t.ticks(1);
+		assertEquals(List.of("Until tomorrow"), t.stateOf(1).ownAnswers());
 	}
 
 	@Test

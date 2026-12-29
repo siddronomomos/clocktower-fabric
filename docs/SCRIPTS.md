@@ -59,6 +59,7 @@ A script is the JSON the script tool exports: a list where each entry is one of 
 | `setup` | no | `true` if the character changes the setup |
 | `jinxes` | no | `[{"id": "other", "reason": "..."}]` special rules with another character |
 | `special` | no | What the character brings to the game's own tools (below) |
+| `behaviour` | no | The ability the mod works out for the character, of those in [ABILITIES.md](ABILITIES.md). Without one, the Storyteller runs it by hand |
 | `image`, `edition`, `flavor` | no | Accepted and ignored |
 
 ### Special features
@@ -68,6 +69,8 @@ The mod uses these:
 
 | `type` | `name` | `value` | What it does |
 |---|---|---|---|
+| `signal` | `card` | the card's words | A card only this character is shown, in orange in the Storyteller's message |
+| `signal` | `player` | the answer's words | An answer only this character has, in orange on the player's screen |
 | `reminder` | `public` | | Everyone sees its tokens |
 | `reveal` | `replace-character` | | The first of its `remindersGlobal` says that whoever it lies beside is truly this character (but not beside a Demon) |
 | `selection` | `bag-disabled` | | It can be chosen for a game, but nobody is dealt it: one more Townsfolk is, or for a Demon one more Minion |
@@ -76,7 +79,8 @@ The mod uses these:
 
 For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;
 without it, at any time of a game that is being played. Every other official feature is read and kept; the mod does what
-it does another way, or not yet. One that can't be read is left out, with a note.
+it does another way, or not yet. Up to 50 letters are the most that reads well on a card. One that can't be read is left
+out, with a note.
 
 ### What makes a script fail to import
 
@@ -84,7 +88,7 @@ it does another way, or not yet. One that can't be read is left out, with a note
 - An id isn't in any loaded role pack and has no definition in the script.
 - The same character appears twice, or there is more than one `_meta` entry.
 - A definition has a missing or empty `id`, `name` or `team`, an unknown team, a negative night number, or a field of
-  the wrong type (e.g. `"reminders": "Poisoned"` instead of a list).
+  the wrong type (e.g. `"reminders": "Poisoned"` instead of a list), or a `behaviour` the mod doesn't know.
 - The script's own night order is invalid (e.g. lists a character twice).
 - The script has no Demon.
 
@@ -131,7 +135,7 @@ Files in that folder replace the mod's copies as a whole. Either way, the server
 
 - **Every released character**, with ability text, reminders and jinxes. The mod works out the abilities of some of
   them (see [ABILITIES.md](ABILITIES.md#the-official-characters-and-the-night-helper)); the rest you run by hand: wake
-  the player, show cards and place tokens yourself, as with any custom character.
+  the player, show cards and place tokens yourself, as with a custom character that has no `behaviour`.
 - **Three scripts:** Trouble Brewing (`tb`), Sects & Violets (`snv`) and Bad Moon Rising (`bmr`), each with that
   edition's characters and Travellers. Choose them in the grimoire with *Choose script…*. Fabled and Loric can be added
   to any game with *Add Fabled or Loric* (key **4**).

@@ -11,6 +11,7 @@ import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.SpecialCards;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
@@ -138,7 +139,7 @@ final class NightMessages {
 		to.stream().filter(Seat::isEmpty).findFirst().ifPresent(seat -> {
 			throw new GameRuleException(seat.name() + " is empty.");
 		});
-		List<NightCard> read = cards.stream().map(this::card).filter(card -> !(card.title().isEmpty() && card.items().isEmpty())).toList();
+		List<NightCard> read = cards.stream().map(card -> card(card, to)).filter(card -> !(card.title().isEmpty() && card.items().isEmpty())).toList();
 		int pieces = read.stream().mapToInt(NightCard::pieces).sum();
 		if (pieces == 0) {
 			throw new GameRuleException("There is nothing on it yet.");
@@ -189,14 +190,18 @@ final class NightMessages {
 		});
 	}
 
-	/** A card as one player gets it: nobody is among "the other Minions" to themself. */
+	/**
+	 * A card as one player gets it. Nobody is among "the other Minions" to themself. And a character's own card has that
+	 * character's name on it only for whoever believes they are it: to anyone else it is the words alone.
+	 */
 	private Optional<NightCard> forThem(Seat seat, NightCard card) {
-		if (!card.is(InfoCard.THE_OTHER_MINIONS)) {
-			return Optional.of(card);
+		if (card.is(InfoCard.THE_OTHER_MINIONS)) {
+			List<Shown> others = card.items().stream()
+				.filter(item -> !(item.kind() == PieceKind.PLAYER && item.value().equals(String.valueOf(seat.id())))).toList();
+			return others.isEmpty() ? Optional.empty() : Optional.of(card.with(others));
 		}
-		List<Shown> others = card.items().stream()
-			.filter(item -> !(item.kind() == PieceKind.PLAYER && item.value().equals(String.valueOf(seat.id())))).toList();
-		return others.isEmpty() ? Optional.empty() : Optional.of(card.with(others));
+		boolean anothers = SpecialCards.characterOf(card.card()).filter(of -> seat.shownRole() == null || !of.equals(seat.shownRole().id())).isPresent();
+		return Optional.of(anothers ? new NightCard("", card.title(), card.items()) : card);
 	}
 
 	/**
@@ -299,12 +304,24 @@ final class NightMessages {
 
 	// ======================================================= reading what a screen sent
 
-	private NightCard card(Action.Card card) {
+	private NightCard card(Action.Card card, List<Seat> to) {
 		List<Shown> items = items(card.items());
 		if (card.card().isEmpty()) {
 			return NightCard.loose(items);
 		}
-		return NightCard.of(InfoCard.byId(card.card()).orElseThrow(() -> new GameRuleException("Unknown card \"" + card.card() + "\".")), items);
+		Optional<String> own = SpecialCards.characterOf(card.card());
+		if (own.isPresent()) {
+			// (As the character of whoever it is for has it: the server's files may have changed since the game began.)
+			RoleDefinition role = to.stream().map(Seat::shownRole).filter(is -> is != null && is.id().equals(own.get())).findFirst()
+				.orElseGet(() -> characters.apply(own.get()));
+			SpecialCards.Card special = SpecialCards.find(card.card(), role).orElseThrow(() -> unknown(card));
+			return new NightCard(special.id(), Shown.word(special.title()).label(), items);
+		}
+		return NightCard.of(InfoCard.byId(card.card()).orElseThrow(() -> unknown(card)), items);
+	}
+
+	private static GameRuleException unknown(Action.Card card) {
+		return new GameRuleException("Unknown card \"" + card.card() + "\".");
 	}
 
 	/** What was put on a card, in the order it was put there. */

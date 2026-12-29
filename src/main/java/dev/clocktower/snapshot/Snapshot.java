@@ -307,6 +307,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
+	/** What only this player's character can answer with, now: words of its own. */
+	default List<String> ownAnswers() {
+		return List.of();
+	}
+
 	/** A player's latest messages. */
 	default List<String> inbox() {
 		return List.of();
@@ -346,7 +351,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
 	              Map<Integer, String> guesses, List<Note> notes, List<String> myBluffs, Vote vote,
 	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
-	              ShownGrimoire grimoire, List<String> inbox, Result result, Hud hud, boolean watching)
+	              ShownGrimoire grimoire, List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching)
 		implements Snapshot {
 		public Player {
 			characters = copy(characters);
@@ -358,6 +363,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			myBluffs = copy(myBluffs);
 			voteCounts = copy(voteCounts);
 			nightMessages = copy(nightMessages);
+			ownAnswers = copy(ownAnswers);
 			inbox = copy(inbox);
 		}
 
@@ -544,6 +550,16 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return List.of();
 		}
 
+		/** The cards a script gives their character alone, that can be shown now, with nothing on them. */
+		default List<NightCard> specialCards() {
+			return List.of();
+		}
+
+		/** The signs only their character is shown, in words: the Shugenja's "Clockwise". */
+		default List<String> ownSigns() {
+			return List.of();
+		}
+
 		/** Whether their home has a spot set. */
 		default boolean home() {
 			return false;
@@ -584,12 +600,15 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                       boolean exiled, String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
 	                       Team team, Team thinksTeam, Team sideToTell, boolean hand, List<Token> tokens, boolean awake,
 	                       List<NightMessage> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
-	                       boolean grimoireShown, List<String> caveats, boolean home, boolean door, String inside,
+	                       boolean grimoireShown, List<String> caveats, List<NightCard> specialCards, List<String> ownSigns,
+	                       boolean home, boolean door, String inside,
 	                       @SerializedName("private") boolean isPrivate) implements Seat {
 		public StorytellerSeat {
 			tokens = copy(tokens);
 			exchange = copy(exchange);
 			caveats = copy(caveats);
+			specialCards = copy(specialCards);
+			ownSigns = copy(ownSigns);
 		}
 	}
 

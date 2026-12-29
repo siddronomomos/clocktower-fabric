@@ -7,13 +7,16 @@ import dev.clocktower.action.Action;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The samples of the card screens, for the same screenshot run as {@link UiSamples}: the message the Storyteller puts
  * together, a player's own night cards, and the table to pick a player at. They are the cases with the least room: long
- * names, many things in a message.
+ * names, many things in a message, a player with a sign or a card of their own.
  */
 class CardUiSamples {
 	/** Demon info at its longest, and the step it is at; the same players to pick from. */
@@ -40,7 +43,7 @@ class CardUiSamples {
 		assertEquals(3, t.chat().lastState(t.players().get(4).id()).nightMessages().getFirst().cards().size());
 	}
 
-	/** A player with more to read than the others, and a night in which much is said. */
+	/** The players with more to read, or more signs, than the others; and a night in which much is said. */
 	@Test
 	void writeTheOnesWithMoreOnTheirScreen() throws IOException {
 		SeatedGame t = SeatedGame.of("snv", "snakecharmer", "witch", "clockmaker", "fanggu", "dreamer", "mutant", "oracle");
@@ -49,6 +52,9 @@ class CardUiSamples {
 		write("b0-storyteller-cards-nightcard.json", t.chat(), t.host().id());
 
 		t = SeatedGame.of("tb", "shugenja", "poisoner", "washerwoman", "imp", "empath");
+		t.turnTo(t.step(1));
+		write("b1-storyteller-cards-nightcard.json", t.chat(), t.host().id());
+
 		for (int i = 0; i < 4; i++) {
 			t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.MAKE_A_CHOICE)));
 			t.controller().handleAction(t.players().getFirst(), new Action.Answer(List.of(Action.CardItem.player(2), Action.CardItem.player(i + 2))));
@@ -57,5 +63,27 @@ class CardUiSamples {
 		}
 		write("b2-player-cards-mycards.json", t.chat(), t.players().getFirst().id());
 		write("b3-storyteller-cards-nightcard-exchange.json", t.chat(), t.host().id());
+	}
+
+	/** A script that gives one of its characters a card and an answer of its own, as long as they may be. */
+	@Test
+	void writeAScriptsOwnCards(@TempDir Path config) throws IOException {
+		Files.createDirectories(config.resolve("scripts"));
+		Files.writeString(config.resolve("scripts/own.json"), """
+			[{"id": "_meta", "name": "Own cards"},
+			 {"id": "savant", "name": "Savant", "team": "townsfolk", "ability": "Each day, visit the Storyteller to learn 2 things.",
+			  "firstNight": 40, "firstNightReminder": "Tell them.",
+			  "special": [{"type": "signal", "name": "card", "value": "One of these two is true and the other one is not"},
+			   {"type": "signal", "name": "card", "value": "Come back tomorrow"},
+			   {"type": "signal", "name": "player", "value": "I would rather hear about it when the day is over"}]},
+			 "chef", "empath", "saint", "poisoner", "imp"]""");
+		SeatedGame t = SeatedGame.of(ServerData.load(config), "own", "savant", "poisoner", "chef", "imp", "empath");
+		t.turnTo(t.step(1));
+		assertEquals(2, t.state().seats().getFirst().specialCards().size());
+		write("b4-storyteller-cards-nightcard.json", t.chat(), t.host().id());
+		t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.USE_YOUR_ABILITY)));
+		t.act(Action.SendMessage.to(1, new Action.Card(t.state().seats().getFirst().specialCards().getFirst().card(),
+			List.of(Action.CardItem.word("The Imp is beside you"), Action.CardItem.word("Nobody is poisoned")))));
+		write("b5-player-cards-mycards.json", t.chat(), t.players().getFirst().id());
 	}
 }
