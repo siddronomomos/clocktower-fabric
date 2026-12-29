@@ -73,9 +73,13 @@ public final class ServerData {
 		this.notes = List.copyOf(notes);
 	}
 
-	/** Only what comes with the mod (the official characters and the base editions), without reading any config. */
+	/** Only what comes with the mod (the official characters and the base editions), without any config. It is read once. */
 	public static ServerData builtInOnly() {
-		return load(null);
+		return BuiltIn.DATA;
+	}
+
+	private static final class BuiltIn {
+		private static final ServerData DATA = load(null);
 	}
 
 	/**

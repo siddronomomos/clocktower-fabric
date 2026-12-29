@@ -213,8 +213,15 @@ public final class Abilities {
 	 * Outsiders that are there are taken away: at five players the Vigormortis takes none.
 	 */
 	public static Distribution setupWith(Distribution usual, List<RoleDefinition> characters) {
-		int added = Math.max(characters.stream().mapToInt(Abilities::outsidersAdded).sum(), -usual.outsiders());
-		return new Distribution(usual.townsfolk() - added, usual.outsiders() + added, usual.minions(), usual.demons());
+		return usual.withOutsiders(characters.stream().mapToInt(Abilities::outsidersAdded).sum());
+	}
+
+	/** The Outsiders each of these characters adds to the setup, by its id: only those that change it. */
+	public static Map<String, Integer> outsidersAdded(List<RoleDefinition> characters) {
+		Map<String, Integer> added = new LinkedHashMap<>();
+		characters.stream().filter(character -> outsidersAdded(character) != 0)
+			.forEach(character -> added.put(character.id(), outsidersAdded(character)));
+		return added;
 	}
 
 	/** The Outsiders a character adds to the setup ({@link Ability#outsidersAdded}); none if it has no behaviour. */

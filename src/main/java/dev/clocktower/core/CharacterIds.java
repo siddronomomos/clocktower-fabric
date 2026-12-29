@@ -8,6 +8,8 @@ import java.util.Locale;
  * {@code "fortuneteller"} is recognised as one id.
  */
 public final class CharacterIds {
+	/** The Atheist: with it in the game nobody is evil. */
+	public static final String ATHEIST = "atheist";
 	/** The Marionette: a good player's character is dealt in its place, beside the Demon. */
 	public static final String MARIONETTE = "marionette";
 

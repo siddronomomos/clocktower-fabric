@@ -9,8 +9,13 @@ public record Distribution(int townsfolk, int outsiders, int minions, int demons
 	public static final int MIN_PLAYERS = 5;
 	public static final int MAX_PLAYERS = 15;
 
+	/** Whether a game can have this many players (not counting Travellers). */
+	public static boolean isFor(int players) {
+		return players >= MIN_PLAYERS && players <= MAX_PLAYERS;
+	}
+
 	public static Distribution forPlayerCount(int players) {
-		if (players < MIN_PLAYERS || players > MAX_PLAYERS) {
+		if (!isFor(players)) {
 			throw new GameRuleException("A game needs " + MIN_PLAYERS + " to " + MAX_PLAYERS
 				+ " players (not counting Travellers), but there are " + players + ".");
 		}
@@ -37,6 +42,12 @@ public record Distribution(int townsfolk, int outsiders, int minions, int demons
 			case DEMON -> demons;
 			default -> 0;
 		};
+	}
+
+	/** The same table with this many more Outsiders in place of as many Townsfolk (below 0: fewer), as far as there are any. */
+	public Distribution withOutsiders(int added) {
+		int changed = Math.clamp(outsiders + added, 0, townsfolk + outsiders);
+		return new Distribution(townsfolk + outsiders - changed, changed, minions, demons);
 	}
 
 	public int total() {

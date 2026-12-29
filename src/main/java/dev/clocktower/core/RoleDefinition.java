@@ -3,6 +3,7 @@ package dev.clocktower.core;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Everything the engine needs to know about a character, independent of any
@@ -38,6 +39,8 @@ public record RoleDefinition(
 	BehaviourSpec behaviour,
 	List<SpecialFeature> specials
 ) implements Featured {
+	private static final String BELIEVES_TOWNSFOLK = CharacterIds.normalize("believesTownsfolk");
+
 	/** Whether a player can be this character while they hold another, by its reminder token beside them. */
 	public boolean isAToken() {
 		return neverDealt() || has(SpecialFeature.Kind.TAKES_THE_PLACE) && !globalReminders.isEmpty();
@@ -65,7 +68,7 @@ public record RoleDefinition(
 	 * Townsfolk is dealt in its place and its reminder token sits beside whoever is secretly it.
 	 */
 	public boolean neverDealt() {
-		return behaviour != null && behaviour.kind().equals(CharacterIds.normalize("believesTownsfolk"));
+		return behaviour != null && behaviour.kind().equals(BELIEVES_TOWNSFOLK);
 	}
 
 	public RoleDefinition {
@@ -87,6 +90,12 @@ public record RoleDefinition(
 		reminders = reminders == null ? List.of() : List.copyOf(reminders);
 		globalReminders = globalReminders == null ? List.of() : List.copyOf(globalReminders);
 		specials = specials == null ? List.of() : List.copyOf(specials);
+		if (behaviour != null && behaviour.kind().equals(BELIEVES_TOWNSFOLK)
+			&& specials.stream().noneMatch(special -> special.kind() == SpecialFeature.Kind.NOT_IN_THE_BAG)) {
+			// Nobody can be handed it, whether its data says so or not.
+			specials = Stream.concat(specials.stream(),
+				Stream.of(new SpecialFeature(SpecialFeature.Kind.NOT_IN_THE_BAG, "", SpecialFeature.Time.ANY))).toList();
+		}
 	}
 
 	public static Builder builder(String id, String name, CharacterType type) {
