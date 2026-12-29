@@ -35,43 +35,6 @@ class GesturesTest {
 		return t.sent().latest(t.players().get(seat - 1).id());
 	}
 
-	/** The Grimoire as that player's screen reads it while it is shown. */
-	private static Snapshot shownTo(Table t, int seat) {
-		Snapshot own = own(t, seat);
-		assertNotNull(own.grimoire(), "the Grimoire is being shown");
-		return own.grimoire().seenWith(own);
-	}
-
-	/** Neither the Storyteller's grimoire nor any player's own is only looked at, at this moment of the game. */
-	private static void noOwnGrimoireIsOnlyLookedAt(Table t, String moment) {
-		assertFalse(Gestures.lookOnly(t.state()), moment + ": the Storyteller's grimoire");
-		for (Actor player : t.players()) {
-			Snapshot own = t.sent().latest(player.id());
-			assertNotNull(own, moment + ": " + player.name() + " has been sent a state");
-			assertFalse(Gestures.lookOnly(own), moment + ": " + player.name() + "'s grimoire");
-		}
-	}
-
-	@Test
-	void theGrimoireShownToTheSpyIsOnlyLookedAt() {
-		Table t = Nights.seven();
-		t.act(new Action.ShowGrimoire(SPY, false));
-		Snapshot own = own(t, SPY);
-		assertEquals(Phase.FIRST_NIGHT, own.phase());
-		assertTrue(Gestures.lookOnly(own.grimoire()), "the Grimoire as it is sent");
-		assertTrue(Gestures.lookOnly(shownTo(t, SPY)), "the Grimoire as it is read");
-		assertFalse(Gestures.lookOnly(own), "the Spy's own grimoire");
-	}
-
-	/**
-	 * Every night of {@link Nights}, with whatever waits in it for the Storyteller (a prompt, a warning, a win to
-	 * confirm): the grimoires the game sends are each their owner's own.
-	 */
-	@Test
-	void inEveryNightNoOwnGrimoireIsOnlyLookedAt() throws ReflectiveOperationException {
-		Nights.all().forEach((name, t) -> noOwnGrimoireIsOnlyLookedAt(t, name));
-	}
-
 	// ------------------------------------------------------------ a left click on a seat
 
 	/** Nobody picked up, no exile call being made, nobody picked for a prompt. */
@@ -681,12 +644,11 @@ class GesturesTest {
 	}
 
 	@Test
-	void aPlayerShownTheGrimoireClicksNothingInIt() {
+	void aPlayerSentTheGrimoireClicksNothingInIt() {
 		Table t = Nights.seven();
-		t.act(new Action.Next());
 		t.act(new Action.Kill(1, true));
-		t.act(new Action.ShowGrimoire(SPY, false));
-		Snapshot shown = shownTo(t, SPY);
+		t.showGrimoire(SPY);
+		Snapshot shown = t.copyOf(SPY);
 		for (Gestures.Held held : List.of(NOBODY, up(3), new Gestures.Held(3, 1, List.of(4)))) {
 			for (Snapshot.Seat seat : shown.seats()) {
 				for (boolean top : new boolean[] {false, true}) {

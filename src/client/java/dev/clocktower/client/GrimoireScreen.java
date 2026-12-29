@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -51,10 +52,9 @@ import net.minecraft.util.FormattedCharSequence;
  * </ul>
  * Mouse: what a left click on a seat does, the last lines of its tooltip and what it shows the mouse are one decision
  * ({@link Gestures#seatClick}), and what the menu of a right click offers is another ({@link Gestures#seatMenu}); a
- * middle click on a token does what each grimoire says. Tokens can be dragged between players. In a grimoire that is
- * only looked at ({@link Gestures#lookOnly}) the clicks, drags and keys that would change the game are off, and it is
- * not asked what it may do with reminder tokens, the Fabled and Loric or the seats. Text never runs outside its box:
- * long words are shortened with "…" and the full text shows on hover.
+ * middle click on a token does what each grimoire says. Where reminder tokens are changed ({@link #changesTokens}) they
+ * can be dragged between players. What a grimoire doesn't say it does (its own keys, a cog's menu, moving seats...) isn't
+ * there in it. Text never runs outside its box: long words are shortened with "…" and the full text shows on hover.
  *
  * <p>Where the seats, the box in the middle and a menu are is worked out by {@link TableLayout}, for what is painted
  * and for the clicks alike.
@@ -126,7 +126,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private int panelScroll;
 	private final List<PanelText> panelTexts = new ArrayList<>();
 	private final List<PanelIcon> panelIcons = new ArrayList<>();
-	private final List<CtButton> panelButtons = new ArrayList<>();
+	private final List<AbstractWidget> panelButtons = new ArrayList<>();
 	private final List<Quick> quick = new ArrayList<>();
 	private final List<Quick> centreButtons = new ArrayList<>();
 	/** The seat being dragged to another place (seats mode), and where the drag began. */
@@ -270,6 +270,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Whether this grimoire has the sheets down its edges (the text, the characters, the night orders...) besides INFO. */
 	protected boolean hasSheets() {
 		return true;
+	}
+
+	/** Whether it has those of the left edge, which are its owner's: what was said to them, their bluffs. */
+	protected boolean hasLeftSheets() {
+		return hasSheets();
 	}
 
 	/** Whether the mouse over a face-down token shows what it is: the Storyteller's, as in the app. */
@@ -433,8 +438,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		infoContent = !panelTexts.isEmpty() || !panelButtons.isEmpty() || !panelIcons.isEmpty();
 		int bottom = panelBottom();
-		for (CtButton b : panelButtons) {
-			b.visible = infoOpen() && b.getY() >= 0 && b.getY() + BUTTON_H <= bottom;
+		for (AbstractWidget b : panelButtons) {
+			b.visible = infoOpen() && b.getY() >= 0 && b.getY() + b.getHeight() <= bottom;
 		}
 		addQuickBar();
 		addCentreButtons();
@@ -456,7 +461,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private TableLayout table() {
 		Snapshot state = state();
 		return new TableLayout(measure, new TableLayout.Room(circleLeft(), circleRight(), tableBottom()), state.seats(),
-			seat -> look(seat).character(), movesSeats(), middle(state));
+			seat -> look(seat).character(), canMoveSeats(), middle(state));
 	}
 
 	/** Where the table ends: just over the bar of buttons, or at the foot of the screen without one. */
@@ -661,7 +666,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return "Only you see these.";
 	}
 
-	/** A key pressed in a grimoire that is not only looked at, with no menu open: its own shortcuts. True if it did something. */
+	/** A key pressed with no menu open: this grimoire's own shortcuts. True if it did something. */
 	protected boolean hotkey(int key) {
 		return false;
 	}
@@ -669,11 +674,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** True while seats can be dragged to another place in the circle, and removed with the cross on their plate. */
 	protected boolean canMoveSeats() {
 		return false;
-	}
-
-	/** Whether seats can be moved, as {@link #canMoveSeats} says, but never in a grimoire that is only looked at. */
-	private boolean movesSeats() {
-		return !Gestures.lookOnly(state()) && canMoveSeats();
 	}
 
 	/** A seat was dragged onto another: it takes that place ({@code toIndex} counts from 0). */
@@ -800,6 +800,20 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			panelY += BUTTON_H + 2;
 		}
 	}
+
+	/** Character tokens side by side in the drawer: as many places as fit three in a row. */
+	protected void tokens(List<TokenButton.Token> tokens) {
+		int each = panelWidth() / TOKENS_IN_A_ROW;
+		int size = Math.min(TokenButton.SIZE, each - 4);
+		for (int i = 0; i < tokens.size(); i++) {
+			TokenButton token = new TokenButton(panelX() + i * each, panelY, each - 2, size, tokens.get(i));
+			addRenderableWidget(token);
+			panelButtons.add(token);
+		}
+		panelY += TokenButton.height(size) + 2;
+	}
+
+	private static final int TOKENS_IN_A_ROW = 3;
 
 	/** A button in the bar under the circle, always visible: the next step of the game. With nothing to do it is greyed. */
 	protected void quick(String label, CtButton.Style style, Runnable onPress) {
@@ -947,7 +961,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int following = Objects.requireNonNullElse(state.following(), -1);
 
 		boolean reveal = revealing();
-		boolean lookOnly = Gestures.lookOnly(state);
 		if (middleWords() != null) {
 			centreLine(g, l.cy() - 4, GOLD, false, middleWords());
 		} else if (!reveal) {
@@ -982,7 +995,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			String name = seat.name();
 			double direction = l.direction(angle);
 			// In seats mode each plate also carries the cross that removes the seat.
-			int cross = movesSeats() ? TableLayout.CROSS_W : 0;
+			int cross = canMoveSeats() ? TableLayout.CROSS_W : 0;
 			int bannerX = spot.plate().x();
 			int bannerY = spot.plate().y();
 			int bannerW = spot.plate().w();
@@ -1106,7 +1119,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.outline(cx - 7, cy - 7, 15, 15, GOLD);
 				g.centeredText(font, "☞", cx + 1, cy - 4, WHITE);
 			}
-			if (movesSeats()) {
+			if (canMoveSeats()) {
 				// The cross that takes the seat away.
 				boolean over = spot.onCross(mx, my);
 				g.fill(bannerX + bannerW - cross, bannerY + 1, bannerX + bannerW - 1, bannerY + bannerH - 1, over ? 0xFFB03020 : 0xFF5A2A20);
@@ -1164,7 +1177,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// circle, like tokens laid in a grimoire. Custom tokens and notes go under the banner as text.
 			List<SeatLook.Chip> chips = down ? List.of() : look.chips();
 			int arcs = drawTokenRing(g, chips.stream().filter(SeatLook.Chip::hasIcon).toList(), angle, n);
-			boolean addsTokens = !reveal && !lookOnly && changesTokens();
+			boolean addsTokens = !reveal && changesTokens();
 			if (addsTokens) {
 				// As in the app: on the inner side of a player's token, just past their reminder tokens, a faint purple
 				// token shows while the mouse is by that player. Clicking it adds a reminder token.
@@ -1239,6 +1252,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (revealing()) {
 			// The reveal's own dusk over the table, as the app's has.
 			g.fillGradient(0, 0, width, height, 0x700A1030, 0x90060818);
+		} else if (state instanceof Snapshot.GrimoireCopy) {
+			// A copy of the Grimoire lies in a light of its own: nobody takes it for the one the game is played on.
+			g.fillGradient(0, 0, width, height, 0x60401868, 0x80200C38);
 		}
 	}
 
@@ -1266,11 +1282,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		int plateW = Math.clamp((int) Math.max(font.width(who) * 0.75f, font.width(title) * 0.5f) + 8, SELF + 8, 84);
 		int px = Math.max(1, x + SELF / 2 - plateW / 2);
 		int py = y + SELF - 3;
-		Ui.sprite(g, "banner", px, py, plateW, title.isEmpty() ? TableLayout.BANNER_H : TableLayout.BANNER_TWO_H);
-		drawLines(g, List.of(fit(who, (int) ((plateW - 6) / 0.75f))), px + plateW / 2, py + (title.isEmpty() ? 1 : 2), 0.75f, Ui.INK, false);
-		if (!title.isEmpty()) {
-			drawLines(g, List.of(fit(title, (int) ((plateW - 6) / 0.5f))), px + plateW / 2, py + 9, 0.5f, 0xFF8E1E1E, false);
-		}
+		boolean both = !who.isEmpty() && !title.isEmpty();
+		Ui.sprite(g, "banner", px, py, plateW, both ? TableLayout.BANNER_TWO_H : TableLayout.BANNER_H);
+		drawLines(g, List.of(fit(who, (int) ((plateW - 6) / 0.75f))), px + plateW / 2, py + (both ? 2 : 1), 0.75f, Ui.INK, false);
+		drawLines(g, List.of(fit(title, (int) ((plateW - 6) / 0.5f))), px + plateW / 2, py + (both ? 9 : 3), 0.5f, 0xFF8E1E1E, false);
 		boolean cog = !cog().isEmpty();
 		int end = circleRight() - (cog ? GEAR_SIZE + 6 : 2);
 		int start = Math.max(px + plateW + 8, (int) (width * 0.62));
@@ -1479,9 +1494,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The cog's menu for this grimoire; empty if it has none. It opens on the page it was last left on this phase. */
 	private CtMenu cog() {
 		CtMenu m = new CtMenu("Game");
-		if (!Gestures.lookOnly(state())) {
-			cogMenu(m);
-		}
+		cogMenu(m);
 		Phase phase = state().phase();
 		if (phase != cogPhase) {
 			cogPhase = phase;
@@ -1779,6 +1792,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (!look.label().isEmpty()) {
 			lines.add(look.label());
 		}
+		// The reminders there was no room for beside them.
+		List<String> unseen = look.chips().stream().filter(chip -> placedChips.stream().noneMatch(placed -> placed.chip().equals(chip)))
+			.map(SeatLook.Chip::label).toList();
+		if (!unseen.isEmpty()) {
+			lines.addAll(Ui.wrap(String.join(", ", unseen), 190, 4));
+		}
 		if (!seat.alive()) {
 			lines.add(seat.ghost() ? "Dead, has a ghost vote" : "Dead, ghost vote used");
 		}
@@ -1984,7 +2003,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return true;
 		}
 		int button = event.button();
-		boolean lookOnly = Gestures.lookOnly(state());
 		if (button == LEFT) {
 			for (Map.Entry<Integer, int[]> add : addSpots.entrySet()) {
 				int[] at = add.getValue();
@@ -1998,7 +2016,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		for (Placed p : placedChips) {
 			if (p.under(x, y)) {
 				boolean shift = event.hasShiftDown();
-				if (!lookOnly && changesTokens() && p.chip().theirs()) {
+				if (changesTokens() && p.chip().theirs()) {
 					if (button == RIGHT || shift) {
 						chipAltClicked(p.chip(), shift);
 					} else if (button == LEFT) {
@@ -2009,7 +2027,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			}
 		}
 		Integer seatId = seatAt(x, y);
-		if (seatId != null && movesSeats() && button == LEFT) {
+		if (seatId != null && canMoveSeats() && button == LEFT) {
 			if (asDrawn.spots().get(seatId).onCross(x, y)) {
 				seatRemoved(seatId);
 				return true;
@@ -2023,13 +2041,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (seatId != null) {
 			Snapshot.Seat seat = seatById(seatId);
 			if (seat != null) {
-				if (!lookOnly) {
-					switch (button) {
-						case LEFT -> perform(seatClick(seat, x, y, event.hasShiftDown()).does());
-						case RIGHT -> openMenu(menuOf(seat.name(), seatMenu(seat)));
-						case MIDDLE -> seatMiddleClicked(seat);
-						default -> {
-						}
+				switch (button) {
+					case LEFT -> perform(seatClick(seat, x, y, event.hasShiftDown()).does());
+					case RIGHT -> openMenu(menuOf(seat.name(), seatMenu(seat)));
+					case MIDDLE -> seatMiddleClicked(seat);
+					default -> {
 					}
 				}
 				rebuildWidgets();
@@ -2092,7 +2108,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return true;
 		}
 		if (menu == null) {
-			if (!Gestures.lookOnly(state()) && hotkey(event.input())) {
+			if (hotkey(event.input())) {
 				return true;
 			}
 			if (ClocktowerClient.isGrimoireKey(event)) {

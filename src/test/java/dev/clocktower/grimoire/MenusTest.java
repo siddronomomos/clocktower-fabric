@@ -239,22 +239,21 @@ class MenusTest {
 		assertEquals(List.of(message(3), changeCharacter(3), evil), pickedUp(t, 3));
 	}
 
-	/** Only the Spy looks at the Grimoire among the seven: it is shown from their menu, and taken away again there. */
+	/** Only the Spy looks at the Grimoire among the seven, and only at night: it is sent them from their menu. */
 	@Test
-	void theGrimoireIsShownToTheSpyAndTakenAway() {
+	void theGrimoireIsShownToTheSpyAtNight() {
 		Table t = Nights.seven();
 		List<Entry> start = joined(List.of(heading("Character"), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
 			heading("Tonight"), sends("Wake", new Action.Wake(2)), sends("Their ability tonight", new Action.OpenPrompt(2)),
 			message(2), red("Kill", new Does.Ask(2))), player(2).subList(0, 3));
-		Entry show = sends("Show the Grimoire", new Action.ShowGrimoire(2, false));
-		Entry takeAway = sends("Take the Grimoire away", new Action.ShowGrimoire(2, true));
+		Entry show = sends("Show the Grimoire", Action.SendMessage.to(2, new Action.Card("grimoire", List.of())));
 		assertEquals(joined(start, List.of(show), player(2).subList(3, 6)), rightClick(t.state(), 2));
 		assertEquals(show, pickedUp(t, 2).getLast());
-		t.act(sent(show));
-		assertEquals(joined(start, List.of(takeAway), player(2).subList(3, 6)), rightClick(t.state(), 2));
-		assertEquals(takeAway, pickedUp(t, 2).getLast());
-		t.act(sent(takeAway));
-		assertEquals(show, pickedUp(t, 2).getLast());
+		t.showGrimoire(2);
+		assertEquals(show, pickedUp(t, 2).getLast(), "and again");
+		t.act(new Action.Next());
+		assertFalse(words(rightClick(t.state(), 2)).contains(show.words()), "not by day");
+		assertFalse(words(pickedUp(t, 2)).contains(show.words()));
 	}
 
 	@Test
@@ -288,7 +287,8 @@ class MenusTest {
 	@Test
 	void theRightClickMenuBeforeTheGame() {
 		Table t = withAlex(beforeTheNextGame());
-		assertTrue(seat(t.state(), 1).seesGrimoire(), "the Spy looks at the Grimoire");
+		assertEquals("spy", seat(t.state(), 1).character().id());
+		assertFalse(seat(t.state(), 1).seesGrimoire(), "the Spy looks at the Grimoire once the game is being played");
 		assertNotNull(seat(t.state(), 3).traveller(), "a Traveller");
 		assertEquals(before(1, "good"), rightClick(t.state(), 1));
 		assertNull(seat(t.state(), 2).team(), "no character yet");
@@ -409,7 +409,7 @@ class MenusTest {
 		Table t = Nights.seven();
 		assertEquals(List.of(message(5), changeCharacter(5), evil), pickedUp(t, 5));
 		assertEquals(List.of(message(2), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
-			sends("Show the Grimoire", new Action.ShowGrimoire(2, false))), pickedUp(t, 2));
+			sends("Show the Grimoire", Action.SendMessage.to(2, new Action.Card("grimoire", List.of())))), pickedUp(t, 2));
 
 		t = acting(firstDay(), new Action.Kill(1, false));
 		assertEquals(List.of(changeCharacter(5), evil, opens("Nominates themselves", new Does.SendAndPutDown(new Action.Nominate(5, 5)))),
@@ -666,10 +666,10 @@ class MenusTest {
 	}
 
 	@Test
-	void theShownGrimoiresNightOrderHasThePlayersButNotTheSteps() {
-		Table t = acting(Nights.seven(), new Action.ShowGrimoire(2, false));
-		Snapshot own = t.sent().latest(t.players().get(1).id());
-		Snapshot shown = own.grimoire().seenWith(own);
+	void theCopiedGrimoiresNightOrderHasThePlayersButNotTheSteps() {
+		Table t = Nights.seven();
+		t.showGrimoire(2);
+		Snapshot shown = t.copyOf(2);
 		assertEquals(List.of(5), seats(line(shown, true, "empath")));
 		assertFalse(hasSteps(shown, true));
 	}
@@ -714,7 +714,7 @@ class MenusTest {
 
 	/** What is sent from the Storyteller's menus and keys in every moment of the seven's game, after it too, and these. */
 	private static Set<String> andInEveryMoment(String... words) {
-		Set<String> all = new TreeSet<>(List.of("Follow", "Show the Grimoire", "Teleport to them", "Recall to the town square"));
+		Set<String> all = new TreeSet<>(List.of("Follow", "Teleport to them", "Recall to the town square"));
 		all.addAll(List.of(words));
 		return all;
 	}
@@ -741,13 +741,13 @@ class MenusTest {
 		return List.of(
 			new Moment("before the game", () -> acting(beforeTheNextGame(), new Action.AddSeat()),
 				Set.of("Make good", "Make evil", "Follow", "Teleport to them", "Remove from game", "Recall to the town square"), Map.of()),
-			new Moment("the first night", Nights::seven, andWhilePlaying("Wake", "Their ability tonight", "Give Minion info",
+			new Moment("the first night", Nights::seven, andWhilePlaying("Wake", "Their ability tonight", "Show the Grimoire", "Give Minion info",
 				"Give Demon info", "Done", "Go to the day"), Map.of()),
 			new Moment("the second night, with a Traveller, everyone in one voice group", () -> {
 				Table t = acting(acting(withAlex(firstDay()), twoDead), new Action.Next(), new Action.Wake(3));
 				t.controller().attachVoice(new Voice(Optional.of(UUID.randomUUID())));
 				return acting(t, new Action.MarkNightStep(t.step(NightStep.Kind.DUSK), true));
-			}, andWhilePlaying("Wake", "Put to sleep", "Their ability tonight", "Revive", "Mark ghost vote used", "Give back ghost vote",
+			}, andWhilePlaying("Wake", "Put to sleep", "Their ability tonight", "Show the Grimoire", "Revive", "Mark ghost vote used", "Give back ghost vote",
 				"Join their voice group", "Traveller leaves", "Done", "Not done yet", "Go to the day"), Map.of()),
 			new Moment("the first day, nobody in a voice group", () -> {
 				Table t = acting(firstDay(), new Action.Mark(3));

@@ -18,7 +18,9 @@ public enum InfoCard {
 	THIS_PLAYER_IS("This player is"),
 	THIS_CHARACTER_SELECTED_YOU("This character selected you"),
 	YOU_LEARN("You learn"),
-	THE_OTHER_MINIONS("The other Minions");
+	THE_OTHER_MINIONS("The other Minions"),
+	/** The Grimoire itself: a copy of it goes with the card. */
+	GRIMOIRE("The Grimoire");
 
 	private final String title;
 

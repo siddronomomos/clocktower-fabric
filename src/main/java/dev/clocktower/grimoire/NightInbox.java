@@ -5,8 +5,8 @@ import java.util.List;
 
 /**
  * What a player has yet to see of the night's messages. One that comes waits until they are free to look; then their cards
- * open. In their cards what came since they last had them open is new. All of it is forgotten once the messages are gone,
- * at dawn.
+ * open, or, where the Grimoire is on it, the Grimoire itself. In their cards what came since they last had them open is new.
+ * All of it is forgotten once the messages are gone, at dawn.
  */
 public final class NightInbox {
 	/** What opens for the player. */
@@ -17,10 +17,15 @@ public final class NightInbox {
 		/** Their night cards, at what is new. */
 		record Cards() implements Opens {
 		}
+
+		/** The Grimoire that came with this message, over their cards. */
+		record TheGrimoire(NightMessage message) implements Opens {
+		}
 	}
 
 	private boolean waiting;
-	/** The newest message they have had in their open cards; 0 for none. */
+	/** The newest message something has opened for, and the newest they have had in their open cards; 0 for none. */
+	private int opened;
 	private int read;
 
 	/** A message has come. */
@@ -41,13 +46,17 @@ public final class NightInbox {
 	public Opens next(List<NightMessage> tonight, boolean free) {
 		if (tonight.isEmpty()) {
 			waiting = false;
+			opened = 0;
 			read = 0;
 		}
 		if (!waiting || !free) {
 			return new Opens.Nothing();
 		}
 		waiting = false;
-		return new Opens.Cards();
+		int before = opened;
+		opened = tonight.getLast().id();
+		return tonight.reversed().stream().filter(message -> message.id() > before && message.grimoire() != null).findFirst()
+			.<Opens>map(Opens.TheGrimoire::new).orElseGet(Opens.Cards::new);
 	}
 
 	/**

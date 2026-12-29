@@ -361,16 +361,17 @@ class NightHelperTest {
 		assertEquals("The Grimoire", answer.brief());
 		assertEquals(PieceKind.GRIMOIRE, answer.parts().get(0).kind());
 		assertNull(state().prompt(), "nothing to do by hand");
-		assertNull(chat.lastState(players.get(1).id()).grimoire(), "not until the Storyteller shows it");
+		assertEquals(List.of(), chat.lastState(players.get(1).id()).nightMessages(), "not until the Storyteller shows it");
 
 		controller.handleAction(host, new Action.SendInfo(2));
-		assertTrue(chat.opened.contains(players.get(1).id() + " grimoire -1"), "it opens on their screen: " + chat.opened);
-		assertEquals("imp", chat.lastState(players.get(1).id()).grimoire().seats().get(3)
-			.character().id(), "the Storyteller's grimoire, characters and all");
-		assertTrue(chat.texts(players.get(1).id(), Line.Kind.PRIVATE).stream().noneMatch(t -> t.startsWith("You learn")), "and not a card of words");
-		assertTrue(seat(2).grimoireShown());
+		assertTrue(chat.opened.contains(players.get(1).id() + " cards -1"), "it opens on their screen: " + chat.opened);
+		var message = chat.lastState(players.get(1).id()).nightMessages().getLast();
+		assertEquals("imp", message.grimoire().seats().get(3).character().id(), "the Storyteller's grimoire, characters and all");
+		assertEquals("The Grimoire", message.words(), "and not a card of words");
+		assertEquals("The Grimoire", chat.texts(players.get(1).id(), Line.Kind.PRIVATE).getLast());
+		assertEquals(List.of(message), seat(2).exchange(), "the Storyteller sees what they were sent");
 		assertTrue(step("character:2:spy").done(), "their step is done");
-		assertNull(chat.lastState(players.get(0).id()).grimoire(), "nobody else sees it");
+		assertEquals(List.of(), chat.lastState(players.get(0).id()).nightMessages(), "nobody else sees it");
 	}
 
 	@Test

@@ -9,10 +9,10 @@ import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
-import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.SpecialCards;
 import dev.clocktower.core.ability.AbilityPrompt;
 import dev.clocktower.core.ability.AbilityResult;
 import dev.clocktower.core.ability.AbilityRunner;
@@ -21,10 +21,8 @@ import dev.clocktower.snapshot.Snapshot.NightMessage;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -34,7 +32,7 @@ import java.util.stream.Stream;
 /**
  * The night helper: the Storyteller's work with abilities, one step of tonight's order at a time. It keeps the step it
  * is on and the steps done, the ability prompt the Storyteller has open, the answer worked out for each player until it
- * is told, who is awake, and who is being shown the Grimoire.
+ * is told, and who is awake.
  *
  * <p>It tells nobody anything. The controller checks who may do what, {@link NightMessages} tells the players, and the
  * helper hears what was done: a message sent, an answer, a step ticked off, a new phase. The helper works out what
@@ -58,13 +56,6 @@ final class NightHelper {
 	/** The answer worked out for each player, by seat, until it is told, something else is, or it is dropped. */
 	private final Map<Integer, Answer> answers = new HashMap<>();
 	private final Set<Integer> awake = new LinkedHashSet<>();
-	/** The seats being shown the Grimoire (a Spy, a Widow), until the Storyteller takes it away or day comes. */
-	private Set<Integer> grimoire = new HashSet<>();
-	/**
-	 * Those that were before that dawn, until the town knows of it ({@link #changeSeen}): that is at once, or once it has
-	 * seen how the last day's execution ended, as its going would tell of it.
-	 */
-	private Set<Integer> stillThere = new HashSet<>();
 
 	/**
 	 * An answer worked out for a player, waiting for the Storyteller: in words; piece by piece, as a night card shows it
@@ -103,11 +94,6 @@ final class NightHelper {
 		return awake.contains(seatId);
 	}
 
-	/** Whether the Storyteller is showing this player the Grimoire. */
-	boolean showsGrimoireTo(int seatId) {
-		return grimoire.contains(seatId) || stillThere.contains(seatId);
-	}
-
 	/**
 	 * Tonight's order, step by step: whether each step's player wakes tonight (if not, why not: greyed in the grimoire),
 	 * which the Storyteller has done, and the one the helper is on.
@@ -122,7 +108,9 @@ final class NightHelper {
 			AbilityRunner.Wake wake = runner.wakeTonight(step);
 			String key = step.key();
 			sheet.add(new Snapshot.SheetStep(step.kind(), step.label(), step.seatId(), step.seatDead(), step.reminder(),
-				wake.wakes(), wake.why(), key, doneTonight.contains(key), key.equals(current), game.evilInfo().about(step.kind())));
+				wake.wakes(), wake.why(), key, doneTonight.contains(key), key.equals(current),
+				game.findSeat(step.seatId()).filter(seat -> SpecialCards.wakesForTheGrimoire(game, seat)).isPresent(),
+				game.evilInfo().about(step.kind())));
 		}
 		return sheet;
 	}
@@ -140,26 +128,14 @@ final class NightHelper {
 	// ======================================================= tonight's steps
 
 	/**
-	 * Dawn or dusk ({@code change}). Nobody is awake, no prompt is open, and no answer is waiting: whatever was is the last
-	 * phase's. At dawn a Grimoire being shown goes too. (Not at a dusk that a win keeps day: its going would tell of it.)
-	 * At night the helper starts on the first step to do.
+	 * Dawn or dusk. Nobody is awake, no prompt is open, and no answer is waiting: whatever was is the last phase's. At
+	 * night the helper starts on the first step to do.
 	 */
-	void newPhase(PhaseChange change) {
+	void newPhase() {
 		awake.clear();
-		if (change instanceof PhaseChange.Dawn) {
-			if (stillThere.isEmpty()) {
-				stillThere = grimoire;
-			}
-			grimoire = new HashSet<>();
-		}
 		prompt = null;
 		answers.clear();
 		advance();
-	}
-
-	/** The town knows what phase it is by now. */
-	void changeSeen() {
-		stillThere = new HashSet<>();
 	}
 
 	/**
@@ -498,7 +474,7 @@ final class NightHelper {
 			case PLAYER -> game.findSeat(Integer.parseInt(part.value())).map(NightMessages::shown);
 			case CHARACTER -> Optional.of(Shown.character(part.value(), characterName(part.value())));
 			case WORD -> Optional.of(Shown.word(part.value()));
-			case GRIMOIRE -> Optional.of(new Shown(PieceKind.GRIMOIRE, "", "The Grimoire"));
+			case GRIMOIRE -> Optional.of(new Shown(PieceKind.GRIMOIRE, "", InfoCard.GRIMOIRE.title()));
 		};
 	}
 
@@ -516,7 +492,7 @@ final class NightHelper {
 			p.characters(), !p.byStoryteller(), warnings);
 	}
 
-	// ======================================================= who is awake, what was sent, the Grimoire
+	// ======================================================= who is awake, and what was sent
 
 	/** A player is woken: by the Storyteller, or by a card put before them. */
 	void wake(int seatId) {
@@ -561,27 +537,5 @@ final class NightHelper {
 				.anyMatch(message::has);
 			case CHARACTER, DUSK, DAWN -> false;
 		};
-	}
-
-	/** True for a character whose ability has them look at the Grimoire: the Spy, the Widow. */
-	static boolean seesGrimoire(Seat seat) {
-		return seat.hasRole() && (seesGrimoire(seat.trueRole()) || seesGrimoire(seat.shownRole()));
-	}
-
-	private static boolean seesGrimoire(RoleDefinition role) {
-		return role != null && role.ability().toLowerCase(Locale.ROOT).contains("grimoire");
-	}
-
-	/** The Grimoire is shown to a player, until the Storyteller takes it away or day comes. */
-	void showGrimoireTo(int seatId) {
-		grimoire.add(seatId);
-	}
-
-	/** The Grimoire is taken away from a player: false if they weren't being shown it. */
-	boolean hideGrimoireFrom(int seatId) {
-		boolean shown = showsGrimoireTo(seatId);
-		grimoire.remove(seatId);
-		stillThere.remove(seatId);
-		return shown;
 	}
 }

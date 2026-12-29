@@ -65,7 +65,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `goodPlayerCharacter` | token (none), diesIfDemonKills = false, nights = first | Learn a good player (a Townsfolk or an Outsider) and their character. With `token`, a player is suggested for that reminder as the game starts, and the answer is whoever has it beside them (the Grandmother's "Grandchild"). With `diesIfDemonKills`, when the Demon's kill on that player is applied, your death is suggested (*Kill P1 (Grandmother)*). |
 | `wokeTonight` | nights = each | Choose 2 living players (not you): learn how many woke tonight for their ability (counting what was worked out in the grimoire). |
 | `charactersOfType` | **type**, killIfDiedToday = false, nights = first | Learn which characters of that type are in play. With `killIfDiedToday`, on the other nights after a day on which a character of that type died: choose a player, they die (the Godfather). |
-| `seeGrimoire` | nights = each | See the Grimoire: when the Storyteller shows it, it opens on the player's screen (the Spy). |
+| `seeGrimoire` | nights = each | See the Grimoire: when the Storyteller shows it, a copy of it opens on the player's screen (the Spy). |
 | `countTokens` | **token**, onlyNight = 0, nights = each | Learn how many of this character's reminder tokens with that label the Storyteller has placed: the tally the tokens are for (the Mathematician's "Abnormal", the Juggler's "Correct"). `onlyNight`: on that night alone (the Juggler's 2). At dawn, taking them off again is suggested. |
 
 **Effects**

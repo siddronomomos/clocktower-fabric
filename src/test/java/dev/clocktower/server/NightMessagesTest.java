@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -93,6 +94,8 @@ class NightMessagesTest {
 		refused("There is nothing on it yet.", List.of(1));
 		refused("There is nothing on it yet.", List.of(1), new Action.Card("", List.of(Action.CardItem.word("  "))));
 		refused("Unknown card \"nonsense\".", List.of(1), hello, new Action.Card("nonsense", List.of()));
+		refused("Notch's character doesn't look at the Grimoire.", List.of(3, 1), Action.Card.of(InfoCard.GRIMOIRE));
+		refused("The Grimoire goes in a message once.", List.of(3), Action.Card.of(InfoCard.GRIMOIRE), Action.Card.of(InfoCard.GRIMOIRE));
 		refused("Angel is a fabled character and can't be given to a player.", List.of(1), Action.Card.of(InfoCard.YOU_ARE, Action.CardItem.character("angel")));
 		t.act(new Action.VacateSeat(7));
 		refused("Seat 7 is empty.", List.of(1, 7), hello);
@@ -564,5 +567,29 @@ class NightMessagesTest {
 		assertEquals(List.of("Clockwise", "Anticlockwise"), t.seat(1).ownSigns());
 		assertEquals(List.of("Neutral"), t.seat(3).ownSigns());
 		assertEquals(List.of(), t.seat(2).ownSigns());
+	}
+
+	/** Who looks at the Grimoire: the Spy and the Widow at night, and an Apprentice, who may have the ability of one but doesn't wake for it. */
+	@Test
+	void whoLooksAtTheGrimoire() {
+		t = SeatedGame.of("tb", "washerwoman", "widow", "spy", "imp", "empath");
+		t.controller().addTraveller(t.host(), UUID.randomUUID(), "Tess", "apprentice", "evil");
+		assertEquals(List.of(2, 3, 6), t.state().seats().stream().filter(Snapshot.Seat::seesGrimoire).map(Snapshot.Seat::id).toList());
+		assertEquals(List.of(2, 3), t.state().nightSheet().stream().filter(Snapshot.SheetStep::grimoire).map(Snapshot.SheetStep::seat).sorted().toList());
+		t.act(new Action.AddToken(3, "Poisoned", "poisoner"));
+		assertEquals(List.of("Poisoned (Poisoner)"), t.seat(3).caveats());
+		assertFalse(t.step(6).grimoire());
+		t.controller().next(t.host());
+		assertTrue(Stream.of(2, 3, 6).noneMatch(id -> t.seat(id).seesGrimoire()), "not by day");
+	}
+
+	@Test
+	void whoeverPlaysWithoutTheModCantOpenTheGrimoire() {
+		t = SeatedGame.of("tb", "washerwoman", "widow", "spy", "imp", "empath");
+		t.chat().withoutTheMod.add(t.player(3));
+		send(List.of(2, 3), Action.Card.of(InfoCard.GRIMOIRE));
+		assertEquals(List.of("Papa's game doesn't have the mod: they can't open the Grimoire."), t.chat().texts(t.host().id(), Line.Kind.WARNING));
+		send(List.of(3), Action.Card.of(InfoCard.MAKE_A_CHOICE));
+		assertEquals(1, t.chat().texts(t.host().id(), Line.Kind.WARNING).size(), "any other card they read in the chat");
 	}
 }

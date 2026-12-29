@@ -69,6 +69,7 @@ The mod uses these:
 
 | `type` | `name` | `value` | What it does |
 |---|---|---|---|
+| `signal` | `grimoire` | | The player can be shown the Grimoire |
 | `signal` | `card` | the card's words | A card only this character is shown, in orange in the Storyteller's message |
 | `signal` | `player` | the answer's words | An answer only this character has, in orange on the player's screen |
 | `reminder` | `public` | | Everyone sees its tokens |

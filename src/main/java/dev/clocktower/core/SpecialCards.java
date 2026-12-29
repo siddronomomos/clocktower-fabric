@@ -9,11 +9,14 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * What only the players of one character are shown, or answer with: the cards and answers a script gives a character of its
- * own ({@link SpecialFeature}); and the signs a few of the official characters have.
+ * What only the players of one character are shown, or answer with: the Grimoire, and the cards and answers a script gives
+ * a character of its own ({@link SpecialFeature}); and the signs a few of the official characters have.
  */
 public final class SpecialCards {
 	private static final String PREFIX = "special:";
+	private static final String APPRENTICE = "apprentice";
+	/** The behaviour of a character whose ability is a look at the Grimoire, where the mod runs it (the Spy's). */
+	private static final String SEE_GRIMOIRE = CharacterIds.normalize("seeGrimoire");
 	/** The official characters who are shown a sign no other is. (The data doesn't say so; the app has them.) */
 	private static final Map<String, List<String>> SIGNS = Map.of("shugenja", List.of("Clockwise", "Anticlockwise"),
 		"general", List.of("Neutral"));
@@ -23,6 +26,24 @@ public final class SpecialCards {
 
 	/** A card one character brings: its id, which says whose it is ({@link #characterOf}), and its words. */
 	public record Card(String id, String title) {
+	}
+
+	/** Whether a player's character looks at the Grimoire (the Spy, the Widow, an Apprentice) and can be sent it now. */
+	public static boolean looksAtGrimoire(Game game, Seat seat) {
+		return characters(seat).anyMatch(role -> looksAtGrimoire(game, role));
+	}
+
+	/**
+	 * Whether that is what a player wakes for, as the character they believe they are. (An Apprentice only looks at it once
+	 * they have the ability of one who does, and wake as that.)
+	 */
+	public static boolean wakesForTheGrimoire(Game game, Seat seat) {
+		return seat.hasRole() && !seat.shownRole().id().equals(APPRENTICE) && looksAtGrimoire(game, seat.shownRole());
+	}
+
+	private static boolean looksAtGrimoire(Game game, RoleDefinition role) {
+		return role.specials().stream().filter(now(game)).anyMatch(special -> special.kind() == SpecialFeature.Kind.GRIMOIRE)
+			|| role.behaviour() != null && role.behaviour().kind().equals(SEE_GRIMOIRE) && game.phase().isNight();
 	}
 
 	/** The cards that only this player's character is shown, now. */

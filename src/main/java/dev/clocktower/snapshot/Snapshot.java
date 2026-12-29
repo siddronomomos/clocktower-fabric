@@ -25,14 +25,14 @@ import java.util.stream.Collectors;
  *
  * <p>Each role has a record of its own, with only what that role may know: {@link Lobby} for someone outside the game,
  * {@link Player} for someone in a seat (no other player's character is in it), {@link Storyteller} for the
- * Storyteller, and {@link ShownGrimoire} for the Grimoire shown to a player whose character looks at it. The methods
+ * Storyteller, and {@link GrimoireCopy} for the copy of the Grimoire a player whose character looks at it is sent. The methods
  * here are every part any of them has, so that a screen drawn for several roles reads them all alike: a part a state
  * doesn't have reads as nothing (null, false, 0, -1 for a seat, an empty list). Seats are the same: see {@link Seat}.
  *
  * <p>It crosses the network as JSON, which {@link SnapshotJson} alone reads and writes. Everything a state holds is a
  * copy, so a state already sent never changes as the game goes on.
  */
-public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapshot.Storyteller, Snapshot.ShownGrimoire {
+public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapshot.Storyteller, Snapshot.GrimoireCopy {
 	/** Whose state it is: it picks the screen. */
 	Role role();
 
@@ -302,11 +302,6 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** The Grimoire the Storyteller is showing a player, or null. */
-	default ShownGrimoire grimoire() {
-		return null;
-	}
-
 	/** What only this player's character can answer with, now: words of its own. */
 	default List<String> ownAnswers() {
 		return List.of();
@@ -351,7 +346,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
 	              Map<Integer, String> guesses, List<Note> notes, List<String> myBluffs, Vote vote,
 	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
-	              ShownGrimoire grimoire, List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching)
+	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching)
 		implements Snapshot {
 		public Player {
 			characters = copy(characters);
@@ -412,20 +407,19 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	}
 
 	/**
-	 * The Grimoire as the Storyteller shows it to a player whose character looks at it (the Spy, the Widow): every
-	 * seat with its character, alignment and reminder tokens. The Demon's bluffs aren't part of it, and nothing of the
-	 * Storyteller's own work (prompts, suggestions, cards) is. The characters and the night order come empty: the
-	 * player's own state has them, and {@link #seenWith} puts them in.
+	 * A copy of the Grimoire, as a player whose character looks at it (the Spy, the Widow) is sent it: every seat with
+	 * its character, alignment and reminder tokens, and the Demon's bluffs, as they were then. Nothing of the Storyteller's
+	 * own work (prompts, suggestions, messages) is in it. The script's characters and the night order come empty: whoever
+	 * looks at it has them, and {@link #seenWith} puts them in.
 	 */
-	record ShownGrimoire(Phase phase, int day, int night, int threshold, List<Character> characters, String script,
-	                     List<Character> fabled, NightOrder nightOrder, Integer aboutToDie, String table,
-	                     List<GrimoireSeat> seats, Vote vote, Map<Integer, Integer> voteCounts, DayTimer dayTimer)
-		implements Snapshot {
-		public ShownGrimoire {
+	record GrimoireCopy(Phase phase, int day, int night, List<Character> characters, String script,
+	                    List<Character> fabled, NightOrder nightOrder, String table, List<GrimoireSeat> seats,
+	                    List<Character> bluffs) implements Snapshot {
+		public GrimoireCopy {
 			characters = copy(characters);
 			fabled = copy(fabled);
 			seats = copy(seats);
-			voteCounts = copy(voteCounts);
+			bluffs = copy(bluffs);
 		}
 
 		/** It is drawn as the Storyteller's grimoire is. */
@@ -434,10 +428,9 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return Role.STORYTELLER;
 		}
 
-		/** This Grimoire with what everyone has already: the script's characters and the order they wake in. */
-		public ShownGrimoire seenWith(Snapshot own) {
-			return new ShownGrimoire(phase, day, night, threshold, own.characters(), script, fabled, own.nightOrder(),
-				aboutToDie, table, seats, vote, voteCounts, dayTimer);
+		/** This copy with what whoever looks at it has already: the script's characters and the order they wake in. */
+		public GrimoireCopy seenWith(Snapshot own) {
+			return new GrimoireCopy(phase, day, night, own.characters(), script, fabled, own.nightOrder(), table, seats, bluffs);
 		}
 	}
 
@@ -535,13 +528,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return false;
 		}
 
-		/** Whether their character looks at the Grimoire (the Spy, the Widow), so it can be shown them. */
+		/** Whether their character looks at the Grimoire (the Spy, the Widow) and can be sent a copy of it now. */
 		default boolean seesGrimoire() {
-			return false;
-		}
-
-		/** Whether the Storyteller is showing them the Grimoire now. */
-		default boolean grimoireShown() {
 			return false;
 		}
 
@@ -589,9 +577,13 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/** A seat as the Grimoire has it: who sits there, their character and alignment, and their reminder tokens. */
 	record GrimoireSeat(int id, String name, boolean alive, boolean ghost, boolean connected, String traveller,
 	                    String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
-	                    Team team, Team thinksTeam, boolean hand, List<Token> tokens) implements Seat {
+	                    Team team, List<Token> tokens) implements Seat {
 		public GrimoireSeat {
 			tokens = copy(tokens);
+		}
+
+		public GrimoireSeat withTokens(List<Token> others) {
+			return new GrimoireSeat(id, name, alive, ghost, connected, traveller, uuid, empty, character, believes, team, others);
 		}
 	}
 
@@ -600,8 +592,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                       boolean exiled, String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
 	                       Team team, Team thinksTeam, Team sideToTell, boolean hand, List<Token> tokens, boolean awake,
 	                       List<NightMessage> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
-	                       boolean grimoireShown, List<String> caveats, List<NightCard> specialCards, List<String> ownSigns,
-	                       boolean home, boolean door, String inside,
+	                       List<String> caveats, List<NightCard> specialCards, List<String> ownSigns, boolean home, boolean door, String inside,
 	                       @SerializedName("private") boolean isPrivate) implements Seat {
 		public StorytellerSeat {
 			tokens = copy(tokens);
@@ -665,10 +656,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * @param key     the step, as the Storyteller's clicks name it
 	 * @param done    whether the Storyteller has done it tonight
 	 * @param current whether the night helper is on it
+	 * @param grimoire whether the player wakes to look at the Grimoire
 	 * @param caveats for Minion and Demon info, what is out of the ordinary in it, in a few words each
 	 */
 	record SheetStep(NightStep.Kind kind, String label, int seat, boolean dead, String reminder, boolean wakes,
-	                 String why, String key, boolean done, boolean current, List<String> caveats) {
+	                 String why, String key, boolean done, boolean current, boolean grimoire, List<String> caveats) {
 		public SheetStep {
 			caveats = copy(caveats);
 		}
@@ -677,18 +669,19 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/**
 	 * What the Storyteller sent a player in one go, or the player answered: its cards in order.
 	 *
-	 * @param id    its number among this player's messages, higher for each new one; 0 for one that isn't sent yet. (Not
-	 *              the game's: from that a player could tell how many the others have had.)
-	 * @param night the night it was sent in; 0 for by day
+	 * @param id       its number among this player's messages, higher for each new one; 0 for one that isn't sent yet. (Not
+	 *                 the game's: from that a player could tell how many the others have had.)
+	 * @param night    the night it was sent in; 0 for by day
+	 * @param grimoire the copy of the Grimoire that goes with its card "The Grimoire"; null where that isn't one of them
 	 */
-	record NightMessage(int id, int night, From from, List<NightCard> cards) {
+	record NightMessage(int id, int night, From from, List<NightCard> cards, GrimoireCopy grimoire) {
 		public NightMessage {
 			cards = copy(cards);
 		}
 
-		/** One the Storyteller is to send: these cards. */
-		public static NightMessage unsent(List<NightCard> cards) {
-			return new NightMessage(0, 0, From.STORYTELLER, cards);
+		/** One the Storyteller is to send: these cards, and the copy of the Grimoire that goes with them, or null. */
+		public static NightMessage unsent(List<NightCard> cards, GrimoireCopy grimoire) {
+			return new NightMessage(0, 0, From.STORYTELLER, cards, grimoire);
 		}
 
 		public boolean has(InfoCard card) {

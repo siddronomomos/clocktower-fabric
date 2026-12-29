@@ -3,6 +3,7 @@ package dev.clocktower.grimoire;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.Bag;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
@@ -21,9 +22,9 @@ import java.util.stream.Collectors;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
- * it holds: whether it is only looked at; what a left click on a seat does with what its tooltip
- * says and what it shows the mouse, also where the grimoire is there to choose a player in; what
- * the menus on a player offer; what is on each line of a night's order, with its menu; and what
+ * it holds: what a left click on a seat does with what its tooltip says and what it shows the
+ * mouse, also where the grimoire is there to choose a player in; what the menus on a player
+ * offer; what is on each line of a night's order, with its menu; and what
  * the Storyteller's keys do, with their rows in the cog's menu and their buttons under the table.
  */
 public final class Gestures {
@@ -33,15 +34,6 @@ public final class Gestures {
 	private static final String ADD_TOKEN = "The purple token beside it: add a reminder token";
 
 	private Gestures() {
-	}
-
-	/**
-	 * Whether this grimoire is only looked at: the Grimoire the Storyteller is showing a player whose character looks
-	 * at it. It is drawn as the Storyteller's own is, but nothing in it answers a click or a key that would change the
-	 * game.
-	 */
-	public static boolean lookOnly(Snapshot state) {
-		return state instanceof Snapshot.ShownGrimoire;
 	}
 
 	/**
@@ -179,7 +171,8 @@ public final class Gestures {
 	}
 
 	/**
-	 * What a left click on this seat does in a viewer's grimoire drawn from this state, with what the grimoire holds.
+	 * What a left click on this seat does in a viewer's grimoire drawn from this state, with what the grimoire holds:
+	 * nothing in a copy of the Grimoire.
 	 *
 	 * @param viewer    whose grimoire it is, and so whose rules the click follows: the Storyteller's, a player's or an
 	 *                  onlooker's
@@ -190,10 +183,7 @@ public final class Gestures {
 	 */
 	public static SeatClick seatClick(Snapshot state, Snapshot.Role viewer, Snapshot.Seat seat, Held held, boolean top,
 		boolean voteToken, boolean shift) {
-		if (lookOnly(state)) {
-			return new SeatClick(new Does.Nothing(), List.of(), Offer.NONE);
-		}
-		return switch (viewer) {
+		return isACopy(state) ? SeatClick.NOTHING : switch (viewer) {
 			case NONE -> onlooker(state, seat);
 			case PLAYER -> player(state, seat);
 			case STORYTELLER -> storyteller(state, seat, held, top, voteToken, shift);
@@ -216,6 +206,11 @@ public final class Gestures {
 			picks.add(seat.id());
 		}
 		return new SeatClick(new Does.Picks(picks), List.of(out ? "Click: unpick them" : "Click: pick them"), Offer.NONE);
+	}
+
+	/** A copy of the Grimoire is drawn as the Storyteller's own is, and only looked at: nothing in it changes the game. */
+	private static boolean isACopy(Snapshot state) {
+		return state instanceof Snapshot.GrimoireCopy;
 	}
 
 	/** Someone outside the game: an empty seat is anyone's to take; a player is followed, or no more. */
@@ -386,12 +381,12 @@ public final class Gestures {
 
 	/**
 	 * The menu of a right click on this seat in a viewer's grimoire drawn from this state: only what the game may take
-	 * just now, as far as the state can tell. (A grimoire that is only looked at opens none.)
+	 * just now, as far as the state can tell; nothing in a copy of the Grimoire.
 	 *
 	 * @param viewer whose grimoire it is: the Storyteller's, a player's or an onlooker's
 	 */
 	public static List<Entry> seatMenu(Snapshot state, Snapshot.Role viewer, Snapshot.Seat seat) {
-		return switch (viewer) {
+		return isACopy(state) ? List.of() : switch (viewer) {
 			// Nobody to follow in an empty seat: it is there to be taken.
 			case NONE -> List.of(seat.empty() ? Entry.sends("Take this seat", new Action.ClaimSeat(seat.id()))
 				: follow(state, seat));
@@ -501,7 +496,7 @@ public final class Gestures {
 		List<Entry> rows = new ArrayList<>();
 		rows.add(follow(state, seat));
 		rows.add(Entry.of("Tell…", new Does.Tell(id)));
-		addGrimoire(rows, seat, phase);
+		addGrimoire(rows, seat);
 		addTeleport(rows, state, seat);
 		// The seat's place, home spot and door belong to the seat (by its number), not to who sits in it: the Town screen.
 		rows.add(town());
@@ -533,7 +528,7 @@ public final class Gestures {
 			menu.add(Entry.of("Message…", new Does.Message(id)));
 		}
 		menu.addAll(characterRows(state, seat));
-		addGrimoire(menu, seat, phase);
+		addGrimoire(menu, seat);
 		if (betweenVotes(state)) {
 			menu.add(Entry.of("Nominates themselves", new Does.SendAndPutDown(new Action.Nominate(id, id))));
 		}
@@ -569,15 +564,10 @@ public final class Gestures {
 		return Entry.red("Remove from game", new Does.SendAndPutDown(new Action.RemovePlayer(seat)));
 	}
 
-	/**
-	 * Showing the Grimoire: only for a player whose character looks at it (the Spy, the Widow). They see it on their
-	 * screen, as it is, until it is taken away or day comes.
-	 */
-	private static void addGrimoire(List<Entry> menu, Snapshot.Seat seat, Phase phase) {
-		if (seat.grimoireShown()) {
-			menu.add(Entry.sends("Take the Grimoire away", new Action.ShowGrimoire(seat.id(), true)));
-		} else if (seat.seesGrimoire() && phase != Phase.SETUP) {
-			menu.add(Entry.sends("Show the Grimoire", new Action.ShowGrimoire(seat.id(), false)));
+	/** Showing the Grimoire: only to a player whose character looks at it (the Spy, the Widow), when it does. */
+	private static void addGrimoire(List<Entry> menu, Snapshot.Seat seat) {
+		if (seat.seesGrimoire()) {
+			menu.add(Entry.sends("Show the Grimoire", Action.SendMessage.to(seat.id(), Action.Card.of(InfoCard.GRIMOIRE))));
 		}
 	}
 

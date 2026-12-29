@@ -352,7 +352,7 @@ class UiSamples {
 			if (e.character().id().equals("spy")) {
 				String name = e.name();
 				spy = players.stream().filter(p -> p.name().equals(name)).findFirst().orElseThrow();
-				c.handleAction(host, new Action.ShowGrimoire(e.id(), false));
+				c.handleAction(host, Action.SendMessage.to(e.id(), Action.Card.of(InfoCard.GRIMOIRE)));
 			}
 		}
 		assertNotNull(spy);

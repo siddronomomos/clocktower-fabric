@@ -24,8 +24,6 @@ import net.minecraft.network.chat.Component;
 public final class ClocktowerClient implements ClientModInitializer {
 	private static KeyMapping openGrimoire;
 	private static boolean wasInAShow;
-	/** The Storyteller is showing this player the Grimoire, and they were busy when it came: it opens once they aren't. */
-	private static boolean grimoireWaiting;
 	private static KeyMapping toggleHud;
 	private static KeyMapping toggleNightRow;
 
@@ -77,16 +75,6 @@ public final class ClocktowerClient implements ClientModInitializer {
 				client.setScreenAndShow(null);
 			}
 			wasInAShow = inAShow;
-			if (grimoireWaiting) {
-				Screen current = client.gui.screen();
-				if (ClientState.state().grimoire() == null || current instanceof ShownGrimoireScreen) {
-					// Taken away again before they were free to look, or opened by themselves meanwhile.
-					grimoireWaiting = false;
-				} else if (!inAShow && (current == null || current instanceof GrimoireScreen)) {
-					grimoireWaiting = false;
-					client.setScreenAndShow(new ShownGrimoireScreen(current));
-				}
-			}
 			NightCardsScreen.tick(client, inAShow);
 		});
 
@@ -105,9 +93,9 @@ public final class ClocktowerClient implements ClientModInitializer {
 	}
 
 	/**
-	 * Opens the screen the server asks for: the grimoire, the message to a player (the Storyteller clicked [Message] in
-	 * the chat), a player's own night cards (one has just come), the Grimoire as the Storyteller shows it to them, or the
-	 * list of players to ping (the ping item). "sent" opens none: what the open card screen sent has been taken.
+	 * Opens the screen the server asks for: the grimoire, the message to a player (the Storyteller clicked [Message] in the
+	 * chat), a player's own night cards (one has just come), or the list of players to ping (the ping item). "sent" opens
+	 * none: what the open card screen sent has been taken.
 	 */
 	private static void open(Minecraft client, String screen, int seat) {
 		Screen current = client.gui.screen();
@@ -116,15 +104,6 @@ public final class ClocktowerClient implements ClientModInitializer {
 			// the chat while walking the town.
 			case "message" -> client.setScreenAndShow(new MessageScreen(current instanceof StorytellerScreen ? current : null, List.of(seat), List.of()));
 			case "cards" -> NightCardsScreen.arrived();
-			case "grimoire" -> {
-				// The Storyteller is showing this player the Grimoire (a Spy, a Widow).
-				if (current == null || current instanceof GrimoireScreen && !(current instanceof ShownGrimoireScreen)) {
-					client.setScreenAndShow(new ShownGrimoireScreen(current));
-				} else if (!(current instanceof ShownGrimoireScreen)) {
-					// In the middle of something else (reading a night card, say): it opens when they are done.
-					grimoireWaiting = true;
-				}
-			}
 			case "sent" -> DraftScreen.taken();
 			case "ping" -> PingScreen.open(client);
 			default -> openGrimoire(client);

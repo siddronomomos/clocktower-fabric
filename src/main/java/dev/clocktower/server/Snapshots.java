@@ -35,8 +35,7 @@ import java.util.stream.IntStream;
  *   <li>{@link #storyteller}: everything, for the Storyteller's grimoire.</li>
  *   <li>{@link #player}: only what that player may know: their own view
  *       ({@link Game#viewFor}), what the whole town sees of the game ({@link Game#townView}), tonight's
- *       cards, their own notes, and the Grimoire while the Storyteller shows it to
- *       them (the Spy, the Widow).</li>
+ *       messages to them (a copy of the Grimoire may be on one: the Spy's, the Widow's) and their own notes.</li>
  * </ul>
  */
 public final class Snapshots {
@@ -102,18 +101,26 @@ public final class Snapshots {
 	}
 
 	/**
-	 * The Grimoire as the Storyteller shows it to a player whose character looks at it (the Spy, the Widow): every
-	 * seat with its character, alignment and reminder tokens, and the vote, which the Grimoire shows too. In the night
-	 * it says who has died in it; by day the living, the dead and the mark are as the town has seen them.
+	 * A copy of the Grimoire as it is now, for a player whose character looks at it (the Spy, the Widow): every seat with
+	 * its character, alignment and reminder tokens, and the Demon's bluffs. In the night it says who has died in it; by day
+	 * the living and the dead are as the town has seen them.
 	 */
-	static Snapshot.ShownGrimoire shownGrimoire(Controller.Session session) {
+	static Snapshot.GrimoireCopy grimoireCopy(Controller.Session session) {
 		Game game = session.game;
 		TownView town = game.townView();
-		boolean night = town.phase().isNight();
-		return new Snapshot.ShownGrimoire(town.phase(), town.day(), town.night(), night ? game.currentThreshold() : town.votesNeeded(),
-			List.of(), scriptName(game), characters(game.fabled()), null, town.aboutToDie(), session.table,
-			game.seats().stream().map(seat -> night ? grimoireSeat(session, seat) : grimoireSeat(session, seat, town)).toList(),
-			vote(session, null), session.day.voteNumbers(), session.day.townTimer());
+		boolean night = game.phase().isNight();
+		List<Snapshot.GrimoireSeat> seats = game.seats().stream()
+			.map(seat -> night ? grimoireSeat(session, seat) : grimoireSeat(session, seat, town)).toList();
+		return new Snapshot.GrimoireCopy(night ? game.phase() : town.phase(), night ? game.day() : town.day(),
+			night ? game.night() : town.night(), List.of(), scriptName(game), characters(game.fabled()), null, session.table,
+			numbered(seats), characters(game.demonBluffs()));
+	}
+
+	/** Their tokens numbered from 1 round the circle: the game's own numbers say in what order the tokens were laid down. */
+	private static List<Snapshot.GrimoireSeat> numbered(List<Snapshot.GrimoireSeat> seats) {
+		int[] next = {1};
+		return seats.stream().map(seat -> seat.withTokens(seat.tokens().stream()
+			.map(token -> new Snapshot.Token(next[0]++, token.label(), token.seat(), token.isPublic(), token.source())).toList())).toList();
 	}
 
 	/**
@@ -140,9 +147,8 @@ public final class Snapshots {
 			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), publicTokens(town.tokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.townTimer(),
 			// (With the game over the night's messages are put away, as the app's are.)
-			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()),
-			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null,
-			SpecialCards.answers(seat, town.phase(), town.day()), inbox, result, hud, watching);
+			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()), SpecialCards.answers(seat, town.phase(), town.day()), inbox, result,
+			hud, watching);
 	}
 
 	// ------------------------------------------------------------ seats
@@ -174,20 +180,20 @@ public final class Snapshots {
 		RoleDefinition had = over && !is.id().equals(seat.trueRole().id()) ? seat.trueRole() : seat.shownRole();
 		return new Snapshot.GrimoireSeat(seat.id(), seat.name(), alive, ghostVote, seat.isConnected(),
 			traveller(seat), seat.playerId(), seat.isEmpty(), seat.hasRole() ? character(is) : null,
-			seat.hasRole() && !had.id().equals(is.id()) ? character(had) : null, seat.team(), seat.hasRole() ? seat.knownTeam() : null,
-			session.day.wantsToSpeak(seat.id()), tokens(session.game.remindersOn(seat.id())));
+			seat.hasRole() && !had.id().equals(is.id()) ? character(had) : null, seat.team(), tokens(session.game.remindersOn(seat.id())));
 	}
 
 	/** A seat in the Storyteller's grimoire: the Grimoire's, with their home and where they are, and tonight's cards. */
 	private static Snapshot.StorytellerSeat storytellerSeat(Controller.Session session, Settings settings, Seat seat) {
 		Snapshot.GrimoireSeat g = grimoireSeat(session, seat);
+		boolean looksAtGrimoire = SpecialCards.looksAtGrimoire(session.game, seat);
 		int index = session.game.seats().indexOf(seat);
 		String inside = Controller.playerUuid(seat).flatMap(session.town::insideOf).orElse(null);
 		return new Snapshot.StorytellerSeat(g.id(), g.name(), g.alive(), g.ghost(), g.connected(), g.traveller(),
-			seat.isExiled(), g.uuid(), g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(),
-			seat.hasRole() ? session.game.sideToTell(seat) : null, g.hand(), g.tokens(),
-			session.nightHelper.isAwake(seat.id()), session.messages.of(seat.id()), session.revealedSeats.contains(seat.id()),
-			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
+			seat.isExiled(), g.uuid(), g.empty(), g.character(), g.believes(), g.team(), seat.hasRole() ? seat.knownTeam() : null,
+			seat.hasRole() ? session.game.sideToTell(seat) : null,
+			session.day.wantsToSpeak(seat.id()), g.tokens(), session.nightHelper.isAwake(seat.id()), session.messages.of(seat.id()),
+			session.revealedSeats.contains(seat.id()), session.revealing.contains(seat.id()), looksAtGrimoire,
 			Caveats.ownState(session.game, seat),
 			SpecialCards.cards(session.game, seat).stream().map(card -> new Snapshot.NightCard(card.id(), card.title(), List.of())).toList(),
 			SpecialCards.signs(seat),

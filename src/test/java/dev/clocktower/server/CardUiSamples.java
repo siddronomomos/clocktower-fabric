@@ -15,8 +15,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The samples of the card screens, for the same screenshot run as {@link UiSamples}: the message the Storyteller puts
- * together, a player's own night cards, and the table to pick a player at. They are the cases with the least room: long
- * names, many things in a message, a player with a sign or a card of their own.
+ * together, a player's own night cards, the copy of the Grimoire they were sent, and the table to pick a player at.
+ * They are the cases with the least room: long names, many things in a message, a player with a sign or a card of their
+ * own.
  */
 class CardUiSamples {
 	/** Demon info at its longest, and the step it is at; the same players to pick from. */
@@ -85,5 +86,28 @@ class CardUiSamples {
 		t.act(Action.SendMessage.to(1, new Action.Card(t.state().seats().getFirst().specialCards().getFirst().card(),
 			List.of(Action.CardItem.word("The Imp is beside you"), Action.CardItem.word("Nobody is poisoned")))));
 		write("b5-player-cards-mycards.json", t.chat(), t.players().getFirst().id());
+	}
+
+	/** The Grimoire on its way to a poisoned Spy, with a Magician in it, and three reminder tokens beside one player. */
+	@Test
+	void writeTheCopyOfTheGrimoire() throws IOException {
+		SeatedGame t = SeatedGame.of("tb", "washerwoman", "spy", "magician", "imp", "empath", "butler", "saint", "poisoner");
+		t.act(new Action.Bluffs(List.of("fortuneteller", "ravenkeeper", "virgin")));
+		t.act(new Action.AddToken(1, "Townsfolk", "washerwoman"));
+		t.act(new Action.AddToken(1, "Wrong", "washerwoman"));
+		t.act(new Action.AddToken(1, "Master", "butler"));
+		t.act(new Action.AddToken(2, "Poisoned", "poisoner"));
+		t.act(new Action.AddToken(5, "said they're the Chef", null));
+		t.turnTo(t.step(2));
+		write("c0-storyteller-cards-spy-step.json", t.chat(), t.host().id());
+		t.act(Action.SendMessage.to(2, Action.Card.of(InfoCard.GRIMOIRE), Action.Card.of(InfoCard.MAKE_A_CHOICE)));
+		Actor spy = t.players().get(1);
+		write("c4-player-cards-showngrimoire.json", t.chat(), spy.id());
+		write("c5-player-cards-mycards.json", t.chat(), spy.id());
+
+		// The Widow's step is the Storyteller's to run: the Grimoire is one of its buttons.
+		t = SeatedGame.of("tb", "washerwoman", "widow", "chef", "imp", "empath", "butler", "saint");
+		t.turnTo(t.step(2));
+		write("c7-storyteller-cards-widow-step.json", t.chat(), t.host().id());
 	}
 }

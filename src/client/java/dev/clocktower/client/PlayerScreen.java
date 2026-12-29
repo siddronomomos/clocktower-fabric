@@ -142,11 +142,6 @@ final class PlayerScreen extends GrimoireScreen {
 			text("The Storyteller is opening the grimoire: who won, and who was who.", GREY);
 		}
 
-		if (s.grimoire() != null) {
-			// The Storyteller is showing them the Grimoire (a Spy, a Widow): it can be opened again while they do.
-			quick("See the Grimoire", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(new ShownGrimoireScreen(this)));
-		}
-
 		// Tonight's cards from the Storyteller (and the answers sent back) can be looked at again until day comes.
 		int nightCards = s.nightMessages().stream().filter(message -> message.from() == Snapshot.NightMessage.From.STORYTELLER)
 			.mapToInt(message -> message.cards().size()).sum();

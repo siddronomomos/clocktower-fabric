@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -57,6 +59,14 @@ class FakeMessenger implements Messenger {
 	public void card(UUID player, String title, String detail) {
 		cards.add(player + ": " + title + (detail == null || detail.isEmpty() ? "" : ": " + detail));
 		Messenger.super.card(player, title, detail);
+	}
+
+	/** Whoever plays without the client mod. */
+	final Set<UUID> withoutTheMod = new HashSet<>();
+
+	@Override
+	public boolean hasScreens(UUID player) {
+		return !withoutTheMod.contains(player);
 	}
 
 	/** The screens the server asked each player's game to open: "message 3", "ping -1", " -1" for the grimoire. */

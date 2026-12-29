@@ -65,7 +65,6 @@ public final class ActionJson {
 		entry("bluffs", Action.Bluffs.class),
 		entry("fabled", Action.AddFabled.class),
 		entry("fabled.remove", Action.RemoveFabled.class),
-		entry("grimoire.show", Action.ShowGrimoire.class),
 		entry("leave", Action.TravellerLeaves.class),
 		entry("start", Action.Start.class),
 		// ---- night and day

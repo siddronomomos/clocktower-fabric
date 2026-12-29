@@ -33,19 +33,35 @@ class NightInboxTest {
 	}
 
 	@Test
-	void aMessageOpensTheirCardsOnce() {
+	void aMessageOpensTheirCardsOnceAndTheGrimoireOpensItself() {
 		assertEquals(new Opens.Nothing(), inbox.next(tonight(), true));
 		send(InfoCard.MAKE_A_CHOICE);
 		assertEquals(new Opens.Cards(), inbox.next(tonight(), true));
 		assertEquals(new Opens.Nothing(), inbox.next(tonight(), true));
+		send(InfoCard.GRIMOIRE);
+		assertEquals(new Opens.TheGrimoire(tonight().getLast()), inbox.next(tonight(), true));
+		send(InfoCard.MAKE_A_CHOICE);
+		assertEquals(new Opens.Cards(), inbox.next(tonight(), true), "a Grimoire opens by itself once");
+	}
+
+	/** Their open cards have every message as soon as it is there: before anything is to open for it. */
+	@Test
+	void theGrimoireOpensOverCardsThatHaveItAlready() {
+		send(InfoCard.MAKE_A_CHOICE);
+		inbox.next(tonight(), true);
+		inbox.read(tonight());
+		send(InfoCard.GRIMOIRE);
+		inbox.read(tonight());
+		assertEquals(new Opens.TheGrimoire(tonight().getLast()), inbox.next(tonight(), true));
 	}
 
 	@Test
 	void whileTheyAreBusyItWaits() {
-		send(InfoCard.MAKE_A_CHOICE);
+		send(InfoCard.GRIMOIRE);
 		assertEquals(new Opens.Nothing(), inbox.next(tonight(), false));
 		assertTrue(inbox.isWaiting());
-		assertEquals(new Opens.Cards(), inbox.next(tonight(), true));
+		send(InfoCard.MAKE_A_CHOICE);
+		assertEquals(new Opens.TheGrimoire(tonight().getFirst()), inbox.next(tonight(), true), "though another has come since");
 		assertFalse(inbox.isWaiting());
 	}
 
@@ -61,7 +77,7 @@ class NightInboxTest {
 
 	@Test
 	void atDawnAllIsForgotten() {
-		send(InfoCard.MAKE_A_CHOICE);
+		send(InfoCard.GRIMOIRE);
 		inbox.read(tonight());
 		t.controller().next(t.host());
 		assertEquals(List.of(), tonight());

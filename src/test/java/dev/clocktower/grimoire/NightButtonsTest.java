@@ -684,6 +684,20 @@ class NightButtonsTest {
 		assertTrue(t.state().nightSheet().stream().noneMatch(step -> step.current() && step.label().equals("Lil' Monsta")));
 	}
 
+	/** Nobody runs the Widow but the Storyteller: the Grimoire is shown from the step, and that ticks nothing off. */
+	@Test
+	void theWidowsStepShowsTheGrimoire() {
+		Table t = Nights.seated("tb", "washerwoman", "widow", "chef", "imp", "empath");
+		t.turnTo(2);
+		NightButtons night = buttons(t);
+		assertEquals(List.of("[Show]", "[Message…] [Done]", "[Go to them]"), read(night.step()));
+		assertNull(night.space());
+		t.act(((Press.Send) night.step().rows().getFirst().onLeft()).action());
+		assertTrue(NightButtons.shownTonight(t.state(), 2));
+		assertEquals(List.of("[Message…] [Done]", "[Go to them]"), read(buttons(t).step()), "once a night");
+		assertFalse(buttons(t).step().on().done());
+	}
+
 	@Test
 	void anotherPlayersAnswerIsAnOrdinaryPairWhileTheHelperIsOnAStepOrSomethingIsToApply() {
 		NightButtons night = buttons(Nights.anotherSeatsAnswerWaits());

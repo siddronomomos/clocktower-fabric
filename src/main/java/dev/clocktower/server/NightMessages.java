@@ -14,6 +14,7 @@ import dev.clocktower.core.Seat;
 import dev.clocktower.core.SpecialCards;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.Snapshot.GrimoireCopy;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
 import dev.clocktower.snapshot.Snapshot.NightMessage.From;
@@ -29,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -101,9 +103,10 @@ final class NightMessages {
 		}
 	}
 
-	private NightMessage keep(Seat seat, From from, List<NightCard> cards) {
+	private NightMessage keep(Seat seat, From from, List<NightCard> cards, GrimoireCopy grimoire) {
 		// (The night as the town has it: an answer during the show that ends the day is of the day.)
-		NightMessage message = new NightMessage(lastId.merge(seat.id(), 1, Integer::sum), game.publicPhase().isNight() ? game.night() : 0, from, cards);
+		NightMessage message = new NightMessage(lastId.merge(seat.id(), 1, Integer::sum), game.publicPhase().isNight() ? game.night() : 0, from,
+			cards, grimoire);
 		kept.computeIfAbsent(seat.id(), id -> new ArrayList<>()).add(message);
 		return message;
 	}
@@ -112,7 +115,11 @@ final class NightMessages {
 
 	/** One card, with these on it. */
 	static NightMessage message(InfoCard card, List<Shown> items) {
-		return NightMessage.unsent(List.of(NightCard.of(card, items)));
+		return NightMessage.unsent(List.of(NightCard.of(card, items)), null);
+	}
+
+	static NightMessage message(GrimoireCopy grimoire) {
+		return NightMessage.unsent(List.of(NightCard.of(InfoCard.GRIMOIRE, List.of())), grimoire);
 	}
 
 	/** Who a player is: their side, where they are told of it (else null), and their character. */
@@ -131,8 +138,10 @@ final class NightMessages {
 	/**
 	 * What the Storyteller put together on their screen, read and checked: all of it can be read, and may be sent to each
 	 * of these players.
+	 *
+	 * @param copy the copy of the Grimoire, if one is to go with it
 	 */
-	NightMessage read(List<Seat> to, List<Action.Card> cards) {
+	NightMessage read(List<Seat> to, List<Action.Card> cards, Supplier<GrimoireCopy> copy) {
 		if (to.isEmpty()) {
 			throw new GameRuleException("Nobody is to get it.");
 		}
@@ -148,7 +157,17 @@ final class NightMessages {
 			throw new GameRuleException("That is too much for one message.");
 		}
 		saysTheyAre(read).ifPresent(Game::requireSeatable);
-		return NightMessage.unsent(read);
+		long grimoires = read.stream().filter(card -> card.is(InfoCard.GRIMOIRE)).count();
+		if (grimoires > 1) {
+			throw new GameRuleException("The Grimoire goes in a message once.");
+		}
+		if (grimoires == 0) {
+			return NightMessage.unsent(read, null);
+		}
+		to.stream().filter(seat -> !SpecialCards.looksAtGrimoire(game, seat)).findFirst().ifPresent(seat -> {
+			throw new GameRuleException(seat.name() + "'s character doesn't look at the Grimoire.");
+		});
+		return NightMessage.unsent(read, copy.get());
 	}
 
 	/** Sends a player what the Storyteller has for them: at night it wakes them. */
@@ -180,7 +199,7 @@ final class NightMessages {
 			return;
 		}
 		putBefore.accept(seat, () -> {
-			NightMessage sent = keep(seat, From.STORYTELLER, theirs);
+			NightMessage sent = keep(seat, From.STORYTELLER, theirs, message.grimoire());
 			game.sendPrivate(seat.id(), sent.words());
 			if (!seat.isConnected()) {
 				away.add(seat.id());
@@ -281,7 +300,7 @@ final class NightMessages {
 	List<Seat> giveEvilInfo(NightStep.Kind step) {
 		Told told = evilInfo().at(step);
 		List<Seat> to = told.cards().isEmpty() ? List.of() : told.seats().stream().map(game::seat).toList();
-		to.forEach(seat -> put(seat, NightMessage.unsent(told.cards())));
+		to.forEach(seat -> put(seat, NightMessage.unsent(told.cards(), null)));
 		return to;
 	}
 
@@ -299,7 +318,7 @@ final class NightMessages {
 		if (answer.size() > MOST_IN_AN_ANSWER) {
 			throw new GameRuleException("That answer is too long.");
 		}
-		return keep(seat, From.PLAYER, List.of(NightCard.loose(answer)));
+		return keep(seat, From.PLAYER, List.of(NightCard.loose(answer)), null);
 	}
 
 	// ======================================================= reading what a screen sent

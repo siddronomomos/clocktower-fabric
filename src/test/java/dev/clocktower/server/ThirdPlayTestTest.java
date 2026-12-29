@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -381,51 +382,50 @@ class ThirdPlayTestTest {
 
 	// ------------------------------------------------------------ showing the Grimoire
 
+	private void showGrimoire(int seat) {
+		controller.handleAction(host, Action.SendMessage.to(seat, Action.Card.of(InfoCard.GRIMOIRE)));
+	}
+
+	private Snapshot.GrimoireCopy sentTo(int seat) {
+		return chat.lastState(p(seat).id()).nightMessages().getLast().grimoire();
+	}
+
 	@Test
-	void theGrimoireIsShownOnScreenAndOnlyToACharacterThatLooksAtIt() {
+	void theGrimoireIsSentOnlyToACharacterThatLooksAtItAndAsItWas() {
 		game("tb", "washerwoman", "spy", "chef", "imp", "empath");
 		controller.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor", "monk")));
 		controller.start(host);
 		assertTrue(seat(state(), 2).seesGrimoire(), "the Spy sees the Grimoire");
 		assertFalse(seat(state(), 1).seesGrimoire(), "the Washerwoman doesn't");
 
-		controller.handleAction(host, new Action.ShowGrimoire(1, false));
-		assertTrue(lastError().contains("doesn't look at the Grimoire"), lastError());
-		assertNull(chat.lastState(p(1).id()).grimoire());
+		showGrimoire(1);
+		assertEquals("Player1's character doesn't look at the Grimoire.", lastError());
+		assertEquals(List.of(), chat.lastState(p(1).id()).nightMessages());
 
 		controller.addToken(host, chat.seat("Player3"), "Poisoned", null);
-		controller.handleAction(host, new Action.ShowGrimoire(2, false));
-		assertTrue(chat.opened.contains(p(2).id() + " grimoire -1"), "it opens on their screen: " + chat.opened);
-		var shown = chat.lastState(p(2).id()).grimoire();
+		showGrimoire(2);
+		assertTrue(chat.opened.contains(p(2).id() + " cards -1"), "it opens on their screen: " + chat.opened);
+		var shown = sentTo(2);
 		assertEquals("imp", seat(shown, 4).character().id(), "every character");
 		assertEquals(Team.EVIL, seat(shown, 4).team(), "every alignment");
 		assertEquals("Poisoned", seat(shown, 3).tokens().get(0).label(), "every reminder token");
+		assertEquals(List.of("soldier", "mayor", "monk"), shown.bluffs().stream().map(Snapshot.Character::id).toList(), "and the bluffs");
 		// What goes over the network to them:
 		JsonObject sent = JsonParser.parseString(SnapshotJson.write(chat.lastState(p(2).id()))).getAsJsonObject()
-			.getAsJsonObject("grimoire");
-		assertFalse(sent.has("bluffs"), "but not the Demon's bluffs");
-		for (String key : List.of("suggestions", "pendingInfo", "prompt", "cards", "settings", "scripts")) {
+			.getAsJsonArray("nightMessages").get(0).getAsJsonObject().getAsJsonObject("grimoire");
+		for (String key : List.of("suggestions", "pendingInfo", "prompt", "settings", "scripts", "evilInfo", "warning")) {
 			assertFalse(sent.has(key), "nothing of the Storyteller's own work: " + key);
 		}
-		assertTrue(seat(state(), 2).grimoireShown());
-		assertNull(chat.lastState(p(1).id()).grimoire(), "nobody else sees it");
+		assertEquals(List.of(), chat.lastState(p(1).id()).nightMessages(), "nobody else sees it");
 
-		// It follows the Storyteller's changes while it is shown, and goes when day comes.
+		// It stays as it was sent, and goes when day comes.
 		controller.addToken(host, chat.seat("Player5"), "Drunk", null);
-		assertEquals(1, seat(chat.lastState(p(2).id()).grimoire(), 5).tokens().size());
+		controller.handleAction(host, new Action.Assign(4, "baron"));
+		assertEquals(shown, sentTo(2));
 		controller.next(host);
-		assertNull(chat.lastState(p(2).id()).grimoire(), "day has come");
-
-		// Taken away by hand.
-		controller.handleAction(host, new Action.ShowGrimoire(2, false));
-		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
-		assertNotNull(chat.lastState(p(2).id()).grimoire().vote(), "a vote shows in it too");
-		controller.cancelVote(host);
-		controller.next(host);
-		assertNotNull(chat.lastState(p(2).id()).grimoire(), "shown by day, it stays when night falls");
-		controller.handleAction(host, new Action.ShowGrimoire(2, true));
-		assertNull(chat.lastState(p(2).id()).grimoire());
-		assertEquals("Player2 no longer sees the Grimoire.", chat.texts(host.id(), Line.Kind.FEEDBACK).getLast());
+		assertEquals(List.of(), chat.lastState(p(2).id()).nightMessages(), "day has come");
+		showGrimoire(2);
+		assertEquals("Player2's character doesn't look at the Grimoire.", lastError(), "the Spy looks at it at night");
 	}
 
 	// ------------------------------------------------------------ the town is the world's

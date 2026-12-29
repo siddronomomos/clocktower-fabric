@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
@@ -18,6 +19,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.UUID;
 
@@ -102,6 +104,18 @@ final class Nights {
 		/** The player in that seat answers the card before them. */
 		void answer(int seat, Action.CardItem... items) {
 			controller.handleAction(players.get(seat - 1), new Action.Answer(List.of(items)));
+		}
+
+		/** The Storyteller sends the player in that seat the Grimoire as it is. */
+		void showGrimoire(int seat) {
+			act(Action.SendMessage.to(seat, Action.Card.of(InfoCard.GRIMOIRE)));
+		}
+
+		/** The copy of the Grimoire the player in that seat was sent last, as their screen reads it. */
+		Snapshot.GrimoireCopy copyOf(int seat) {
+			Snapshot own = sent.latest(players.get(seat - 1).id());
+			return own.nightMessages().reversed().stream().map(Snapshot.NightMessage::grimoire).filter(Objects::nonNull).findFirst()
+				.orElseThrow(() -> new AssertionError("no Grimoire was sent to seat " + seat)).seenWith(own);
 		}
 
 		/** Someone outside the game who opens their grimoire. */

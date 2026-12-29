@@ -70,7 +70,8 @@ The grimoire is laid out like the table of the game, and like the online app for
 - **The bar under the table** has the next step of the game: *Dawn*, *Start nominations*, *Dusk*, *Show night
   deaths*... The one that comes next stands out: by day the night's deaths while they are still to be shown, then
   *Start nominations* while the town is talking, then *Dusk*.
-- **Hover** anything for its full text: a token shows its character and what the mouse buttons do.
+- **Hover** anything for its full text: a token shows its character, the reminders there was no room for beside it, and
+  what the mouse buttons do.
 
 Every button, panel and token picture is a sprite in `assets/clocktower/textures/gui/sprites/`, painted for the mod.
 A resource pack can replace them.
@@ -84,7 +85,7 @@ the icons.
 
 | Click | What it does |
 |---|---|
-| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Message…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
+| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Message…*, *Change character…*, *Make evil* (or *Make good*), and *Show the Grimoire* for a player whose character looks at it. They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
 | Left, on another player | By day, with no vote and no *Day ability…* open: **the player you picked up nominates this one** (the others carry a pointing hand while someone is picked up). It counts wherever on their token or name you click, also where the picked-up player's menu lies over them; the menu moves out of the players' way when it can. |
 | Left, while an ability waits for players (the night helper's step, or *Day ability…*) | **Picks the player for it** (green rim), or unpicks them. It counts wherever on their token or name you click, so nobody is shrouded by mistake; once enough are picked, a click on anyone else does nothing. To kill or revive someone meanwhile, use the right-click menu. |
 | Left, on the top quarter | Puts the shroud on: by day the player dies; at night you first choose how (the "Dead" / "Killed" reminder tokens of the characters in play, or none; a "Died Today" only notes a death by day, so it isn't among them). On a shroud, takes it off (revives). Hovering shows the shroud faintly first. |
@@ -110,8 +111,8 @@ the icons.
 - for a Traveller, by night or day: *Traveller leaves* (not while the open vote is on them, or was called by them)
 - an **empty seat** has only what can be done with one: *Seat a player here…* and the Town screen, and in setup *Change
   character…* and *Remove from game*
-- **Show the Grimoire** / *Take the Grimoire away*: only for a player whose character looks at the Grimoire (the
-  **Spy**, the **Widow**); nobody else has it. See below.
+- **Show the Grimoire**, at night: only for a player whose character looks at the Grimoire (the **Spy**, the
+  **Widow**, an **Apprentice**, who may have the ability of one); nobody else has it. See below.
 - with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
   [VOICECHAT.md](VOICECHAT.md))
 
@@ -197,10 +198,9 @@ beside it clears it. *More seats* shows more seat numbers, so a town can be laid
 **All of this is kept with the world** (in its save folder), not with the Storyteller: it is set once, and is the same
 for every Storyteller who runs a game there. See [CIRCLE.md](CIRCLE.md).
 
-**Showing the Grimoire** (the Spy, the Widow). *Show the Grimoire* in that player's menu opens **your grimoire on
-their screen**, to look at: every player's character, alignment and reminder tokens, as they are (it follows your
-changes while it is open). Nothing in it can be clicked, and the Demon's bluffs aren't in it. It stays until you choose
-*Take the Grimoire away*, or day comes; while it is shown they can bring it back with *See the Grimoire* in their own.
+**Showing the Grimoire** (the Spy, the Widow). *Show the Grimoire* in that player's menu, and *Show* in the night
+helper, send them **a copy** of it: every seat's character, alignment and reminder tokens and the Demon's bluffs, as
+they are at that moment. It opens on their screen at once, and stays as you sent it whatever you change afterwards.
 
 **The end of the game is the grimoire's reveal**, and works as it does in the app.
 
@@ -304,7 +304,7 @@ nothing changes in your grimoire, unless you press a button for it.
     and press *Work it out*, or *Nobody*.
   - **The Spy**: *The Grimoire*, and *Show* opens it on their screen.
   - **A character you run by hand** (the mod has no behaviour for it): *Message…* and *Done*, and no first button: the
-    mod can't know what comes next.
+    mod can't know what comes next. The Widow's step also has *Show* for the Grimoire, until she has been shown it.
   - **A player whose character you changed without telling them** is woken as the one they believe they are. Who
     they really are is yours to remember. Once a *You are* card tells them, their new character's step comes in its
     own place in the night.
@@ -358,8 +358,8 @@ one card or several, sent together. From the top down:
 - **Signs to show**: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player* (then click one
   at the table), *Character* and *Custom* to add one of those. The Shugenja also has *Clockwise* and *Anticlockwise*,
   and the General *Neutral*. What you pick goes on the last card.
-- In orange, **what only their character is shown**: the cards a script gives a character of its own (see
-  [SCRIPTS.md](SCRIPTS.md)).
+- In orange, **what only their character is shown**: *The Grimoire* (the Spy, the Widow), and the cards a script gives
+  a character of its own (see [SCRIPTS.md](SCRIPTS.md)).
 - **The cards.** Picking one puts it in the message and greys it; picked again, it is taken out. Some fill in what your
   grimoire knows:
   - *Use your ability?*, *Make a choice*: the card alone.
@@ -368,7 +368,7 @@ one card or several, sent together. From the top down:
     as at Minion and Demon info.
   - *You are*: that player's alignment and character.
   - *This player is*: asks for a player, then a character. *This character selected you*: asks for a character.
-- **What has passed between you tonight.** The wheel scrolls it.
+- **What has passed between you tonight.** The wheel scrolls it; a Grimoire you sent opens again.
 
 *Send* shows it to them, and wakes them if they weren't awake. It stays on your screen until it has been taken: if
 something in it can't be sent, the reason is said over the buttons and nothing is lost. By day a message wakes nobody.
@@ -384,7 +384,7 @@ they have been told.
 - If they are in the middle of something (choosing, typing, their inventory, a show), it opens once they are back.
 - They close it when they like, and can bring it back until morning with *Night cards* in their grimoire (*Cards*, for
   what they are sent by day).
-- When day comes the night's cards are gone.
+- When day comes the night's cards are gone, and the Grimoire with them.
 
 **Changes are quiet.** Changing a player's character or alignment in your grimoire tells them nothing: their own
 screen goes on showing what they knew, and your grimoire says "Not told yet". They learn of it when you send them a
@@ -431,8 +431,8 @@ have typed stays when the window changes size.
   each one's token then turns over and shows who they were, in their side's colour (a Drunk is the Drunk, with the
   Townsfolk they held as a smaller icon). When the Storyteller shows the result, the winner's name is written in the
   middle of your table.
-- **If you are the Spy or the Widow**, the Storyteller can show you the Grimoire: it opens on your screen, and *See
-  the Grimoire* brings it back while it is being shown.
+- **If you are the Spy or the Widow**, the Storyteller can show you the Grimoire, with the Demon's bluffs. It opens on
+  your screen as it was sent, and a click on its card brings it back until morning.
 - **What you've been told:** your character, the cards and information the Storyteller has given you, and what you
   answered. New messages open the INFO panel.
 
@@ -472,8 +472,9 @@ Outside the grimoire, three rows sit at the top of the screen:
 
 When the Storyteller shows you a card ("This is the Demon", "These characters are not in play", …), it opens on your
 screen (see *On the player's side* above) and is added to *What you've been told*. If you are busy in another screen, it
-opens once you are back. Without the client mod, cards appear as an on-screen title instead. Who you are comes as a
-card too, when the game starts; the chat says each thing once.
+opens once you are back. Without the client mod, cards appear as an on-screen title instead, and the Grimoire can't be
+shown (the Storyteller is told so). Who you are comes as a card too, when the game starts; the chat says each thing
+once.
 
 ## Whispers
 

@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import net.minecraft.client.gui.screens.Screen;
@@ -246,11 +245,10 @@ final class PickerScreen extends BoxScreen {
 		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::onClose));
 	}
 
-	private static final int TOKEN = 36;
 	/** (Names under the tokens get 50 of it: the rest keeps two names side by side apart.) */
 	private static final int CELL_W = 54;
 	/** (Room under each token for a name on two lines.) */
-	private static final int CELL_H = 54;
+	private static final int CELL_H = TokenButton.height(TokenButton.SIZE) + 2;
 
 	/** The characters as tokens in a grid; the tabs (if there are any) in a row under them, then Back. */
 	private void initTokens() {
@@ -266,7 +264,11 @@ final class PickerScreen extends BoxScreen {
 			Option option = options.get(i);
 			int x = left + (i % columns) * CELL_W;
 			int y = listTop - scroll + (i / columns) * CELL_H;
-			TokenButton b = new TokenButton(x, y, option);
+			String tip = option.tooltip() == null || option.tooltip().isEmpty() ? option.label() : option.label() + ": " + option.tooltip();
+			TokenButton b = new TokenButton(x, y, CELL_W - 2, TokenButton.SIZE, new TokenButton.Token(option.character(), option.label(), tip, () -> {
+				onClose();
+				onPick.accept(option);
+			}, null));
 			b.visible = y >= listTop - 4 && y + CELL_H <= bottom + 6;
 			addRenderableWidget(b);
 		}
@@ -281,37 +283,6 @@ final class PickerScreen extends BoxScreen {
 			}
 		}
 		addRenderableWidget(new CtButton(box[0] + box[2] / 2 - 50, box[1] + box[3] - 24, 100, 18, "Back", this::onClose));
-	}
-
-	/** A character to pick, as its token: the square tile with its icon, and its name under it. */
-	private final class TokenButton extends ClickButton {
-		private final Option option;
-
-		TokenButton(int x, int y, Option option) {
-			super(x, y, CELL_W - 2, CELL_H - 2, option.label(), () -> {
-				onClose();
-				onPick.accept(option);
-			});
-			this.option = option;
-			tip(option.tooltip() == null || option.tooltip().isEmpty() ? option.label() : option.label() + ": " + option.tooltip());
-		}
-
-		@Override
-		protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
-			int x = getX() + (getWidth() - TOKEN) / 2;
-			int y = getY();
-			Ui.sprite(g, "seat", x, y, TOKEN, TOKEN);
-			if (isHoveredOrFocused()) {
-				Ui.sprite(g, "seat_rim", x, y, TOKEN, TOKEN, Ui.GOLD);
-			}
-			int icon = Icons.crispSize((int) (TOKEN * 0.66));
-			Icons.draw(g, option.character(), Icons.usualTeam(option.character()), x + (TOKEN - icon) / 2, y + (TOKEN - icon) / 2, icon, Ui.WHITE);
-			// (All of the name: on two lines where it has two words and one line is too short for them.)
-			List<String> name = Ui.nameLines(option.label(), (int) ((getWidth() - 2) / 0.75f));
-			for (int line = 0; line < name.size(); line++) {
-				Ui.centred(g, name.get(line), getX() + getWidth() / 2, y + TOKEN + 2 + line * 7, 0.75f, isHoveredOrFocused() ? Ui.WHITE : Ui.TEXT, false);
-			}
-		}
 	}
 
 	@Override

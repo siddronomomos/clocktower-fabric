@@ -39,7 +39,7 @@ import java.util.function.Consumer;
  * Drag a reminder token to another seat to move it; right-click it to make it public or private;
  * shift-click to remove it.
  */
-class StorytellerScreen extends GrimoireScreen {
+final class StorytellerScreen extends GrimoireScreen {
 	/** The player calling for an exile, while the Storyteller is to click the player they call; null if none. */
 	private Integer exileBy;
 	private final List<Integer> targets = new ArrayList<>();
@@ -377,11 +377,14 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** A step the mod has nothing to work out for: what may change what they are told. */
+	/** A step the mod has nothing to work out for: what may change what they are told, and whether they were shown the Grimoire. */
 	private void byHandTexts(Snapshot.SheetStep on) {
 		Snapshot.Seat seat = seatById(on.seat());
 		if (seat != null) {
 			caveats(seat.caveats());
+			if (on.grimoire() && NightButtons.shownTonight(state(), on.seat())) {
+				text("Shown", GREY);
+			}
 		} else if (on.kind() != NightStep.Kind.CHARACTER && state().evilInfo().at(on.kind()).seats().isEmpty()) {
 			text("Nobody to tell", GREY);
 		}

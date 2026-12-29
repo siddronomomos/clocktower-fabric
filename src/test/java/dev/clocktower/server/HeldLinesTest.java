@@ -246,9 +246,6 @@ class HeldLinesTest {
 			controller.addToken(host, 5, "Poisoned", "poisoner");
 			controller.handleAction(host, new Action.SetTokenPublic(chat.lastState(host.id()).seats().get(4).tokens().getFirst().id(), true));
 			controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
-			controller.handleAction(host, new Action.Assign(3, "spy"));
-			controller.handleAction(host, new Action.ShowGrimoire(3, false));
-			assertNotNull(chat.lastState(p(3).id()).grimoire());
 			controller.nominate(host, 1, 5);
 			controller.vote(p(3), true);
 			controller.startClock(host);
@@ -301,25 +298,6 @@ class HeldLinesTest {
 			assertTrue(game.chat().received(someone, "Player2 dies."), style.toString());
 			assertEquals(SeatLooks.DEAD, SeatLooks.cushion(game.commands(), 2), style.toString());
 		}
-	}
-
-	@Test
-	void aGrimoireAPlayerIsShownByDayWaitsToo() {
-		controller.handleAction(host, new Action.Assign(3, "spy"));
-		controller.handleAction(host, new Action.ShowGrimoire(3, false));
-		controller.handleAction(host, new Action.Mark(2));
-		stage.showing = true;
-		controller.handleAction(host, new Action.Execute(2, false, "axe"));
-		Snapshot.ShownGrimoire shown = chat.lastState(p(3).id()).grimoire();
-		assertTrue(shown.seats().get(1).alive());
-		assertEquals(2, shown.aboutToDie());
-		assertEquals(3, shown.threshold());
-		stage.showing = false;
-		controller.tick();
-		shown = chat.lastState(p(3).id()).grimoire();
-		assertFalse(shown.seats().get(1).alive());
-		assertNull(shown.aboutToDie());
-		assertEquals(2, shown.threshold());
 	}
 
 	@Test
@@ -440,7 +418,7 @@ class HeldLinesTest {
 		controller.handleAction(host, new Action.Wake(1));
 		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("you_learn", List.of(new Action.CardItem("word", "0")))));
 		controller.handleAction(host, new Action.Sleep(1));
-		controller.handleAction(host, new Action.ShowGrimoire(3, false));
+		controller.handleAction(host, Action.SendMessage.to(3, Action.Card.of(InfoCard.GRIMOIRE)));
 		controller.handleAction(host, new Action.Tell(4, "Psst."));
 		controller.handleAction(host, new Action.Assign(5, "imp"));
 		controller.handleAction(host, new Action.TellWhoTheyAre(5));
@@ -449,8 +427,8 @@ class HeldLinesTest {
 		assertEquals(List.of(), chat.opened);
 		assertEquals(before, town.stream().map(chat::lastState).toList());
 		assertTrue(chat.received(host.id(), "Player1 is awake."), "the Storyteller goes on at once");
-		assertEquals(List.of("Watching a show: Player1. It waits for them.", "Watching a show: Player5. It waits for them."),
-			chat.texts(host.id(), Line.Kind.WARNING), "and is told what waits");
+		assertEquals(List.of("Watching a show: Player1. It waits for them.", "Watching a show: Player3. It waits for them.",
+			"Watching a show: Player5. It waits for them."), chat.texts(host.id(), Line.Kind.WARNING), "and is told what waits");
 
 		stage.blowSeen = true;
 		controller.tick();
@@ -465,10 +443,35 @@ class HeldLinesTest {
 		controller.tick();
 		assertEquals(List.of("Wake up", "You learn: 0"), chat.texts(p(1).id()).stream().filter(List.of("Wake up", "You learn: 0")::contains).toList());
 		assertEquals(1, chat.lastState(p(1).id()).nightMessages().size());
-		assertNotNull(chat.lastState(p(3).id()).grimoire());
+		assertFalse(chat.lastState(p(3).id()).nightMessages().getFirst().grimoire().seats().get(1).alive());
 		assertEquals(List.of("Psst.", "And again."), chat.texts(p(4).id(), Line.Kind.PRIVATE));
 		assertEquals("imp", chat.lastState(p(5).id()).me().character().id());
 		assertEquals(3, chat.opened.size(), "two cards and the Grimoire: " + chat.opened);
+	}
+
+	/** A character whose player may look at the Grimoire by day too: what is sent while a show plays says no more than the town knows. */
+	@Test
+	void aGrimoireSentByDayDuringAShowIsAsTheTownKnowsIt(@TempDir Path config) throws Exception {
+		Files.createDirectories(config.resolve("scripts"));
+		Files.writeString(config.resolve("scripts/own.json"), """
+			[{"id": "_meta", "name": "By day"},
+			 {"id": "savant", "name": "Savant", "team": "townsfolk", "ability": "Visit the Storyteller.",
+			  "special": [{"type": "signal", "name": "grimoire"}]},
+			 "chef", "empath", "poisoner", "imp"]""");
+		SeatedGame t = SeatedGame.of(ServerData.load(config), "own", "savant", "poisoner", "chef", "imp", "empath");
+		ShowingStage town = new ShowingStage();
+		t.controller().attachStage(town);
+		t.next(); // day 1
+		town.showing = true;
+		t.act(new Action.Execute(3, false, "axe"));
+		t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.GRIMOIRE)));
+		Snapshot.GrimoireCopy early = t.stateOf(1).nightMessages().getLast().grimoire();
+		assertTrue(early.seats().get(2).alive(), "the axe is still on its way");
+		town.blowSeen = true;
+		town.showing = false;
+		t.ticks(1);
+		t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.GRIMOIRE)));
+		assertFalse(t.stateOf(1).nightMessages().getLast().grimoire().seats().get(2).alive());
 	}
 
 	/** A character's own answers for the day and for the night: they would tell its player that night has fallen. */
@@ -620,17 +623,6 @@ class HeldLinesTest {
 			assertEquals(List.of("The game has ended.", "The Evil team has won!"), chat.texts(who.id(), Line.Kind.PUBLIC), who.name());
 		}
 		assertEquals(Team.EVIL, chat.lastState(p(1).id()).result().team());
-	}
-
-	@Test
-	void aGrimoireAPlayerIsShownDoesntGiveTheEndAwayEither() {
-		controller.handleAction(host, new Action.Assign(2, "spy"));
-		controller.handleAction(host, new Action.ShowGrimoire(2, false));
-		controller.declareWinner(host, "evil", null);
-		assertEquals(Phase.DAY, chat.lastState(p(2).id()).grimoire().phase());
-		stage.ending = EndingSeen.BEGUN;
-		controller.tick();
-		assertEquals(Phase.ENDED, chat.lastState(p(2).id()).grimoire().phase());
 	}
 
 	@Test

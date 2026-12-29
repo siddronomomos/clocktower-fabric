@@ -62,9 +62,9 @@ final class CardLook {
 		return InfoCard.byId(card).map(known -> BACKS.getOrDefault(known, OTHER)).orElse(OTHER);
 	}
 
-	/** Whether only one character brings it: a card a script gives a character of its own. */
+	/** Whether only one character brings it: the Grimoire, or a card a script gives a character of its own. */
 	private static boolean special(String card) {
-		return SpecialCards.characterOf(card).isPresent();
+		return card.equals(InfoCard.GRIMOIRE.id()) || SpecialCards.characterOf(card).isPresent();
 	}
 
 	/** A card: its back, its sign, and its words small and in capitals along the bottom. */
@@ -102,13 +102,15 @@ final class CardLook {
 		return words(title, w, h).stream().noneMatch(line -> line.endsWith("…"));
 	}
 
-	/** The large sign in the upper part of a card this wide: whose card it is, or the card's own. */
+	/** The large sign in the upper part of a card this wide: whose card it is, the Grimoire's book, or the card's own. */
 	private static void drawSign(GuiGraphicsExtractor g, String card, int cx, int cy, int w) {
 		Optional<String> whose = SpecialCards.characterOf(card);
+		int picture = Icons.crispSize(w * 5 / 8);
 		if (whose.isPresent()) {
-			int picture = Icons.crispSize(w * 5 / 8);
 			Snapshot.Character character = Icons.characterById(whose.get());
 			Icons.draw(g, character, Icons.usualTeam(character), cx - picture / 2, cy - picture / 2, picture, Ui.WHITE);
+		} else if (card.equals(InfoCard.GRIMOIRE.id())) {
+			Ui.sprite(g, "q_grimoire", cx - picture / 2, cy - picture / 2, picture, picture);
 		} else {
 			float big = Math.max(2f, w / 16f);
 			Ui.centred(g, back(card).sign(), cx, (int) (cy - 4 * big), big, 0xD8FFFFFF, false);

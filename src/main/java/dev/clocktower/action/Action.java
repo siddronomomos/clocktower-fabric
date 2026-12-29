@@ -171,10 +171,6 @@ public sealed interface Action {
 	record RemoveFabled(String character) implements Action {
 	}
 
-	/** Shows a player the Grimoire, or takes it away. */
-	record ShowGrimoire(int seat, boolean off) implements Action {
-	}
-
 	record TravellerLeaves(int seat) implements Action {
 	}
 
@@ -425,7 +421,7 @@ public sealed interface Action {
 
 	/**
 	 * Something put on a night card, or in an answer to one: a "player" (their seat id), a "character" (its id) or a
-	 * "word". Anything else is shown as a word, "grimoire" too: a screen can't put the Grimoire itself there.
+	 * "word". Anything else is shown as a word.
 	 */
 	record CardItem(@SerializedName("k") String kind, @SerializedName("v") String value) {
 		public CardItem {

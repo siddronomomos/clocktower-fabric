@@ -427,7 +427,8 @@ abstract class DraftScreen extends BoxScreen {
 	}
 
 	/**
-	 * Something only one character brings, to click: its words, whose icon it has, and whether it is in the message already.
+	 * Something only one character brings, to click: its words, whose icon it has (null for the Grimoire's book), and whether
+	 * it is in the message already.
 	 */
 	protected record Special(String words, Snapshot.Character character, boolean lit, Runnable onPress) {
 	}
@@ -459,7 +460,11 @@ abstract class DraftScreen extends BoxScreen {
 			int y = getY();
 			g.fill(x, y, x + getWidth(), y + H, special.lit() ? CardLook.SPECIAL : 0xFF3A2414);
 			g.outline(x, y, getWidth(), H, isHoveredOrFocused() ? Ui.WHITE : CardLook.brighter(CardLook.SPECIAL));
-			Icons.draw(g, special.character(), Icons.usualTeam(special.character()), x + 4, y + 3, PICTURE, Ui.WHITE);
+			if (special.character() == null) {
+				Ui.sprite(g, "q_grimoire", x + 3, y + 1, 16, 16);
+			} else {
+				Icons.draw(g, special.character(), Icons.usualTeam(special.character()), x + 4, y + 3, PICTURE, Ui.WHITE);
+			}
 			int room = getWidth() - PICTURE - 10;
 			Ui.centred(g, Ui.fit(special.words(), (int) (room / SCALE)), x + PICTURE + 6 + room / 2, y + 6, SCALE, Ui.WHITE, true);
 		}

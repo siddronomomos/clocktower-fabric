@@ -254,11 +254,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     has received, tonight's among them (one that waited for whoever was away opens for them). The person who left keeps
     nothing. The Storyteller can't be a substitute. Private guesses and notes
     belong to a person, so the substitute starts with none. (`Controller.substitute`)
-63. **The Grimoire is shown on screen, and only to a character that looks at it** (its ability says "Grimoire": the
-    Spy, the Widow). The player sees the Storyteller's grimoire, read-only: every seat's character, alignment, deaths
-    and reminder tokens, as they are, following the Storyteller's changes. Not the Demon's bluffs, nor the
-    Storyteller's own work (prompts, suggestions, cards). It goes when the Storyteller takes it away or day comes.
-    (`Controller.showGrimoire`, `Snapshots.shownGrimoire`, `ShownGrimoireScreen`, `Gestures.lookOnly`)
+63. **The Grimoire is shown on screen, and only to a character that looks at it** (the official data says so of the Spy,
+    the Widow and the Apprentice), at night. What the player gets is a copy: every seat's character, alignment, deaths
+    and reminder tokens, and the Demon's bluffs, as they were when it was sent. Nothing of the Storyteller's own work
+    (prompts, suggestions, messages) is in it, nor in what order the tokens were laid down. It can't be taken away; it
+    goes at dawn. (`SpecialCards.looksAtGrimoire`, `Snapshots.grimoireCopy`)
 
 ## Art
 

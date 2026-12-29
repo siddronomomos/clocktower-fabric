@@ -25,12 +25,16 @@ public interface Messenger {
 	}
 
 	/**
-	 * Opens one of the mod's screens for a player who has the client mod: "" their grimoire, "message" the message to
-	 * the player in a seat (the Storyteller's), "cards" the player's own night cards, "grimoire" the Grimoire being shown
-	 * to them, "ping" the list of players to ping. "sent" opens none: the message or answer they put together has been
-	 * taken. Players without the mod can ignore it.
+	 * Opens one of the mod's screens for a player who has the client mod: "" their grimoire, "message" the message to the
+	 * player in a seat (the Storyteller's), "cards" the player's own night cards, "ping" the list of players to ping.
+	 * "sent" opens none: the message or answer they put together has been taken. Players without the mod can ignore it.
 	 */
 	default void open(UUID player, String screen, int seat) {
+	}
+
+	/** Whether a player's game has the mod, and so its screens. */
+	default boolean hasScreens(UUID player) {
+		return true;
 	}
 
 	/**

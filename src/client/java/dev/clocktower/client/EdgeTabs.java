@@ -40,7 +40,8 @@ final class EdgeTabs {
 
 	/**
 	 * Which panels are open, how far each is scrolled, and what the INFO panel last opened by itself for. Whoever plays
-	 * here has one, {@link #OWN}: it is remembered while their grimoire is closed and reopened.
+	 * here has one, {@link #OWN}: it is remembered while their grimoire is closed and reopened. A copy of the Grimoire has
+	 * one of its own, so that nothing of theirs changes by looking at it.
 	 */
 	static final class Open {
 		static final Open OWN = new Open();
@@ -53,6 +54,13 @@ final class EdgeTabs {
 		private int leftContent = 60;
 		private String attention = "";
 		private String news = "";
+
+		/** With the INFO panel open. */
+		static Open withInfo() {
+			Open open = new Open();
+			open.openRight(INFO);
+			return open;
+		}
 
 		boolean infoOpen() {
 			return right.equals(INFO);
@@ -135,7 +143,7 @@ final class EdgeTabs {
 
 	/** How much of the left edge the open panel takes (without the tabs). */
 	int leftPanelWidth() {
-		return open.left.isEmpty() || host.tabsHidden() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
+		return open.left.isEmpty() || !host.hasLeftSheets() || host.tabsHidden() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
 	}
 
 	/** How much of the right edge the open panel takes (without the tabs). */
@@ -246,7 +254,7 @@ final class EdgeTabs {
 		// meets the panel's frame, just over its own tab, stays at the edge.
 		int y = LEFT_TABS;
 		for (String[] tab : LEFT) {
-			if (host.hasSheets()) {
+			if (host.hasLeftSheets()) {
 				boolean beside = tab[0].equals(open.left)
 					|| y < leftBox[1] + leftBox[3] - 6 && y + tabH(font, tab[1], scale) > leftBox[1] + 6;
 				y = tab(g, font, tab, true, beside ? lw : 0, y, mx, my);
@@ -320,7 +328,7 @@ final class EdgeTabs {
 		List<Snapshot.Character> npcs = host.state().fabled();
 		int tile = 30;
 		int columns = Math.max(1, (w + 4) / (tile + 4));
-		boolean canAdd = !Gestures.lookOnly(host.state()) && host.canAddNpc();
+		boolean canAdd = host.canAddNpc();
 		int shown = npcs.size() + (canAdd ? 1 : 0);
 		if (shown == 0) {
 			return small(g, "None in play.", x, y, w, Ui.TEXT_DIM);
@@ -350,7 +358,6 @@ final class EdgeTabs {
 	private int drawBluffs(GuiGraphicsExtractor g, int x, int y, int w) {
 		y = heading(g, host.bluffsTitle(), x, y, Ui.GOLD);
 		int tile = Math.min(36, (w - 8) / 3);
-		boolean lookOnly = Gestures.lookOnly(host.state());
 		for (int i = 0; i < 3; i++) {
 			int slot = i;
 			int tx = x + i * (tile + 4);
@@ -361,10 +368,6 @@ final class EdgeTabs {
 			} else {
 				token(g, character, Icons.usualTeam(character), tx, y, tile);
 				Ui.centred(g, Ui.fit(character.name(), (int) ((tile + 2) / 0.5f)), tx + tile / 2, y + tile + 2, 0.5f, Ui.TEXT, false);
-			}
-			if (lookOnly) {
-				// A grimoire that is only looked at has no bluffs to choose: its places offer nothing.
-				continue;
 			}
 			List<String> tip = character == null ? List.of("Click to choose a character")
 				: List.of(character.name(), character.ability(), "Click to change it; right-click to empty it");

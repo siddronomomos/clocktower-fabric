@@ -80,10 +80,11 @@ public record Draft(List<NightCard> cards) {
 
 	/**
 	 * The same for other players. A card with no more on it than was filled in for the ones before has what is filled in for
-	 * these: who Ann is doesn't go to Bob.
+	 * these: who Ann is doesn't go to Bob. The Grimoire goes, unless all of them look at it.
 	 */
 	public Draft sentTo(Snapshot own, List<Integer> before, List<Integer> players) {
-		return new Draft(cards.stream().map(card -> InfoCard.byId(card.card())
+		boolean allLook = own.seats().stream().filter(seat -> players.contains(seat.id())).allMatch(Snapshot.Seat::seesGrimoire);
+		return new Draft(cards.stream().filter(card -> allLook || !card.is(InfoCard.GRIMOIRE)).map(card -> InfoCard.byId(card.card())
 			.filter(known -> card.items().equals(filledIn(own, before, known))).map(known -> card.with(filledIn(own, players, known))).orElse(card)).toList());
 	}
 

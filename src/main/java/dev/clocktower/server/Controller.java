@@ -1191,38 +1191,6 @@ public final class Controller {
 		});
 	}
 
-	/**
-	 * Shows a player the Grimoire, on their screen: every seat's character, alignment and reminder tokens, as they
-	 * are (it follows the Storyteller's changes while it is open). Only for a character whose ability looks at the
-	 * Grimoire. It stays until the Storyteller takes it away, or day comes.
-	 */
-	public void showGrimoire(Actor actor, int seatId, boolean off) {
-		run(actor, () -> {
-			requireStoryteller(actor);
-			Seat seat = seat(seatId);
-			if (off) {
-				putBefore(seat, () -> {
-					if (session.nightHelper.hideGrimoireFrom(seat.id())) {
-						reply(actor, Line.Kind.FEEDBACK, seat.name() + " no longer sees the Grimoire.");
-					}
-				});
-				return;
-			}
-			if (!NightHelper.seesGrimoire(seat)) {
-				throw new GameRuleException(seat.name() + "'s character doesn't look at the Grimoire. (The Spy and the Widow do.)");
-			}
-			putGrimoireBefore(actor, seat);
-		});
-	}
-
-	private void putGrimoireBefore(Actor actor, Seat seat) {
-		putBefore(seat, () -> {
-			session.nightHelper.showGrimoireTo(seat.id());
-			playerUuid(seat).ifPresent(id -> messenger.open(id, "grimoire", -1));
-		});
-		reply(actor, Line.Kind.FEEDBACK, seat.name() + " sees the Grimoire, until you take it away or day comes.");
-	}
-
 	/** Takes a Fabled or Loric out of the game (clicking it in the NPCS tab). */
 	public void removeFabled(Actor actor, String character) {
 		run(actor, () -> {
@@ -1330,14 +1298,13 @@ public final class Controller {
 			NightHelper.Answer answer = session.nightHelper.answer(seat.id()).orElseThrow(() ->
 				new GameRuleException("There is no suggested information waiting for " + seat.name() + "."));
 			if (answer.isGrimoire()) {
-				// What they learn is the Grimoire: it opens on their screen, until it is taken away or day comes.
-				putGrimoireBefore(actor, seat);
+				session.messages.send(seat, NightMessages.message(Snapshots.grimoireCopy(session)));
 			} else if (answer.shown().isEmpty()) {
 				putBefore(seat, () -> session.game.sendPrivate(seat.id(), answer.text()));
 			} else {
 				session.messages.send(seat, NightMessages.message(InfoCard.YOU_LEARN, answer.shown()));
 			}
-			sayWhoItWaitsFor(actor, List.of(seat));
+			sayWhoItWaitsFor(actor, List.of(seat), answer.isGrimoire());
 			session.nightHelper.told(seat);
 		});
 	}
@@ -1385,7 +1352,7 @@ public final class Controller {
 		String done = !told.isEmpty() ? what + " sent to " + String.join(", ", names(told, seat -> true))
 			: what + (session.game.evilInfo().toTell(step).isEmpty() ? ": there is nobody to tell" : ": there is nothing to tell");
 		reply(actor, Line.Kind.FEEDBACK, done + "." + (about.isEmpty() ? "" : " " + String.join(". ", about) + "."));
-		sayWhoItWaitsFor(actor, told);
+		sayWhoItWaitsFor(actor, told, false);
 	}
 
 	// --------------------------------------------------- waking
@@ -1431,9 +1398,10 @@ public final class Controller {
 			requireStoryteller(actor);
 			session.game.requireInProgress();
 			List<Seat> to = seatIds.stream().distinct().map(this::seat).toList();
-			session.messages.send(to, session.messages.read(to, cards));
+			Snapshot.NightMessage message = session.messages.read(to, cards, () -> Snapshots.grimoireCopy(session));
+			session.messages.send(to, message);
 			taken(actor);
-			sayWhoItWaitsFor(actor, to);
+			sayWhoItWaitsFor(actor, to, message.grimoire() != null);
 		});
 	}
 
@@ -1443,9 +1411,9 @@ public final class Controller {
 
 	/**
 	 * What the Storyteller can't see from where they are of something just sent: that it waits, for whoever is in a show or
-	 * away.
+	 * away; and that whoever plays without the mod can't open the Grimoire, a screen of the mod's.
 	 */
-	private void sayWhoItWaitsFor(Actor actor, List<Seat> sentTo) {
+	private void sayWhoItWaitsFor(Actor actor, List<Seat> sentTo, boolean theGrimoire) {
 		List<String> watching = names(sentTo, seat -> session.game.phase().isNight() && !maySeeThatItIsNight(seat));
 		if (!watching.isEmpty()) {
 			reply(actor, Line.Kind.WARNING, "Watching a show: " + String.join(", ", watching) + ". It waits for them.");
@@ -1453,6 +1421,10 @@ public final class Controller {
 		List<String> away = names(sentTo, seat -> !seat.isConnected());
 		if (!away.isEmpty()) {
 			reply(actor, Line.Kind.WARNING, "Not here now: " + String.join(", ", away) + ". It waits for them.");
+		}
+		if (theGrimoire) {
+			names(sentTo, seat -> seat.isConnected() && playerUuid(seat).filter(id -> !messenger.hasScreens(id)).isPresent())
+				.forEach(name -> reply(actor, Line.Kind.WARNING, name + "'s game doesn't have the mod: they can't open the Grimoire."));
 		}
 	}
 
@@ -1509,7 +1481,7 @@ public final class Controller {
 		if (session.game.phase().isNight()) {
 			// Like any card of the night, it opens on their screen.
 			session.messages.put(seat, youAre);
-			sayWhoItWaitsFor(actor, List.of(seat));
+			sayWhoItWaitsFor(actor, List.of(seat), false);
 		} else {
 			// By day it is a notice only.
 			putBefore(seat, () -> {
@@ -1746,7 +1718,7 @@ public final class Controller {
 				Seat seat = session.game.seat(card.seatId());
 				session.messages.put(seat, NightMessages.message(card.card(), session.nightHelper.shown(card.parts())));
 				reply(actor, Line.Kind.FEEDBACK, "Done.");
-				sayWhoItWaitsFor(actor, List.of(seat));
+				sayWhoItWaitsFor(actor, List.of(seat), false);
 				session.nightHelper.readyStep();
 				return;
 			}
@@ -1802,7 +1774,7 @@ public final class Controller {
 			PhaseChange change = game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
 			// The night helper starts each phase afresh, and at dawn the night's messages go.
-			session.nightHelper.newPhase(change);
+			session.nightHelper.newPhase();
 			session.messages.newPhase(change);
 			session.day.newPhase(change);
 			Stage.Scene scene = switch (change) {
@@ -2802,7 +2774,6 @@ public final class Controller {
 		boolean more = game.townWatches(stage.executionUnseen());
 		if (!game.townIsWatching()) {
 			session.day.changeSeen();
-			session.nightHelper.changeSeen();
 			session.messages.changeSeen();
 		}
 		more |= game.townHasSeen(stage.endingSeen());

@@ -20,9 +20,9 @@ import net.minecraft.server.permissions.PermissionLevel;
  *   <li>{@link StatePayload} (server to client): the player's state, as {@link dev.clocktower.snapshot.SnapshotJson} writes it.</li>
  *   <li>{@link CardPayload} (server to client): an info card to show on screen.</li>
  *   <li>{@link LinePayload} (server to client): a feedback line, shown inside open screens.</li>
- *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower} and the grimoire item),
- *       the message to a player, a player's own night cards, the Grimoire being shown to a player, or the list of
- *       players to ping; or that what was put together in one of them has been taken.</li>
+ *   <li>{@link OpenPayload} (server to client): open the grimoire (sent by {@code /clocktower} and the grimoire item), the
+ *       message to a player, a player's own night cards, or the list of players to ping; or that what was put together
+ *       in one of them has been taken.</li>
  *   <li>{@link IconsPayload} (server to client): the server's character icons, once per player.</li>
  *   <li>{@link ActionPayload} (client to server): something done in a screen.</li>
  * </ul>
@@ -91,8 +91,8 @@ public final class ClocktowerNetwork {
 
 	/**
 	 * Opens one of the mod's screens: {@code screen} "" is the grimoire, "message" the message to the player in {@code seat}
-	 * (the Storyteller's), "cards" the player's own night cards, "grimoire" the Grimoire being shown to them, "ping" the
-	 * list of players to ping. "sent" opens nothing: it says that the message or the answer just sent has been taken.
+	 * (the Storyteller's), "cards" the player's own night cards, "ping" the list of players to ping. "sent" opens nothing:
+	 * it says that the message or the answer just sent has been taken.
 	 */
 	public record OpenPayload(String screen, int seat) implements CustomPacketPayload {
 		public static final Type<OpenPayload> TYPE = new Type<>(ClocktowerMod.id("open"));

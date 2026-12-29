@@ -165,22 +165,20 @@ class NightStepsTest {
 		helper.turnTo(INVESTIGATOR);
 		assertEquals(INVESTIGATOR, on());
 
-		helper.newPhase(game.advancePhase());
+		game.advancePhase();
+		helper.newPhase();
 		assertNull(on());
 		assertEquals("The night order is for the night.",
 			assertThrows(GameRuleException.class, () -> helper.turnTo(INVESTIGATOR)).getMessage());
 	}
 
 	@Test
-	void dayTakesTheGrimoireAway() {
+	void byDayNobodyIsAwakeAndNothingIsLeftToDo() {
+		toThePoisoner();
 		helper.wake(1);
-		helper.showGrimoireTo(2);
-
-		helper.newPhase(game.advancePhase());
+		game.advancePhase();
+		helper.newPhase();
 		assertFalse(helper.isAwake(1));
-		assertTrue(helper.showsGrimoireTo(2), "until the town knows it is day");
-		helper.changeSeen();
-		assertFalse(helper.showsGrimoireTo(2));
 		assertNull(helper.prompt());
 		assertEquals(List.of(), helper.sheet());
 	}

@@ -4,6 +4,7 @@ import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.grimoire.Draft;
 import dev.clocktower.grimoire.NightInbox;
 import dev.clocktower.snapshot.Snapshot;
@@ -23,9 +24,9 @@ import net.minecraft.network.chat.Component;
  * under it, and their own answers between. What is new since they last looked is in full colour, and the row opens at the
  * first of it. Under the row is the answer they put together, with the same signs the Storyteller has.
  *
- * <p>It opens by itself when a message comes, unless they are in the middle of something: then once they are back. They can
- * close it, and open it again from their grimoire until day comes: then the night's cards are gone, and with them an answer
- * that wasn't sent.
+ * <p>It opens by itself when a message comes, unless they are in the middle of something: then once they are back. The
+ * Grimoire opens over it, and again with a click on its card. They can close it, and open it again from their grimoire
+ * until day comes: then the night's cards are gone, and with them an answer that wasn't sent.
  */
 final class NightCardsScreen extends DraftScreen {
 	private static final int TOP = 20;
@@ -61,9 +62,14 @@ final class NightCardsScreen extends DraftScreen {
 		INBOX.arrived();
 	}
 
+	/** Whether one has come that they haven't been shown. */
+	static boolean waiting() {
+		return INBOX.isWaiting();
+	}
+
 	/**
-	 * Each tick: what has come opens once the player is free, in the world, in their grimoire or at their cards. With the
-	 * night's messages gone, so is the answer they were putting together.
+	 * Each tick: what has come opens once the player is free, in the world, in their grimoire or at their cards; the
+	 * Grimoire over their cards. With the night's messages gone, so is the answer they were putting together.
 	 *
 	 * @param busy whether a show has them: nothing is put over it
 	 */
@@ -74,12 +80,15 @@ final class NightCardsScreen extends DraftScreen {
 		}
 		Screen open = client.gui.screen();
 		boolean free = !busy && (open == null || open instanceof PlayerScreen || open instanceof NightCardsScreen);
-		if (INBOX.next(tonight, free) instanceof NightInbox.Opens.Nothing) {
+		NightInbox.Opens opens = INBOX.next(tonight, free);
+		if (opens instanceof NightInbox.Opens.Nothing) {
 			return;
 		}
 		ClientState.clearCard();
-		if (!(open instanceof NightCardsScreen)) {
-			NightCardsScreen cards = new NightCardsScreen(open);
+		NightCardsScreen cards = open instanceof NightCardsScreen there ? there : new NightCardsScreen(open);
+		if (opens instanceof NightInbox.Opens.TheGrimoire(var message)) {
+			client.setScreenAndShow(SentGrimoireScreen.toMe(cards, message, true));
+		} else if (cards != open) {
 			cards.settling.byItself();
 			client.setScreenAndShow(cards);
 		}
@@ -235,7 +244,10 @@ final class NightCardsScreen extends DraftScreen {
 		int middle = x + columnW / 2;
 		boolean old = !column.answer() && column.message().id() <= newFrom && newFrom < newest;
 		if (!column.loose()) {
-			addRenderableWidget(new CardLook.CardButton(middle - cardH * 3 / 8, top, cardH * 3 / 4, cardH, column.card(), old ? CardLook.OLD : 0, "", null));
+			boolean opens = column.message().grimoire() != null && column.card().is(InfoCard.GRIMOIRE);
+			addRenderableWidget(new CardLook.CardButton(middle - cardH * 3 / 8, top, cardH * 3 / 4, cardH, column.card(), old ? CardLook.OLD : 0,
+				opens ? "Click: look at it again" : "",
+				opens ? () -> minecraft.setScreenAndShow(SentGrimoireScreen.toMe(this, column.message(), false)) : null));
 		}
 		// (What goes with no card stands in the middle of the row, as a card would; an answer under the word that says whose.)
 		int y = column.loose() ? Math.max(column.answer() ? top + YOU_H : top, top + (cardH - column.boxes().size() * PIECE_H) / 2) : top + cardH + 2;

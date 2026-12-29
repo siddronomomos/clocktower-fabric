@@ -207,8 +207,13 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		Snapshot.Prompt prompt = state.prompt();
 		if (prompt == null || prompt.seat() != seat || !prompt.automatic()) {
 			// A character the Storyteller runs by hand: the mod can't know what comes next, so no first button.
-			return new Own(new Step(on, null, null, false, null,
-				List.of(new Row("Message…", message, "Done", skip, false), new Row("Go to them", goTo, null, null, false))), null);
+			List<Row> byHand = new ArrayList<>();
+			if (on.grimoire() && !shownTonight(state, seat)) {
+				byHand.add(new Row("Show", new Press.Send(Action.SendMessage.to(seat, Action.Card.of(InfoCard.GRIMOIRE))), null, null, false));
+			}
+			byHand.add(new Row("Message…", message, "Done", skip, false));
+			byHand.add(new Row("Go to them", goTo, null, null, false));
+			return new Own(new Step(on, null, null, false, null, byHand), null);
 		}
 		if (!prompt.needsChoice()) {
 			// No choice to make, yet not worked out ahead: something above waits to be applied first, or it is unusual (a
@@ -260,13 +265,18 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		int seat = info.seat();
 		Press send = new Press.Send(new Action.SendInfo(seat));
 		List<Snapshot.Shown> parts = info.parts();
-		// The Grimoire itself (the Spy): it opens on their screen. Anything else is a message of the Storyteller's own.
 		if (parts.stream().anyMatch(part -> part.kind() == PieceKind.GRIMOIRE)) {
+			// It opens on their screen. Other… is something else altogether.
 			return new Row("Show", send, "Other…", new Press.Message(seat), main);
 		}
 		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief())
 			: new Press.Message(List.of(seat), List.of(Snapshot.NightCard.of(InfoCard.YOU_LEARN, parts)));
 		return new Row("Send", send, "Other…", other, main);
+	}
+
+	/** Whether this player was sent the Grimoire tonight. */
+	public static boolean shownTonight(Snapshot state, int seat) {
+		return exchange(state, seat).stream().anyMatch(message -> message.grimoire() != null);
 	}
 
 	private static Press apply(Snapshot.Suggestion suggestion) {

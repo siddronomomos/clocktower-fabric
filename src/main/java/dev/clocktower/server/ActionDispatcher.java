@@ -66,7 +66,6 @@ final class ActionDispatcher {
 			case Action.Bluffs(var characters) -> c.bluffs(actor, characters);
 			case Action.AddFabled(var character) -> c.addFabled(actor, character);
 			case Action.RemoveFabled(var character) -> c.removeFabled(actor, character);
-			case Action.ShowGrimoire(var seat, var off) -> c.showGrimoire(actor, seat, off);
 			case Action.TravellerLeaves(var seat) -> c.travellerLeaves(actor, seat);
 			case Action.Start() -> c.startAsking(actor);
 			// ---- night and day

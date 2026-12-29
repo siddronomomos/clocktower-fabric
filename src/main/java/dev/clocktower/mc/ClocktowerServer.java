@@ -184,6 +184,12 @@ public final class ClocktowerServer {
 			}
 
 			@Override
+			public boolean hasScreens(UUID player) {
+				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
+				return online != null && ClocktowerNetwork.hasClientMod(online);
+			}
+
+			@Override
 			public void icons(UUID player, byte[] packed) {
 				ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player);
 				if (online != null && ClocktowerNetwork.hasClientMod(online)) {

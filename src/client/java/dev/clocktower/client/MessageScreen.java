@@ -28,11 +28,11 @@ import net.minecraft.network.chat.Component;
  *   <li>what is in it so far: each card with what is on it, in order;</li>
  *   <li>in gold, what may change what they are told (they are poisoned); under it, what the night sheet says to do;</li>
  *   <li>the signs to show, and a player, a character or any words to add;</li>
- *   <li>in orange, what only this player's character is shown: a script's own cards;</li>
+ *   <li>in orange, what only this player's character is shown: the Grimoire, and a script's own cards;</li>
  *   <li>the cards. Picking one puts it in the message with what the grimoire knows for it: "This is the Demon" brings the
  *       Demon, "You are" the player's own side and character; "This player is" asks for the player and the character.
  *       Picked again, it is taken out;</li>
- *   <li>what has passed between them tonight.</li>
+ *   <li>what has passed between them tonight. The Grimoire among it can be opened again.</li>
  * </ul>
  * With several players there is only what goes for all of them. Nothing moves while the message grows.
  *
@@ -42,6 +42,7 @@ final class MessageScreen extends DraftScreen {
 	/** The cards everyone is shown, in the order they are laid out. */
 	private static final List<InfoCard> USUAL = List.of(InfoCard.USE_YOUR_ABILITY, InfoCard.MAKE_A_CHOICE, InfoCard.NOT_IN_PLAY,
 		InfoCard.THIS_IS_THE_DEMON, InfoCard.THESE_ARE_YOUR_MINIONS, InfoCard.YOU_ARE, InfoCard.THIS_PLAYER_IS, InfoCard.THIS_CHARACTER_SELECTED_YOU);
+	private static final String GRIMOIRE = InfoCard.GRIMOIRE.id();
 	/** What the signs are drawn as that only some characters are shown; any other has the one for words. */
 	private static final Map<String, String> OWN_SIGNS = Map.of("Clockwise", "q_clockwise", "Anticlockwise", "q_anticlockwise", "Neutral", "q_neutral");
 	private static final int HEAD_H = 22;
@@ -207,11 +208,16 @@ final class MessageScreen extends DraftScreen {
 			.map(sign -> new SignLook(sign, OWN_SIGNS.getOrDefault(sign, "q_custom"), Ui.WHITE, null, () -> add(Shown.word(sign)))).toList();
 	}
 
-	/** What only this player's character is shown: the cards a script gives them. */
+	/** What only this player's character is shown: the Grimoire, and the cards a script gives them. */
 	private List<Special> specials(List<? extends Snapshot.Seat> seats) {
-		return seats.getFirst().specialCards().stream().filter(card -> seats.stream().allMatch(seat -> seat.specialCards().contains(card)))
-			.map(card -> new Special(card.title(), SpecialCards.characterOf(card.card()).map(Icons::characterById).orElse(null),
-				draft.has(card.card()), () -> pick(card))).toList();
+		List<Special> specials = new ArrayList<>();
+		if (seats.stream().allMatch(Snapshot.Seat::seesGrimoire)) {
+			specials.add(new Special(InfoCard.GRIMOIRE.title(), null, draft.has(GRIMOIRE), () -> pick(NightCard.of(InfoCard.GRIMOIRE, List.of()))));
+		}
+		seats.getFirst().specialCards().stream().filter(card -> seats.stream().allMatch(seat -> seat.specialCards().contains(card)))
+			.forEach(card -> specials.add(new Special(card.title(), SpecialCards.characterOf(card.card()).map(Icons::characterById).orElse(null),
+				draft.has(card.card()), () -> pick(card))));
+		return specials;
 	}
 
 	/** A card is picked: it goes in the message, with what the grimoire can fill in for it; or, picked again, out of it. */
@@ -291,18 +297,19 @@ final class MessageScreen extends DraftScreen {
 		}
 	}
 
-	/** A line of what has passed: what they were shown, or what they answered. */
+	/** A line of what has passed: what they were shown, or what they answered. The Grimoire opens again. */
 	private final class Said extends ClickButton {
 		private final String words;
 		private final int colour;
 
 		Said(int y, Snapshot.Seat seat, NightMessage message) {
-			this(y, (message.from() == NightMessage.From.PLAYER ? seat.name() + " answered: " : "Shown: ") + message.words(),
-				message.from() == NightMessage.From.PLAYER ? CardLook.ANSWER : Ui.TEXT_DIM);
+			this(y, (message.from() == NightMessage.From.PLAYER ? seat.name() + " answered: " : "Shown: ") + message.words()
+				+ (message.grimoire() == null ? "" : "…"), message.from() == NightMessage.From.PLAYER ? CardLook.ANSWER : Ui.TEXT_DIM,
+				message.grimoire() == null ? null : () -> minecraft.setScreenAndShow(SentGrimoireScreen.to(MessageScreen.this, seat.id(), message)));
 		}
 
-		private Said(int y, String words, int colour) {
-			super(MessageScreen.this.left, y, MessageScreen.this.w - 16, LINE_H, words, null);
+		private Said(int y, String words, int colour, Runnable onPress) {
+			super(MessageScreen.this.left, y, MessageScreen.this.w - 16, LINE_H, words, onPress);
 			this.words = words;
 			this.colour = colour;
 			if (font.width(words) > getWidth()) {
@@ -312,7 +319,8 @@ final class MessageScreen extends DraftScreen {
 
 		@Override
 		protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
-			g.centeredText(font, Ui.fit(words, getWidth()), MessageScreen.this.width / 2, getY() + 1, colour);
+			g.centeredText(font, Ui.fit(words, getWidth()), MessageScreen.this.width / 2, getY() + 1,
+				!active ? colour : isHoveredOrFocused() ? Ui.GOLD : Ui.TEXT);
 		}
 	}
 }
