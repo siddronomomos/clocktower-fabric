@@ -1,6 +1,7 @@
 package dev.clocktower.client.ui;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -75,6 +76,56 @@ public final class Ui {
 			return text;
 		}
 		return font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("…"))) + "…";
+	}
+
+	/**
+	 * Splits text into at most {@code maxLines} lines at spaces, never inside a word: what is too long, a word or the rest
+	 * of the text, ends in "…".
+	 */
+	public static List<String> wrap(String text, int maxWidth, int maxLines) {
+		Font font = font();
+		List<String> lines = new ArrayList<>();
+		if (text == null || text.isBlank() || maxLines <= 0) {
+			return lines;
+		}
+		StringBuilder line = new StringBuilder();
+		for (String word : text.trim().split("\\s+")) {
+			String candidate = line.isEmpty() ? word : line + " " + word;
+			if (font.width(candidate) <= maxWidth) {
+				line.setLength(0);
+				line.append(candidate);
+			} else {
+				if (!line.isEmpty()) {
+					lines.add(line.toString());
+				}
+				line.setLength(0);
+				line.append(word);
+			}
+		}
+		if (!line.isEmpty()) {
+			lines.add(line.toString());
+		}
+		if (lines.size() > maxLines) {
+			List<String> kept = new ArrayList<>(lines.subList(0, maxLines));
+			kept.set(maxLines - 1, kept.get(maxLines - 1) + " " + String.join(" ", lines.subList(maxLines, lines.size())));
+			lines = kept;
+		}
+		lines.replaceAll(l -> fit(l, maxWidth));
+		return lines;
+	}
+
+	/** These widths where all of them fit in the room; where they don't, the longest give way, as little as it takes. */
+	public static int[] givingWay(int[] widths, int room) {
+		int most = Arrays.stream(widths).max().orElse(0);
+		while (most > 0 && capped(widths, most) > room) {
+			most--;
+		}
+		int cap = most;
+		return Arrays.stream(widths).map(width -> Math.min(width, cap)).toArray();
+	}
+
+	private static int capped(int[] widths, int cap) {
+		return Arrays.stream(widths).map(width -> Math.min(width, cap)).sum();
 	}
 
 	/**

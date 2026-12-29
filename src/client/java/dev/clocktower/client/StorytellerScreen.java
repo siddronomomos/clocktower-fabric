@@ -502,7 +502,7 @@ class StorytellerScreen extends GrimoireScreen {
 			+ (seat.door() ? "set" : "not set") + ".", GREY);
 		String inside = seat.inside();
 		if (inside != null) {
-			text("Inside " + placeName(inside) + ".", 0xFFC8C8FF);
+			text("Inside " + Houses.placeName(state(), inside) + ".", 0xFFC8C8FF);
 		}
 		if (seat.hand()) {
 			text("✋ Their hand is up.", GOLD);

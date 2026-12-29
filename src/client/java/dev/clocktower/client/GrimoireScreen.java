@@ -24,21 +24,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.entity.player.PlayerSkin;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * Shared layout for both grimoires, laid out like the table of the game and the online app for it:
@@ -517,7 +510,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		List<String> buttons = centreButtons.stream().map(Quick::label).toList();
 		if (revealHeading != null) {
 			return shownResult() != null ? new TableLayout.Middle.Won(buttons)
-				: new TableLayout.Middle.Reveal(w -> wrap(revealText, (int) ((w - 12) / REVEAL_TEXT), 6), revealNote != null, buttons);
+				: new TableLayout.Middle.Reveal(w -> Ui.wrap(revealText, (int) ((w - 12) / REVEAL_TEXT), 6), revealNote != null, buttons);
 		}
 		Snapshot.Vote vote = state.vote();
 		if (vote == null) {
@@ -602,20 +595,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				widths[i] += spare;
 			}
 		} else {
-			int cap = each;
-			for (int c = longest; c > each; c--) {
-				int capped = 0;
-				for (int w : widths) {
-					capped += Math.min(w, c);
-				}
-				if (capped <= room) {
-					cap = c;
-					break;
-				}
-			}
-			for (int i = 0; i < count; i++) {
-				widths[i] = Math.min(widths[i], cap);
-			}
+			widths = Ui.givingWay(widths, room);
 		}
 		int x = left + (right - left - sum(widths) - gap * (count - 1)) / 2;
 		int y = height - QUICK_H - 4;
@@ -895,7 +875,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			EdgeTabs.Hit hit = edge.hovered(mx, my);
 			List<String> lines = new ArrayList<>();
 			for (int i = 0; i < hit.tip().size(); i++) {
-				lines.addAll(i == 0 ? List.of(hit.tip().get(i)) : wrap(hit.tip().get(i), 190, 8));
+				lines.addAll(i == 0 ? List.of(hit.tip().get(i)) : Ui.wrap(hit.tip().get(i), 190, 8));
 			}
 			// Under what it describes (or over it, at the foot of the screen), not on top of it.
 			int tipH = Math.max(hit.tipCharacter() != null && Icons.any() ? 2 * Icons.SIZE : 0, lines.size() * (font.lineHeight + 1));
@@ -1034,7 +1014,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			int bannerH = spot.plate().h();
 			// An empty seat's plate says so under its name, small, as the app's says "Click to claim".
 			boolean empty = seat.empty();
-			drawAvatar(g, seat, ax, ay, av, alive, menu == null && spot.on(mx, my));
+			Faces.picture(g, seat, ax, ay, av, alive, menu == null && spot.on(mx, my));
 
 			if (id == marked) {
 				Ui.sprite(g, "seat_rim", x - 4, y - 4, size + 8, size + 8, MARKED);
@@ -1085,7 +1065,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				drawLines(g, List.of("?"), cx, (int) (cy - 4 * scale + size / 14), scale, 0x60402A14, false);
 			} else if (!drawn) {
 				String text = seatLabel(seat);
-				List<String> lines = wrap(text, (int) ((size - 8) / 0.5f), 3);
+				List<String> lines = Ui.wrap(text, (int) ((size - 8) / 0.5f), 3);
 				drawLines(g, lines, cx, cy - lines.size() * 2 - 1 + size / 14, 0.5f, Ui.INK, false);
 			}
 			if (strip) {
@@ -1135,7 +1115,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				drawLines(g, List.of(fit(emptySeatText(), (int) (nameRoom / 0.5f))), textX + nameRoom / 2, bannerY + 9, 0.5f, PLATE_HINT, false);
 			}
 			if (!reveal) {
-				drawIndoors(g, seat, i, seats, ax, ay, av, direction);
+				// On the picture's outer edge, half-way up: clear of the name plate (along its top or bottom) and of the token
+				// (which lies over its inner side); never under the tabs down the screen's edges.
+				int edgeX = Math.clamp(Math.cos(direction) > 0.2 ? ax + av : ax, circleLeft() + 7, circleRight() - 7);
+				Houses.draw(g, state, seat, edgeX, ay + av / 2, av >= 22);
 			}
 
 			if (character != null && size >= 24) {
@@ -1244,236 +1227,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 	}
 
-	/** A small house: 'r' its roof, 'w' its wall, 'd' its door. */
-	private static final String[] HOUSE = {
-		"....r....",
-		"...rrr...",
-		"..rrrrr..",
-		".rrrrrrr.",
-		"rrrrrrrrr",
-		".wwwwwww.",
-		".wwdddww.",
-		".wwdddww.",
-		".wwdddww.",
-	};
-	/** A house with a window of 8 by 8 under its roof ('o': filled in by whoever draws it): for a face, or a letter. */
-	private static final String[] HOUSE_WITH_WINDOW = {
-		"....rrrr....",
-		"..rrrrrrrr..",
-		"rrrrrrrrrrrr",
-		".wwwwwwwwww.",
-		".woooooooow.",
-		".woooooooow.",
-		".woooooooow.",
-		".woooooooow.",
-		".woooooooow.",
-		".woooooooow.",
-		".woooooooow.",
-		".woooooooow.",
-		".wwwwwwwwww.",
-	};
-	private static final int HOUSE_EDGE = Ui.EDGE;
-	private static final int HOUSE_DARK = 0xFF1C1826;
-	/** At home: quiet. */
-	private static final int HOME_ROOF = 0xFF9494BE;
-	private static final int HOME_WALL = 0xFF64648C;
-	/** In someone else's home, or a public place: that is what the Storyteller looks for. */
-	private static final int AWAY_ROOF = GOLD;
-	private static final int AWAY_WALL = 0xFF9A7420;
-
-	/**
-	 * The Storyteller's grimoire: where a player is, while that is somewhere private (a home at night, a public place
-	 * by day), as a little house on the edge of their picture. At home it is a quiet one. In someone else's home it is
-	 * a gold one with that player's face under its roof; in a public place, with the place's first letter.
-	 */
-	private void drawIndoors(GuiGraphicsExtractor g, Snapshot.Seat seat, int index, List<? extends Snapshot.Seat> seats, int ax, int ay, int av, double direction) {
-		String inside = seat.inside();
-		if (inside == null || !seat.isPrivate()) {
-			return;
-		}
-		// On the picture's outer edge, half-way up: clear of the name plate (along its top or bottom) and of the token
-		// (which lies over its inner side); never under the tabs down the screen's edges.
-		int edge = Math.clamp(Math.cos(direction) > 0.2 ? ax + av : ax, circleLeft() + 7, circleRight() - 7);
-		int middle = ay + av / 2;
-		if (inside.equals("home:" + (index + 1))) {
-			pixels(g, HOUSE, edge - 4, middle - 4, HOME_ROOF, HOME_WALL);
-			return;
-		}
-		Snapshot.Seat host = homeSeat(inside, seats);
-		boolean nobodys = inside.startsWith("home:") && (host == null || host.empty());
-		if (av < 22 || nobodys) {
-			// A picture too small to carry more, or the home of a seat nobody sits in: the gold house says "not at
-			// home", the tooltip says where.
-			pixels(g, HOUSE, edge - 4, middle - 4, AWAY_ROOF, AWAY_WALL);
-			return;
-		}
-		int x = edge - 6;
-		int y = middle - 6;
-		pixels(g, HOUSE_WITH_WINDOW, x, y, AWAY_ROOF, AWAY_WALL);
-		if (host == null || !drawFace(g, host, x + 2, y + 4, 8, WHITE)) {
-			// In the window: a public place's first letter (or the host's, where they have no face to show).
-			String name = host == null ? placeName(inside) : host.name();
-			String letter = name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
-			g.centeredText(font, letter, x + 6, y + 4, WHITE);
-		}
-	}
-
-	/** Rows of pixels, one screen pixel each, with a dark edge round them: 'r' and 'w' in the two colours, 'd' and 'o' dark. */
-	private static void pixels(GuiGraphicsExtractor g, String[] rows, int x, int y, int roof, int wall) {
-		for (int pass = 0; pass < 2; pass++) {
-			for (int row = 0; row < rows.length; row++) {
-				String line = rows[row];
-				for (int start = 0; start < line.length(); ) {
-					char c = line.charAt(start);
-					int end = start + 1;
-					while (end < line.length() && line.charAt(end) == c) {
-						end++;
-					}
-					if (c != '.' && pass == 0) {
-						g.fill(x + start - 1, y + row - 1, x + end + 1, y + row + 2, HOUSE_EDGE);
-					} else if (c != '.') {
-						g.fill(x + start, y + row, x + end, y + row + 1, c == 'r' ? roof : c == 'w' ? wall : HOUSE_DARK);
-					}
-					start = end;
-				}
-			}
-		}
-	}
-
-	/** The seat whose home this is ("home:3" is the third seat's), or null: a public place, or no such seat. */
-	private static Snapshot.Seat homeSeat(String place, List<? extends Snapshot.Seat> seats) {
-		if (!place.startsWith("home:")) {
-			return null;
-		}
-		int number = Integer.parseInt(place.substring(5));
-		return number >= 1 && number <= seats.size() ? seats.get(number - 1) : null;
-	}
-
-	/** A place as it is called: "seat 3's home", or a public place by the name the Storyteller gave it. */
-	protected final String placeName(String key) {
-		if (key.startsWith("home:")) {
-			return "seat " + key.substring(5) + "'s home";
-		}
-		String wanted = key.substring(key.indexOf(':') + 1);
-		return state().places().stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
-	}
-
-	/**
-	 * Where a player is, in a few words, while it is somewhere private: "At home", "Inside Kat's home", "Inside
-	 * Graveyard". Null otherwise, and in every grimoire but the Storyteller's (nobody else is told).
-	 */
-	private String whereabouts(Snapshot.Seat seat) {
-		String inside = seat.inside();
-		if (inside == null || !seat.isPrivate()) {
-			return null;
-		}
-		List<? extends Snapshot.Seat> seats = state().seats();
-		if (inside.equals("home:" + (seats.indexOf(seat) + 1))) {
-			return "At home";
-		}
-		Snapshot.Seat host = homeSeat(inside, seats);
-		return host != null && !host.empty() ? "Inside " + host.name() + "'s home" : "Inside " + placeName(inside);
-	}
-
-	/** An empty seat's picture: Minecraft's cushion, like the ones of the circle in the world. */
-	private static ItemStack cushion;
-
-	/** The cushion item, or null while there is none to draw (no world is loaded yet: the item isn't made then). */
-	private static ItemStack cushion() {
-		if (cushion == null && Minecraft.getInstance().level != null) {
-			cushion = new ItemStack(Items.CUSHION.red());
-		}
-		return cushion;
-	}
-
-	/** A cushion as rows of pixels, for when the item can't be drawn: '#' red, '+' its light top, '-' its shadow, 'o' the button. */
-	private static final String[] CUSHION_PIXELS = {
-		"..++++++++..",
-		".++++++++++.",
-		"############",
-		"#####oo#####",
-		"############",
-		"------------",
-		".----------.",
-	};
-
-	private static void drawCushionPixels(GuiGraphicsExtractor g, int cx, int cy, int scale) {
-		int x0 = cx - CUSHION_PIXELS[0].length() * scale / 2;
-		int y0 = cy - CUSHION_PIXELS.length * scale / 2;
-		for (int row = 0; row < CUSHION_PIXELS.length; row++) {
-			for (int col = 0; col < CUSHION_PIXELS[row].length(); col++) {
-				int colour = switch (CUSHION_PIXELS[row].charAt(col)) {
-					case '#' -> 0xFFA82A22;
-					case '+' -> 0xFFCC4A3C;
-					case '-' -> 0xFF6E1812;
-					case 'o' -> 0xFF4A0E0A;
-					default -> 0;
-				};
-				if (colour != 0) {
-					g.fill(x0 + col * scale, y0 + row * scale, x0 + (col + 1) * scale, y0 + (row + 1) * scale, colour);
-				}
-			}
-		}
-	}
-
-	/**
-	 * A seat's picture, where the app shows each player's camera or avatar: the player's face in a dark frame, greyed
-	 * when they are dead and dim while they are away. An empty seat shows a cushion, waiting to be sat on.
-	 */
-	private void drawAvatar(GuiGraphicsExtractor g, Snapshot.Seat seat, int x, int y, int size, boolean alive, boolean hover) {
-		g.fill(x, y, x + size, y + size, 0xC0140E18);
-		g.outline(x - 1, y - 1, size + 2, size + 2, 0xC0000000);
-		g.outline(x, y, size, size, hover ? 0xFFD0B4F4 : 0xFF8A62C0);
-		if (seat.empty()) {
-			ItemStack item = cushion();
-			if (item == null) {
-				drawCushionPixels(g, x + size / 2, y + size / 2, Math.max(1, (size - 8) / 12));
-				return;
-			}
-			float scale = Math.max(1f, (size - 8) / 16f);
-			g.pose().pushMatrix();
-			g.pose().translate(x + size / 2f - 8 * scale, y + size / 2f - 8 * scale);
-			g.pose().scale(scale, scale);
-			g.fakeItem(item, 0, 0);
-			g.pose().popMatrix();
-			return;
-		}
-		// Whole pixels of the skin: the face is 8 pixels wide.
-		int face = Math.max(8, (size - 4) / 8 * 8);
-		int fx = x + (size - face) / 2;
-		int fy = y + (size - face) / 2;
-		// Both at once when both: a dead player's plate can't show that they are away.
-		boolean away = !seat.connected();
-		int tint = !alive ? (away ? 0xFF424242 : 0xFF6E6E6E) : away ? 0xFF9A9A9A : WHITE;
-		if (!drawFace(g, seat, fx, fy, face, tint)) {
-			g.fill(fx, fy, fx + face, fy + face, 0xFF3A3040);
-			drawLines(g, List.of("?"), x + size / 2, y + size / 2 - 4, 1f, 0xFF8A7AA0, false);
-		}
-		// Whoever is talking: the app's orange ring round their picture.
-		TalkingCues.ring(g, x, y, size, TalkingCues.level(seat));
-	}
-
-	/** The player's face from their skin, if the seat has a real Minecraft player; false if there's none. */
-	private boolean drawFace(GuiGraphicsExtractor g, Snapshot.Seat seat, int x, int y, int size, int tint) {
-		UUID uuid = ClientState.uuid(seat.uuid());
-		if (uuid == null) {
-			return false;
-		}
-		drawFace(g, uuid, x, y, size, tint);
-		return true;
-	}
-
-	private void drawFace(GuiGraphicsExtractor g, UUID uuid, int x, int y, int size, int tint) {
-		PlayerSkin skin = null;
-		if (minecraft.getConnection() != null) {
-			PlayerInfo info = minecraft.getConnection().getPlayerInfo(uuid);
-			if (info != null) {
-				skin = info.getSkin();
-			}
-		}
-		PlayerFaceExtractor.extractRenderState(g, skin != null ? skin : DefaultPlayerSkin.get(uuid), x, y, size, tint);
-	}
-
 	// ------------------------------------------------------------ the table, the top bar, the corner
 
 	/** The block each edition's table is laid with; any other script gets the first. */
@@ -1531,7 +1284,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		g.outline(x, y, SELF, SELF, 0xFF8A62C0);
 		UUID corner = cornerPlayer();
 		if (corner != null) {
-			drawFace(g, corner, x + 2, y + 2, SELF - 4, WHITE);
+			Faces.draw(g, corner, x + 2, y + 2, SELF - 4, WHITE);
 			TalkingCues.ring(g, x, y, SELF, TalkingCues.level(corner));
 		}
 		String who = cornerName();
@@ -2059,7 +1812,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (Objects.equals(state().aboutToDie(), id)) {
 			lines.add("Marked for execution");
 		}
-		String where = whereabouts(seat);
+		String where = Houses.whereabouts(state(), seat);
 		if (where != null) {
 			lines.add(where);
 		}
@@ -2145,10 +1898,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Draws centred lines at a scale (1 = normal size). */
-	private void drawLines(GuiGraphicsExtractor g, List<String> lines, int centerX, int y, float scale, int color) {
-		drawLines(g, lines, centerX, y, scale, color, true);
-	}
-
 	private void drawLines(GuiGraphicsExtractor g, List<String> lines, int centerX, int y, float scale, int color, boolean shadow) {
 		g.pose().pushMatrix();
 		g.pose().translate(centerX, y);
@@ -2162,38 +1911,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Shortens text to a width, adding "…". */
 	protected String fit(String text, int maxWidth) {
 		return Ui.fit(text, maxWidth);
-	}
-
-	/** Splits text into at most {@code maxLines} lines at spaces, never inside a word. */
-	protected List<String> wrap(String text, int maxWidth, int maxLines) {
-		List<String> lines = new ArrayList<>();
-		if (text == null || text.isBlank() || maxLines <= 0) {
-			return lines;
-		}
-		StringBuilder line = new StringBuilder();
-		for (String word : text.trim().split("\\s+")) {
-			String candidate = line.isEmpty() ? word : line + " " + word;
-			if (font.width(candidate) <= maxWidth) {
-				line.setLength(0);
-				line.append(candidate);
-			} else {
-				if (!line.isEmpty()) {
-					lines.add(line.toString());
-				}
-				line.setLength(0);
-				line.append(word);
-			}
-		}
-		if (!line.isEmpty()) {
-			lines.add(line.toString());
-		}
-		if (lines.size() > maxLines) {
-			List<String> kept = new ArrayList<>(lines.subList(0, maxLines));
-			kept.set(maxLines - 1, kept.get(maxLines - 1) + " " + String.join(" ", lines.subList(maxLines, lines.size())));
-			lines = kept;
-		}
-		lines.replaceAll(l -> fit(l, maxWidth));
-		return lines;
 	}
 
 	static int logColour(String kind) {
