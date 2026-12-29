@@ -470,6 +470,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     game is over, every grimoire shows who they truly were, with the character they held as a smaller icon.
     (`Game.characterOf`, `Game.sideToTell`, `Game.isGivenAsAToken`, `RoleDefinition.isNamedBy`,
     `TokenEffect.MARIONETTE`, `Snapshots.revealed`)
+91. **A vote can count for more or less than one** by a token beside the voter: three with the Bureaucrat's *3 Votes*,
+    one fewer with the Thief's *Negative Vote*, and with both three fewer; two with the God of Ug's *Hat*. The count
+    goes on from what it had come to, on the clock, over the voters' heads and in every grimoire, and can go below
+    nothing; until the hand has passed a voter nothing says that theirs is different. The token counts for nothing
+    once every player with its character is dead, poisoned or drunk; a Traveller who leaves takes the tokens of their
+    character along. An exile is no matter of abilities: there every hand is one vote. Any token of such a character
+    does it, whatever its words, as in the app. (`Game.votesOf`, `Game.runningCount`, `Game.travellerLeaves`)
 92. **A game can have no Demon among its players.** Starting one is a warning, like any other number that is unusual (the
     Atheist's game). *The Demon is dead* is proposed only where there has been one, who died or became someone else; and
     with none, two players left alive are still evil's win. **Lil' Monsta** is in play and nobody's: one more Minion is

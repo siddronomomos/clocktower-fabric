@@ -27,8 +27,9 @@ The grimoire is laid out like the table of the game, and like the online app for
   end of their row of tokens, towards the middle. Click it and choose the token. (It isn't in the Storyteller's menus.)
 - **The middle** shows the script, the phase, the day's timer, who is marked for execution, and the voting clock, drawn
   with the same slender hands and gear as the clock in the world: the grey hand points at the nominator, the gold hand
-  at the nominee, then goes round while the votes are counted. Each counted voter gets a green number (1, 2, 3 ...);
-  the nominee's token carries a skull, and a raised hand shows as a hand on the token's corner.
+  at the nominee, then goes round while the votes are counted. Each counted voter gets a green number (1, 2, 3 ...),
+  what the vote has come to with them; the nominee's token carries a skull, and a raised hand shows as a hand on the
+  token's corner.
 - **A vote is run from a box under the clock**, as in the app: *Majority is N votes*, who nominated whom, and the hands
   so far. The Storyteller's box has **Countdown** (the clock, after a countdown), **Start** (the clock, at once),
   **Count now** (no clock) and **Cancel vote**. A player's has their two hands: **Down** and **Up**. The box is as wide

@@ -48,7 +48,7 @@ class ShowTagsTest {
 		// (The mod's own is on everything it summons, so that closing the game clears all of it away.)
 		List<Stage.SeatView> seats = new ArrayList<>();
 		for (int id = 1; id <= 7; id++) {
-			seats.add(new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, 0));
+			seats.add(new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, null));
 		}
 		Stage.SeatView seat = seats.get(1);
 		Stage.View view = new Stage.View(seats, null, "");

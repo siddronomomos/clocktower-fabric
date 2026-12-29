@@ -45,7 +45,7 @@ class SquareClockTest {
 	private static List<Stage.SeatView> seats() {
 		List<Stage.SeatView> seats = new ArrayList<>();
 		for (int id = 1; id <= 5; id++) {
-			seats.add(new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, 0));
+			seats.add(new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, null));
 		}
 		return seats;
 	}

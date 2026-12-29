@@ -13,13 +13,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * What a few characters bring to the game's own tools, from the Storyteller's screen to everyone's: the box of characters
- * with some in it twice or handed to nobody, and tokens everyone sees.
+ * What a few characters bring to the game's own tools, from the Storyteller's screen to everyone's: votes that count for
+ * more, the box of characters with some in it twice or handed to nobody, and tokens everyone sees.
  */
 class SpecialFeaturesTest {
 	private SeatedGame t;
@@ -27,6 +28,31 @@ class SpecialFeaturesTest {
 	@BeforeEach
 	void aSquare() {
 		t = SeatedGame.of("tb", "washerwoman", "poisoner", "chef", "imp", "empath", "monk", "saint");
+	}
+
+	// ------------------------------------------------------------ votes
+
+	@Test
+	void theNumbersGoOnFromWhatTheVoteHadComeToOnEveryScreen() {
+		t.act(new Action.AddToken(2, "Negative Vote", "thief"));
+		t.act(new Action.AddToken(5, "3 Votes", "bureaucrat"));
+		t.act(new Action.Next());
+		t.act(new Action.Nominate(3, 1));
+		for (int voter : List.of(2, 5, 6)) {
+			t.controller().vote(t.players().get(voter - 1), true);
+		}
+		assertEquals(0, t.state().vote().counted(), "nothing says so before it is counted");
+		t.act(new Action.StartClock(true));
+		int each = t.controller().settings().vote().ticksPerPlayer();
+		t.ticks(each + 1);
+		assertEquals(Map.of(2, -1), t.stateOf(3).voteCounts());
+		assertEquals(-1, t.stateOf(3).vote().counted());
+		t.ticks(3 * each);
+		assertEquals(Map.of(2, -1, 5, 2), t.state().voteCounts());
+		t.ticks(400);
+		assertNull(t.state().vote());
+		assertEquals(Map.of(2, -1, 5, 2, 6, 3), t.stateOf(1).voteCounts(), "they stay until the next nomination");
+		assertTrue(t.chat().received(t.player(1), "Notch received 3 votes (4 needed). Nobody is about to die."));
 	}
 
 	// ------------------------------------------------------------ the bag

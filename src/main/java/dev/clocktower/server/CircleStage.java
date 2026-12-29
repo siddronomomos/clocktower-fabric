@@ -233,7 +233,7 @@ public final class CircleStage implements Stage {
 		int count = view.seats().size();
 		for (int i = 0; i < count; i++) {
 			SeatView seat = view.seats().get(i);
-			if (shownNumbers.getOrDefault(seat.seatId(), 0) != seat.voteNumber()) {
+			if (!Objects.equals(shownNumbers.get(seat.seatId()), seat.voteNumber())) {
 				run(entity("ct_count", seat.seatId()) + " {text:" + countText(seat) + "}");
 				shownNumbers.put(seat.seatId(), seat.voteNumber());
 			}

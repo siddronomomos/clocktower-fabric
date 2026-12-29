@@ -25,7 +25,7 @@ class RecordingStageTest {
 	}
 
 	private static Stage.SeatView seat(int id) {
-		return new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, 0);
+		return new Stage.SeatView(id, new UUID(0, id), "Player" + id, true, true, false, false, null);
 	}
 
 	@Test

@@ -840,10 +840,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	}
 
 	/**
-	 * The open vote: who nominated whom, raised hands, the hands the clock has locked in, and the clock, so screens can
-	 * draw its hand. For a player, their own hand too.
+	 * The open vote: who nominated whom, raised hands, the hands the clock has locked in and what they came to, and the
+	 * clock, so screens can draw its hand. For a player, their own hand too.
 	 */
-	record Vote(Nomination.Kind kind, int nominator, int nominee, List<Integer> hands, List<Integer> locked,
+	record Vote(Nomination.Kind kind, int nominator, int nominee, List<Integer> hands, List<Integer> locked, int counted,
 	            Clock clock, boolean myHand, boolean canVote, boolean myVoteLocked) {
 		public Vote {
 			hands = copy(hands);

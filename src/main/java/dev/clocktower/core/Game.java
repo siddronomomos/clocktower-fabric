@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -514,7 +515,10 @@ public final class Game {
 			currentVote.lower(seatId);
 		}
 		seats.remove(seat);
-		tokens.removeIf(t -> t.seatId() == seatId);
+		// The tokens beside them go with them, and those of their character, unless somebody else has it too.
+		String theirs = seat.trueRole().id();
+		boolean isAnothers = seats.stream().anyMatch(other -> other.hasRole() && other.trueRole().id().equals(theirs));
+		tokens.removeIf(t -> t.seatId() == seatId || !isAnothers && t.sourceRoleId().equals(theirs));
 		nameEmptySeats();
 		if (Objects.equals(aboutToDieSeatId, seatId)) {
 			aboutToDieSeatId = null;
@@ -1351,12 +1355,57 @@ public final class Game {
 		return currentVote != null && currentVote.kind() == Nomination.Kind.EXILE;
 	}
 
+	/**
+	 * What a raised hand counts for: one vote, or as many as the tokens beside its player make of it (the Bureaucrat's
+	 * three, the Thief's one fewer; with both, three fewer). Each does so while its character's ability works. An exile is
+	 * no matter of abilities: there every hand is one vote.
+	 */
+	private int votesOf(Nomination vote, int voterSeatId) {
+		if (vote.kind() == Nomination.Kind.EXILE) {
+			return 1;
+		}
+		return remindersOn(voterSeatId).stream().map(ReminderToken::sourceRoleId).distinct().filter(this::hasItsAbility)
+			.map(this::characterOf).flatMap(Optional::stream).flatMap(role -> role.specials().stream())
+			.filter(special -> special.kind() == SpecialFeature.Kind.VOTE_COUNTS_AS)
+			.mapToInt(special -> Integer.parseInt(special.value())).reduce(1, (votes, times) -> votes * times);
+	}
+
+	/**
+	 * Whether the tokens of a character do what they say: not once every player with it is dead, drunk or poisoned. (With
+	 * nobody who has it they do: a Fabled's or a Loric's, and one the Storyteller has put down of their own accord.)
+	 */
+	private boolean hasItsAbility(String roleId) {
+		return atWork(roleId).isPresent() || seats.stream().noneMatch(seat -> seat.hasRole() && seat.trueRole().id().equals(roleId));
+	}
+
+	/**
+	 * What the open vote has come to with each voter the clock has counted, in the order it passed them: 1, 2, 3 ..., or
+	 * more or fewer at a time where a token beside them says so.
+	 */
+	public Map<Integer, Integer> runningCount() {
+		Nomination vote = requireVoteInProgress();
+		Map<Integer, Integer> count = new LinkedHashMap<>();
+		int votes = 0;
+		for (int voter : vote.lockedHands()) {
+			if (vote.raisedHands().contains(voter)) {
+				votes += votesOf(vote, voter);
+				count.put(voter, votes);
+			}
+		}
+		return count;
+	}
+
+	/** The votes the clock has counted so far in the open vote. */
+	public int votesCounted() {
+		return runningCount().values().stream().reduce(0, (before, now) -> now);
+	}
+
 	/** Counts the current vote and applies the result. */
 	public VoteResult closeVote() {
 		Nomination vote = requireVoteInProgress();
 		Seat nominee = seat(vote.nomineeSeatId());
 		int threshold = currentThreshold();
-		int votes = vote.raisedHands().size();
+		int votes = vote.raisedHands().stream().mapToInt(voter -> votesOf(vote, voter)).sum();
 		VoteResult.Outcome outcome;
 
 		currentVote = null;

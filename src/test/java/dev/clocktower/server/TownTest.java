@@ -119,7 +119,7 @@ class TownTest {
 	@Test
 	void aTeleportOfTheTownsOwnThatLandsLateIsNotLeavingButAJumpOfTheirOwnIs() {
 		UUID p1 = player1GoesHome();
-		Stage.SeatView seat1 = new Stage.SeatView(1, p1, "Player1", true, true, false, false, 0);
+		Stage.SeatView seat1 = new Stage.SeatView(1, p1, "Player1", true, true, false, false, null);
 		assertEquals("You're with Player1.", town.visit(storyteller, game.seats().getFirst(), seat1));
 		assertEquals(Optional.of("home:1"), town.insideOf(storyteller), "with them at once");
 		assertEquals(voice.groupOf(p1), voice.groupOf(storyteller));
@@ -242,7 +242,7 @@ class TownTest {
 		stand(p1, 60.5, 60.5);
 		town.tick(storyteller);
 		game.claimSeat(seat1.id(), p1.toString(), "Player1");
-		town.arrives(p1, seat1, new Stage.SeatView(1, p1, "Player1", true, true, false, false, 0));
+		town.arrives(p1, seat1, new Stage.SeatView(1, p1, "Player1", true, true, false, false, null));
 		town.tick(storyteller);
 		assertEquals(Optional.of("home:1"), town.insideOf(p1), "everyone is at home: so are they, where they stand (no home spot)");
 		assertEquals("Seat 1's home (Player1)", voice.groupName(p1));

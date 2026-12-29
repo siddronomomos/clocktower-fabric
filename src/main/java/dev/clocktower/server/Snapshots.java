@@ -367,7 +367,7 @@ public final class Snapshots {
 			&& !vote.isLocked(viewer.id());
 		boolean myVoteLocked = viewer != null && vote.isLocked(viewer.id());
 		return new Snapshot.Vote(vote.kind(), vote.nominatorSeatId(), vote.nomineeSeatId(), List.copyOf(vote.raisedHands()),
-			List.copyOf(vote.lockedHands()), hand, myHand, canVote, myVoteLocked);
+			List.copyOf(vote.lockedHands()), session.game.votesCounted(), hand, myHand, canVote, myVoteLocked);
 	}
 
 	// ------------------------------------------------------------ parts

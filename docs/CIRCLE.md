@@ -88,7 +88,7 @@ the first world that is opened, once.)
 | The same, and beside "☠ Dead" a purple vote token | The same, and the purple vote token on the shroud | Dead, and that one vote is spent. The token comes by itself when they use the vote |
 | Glowing red cushion, "⚖ Marked for execution" | Red double outline, ⚖ badge, line in the middle | The player who will be executed at the end of the day if nothing changes |
 | "✋ Hand raised" | Yellow ✋ badge | Hand up in the current vote (not counted yet) |
-| A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... It stays until the next nomination or the end of the day |
+| A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... A vote that counts for more or less (a Bureaucrat's, a Thief's) takes the number on by as many. It stays until the next nomination or the end of the day |
 | | "N" badge | The nominee |
 
 **The sky.** When the game goes to the night, the sun goes down over everyone in the game (the Storyteller, the players
@@ -107,8 +107,8 @@ they see it again when the game is closed.
    seated and kept seated, and the nomination timer starts (5 minutes by default). Recording a nomination during the
    discussion also opens nominations. When the nomination time is up, a bell rings. A later nomination is still possible,
    but asks the Storyteller to confirm.
-3. **Dusk.** The Storyteller presses **Dusk: execute <name>** (or **Dusk (no execution)**). The player marked for
-   execution, if any, is executed with the animation, and the night begins.
+3. **Dusk.** The Storyteller presses **Dusk** (**Dusk: execute <name>** once a player is marked for execution). That
+   player, if there is one, is executed with the animation, and the night begins.
 
 **Set timer…** changes the time left of the current part: minutes like `5` or `2:30`, or `0` for no time limit.
 

@@ -22,6 +22,8 @@
   "scarletwoman": {"kind": "inheritDemon", "minAlive": "5"},
   "baron": {"kind": "setup", "outsiders": "2"},
   "imp": {"kind": "demonKill", "selfKillPasses": "true"},
+  "bureaucrat": {"kind": "mark", "token": "3 Votes"},
+  "thief": {"kind": "mark", "token": "Negative Vote"},
 
   "clockmaker": {"kind": "demonMinionDistance"},
   "dreamer": {"kind": "goodOrEvilCharacter"},

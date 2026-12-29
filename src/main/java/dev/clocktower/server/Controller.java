@@ -2840,11 +2840,10 @@ public final class Controller {
 		Nomination vote = game.currentVote().orElse(null);
 		// A hand is up for the vote, or (when there is none) because they want to speak.
 		boolean raised = vote != null ? vote.raisedHands().contains(seat.id()) : session.day.wantsToSpeak(seat.id());
-		int counted = session.day.voteNumbers().getOrDefault(seat.id(), 0);
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
 		return new Stage.SeatView(seat.id(), body, seat.name(), seen.alive(), seen.hasGhostVote(),
-			Objects.equals(town.aboutToDie(), seat.id()), raised, counted);
+			Objects.equals(town.aboutToDie(), seat.id()), raised, session.day.voteNumbers().get(seat.id()));
 	}
 
 	private List<Stage.SeatView> seatViews() {
@@ -2857,9 +2856,8 @@ public final class Controller {
 		Stage.ClockView clock = null;
 		VoteClock c = session.day.voteClock();
 		if (c != null) {
-			int counted = game.currentVote().map(v -> (int) v.raisedHands().stream().filter(v::isLocked).count()).orElse(0);
-			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(), counted,
-				game.townView().votesNeeded());
+			clock = new Stage.ClockView(c.fromSeat(), c.toSeat(), c.moveTicks() + c.pauseTicks(), c.moveTicks(), c.countdownLeft(),
+				game.currentVote().isPresent() ? game.votesCounted() : 0, game.townView().votesNeeded());
 		}
 		String centre = switch (game.publicPhase()) {
 			case SETUP -> "";

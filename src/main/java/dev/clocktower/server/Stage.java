@@ -20,13 +20,14 @@ public interface Stage {
 	/**
 	 * One seat as the whole table can see it. Nothing secret.
 	 *
-	 * @param voteNumber when the voting clock counted this player's raised hand, the count it
-	 *                   reached with them (1 for the first vote, 2 for the second ...); 0 otherwise
+	 * @param voteNumber when the voting clock counted this player's raised hand, the count it reached with them (1 for
+	 *                   the first vote, 2 for the second ...; it can be 0 or less, with a vote that takes one away);
+	 *                   null otherwise
 	 */
 	record SeatView(int seatId, UUID player, String name, boolean alive, boolean ghostVote, boolean marked,
-	                boolean handRaised, int voteNumber) {
+	                boolean handRaised, Integer voteNumber) {
 		public boolean voteCounted() {
-			return voteNumber > 0;
+			return voteNumber != null;
 		}
 	}
 

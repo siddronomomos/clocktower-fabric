@@ -9,7 +9,6 @@ import dev.clocktower.core.VoteClock;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.DayTimer.Part;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -170,7 +169,7 @@ final class Day {
 			if (clock.countdownLeft() > 0) {
 				return new Controller.Bar("Vote on " + nominee + " in " + clock.countdownLeft(), 1f, "vote");
 			}
-			int counted = (int) vote.raisedHands().stream().filter(vote::isLocked).count();
+			int counted = game.votesCounted();
 			int size = Math.max(1, clock.order().size());
 			return new Controller.Bar("Vote on " + nominee + ": " + counted + " vote" + (counted == 1 ? "" : "s") + ", "
 				+ game.townView().votesNeeded() + " needed", 1f - Math.min(size, clock.index()) / (float) size, "vote");
@@ -193,21 +192,11 @@ final class Day {
 	}
 
 	/**
-	 * The number above each voter the clock counted (1 for the first raised hand it passed, 2 for the next ...): in the
-	 * vote being counted, or the last one counted, until the next vote or the end of the day.
+	 * The number above each voter the clock counted: what the vote had come to with them ({@link Game#runningCount}), in
+	 * the vote being counted, or the last one counted, until the next vote or the end of the day.
 	 */
 	Map<Integer, Integer> voteNumbers() {
-		return game.currentVote().map(Day::numbers).orElse(asItWas != null ? asItWas.count() : lastCount);
-	}
-
-	private static Map<Integer, Integer> numbers(Nomination vote) {
-		Map<Integer, Integer> numbers = new LinkedHashMap<>();
-		for (int seatId : vote.lockedHands()) {
-			if (vote.raisedHands().contains(seatId)) {
-				numbers.put(seatId, numbers.size() + 1);
-			}
-		}
-		return numbers;
+		return game.currentVote().isPresent() ? game.runningCount() : asItWas != null ? asItWas.count() : lastCount;
 	}
 
 	/** Whether a player's hand is up to speak. */
@@ -430,7 +419,7 @@ final class Day {
 					events.add(new Event.Locked(l.seatId(), l.counted()));
 				}
 				case VoteClock.Event.Finished f -> {
-					lastCount = numbers(vote);
+					lastCount = game.runningCount();
 					clock = null;
 					game.closeVote();
 					events.add(new Event.Counted());

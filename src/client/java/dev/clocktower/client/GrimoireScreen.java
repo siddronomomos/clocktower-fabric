@@ -498,8 +498,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/**
-	 * A vote's two lines: the majority it needs, and who nominated whom with the hands that count so far, kept in its
-	 * parts (where the line is too long, it is the names that are cut: see nominationLine).
+	 * A vote's two lines: the majority it needs, and who nominated whom with the hands that are up, or the votes the
+	 * clock has counted, kept in its parts (where the line is too long, it is the names that are cut: see nominationLine).
 	 */
 	private record VoteLines(String majority, String nominator, String verb, String nominee, String hands) {
 		/** The second line, whole. */
@@ -510,21 +510,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	private VoteLines voteLines(Snapshot state, Snapshot.Vote vote) {
 		int threshold = state.threshold();
-		Snapshot.Clock clock = vote.clock();
 		boolean exile = vote.kind() == Nomination.Kind.EXILE;
-		int votes = 0;
-		Set<Integer> locked = new HashSet<>(vote.locked());
-		List<Integer> hands = vote.hands();
-		for (int raised : hands) {
-			if (clock == null || locked.contains(raised)) {
-				votes++;
-			}
-		}
 		return new VoteLines("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"),
 			seatName(vote.nominator()),
 			exile ? " exiles " : " nominated ",
 			seatName(vote.nominee()),
-			"  ✋ " + (clock == null ? hands.size() : votes));
+			"  ✋ " + (vote.clock() == null ? vote.hands().size() : vote.counted()));
 	}
 
 	/**
@@ -1142,7 +1133,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.centeredText(font, "☠", x + 3, y + size - 11, WHITE);
 			}
 			// The clock's count: the number it reached with each voter, kept until the next nomination.
-			int number = state.voteCounts().getOrDefault(id, 0);
+			Integer number = state.voteCounts().get(id);
 			// (These are on the token's top right corner. On a table so small that the vote's box lies over that
 			// corner, they are on the top left one, or, with the box over both, on the bottom right one: whose hand
 			// is up is never under the box.)
@@ -1157,7 +1148,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 					vy = leftY;
 				}
 			}
-			if (number > 0) {
+			if (number != null) {
 				countBadge(g, vx + 2, vy, number);
 			} else if (locked.contains(id)) {
 				badge(g, vx + 3, vy + 2, "–", 0xFF505050);

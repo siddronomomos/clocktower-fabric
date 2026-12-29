@@ -33,7 +33,7 @@ class ShowsPlayingTest {
 	}
 
 	private static SeatView seat(int id, boolean alive) {
-		return new SeatView(id, player(id), "Player" + id, alive, true, false, false, 0);
+		return new SeatView(id, player(id), "Player" + id, alive, true, false, false, null);
 	}
 
 	/** Seven seats, Player1 to Player7, the ones named dead. */
@@ -255,7 +255,7 @@ class ShowsPlayingTest {
 	@Test
 	void aSeatWithNoPlayerHasAStandInAndNobodyToSeatAfterwards() {
 		List<SeatView> offline = new ArrayList<>(seats());
-		offline.set(5, new SeatView(6, null, "Player6", true, true, false, false, 0));
+		offline.set(5, new SeatView(6, null, "Player6", true, true, false, false, null));
 		place(PLACED, offline);
 		tickUntil(3);
 		List<SeatView> condemned = new ArrayList<>(offline);
@@ -462,7 +462,7 @@ class ShowsPlayingTest {
 		// A substitute takes seat 5 while the first execution plays; then the second is handed over.
 		UUID substitute = new UUID(0, 50);
 		List<SeatView> substituted = new ArrayList<>(seats(2, 3));
-		substituted.set(4, new SeatView(5, substitute, "Substitute", true, true, false, false, 0));
+		substituted.set(4, new SeatView(5, substitute, "Substitute", true, true, false, false, null));
 		handOver(substituted, executed(3, ExecutionStyle.AXE));
 		commands.clear();
 		tickUntil(handedOver + Execution.END + 1);

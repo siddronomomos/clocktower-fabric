@@ -72,6 +72,7 @@ The mod uses these:
 | `signal` | `grimoire` | | The player can be shown the Grimoire |
 | `signal` | `card` | the card's words | A card only this character is shown, in orange in the Storyteller's message |
 | `signal` | `player` | the answer's words | An answer only this character has, in orange on the player's screen |
+| `vote` | `multiplier` | a whole number | A vote for an execution counts this many times for whoever has one of its tokens beside them, while its ability works |
 | `reminder` | `public` | | Everyone sees its tokens |
 | `reveal` | `replace-character` | | The first of its `remindersGlobal` says that whoever it lies beside is truly this character (but not beside a Demon) |
 | `selection` | `bag-disabled` | | It can be chosen for a game, but nobody is dealt it: one more Townsfolk is, or for a Demon one more Minion |

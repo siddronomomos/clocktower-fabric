@@ -4,7 +4,7 @@ package dev.clocktower.core;
  * The outcome of closing a vote.
  *
  * @param nomination the nomination that was voted on
- * @param votes      how many hands were raised
+ * @param votes      how many votes the raised hands came to
  * @param threshold  how many were needed (an execution: half the living players, rounded up; an exile: half of all)
  * @param outcome    what the vote did
  */
