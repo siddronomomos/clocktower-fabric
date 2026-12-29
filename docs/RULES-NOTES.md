@@ -196,6 +196,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - acting twice in a night
     - a player choosing themselves when they normally can't
     - a dead target where a living one is normal
+    - executing somebody who wouldn't normally die of it
 
     Things that can't make sense stay errors: a vote already in progress, the wrong number of choices, or killing
     someone already dead. The grimoire's menus leave out what would only be such an error just then (executing someone
@@ -341,8 +342,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
       left to the Storyteller.
     - A kill that an ability stands in the way of is suggested all the same, with the reason beside it: a token that
       protects (the Monk's against the Demon, the Innkeeper's against any death that night), the Soldier, the Mayor
-      (whose death may be someone else's: who is the Storyteller's call), a sober Sailor, the Fool's first death, a
-      Tea Lady's good neighbour. The same reasons, and a Devil's Advocate's token, are a warning before an execution.
+      (whose death may be someone else's: who is the Storyteller's call), a sober Sailor, the Fool's first death, a Tea
+      Lady's good neighbour, and by day the Vizier. The same reasons, and a Devil's Advocate's token, are a warning
+      before an execution.
     - The Mayor's win is suggested as night falls, after a day with no execution and exactly three players alive,
       Travellers among them.
     - A Townsfolk who nominates the Virgin is executed on the Storyteller's click: it is the day's execution, and the
@@ -495,4 +497,6 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     both. With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are
     chosen by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)
 98. **What the Preacher takes comes back** when the Preacher dies, or is drunk or poisoned: the *No Ability* token keeps
-    a Minion from their ability only while the Preacher's own works. (`Game.abilityIsBroken`)
+    a Minion from their ability only while the Preacher's own works. By their official jinxes a **Vizier** who has lost
+    theirs to the Preacher or the Courtier still can't die by day; but one who babysits Lil' Monsta dies when executed.
+    (`Game.abilityIsBroken`, `PassiveAbilities.safeByDay`)

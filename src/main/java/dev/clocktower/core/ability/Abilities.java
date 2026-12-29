@@ -142,6 +142,8 @@ public final class Abilities {
 			PassiveAbilities::setup, new Param("outsiders", ParamType.INT, null));
 		kind("safeFromDemon", "The Demon can't kill you.",
 			PassiveAbilities::safeFromDemon);
+		kind("safeByDay", "You can't die by day.",
+			PassiveAbilities::safeByDay);
 		kind("noExecutionWins", "If a day ends with no execution and only so many players alive, your team wins.",
 			PassiveAbilities::noExecutionWins, new Param("alive", ParamType.INT, "3"), new Param("bounce", ParamType.BOOL, "false"));
 		kind("neighboursCantDie", "If both your living neighbours are good, they can't die.",

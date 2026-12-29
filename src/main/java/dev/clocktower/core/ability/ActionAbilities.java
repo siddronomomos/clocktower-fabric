@@ -765,7 +765,7 @@ final class ActionAbilities {
 				Seat nominator = ctx.game().seat(nomination.nominatorSeatId());
 				if (killsNominator && nomination.kind() == Nomination.Kind.EXECUTION && ctx.owner().isAlive() && !ctx.broken() && !lost(ctx)
 					&& nominator.isAlive() && ctx.hasToken(nominator, token)) {
-					ctx.suggestKill(nominator, DeathCause.DAY_KILL, token);
+					ctx.suggestKillUnlessSpared(nominator, DeathCause.DAY_KILL, false, token);
 				}
 			}
 
@@ -847,7 +847,7 @@ final class ActionAbilities {
 				Seat target = targets.getFirst();
 				boolean hit = !ctx.broken() && ctx.game().reallyAlive(target) && ctx.game().isTheDemon(target);
 				if (hit) {
-					ctx.suggestKill(target, DeathCause.DAY_KILL, "they are the Demon");
+					ctx.suggestKillUnlessSpared(target, DeathCause.DAY_KILL, false, "they are the Demon");
 					return ctx.effect(target.name() + " is the Demon and would die.");
 				}
 				return ctx.effect(target.name() + " is not the Demon; nothing would happen.");
@@ -879,7 +879,7 @@ final class ActionAbilities {
 					if (executed) {
 						ctx.suggest("Execute " + nominator.name() + " (" + why + ")", new Suggestion.Execute(nominator.id(), nomination.id()));
 					} else {
-						ctx.suggestKill(nominator, DeathCause.DAY_KILL, why);
+						ctx.suggestKillUnlessSpared(nominator, DeathCause.DAY_KILL, false, why);
 					}
 				} else if (type == null) {
 					ctx.game().tellStoryteller(ctx.label() + " was nominated for the first time by a good player; nothing happens.");

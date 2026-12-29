@@ -10,6 +10,8 @@ import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Caveats;
+import dev.clocktower.core.NightOrder;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.RuleWarning;
@@ -318,6 +320,18 @@ class OfficialNightTest {
 		t.next().next();
 		assertEquals(new AbilityRunner.Wake(false, "dead"), t.runner().wakeTonight(5), "the Poisoner is dead");
 		assertTrue(t.runner().wakeTonight(2).wakes(), "the Imp wakes");
+	}
+
+	/** The mod only flags what would kill them by day: their step, on which they are announced, is the Storyteller's to do. */
+	@Test
+	void theViziersStepIsThereToBeDoneOnTheFirstNight() {
+		Table t = Table.of("washerwoman", "vizier", "chef", "imp", "empath");
+		t.game().setNightOrderSheet(ServerData.builtInOnly().nightOrder());
+		t.start();
+		NightStep announced = NightOrder.tonight(t.game()).stream().filter(step -> step.label().equals("Vizier (P2)")).findFirst().orElseThrow();
+		assertEquals(AbilityRunner.Wake.YES, t.runner().wakeTonight(announced));
+		t.game().kill(2, DeathCause.NIGHT_KILL);
+		assertEquals(new AbilityRunner.Wake(false, "dead"), t.runner().wakeTonight(announced));
 	}
 
 	@Test

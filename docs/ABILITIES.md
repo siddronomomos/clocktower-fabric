@@ -102,6 +102,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `inheritDemon` | minAlive = 5 | If the Demon dies with at least that many players alive (counting the Demon, not Travellers), you become the Demon, before any other Minion. Telling you is the next suggestion. |
 | `setup` | **outsiders** | The expected setup has that many more Outsiders and fewer Townsfolk (negative for fewer Outsiders, never fewer than none). |
 | `safeFromDemon` | | The Demon's kill on you is flagged (the Soldier). |
+| `safeByDay` | | Your execution is flagged, and any other death an ability would have you die by day (not one the Storyteller gives by hand). By the official jinxes also while the Preacher or the Courtier has your ability, but not your execution while you babysit Lil' Monsta. Your steps of the night are the Storyteller's own (the Vizier). |
 | `noExecutionWins` | alive = 3, bounce = false | If a day ends with no execution and exactly that many players alive (Travellers count), your team's win is suggested as night falls. With `bounce`, a kill on you at night is flagged: who dies is the Storyteller's call (the Mayor). |
 | `neighboursCantDie` | | While both your living neighbours are good, a kill or an execution of either is flagged (the Tea Lady). |
 | `survivesOnce` | token = No Ability | The first time you would die is flagged, and beside the kill is your token, which says the ability is spent: one or the other. With the token beside you, you die like anyone (the Fool). |
@@ -125,6 +126,9 @@ the official reminder.
 | Trouble Brewing | 21 of 22: Washerwoman, Librarian, Investigator, Chef, Empath, Fortune Teller, Undertaker, Monk, Ravenkeeper, Virgin, Slayer, Soldier, Mayor, Butler, Drunk, Saint, Poisoner, Spy, Scarlet Woman, Baron, Imp; and, of its Travellers, the Bureaucrat and the Thief | Recluse |
 | Bad Moon Rising | 20 of 25: Grandmother, Sailor, Chambermaid, Exorcist, Innkeeper, Gambler, Courtier, Professor, Minstrel, Tea Lady, Fool, Moonchild, Godfather, Devil's Advocate, Assassin, Mastermind, Zombuul, Pukka, Shabaloth, Po | Gossip, Pacifist, Goon, Tinker, Lunatic |
 | Sects & Violets | 22 of 25: Clockmaker, Dreamer, Snake Charmer, Mathematician, Flowergirl, Town Crier, Oracle, Seamstress, Philosopher, Juggler, Sage, Sweetheart, Klutz, Barber, Evil Twin, Witch, Cerenovus, Pit-Hag, Fang Gu, Vigormortis, Vortox, No Dashii | Savant, Artist, Mutant |
+
+Of the other official characters the mod works out that the **Vizier** can't die by day (see
+[RULES-NOTES.md](RULES-NOTES.md) #98).
 
 **Why those are by hand.** Their abilities are the Storyteller's own judgment, with nothing for the mod to work out:
 how the Recluse registers (the helper names them over every answer); whether the Gossip spoke true, and who dies of

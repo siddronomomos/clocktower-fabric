@@ -1,12 +1,15 @@
 package dev.clocktower.core.ability;
 
+import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.Phase;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Abilities that react on their own: setup changes, drunkenness, and reactions
@@ -89,6 +92,32 @@ final class PassiveAbilities {
 			@Override
 			public Optional<String> spares(AbilityContext ctx, Seat victim, DeathCause cause, boolean byDemon) {
 				return byDemon && victim.id() == ctx.owner().id() ? Optional.of(ctx.role().name()) : Optional.empty();
+			}
+		};
+	}
+
+	/**
+	 * Vizier: whatever would kill them by day, an execution too, is flagged. By their jinxes also when the Preacher or the
+	 * Courtier has taken their ability; but not their execution while they are the Demon (Lil' Monsta's babysitter).
+	 */
+	static Ability safeByDay(Abilities.Settings s) {
+		Set<String> jinxed = Set.of(CharacterIds.PREACHER, CharacterIds.COURTIER);
+		return new Ability() {
+			@Override
+			public Optional<String> spares(AbilityContext ctx, Seat victim, DeathCause cause, boolean byDemon) {
+				boolean dies = cause == DeathCause.EXECUTION && ctx.game().isTheDemon(ctx.owner());
+				return ctx.game().phase() == Phase.DAY && victim.id() == ctx.owner().id() && !dies ? Optional.of(ctx.role().name()) : Optional.empty();
+			}
+
+			@Override
+			public boolean sparesThoughBroken(AbilityContext ctx) {
+				return ctx.game().remindersOn(ctx.owner().id()).stream()
+					.anyMatch(token -> token.effect().breaksAbility() && jinxed.contains(token.sourceRoleId()) && ctx.game().doesWhatItSays(token));
+			}
+
+			@Override
+			public boolean onlyFlags() {
+				return true;
 			}
 		};
 	}

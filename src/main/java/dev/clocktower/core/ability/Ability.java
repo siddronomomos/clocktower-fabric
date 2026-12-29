@@ -88,6 +88,16 @@ public interface Ability {
 		return Optional.empty();
 	}
 
+	/** Whether it {@linkplain #spares spares} even while it doesn't work (the Vizier's, by their jinxes with whoever took it). */
+	default boolean sparesThoughBroken(AbilityContext ctx) {
+		return false;
+	}
+
+	/** True if the mod only flags things by this ability: its steps of the night are the Storyteller's, as for one the mod doesn't know. */
+	default boolean onlyFlags() {
+		return false;
+	}
+
 	/**
 	 * What the Storyteller might do instead of a kill this ability {@linkplain #spares spares} the player from (the
 	 * Fool's "No Ability" token): offered beside the kill, and applying one drops the other.

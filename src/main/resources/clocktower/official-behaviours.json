@@ -1,5 +1,5 @@
 {
-  "_comment": "Clocktower's own data: which built-in behaviour (docs/ABILITIES.md) runs each official character of the three base editions, so the night helper can work out the true information. Characters not listed are run by the Storyteller by hand. A behaviour in config/clocktower/botc/roles.json wins over this.",
+  "_comment": "Clocktower's own data: which built-in behaviour (docs/ABILITIES.md) runs each official character of the three base editions, and the few others the mod has something for, so the night helper can work out the true information. Characters not listed are run by the Storyteller by hand. A behaviour in config/clocktower/botc/roles.json wins over this.",
 
   "washerwoman": {"kind": "oneOfTwo", "type": "townsfolk"},
   "librarian": {"kind": "oneOfTwo", "type": "outsider"},
@@ -67,5 +67,7 @@
   "zombuul": {"kind": "demonKill", "ifNobodyDiedToday": "true", "looksDeadOnce": "true"},
   "pukka": {"kind": "poisonKill"},
   "shabaloth": {"kind": "demonKill", "players": "2"},
-  "po": {"kind": "demonKill", "optional": "true", "threeAfterNone": "true"}
+  "po": {"kind": "demonKill", "optional": "true", "threeAfterNone": "true"},
+
+  "vizier": {"kind": "safeByDay"}
 }

@@ -136,6 +136,46 @@ class PassiveAbilityTest {
 		assertEquals(1, t.game().closeVote().votes(), "their hand is a vote like any other");
 	}
 
+	/** By their official jinxes: whoever the Preacher or the Courtier chose has no ability, and can't die by day all the same. */
+	@Test
+	void aVizierWhoseAbilityThePreacherOrTheCourtierTookStillCantDieByDay() {
+		Table t = Table.amongAll("preacher", "courtier", "washerwoman", "poisoner", "vizier", "imp", "empath").start().next();
+		for (List<String> token : List.of(List.of("preacher", "No Ability"), List.of("courtier", "Drunk 3"))) {
+			ReminderToken taken = t.put(token.getFirst(), token.getLast(), 5);
+			assertTrue(t.game().abilityIsBroken(5));
+			assertEquals(List.of("P5 wouldn't normally die: Vizier."), t.runner().executionWarnings(5));
+			t.game().removeReminder(taken.id());
+		}
+		t.put("poisoner", "Poisoned", 5);
+		assertEquals(List.of(), t.runner().executionWarnings(5), "poisoned by anyone else, they die like anyone");
+		t.put("preacher", "No Ability", 5);
+		assertEquals(List.of("P5 wouldn't normally die: Vizier."), t.runner().executionWarnings(5));
+		t.game().kill(1, DeathCause.DAY_KILL);
+		assertEquals(List.of(), t.runner().executionWarnings(5), "the Preacher is dead: it is the poison alone");
+	}
+
+	/** By the official jinx, though nothing else kills them by day. */
+	@Test
+	void aVizierWhoBabysitsLilMonstaDiesWhenExecuted() {
+		Table t = Table.amongAll("chef", "slayer", "washerwoman", "poisoner", "vizier", "empath", "monk");
+		t.game().setNobodys(List.of(Table.role("lilmonsta")));
+		t.start().next();
+		t.put("lilmonsta", "Is The Demon", 5);
+		assertEquals(List.of(), t.runner().executionWarnings(5));
+		assertEquals("Kill P5 (they are the Demon; Vizier!)", t.day(2, 5).suggestions().getFirst().text());
+	}
+
+	/** They nominate: under the Witch's curse, and somebody with a trap for whoever is evil. */
+	@Test
+	void whateverWouldKillAVizierWhoNominatesIsFlagged() {
+		Table t = Table.of("virgin=nominationTrap", "witch", "washerwoman", "vizier", "imp", "empath").start();
+		t.nightApplied(2, 4);
+		t.next();
+		t.game().nominate(4, 1);
+		assertEquals(List.of("Kill P4 (evil player nominated the Virgin; Vizier!)", "Kill P4 (Cursed; Vizier!)"),
+			t.runner().pendingSuggestions().stream().map(Suggestion::text).toList());
+	}
+
 	/** Day 1 with the Mayor in seat 1, a Poisoner, a Washerwoman, the Imp and an Empath. */
 	private static Table mayorsDay() {
 		return Table.of("mayor", "poisoner", "washerwoman", "imp", "empath").start().next();

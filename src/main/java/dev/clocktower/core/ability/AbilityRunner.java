@@ -139,7 +139,7 @@ public final class AbilityRunner implements GameListener {
 		if (!seat.hasRole() || !game.phase().isNight()) {
 			return Wake.YES;
 		}
-		Optional<Ability> ability = actingAbility(seat);
+		Optional<Ability> ability = actingAbility(seat).filter(does -> !does.onlyFlags());
 		if (ability.isEmpty()) {
 			return seat.isAlive() ? Wake.YES : new Wake(false, "dead");
 		}
@@ -735,7 +735,7 @@ public final class AbilityRunner implements GameListener {
 			why.add("they are protected");
 		}
 		forEachTrueAbility((ability, ctx) -> {
-			if (ctx.owner().isAlive() && !ctx.broken()) {
+			if (ctx.owner().isAlive() && (!ctx.broken() || ability.sparesThoughBroken(ctx))) {
 				ability.spares(ctx, victim, cause, byDemon).ifPresent(why::add);
 			}
 		});
