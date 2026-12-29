@@ -90,6 +90,8 @@ the first world that is opened, once.)
 | "✋ Hand raised" | Yellow ✋ badge | Hand up in the current vote (not counted yet) |
 | A big green number over their head | A green number badge | Their vote was counted: 1 for the first vote, 2 for the second ... A vote that counts for more or less (a Bureaucrat's, a Thief's) takes the number on by as many. It stays until the next nomination or the end of the day |
 | | "N" badge | The nominee |
+| A small gold hand before the seat, "☞ Kat" over it | "☞ Kat" along the bottom of the token | They point at Kat (while players point) |
+| A gold number over their head | A gold number badge | How many point at them |
 
 **The sky.** When the game goes to the night, the sun goes down over everyone in the game (the Storyteller, the players
 and whoever is watching), and it comes up again with the day, in four seconds. An execution at dusk is watched in
@@ -134,6 +136,11 @@ speed from the hand's next move.
 **A secret vote** (with an Organ Grinder; see [GRIMOIRE.md](GRIMOIRE.md)) shows nothing in the square: no hand, no
 number, no sound for a hand or for the clock reaching anyone, and nobody's hand goes up. Over the clock it says *Secret
 vote*. Whom it marked for execution is on no seat until dusk.
+
+**While players point** (see [GRIMOIRE.md](GRIMOIRE.md)) the big clock's hands are out of sight, and before each chair
+there is a **small gold hand**, turned to whoever that player points at, with *☞* and their name over it (with the mod,
+not over your own); there is none while they point at nobody. In a wide circle the hands and the names are larger. Over
+whoever is pointed at is a gold number, how many do.
 
 ## Executions
 

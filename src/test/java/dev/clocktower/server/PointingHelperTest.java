@@ -83,6 +83,7 @@ class PointingHelperTest {
 		points(4, 7);
 		points(1, 2);
 		assertEquals(Map.of(3, 7, 4, 7, 1, 2), seen(6).fingers());
+		assertEquals(Map.of(3, 7, 4, 7, 1, 2), stage.square.getLast().pointing());
 		assertEquals("Who dies?", stage.square.getLast().centre());
 		assertEquals("3 of 7 point", t.state().pointing().line());
 		points(1, null);
@@ -104,6 +105,7 @@ class PointingHelperTest {
 		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
 		assertNull(t.state().pointing());
 		assertNull(seen(1));
+		assertNull(stage.square.getLast().pointing());
 		assertEquals(Team.GOOD, t.state().pendingWin().team());
 	}
 
@@ -204,6 +206,7 @@ class PointingHelperTest {
 		points(8, 3);
 		points(1, 8);
 		assertEquals(Map.of(3, 8, 8, 3, 1, 8), seen(2).fingers());
+		assertEquals(Map.of(3, 8, 8, 3, 1, 8), stage.square.getLast().pointing());
 		t.act(new Action.FreezePointing());
 		assertEquals("Tom dies", t.state().pointing().outcome().button());
 	}
@@ -320,7 +323,7 @@ class PointingHelperTest {
 		t.chat().clear();
 		points(2, 7);
 		points(1, 7);
-		assertEquals(List.of("You point at Grumm."), lines(2));
+		assertEquals(List.of("You point at Grumm."), lines(2), "by day the square shows whom the others point at");
 		assertEquals(List.of(), lines(1));
 	}
 

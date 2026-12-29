@@ -3036,12 +3036,13 @@ public final class Controller {
 			case DAY -> vote == null ? session.day.text() : game.seat(vote.nominee()).name() + " is nominated";
 			case ENDED -> "Game over";
 		};
-		if (game.currentPointing().isPresent()) {
-			// (Only the seconds, while they are counted.)
+		Map<Integer, Integer> pointing = session.pointing.inTheSquare();
+		if (pointing != null) {
+			// (Only the seconds, while they are counted: the clock's own hands are out of the way.)
 			centre = session.pointing.secondsLeft() > 0 ? String.valueOf(session.pointing.secondsLeft())
 				: session.pointing.question(game.currentPointing().orElseThrow());
 		}
-		return new Stage.View(seatViews(), clock, centre, vote == null ? -1 : vote.nominator(), vote == null ? -1 : vote.nominee());
+		return new Stage.View(seatViews(), clock, centre, vote == null ? -1 : vote.nominator(), vote == null ? -1 : vote.nominee(), pointing);
 	}
 
 	private void soundToEveryone(Stage.Sound sound) {

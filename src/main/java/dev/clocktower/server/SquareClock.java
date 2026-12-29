@@ -50,6 +50,8 @@ final class SquareClock {
 	 * pointing the way the entity faces (+z). Item displays are drawn turned half way round, which this undoes.
 	 */
 	private static final String LIE_ALONG = "[0.5f,0.5f,-0.5f,0.5f]";
+	/** The same, for one that is turned besides. */
+	static final Show.Quat LYING_ALONG = new Show.Quat(0.5, 0.5, -0.5, 0.5);
 	/** Lays a flat item picture on the floor, face up. */
 	private static final String LIE_FLAT = "[-0.70710677f,0f,0f,0.70710677f]";
 
@@ -64,6 +66,8 @@ final class SquareClock {
 	private final Map<String, Integer> handTicks = new HashMap<>();
 	/** How many of the shows playing have the clock out of sight. */
 	private int hiddenBy;
+	/** Whether its hands and hub are out of sight for as long as players point at each other: they would seem to point too. */
+	private boolean handsAway;
 
 	/** The clock of this circle: the circle says where the seats are and runs what comes later; the clock's own commands go to {@code run}. */
 	SquareClock(CircleStage circle, Consumer<String> run) {
@@ -172,10 +176,18 @@ final class SquareClock {
 		viewRange(shown);
 	}
 
-	/** The clock and the text over it have been laid: while a show playing hides the clock, both go out of sight at once. */
+	/** The clock and the text over it have been laid: whatever hides the clock, it goes out of sight at once. */
 	void laid() {
-		if (hiddenBy > 0) {
-			viewRange(false);
+		if (hiddenBy > 0 || handsAway) {
+			viewRange(hiddenBy == 0);
+		}
+	}
+
+	/** Players point at each other, or don't any more: the clock's own hands, and its hub, are out of the way meanwhile. */
+	void handsAway(boolean away) {
+		if (handsAway != away) {
+			handsAway = away;
+			viewRange(hiddenBy == 0);
 		}
 	}
 
@@ -187,7 +199,8 @@ final class SquareClock {
 	/** Puts every part of the clock, and the text over it, in sight ({@code shown}) or out of it. */
 	private void viewRange(boolean shown) {
 		for (String part : PARTS) {
-			run.accept("execute as @e[tag=" + part + "] run data merge entity @s {view_range:" + (shown ? "1f" : "0f") + "}");
+			boolean inSight = shown && (!handsAway || part.equals(CircleStage.CENTRE));
+			run.accept("execute as @e[tag=" + part + "] run data merge entity @s {view_range:" + (inSight ? "1f" : "0f") + "}");
 		}
 	}
 
@@ -284,7 +297,7 @@ final class SquareClock {
 	}
 
 	/** An item display's item, shown with one of the mod's item models. */
-	private static String clockItem(String model) {
+	static String clockItem(String model) {
 		return "item:{id:\"minecraft:stick\",count:1,components:{\"minecraft:item_model\":\"clocktower:" + model + "\"}}";
 	}
 }

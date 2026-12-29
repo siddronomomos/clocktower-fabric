@@ -229,6 +229,20 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			return Math.max(3.0, seats * 1.4 / (2 * Math.PI) + 1.5);
 		}
 
+		/**
+		 * Where the seat at {@code index} of {@code count} is: {x, y, z} of the floor its cushion stands on. A seat with its
+		 * own place is there; the others are on the circle, clockwise from north.
+		 */
+		double[] place(int index, int count) {
+			Pos own = seat(index);
+			if (own != null) {
+				return new double[] {own.x(), own.y(), own.z()};
+			}
+			double angle = 2 * Math.PI * index / count;
+			double r = radiusFor(count);
+			return new double[] {x + r * Math.sin(angle), y, z - r * Math.cos(angle)};
+		}
+
 		public Circle at(String newDimension, double newX, double newY, double newZ) {
 			return new Circle(true, newDimension, newX, newY, newZ, radius, cushion, deadCushion, seats, homes);
 		}

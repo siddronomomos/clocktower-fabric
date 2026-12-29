@@ -186,12 +186,12 @@ class CircleAndClockTest {
 	@Test
 	void seatsGoClockwiseFromNorthLikeTheScreen() {
 		CircleStage stage = new CircleStage(Settings.defaults().withCircle(Settings.defaults().circle().at("minecraft:overworld", 0, 64, 0)), c -> { });
-		double[] north = stage.seatPosition(0, 4);
-		double[] east = stage.seatPosition(1, 4);
-		double[] south = stage.seatPosition(2, 4);
-		assertTrue(north[1] < -2 && Math.abs(north[0]) < 1e-9, "seat 1 is north (negative z)");
-		assertTrue(east[0] > 2 && Math.abs(east[1]) < 1e-9, "seat 2 is east (positive x)");
-		assertTrue(south[1] > 2);
+		double[] north = stage.seatPlace(0, 4);
+		double[] east = stage.seatPlace(1, 4);
+		double[] south = stage.seatPlace(2, 4);
+		assertTrue(north[2] < -2 && Math.abs(north[0]) < 1e-9, "seat 1 is north (negative z)");
+		assertTrue(east[0] > 2 && Math.abs(east[2]) < 1e-9, "seat 2 is east (positive x)");
+		assertTrue(south[2] > 2);
 		assertEquals(180f, CircleStage.yawTowards(0, 4));
 		assertEquals(270f, CircleStage.yawTowards(1, 4));
 		// The direction to a seat on the circle is the same as the direction to that spot anywhere.

@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 /**
  * Players pointing at players, as the Storyteller runs it: who is asked, the countdown, and the words for it. Whom each
  * points at is the game's ({@link Game#currentPointing}), and what comes of it the abilities' to suggest
- * ({@link BlastAndPointing}). The whole town sees it, in their grimoires.
+ * ({@link BlastAndPointing}). The whole town sees it, in their grimoires and in the square.
  */
 final class PointingHelper implements GameListener {
 	/** The seconds counted down before it is frozen. */
@@ -116,6 +116,11 @@ final class PointingHelper implements GameListener {
 	}
 
 	// ======================================================= what everyone sees
+
+	/** Whom each points at in the square, by seat: null while nobody is asked to. */
+	Map<Integer, Integer> inTheSquare() {
+		return game.currentPointing().map(Pointing::fingers).orElse(null);
+	}
 
 	/** The seconds left of the countdown; 0 while none runs. */
 	int secondsLeft() {

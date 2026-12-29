@@ -9,6 +9,7 @@
 		"FigureNameMixin",
 		"FollowGlowMixin",
 		"LyingDownMixin",
+		"OwnFingerNameMixin",
 		"SharedCameraMixin",
 		"ShowLensMixin",
 		"SkinAtOnceMixin",

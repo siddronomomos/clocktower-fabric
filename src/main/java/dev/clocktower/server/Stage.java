@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import dev.clocktower.core.EndingSeen;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -44,8 +45,13 @@ public interface Stage {
 	 * ({@link #outcomeUnseen}). {@code clock} is null when no clock is running.
 	 * {@code nominator} and {@code nominee} are seat ids while a vote is open, otherwise -1:
 	 * the clock's short hand points at the nominator and its long hand at the nominee.
+	 * {@code pointing} is null, unless players point at each other in the square: then whom each one points at, by seat.
 	 */
-	record View(List<SeatView> seats, ClockView clock, String centre, int nominator, int nominee) {
+	record View(List<SeatView> seats, ClockView clock, String centre, int nominator, int nominee, Map<Integer, Integer> pointing) {
+		public View(List<SeatView> seats, ClockView clock, String centre, int nominator, int nominee) {
+			this(seats, clock, centre, nominator, nominee, null);
+		}
+
 		public View(List<SeatView> seats, ClockView clock, String centre) {
 			this(seats, clock, centre, -1, -1);
 		}

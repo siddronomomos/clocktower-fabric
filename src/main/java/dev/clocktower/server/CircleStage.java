@@ -27,7 +27,8 @@ import java.util.stream.Stream;
  *   <li>a label above each seat (☠ dead, with a vote token once their ghost vote is spent; ⚖ marked for execution;
  *       ✋ hand raised),</li>
  *   <li>a big number over each voter's head once the clock has counted them (1, 2, 3 ...),</li>
- *   <li>the voting clock in the middle ({@link SquareClock}),</li>
+ *   <li>the voting clock in the middle ({@link SquareClock}); and while players point at each other, a small hand of it
+ *       before the chair of each ({@link PointingHands}),</li>
  *   <li>a text in the middle.</li>
  * </ul>
  * Seats go clockwise (seen from above) starting north of the centre, the same
@@ -54,7 +55,7 @@ public final class CircleStage implements Stage {
 	/** The team a marked cushion is in, which makes its glow red. */
 	private static final String MARKED_TEAM = "ct_marked";
 	/** The count above a voter's head: just over a seated player's head and the top of their chair, below the label. */
-	private static final double COUNT_HEIGHT = 2.38;
+	static final double COUNT_HEIGHT = 2.38;
 	/** Just above the count, so everyone in the circle can read it without looking up far. */
 	private static final double LABEL_HEIGHT = 2.78;
 	/** The resource pack recognises the executioner by how its name starts ("Executioner.axe.dies" ...). */
@@ -69,6 +70,7 @@ public final class CircleStage implements Stage {
 	private final Map<Integer, UUID> holders = new HashMap<>();
 	/** The voting clock in the middle; its commands go out through {@link #run}, like the circle's own. */
 	private final SquareClock clock = new SquareClock(this, this::run);
+	private final PointingHands fingers = new PointingHands(this, this::run);
 	private final Map<Integer, Integer> shownNumbers = new HashMap<>();
 	private String shownCentre = "";
 	private View lastView;
@@ -87,31 +89,14 @@ public final class CircleStage implements Stage {
 
 	// ------------------------------------------------------------ geometry
 
-	/** Where a seat is: {x, z} for the seat at {@code index} of {@code count}. */
-	double[] seatPosition(int index, int count) {
-		Settings.Circle c = settings.circle();
-		double angle = angle(index, count);
-		double r = c.radiusFor(count);
-		return new double[] {c.x() + r * Math.sin(angle), c.z() - r * Math.cos(angle)};
-	}
-
 	/** Clockwise from north, in radians. */
 	static double angle(int index, int count) {
 		return 2 * Math.PI * index / count;
 	}
 
-	/**
-	 * Where seat {@code index} of {@code count} is: {x, y, z} of the floor its cushion stands on.
-	 * A seat with its own place ("seats" in the world's file) is there; the others are on the circle.
-	 */
+	/** Where seat {@code index} of {@code count} is: {x, y, z} of the floor its cushion stands on. */
 	double[] seatPlace(int index, int count) {
-		Settings.Circle c = settings.circle();
-		Settings.Pos own = c.seat(index);
-		if (own != null) {
-			return new double[] {own.x(), own.y(), own.z()};
-		}
-		double[] p = seatPosition(index, count);
-		return new double[] {p[0], c.y(), p[1]};
+		return settings.circle().place(index, count);
 	}
 
 	/** The yaw that faces from the centre towards a seat, wherever it is. */
@@ -260,6 +245,8 @@ public final class CircleStage implements Stage {
 			}
 			drawLook(shown.get(seat.seatId()), seat);
 		}
+		fingers.draw(view);
+		clock.handsAway(view.pointing() != null);
 		String centre = centreText(view);
 		if (!centre.equals(shownCentre)) {
 			run("data merge entity @e[type=minecraft:text_display,tag=" + CENTRE + ",limit=1] {text:" + centre + "}");
@@ -365,6 +352,19 @@ public final class CircleStage implements Stage {
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
 	}
 
+	/** How far it is from the middle of a seat to the middle of the nearer of its neighbours'. */
+	double toTheNextSeat(int seatId) {
+		int count = builtSeats.size();
+		int index = builtSeats.indexOf(seatId);
+		double[] own = seatPlace(index, count);
+		double least = Double.MAX_VALUE;
+		for (int next : new int[] {(index + 1) % count, (index + count - 1) % count}) {
+			double[] place = seatPlace(next, count);
+			least = next == index ? least : Math.min(least, Math.hypot(place[0] - own[0], place[2] - own[2]));
+		}
+		return least;
+	}
+
 	/** The yaw that looks from a seat at the centre: the way its cushion, its player and their stand-in face. */
 	private float facingCentre(int index, int count) {
 		return (yawToSeat(index, count) + 180) % 360;
@@ -377,6 +377,7 @@ public final class CircleStage implements Stage {
 		shown.keySet().removeIf(id -> !keepsLook(id));
 		shownNumbers.clear();
 		clock.removed();
+		fingers.removed();
 		shownCentre = "";
 		built = false;
 		builtSeats = List.of();
@@ -433,7 +434,7 @@ public final class CircleStage implements Stage {
 		return seat.voteCounted() ? component(String.valueOf(seat.voteNumber()), "green", true) : "\"\"";
 	}
 
-	private static String component(String text, String color, boolean bold) {
+	static String component(String text, String color, boolean bold) {
 		return "{text:\"" + text + "\",color:\"" + color + "\"" + (bold ? ",bold:1b" : "") + "}";
 	}
 
