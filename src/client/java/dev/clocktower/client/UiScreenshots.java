@@ -34,7 +34,8 @@ import dev.clocktower.snapshot.Snapshot;
  * The sample states are written by the tests whose names end in {@code UiSamples}. Never active otherwise.
  */
 final class UiScreenshots {
-	private static final int[][] SIZES = {{1280, 720, 2}, {1280, 720, 3}, {854, 480, 2}};
+	/** The last is the least there is: Minecraft makes no window's screen smaller. */
+	private static final int[][] SIZES = {{1280, 720, 2}, {1280, 720, 3}, {854, 480, 2}, {640, 480, 2}};
 	private static final int SETTLE_TICKS = 25;
 
 	private final List<Path> samples;
@@ -176,7 +177,7 @@ final class UiScreenshots {
 			}
 			storyteller.openCard(seat);
 		} else if (file.contains("-mycards")) {
-			client.setScreenAndShow(NightCardScreen.forPlayer(screen));
+			client.setScreenAndShow(new NightCardsScreen(screen));
 		} else if (file.contains("-ping")) {
 			PingScreen.open(client);
 		} else if (sample.getFileName().toString().contains("-settings")) {

@@ -750,8 +750,16 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		/** Words read no longer than this on a card and in the chat. */
 		public static final int WORD_LIMIT = 80;
 
+		public static Shown player(Seat seat) {
+			return player(seat.id(), seat.name());
+		}
+
 		public static Shown player(int seat, String name) {
 			return new Shown(PieceKind.PLAYER, String.valueOf(seat), name);
+		}
+
+		public static Shown character(Character character) {
+			return character(character.id(), character.name());
 		}
 
 		public static Shown character(String id, String name) {

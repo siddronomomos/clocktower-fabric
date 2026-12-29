@@ -17,6 +17,8 @@ final class TextScreen extends BoxScreen {
 	private final Consumer<String> onDone;
 	private final int maxLength;
 	private EditBox box;
+	/** What is in the box: it stays when the window changes size. */
+	private String typed;
 	/** Whether what the box starts with is selected, so that typing replaces it (a number offered, not a text to add to). */
 	private boolean replaces;
 
@@ -28,6 +30,7 @@ final class TextScreen extends BoxScreen {
 		super(parent, title);
 		this.hint = hint;
 		this.initial = initial == null ? "" : initial;
+		this.typed = this.initial;
 		this.maxLength = maxLength;
 		this.onDone = onDone;
 	}
@@ -44,8 +47,9 @@ final class TextScreen extends BoxScreen {
 		box = new EditBox(font, width / 2 - boxWidth / 2, height / 2 - 10, boxWidth, 20, Component.literal(hint));
 		box.setMaxLength(maxLength);
 		// (What to type is written over the box: a box that is being typed in doesn't show its own hint.)
-		box.setValue(initial);
-		if (replaces && !initial.isEmpty()) {
+		box.setValue(typed);
+		box.setResponder(now -> typed = now);
+		if (replaces && !initial.isEmpty() && typed.equals(initial)) {
 			box.setCursorPosition(initial.length());
 			box.setHighlightPos(0);
 		}

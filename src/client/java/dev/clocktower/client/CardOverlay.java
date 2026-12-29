@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * What the Storyteller shows this player, over the world: a short notice for a few seconds ("Close your eyes"), and a
- * line while a night card is waiting to be opened (the card itself is a screen: see {@link NightCardScreen}).
+ * line while a night card is waiting to be opened (the cards are a screen: see {@link NightCardsScreen}).
  */
 final class CardOverlay {
 	private static final long SHOW_MILLIS = 8000;

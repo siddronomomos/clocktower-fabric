@@ -864,7 +864,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		if (cards == 0) {
 			findings.add("the Storyteller's night card didn't reach the player's game");
 		}
-		if (!context.computeOnClient(client -> client.gui.screen() instanceof NightCardScreen)) {
+		if (!context.computeOnClient(client -> client.gui.screen() instanceof NightCardsScreen)) {
 			findings.add("the Storyteller's night card didn't open on the player's screen");
 		}
 		context.runOnClient(client -> ClientState.send(new Action.Answer(List.of(Action.CardItem.player(other)))));

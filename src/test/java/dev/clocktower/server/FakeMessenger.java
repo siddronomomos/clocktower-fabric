@@ -62,9 +62,16 @@ class FakeMessenger implements Messenger {
 	/** The screens the server asked each player's game to open: "card 3", "ping -1", " -1" for the grimoire. */
 	final List<String> opened = new ArrayList<>();
 
+	/** Whoever was told that the message or the answer they had put together was taken, in order. */
+	final List<UUID> taken = new ArrayList<>();
+
 	@Override
 	public void open(UUID player, String screen, int seat) {
-		opened.add(player + " " + screen + " " + seat);
+		if (screen.equals("sent")) {
+			taken.add(player);
+		} else {
+			opened.add(player + " " + screen + " " + seat);
+		}
 	}
 
 	/** The sky each player sees now: its time and how far it goes each tick; nobody listed sees the world's own. */

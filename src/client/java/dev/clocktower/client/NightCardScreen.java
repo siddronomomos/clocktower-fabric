@@ -18,9 +18,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * The night card, from both sides.
- *
- * <p><b>The Storyteller's</b> (for one player they have woken) is a message being put together:
+ * The night card the Storyteller shows a player they have woken: a message being put together.
  * <ul>
  *   <li>the <em>message</em> along the top: the card, then everything added to it, in order. Clicking a box takes it
  *       off again; the bin empties the message.</li>
@@ -32,10 +30,6 @@ import net.minecraft.client.gui.screens.Screen;
  *       character.</li>
  * </ul>
  * A "You are" card is also how a player learns of a character or alignment the Storyteller changed quietly.
- *
- * <p><b>The player's</b> shows the card the Storyteller sent, with tonight's earlier cards and answers under it, and
- * the same things to answer with. It opens when a card arrives, the player closes it when they like, and they can
- * bring it back all night from their grimoire. When day comes the night's cards are gone.
  */
 final class NightCardScreen extends BoxScreen {
 	/** The cards, in the order they are laid out: id, the colour of its back, and the sign drawn large on it. */
@@ -43,7 +37,7 @@ final class NightCardScreen extends BoxScreen {
 		{"use_your_ability", "8A5A3A", "?"}, {"make_a_choice", "8A5A3A", "⚖"}, {"not_in_play", "3A6EA8", "✗"},
 		{"this_is_the_demon", "A83A3A", "☠"}, {"these_are_your_minions", "A83A3A", "♟"}, {"you_are", "7A4AA0", "☺"},
 		{"this_player_is", "7A4AA0", "☞"}, {"this_character_selected_you", "3F8A4A", "✋"}};
-	/** Things to show or answer with: what it says under the sign, its sprite, its tint, and the word that is sent. */
+	/** Things to show: what it says under the sign, its sprite, its tint, and the word that is sent. */
 	private static final String[][] QUICK = {
 		{"Got it", "q_thumb_up", "FFFFFF", "Got it"}, {"Yes", "q_yes", "FFFFFF", "Yes"}, {"No", "q_no", "FFFFFF", "No"},
 		{"Good", "q_thumb_up", "7FB4FF", "Good"}, {"Evil", "q_thumb_down", "FF7A6A", "Evil"},
@@ -67,32 +61,28 @@ final class NightCardScreen extends BoxScreen {
 	private record Said(Snapshot.NightMessage.From from, Snapshot.NightCard card) {
 	}
 
-	private final boolean storyteller;
-	/** The Storyteller's: the seat being shown the card. */
+	/** The seat being shown the card. */
 	private final int seat;
 	private String card;
 	private final List<Piece> pieces = new ArrayList<>();
 	private String note = "";
-	/** How many cards (the player's screen) or answers (the Storyteller's) had come when this was last drawn; -1 before that. */
-	private int seenFromOther = -1;
+	/** How many answers had come when this was last drawn; -1 before that. */
+	private int seenAnswers = -1;
 	private List<String> reminder = List.of();
 	private int queueY;
 	private int queueX;
 	private int historyY;
 	private int historyLines;
-	private int shownCardY;
-	private int shownCardH;
 	private int lastVersion = -1;
 
-	private NightCardScreen(Screen parent, boolean storyteller, int seat) {
+	private NightCardScreen(Screen parent, int seat) {
 		super(parent, "Night card");
-		this.storyteller = storyteller;
 		this.seat = seat;
 	}
 
 	/** The Storyteller's card for the player in this seat. */
 	static NightCardScreen forStoryteller(Screen parent, int seat) {
-		return new NightCardScreen(parent, true, seat);
+		return new NightCardScreen(parent, seat);
 	}
 
 	/**
@@ -100,17 +90,12 @@ final class NightCardScreen extends BoxScreen {
 	 * Storyteller changes what they like before sending it.
 	 */
 	static NightCardScreen forStoryteller(Screen parent, int seat, String card, List<Snapshot.Shown> parts) {
-		NightCardScreen screen = new NightCardScreen(parent, true, seat);
+		NightCardScreen screen = new NightCardScreen(parent, seat);
 		screen.card = card;
 		for (Snapshot.Shown part : parts) {
 			screen.pieces.add(new Piece(part.kind(), part.value(), part.label(), false));
 		}
 		return screen;
-	}
-
-	/** A player's own: what the Storyteller has shown them tonight, and what to answer with. */
-	static NightCardScreen forPlayer(Screen parent) {
-		return new NightCardScreen(parent, false, -1);
 	}
 
 	// ------------------------------------------------------------ what the state says
@@ -126,8 +111,8 @@ final class NightCardScreen extends BoxScreen {
 
 	/** Tonight's cards and answers, oldest first. */
 	private List<Said> exchange() {
-		Snapshot.Seat theirs = storyteller ? ClientState.seat(seat) : null;
-		List<Snapshot.NightMessage> messages = !storyteller ? ClientState.state().nightMessages() : theirs == null ? List.of() : theirs.exchange();
+		Snapshot.Seat theirs = ClientState.seat(seat);
+		List<Snapshot.NightMessage> messages = theirs == null ? List.of() : theirs.exchange();
 		return messages.stream().flatMap(message -> message.cards().stream().map(card -> new Said(message.from(), card))).toList();
 	}
 
@@ -158,7 +143,6 @@ final class NightCardScreen extends BoxScreen {
 	private int colourOf(PieceKind kind, String value) {
 		return switch (kind) {
 			case PLAYER -> {
-				// Only the Storyteller's grimoire knows: a player's own screen shows every player alike.
 				Snapshot.Seat s = ClientState.seat(parse(value));
 				Team team = s == null ? null : s.team();
 				yield team == Team.EVIL ? EVIL : team == Team.GOOD ? GOOD : PLAIN;
@@ -197,9 +181,6 @@ final class NightCardScreen extends BoxScreen {
 	protected void init() {
 		Icons.refresh();
 		lastVersion = ClientState.version();
-		if (!storyteller) {
-			ClientState.readCards();
-		}
 		int w = Math.min(width - 16, 720);
 		int left = (width - w) / 2;
 		int bottom = height - 28;
@@ -209,25 +190,11 @@ final class NightCardScreen extends BoxScreen {
 		int sw = roomy ? 38 : SIGN;
 		int sh = roomy ? 36 : SIGN;
 		boolean oneRow = !roomy && signs * sw + (signs - 1) * 2 <= w;
-		int signRows = oneRow ? 1 : 2;
 		int y = 22;
-
-		if (!storyteller) {
-			// The card the Storyteller sent, as large as there is room for; what is on it goes under it.
-			int fixed = y + (BOX_H + 4) + (BOX_H + 6) + signRows * (sh + 2) + 10;
-			shownCardH = Math.max(40, Math.min(96, bottom - fixed - 12));
-			shownCardY = y;
-			y += shownCardH + 4 + BOX_H + 4;
-			int room = bottom - y - (BOX_H + 6) - signRows * (sh + 2) - 4;
-			historyLines = Math.max(0, Math.min(6, room / 10));
-			historyY = y;
-			y += historyLines * 10 + (historyLines > 0 ? 4 : 0);
-		}
 
 		// The message being put together: its boxes, and the bin.
 		queueY = y;
-		String label = storyteller ? "Message:" : "Your answer:";
-		queueX = left + font.width(label) + 6;
+		queueX = left + font.width("Message:") + 6;
 		int x = queueX;
 		int maxBox = Math.max(40, (w - (queueX - left) - 22) / Math.max(1, pieces.size() + (card == null ? 0 : 1)));
 		if (card != null) {
@@ -253,11 +220,9 @@ final class NightCardScreen extends BoxScreen {
 		}
 		y += BOX_H + 4;
 
-		if (storyteller) {
-			// The night sheet marks the words to point at with stars (*KNOW*): they are capitals already.
-			reminder = wrap(EdgeTabs.reminderText(instruction()), w);
-			y += reminder.size() * (font.lineHeight + 1) + (reminder.isEmpty() ? 0 : 3);
-		}
+		// The night sheet marks the words to point at with stars (*KNOW*): they are capitals already.
+		reminder = wrap(EdgeTabs.reminderText(instruction()), w);
+		y += reminder.size() * (font.lineHeight + 1) + (reminder.isEmpty() ? 0 : 3);
 
 		// Things to show, then the three ways to add something of one's own.
 		int firstRow = oneRow ? signs : QUICK.length;
@@ -278,43 +243,36 @@ final class NightCardScreen extends BoxScreen {
 			() -> pickCharacter("A character", this::addCharacter)).saying("Add a character"));
 		x += addW + 2;
 		addRenderableWidget(new Sign(x, y, addW, sh, "q_custom", "Custom", Ui.WHITE, () -> minecraft.setScreenAndShow(new TextScreen(this,
-			storyteller ? "On the card" : "Your answer", "Any words", "", text -> add(new Piece(PieceKind.WORD, text, text, false))))).saying("Add any words"));
+			"On the card", "Any words", "", text -> add(new Piece(PieceKind.WORD, text, text, false))))).saying("Add any words"));
 		y += sh + 4;
 
-		if (storyteller) {
-			// The cards; under them, as many lines of tonight's exchange as fit.
-			int cw = Math.min(84, (w - (CARDS.length - 1) * 4) / CARDS.length);
-			int ch = Math.max(30, Math.min(cw * 4 / 3, bottom - y - 14));
-			x = left + (w - (CARDS.length * cw + (CARDS.length - 1) * 4)) / 2;
-			for (String[] c : CARDS) {
-				addRenderableWidget(new CardButton(x, y, cw, ch, c[0], cardTitle(c[0]), 0xFF000000 | Integer.parseInt(c[1], 16), c[2]));
-				x += cw + 4;
-			}
-			y += ch + 4;
-			historyY = y;
-			historyLines = Math.max(0, Math.min(4, (bottom - y) / 10));
+		// The cards; under them, as many lines of tonight's exchange as fit.
+		int cw = Math.min(84, (w - (CARDS.length - 1) * 4) / CARDS.length);
+		int ch = Math.max(30, Math.min(cw * 4 / 3, bottom - y - 14));
+		x = left + (w - (CARDS.length * cw + (CARDS.length - 1) * 4)) / 2;
+		for (String[] c : CARDS) {
+			addRenderableWidget(new CardButton(x, y, cw, ch, c[0], cardTitle(c[0]), 0xFF000000 | Integer.parseInt(c[1], 16), c[2]));
+			x += cw + 4;
 		}
+		y += ch + 4;
+		historyY = y;
+		historyLines = Math.max(0, Math.min(4, (bottom - y) / 10));
 
 		int by = height - 24;
-		if (storyteller) {
-			Snapshot.Seat theirs = ClientState.seat(seat);
-			boolean awake = theirs != null && theirs.awake();
-			int count = awake ? 3 : 2;
-			int bx = width / 2 - (count * 104 - 4) / 2;
-			addRenderableWidget(new CtButton(bx, by, 100, 20, "Send", this::send).style(CtButton.Style.PRIMARY));
+		Snapshot.Seat theirs = ClientState.seat(seat);
+		boolean awake = theirs != null && theirs.awake();
+		int count = awake ? 3 : 2;
+		int bx = width / 2 - (count * 104 - 4) / 2;
+		addRenderableWidget(new CtButton(bx, by, 100, 20, "Send", this::send).style(CtButton.Style.PRIMARY));
+		bx += 104;
+		if (awake) {
+			addRenderableWidget(new CtButton(bx, by, 100, 20, "Put to sleep", () -> {
+				ClientState.send(new Action.Sleep(seat));
+				onClose();
+			}));
 			bx += 104;
-			if (awake) {
-				addRenderableWidget(new CtButton(bx, by, 100, 20, "Put to sleep", () -> {
-					ClientState.send(new Action.Sleep(seat));
-					onClose();
-				}));
-				bx += 104;
-			}
-			addRenderableWidget(new CtButton(bx, by, 100, 20, "Back", this::onClose));
-		} else {
-			addRenderableWidget(new CtButton(width / 2 - 102, by, 100, 20, "Send answer", this::send).style(CtButton.Style.PRIMARY));
-			addRenderableWidget(new CtButton(width / 2 + 2, by, 100, 20, "Close", this::onClose));
 		}
+		addRenderableWidget(new CtButton(bx, by, 100, 20, "Back", this::onClose));
 	}
 
 	private int boxWidth(String label, boolean icon) {
@@ -399,12 +357,9 @@ final class NightCardScreen extends BoxScreen {
 		pieces.add(new Piece(PieceKind.PLAYER, String.valueOf(s.id()), s.name(), true));
 	}
 
-	/**
-	 * Asks for a player: by a click on them at the table. (Not once day has come, for an answer: the night's cards are
-	 * gone.)
-	 */
+	/** Asks for a player: by a click on them at the table. */
 	private void pickPlayer(Consumer<Snapshot.Seat> then) {
-		minecraft.setScreenAndShow(ChoosePlayerScreen.one(this, () -> storyteller || !exchange().isEmpty(), then));
+		minecraft.setScreenAndShow(ChoosePlayerScreen.one(this, () -> true, then));
 	}
 
 	private void pickCharacter(String title, Consumer<PickerScreen.Option> then) {
@@ -414,20 +369,15 @@ final class NightCardScreen extends BoxScreen {
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, then));
 	}
 
-	/** Sends the message: the Storyteller's card to the player, or the player's answer to the Storyteller. */
+	/** Sends the message to the player. */
 	private void send() {
 		if (card == null && pieces.isEmpty()) {
-			note = storyteller ? "Pick a card, or add something to show." : "Pick something to answer with.";
+			note = "Pick a card, or add something to show.";
 			return;
 		}
 		List<Action.CardItem> items = pieces.stream().map(piece -> Action.CardItem.of(piece.kind(), piece.value())).toList();
-		if (storyteller) {
-			ClientState.send(Action.SendMessage.to(seat, new Action.Card(card == null ? "" : card, items)));
-			note = "Sent to " + ClientState.seatName(seat) + ".";
-		} else {
-			ClientState.send(new Action.Answer(items));
-			note = "Sent to the Storyteller.";
-		}
+		ClientState.send(Action.SendMessage.to(seat, new Action.Card(card == null ? "" : card, items)));
+		note = "Sent to " + ClientState.seatName(seat) + ".";
 		pieces.clear();
 		card = null;
 		rebuildWidgets();
@@ -456,114 +406,49 @@ final class NightCardScreen extends BoxScreen {
 		return lines;
 	}
 
-	/** A player's own screen has had a card on it. */
-	private boolean hadCards;
-
-	/** When day comes the night's cards are gone, and a player's screen that was showing them closes with them. */
-	@Override
-	public void tick() {
-		super.tick();
-		if (storyteller) {
-			return;
-		}
-		boolean cards = !exchange().isEmpty();
-		if (hadCards && !cards) {
-			onClose();
-			return;
-		}
-		hadCards = cards;
-	}
-
 	// ------------------------------------------------------------ drawing
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
 		if (ClientState.version() != lastVersion) {
-			// A new card, an answer, or day has come: lay the screen out again.
+			// An answer, or day, has come: lay the screen out again.
 			rebuildWidgets();
 		}
 		g.fill(0, 0, width, height, 0xD0080810);
 		int w = Math.min(width - 16, 720);
 		int left = (width - w) / 2;
 		List<Said> exchange = exchange();
-		// Something new from the other side (a new card; the player's answer): "Sent" was about the one before it.
-		Snapshot.NightMessage.From other = storyteller ? Snapshot.NightMessage.From.PLAYER : Snapshot.NightMessage.From.STORYTELLER;
-		int fromOther = (int) exchange.stream().filter(entry -> entry.from() == other).count();
-		if (fromOther != seenFromOther) {
-			if (seenFromOther >= 0 && fromOther > seenFromOther) {
+		// They have answered: "Sent" was about the card before that.
+		int answers = (int) exchange.stream().filter(entry -> entry.from() == Snapshot.NightMessage.From.PLAYER).count();
+		if (answers != seenAnswers) {
+			if (seenAnswers >= 0 && answers > seenAnswers) {
 				note = "";
 			}
-			seenFromOther = fromOther;
+			seenAnswers = answers;
 		}
-		if (storyteller) {
-			Snapshot.Seat s = ClientState.seat(seat);
-			Snapshot.Character character = s == null ? null : s.character();
-			String who = "Wake " + ClientState.seatName(seat) + (character == null ? "" : "  (" + character.name() + ")");
-			g.centeredText(font, Ui.fit(who, width - 20), width / 2, 8, Ui.WHITE);
-			int y = queueY + BOX_H + 4;
-			for (String line : reminder) {
-				g.centeredText(font, line, width / 2, y, Ui.GOLD);
-				y += font.lineHeight + 1;
-			}
-		} else {
-			g.centeredText(font, "From the Storyteller", width / 2, 8, Ui.GOLD);
-			Said latest = null;
-			for (Said entry : exchange) {
-				if (entry.from() == Snapshot.NightMessage.From.STORYTELLER) {
-					latest = entry;
-				}
-			}
-			if (latest == null) {
-				g.centeredText(font, "Nothing tonight yet.", width / 2, shownCardY + shownCardH / 2 - 4, Ui.TEXT_DIM);
-			} else {
-				drawShownCard(g, latest.card());
-				exchange = new ArrayList<>(exchange);
-				exchange.remove(latest);
-			}
+		Snapshot.Seat s = ClientState.seat(seat);
+		Snapshot.Character character = s == null ? null : s.character();
+		String who = "Wake " + ClientState.seatName(seat) + (character == null ? "" : "  (" + character.name() + ")");
+		g.centeredText(font, Ui.fit(who, width - 20), width / 2, 8, Ui.WHITE);
+		int y = queueY + BOX_H + 4;
+		for (String line : reminder) {
+			g.centeredText(font, line, width / 2, y, Ui.GOLD);
+			y += font.lineHeight + 1;
 		}
-		g.text(font, storyteller ? "Message:" : "Your answer:", left, queueY + 4, Ui.TEXT, false);
+		g.text(font, "Message:", left, queueY + 4, Ui.TEXT, false);
 		if (card == null && pieces.isEmpty() && !note.isEmpty()) {
 			g.text(font, Ui.fit(note, w - (queueX - left)), queueX, queueY + 4, Ui.TEXT_DIM, false);
 		}
 		// Tonight so far, newest last.
 		int from = Math.max(0, exchange.size() - historyLines);
-		int y = historyY;
+		y = historyY;
 		for (Said entry : exchange.subList(from, exchange.size())) {
 			boolean theirs = entry.from() == Snapshot.NightMessage.From.PLAYER;
-			String who = theirs ? (storyteller ? ClientState.seatName(seat) : "You") + " answered: " : storyteller ? "Shown: " : "Earlier: ";
-			g.centeredText(font, Ui.fit(who + entry.card().words(), w), width / 2, y, theirs ? 0xFF9FE0A0 : Ui.TEXT_DIM);
+			String said = (theirs ? ClientState.seatName(seat) + " answered: " : "Shown: ") + entry.card().words();
+			g.centeredText(font, Ui.fit(said, w), width / 2, y, theirs ? 0xFF9FE0A0 : Ui.TEXT_DIM);
 			y += 10;
 		}
 		super.extractRenderState(g, mx, my, delta);
-	}
-
-	/** The player's view of the card they were sent: the card itself, and under it what is on it. */
-	private void drawShownCard(GuiGraphicsExtractor g, Snapshot.NightCard entry) {
-		String id = entry.card();
-		List<Snapshot.Shown> items = entry.items();
-		int y = shownCardY;
-		if (!id.isEmpty()) {
-			String[] look = cardLook(id);
-			int ch = shownCardH;
-			int cw = ch * 3 / 4;
-			drawCard(g, width / 2 - cw / 2, y, cw, ch, entry.title(), 0xFF000000 | Integer.parseInt(look[1], 16), look[2]);
-		} else if (items.isEmpty()) {
-			return;
-		}
-		// What is on it, in a row under the card (or, with words alone, in its place).
-		int total = -3;
-		for (Snapshot.Shown item : items) {
-			total += boxWidth(item.label(), characterOn(item.kind(), item.value()) != null) + 3;
-		}
-		int x = width / 2 - total / 2;
-		int by = id.isEmpty() ? y + shownCardH / 2 - BOX_H / 2 : y + shownCardH + 4;
-		for (Snapshot.Shown item : items) {
-			String label = item.label();
-			Snapshot.Character character = characterOn(item.kind(), item.value());
-			int bw = boxWidth(label, character != null);
-			drawBox(g, x, by, bw, label, colourOf(item.kind(), item.value()), character, false);
-			x += bw + 3;
-		}
 	}
 
 	private void drawBox(GuiGraphicsExtractor g, int x, int y, int w, String label, int colour, Snapshot.Character character, boolean hovered) {

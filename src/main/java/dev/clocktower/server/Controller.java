@@ -1428,6 +1428,7 @@ public final class Controller {
 			session.game.requireInProgress();
 			List<Seat> to = seatIds.stream().distinct().map(this::seat).toList();
 			session.messages.send(to, session.messages.read(to, cards));
+			taken(actor);
 		});
 	}
 
@@ -1456,7 +1457,13 @@ public final class Controller {
 			session.game.note(seat.id(), "You answered: " + text);
 			// The players their ability asks for, answered while the night helper is on them, are worked out at once.
 			session.nightHelper.answered(seat, answer.cards().getFirst().items());
+			taken(actor);
 		});
+	}
+
+	/** What they put together on their screen has been taken: until they are told, it stays there. */
+	private void taken(Actor actor) {
+		opening.add(() -> messenger.open(actor.id(), "sent", -1));
 	}
 
 	/**

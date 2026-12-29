@@ -4,6 +4,7 @@ import static dev.clocktower.server.UiSamples.write;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import java.io.IOException;
 import java.util.List;
@@ -33,5 +34,18 @@ class CardUiSamples {
 		t.act(new Action.MinionInfo());
 		write("a7-player-cards-mycards.json", t.chat(), t.players().get(1).id());
 		assertEquals(3, t.chat().lastState(t.players().get(4).id()).nightMessages().getFirst().cards().size());
+	}
+
+	/** A night in which much is said. */
+	@Test
+	void writeTheOnesWithMoreOnTheirScreen() throws IOException {
+		SeatedGame t = SeatedGame.of("tb", "shugenja", "poisoner", "washerwoman", "imp", "empath");
+		for (int i = 0; i < 4; i++) {
+			t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.MAKE_A_CHOICE)));
+			t.controller().handleAction(t.players().getFirst(), new Action.Answer(List.of(Action.CardItem.player(2), Action.CardItem.player(i + 2))));
+			t.act(Action.SendMessage.to(1, Action.Card.of(InfoCard.THIS_PLAYER_IS, Action.CardItem.player(i + 2), Action.CardItem.character("fortuneteller"))));
+			t.controller().handleAction(t.players().getFirst(), new Action.Answer(List.of(Action.CardItem.word("Got it"))));
+		}
+		write("b2-player-cards-mycards.json", t.chat(), t.players().getFirst().id());
 	}
 }

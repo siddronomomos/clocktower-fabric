@@ -74,12 +74,14 @@ class NightMessagesTest {
 
 	// ------------------------------------------------------------ what is refused
 
-	/** Refused as a whole: nobody gets any of it. */
+	/** Refused as a whole: nobody gets any of it, and it stays on the Storyteller's screen. */
 	private void refused(String why, List<Integer> to, Action.Card... cards) {
 		int errors = t.errors().size();
+		t.chat().taken.clear();
 		send(to, cards);
 		assertEquals(errors + 1, t.errors().size(), why);
 		assertEquals(why, t.errors().getLast());
+		assertEquals(List.of(), t.chat().taken, "it hasn't been taken");
 		assertTrue(IntStream.rangeClosed(1, 7).allMatch(id -> of(id).isEmpty()));
 	}
 
@@ -101,6 +103,7 @@ class NightMessagesTest {
 		refused("That is too much for one message.", List.of(1), Action.Card.of(InfoCard.YOU_LEARN, many), Action.Card.of(InfoCard.MAKE_A_CHOICE));
 		send(List.of(1), Action.Card.of(InfoCard.YOU_LEARN, many));
 		assertEquals(39, of(1).getFirst().cards().getFirst().items().size());
+		assertEquals(List.of(t.host().id()), t.chat().taken);
 	}
 
 	@Test
@@ -111,7 +114,9 @@ class NightMessagesTest {
 		send(List.of(1), Action.Card.of(InfoCard.MAKE_A_CHOICE));
 		t.controller().handleAction(notch, new Action.Answer(Collections.nCopies(13, Action.CardItem.word("Yes"))));
 		assertEquals("That answer is too long.", t.chat().texts(notch.id(), Line.Kind.ERROR).getLast());
+		assertFalse(t.chat().taken.contains(notch.id()));
 		t.controller().handleAction(notch, new Action.Answer(List.of(Action.CardItem.player(2))));
+		assertTrue(t.chat().taken.contains(notch.id()));
 		assertEquals(NightMessage.From.PLAYER, t.seat(1).exchange().getLast().from());
 	}
 

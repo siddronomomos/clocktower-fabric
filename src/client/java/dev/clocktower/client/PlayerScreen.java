@@ -69,8 +69,13 @@ final class PlayerScreen extends GrimoireScreen {
 		m.add("Raise or lower my hand", () -> ClientState.send(new Action.ToggleHand()));
 		m.add("Ping a player…", () -> PingScreen.open(minecraft));
 		if (!state().nightMessages().isEmpty()) {
-			m.add("Night cards", () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
+			m.add(cards(), () -> minecraft.setScreenAndShow(new NightCardsScreen(this)));
 		}
+	}
+
+	/** What the Storyteller has sent them is called; it is there by day too, until the next dawn. */
+	private String cards() {
+		return state().phase() != null && state().phase().isNight() ? "Night cards" : "Cards";
 	}
 
 	// A player's three bluff places are their own notes: nobody else sees them, the Storyteller included.
@@ -143,9 +148,10 @@ final class PlayerScreen extends GrimoireScreen {
 		}
 
 		// Tonight's cards from the Storyteller (and the answers sent back) can be looked at again until day comes.
-		int nightCards = s.nightMessages().size();
+		int nightCards = s.nightMessages().stream().filter(message -> message.from() == Snapshot.NightMessage.From.STORYTELLER)
+			.mapToInt(message -> message.cards().size()).sum();
 		if (nightCards > 0) {
-			quick("Night cards (" + nightCards + ")", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
+			quick(cards() + " (" + nightCards + ")", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(new NightCardsScreen(this)));
 		}
 
 		Snapshot.Vote vote = s.vote();

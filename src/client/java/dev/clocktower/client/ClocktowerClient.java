@@ -100,24 +100,23 @@ public final class ClocktowerClient implements ClientModInitializer {
 	/**
 	 * Opens the screen the server asks for: the grimoire, the night card for a seat (the Storyteller clicked [Card] in
 	 * the chat), a player's own night cards (one has just come), the Grimoire as the Storyteller shows it to them, or the
-	 * list of players to ping (the ping item).
+	 * list of players to ping (the ping item). "sent" opens none: what the open card screen sent has been taken.
 	 */
 	private static void open(Minecraft client, String screen, int seat) {
+		Screen current = client.gui.screen();
 		switch (screen) {
 			case "card" -> {
 				// "Back" goes to where the Storyteller was: their grimoire if it was open, the world if they clicked [Card]
 				// in the chat while walking the town.
-				Screen current = client.gui.screen();
 				client.setScreenAndShow(NightCardScreen.forStoryteller(current instanceof GrimoireScreen ? current : null, seat));
 			}
 			case "cards" -> {
 				// A night card has come. It is shown at once, unless the player is in the middle of something else:
 				// then a line on the screen says it is waiting.
-				Screen current = client.gui.screen();
 				if (current == null || current instanceof GrimoireScreen) {
 					ClientState.clearCard();
-					client.setScreenAndShow(NightCardScreen.forPlayer(current));
-				} else if (current instanceof NightCardScreen) {
+					client.setScreenAndShow(new NightCardsScreen(current));
+				} else if (current instanceof NightCardsScreen) {
 					// They are looking at their cards: the new one is there already, so no notice behind it.
 					ClientState.clearCard();
 				} else {
@@ -126,7 +125,6 @@ public final class ClocktowerClient implements ClientModInitializer {
 			}
 			case "grimoire" -> {
 				// The Storyteller is showing this player the Grimoire (a Spy, a Widow).
-				Screen current = client.gui.screen();
 				if (current == null || current instanceof GrimoireScreen && !(current instanceof ShownGrimoireScreen)) {
 					client.setScreenAndShow(new ShownGrimoireScreen(current));
 				} else if (!(current instanceof ShownGrimoireScreen)) {
@@ -134,6 +132,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 					grimoireWaiting = true;
 				}
 			}
+			case "sent" -> DraftScreen.taken();
 			case "ping" -> PingScreen.open(client);
 			default -> openGrimoire(client);
 		}

@@ -147,6 +147,11 @@ public final class ClientState {
 		return new ArrayList<>(log);
 	}
 
+	/** The latest line; null while nothing has been said. */
+	static LogLine lastLine() {
+		return log.peekLast();
+	}
+
 	public static Card card() {
 		return card;
 	}
