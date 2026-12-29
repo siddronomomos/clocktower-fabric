@@ -37,7 +37,7 @@ public record RoleDefinition(
 	boolean setup,
 	BehaviourSpec behaviour,
 	List<SpecialFeature> specials
-) {
+) implements Featured {
 	/**
 	 * True for a character that is never handed out as a token (the Drunk): it believes it is a Townsfolk, so a
 	 * Townsfolk is dealt in its place and its reminder token sits beside whoever is secretly it.

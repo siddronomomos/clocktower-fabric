@@ -64,10 +64,15 @@ A script is the JSON the script tool exports: a list where each entry is one of 
 ### Special features
 
 `special` is a list, as in the official data: `[{"type": "signal", "name": "card", "value": "…", "time": "night"}]`.
+The mod uses these:
+
+| `type` | `name` | `value` | What it does |
+|---|---|---|---|
+| `reminder` | `public` | | Everyone sees its tokens |
 
 For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;
-without it, at any time of a game that is being played. Every official feature is read and kept. One that can't be read
-is left out, with a note.
+without it, at any time of a game that is being played. Every other official feature is read and kept; the mod does what
+it does another way, or not yet. One that can't be read is left out, with a note.
 
 ### What makes a script fail to import
 

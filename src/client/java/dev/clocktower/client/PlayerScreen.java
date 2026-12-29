@@ -16,8 +16,8 @@ import java.util.stream.Stream;
 
 /**
  * A player's own grimoire: one seat per player, their own character filled in,
- * their private guesses and notes for everyone else, the tokens the Storyteller
- * has made public, the current vote, and what the Storyteller has told them.
+ * their private guesses and notes for everyone else, the tokens that are public,
+ * the current vote, and what the Storyteller has told them.
  *
  * <p>Click a player to guess their character; right-click for a menu (reminder tokens, clear the guess).
  * Drag a token to move it to another player; right-click or shift-click it to remove it.

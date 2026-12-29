@@ -197,8 +197,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     can be run by hand. Cards are kept in the player's notes, like any private information, and so is what the player
     answered. Who a player is (when the game starts), Minion info and Demon info are cards too. Everyone awake goes
     back to sleep at dawn and dusk. (`Controller.wake`, `showCard`, `InfoCard`)
-49. **Reminder tokens are private unless the Storyteller makes one public.** Making a token public announces it, and
-    every player then sees it in their grimoire. (`Game.setReminderPublic`)
+49. **Reminder tokens are private unless the Storyteller makes one public.** Every player sees a public one in their
+    grimoire, and where it lies is announced when it is made public and when it is moved. A few characters' tokens are
+    public from the start (the God of Ug's hat). Of one laid down before the game everyone is told as the game begins.
+    (`Game.setReminderPublic`, `Game.placeReminder`)
 
 ## The voting clock and the circle
 

@@ -1,8 +1,10 @@
 package dev.clocktower.core.ability;
 
 import dev.clocktower.core.Game;
+import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.TokenWords;
 import dev.clocktower.core.script.CharacterRegistry;
 import dev.clocktower.server.ServerData;
 import java.util.Arrays;
@@ -23,6 +25,18 @@ record Table(Game game, AbilityRunner runner) {
 			game.assignCharacter(seat.id(), role(roleIds[i]));
 		}
 		return new Table(game, new AbilityRunner(game, new Random(42)));
+	}
+
+	/** The same on a server that knows every official character: a token's is looked up among them. */
+	static Table amongAll(String... roleIds) {
+		Table t = of(roleIds);
+		t.game().setKnownCharacters(PACK::find);
+		return t;
+	}
+
+	/** Puts a character's reminder token beside a seat. */
+	ReminderToken put(String owner, String words, int seat) {
+		return game.placeReminder(owner, words, seat, TokenWords.effect(words, owner));
 	}
 
 	/**

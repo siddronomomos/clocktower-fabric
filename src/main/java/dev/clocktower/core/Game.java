@@ -298,9 +298,10 @@ public final class Game {
 		requirePhase(Phase.SETUP);
 		Objects.requireNonNull(script, "script");
 		if (this.script != null) {
-			// The Fabled and Loric the earlier script brought go with it.
-			Script earlier = this.script;
-			fabled.removeIf(f -> earlier.contains(f.id()));
+			// The Fabled and Loric the earlier script brought go with it, and their tokens with them.
+			List<String> gone = fabled.stream().map(RoleDefinition::id).filter(this.script::contains).toList();
+			fabled.removeIf(f -> gone.contains(f.id()));
+			tokens.removeIf(t -> gone.contains(t.sourceRoleId()) && !script.contains(t.sourceRoleId()));
 		}
 		this.script = script;
 		for (RoleDefinition role : script.characters()) {
@@ -363,6 +364,7 @@ public final class Game {
 		night = 1;
 		nightBegins();
 		announce("The game begins. Night 1 falls.");
+		tokens.forEach(this::sayWhereItIs);
 		for (Seat seat : seats) {
 			tellTeamIfUnusual(seat);
 			tellCharacter(seat, "You are the ");
@@ -649,10 +651,19 @@ public final class Game {
 		if (label == null || label.isBlank()) {
 			throw new GameRuleException("A reminder token needs a label.");
 		}
-		ReminderToken token = new ReminderToken(nextTokenId++, label, sourceRoleId == null ? "" : sourceRoleId, seatId,
-			effect == null ? TokenEffect.NONE : effect, false);
+		String source = sourceRoleId == null ? "" : sourceRoleId;
+		boolean isPublic = characterOf(source).filter(role -> role.has(SpecialFeature.Kind.PUBLIC_TOKENS)).isPresent();
+		ReminderToken token = new ReminderToken(nextTokenId++, label, source, seatId, effect == null ? TokenEffect.NONE : effect, isPublic);
 		tokens.add(token);
+		sayWhereItIs(token);
 		return token;
+	}
+
+	/** Tells everyone where a token lies that they can all see. */
+	private void sayWhereItIs(ReminderToken token) {
+		if (token.isPublic() && phase != Phase.SETUP) {
+			announce("The Storyteller places a \"" + token.label() + "\" token by " + seat(token.seatId()).name() + ".");
+		}
 	}
 
 	public void removeReminder(int tokenId) {
@@ -664,7 +675,17 @@ public final class Game {
 	/** Moves a reminder token next to another seat (dragging it in the grimoire). */
 	public ReminderToken moveReminder(int tokenId, int seatId) {
 		seat(seatId);
-		return replaceToken(tokenId, t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), seatId, t.effect(), t.isPublic()));
+		int from = token(tokenId).seatId();
+		ReminderToken token = replaceToken(tokenId, t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), seatId, t.effect(), t.isPublic()));
+		if (from != seatId) {
+			sayWhereItIs(token);
+		}
+		return token;
+	}
+
+	private ReminderToken token(int tokenId) {
+		return tokens.stream().filter(token -> token.id() == tokenId).findFirst()
+			.orElseThrow(() -> new GameRuleException("There is no reminder token " + tokenId + "."));
 	}
 
 	/**
@@ -674,9 +695,7 @@ public final class Game {
 	public ReminderToken setReminderPublic(int tokenId, boolean isPublic) {
 		ReminderToken token = replaceToken(tokenId,
 			t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), t.seatId(), t.effect(), isPublic));
-		if (isPublic && phase != Phase.SETUP) {
-			announce("The Storyteller places a \"" + token.label() + "\" token by " + seat(token.seatId()).name() + ".");
-		}
+		sayWhereItIs(token);
 		return token;
 	}
 

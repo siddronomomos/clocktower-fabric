@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * The state sent to each person's screens: a {@link Snapshot}.
@@ -139,7 +140,7 @@ public final class Snapshots {
 		// A public token is on the table for everyone, icon and all, so its character is part of it.
 		return new Snapshot.Player(town.phase(), town.day(), town.night(), town.votesNeeded(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), town.aboutToDie(), session.table, seat.id(),
-			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), tokens(town.tokens()), notes.guesses(),
+			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), publicTokens(town.tokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.townTimer(),
 			session.nightHelper.cards(seat.id()),
 			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
@@ -364,6 +365,12 @@ public final class Snapshots {
 	private static List<Snapshot.Token> tokens(List<ReminderToken> tokens) {
 		return tokens.stream().map(t -> new Snapshot.Token(t.id(), t.label(), t.seatId(), t.isPublic(), t.sourceRoleId()))
 			.toList();
+	}
+
+	/** The tokens everyone sees, for a player: numbered 1, 2 ... (The game's own number tells how many were laid before it.) */
+	private static List<Snapshot.Token> publicTokens(List<ReminderToken> tokens) {
+		return IntStream.range(0, tokens.size()).mapToObj(i -> new Snapshot.Token(i + 1, tokens.get(i).label(), tokens.get(i).seatId(), true,
+			tokens.get(i).sourceRoleId())).toList();
 	}
 
 	private static List<Snapshot.Character> characters(List<RoleDefinition> roles) {

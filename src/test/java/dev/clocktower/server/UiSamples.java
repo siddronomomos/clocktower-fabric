@@ -24,27 +24,12 @@ import org.junit.jupiter.api.Test;
  */
 class UiSamples {
 	private static final Path OUT = Path.of("build", "uitest");
-	private static final String[] NAMES = {"Notch", "TheOneAndOnly", "Papa", "jeb_", "Dinnerbone", "ABCDEFGHIJKLMNOP",
-		"Grumm", "Alex", "Steve", "xXDragonSlayerXx", "Moo", "Kat", "Lily", "Bo", "TheChosenOne"};
 
-	private record Table(Controller controller, FakeMessenger chat, Actor host, List<Actor> players) {
+	private static SeatedGame inSetup(int players) {
+		return SeatedGame.inSetup(ServerData.builtInOnly(), "tb", players);
 	}
 
-	private static Table table(int count) {
-		FakeMessenger chat = new FakeMessenger();
-		Controller controller = new Controller(ServerData.builtInOnly(), chat, new Random(3), (m, e) -> fail(m, e));
-		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
-		controller.newGame(host, "tb");
-		List<Actor> players = new ArrayList<>();
-		for (int i = 0; i < count; i++) {
-			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
-			players.add(p);
-			controller.addPlayer(host, p.id(), p.name());
-		}
-		return new Table(controller, chat, host, players);
-	}
-
-	private static void write(String name, FakeMessenger chat, UUID who) throws IOException {
+	static void write(String name, FakeMessenger chat, UUID who) throws IOException {
 		Files.createDirectories(OUT);
 		Files.writeString(OUT.resolve(name), SnapshotJson.write(chat.lastState(who)));
 	}
@@ -62,7 +47,7 @@ class UiSamples {
 		c.newGame(host, "tb");
 		List<Actor> players = new ArrayList<>();
 		for (int i = 0; i < 12; i++) {
-			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+			Actor p = new Actor(UUID.randomUUID(), SeatedGame.NAMES.get(i), false);
 			players.add(p);
 			c.addPlayer(host, p.id(), p.name());
 		}
@@ -127,7 +112,7 @@ class UiSamples {
 		Controller setup = new Controller(ServerData.load(local), setupChat, new Random(7), (m, e) -> fail(m, e));
 		setup.newGame(host, "tb");
 		for (int i = 0; i < 7; i++) {
-			setup.addPlayer(host, UUID.randomUUID(), NAMES[i]);
+			setup.addPlayer(host, UUID.randomUUID(), SeatedGame.NAMES.get(i));
 		}
 		setup.handleAction(host, new Action.AddSeat());
 		setup.handleAction(host, new Action.AddSeat());
@@ -144,12 +129,12 @@ class UiSamples {
 		Controller n = new Controller(ServerData.load(local), nightChat, new Random(11), (m, e) -> fail(m, e));
 		n.newGame(host, "tb");
 		for (int i = 0; i < 12; i++) {
-			n.addPlayer(host, UUID.randomUUID(), NAMES[i]);
+			n.addPlayer(host, UUID.randomUUID(), SeatedGame.NAMES.get(i));
 		}
 		n.deal(host);
 		n.start(host);
 		n.next(host);
-		n.kill(host, nightChat.seat(NAMES[7])); // with this deal, the Monk: greyed tonight, "dead"
+		n.kill(host, nightChat.seat(SeatedGame.NAMES.get(7))); // with this deal, the Monk: greyed tonight, "dead"
 		n.next(host); // night 2
 		// As the night begins the helper is on its first step: the Poisoner, whose choice it waits for.
 		write("9i0-storyteller-12-official-night-helper-ask.json", nightChat, host.id());
@@ -213,7 +198,7 @@ class UiSamples {
 	@Test
 	void writeSamples() throws IOException {
 		// A 15-player day: deaths, a marked player, tokens, notes, and the voting clock half way round.
-		Table big = table(15);
+		SeatedGame big = inSetup(15);
 		Controller c = big.controller();
 		c.deal(big.host());
 		c.start(big.host());
@@ -248,7 +233,7 @@ class UiSamples {
 		write("2-player-15-vote.json", big.chat(), jeb.id());
 
 		// A first night with 9 players: night sheet, an open ability prompt and a warning.
-		Table night = table(9);
+		SeatedGame night = inSetup(9);
 		Controller n = night.controller();
 		n.deal(night.host());
 		n.start(night.host());
@@ -265,9 +250,9 @@ class UiSamples {
 		write("7-lobby-game-running.json", night.chat(), passerby.id());
 
 		// Setup with 7 players, and a 5-player game from a player's side.
-		Table setup = table(7);
+		SeatedGame setup = inSetup(7);
 		write("4-storyteller-7-setup.json", setup.chat(), setup.host().id());
-		Table small = table(5);
+		SeatedGame small = inSetup(5);
 		small.controller().deal(small.host());
 		small.controller().start(small.host());
 		small.controller().next(small.host());
@@ -276,7 +261,7 @@ class UiSamples {
 		write("8-storyteller-5-day-selected.json", small.chat(), small.host().id());
 
 		// A day with two hands up to speak, one of them a player whose alignment changed without their being told.
-		Table talk = table(5);
+		SeatedGame talk = inSetup(5);
 		talk.controller().deal(talk.host());
 		talk.controller().start(talk.host());
 		talk.controller().next(talk.host());
@@ -322,7 +307,7 @@ class UiSamples {
 		c.newGame(host, "tb");
 		List<Actor> players = new ArrayList<>();
 		for (int i = 0; i < 8; i++) {
-			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+			Actor p = new Actor(UUID.randomUUID(), SeatedGame.NAMES.get(i), false);
 			players.add(p);
 			c.addPlayer(host, p.id(), p.name());
 		}
@@ -394,27 +379,6 @@ class UiSamples {
 		assertTrue(Files.exists(OUT.resolve("9ze-player-ended-reveal-result-closed.json")));
 	}
 
-	/** A game on that script, started (the first night), with these characters in seats 1, 2, ... */
-	private static Table seated(String script, String... characters) {
-		FakeMessenger chat = new FakeMessenger();
-		Controller controller = new Controller(ServerData.builtInOnly(), chat, new Random(3), (m, e) -> fail(m, e));
-		Actor host = new Actor(UUID.randomUUID(), "Storyteller", true);
-		controller.newGame(host, script);
-		List<Actor> players = new ArrayList<>();
-		for (int i = 0; i < characters.length; i++) {
-			Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
-			players.add(p);
-			controller.addPlayer(host, p.id(), p.name());
-			controller.assign(host, chat.seat(p.name()), characters[i]);
-		}
-		controller.start(host);
-		return new Table(controller, chat, host, players);
-	}
-
-	private static void nightStep(Table t, int seat) {
-		t.controller().handleAction(t.host(), new Action.GoToNightStep(stepKey(t.chat().lastState(t.host().id()), seat)));
-	}
-
 	/** The key of a player's step in tonight's order, as the night helper's list has it. */
 	private static String stepKey(Snapshot storyteller, int seat) {
 		return storyteller.nightSheet().stream().filter(step -> step.seat() == seat).findFirst().orElseThrow().key();
@@ -428,16 +392,16 @@ class UiSamples {
 	@Test
 	void writeNightHelperChoiceSamples() throws IOException {
 		String[] bmr = {"gambler", "sailor", "chambermaid", "po", "moonchild", "fool", "devilsadvocate", "innkeeper", "courtier"};
-		Table t = seated("bmr", bmr);
+		SeatedGame t = SeatedGame.of("bmr", bmr);
 		Controller c = t.controller();
 		Actor host = t.host();
 		// The first night: the Sailor drinks with the Chambermaid; either may be the drunk one.
-		nightStep(t, 2);
+		t.turnTo(t.step(2));
 		c.handleAction(host, new Action.WorkOut(2, List.of(3), List.of()));
 		write("9i2-storyteller-9-night-helper-eitheror.json", t.chat(), host.id());
 		c.handleAction(host, new Action.ApplySuggestion(t.chat().lastState(host.id()).suggestions().get(0).id()));
 		// The Courtier: a character, and no player.
-		nightStep(t, 9);
+		t.turnTo(t.step(9));
 		write("9i3-storyteller-9-night-helper-character-only.json", t.chat(), host.id());
 		// The Devil's Advocate protects the Fool, who is then marked for execution: dusk warns.
 		c.handleAction(host, new Action.WorkOut(7, List.of(6), List.of()));
@@ -450,13 +414,13 @@ class UiSamples {
 		write("9i4-storyteller-9-night-helper-execution-warning.json", t.chat(), host.id());
 		c.handleAction(host, new Action.DismissWarning());
 		c.handleAction(host, new Action.Mark(null));
-		c.kill(host, t.chat().seat(NAMES[4])); // the Moonchild dies by day
+		c.kill(host, t.chat().seat(SeatedGame.NAMES.get(4))); // the Moonchild dies by day
 		c.next(host);
 		for (var e : t.chat().lastState(host.id()).suggestions()) {
 			c.handleAction(host, new Action.ApplySuggestion(e.id()));
 		}
 		// Night 2. The Gambler: a player and a character.
-		nightStep(t, 1);
+		t.turnTo(t.step(1));
 		write("9i5-storyteller-9-night-helper-character.json", t.chat(), host.id());
 		// The Po attacks the Fool: the kill, or the token that says their one time is spent.
 		c.handleAction(host, new Action.WorkOut(4, List.of(6), List.of()));
@@ -467,20 +431,20 @@ class UiSamples {
 			}
 		}
 		// The dead Moonchild's step: who they chose is the Storyteller's to enter.
-		nightStep(t, 5);
+		t.turnTo(t.step(5));
 		write("9i7-storyteller-9-night-helper-storyteller-enters.json", t.chat(), host.id());
 
 		// Trouble Brewing: the Spy's step is the Grimoire, to show.
-		Table tb = seated("tb", "washerwoman", "spy", "recluse", "imp", "empath", "butler", "soldier");
-		nightStep(tb, 2);
+		SeatedGame tb = SeatedGame.of("tb", "washerwoman", "spy", "recluse", "imp", "empath", "butler", "soldier");
+		tb.turnTo(tb.step(2));
 		write("9i8-storyteller-7-night-helper-grimoire.json", tb.chat(), tb.host().id());
 		assertTrue(Files.exists(OUT.resolve("9i8-storyteller-7-night-helper-grimoire.json")));
 
 		// The Saint was executed, and that win still waits as night falls: the first thing to decide, but with a click
 		// (the space bar is the night helper's, and doesn't end a game).
-		Table saint = seated("tb", "empath", "poisoner", "washerwoman", "imp", "saint", "chef", "librarian");
+		SeatedGame saint = SeatedGame.of("tb", "empath", "poisoner", "washerwoman", "imp", "saint", "chef", "librarian");
 		saint.controller().next(saint.host());
-		saint.controller().execute(saint.host(), saint.chat().seat(NAMES[4]), false);
+		saint.controller().execute(saint.host(), saint.chat().seat(SeatedGame.NAMES.get(4)), false);
 		saint.controller().next(saint.host());
 		assertTrue(saint.chat().lastState(saint.host().id()).suggestions().stream().anyMatch(s -> s.ends()), "the Saint's win waits");
 		write("9i9-storyteller-7-night-helper-ends-game.json", saint.chat(), saint.host().id());
@@ -511,7 +475,7 @@ class UiSamples {
 			c.newGame(host, "tb");
 			List<Actor> players = new ArrayList<>();
 			for (int i = 0; i < count; i++) {
-				Actor p = new Actor(UUID.randomUUID(), NAMES[i], false);
+				Actor p = new Actor(UUID.randomUUID(), SeatedGame.NAMES.get(i), false);
 				players.add(p);
 				c.addPlayer(host, p.id(), p.name());
 				at.put(p.id(), new Players.Location("minecraft:overworld", 0.5, 64, 0.5));

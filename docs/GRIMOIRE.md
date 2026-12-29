@@ -387,7 +387,8 @@ have typed stays when the window changes size.
 - **Your reminder tokens** show their character's icon; custom ones are text. Drag one to another player; right-click
   or shift-click one to remove it. Only you see your guesses and tokens, not even the Storyteller. They're kept on the
   server, so they're still there after a reconnect.
-- **Public tokens** (★) are the ones the Storyteller has chosen to show everyone; they are the Storyteller's to move.
+- **Public tokens** (★) are the ones everyone sees: those the Storyteller makes public, and a few characters' own (the
+  God of Ug's hat). They are the Storyteller's to move.
 - **Votes:** when someone is nominated, the box in the middle of the table has your two hands, **Down** and **Up**
   (under the table in a small window; your hand item does the same). Once the clock reaches you, your vote is locked in. Dead, you are told that this
   is your one vote: it is spent if your hand is up when the clock reaches you.

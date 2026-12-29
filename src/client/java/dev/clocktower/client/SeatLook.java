@@ -69,7 +69,7 @@ record SeatLook(Snapshot.Character character, Snapshot.Character second, Team te
 		int id = seat.id();
 		List<Chip> chips = new ArrayList<>();
 		state.publicTokens().stream().filter(token -> token.seat() == id).forEach(token ->
-			chips.add(new Chip(token.id(), id, token.label(), PUBLIC_TOKEN, token.source(), false, false)));
+			chips.add(new Chip(token.id(), id, token.label(), PUBLIC_TOKEN, token.source(), true, false)));
 		state.notes().stream().filter(note -> note.seat() == id).forEach(note ->
 			chips.add(new Chip(note.id(), id, note.label(), OWN_NOTE, note.source(), false, true)));
 		if (seat.revealed() != null) {
