@@ -296,6 +296,10 @@ public sealed interface Action {
 	record CallForExile(int caller, int traveller) implements Action {
 	}
 
+	/** Has the vote that is open be secret, or not. */
+	record SetVoteSecret(boolean secret) implements Action {
+	}
+
 	/** Counts the vote now. */
 	record CloseVote() implements Action {
 	}

@@ -93,6 +93,7 @@ final class ActionDispatcher {
 			case Action.Execute(var seat, var survives, var style) -> c.execute(actor, seat, survives, style);
 			case Action.Nominate(var nominator, var nominee) -> c.nominate(actor, nominator, nominee);
 			case Action.CallForExile(var caller, var traveller) -> c.callForExile(actor, caller, traveller);
+			case Action.SetVoteSecret(var secret) -> c.setVoteSecret(actor, secret);
 			case Action.CloseVote() -> c.closeVote(actor);
 			case Action.StartClock(var now) -> c.startClock(actor, now);
 			case Action.Mark(var seat) -> c.mark(actor, seat);

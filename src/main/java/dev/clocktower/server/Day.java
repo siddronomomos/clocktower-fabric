@@ -340,6 +340,14 @@ final class Day {
 				+ " and goes clockwise; raise your hand before it reaches you.");
 	}
 
+	/** The Storyteller has the vote that is open be secret, or not: as long as the clock hasn't been started on it. */
+	void setVoteSecret(boolean secret) {
+		if (clock != null) {
+			throw new GameRuleException("The vote is being counted already.");
+		}
+		game.setVoteSecret(secret);
+	}
+
 	/** The settings changed: a clock going round takes the new speed from the hand's next move. */
 	void settingsChanged() {
 		if (clock != null) {

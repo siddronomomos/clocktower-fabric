@@ -498,12 +498,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     says whose character it belongs to, not whose player: of two Grandmothers, the mod takes the same Grandchild for
     both. With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are
     chosen by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)
-96. **A vote is secret while an Organ Grinder's ability works**, from the nomination on. The town knows that there was a
-    vote, on whom, and that it is over. It doesn't learn how many voted, or who is about to die, before dusk; once one
-    secret vote was counted that day, that is so whatever follows. Whoever spends their ghost vote in it knows, and the
-    town at dusk. By their official jinx the vote is open when an Alchemist with this ability and the Organ Grinder are
-    both at work. A Butler votes for real only if their master's hand is up too, which nobody else could tell; the
-    Flowergirl learns whether the Demon voted all the same. (`Game.votesAreSecret`, `TownView.Vote`, `Game.dusk`)
+96. **A vote is secret while an Organ Grinder's ability works**, from the nomination on; the Storyteller may switch it
+    for each vote, until the clock starts. The town knows that there was a vote, on whom, and that it is over. It
+    doesn't learn how many voted, or who is about to die, before dusk; once one secret vote was counted that day, that
+    is so whatever follows. Whoever spends their ghost vote in it knows, and the town at dusk. By their official jinx
+    the vote is open when an Alchemist with this ability and the Organ Grinder are both at work. A Butler votes for real
+    only if their master's hand is up too, which nobody else could tell; the Flowergirl learns whether the Demon voted
+    all the same. (`Game.votesAreSecret`, `TownView.Vote`, `Game.dusk`)
 98. **What the Preacher takes comes back** when the Preacher dies, or is drunk or poisoned: the *No Ability* token keeps
     a Minion from their ability only while the Preacher's own works. By their official jinxes a **Vizier** who has lost
     theirs to the Preacher or the Courtier still can't die by day; but one who babysits Lil' Monsta dies when executed.

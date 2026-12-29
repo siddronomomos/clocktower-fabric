@@ -848,10 +848,12 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * The open vote: who nominated whom, raised hands, the hands the clock has locked in and what they came to, and the
 	 * clock, so screens can draw its hand. For a player, their own hand too.
 	 *
-	 * @param secret whether only the Storyteller sees the hands and the count: a player's has none of them, but their own
+	 * @param secret   whether only the Storyteller sees the hands and the count: a player's has none of them, but their own
+	 * @param hiddenBy for the Storyteller, while they may switch that: the character that has votes be secret, "" when none
+	 *                 at work does; else null
 	 */
 	record Vote(Nomination.Kind kind, int nominator, int nominee, List<Integer> hands, List<Integer> locked, int counted,
-	            Clock clock, boolean myHand, boolean canVote, boolean myVoteLocked, boolean secret) {
+	            Clock clock, boolean myHand, boolean canVote, boolean myVoteLocked, boolean secret, String hiddenBy) {
 		public Vote {
 			hands = copy(hands);
 			locked = copy(locked);

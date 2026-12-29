@@ -100,6 +100,8 @@ class SecretVotesTest {
 		aDay(0.2);
 		t.act(new Action.Nominate(1, 3));
 		assertTrue(vote(3).secret());
+		assertEquals("Organ Grinder", t.state().vote().hiddenBy());
+		assertNull(vote(3).hiddenBy());
 		t.chat().clear();
 		hands(true, 2);
 		assertEquals(List.of("Your hand is up.", "You are dead: this is your one vote. It is spent if your hand is up when the clock reaches you."), lines(2));
@@ -112,6 +114,9 @@ class SecretVotesTest {
 		assertTrue(t.chat().texts(t.host().id()).contains("TheOneAndOnly raises their hand."));
 		hands(true, 4, 5, 6);
 		t.act(new Action.StartClock(false));
+		assertNull(t.state().vote().hiddenBy(), "the clock has started: it stays as it is");
+		t.act(new Action.SetVoteSecret(false));
+		assertEquals("The vote is being counted already.", t.errors().getLast());
 		t.ticks(200);
 		assertEquals("The vote is over. Who is about to die is secret until dusk.", lines(1).getLast());
 		assertTrue(t.chat().received(t.host().id(), "Papa received 4 votes (3 needed). Papa is about to die."));
@@ -139,5 +144,21 @@ class SecretVotesTest {
 		assertEquals("Secret vote on Grumm", t.controller().timerBar().title());
 		assertTrue(stage.square.getLast().clock().secret());
 		assertEquals(0, stage.square.getLast().clock().counted());
+	}
+
+	/** Switched by the Storyteller, it is a vote like any other, and the hands go up again. */
+	@Test
+	void theStorytellerSwitchesIt() {
+		aDay(0.2);
+		t.act(new Action.Nominate(1, 7));
+		hands(true, 3);
+		t.act(new Action.SetVoteSecret(false));
+		assertFalse(vote(1).secret());
+		assertEquals(List.of(), vote(1).hands());
+		assertEquals("The vote is open now: raise your hands again.", lines(1).getLast());
+		hands(true, 3);
+		assertEquals(List.of(3), vote(1).hands());
+		assertEquals("Papa raises their hand.", lines(1).getLast());
+		assertEquals("Organ Grinder", t.state().vote().hiddenBy(), "and back again, if they like");
 	}
 }

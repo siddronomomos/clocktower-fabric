@@ -1,6 +1,7 @@
 package dev.clocktower.grimoire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,6 +64,7 @@ class MiddleBoxTest {
 		t.act(new Action.Nominate(1, 3));
 		MiddleBox box = box(t);
 		assertEquals("Majority is 3 votes", box.title());
+		assertNull(box.tick(), "nobody in the game makes votes secret");
 		assertEquals("Notch nominated Papa  ✋ 0", box.line().whole());
 		assertEquals("[Countdown]* [Start] [Count now] [Cancel vote]!", read(box));
 		assertEquals(send(new Action.StartClock(false)), box.space());
@@ -95,12 +97,20 @@ class MiddleBoxTest {
 	}
 
 	@Test
-	void theHandsUpInASecretVoteAreTheStorytellersToSee() {
+	void aVoteIsMadeSecretOrOpenInIt() {
 		Table t = aDay("washerwoman", "empath", "chef", "organgrinder", "imp");
 		t.act(new Action.Nominate(1, 3));
 		as(t, 2, new Action.Vote(true));
-		assertEquals("Notch nominated Papa  ✋ 1", box(t).line().whole());
+		MiddleBox box = box(t);
+		assertEquals(new MiddleBox.Tick("Secret", true, "Organ Grinder", new Action.SetVoteSecret(false)), box.tick());
+		assertEquals("Notch nominated Papa  ✋ 1", box.line().whole(), "the Storyteller sees the hands");
 		assertEquals("Notch nominated Papa in secret", boxOf(t, 1).line().whole());
+		assertNull(boxOf(t, 1).tick());
 		assertEquals("[✋ Down] [✋ Up]*", read(boxOf(t, 2)), "and everyone their own");
+
+		t.act(box.tick().action());
+		assertFalse(box(t).tick().on());
+		assertEquals(new Action.SetVoteSecret(true), box(t).tick().action());
+		assertEquals("Notch nominated Papa  ✋ 0", boxOf(t, 1).line().whole());
 	}
 }

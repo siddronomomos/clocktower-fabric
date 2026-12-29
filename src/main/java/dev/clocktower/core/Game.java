@@ -1347,6 +1347,30 @@ public final class Game {
 		return role.specials().stream().anyMatch(special -> special.kind() == SpecialFeature.Kind.HIDDEN_VOTE && special.time().isNow(phase, day));
 	}
 
+	/** The character in the game that has votes be secret, whether or not it is at work: the Storyteller may switch it, for each vote. */
+	public Optional<RoleDefinition> votesHiddenBy() {
+		return Stream.concat(seats.stream().filter(Seat::hasRole).map(Seat::trueRole), fabled.stream()).filter(this::hidesVotes).findFirst();
+	}
+
+	/**
+	 * The Storyteller has the vote that is open be secret, or not, whatever the characters say: until the clock has reached
+	 * anyone. Every hand comes down, so that none that went up in secret is seen, and none that was seen counts in secret.
+	 */
+	public void setVoteSecret(boolean secret) {
+		Nomination vote = requireVoteInProgress();
+		if (vote.kind() == Nomination.Kind.EXILE) {
+			throw new GameRuleException("An exile is never secret.");
+		}
+		if (!vote.lockedHands().isEmpty()) {
+			throw new GameRuleException("The vote is being counted already.");
+		}
+		if (vote.isSecret() != secret) {
+			vote.setSecret(secret);
+			List.copyOf(vote.raisedHands()).forEach(vote::lower);
+			announce("The vote is " + (secret ? "secret" : "open") + " now: raise your hands again.");
+		}
+	}
+
 	/** Anyone, alive or dead, may call for a Traveller's exile, once per Traveller per day. */
 	public Nomination callForExile(int callerSeatId, int travellerSeatId) {
 		return callForExile(callerSeatId, travellerSeatId, false);

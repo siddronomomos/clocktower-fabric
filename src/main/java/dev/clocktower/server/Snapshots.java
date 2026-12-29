@@ -368,13 +368,15 @@ public final class Snapshots {
 		Snapshot.Clock hand = clock == null ? null : new Snapshot.Clock(clock.countdownLeft(), clock.fromSeat(),
 			clock.toSeat(), clock.moveTicks() + clock.pauseTicks(), clock.moveTicks(), clock.order());
 		if (viewer == null) {
+			String hiddenBy = clock == null && vote.kind() == Nomination.Kind.EXECUTION
+				? session.game.votesHiddenBy().map(RoleDefinition::name).orElse(vote.isSecret() ? "" : null) : null;
 			return new Snapshot.Vote(vote.kind(), vote.nominatorSeatId(), vote.nomineeSeatId(), List.copyOf(vote.raisedHands()),
-				List.copyOf(vote.lockedHands()), session.game.votesCounted(), hand, false, false, false, vote.isSecret());
+				List.copyOf(vote.lockedHands()), session.game.votesCounted(), hand, false, false, false, vote.isSecret(), hiddenBy);
 		}
 		TownView.Vote seen = session.game.townView().vote();
 		boolean mayVote = vote.kind() == Nomination.Kind.EXILE || viewer.canVoteForExecution();
 		return new Snapshot.Vote(seen.kind(), seen.nominator(), seen.nominee(), seen.hands(), seen.locked(), seen.count(), hand,
-			vote.raisedHands().contains(viewer.id()), mayVote && !vote.isLocked(viewer.id()), vote.isLocked(viewer.id()), seen.secret());
+			vote.raisedHands().contains(viewer.id()), mayVote && !vote.isLocked(viewer.id()), vote.isLocked(viewer.id()), seen.secret(), null);
 	}
 
 	// ------------------------------------------------------------ parts

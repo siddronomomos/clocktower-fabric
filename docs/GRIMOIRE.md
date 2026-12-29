@@ -128,11 +128,13 @@ at once: it was never the night's doing.)
 on with the night. Everything the players see waits for the blow, nightfall too. What you show or tell one of them in
 that night waits for the end of the show.
 
-**A secret vote.** While an **Organ Grinder**'s ability works, a vote for an execution is secret by itself. Your
-grimoire shows the hands and the count as ever. The town has neither, in no grimoire, in the chat, in the square or by a
-sound: each player learns only of their own hand. Whom the vote marked is yours alone until dusk (*Ann is marked for
-execution (secret)*), and so is a ghost vote spent in it, which its player knows of. An exile is never secret. A
-Butler's hand counts only with their master's up: your line in the chat says so when it doesn't.
+**A secret vote.** While an **Organ Grinder**'s ability works, a vote for an execution is secret by itself: at the end
+of the box's first line *Secret* is ticked. A click switches it, for this vote, until you start the clock; every hand
+comes down then, and everyone is told. Your grimoire shows the hands and the count as ever. The town has neither, in no
+grimoire, in the chat, in the square or by a sound: each player learns only of their own hand. Whom the vote marked is
+yours alone until dusk (*Ann is marked for execution (secret)*), and so is a ghost vote spent in it, which its player
+knows of. An exile is never secret. A Butler's hand counts only with their master's up: your line in the chat says so
+when it doesn't.
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens

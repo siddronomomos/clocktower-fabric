@@ -12,13 +12,14 @@ import java.util.Optional;
  * and offers is worked out here, from the state of whoever's grimoire it is; the screen only draws it.
  *
  * @param title     the first line
+ * @param tick      something to switch at the end of that line; null for none
  * @param line      the second line, smaller
  * @param countdown the seconds counted down, which have the box to themselves; 0 while none are
  * @param buttons   its buttons, in their places
  * @param space     what the space bar does: what the main button does; for a voter, whose lit button is the hand they have,
  *                  the other hand. Null for nothing
  */
-public record MiddleBox(String title, Line line, int countdown, List<Button> buttons, Gestures.Does space) {
+public record MiddleBox(String title, Tick tick, Line line, int countdown, List<Button> buttons, Gestures.Does space) {
 	public MiddleBox {
 		buttons = List.copyOf(buttons);
 	}
@@ -36,6 +37,10 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 		public String whole() {
 			return first + verb + second + end;
 		}
+	}
+
+	/** Something at the end of the first line that is on or off, and is switched with a click. */
+	public record Tick(String words, boolean on, String tip, Action action) {
 	}
 
 	/** How a button is drawn. */
@@ -95,7 +100,9 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 			buttons.add(Button.of("✋ Up", up ? Look.MAIN : Look.PLAIN, new Action.Vote(true)));
 			space = new Gestures.Does.Send(new Action.Vote(!up));
 		}
+		Tick secret = vote.hiddenBy() == null ? null
+			: new Tick("Secret", vote.secret(), vote.hiddenBy().isEmpty() ? null : vote.hiddenBy(), new Action.SetVoteSecret(!vote.secret()));
 		int threshold = state.threshold();
-		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), line, clock == null ? 0 : clock.countdown(), buttons, space);
+		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), secret, line, clock == null ? 0 : clock.countdown(), buttons, space);
 	}
 }

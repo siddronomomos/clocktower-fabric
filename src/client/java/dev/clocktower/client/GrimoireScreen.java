@@ -3,6 +3,7 @@ package dev.clocktower.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
+import dev.clocktower.client.ui.CtTick;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
@@ -491,6 +492,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			TableLayout.Area at = box.buttons().get(i);
 			addRenderableWidget(centreButtons.get(i).button(at.x(), at.y(), at.w(), at.h()));
 		}
+		if (deciding != null && deciding.tick() != null && deciding.countdown() == 0) {
+			MiddleBox.Tick tick = deciding.tick();
+			FirstLine line = firstLine(box.area());
+			addRenderableWidget(new CtTick(line.x() + Math.round((font.width(deciding.title()) + 2 * font.width(" ")) * line.scale()), box.area().y() + 3,
+				tick.words(), tick.on(), line.scale(), () -> ClientState.send(tick.action())).tooltip(tick.tip()));
+		}
 	}
 
 	/** The table for the state on screen: the seats, the room the tabs and the bar of buttons leave it, and what is in the middle. */
@@ -528,7 +535,29 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (deciding == null) {
 			return new TableLayout.Middle.Buttons(buttons);
 		}
-		return new TableLayout.Middle.Box(deciding.title(), deciding.line().whole(), buttons);
+		return new TableLayout.Middle.Box(firstLineWords(), deciding.line().whole(), buttons);
+	}
+
+	/** Room for the square of the box's tick, between the words before it and its own: five spaces, as wide as that is. */
+	private static final String TICK_ROOM = "     ";
+
+	/** The box's first line, with what is to tick at its end. */
+	private String firstLineWords() {
+		return deciding.tick() == null ? deciding.title() : deciding.title() + TICK_ROOM + deciding.tick().words();
+	}
+
+	/** Where the box's first line begins, centred with what is at its end, and how large it is written. */
+	private record FirstLine(int x, float scale) {
+	}
+
+	private FirstLine firstLine(TableLayout.Area box) {
+		int words = font.width(firstLineWords());
+		float scale = words <= box.w() - 6 ? 1f : 0.75f;
+		return new FirstLine(middleOf(box) - (int) (words * scale / 2), scale);
+	}
+
+	private static int middleOf(TableLayout.Area box) {
+		return box.x() + box.w() / 2;
 	}
 
 	/**
@@ -1618,8 +1647,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			drawLines(g, List.of(String.valueOf(countdown)), cx, top + 3, 2.5f, GOLD, true);
 			return;
 		}
-		float scale = font.width(deciding.title()) <= box.w() - 6 ? 1f : 0.75f;
-		drawLines(g, List.of(deciding.title()), cx, top + 4, scale, GOLD, true);
+		FirstLine first = firstLine(box);
+		g.pose().pushMatrix();
+		g.pose().translate(first.x(), top + 4);
+		g.pose().scale(first.scale(), first.scale());
+		g.text(font, deciding.title(), 0, 0, GOLD, true);
+		g.pose().popMatrix();
 		// Who nominated whom, and the count so far.
 		drawLines(g, List.of(fit(deciding.line(), (int) ((box.w() - 6) / 0.75f))), cx, top + TableLayout.BOX_LINE, 0.75f, WHITE, true);
 	}

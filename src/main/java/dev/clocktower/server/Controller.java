@@ -523,6 +523,16 @@ public final class Controller {
 		});
 	}
 
+	// ======================================================= votes
+
+	/** The Storyteller has the vote that is open be secret, or not. */
+	public void setVoteSecret(Actor actor, boolean secret) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.day.setVoteSecret(secret);
+		});
+	}
+
 	/** Raises or lowers the actor's hand in the current vote. Hands are public, unless the vote is secret. */
 	public void vote(Actor actor, boolean raised) {
 		run(actor, () -> vote(actor, requireSeat(actor), raised));

@@ -97,6 +97,7 @@ public final class ActionJson {
 		entry("execute", Action.Execute.class),
 		entry("nominate", Action.Nominate.class),
 		entry("exile", Action.CallForExile.class),
+		entry("vote.secret", Action.SetVoteSecret.class),
 		entry("close", Action.CloseVote.class),
 		entry("clock", Action.StartClock.class),
 		entry("mark", Action.Mark.class),
