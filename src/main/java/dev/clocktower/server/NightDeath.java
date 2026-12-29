@@ -53,6 +53,7 @@ abstract class NightDeath extends Show {
 		String tag = NIGHT + "_" + seat.seatId();
 		String body = tag + "_body";
 		watched(playing, camera(s));
+		stage.cue(kills, () -> stage.seenToBe(seat.seatId(), false));
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
 		clockOutOfSight();
 		at(0, seatLabel(seat, false));

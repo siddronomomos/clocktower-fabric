@@ -204,11 +204,17 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void show(View view) {
+		if (!outcomeUnseen()) {
+			// (From now on the town's view says so itself.)
+			aheadOfTheView.clear();
+		}
+		looksBefore = Map.copyOf(shown);
 		draw(view);
 		// What a scene handed over a moment ago does with the view, now that the seats look as the town sees them.
 		List<Runnable> due = List.copyOf(withTheView);
 		withTheView.clear();
 		due.forEach(Runnable::run);
+		looksBefore = Map.of();
 	}
 
 	/** Draws the circle as the town sees it, wherever that changed. */
@@ -248,15 +254,11 @@ public final class CircleStage implements Stage {
 					+ "] run ride " + satThere + " dismount");
 			}
 			if (keepsLook(seat.seatId())) {
-				// A show about this seat hasn't reached the moment that changes it: it stays as it is until then.
+				// A show about this seat hasn't reached the moment that changes it, or is past it while the town's view is still
+				// from before: it stays as it is until then.
 				continue;
 			}
-			SeatView before = shown.get(seat.seatId());
-			if (before != null && before.alive() != seat.alive()) {
-				lookBefore.put(seat.seatId(), before);
-				lookChanged.put(seat.seatId(), now);
-			}
-			drawLook(before, seat);
+			drawLook(shown.get(seat.seatId()), seat);
 		}
 		String centre = centreText(view);
 		if (!centre.equals(shownCentre)) {
@@ -311,9 +313,8 @@ public final class CircleStage implements Stage {
 		shown.put(seat.seatId(), seat);
 	}
 
-	/** How each seat looked before its player last died or came back to life, and when that was (by this stage's ticks). */
-	private final Map<Integer, SeatView> lookBefore = new HashMap<>();
-	private final Map<Integer, Long> lookChanged = new HashMap<>();
+	/** How each seat looked before the town's view that is being drawn now: for what was handed over with it ({@link #holdsLook}). */
+	private Map<Integer, SeatView> looksBefore = Map.of();
 
 	/** Removes everything and summons the circle for these seats. */
 	private void build(View view) {
@@ -574,6 +575,8 @@ public final class CircleStage implements Stage {
 	 * until then. Not once the stage is cleared ({@link #clear}): the show is cut, and there is no end left to wait for.
 	 */
 	private long unseenUntil;
+	/** The seats whose look is ahead of the town's view: their players have been seen to die, or to come back, and it hears of that once all of it is seen. */
+	private final Set<Integer> aheadOfTheView = new HashSet<>();
 	/** What the scenes just handed over do with the town's view, once it is drawn (in the same call: see {@link #play}). */
 	private final List<Runnable> withTheView = new ArrayList<>();
 	/** The parts of the end of the game that wait for the shows to be over ({@link #afterTheShows}). */
@@ -791,9 +794,9 @@ public final class CircleStage implements Stage {
 		return changed;
 	}
 
-	/** Whether a show about this seat hasn't reached the moment that changes it: the seat keeps the look it has. */
+	/** Whether a show hasn't reached the moment that changes this seat, or the town's view doesn't say so yet: it keeps the look it has. */
 	boolean keepsLook(int seatId) {
-		return playing.stream().anyMatch(show -> show.holds.contains(seatId));
+		return aheadOfTheView.contains(seatId) || playing.stream().anyMatch(show -> show.holds.contains(seatId));
 	}
 
 	/**
@@ -880,13 +883,36 @@ public final class CircleStage implements Stage {
 			return;
 		}
 		SeatView is = shown.get(seatId);
-		SeatView was = lookBefore.get(seatId);
-		if (was != null && was.alive() != is.alive() && lookChanged.getOrDefault(seatId, Long.MIN_VALUE) == now) {
-			// It changed a moment ago, in this same tick: drawn again as it was, before anyone has seen it.
+		SeatView was = looksBefore.get(seatId);
+		if (was != null && was.alive() != is.alive()) {
+			// It has just changed with the town's view: drawn again as it was, before anyone has seen it.
 			drawLook(is, was);
 		}
 		show.holds.add(seatId);
 		cue(until, () -> lookTaken(show, seatId));
+	}
+
+	/**
+	 * A show has got to this player's death, or has them alive again, or spared: their seat looks like that from now on, and
+	 * isn't marked any more. Mostly the town's view says so in this same tick. But it may be told later (of all the deaths of
+	 * one show at once, and of whatever others wait behind with those), or another show about them, still to come, holds the
+	 * seat's look: then it is drawn here.
+	 */
+	void seenToBe(int seatId, boolean alive) {
+		if (outcomeUnseen()) {
+			aheadOfTheView.add(seatId);
+		} else if (!keepsLook(seatId)) {
+			return;
+		}
+		SeatView seat = shown.get(seatId);
+		if (built && seat != null && (seat.alive() != alive || seat.marked())) {
+			drawLook(seat, new SeatView(seatId, seat.player(), seat.name(), alive, seat.ghostVote(), false, false, null));
+		}
+	}
+
+	/** Whether this seat looks like a living player's. */
+	boolean looksAlive(int seatId) {
+		return shown.containsKey(seatId) && shown.get(seatId).alive();
 	}
 
 	/**
@@ -1282,6 +1308,7 @@ public final class CircleStage implements Stage {
 		pendingSeats.clear();
 		playing.clear();
 		away.clear();
+		aheadOfTheView.clear();
 		holders.clear();
 		removeAll();
 		audienceChanged = true;
@@ -1323,6 +1350,11 @@ public final class CircleStage implements Stage {
 		}
 		while (!scheduled.isEmpty() && scheduled.firstKey() <= now) {
 			scheduled.pollFirstEntry().getValue().forEach(Runnable::run);
+		}
+		if (now > unseenUntil && !aheadOfTheView.isEmpty()) {
+			// The town has been told by now. (Its view may be what it was before: somebody put right quietly meanwhile.)
+			aheadOfTheView.clear();
+			draw(lastView);
 		}
 	}
 

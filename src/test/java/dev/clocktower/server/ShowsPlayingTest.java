@@ -258,26 +258,21 @@ class ShowsPlayingTest {
 	}
 
 	@Test
-	void revivedThenSparedAtOnceTheSeatTakesItsLookOnceBothHaveBeenSeen() {
+	void revivedThenSparedAtOnceTheSeatIsALivingPlayersFromTheMomentTheyAreBack() {
 		place(PLACED, seats(2));
 		tickUntil(3);
 		handOver(seats(), new Scene.Revived(seat(2, true)));
 		handOver(seats(), new Scene.Executed(seat(2, true), false, ExecutionStyle.AXE));
 		int back = handedOver + Revival.REVIVE_BACK;
 		int second = handedOver + Revival.REVIVE_END + CircleStage.BETWEEN_SHOWS;
-		int stroke = second + Execution.AXE_CHOP;
 		int end = second + Execution.END;
 		commands.clear();
-		tickUntil(back);
-		assertTrue(circle.keepsLook(2), "the revival has brought them back, but the axe hasn't fallen");
-		tickUntil(stroke - 1);
+		tickUntil(back - 1);
 		assertEquals(List.of(), commands.matching(cushion(2)), "the seat stays a dead player's until then");
-		assertTrue(circle.keepsLook(2));
-		tickUntil(stroke);
-		assertFalse(circle.keepsLook(2));
-		assertEquals(stroke, commands.firstTick(cushion(2)));
-		assertTrue(commands.matching(cushion(2)).getFirst().contains("color:\"red\""), commands.matching(cushion(2)).getFirst());
 		tickUntil(end - 1);
+		assertEquals(back, commands.firstTick(cushion(2)));
+		assertEquals(1, commands.matching(cushion(2)).size(), "and nothing changes as they are spared");
+		assertTrue(commands.matching(cushion(2)).getFirst().contains("color:\"red\""), commands.matching(cushion(2)).getFirst());
 		assertEquals(List.of(), commands.seating(player(2)));
 		tickUntil(end + CircleStage.UNSEEN);
 		assertEquals(1, commands.seating(player(2)).size(), "sat down once, when both are over");
@@ -729,6 +724,118 @@ class ShowsPlayingTest {
 		assertTrue(stage.square().standIns().contains(6));
 		tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
 		assertEquals(justThem(seats()), stage.square());
+	}
+
+	/** Whoever has been seen to die is dead in the square from then on, though the town's view follows only once what waits behind them is seen too. */
+	@Test
+	void whoeverIsSeenToDieStaysSoWhileAnotherShowWaits() {
+		Scene deathInTheNight = new Scene.LastNight(List.of(new Died(seat(2, false), NightDeathStyle.REAPER)), List.of(), false);
+		Map<Scene, Scene> waiting = new LinkedHashMap<>();
+		waiting.put(executed(2, ExecutionStyle.AXE), executed(3, ExecutionStyle.GUILLOTINE));
+		waiting.put(executed(2, ExecutionStyle.GUILLOTINE), new Scene.Revived(seat(2, true)));
+		waiting.put(deathInTheNight, deathInTheNight);
+		waiting.forEach((first, second) -> {
+			boolean atNight = first == second;
+			List<SeatView> view = atNight ? seats(2) : seats();
+			int seen = atNight ? ReaperDeath.REAPER_KILL : ((Scene.Executed) first).style() == ExecutionStyle.AXE ? Execution.AXE_CHOP : GuillotineExecution.BLADE_CHOP;
+			String dead = "color:\"" + PLACED.circle().deadCushion() + "\"";
+			place(PLACED, seats());
+			tickUntil(3);
+			handOver(view, first);
+			int blow = handedOver + seen;
+			tickUntil(handedOver + 20);
+			handOver(view, second);
+			commands.clear();
+			tickUntil(blow - 1);
+			assertEquals(List.of(), commands.matching(cushion(2)), first + ": not before");
+			tickUntil(blow);
+			assertTrue(commands.matching(cushion(2)).getLast().contains(dead), first.toString());
+			commands.clear();
+			tickUntil(blow + 5);
+			changed(with(view, new SeatView(5, player(5), "Player5", true, true, false, true, null)));
+			assertEquals(List.of(), commands.matching(cushion(2)), first + ": whatever else changes in the town's view");
+			stage.settingsChanged(PLACED.withCircle(PLACED.circle().at("minecraft:overworld", 9, 64, 9)));
+			assertTrue(cushionLaid(2).contains(dead), first + ": in a circle laid again too");
+			commands.clear();
+			while (stage.outcomeUnseen()) {
+				stage.tick();
+			}
+			changed(second instanceof Scene.Revived ? seats() : second instanceof Scene.Executed ? seats(2, 3) : seats(2));
+			tickUntil(tickUntilItIsOver());
+			assertEquals(second instanceof Scene.Revived ? 1 : 0, commands.matching(cushion(2)).size(), second + ": until they are back");
+		});
+	}
+
+	/** Last night is shown again as they are just being seen to die: their seat doesn't come back to life for it. */
+	@Test
+	void aShowAskedForInTheTickOfABlowLeavesTheSeatAsItIsByThen() {
+		Scene night = new Scene.LastNight(List.of(new Died(seat(2, false), NightDeathStyle.REAPER)), List.of(), false);
+		play(PLACED, seats(2), night);
+		tickUntil(handedOver + ReaperDeath.REAPER_KILL);
+		handOver(seats(2), night);
+		commands.clear();
+		tickUntil(tickUntilItIsOver() + 5);
+		assertEquals(List.of(), commands.matching(cushion(2)));
+	}
+
+	/** Executed once more, dead already, before the town has been told of any of it: they stay as dead as they were seen to be. */
+	@Test
+	void whoeverIsExecutedTwiceIsNotAliveAgain() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		handOver(seats(), new Scene.Executed(seat(2, false), false, ExecutionStyle.AXE));
+		commands.clear();
+		while (stage.outcomeUnseen()) {
+			stage.tick();
+		}
+		changed(seats(2));
+		tickUntil(tickUntilItIsOver() + 5);
+		assertEquals(1, commands.matching(cushion(2)).size());
+		assertTrue(commands.matching(cushion(2)).getFirst().contains(PLACED.circle().deadCushion()));
+	}
+
+	/** Executed, brought back, and then another is executed: the town hears of all of it only then, and sees each as it is shown. */
+	@Test
+	void whoeverIsSeenToComeBackIsAliveInTheSquareThoughAThirdShowWaits() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(), executed(2, ExecutionStyle.AXE));
+		int first = handedOver;
+		tickUntil(first + 10);
+		handOver(seats(), new Scene.Revived(seat(2, true)));
+		tickUntil(first + 20);
+		handOver(seats(), executed(3, ExecutionStyle.AXE));
+		int back = first + Execution.END + CircleStage.BETWEEN_SHOWS + Revival.REVIVE_BACK;
+		commands.clear();
+		tickUntil(back - 1);
+		assertEquals(1, commands.matching(cushion(2)).size());
+		assertTrue(commands.matching(cushion(2)).getFirst().contains(PLACED.circle().deadCushion()));
+		tickUntil(back);
+		assertTrue(stage.outcomeUnseen(), "the third is still to come");
+		assertEquals(2, commands.matching(cushion(2)).size());
+		assertTrue(commands.matching(cushion(2)).getLast().contains("color:\"" + PLACED.circle().cushion() + "\""));
+		tickUntil(tickUntilItIsOver());
+		changed(seats(3));
+		assertEquals(2, commands.matching(cushion(2)).size(), "and so they stay");
+	}
+
+	/** A spared player's seat isn't marked any more from the moment they are seen to live, whatever else waits. */
+	@Test
+	void aSeatLooksAsItsPlayerWasLastSeen() {
+		SeatView marked = new SeatView(2, player(2), "Player2", true, true, true, false, null);
+		List<SeatView> view = with(seats(), marked);
+		play(PLACED, view, new Scene.Executed(marked, false, ExecutionStyle.AXE));
+		int blow = handedOver + Execution.AXE_CHOP;
+		tickUntil(handedOver + 10);
+		handOver(view, executed(3, ExecutionStyle.AXE));
+		commands.clear();
+		tickUntil(blow - 1);
+		assertEquals(List.of(), commands.matching(cushion(2)));
+		tickUntil(blow);
+		assertTrue(commands.matching(cushion(2)).getLast().contains("Glowing:0b"), commands.matching(cushion(2)).toString());
+		assertTrue(commands.matching(cushion(2)).getLast().contains("color:\"" + PLACED.circle().cushion() + "\""));
 	}
 
 	/** Sent home while a show is on, or about to begin: they go once, as it ends. Whoever has taken over a seat meanwhile goes at once. */

@@ -353,6 +353,32 @@ class ShowsTest {
 		assertEquals(ALIVE, cushion(commands, seat), "alive once they sit in it again");
 	}
 
+	/** Brought back while they are being executed, quietly or not: the show goes on, and after all of it their seat is a living player's, as they are. */
+	@Test
+	void aSeatIsWhatItsPlayerIsOnceTheShowsAreOver() {
+		int second = chat.seat("Player2");
+		int third = chat.seat("Player3");
+		for (boolean quietly : new boolean[] {true, false}) {
+			for (boolean anotherWaits : new boolean[] {false, true}) {
+				String when = (quietly ? "quietly" : "with an angel") + (anotherWaits ? ", and another execution waits" : "");
+				controller.execute(host, second, false, "axe");
+				if (chat.lastState(host.id()).warning() != null) {
+					controller.confirm(host, chat.lastState(host.id()).warning().id());
+				}
+				ticks(20);
+				controller.revive(host, second, quietly);
+				if (anotherWaits) {
+					controller.execute(host, third, true, "axe");
+					controller.confirm(host, chat.lastState(host.id()).warning().id());
+				}
+				ticks(3 * (Execution.END + CircleStage.BETWEEN_SHOWS));
+				assertTrue(alive(p(1).id(), second), when);
+				String look = cushion(commands, second);
+				assertTrue(look.isEmpty() || look.equals(ALIVE), when + ": " + look);
+			}
+		}
+	}
+
 	/** The town has seen how the execution ended, and still watches the rest of it: the revival is told as its own show begins. */
 	@Test
 	void aRevivalThatWaitsForAnotherShowIsToldAsItBegins() {

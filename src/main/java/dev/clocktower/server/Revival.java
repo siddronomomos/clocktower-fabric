@@ -66,6 +66,7 @@ final class Revival extends Show {
 		drift(20, soul, -5.0, 38);
 		// A burst of light, and they sit there again, alive.
 		vanish(REVIVE_BACK - 1, soul);
+		stage.cue(REVIVE_BACK, () -> stage.seenToBe(seat.seatId(), true));
 		at(REVIVE_BACK, seated(s, seat, BODY_REVIVED, REVIVE, tag, body));
 		at(REVIVE_BACK, in() + "particle minecraft:totem_of_undying " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.45 90 force",
 			in() + "particle minecraft:end_rod " + s.at(0, 0, 1) + " 0.2 0.5 0.2 0.12 40 force",

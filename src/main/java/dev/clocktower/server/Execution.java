@@ -126,6 +126,8 @@ abstract class Execution extends Show {
 			at(toll, in() + "playsound minecraft:block.bell.use master @a " + centre(0) + " 3 0.5");
 		}
 		scene(seat, dies);
+		// (Spared, or executed though they were dead already, they are as they were.)
+		stage.cue(staging.dead(), () -> stage.seenToBe(seat.seatId(), !dies && stage.looksAlive(seat.seatId())));
 		if (dies) {
 			at(AFTERMATH, soulFire());
 		} else {
