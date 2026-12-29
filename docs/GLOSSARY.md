@@ -12,6 +12,10 @@ themselves. Nobody else sees it.
 **Special feature**: anything a character brings to the game's own tools. The official data lists them under `special`:
 they are about cards, votes, tokens, the bag, the night and the end of the game.
 
+**The bag**: the characters chosen for a game, before they are passed out. One can be chosen and still not be **dealt**,
+handed to a player: the Drunk's and the Marionette's tokens lie beside someone who was dealt another character, and Lil'
+Monsta is **nobody's**.
+
 **Who a player truly is**: the character the Grimoire has for them, or the one whose *Is the …* token lies beside them (the
 Drunk, the Marionette).
 

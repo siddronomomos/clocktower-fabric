@@ -113,9 +113,6 @@ class ThirdPlayTestTest {
 		game("tb", 9);
 		controller.handleAction(host, new Action.Deal());
 		assertEquals(0, state().bluffs().size(), "a random deal leaves the bluffs to the Storyteller");
-		var needed = state().distribution();
-		assertEquals(5, needed.townsfolk(), "the chooser is told what nine players need");
-		assertEquals(1, needed.demon());
 		List<String> chosen = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "saint", "recluse", "poisoner", "imp");
 		controller.handleAction(host, new Action.DealChosen(chosen));
 		List<String> dealt = new ArrayList<>();
@@ -149,7 +146,7 @@ class ThirdPlayTestTest {
 		// it isn't dealt, so six Townsfolk are, and one of them gets its token.
 		List<String> sixAndTheDrunk = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "fortuneteller", "poisoner", "imp", "drunk");
 		controller.handleAction(host, new Action.DealChosen(List.of("empath", "chef", "washerwoman", "investigator", "librarian", "poisoner", "imp", "drunk")));
-		assertTrue(lastError().contains("7 characters were chosen to deal to 8 players") && lastError().contains("isn't dealt"), lastError());
+		assertTrue(lastError().contains("7 characters were chosen to deal to 8 players") && lastError().contains("Not dealt: Drunk"), lastError());
 		controller.handleAction(host, new Action.DealChosen(sixAndTheDrunk));
 
 		int drunks = 0;
@@ -162,7 +159,7 @@ class ThirdPlayTestTest {
 					assertEquals("Is The Drunk", token.label());
 					assertEquals(CharacterType.TOWNSFOLK, s.character().type(), "the Drunk is one of the Townsfolk");
 					assertTrue(chat.received(host.id(), s.name() + " (dealt the " + s.character().name() + ") is the Drunk:"
-						+ " the token beside them says so. Drag it to another Townsfolk if you would rather."), chat.texts(host.id()).toString());
+						+ " the token beside them says so. Drag it to someone else if you would rather."), chat.texts(host.id()).toString());
 				}
 			}
 		}
@@ -196,12 +193,8 @@ class ThirdPlayTestTest {
 		assertEquals(0, seat(state(), 1).tokens().size());
 		assertEquals(1, seat(state(), 3).tokens().size());
 		// The chooser is told which characters aren't dealt.
-		boolean marked = false;
-		for (var character : state().characters()) {
-			assertEquals(character.id().equals("drunk"), character.notDealt(), character.id());
-			marked |= character.notDealt();
-		}
-		assertTrue(marked);
+		assertEquals(List.of("drunk"), state().characters().stream().filter(character -> character.dealtInItsPlace().isPresent())
+			.map(Snapshot.Character::id).toList());
 	}
 
 	@Test

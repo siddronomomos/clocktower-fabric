@@ -95,6 +95,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			seatsAndAHomeByHand();
 			following();
 			nightRow();
+			choosingCharacters();
 			theEnding();
 			endTheGame();
 			leaveDuringAGame();
@@ -615,6 +616,37 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			               {"kind":"dawn","seat":-1,"label":"Dawn","done":false,"wakes":true}]}"""));
 		context.waitTicks(3);
 		context.takeScreenshot("31-hud-night-row");
+	}
+
+	/** The Storyteller's box of characters, from a sample state: a click puts one in, one with the other button takes it out. */
+	private void choosingCharacters() {
+		context.runOnClient(client -> {
+			ClientState.update("""
+				{"role":"storyteller","phase":"setup","seats":[{"id":1},{"id":2},{"id":3},{"id":4},{"id":5}],
+				 "characters":[{"id":"chef","name":"Chef","type":"townsfolk","ability":"You start knowing something."}]}""");
+			client.setScreenAndShow(new CharactersScreen(null));
+		});
+		context.waitTicks(8);
+		double[] chef = context.computeOnClient(client -> {
+			CharactersScreen.Tile tile = ((CharactersScreen) client.gui.screen()).tiles.stream()
+				.filter(t -> t.character().id().equals("chef")).findFirst().orElseThrow();
+			double scale = client.getWindow().getGuiScale();
+			return new double[] {(tile.x() + tile.size() / 2.0) * scale, (tile.y() + tile.size() / 2.0) * scale};
+		});
+		context.getInput().setCursorPos(chef[0], chef[1]);
+		clickForChefs(InputConstants.MOUSE_BUTTON_LEFT, 1);
+		context.takeScreenshot("32-choosing-characters");
+		clickForChefs(InputConstants.MOUSE_BUTTON_RIGHT, 0);
+		context.runOnClient(client -> client.setScreenAndShow(null));
+	}
+
+	private void clickForChefs(int button, int expected) {
+		context.getInput().pressMouse(button);
+		context.waitTicks(3);
+		int chosen = context.computeOnClient(client -> client.gui.screen() instanceof CharactersScreen box ? box.bag().count("chef") : -1);
+		if (chosen != expected) {
+			findings.add("mouse button " + button + " on a character in the box left it chosen " + chosen + " times, not " + expected);
+		}
 	}
 
 	/**

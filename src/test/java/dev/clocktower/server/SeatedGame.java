@@ -87,4 +87,8 @@ record SeatedGame(Controller controller, FakeMessenger chat, Actor host, List<Ac
 	void turnTo(Snapshot.SheetStep step) {
 		act(new Action.GoToNightStep(step.key()));
 	}
+
+	List<String> errors() {
+		return chat.texts(host.id(), Line.Kind.ERROR);
+	}
 }

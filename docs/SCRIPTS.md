@@ -70,6 +70,7 @@ The mod uses these:
 |---|---|---|---|
 | `reminder` | `public` | | Everyone sees its tokens |
 | `reveal` | `replace-character` | | The first of its `remindersGlobal` says that whoever it lies beside is truly this character (but not beside a Demon) |
+| `selection` | `bag-disabled` | | It can be chosen for a game, but nobody is dealt it: one more Townsfolk is, or for a Demon one more Minion |
 
 For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;
 without it, at any time of a game that is being played. Every other official feature is read and kept; the mod does what

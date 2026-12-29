@@ -719,11 +719,27 @@ public final class Game {
 	 */
 	public ReminderToken makeSecretly(int seatId, RoleDefinition role) {
 		// The new token goes down first: if it is refused, the old one is still there.
-		String label = secretLabel(role);
-		ReminderToken token = placeReminder(role.id(), label, seatId, role.neverDealt() ? TokenEffect.DRUNK : TokenWords.effect(label, role.id()));
+		ReminderToken token = placeSecretly(seatId, role);
 		tokens.stream().filter(older -> older.id() != token.id() && older.sourceRoleId().equals(role.id())).map(ReminderToken::id).toList()
 			.forEach(this::removeReminder);
 		return token;
+	}
+
+	private ReminderToken placeSecretly(int seatId, RoleDefinition role) {
+		String label = secretLabel(role);
+		return placeReminder(role.id(), label, seatId, role.neverDealt() ? TokenEffect.DRUNK : TokenWords.effect(label, role.id()));
+	}
+
+	/**
+	 * New characters have been dealt, and these players aren't to know who they are: each gets a token of that character
+	 * (see {@link #makeSecretly}). Every token of an earlier deal that says who a player really is, or that they are the
+	 * Demon now, goes first.
+	 */
+	public void dealSecretly(Map<Integer, RoleDefinition> who) {
+		requirePhase(Phase.SETUP);
+		Stream.concat(seats.stream().flatMap(seat -> named(seat).stream()).map(Named::token), tokens.stream().filter(this::marksTheDemon))
+			.map(ReminderToken::id).toList().forEach(this::removeReminder);
+		who.forEach(this::placeSecretly);
 	}
 
 	/**

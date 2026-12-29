@@ -1,6 +1,8 @@
 package dev.clocktower.grimoire;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.Bag;
+import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
@@ -634,6 +636,35 @@ public final class Gestures {
 			menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
 		}
 		return menu;
+	}
+
+	/** The bag for this table, with these characters in it. */
+	public static Bag bag(Snapshot state, List<String> characters) {
+		Bag bag = new Bag(state.characters(), state.setupChanges(), playersToDealTo(state));
+		// (One that the script doesn't have any more is out of it.)
+		characters.stream().filter(id -> state.characters().stream().anyMatch(character -> character.id().equals(id))).forEach(bag::add);
+		return bag;
+	}
+
+	/** How many are dealt a character: every seat but a Traveller's. */
+	public static int playersToDealTo(Snapshot state) {
+		return (int) state.seats().stream().filter(seat -> !isATraveller(seat.character())).count();
+	}
+
+	/**
+	 * The characters that are on the table before the game, by id: those the players have, and those in the game that nobody
+	 * is handed (the Drunk, by its token; Lil' Monsta).
+	 */
+	public static List<String> charactersOnTheTable(Snapshot state) {
+		List<String> table = new ArrayList<>(state.seats().stream().map(Snapshot.Seat::character)
+			.filter(character -> character != null && !isATraveller(character)).map(Snapshot.Character::id).toList());
+		state.characters().stream().filter(character -> character.dealtInItsPlace().isPresent() && state.inPlay().contains(character.id())
+			&& !table.contains(character.id())).map(Snapshot.Character::id).toList().forEach(table::add);
+		return table;
+	}
+
+	private static boolean isATraveller(Snapshot.Character character) {
+		return character != null && character.type() == CharacterType.TRAVELLER;
 	}
 
 	/** A character that no player has goes from the game: a Fabled, a Loric, or one that is nobody's (Lil' Monsta). */

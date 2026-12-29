@@ -9,6 +9,7 @@ import dev.clocktower.core.NightStep;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.server.ServerData;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** A game in which no player is the Demon: with the Atheist there is none, and Lil' Monsta is nobody's. */
@@ -159,5 +160,17 @@ class GamesWithoutADemonTest {
 		assertEquals(List.of(), t.game().nobodys());
 		assertTrue(NightOrder.tonight(t.game()).stream().noneMatch(line -> line.roleId().equals("lilmonsta")),
 			"they wake as who they believe they are");
+	}
+
+	// ------------------------------------------------------------ what is gone from the setup
+
+	@Test
+	void whatWasInAnEarlierSetupIsGoneWithIt() {
+		Table t = lilMonsta();
+		babysits(t, 6);
+		t.game().dealSecretly(Map.of());
+		assertEquals(List.of(), t.game().reminders(), "the last deal's Demon");
+		t.game().removeAllSeats();
+		assertEquals(List.of(), t.game().nobodys());
 	}
 }

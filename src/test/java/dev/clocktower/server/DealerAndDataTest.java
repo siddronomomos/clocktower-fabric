@@ -7,11 +7,15 @@ import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.Seat;
+import dev.clocktower.core.Team;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
+import dev.clocktower.core.script.ScriptImporter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,13 +55,13 @@ class DealerAndDataTest {
 			assertEquals(expected.demons(), counts.getOrDefault(CharacterType.DEMON, 0L));
 			assertEquals(expected.minions(), counts.getOrDefault(CharacterType.MINION, 0L));
 			// The Drunk is an Outsider of the town, but nobody is dealt it.
-			long outsiders = counts.getOrDefault(CharacterType.OUTSIDER, 0L) + deal.drunks().size();
+			long outsiders = counts.getOrDefault(CharacterType.OUTSIDER, 0L) + deal.secretly().size();
 			long wantedOutsiders = Math.min(4, expected.outsiders() + (baron ? 2 : 0));
 			assertEquals(wantedOutsiders, outsiders, players + " players, seed " + seed + (baron ? " with Baron" : ""));
 			assertEquals(players, new HashSet<>(deal.characters().values()).size(), "no character twice");
 
 			assertTrue(deal.characters().values().stream().noneMatch(RoleDefinition::neverDealt), "nobody is dealt the Drunk");
-			deal.drunks().forEach((seat, drunk) -> {
+			deal.secretly().forEach((seat, drunk) -> {
 				assertEquals("drunk", drunk.id());
 				assertEquals(CharacterType.TOWNSFOLK, deal.characters().get(seat).type(), "the Drunk holds a Townsfolk");
 			});
@@ -68,7 +72,7 @@ class DealerAndDataTest {
 	void theDrunkComesUpInSomeDealsAndNotOthers() {
 		Set<Integer> sizes = new HashSet<>();
 		for (int seed = 0; seed < 60; seed++) {
-			sizes.add(Dealer.deal(seated(9), TB, new Random(seed)).drunks().size());
+			sizes.add(Dealer.deal(seated(9), TB, new Random(seed)).secretly().size());
 		}
 		assertEquals(Set.of(0, 1), sizes);
 	}
@@ -81,7 +85,7 @@ class DealerAndDataTest {
 			game.useScript(TB);
 			Dealer.Deal deal = Dealer.deal(game, TB, new Random(seed));
 			deal.characters().forEach(game::assignCharacter);
-			deal.drunks().forEach(game::makeSecretly);
+			deal.secretly().forEach(game::makeSecretly);
 			assertEquals(List.of(), game.start(), "seed " + seed);
 		}
 	}
@@ -101,7 +105,7 @@ class DealerAndDataTest {
 					game.useScript(script);
 					Dealer.Deal deal = Dealer.deal(game, script, new Random(seed));
 					deal.characters().forEach(game::assignCharacter);
-					deal.drunks().forEach(game::makeSecretly);
+					deal.secretly().forEach(game::makeSecretly);
 					Distribution usual = Distribution.forPlayerCount(players);
 					boolean vigormortis = deal.characters().values().stream().anyMatch(r -> r.id().equals("vigormortis"));
 					// The Vigormortis takes an Outsider away; where the table has none, the deal can take none.
@@ -123,10 +127,102 @@ class DealerAndDataTest {
 		List<String> ids = List.of("empath", "chef", "washerwoman", "investigator", "librarian", "poisoner", "imp", "drunk");
 		List<RoleDefinition> sevenAndTheDrunk = ids.stream().map(id -> TB.find(id).orElseThrow()).toList();
 		GameRuleException refused = assertThrows(GameRuleException.class,
-			() -> Dealer.dealChosen(seated(8), TB, new Random(1), sevenAndTheDrunk));
-		assertEquals("7 characters were chosen to deal to 8 players."
-			+ " (The Drunk isn't dealt: one more Townsfolk is, and one of the Townsfolk gets its token.)",
+			() -> Dealer.dealChosen(seated(8), new Random(1), sevenAndTheDrunk));
+		assertEquals("7 characters were chosen to deal to 8 players. Not dealt: Drunk (one more Townsfolk in its place).",
 			refused.getMessage());
+	}
+
+	private static List<RoleDefinition> characters(String... ids) {
+		return Arrays.stream(ids).map(id -> ServerData.builtInOnly().registry().find(id).orElseThrow()).toList();
+	}
+
+	/** One more good character is dealt, and the player beside the Demon who has it, or swaps for it, gets the token. */
+	@Test
+	void theMarionetteIsAGoodPlayerBesideTheDemon() {
+		aMarionetteIn(11, true, "empath", "chef", "washerwoman", "investigator", "librarian", "monk", "soldier", "mayor", "butler", "marionette",
+			"poisoner", "imp");
+		// (One more Outsider instead of a Townsfolk: then it is an Outsider who is the Marionette.)
+		aMarionetteIn(11, true, "empath", "chef", "washerwoman", "investigator", "librarian", "monk", "soldier", "saint", "butler", "marionette",
+			"poisoner", "imp");
+		// In so small a circle both of the Demon's neighbours are often Minions.
+		aMarionetteIn(5, false, "empath", "chef", "marionette", "poisoner", "spy", "imp");
+	}
+
+	private static void aMarionetteIn(int players, boolean usualNumbers, String... chosen) {
+		for (int seed = 0; seed < 100; seed++) {
+			Game game = seated(players);
+			new AbilityRunner(game, new Random(seed));
+			Dealer.Deal deal = Dealer.dealChosen(game, new Random(seed), characters(chosen));
+			int seat = deal.secretly().keySet().iterator().next();
+			assertEquals("marionette", deal.secretly().get(seat).id());
+			assertEquals(Team.GOOD, deal.characters().get(seat).type().defaultTeam());
+			int demon = deal.characters().entrySet().stream().filter(e -> e.getValue().type() == CharacterType.DEMON).findFirst().orElseThrow().getKey();
+			assertTrue(Set.of(1, players - 1).contains(Math.floorMod(seat - demon, players)), "seat " + seat + " and the Demon in seat " + demon);
+			assertEquals(players, new HashSet<>(deal.characters().values()).size(), "each of the others is dealt once");
+			assertEquals(List.of(), deal.nobodys());
+			if (usualNumbers) {
+				deal.characters().forEach(game::assignCharacter);
+				game.setKnownCharacters(ServerData.builtInOnly().registry()::find);
+				deal.secretly().forEach(game::makeSecretly);
+				assertEquals(List.of(), game.startWarnings());
+			}
+		}
+	}
+
+	@Test
+	void besideTravellersTheMarionetteStillFindsTheDemon() {
+		for (int seed = 0; seed < 50; seed++) {
+			Game game = seated(7);
+			Seat traveller = game.addTraveller("t", "Tess", characters("thief").getFirst(), Team.GOOD);
+			Dealer.Deal deal = Dealer.dealChosen(game, new Random(seed), characters("empath", "chef", "washerwoman", "investigator", "librarian",
+				"monk", "marionette", "imp"));
+			assertFalse(deal.characters().containsKey(traveller.id()));
+			assertFalse(deal.secretly().containsKey(traveller.id()));
+			assertEquals(1, deal.secretly().size());
+			int demon = deal.characters().entrySet().stream().filter(e -> e.getValue().type() == CharacterType.DEMON).findFirst().orElseThrow().getKey();
+			int apart = Math.floorMod(deal.secretly().keySet().iterator().next() - demon, 8);
+			// (Beside the Traveller the Demon has one player next to them.)
+			assertTrue(Set.of(1, 7).contains(apart), "seat " + demon + " is the Demon, the Marionette " + apart + " on");
+		}
+	}
+
+	/** With nobody evil the Atheist is to be true; with evil in the game nobody can be the Atheist but the Drunk, or the Marionette. */
+	@Test
+	void theDrunkHoldsTheAtheistOnlyInAGameWithEvilInIt() {
+		for (int seed = 0; seed < 100; seed++) {
+			Dealer.Deal good = Dealer.dealChosen(seated(5), new Random(seed), characters("atheist", "empath", "chef", "saint", "butler", "drunk"));
+			assertEquals(1, good.secretly().size());
+			assertNotEquals("atheist", good.characters().get(good.secretly().keySet().iterator().next()).id());
+			for (String secret : List.of("drunk", "marionette")) {
+				Dealer.Deal evil = Dealer.dealChosen(seated(7), new Random(seed), characters("atheist", "empath", "chef", "monk", "saint", "poisoner", secret, "imp"));
+				assertEquals("atheist", evil.characters().get(evil.secretly().keySet().iterator().next()).id());
+			}
+		}
+	}
+
+	/** What the script has too few of for a random deal, always in the same order. */
+	@Test
+	void whatCouldntBeDealtAtRandomIsSaid() {
+		Script few = ServerData.builtInOnly().script("tb").orElseThrow();
+		assertEquals(List.of(), Dealer.deal(seated(8), few, new Random(1)).notes());
+		Script legion = new ScriptImporter(ServerData.builtInOnly().registry())
+			.importScript("[\"chef\", \"empath\", \"washerwoman\", \"librarian\", \"investigator\", \"monk\", \"soldier\", \"mayor\", \"poisoner\", \"legion\"]");
+		Dealer.Deal deal = Dealer.deal(seated(8), legion, new Random(1));
+		assertEquals(List.of("Only 0 of 1 Demon: the script has no more to deal at random. There are more Townsfolk instead.",
+			"Only 0 of 1 Outsider: the script has no more to deal at random. There are more Townsfolk instead."), deal.notes());
+		assertEquals(8, deal.characters().size());
+	}
+
+	@Test
+	void lilMonstaIsNobodysAndOneMoreMinionIsDealt() {
+		Dealer.Deal deal = Dealer.dealChosen(seated(7), new Random(1), characters("empath", "chef", "washerwoman", "investigator", "librarian",
+			"poisoner", "spy", "lilmonsta"));
+		assertEquals(List.of("lilmonsta"), deal.nobodys().stream().map(RoleDefinition::id).toList());
+		assertEquals(Map.of(), deal.secretly());
+		assertEquals(2, deal.characters().values().stream().filter(role -> role.type() == CharacterType.MINION).count());
+		assertEquals("6 characters were chosen to deal to 7 players. Not dealt: Lil' Monsta (one more Minion in its place).",
+			assertThrows(GameRuleException.class, () -> Dealer.dealChosen(seated(7), new Random(1), characters("empath", "chef", "washerwoman",
+				"investigator", "librarian", "poisoner", "lilmonsta"))).getMessage());
 	}
 
 	@Test

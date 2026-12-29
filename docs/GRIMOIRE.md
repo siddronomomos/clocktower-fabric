@@ -148,14 +148,18 @@ opens or closes the INFO panel; **3** opens the **Town** screen (where the app h
   are chosen and how many a game of this size has ("3 / 5") beside them; a chosen one glows in its team's colour.
   A chosen character that changes the numbers changes them there too (with the Baron: two more Outsiders, two fewer
   Townsfolk). *Pass out N characters* deals the chosen ones to the players at random, *Shuffle* chooses a random set
-  of the right numbers, *Sort* puts each row in the order of the alphabet, *Clear* chooses none. Nobody is told
-  anything yet.
+  of the right numbers (never the Atheist or Legion, with whom the numbers are yours to choose), *Sort* puts each row
+  in the order of the alphabet, *Clear* chooses none. Nobody is told anything yet.
   (The other boxes, the edition and the pickers, also open over the table; a click beside a box closes it.)
   - **The Drunk** is chosen like any Outsider, but **nobody is dealt it**: with it chosen, the Townsfolk row asks for
     one more. That Townsfolk is dealt in its place, and one of the Townsfolk gets the Drunk's **reminder token**: they
     are the Drunk, and are told they are the Townsfolk they hold. Drag the token to another Townsfolk if you would
     rather; choosing the Drunk for a player in *Change character…* puts the token beside their Townsfolk too, and
     takes it from whoever had it.
+  - **The Marionette** is the same among the Minions: one more Townsfolk (or an Outsider, if you choose one instead), and
+    its token goes beside a good player next to the Demon.
+  - **Lil' Monsta** isn't dealt either: the Minion row asks for one more. It is in play all the same, with a line of its
+    own in the night's order (a click on that line can take it out of the game again).
   - **The Demon's bluffs are yours to choose** (BLUFFS tab, or *Demon bluffs…* in the cog): dealing never picks them.
     The list has the characters that aren't in play; those in play are kept apart, in a tab of their own, and choosing
     one is a warning. The Drunk is in play once its token is beside someone, and so is the Townsfolk they hold; so is
@@ -305,6 +309,8 @@ nothing changes in your grimoire, unless you press a button for it.
   - **Minion info, Demon info**: *Give*. They get it as night cards (*This is the Demon*, *These are your Minions*,
     *These characters are not in play*) and as a line in their chat. With fewer than three bluffs chosen it says so
     first, and waits for *Do it anyway*.
+  - **Lil' Monsta** has a step and no player: only *Done*. Its *Is The Demon* token goes beside whoever the Minions
+    choose.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
 - **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Marionette*, *Vortox*, *Spy*,
   *Recluse*. The answer shown is always the true one; what you tell them is yours to decide.

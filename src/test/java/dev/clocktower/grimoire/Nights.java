@@ -178,6 +178,14 @@ final class Nights {
 		return t;
 	}
 
+	/** Lil' Monsta's line, on a first night with nothing else to do before it: a character in play that no player has. */
+	static Table lilMonstasLine() {
+		Table t = Table.inSetup("tb", "washerwoman", "poisoner", "chef", "scarletwoman", "monk");
+		t.act(new Action.DealChosen(List.of("soldier", "chef", "monk", "scarletwoman", "baron", "lilmonsta")));
+		t.controller().start(t.host());
+		return t;
+	}
+
 	/** Dusk ticked back on: the helper is on a line that is no step of its list. */
 	static Table duskTurnedBackTo() {
 		Table t = seven();

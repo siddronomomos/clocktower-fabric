@@ -114,7 +114,7 @@ final class Icons {
 				return c;
 			}
 		}
-		return new Snapshot.Character(id, null, null, null, List.of(), false);
+		return new Snapshot.Character(id, null, null, null, List.of(), List.of());
 	}
 
 	/** An icon by key from the assets, else from the server. */

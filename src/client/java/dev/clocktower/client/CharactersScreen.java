@@ -3,17 +3,15 @@ package dev.clocktower.client;
 import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
+import dev.clocktower.core.Bag;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.SpecialFeature;
+import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Random;
-import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -26,8 +24,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  * right numbers; <i>Sort</i> puts each row in the order of the alphabet, or back in the script's own; <i>Clear</i>
  * chooses none. A click beside the box closes it.
  *
- * <p>The Drunk is chosen like any Outsider but is never dealt: one more Townsfolk is, and one of the Townsfolk gets
- * the Drunk's reminder token. So with the Drunk chosen, the Townsfolk row asks for one more.
+ * <p>What is chosen, and how many of each type that asks for, is the {@link Bag}'s to say.
  */
 final class CharactersScreen extends BoxScreen {
 	/**
@@ -43,46 +40,30 @@ final class CharactersScreen extends BoxScreen {
 	private record Type(CharacterType type, int words, int glow) {
 	}
 
-	private record Tile(Snapshot.Character character, int x, int y, int size) {
+	record Tile(Snapshot.Character character, int x, int y, int size) {
 	}
 
-	private final Set<String> chosen = new LinkedHashSet<>();
-	private final List<Tile> tiles = new ArrayList<>();
+	/** Where each character is drawn. */
+	final List<Tile> tiles = new ArrayList<>();
 	private boolean sorted;
 	private CtButton assign;
+	/** What is chosen, and the state it was last counted for: a player may come or go while the box is open. */
+	private Bag bag;
+	private Snapshot asOf;
 
 	CharactersScreen(Screen parent) {
 		super(parent, "Characters");
-		// What is on the table already is what is chosen to begin with.
-		for (Snapshot.Seat seat : ClientState.state().seats()) {
-			Snapshot.Character character = seat.character();
-			if (character != null && character.type() != CharacterType.TRAVELLER) {
-				chosen.add(character.id());
-			}
-			// A character that isn't dealt (the Drunk) is on the table as its reminder token.
-			for (Snapshot.Token token : seat.tokens()) {
-				String source = token.source();
-				if (notDealt(source)) {
-					chosen.add(source);
-				}
-			}
+	}
+
+	/** What is chosen. */
+	Bag bag() {
+		Snapshot state = ClientState.state();
+		if (state != asOf) {
+			// What is on the table already is what is chosen to begin with.
+			bag = Gestures.bag(state, bag == null ? Gestures.charactersOnTheTable(state) : bag.ids());
+			asOf = state;
 		}
-	}
-
-	private static boolean notDealt(String id) {
-		return ClientState.state().characters().stream()
-			.anyMatch(c -> c.id().equals(id) && c.notDealt());
-	}
-
-	/** How many of the chosen characters aren't dealt: each needs one more Townsfolk in its place. */
-	private int notDealtChosen() {
-		return (int) ClientState.state().characters().stream()
-			.filter(c -> c.notDealt() && chosen.contains(c.id())).count();
-	}
-
-	private static int players() {
-		return (int) ClientState.state().seats().stream()
-			.filter(s -> s.character() == null || s.character().type() != CharacterType.TRAVELLER).count();
+		return bag;
 	}
 
 	private List<Snapshot.Character> ofType(CharacterType type) {
@@ -92,39 +73,6 @@ final class CharactersScreen extends BoxScreen {
 			list.sort(Comparator.comparing(c -> c.name()));
 		}
 		return list;
-	}
-
-	private int chosenOf(CharacterType type) {
-		return (int) ofType(type).stream().filter(c -> chosen.contains(c.id())).count();
-	}
-
-	/**
-	 * How many more Outsiders, in place of as many Townsfolk, the chosen characters make the game have (the Baron:
-	 * two more; fewer, below 0).
-	 */
-	private int outsiderShift() {
-		Map<String, Integer> changes = ClientState.state().setupChanges();
-		int shift = 0;
-		for (String id : chosen) {
-			shift += changes.getOrDefault(id, 0);
-		}
-		return shift;
-	}
-
-	/** How many of a type the game needs, with what the chosen characters change. */
-	private int needed(CharacterType type) {
-		// (None, for a table too small or too large for the table of numbers.)
-		Snapshot.Counts usual = Objects.requireNonNullElse(ClientState.state().distribution(), new Snapshot.Counts(0, 0, 0, 0));
-		int townsfolk = usual.townsfolk();
-		int outsiders = usual.outsider();
-		int changed = Math.clamp(outsiders + outsiderShift(), 0, townsfolk + outsiders);
-		return switch (type) {
-			case TOWNSFOLK -> townsfolk + outsiders - changed + notDealtChosen();
-			case OUTSIDER -> changed;
-			case MINION -> usual.minion();
-			case DEMON -> usual.demon();
-			default -> 0;
-		};
 	}
 
 	/**
@@ -192,50 +140,34 @@ final class CharactersScreen extends BoxScreen {
 		}).tooltip("Each row in the order of the alphabet, or in the script's own"));
 		x += rest + gap;
 		addRenderableWidget(new CtButton(x, by, rest, 18, "Clear", () -> {
-			chosen.clear();
+			bag().clear();
 			refreshAssign();
 		}).tooltip("Chooses none"));
 		refreshAssign();
 	}
 
 	private void refreshAssign() {
-		int n = chosen.size() - notDealtChosen();
+		int n = bag().dealt();
 		assign.setLabel("Pass out " + n + " character" + (n == 1 ? "" : "s"));
-		assign.active = n > 0 && n == players();
+		assign.active = bag().isFull();
 	}
 
 	private void assign() {
-		ClientState.send(new Action.DealChosen(new ArrayList<>(chosen)));
+		ClientState.send(new Action.DealChosen(bag().ids()));
 		onClose();
 	}
 
-	/**
-	 * A random set: the number of each type for this many players. The Demon and the Minions are drawn first, because
-	 * one of them may change how many Outsiders there are (the Baron).
-	 */
 	private void shuffle() {
-		chosen.clear();
-		Random random = new Random();
-		for (CharacterType type : List.of(CharacterType.DEMON, CharacterType.MINION, CharacterType.OUTSIDER, CharacterType.TOWNSFOLK)) {
-			List<Snapshot.Character> list = ofType(type);
-			Collections.shuffle(list, random);
-			list.stream().limit(needed(type)).forEach(c -> chosen.add(c.id()));
-		}
-		// The Drunk came up: one more Townsfolk goes in its place.
-		List<Snapshot.Character> townsfolk = ofType(CharacterType.TOWNSFOLK);
-		Collections.shuffle(townsfolk, random);
-		for (Snapshot.Character c : townsfolk) {
-			if (chosenOf(CharacterType.TOWNSFOLK) >= needed(CharacterType.TOWNSFOLK)) {
-				break;
-			}
-			chosen.add(c.id());
-		}
+		bag().shuffle(new Random());
 		refreshAssign();
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		int n = players();
+		if (ClientState.state() != asOf) {
+			refreshAssign();
+		}
+		int n = Gestures.playersToDealTo(ClientState.state());
 		Box b = box();
 		Ui.box(g, b.x(), b.y(), b.w(), b.h(), "Select the characters for " + n + " player" + (n == 1 ? "" : "s"));
 		tiles.clear();
@@ -245,8 +177,8 @@ final class CharactersScreen extends BoxScreen {
 			CharacterType type = kind.type();
 			List<Snapshot.Character> list = ofType(type);
 			int rows = Math.max(1, (list.size() + b.perRow() - 1) / b.perRow());
-			int have = chosenOf(type);
-			int want = needed(type);
+			int have = bag.count(type);
+			int want = bag.needed(type);
 			// The type's count beside its rows, in its colour: green once there are as many as the game needs.
 			int countsY = y + (rows * (tile + 4) - 4) / 2 - 8;
 			Ui.centred(g, kind.type().displayName(2), b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, kind.words(), false);
@@ -259,7 +191,7 @@ final class CharactersScreen extends BoxScreen {
 				int rowX = b.gridX() + (Math.min(b.perRow(), maxRow()) - inRow) * (tile + 4) / 2;
 				int x = rowX + (i % b.perRow()) * (tile + 4);
 				int ty = y + row * (tile + 4);
-				boolean picked = chosen.contains(character.id());
+				boolean picked = bag.count(character.id()) > 0;
 				boolean hover = Ui.inside(mx, my, x, ty, tile, tile);
 				int glow = kind.glow();
 				if (picked) {
@@ -296,8 +228,9 @@ final class CharactersScreen extends BoxScreen {
 
 	private void tooltip(GuiGraphicsExtractor g, Snapshot.Character character, int mx, int my) {
 		List<String> text = new ArrayList<>(List.of(character.name(), character.ability()));
-		if (character.notDealt()) {
-			text.add("Nobody is dealt this token: choose one more Townsfolk. One of the Townsfolk gets its reminder token.");
+		if (character.dealtInItsPlace().isPresent()) {
+			text.add("Nobody is dealt this token: choose one more " + character.dealtInItsPlace().get().displayName() + "."
+				+ (character.has(SpecialFeature.Kind.TAKES_THE_PLACE) ? " A player gets its reminder token." : ""));
 		}
 		Ui.tooltip(g, text, 200, mx, my, width, height);
 	}
@@ -312,9 +245,10 @@ final class CharactersScreen extends BoxScreen {
 		}
 		for (Tile tile : tiles) {
 			if (Ui.inside(event.x(), event.y(), tile.x(), tile.y(), tile.size(), tile.size())) {
-				String id = tile.character().id();
-				if (!chosen.remove(id)) {
-					chosen.add(id);
+				if (event.button() == GrimoireScreen.RIGHT) {
+					bag().takeOut(tile.character().id());
+				} else {
+					bag().click(tile.character());
 				}
 				refreshAssign();
 				return true;

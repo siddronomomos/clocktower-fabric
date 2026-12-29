@@ -396,6 +396,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     a player who holds a Townsfolk puts the token beside them and takes it from anyone else, also one placed by hand:
     there is one such token at a time.
     (`Dealer`, `Game.makeSecretly`, `Game.characterOf`, `TokenWords.effect`, `Controller.assign`)
+    - **Nor is the Marionette**: chosen like a Minion, it asks for one more Townsfolk too, and its token goes beside a
+      good player next to the Demon. If neither of the Demon's neighbours is one, one of them swaps characters with a
+      player who is. (An Outsider chosen instead of that Townsfolk is the one who gets the token.) Before the game
+      nobody can be given it as their own character; later a player can become the Marionette outright.
 84. **A Fabled or Loric can be taken out again**, also mid-game (announced then), with its reminder tokens.
     (`Game.removeFabled`)
 85. **What is placed in the world belongs to the world and to seat numbers.** The circle, each seat's own place, home
@@ -449,8 +453,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `TokenEffect.MARIONETTE`, `Snapshots.revealed`)
 92. **A game can have no Demon among its players.** Starting one is a warning, like any other number that is unusual (the
     Atheist's game). *The Demon is dead* is proposed only where there has been one, who died or became someone else; and
-    with none, two players left alive are still evil's win. **Lil' Monsta** can be in play and nobody's, with its own
-    line in every night's order.
+    with none, two players left alive are still evil's win. **Lil' Monsta** is in play and nobody's: one more Minion is
+    dealt in its place, and it has its own line in every night's order.
     Whoever its *Is The Demon* token lies beside is the Demon: to the abilities that look for one (a Fortune Teller, a
     Slayer), and their death is the Demon's. Two go by the character a player holds, so with a babysitter they are the
     Storyteller's by hand: the Scarlet Woman (who babysits in their place if they die with five or more alive) and the

@@ -210,8 +210,8 @@ real game code. It checks that Minecraft accepts every command the circle runs, 
 hand exist, that the player is seated and is put back after standing up during nominations, and that everything is
 removed when the game ends. It saves screenshots of each stage. A few things it does as a player does them, with real
 key presses and mouse buttons: the grimoire item and the grimoire's key open and close the grimoire, a night card
-comes and its answer goes back, one of the game's items thrown away comes straight back, and the player walks out of
-their home's door and in again.
+comes and its answer goes back, one of the game's items thrown away comes straight back, the player walks out of
+their home's door and in again, and a character is chosen for the bag and taken out of it.
 
 Six of its seven players are offline stand-ins. `gradlew runWorldCheckPlayers` (with the Carpet mod's jar in
 `run/worldcheck-players/mods`) makes them Carpet's fake players instead: real players as far as the server can tell,

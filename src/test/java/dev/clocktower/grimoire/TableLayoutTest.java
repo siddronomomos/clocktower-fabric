@@ -292,7 +292,7 @@ class TableLayoutTest {
 		// A player's guess is on the token in their own grimoire; a character without a name takes no room for one.
 		Snapshot.Character guess = storytellers.getFirst().character();
 		assertTrue(spots(new TableLayout(EVEN, WIDE, players, seat -> guess, false, NOTHING)).getFirst().named());
-		Snapshot.Character nameless = new Snapshot.Character(guess.id(), null, null, "", List.of(), false);
+		Snapshot.Character nameless = new Snapshot.Character(guess.id(), null, null, "", List.of(), List.of());
 		assertFalse(spots(new TableLayout(EVEN, WIDE, players, seat -> nameless, false, NOTHING)).getFirst().named());
 		// At an odd GUI scale an icon's pixels are whole at fewer sizes.
 		assertEquals(16, spots(new TableLayout(ODD, WIDE, players, Snapshot.Seat::character, false, NOTHING)).getFirst().icon());

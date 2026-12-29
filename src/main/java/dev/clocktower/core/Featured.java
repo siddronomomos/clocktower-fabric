@@ -3,7 +3,7 @@ package dev.clocktower.core;
 import java.util.List;
 import java.util.Optional;
 
-/** A character with its special features. */
+/** A character with its special features: what its definition and what a screen is told of it have in common. */
 public interface Featured {
 	String id();
 

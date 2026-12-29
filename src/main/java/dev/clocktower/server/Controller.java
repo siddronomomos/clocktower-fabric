@@ -941,11 +941,13 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			Game game = session.game;
-			Script script = game.script().orElseThrow(() -> new GameRuleException("Choose a script first."));
+			if (game.script().isEmpty()) {
+				throw new GameRuleException("Choose a script first.");
+			}
 			if (game.phase() != Phase.SETUP) {
 				throw new GameRuleException("Characters can only be dealt before the game starts.");
 			}
-			Dealer.Deal deal = Dealer.dealChosen(game, script, random, characters.stream().map(this::character).toList());
+			Dealer.Deal deal = Dealer.dealChosen(game, random, characters.stream().map(this::character).toList());
 			handOut(game, deal);
 			reply(actor, Line.Kind.FEEDBACK, deal.characters().size() + " characters dealt. Check the grimoire, change anything you like, then send them out.");
 			deal.notes().forEach(n -> reply(actor, Line.Kind.STORYTELLER, n));
@@ -954,22 +956,19 @@ public final class Controller {
 
 	/**
 	 * Puts a deal on the table: each seat's character, and for a character that isn't dealt (the Drunk) its reminder
-	 * token on the Townsfolk who is secretly it. The Demon's bluffs are left to the Storyteller.
+	 * token beside the player who is secretly it. The Demon's bluffs are left to the Storyteller.
 	 */
 	private void handOut(Game game, Dealer.Deal deal) {
 		deal.characters().forEach(game::assignCharacter);
-		// Tokens of an earlier deal's Drunk go first.
-		for (ReminderToken token : List.copyOf(game.reminders())) {
-			if (data.registry().find(token.sourceRoleId()).map(RoleDefinition::neverDealt).orElse(false)) {
-				game.removeReminder(token.id());
-			}
-		}
-		deal.drunks().forEach((seatId, role) -> {
-			game.makeSecretly(seatId, role);
+		game.dealSecretly(deal.secretly());
+		deal.secretly().forEach((seatId, role) -> {
 			Seat seat = game.seat(seatId);
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, seat.name() + " (dealt the " + seat.trueRole().name() + ") is the "
-				+ role.name() + ": the token beside them says so. Drag it to another Townsfolk if you would rather."));
+				+ role.name() + ": the token beside them says so. Drag it to someone else if you would rather."));
 		});
+		game.setNobodys(deal.nobodys());
+		deal.nobodys().forEach(role -> messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, role.name()
+			+ " is in play, and nobody's: one more " + role.dealtInItsPlace().orElseThrow().displayName() + " was dealt.")));
 	}
 
 	public void removePlayer(Actor actor, int seatId) {

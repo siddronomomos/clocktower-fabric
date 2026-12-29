@@ -3,9 +3,7 @@ package dev.clocktower.server;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.clocktower.core.CharacterType;
-import dev.clocktower.core.Distribution;
 import dev.clocktower.core.Game;
-import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightOrderSheet;
@@ -24,7 +22,6 @@ import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -94,7 +91,7 @@ public final class Snapshots {
 		return new Snapshot.Storyteller(game.phase(), game.day(), game.night(), game.currentThreshold(), characters(pool),
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), game.aboutToDie().map(Seat::id).orElse(null), session.table,
 			Controller.TABLES, settings.town().places().stream().map(Settings.Place::name).toList(), town(settings),
-			scriptChoices, seats, characters(game.demonBluffs()), game.charactersInPlay(), distribution(game),
+			scriptChoices, seats, characters(game.demonBluffs()), game.charactersInPlay(),
 			setupChanges(game, pool), vote(session, null), settingsJson(settings), executionStyles(), nightDeathStyles(),
 			session.day.voteNumbers(), game.phase() == Phase.DAY ? session.day.timer() : null, deaths, revivals,
 			session.nightDeathsShown, session.nightHelper.sheet(), suggestions(session), session.nightHelper.waitingAnswers(),
@@ -294,32 +291,12 @@ public final class Snapshots {
 			.toList();
 	}
 
-	/** How many of each type a game of this size has, for choosing the characters to deal. */
-	private static Snapshot.Counts distribution(Game game) {
-		try {
-			Distribution d = Distribution.forPlayerCount(game.nonTravellerCount());
-			return new Snapshot.Counts(d.townsfolk(), d.outsiders(), d.minions(), d.demons());
-		} catch (GameRuleException e) {
-			// Too few or too many players for the table of numbers: nothing to suggest.
-			return null;
-		}
-	}
-
 	/**
-	 * The characters that change those numbers when they are in play (the Baron: two more Outsiders, in place of two
+	 * The characters that change how many of each type a game has (the Baron: two more Outsiders, in place of two
 	 * Townsfolk), for the screen that chooses the characters to deal.
 	 */
 	private static Map<String, Integer> setupChanges(Game game, List<RoleDefinition> pool) {
-		Map<String, Integer> changes = new LinkedHashMap<>();
-		if (game.phase() == Phase.SETUP) {
-			for (RoleDefinition role : pool) {
-				int outsiders = Abilities.outsidersAdded(role);
-				if (outsiders != 0) {
-					changes.put(role.id(), outsiders);
-				}
-			}
-		}
-		return changes;
+		return game.phase() == Phase.SETUP ? Abilities.outsidersAdded(pool) : Map.of();
 	}
 
 	/** The server's settings (settings.json), for the settings screen. */
@@ -386,7 +363,7 @@ public final class Snapshots {
 	static Snapshot.Character character(RoleDefinition role) {
 		List<String> reminders = new ArrayList<>(role.reminders());
 		reminders.addAll(role.globalReminders());
-		return new Snapshot.Character(role.id(), role.name(), role.type(), role.ability(), reminders, role.neverDealt());
+		return new Snapshot.Character(role.id(), role.name(), role.type(), role.ability(), reminders, role.specials());
 	}
 
 	/** A player on a night card. */

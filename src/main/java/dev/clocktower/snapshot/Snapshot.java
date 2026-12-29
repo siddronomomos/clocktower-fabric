@@ -3,10 +3,12 @@ package dev.clocktower.snapshot;
 import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Featured;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PieceKind;
+import dev.clocktower.core.SpecialFeature;
 import dev.clocktower.core.Team;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -181,12 +183,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return Set.of();
 	}
 
-	/** How many of each type a game of this size has; null when the size has none. */
-	default Counts distribution() {
-		return null;
-	}
-
-	/** In setup: the characters that change those numbers when in play (character id to Outsiders added). */
+	/** In setup: the characters that change how many of each type a game has (character id to Outsiders added). */
 	default Map<String, Integer> setupChanges() {
 		return Map.of();
 	}
@@ -372,7 +369,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record Storyteller(Phase phase, int day, int night, int threshold, List<Character> characters, String script,
 	                   List<Character> fabled, NightOrder nightOrder, Integer aboutToDie, String table,
 	                   List<String> tables, List<String> places, Town town, List<ScriptChoice> scripts,
-	                   List<StorytellerSeat> seats, List<Character> bluffs, Set<String> inPlay, Counts distribution,
+	                   List<StorytellerSeat> seats, List<Character> bluffs, Set<String> inPlay,
 	                   Map<String, Integer> setupChanges, Vote vote, JsonObject settings, List<Style> executionStyles,
 	                   List<Style> nightDeathStyles, Map<Integer, Integer> voteCounts, DayTimer dayTimer,
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
@@ -606,12 +603,12 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * A character: what its token, the character sheet and its almanac line show.
 	 *
 	 * @param reminders its reminder tokens, then its global ones
-	 * @param notDealt  the Drunk: chosen for a game, but never dealt; a reminder token beside a Townsfolk
 	 */
 	record Character(String id, String name, CharacterType type, String ability, List<String> reminders,
-	                 boolean notDealt) {
+	                 List<SpecialFeature> specials) implements Featured {
 		public Character {
 			reminders = copy(reminders);
+			specials = copy(specials);
 		}
 	}
 
@@ -742,10 +739,6 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 
 	/** A script a game can be played with. */
 	record ScriptChoice(String key, String name) {
-	}
-
-	/** How many of each type a game has. */
-	record Counts(int townsfolk, int outsider, int minion, int demon) {
 	}
 
 	/** Something the mod suggests the Storyteller does. One that ends the game is never the space bar's: it takes a click. */
