@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * While players point at each other, whom each points at is written over the small hand before their seat, for everyone
- * across the circle to read. From one's own seat it would stand right before one's eyes, larger than all the others: it
- * isn't drawn for whoever sits behind it.
+ * across the circle to read. From one's own seat it would stand right before one's eyes, larger than all the others, and it
+ * says what the line over the hotbar does: it isn't drawn for whoever sits behind it.
  */
 @Mixin(EntityRenderer.class)
 abstract class OwnFingerNameMixin {

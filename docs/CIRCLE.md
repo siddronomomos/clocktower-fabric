@@ -140,7 +140,9 @@ vote*. Whom it marked for execution is on no seat until dusk.
 **While players point** (see [GRIMOIRE.md](GRIMOIRE.md)) the big clock's hands are out of sight, and before each chair
 there is a **small gold hand**, turned to whoever that player points at, with *☞* and their name over it (with the mod,
 not over your own); there is none while they point at nobody. In a wide circle the hands and the names are larger. Over
-whoever is pointed at is a gold number, how many do.
+whoever is pointed at is a gold number, how many do. To point from your seat, look at someone and use your hand item;
+look at them and use it again to point at nobody. The one nearest to where you look is meant, and nobody when you look
+past everyone, at the floor or at the sky. The line over your hotbar says whom you point at.
 
 ## Executions
 

@@ -435,13 +435,13 @@ screen goes on showing what they knew, and your grimoire says "Not told yet". Th
 *You are* card (with the character, or *Good* / *Evil*), or press *Tell them who they are*.
 
 **Raised hands.** Everyone in a game carries three items: a **hand** (raises or lowers their hand: to speak, or to vote
-while a vote is open), the **grimoire** (opens it, like G) and a **bell** (pings another player or you: "… wants to talk
-to you"). A hand raised to speak shows over the seat by day, and by day or night gets a gold ring in your grimoire and a
-line in your chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire
-item. The items are given when the game starts (and at once to whoever joins later: a Traveller, a substitute, someone
-taking an empty seat), never replace anything a player carries, and are taken back when it ends or when someone leaves
-it (from someone who wasn't on the server then, when they come back). They can't be thrown away: one that is dropped
-comes straight back to the hand.
+while a vote is open; while players point by day it points at whoever they look at), the **grimoire** (opens it, like G)
+and a **bell** (pings another player or you: "… wants to talk to you"). A hand raised to speak shows over the seat by
+day, and by day or night gets a gold ring in your grimoire and a line in your chat with **[TP]**; it comes down when you
+lower it, when a vote opens, or at dusk. You carry the grimoire item. The items are given when the game starts (and at
+once to whoever joins later: a Traveller, a substitute, someone taking an empty seat), never replace anything a player
+carries, and are taken back when it ends or when someone leaves it (from someone who wasn't on the server then, when
+they come back). They can't be thrown away: one that is dropped comes straight back to the hand.
 
 **Settings:** *Settings…* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
 timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
@@ -472,7 +472,8 @@ have typed stays when the window changes size.
   press the space bar, to raise or lower it, until the clock has passed you.
 - **When you are asked to point**, the box in the middle says what is decided. Click a player to point at them, yourself
   too, and again to point at nobody; you see whom everyone else points at, and may change your mind until it is frozen.
-  Until it is over a click on a token is for nothing else. It costs no vote, and the dead point too.
+  Until it is over a click on a token is for nothing else. It costs no vote, and the dead point too. (In your seat your
+  hand item points at whoever you look at.)
 - **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival, the end of the game), with any
   box over it, so that you see it. Open it again when you like: it stays open then, though another show may follow at
   once.
@@ -507,8 +508,8 @@ its public announcements. **Click a player** to follow them: they glow for you. 
 
 Outside the grimoire, three rows sit at the top of the screen:
 
-1. **The timer**, a boss bar: the day's discussion or nominations, while they are timed (green, then yellow); what is
-   asked, and then what it came to, while players point by day (red); or the voting clock (red, with the votes so far,
+1. **The timer**, a boss bar: the day's discussion or nominations, while they are timed (green, then yellow); how to
+   point, and then what it came to, while players point by day (red); or the voting clock (red, with the votes so far,
    but for a secret vote). It is hidden at night, in setup, and when there's no time limit.
    The Storyteller can rename it (*Timer name…*). Players without the client mod see it too.
 2. **T : O : M : D**, the setup count for everyone in a game: how many Townsfolk, Outsiders, Minions and Demons a game

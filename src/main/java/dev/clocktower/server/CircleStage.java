@@ -1262,7 +1262,7 @@ public final class CircleStage implements Stage {
 	private static final String ITEM_BASE = "minecraft:rabbit_foot";
 	/** The shortcut items: what each is called in its data, its picture, its name, and what it says underneath. */
 	private static final String[][] ITEMS = {
-		{"hand", "ui_hand", "Raise or lower your hand", "To speak, or to vote while a vote is open"},
+		{"hand", "ui_hand", "Raise or lower your hand", "To speak, to vote or to point"},
 		{"grimoire", "ui_grimoire", "Grimoire", "Opens your grimoire"},
 		{"ping", "ui_ping", "Ping a player", "Tells someone you want to talk to them"}};
 

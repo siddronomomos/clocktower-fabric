@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -241,6 +242,42 @@ public record Settings(Circle circle, Vote vote, Day day, boolean executionAnima
 			double angle = 2 * Math.PI * index / count;
 			double r = radiusFor(count);
 			return new double[] {x + r * Math.sin(angle), y, z - r * Math.cos(angle)};
+		}
+
+		/** Someone this many degrees off the way a player looks, to either side, over them or before their feet, isn't whom they look at. */
+		private static final double LOOKED_AT = 15;
+		/** How high over a seat's floor the name of whoever sits there ends. */
+		private static final double NAME = 3.1;
+		/** Nobody looks at the seat they are in. */
+		private static final double OWN_SEAT = 0.9;
+
+		/**
+		 * The seat of {@code count} that somebody standing or sitting there looks at: the one nearest to the way they look,
+		 * at their feet or at the name over their head all the same; empty when none is near it, when they look at the floor
+		 * or the sky, or are somewhere else altogether.
+		 */
+		OptionalInt lookedAt(Players.Location from, int count) {
+			if (!placed || !dimension.equals(from.dimension())) {
+				return OptionalInt.empty();
+			}
+			int nearest = -1;
+			double least = LOOKED_AT;
+			for (int i = 0; i < count; i++) {
+				double[] seat = place(i, count);
+				double dx = seat[0] - from.x();
+				double dz = seat[2] - from.z();
+				double beside = Math.abs(((CircleStage.yawToward(dx, dz) - from.yaw()) % 360 + 540) % 360 - 180);
+				double far = Math.hypot(dx, dz);
+				// (From their feet up to their name it is all them.)
+				double eyes = from.y() + from.eyes() - seat[1];
+				double over = Math.max(0, Math.max(Math.toDegrees(Math.atan2(eyes - NAME, far)) - from.pitch(), from.pitch() - Math.toDegrees(Math.atan2(eyes, far))));
+				double off = Math.hypot(beside, over);
+				if (far > OWN_SEAT && off <= least) {
+					least = off;
+					nearest = i;
+				}
+			}
+			return nearest < 0 ? OptionalInt.empty() : OptionalInt.of(nearest);
 		}
 
 		public Circle at(String newDimension, double newX, double newY, double newZ) {

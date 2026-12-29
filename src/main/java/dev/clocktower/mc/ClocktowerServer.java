@@ -27,6 +27,7 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
@@ -104,6 +105,16 @@ public final class ClocktowerServer {
 			}
 			controller.useItem(ClocktowerNetwork.actor(user), item);
 			// (Used up with no swing of the arm: everyone near would see that, and who raises their hand can be secret.)
+			return InteractionResult.CONSUME;
+		});
+		// An empty cushion is within reach from the next chair, and Minecraft would sit whoever uses an item on it down there.
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (!entity.entityTags().contains(CircleStage.SEAT_TAG) || gameItem(player.getItemInHand(hand)).isEmpty()) {
+				return InteractionResult.PASS;
+			}
+			if (controller != null && player instanceof ServerPlayer user) {
+				controller.useItem(ClocktowerNetwork.actor(user), gameItem(player.getItemInHand(hand)));
+			}
 			return InteractionResult.CONSUME;
 		});
 	}
@@ -240,7 +251,7 @@ public final class ClocktowerServer {
 			public Optional<Location> locationOf(UUID id) {
 				ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(id);
 				return player == null ? Optional.empty() : Optional.of(new Location(
-					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot(),
+					player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
 					player.getEyeY() - player.getY()));
 			}
 

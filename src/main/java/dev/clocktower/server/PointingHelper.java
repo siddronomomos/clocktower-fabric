@@ -217,15 +217,15 @@ final class PointingHelper implements GameListener {
 	/** What everyone who is asked reads in the chat as it begins. */
 	String asking(Pointing pointing) {
 		return question(pointing) + (pointing.decides() == Pointing.Decides.ANYTHING ? ":" : " Everyone points,")
-			+ " the dead too: click a player in your grimoire. It costs no vote.";
+			+ " the dead too: click a player in your grimoire, or look at one and use your hand item. It costs no vote.";
 	}
 
-	/** The boss bar while they do: what they are asked, and then what it has come to; null while they don't. */
+	/** The boss bar while they do: how it is done, and then what it has come to; null while they don't. */
 	Controller.Bar bar() {
 		if (game.currentPointing().isEmpty()) {
 			return null;
 		}
-		String words = current().isFrozen() ? count(current()) : question(current());
+		String words = current().isFrozen() ? count(current()) : question(current()) + " Look at a player and use your hand item";
 		return new Controller.Bar(words, countdown > 0 ? countdown / (float) (COUNTDOWN * VoteClock.TICKS_PER_SECOND) : 1f, "vote");
 	}
 

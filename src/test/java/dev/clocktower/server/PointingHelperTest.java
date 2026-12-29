@@ -10,7 +10,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 /** Players pointing at players, as the Storyteller runs it and everyone sees it. */
@@ -19,6 +22,7 @@ class PointingHelperTest {
 	private static final class Watched extends EmptyStage {
 		private final List<View> square = new ArrayList<>();
 		private final Map<UUID, List<Sound>> heard = new HashMap<>();
+		private final List<String> hotbar = new ArrayList<>();
 
 		@Override
 		public void show(View view) {
@@ -28,6 +32,11 @@ class PointingHelperTest {
 		@Override
 		public void sound(UUID player, Sound sound) {
 			heard.computeIfAbsent(player, k -> new ArrayList<>()).add(sound);
+		}
+
+		@Override
+		public void actionBar(UUID who, String text) {
+			hotbar.add(text);
 		}
 	}
 
@@ -67,6 +76,25 @@ class PointingHelperTest {
 		t.players().add(player);
 	}
 
+	/** Where everyone stands, and the way they look; nobody can tell of whoever isn't in it. */
+	private final Map<UUID, Players.Location> standing = new HashMap<>();
+
+	/** The circle is laid in a world, round 0, 64, 0. */
+	private void inAWorld() {
+		t.controller().attachServer(new Players() {
+			@Override
+			public List<Person> online() {
+				return List.of();
+			}
+
+			@Override
+			public Optional<Location> locationOf(UUID id) {
+				return Optional.ofNullable(standing.get(id));
+			}
+		}, null);
+		t.controller().setCircle(t.host(), "minecraft:overworld", 0, 64, 0);
+	}
+
 	@Test
 	void everyonePointsAndTheOneWithTheMostDies() {
 		aDay();
@@ -77,7 +105,7 @@ class PointingHelperTest {
 		assertEquals("0 of 7 point", t.state().pointing().line());
 		assertEquals("Click a player", seen(3).line());
 		assertTrue(seen(3).mine(), "the dead too");
-		assertEquals(List.of("Who dies? Everyone points, the dead too: click a player in your grimoire. It costs no vote."),
+		assertEquals(List.of("Who dies? Everyone points, the dead too: click a player in your grimoire, or look at one and use your hand item. It costs no vote."),
 			lines(3));
 		points(3, 7);
 		points(4, 7);
@@ -202,6 +230,8 @@ class PointingHelperTest {
 			assertTrue(seen(seat).mine());
 			assertEquals("Click a player", seen(seat).line());
 		}
+		t.controller().useItem(late, "hand");
+		assertFalse(t.chat().received(late.id(), "Your hand is up"), "their hand item points");
 		points(3, 8);
 		points(8, 3);
 		points(1, 8);
@@ -234,7 +264,7 @@ class PointingHelperTest {
 		points(3, 7);
 		points(4, 7);
 		points(1, 2);
-		String how = "Who dies?";
+		String how = "Who dies? Look at a player and use your hand item";
 		assertEquals(how, t.controller().timerBar().title());
 		t.act(new Action.FreezePointing());
 		assertEquals("2 point at Grumm, 1 at TheOneAndOnly", t.controller().timerBar().title());
@@ -343,5 +373,104 @@ class PointingHelperTest {
 		assertEquals("Nominations 0:20", t.controller().timerBar().title());
 		t.ticks(20 * 5);
 		assertEquals("Nominations 0:15", t.controller().timerBar().title());
+	}
+
+	/** Somebody in this seat of so many, who looks straight ahead at whoever sits in the other. */
+	private static Players.Location lookingAt(Settings.Circle circle, int seats, int from, int at) {
+		double[] own = circle.place(from - 1, seats);
+		double[] other = circle.place(at - 1, seats);
+		return new Players.Location("minecraft:overworld", own[0], own[1] + CircleStage.CUSHION_HEIGHT, own[2],
+			CircleStage.yawToward(other[0] - own[0], other[2] - own[2]));
+	}
+
+	/** By day the hand item points at whoever its player looks at, and used on them again, at nobody. */
+	@Test
+	void theHandItemPointsAtWhoeverItsPlayerLooksAt() {
+		aDay();
+		inAWorld();
+		everyonePoints();
+		Settings.Circle circle = t.controller().settings().circle();
+		Actor chef = t.players().getFirst();
+		for (int at : new int[] {7, 2, 5}) {
+			standing.put(chef.id(), lookingAt(circle, 7, 1, at));
+			t.controller().useItem(chef, "hand");
+			assertEquals(Map.of(1, at), seen(3).fingers());
+			assertEquals("☞ " + t.seat(at).name(), stage.hotbar.getLast());
+		}
+		t.controller().useItem(chef, "hand");
+		assertEquals(Map.of(), seen(3).fingers());
+		assertEquals("You point at nobody", stage.hotbar.getLast());
+		int told = stage.hotbar.size();
+		double[] own = circle.place(0, 7);
+		standing.put(chef.id(), new Players.Location("minecraft:overworld", own[0], own[1], own[2], 180));
+		t.controller().useItem(chef, "hand");
+		assertEquals(Map.of(), seen(3).fingers(), "out of the circle there is nobody");
+		assertEquals(told, stage.hotbar.size());
+		assertFalse(t.chat().received(chef.id(), "Your hand is up"));
+	}
+
+	/** The hand item points at whoever its player looks at: at their feet or at the name over them, but not from the floor or the sky. */
+	@Test
+	void somebodyIsLookedAt() {
+		Settings.Circle circle = Settings.defaults().circle().at("minecraft:overworld", 0.5, 64, 0.5);
+		double[] own = circle.place(0, 7);
+		double[] third = circle.place(2, 7);
+		float yaw = (float) CircleStage.yawToward(third[0] - own[0], third[2] - own[2]);
+		BiFunction<Float, Float, OptionalInt> looking = (turned, down) -> circle.lookedAt(
+			new Players.Location("minecraft:overworld", own[0], 64.4, own[2], yaw + turned, down, 1.6), 7);
+		assertEquals(2, looking.apply(0f, 10f).orElseThrow());
+		assertEquals(2, looking.apply(9f, 25f).orElseThrow(), "beside them, at their feet");
+		assertEquals(2, looking.apply(0f, -20f).orElseThrow(), "at the name over their head");
+		assertTrue(looking.apply(0f, 60f).isEmpty(), "at the floor before them");
+		assertTrue(looking.apply(0f, -50f).isEmpty(), "at the sky");
+		assertTrue(looking.apply(180f, 0f).isEmpty(), "out of the circle");
+		assertTrue(circle.lookedAt(new Players.Location("minecraft:the_nether", own[0], 64.4, own[2], yaw, 10f, 1.6), 7).isEmpty());
+	}
+
+	/**
+	 * From every seat of any circle, its player looks at whoever is nearest to the way they look, at their feet and at the name
+	 * over their head all the same; or at nobody, between two who sit far apart.
+	 */
+	@Test
+	void fromEverySeatEachOfTheOthersIsLookedAt() {
+		for (int seats = 5; seats <= 20; seats++) {
+			Settings.Circle circle = Settings.defaults().circle().at("minecraft:overworld", 0.5, 64, 0.5);
+			// (As seen from any seat, the others are this many degrees apart.)
+			float apart = 180f / seats;
+			for (int from = 1; from <= seats; from++) {
+				for (int at = 1; at <= seats; at++) {
+					if (from == at) {
+						continue;
+					}
+					String which = seats + " seats, from " + from + " at " + at;
+					Players.Location looks = lookingAt(circle, seats, from, at);
+					assertEquals(OptionalInt.of(at - 1), circle.lookedAt(looks, seats), which);
+					double far = Math.hypot(circle.place(at - 1, seats)[0] - looks.x(), circle.place(at - 1, seats)[2] - looks.z());
+					for (double high : new double[] {0, 1.6, CircleStage.COUNT_HEIGHT, 3}) {
+						float down = (float) Math.toDegrees(Math.atan2(looks.y() + looks.eyes() - 64 - high, far));
+						Players.Location there = new Players.Location(looks.dimension(), looks.x(), looks.y(), looks.z(), looks.yaw(), down, looks.eyes());
+						assertEquals(OptionalInt.of(at - 1), circle.lookedAt(there, seats), which + ", " + high + " over the floor");
+					}
+					// (Minecraft counts on where somebody has turned right round.)
+					assertEquals(OptionalInt.of(at - 1), circle.lookedAt(turned(looks, apart / 3 - 360), seats), which + ", a little beside them");
+					int next = at % seats + 1;
+					if (next != from) {
+						assertEquals(OptionalInt.of(next - 1), circle.lookedAt(turned(looks, apart * 0.7f + 720), seats), which + ", nearer to the next one");
+					}
+					if (seats == 5) {
+						assertEquals(OptionalInt.empty(), circle.lookedAt(turned(looks, 16), seats), which + ", between two");
+					}
+				}
+				// Out of the circle, or at their own feet, there is nobody.
+				double[] own = circle.place(from - 1, seats);
+				float out = CircleStage.yawToward(own[0] - 0.5, own[2] - 0.5);
+				assertEquals(OptionalInt.empty(), circle.lookedAt(new Players.Location("minecraft:overworld", own[0], own[1], own[2], out), seats));
+				assertEquals(OptionalInt.empty(), circle.lookedAt(new Players.Location("minecraft:overworld", own[0], own[1], own[2], out + 180, 85, 1.62), seats));
+			}
+		}
+	}
+
+	private static Players.Location turned(Players.Location from, float degrees) {
+		return new Players.Location(from.dimension(), from.x(), from.y(), from.z(), from.yaw() + degrees);
 	}
 }

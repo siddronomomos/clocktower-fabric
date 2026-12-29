@@ -47,6 +47,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -420,7 +421,7 @@ public final class Controller {
 	/**
 	 * The boss bar at the top of everyone's screen, or null when no timer is running: the day's timer while it
 	 * counts down (named by the Storyteller), the voting clock while it goes round, or, while everyone points at
-	 * somebody, what for.
+	 * somebody, how.
 	 */
 	public Bar timerBar() {
 		Session s = session;
@@ -586,6 +587,19 @@ public final class Controller {
 				reply(actor, Line.Kind.FEEDBACK, "You point at " + (at == null ? "nobody" : session.game.seat(at).name()) + ".");
 			}
 		});
+	}
+
+	/** A player points at whoever they look at, with the hand item; at the same one again, at nobody. */
+	private void pointWithTheHand(Actor actor, Seat seat, Pointing pointing) {
+		List<Seat> seats = session.game.seats();
+		Optional<Seat> at = players.locationOf(actor.id()).map(from -> settings.circle().lookedAt(from, seats.size()))
+			.filter(OptionalInt::isPresent).map(index -> seats.get(index.getAsInt()));
+		if (at.isEmpty()) {
+			return;
+		}
+		boolean again = Objects.equals(pointing.fingers().get(seat.id()), at.get().id());
+		session.game.point(seat.id(), again ? null : at.get().id());
+		stage.actionBar(actor.id(), again ? "You point at nobody" : "☞ " + at.get().name());
 	}
 
 	public void countDownPointing(Actor actor) {
@@ -1727,8 +1741,9 @@ public final class Controller {
 	static final int PING_COOLDOWN_TICKS = 100;
 
 	/**
-	 * Raises or lowers the actor's hand (the hand item). While a vote is open it is their vote. Otherwise it says they
-	 * want to speak: the Storyteller is told, and by day their seat shows it, until a vote opens or the day ends.
+	 * Raises or lowers the actor's hand (the hand item). While a vote is open it is their vote, and while players point it
+	 * points. Otherwise it says they want to speak: the Storyteller is told, and by day their seat shows it, until a vote
+	 * opens or the day ends.
 	 */
 	public void toggleHand(Actor actor) {
 		run(actor, () -> {
@@ -1736,6 +1751,11 @@ public final class Controller {
 			Optional<Nomination> vote = session.game.currentVote();
 			if (vote.isPresent()) {
 				vote(actor, seat, !vote.get().raisedHands().contains(seat.id()));
+				return;
+			}
+			Optional<Pointing> pointing = session.game.currentPointing().filter(open -> open.pointers().contains(seat.id()));
+			if (pointing.isPresent()) {
+				pointWithTheHand(actor, seat, pointing.get());
 				return;
 			}
 			if (!session.day.toggleHand(seat.id())) {

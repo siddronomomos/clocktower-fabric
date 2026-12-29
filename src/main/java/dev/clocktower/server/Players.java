@@ -26,10 +26,11 @@ public interface Players {
 	}
 
 	/**
-	 * Where someone stands, the way they look ({@code yaw}: Minecraft's, 0 south, 90 west, 180 north, 270 east), and
-	 * how high their eyes are over their feet right now (lower when they sneak, crawl or lie in bed).
+	 * Where someone stands, the way they look ({@code yaw}: Minecraft's, 0 south, 90 west, 180 north, 270 east; and
+	 * {@code pitch}, how far down), and how high their eyes are over their feet right now (lower when they sneak, crawl or
+	 * lie in bed).
 	 */
-	record Location(String dimension, double x, double y, double z, float yaw, double eyes) {
+	record Location(String dimension, double x, double y, double z, float yaw, float pitch, double eyes) {
 		/** How high a standing person's eyes are. */
 		public static final double STANDING_EYES = 1.62;
 
@@ -38,7 +39,7 @@ public interface Players {
 		}
 
 		public Location(String dimension, double x, double y, double z, float yaw) {
-			this(dimension, x, y, z, yaw, STANDING_EYES);
+			this(dimension, x, y, z, yaw, 0f, STANDING_EYES);
 		}
 
 		/** The middle of the block this is in, at its floor. */
