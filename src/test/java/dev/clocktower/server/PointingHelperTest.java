@@ -411,6 +411,47 @@ class PointingHelperTest {
 		assertEquals(List.of(), lines(1));
 	}
 
+	/** The timer of the day stands still, and what the last vote left goes. */
+	@Test
+	void theDaysTimerIsPutAway() {
+		aDay();
+		t.act(new Action.StartNominations());
+		t.act(new Action.Execute(5, false, null));
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.AFTERWARDS, -1, false), t.state().dayTimer(), "something is still to come of the execution: nothing is timed any more");
+		assertNull(t.controller().timerBar());
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
+		t.act(new Action.ApplySuggestion(suggested("Everyone points at who dies").id()));
+		assertEquals("Who dies? Look at a player and use your hand item", t.controller().timerBar().title());
+		assertTrue(t.state().dayTimer().still());
+		assertTrue(t.chat().lastState(t.player(1)).dayTimer().still());
+	}
+
+	/** Nothing times what is left of that day but what the Storyteller sets, and nothing opens when it runs out. */
+	@Test
+	void theStorytellerCanTimeWhatIsLeftOfTheDay() {
+		aDay();
+		t.act(new Action.StartNominations());
+		t.act(new Action.Execute(5, false, null));
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
+		assertEquals("Day 1", stage.square.getLast().centre());
+		t.chat().clear();
+		t.act(new Action.SetDayTimer(180));
+		assertEquals(List.of(), t.errors());
+		assertEquals(List.of("3 minutes left."), lines(1));
+		assertEquals("Time left 3:00", t.controller().timerBar().title());
+		assertEquals("Time left 3:00", stage.square.getLast().centre());
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.AFTERWARDS, 180, false), t.stateOf(1).dayTimer());
+		t.act(new Action.SetDayTimer(2));
+		t.ticks(40);
+		assertEquals(List.of("3 minutes left.", "0:02 left.", "Time's up."), lines(1));
+		assertEquals("Time's up", stage.square.getLast().centre());
+		assertNull(t.controller().timerBar());
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.AFTERWARDS, 0, false), t.stateOf(1).dayTimer(), "no nominations open");
+		t.act(new Action.SetDayTimer(0));
+		assertEquals("No time limit.", lines(1).getLast());
+		assertEquals("Day 1", stage.square.getLast().centre());
+	}
+
 	/** However long they take to point, the day has as much time left as when they began. */
 	@Test
 	void theDaysTimeStandsStillWhileTheyPoint() {

@@ -143,7 +143,8 @@ secret. A Butler's hand counts only with their master's up: your line in the cha
 would die has the shroud on them, faintly, and the panel names them, with whatever would normally keep one of them alive
 (*Fay: Sailor*). *Explode* turns red once three are picked, and sets it off when the execution has been seen. (Anything
 else than three, or a death something stands in the way of, is a warning.) With three or fewer alive nobody else dies.
-Then *Start pointing* is next. *Dismiss* leaves either out, and *Dusk* asks first while one is still to come.
+Then *Start pointing* is next. *Dismiss* leaves either out, and *Dusk* asks first while one is still to come. The day's
+timer is gone by then; *Set timer…* gives the town a time to talk, if you want one.
 
 **Players pointing at players.** For two characters the others decide by pointing, all at once:
 
@@ -299,9 +300,11 @@ won!*
 
 *Close the game* in the cog's menu closes a game that is being played, with no winner and no reveal; it asks first.
 
-**The day has no timer of its own.** Discussion begins untimed; *Set timer…* (key **Z**; `5`, `2:30`, `0` = no limit) starts one
-when you want one, and *Start nominations* opens nominations. A discussion timer that runs out opens them by itself (a
-bell rings, and everyone is called to their seat); when the nominations' time is up only the bell rings.
+**The day has no timer of its own.** Discussion begins untimed; *Set timer…* (key **Z**; `5`, `2:30`, `0` = no limit)
+starts one when you want one, and *Start nominations* opens nominations. A discussion timer that runs out opens them by
+itself (a bell rings, and everyone is called to their seat); when the nominations' time is up only the bell rings. What
+is left of a day after a Boomdandy's execution has no time limit either until you set one (*Time left 2:59*), and then
+too only the bell rings.
 
 **Reminder tokens:** drag one to another seat to move it; right-click it to make it public (★, shown in everyone's
 grimoire) or private again; shift-click it to remove it. The token picker lists the tokens of the characters in play,
@@ -517,9 +520,9 @@ its public announcements. **Click a player** to follow them: they glow for you. 
 
 Outside the grimoire, three rows sit at the top of the screen:
 
-1. **The timer**, a boss bar: the day's discussion or nominations, while they are timed (green, then yellow); how to
-   point, and then what it came to, while players point by day (red); or the voting clock (red, with the votes so far,
-   but for a secret vote). It is hidden at night, in setup, and when there's no time limit.
+1. **The timer**, a boss bar: the day's discussion, nominations or *Time left*, while one is timed (green, but yellow
+   for the nominations); how to point, and then what it came to, while players point by day (red); or the voting clock
+   (red, with the votes so far, but for a secret vote). It is hidden at night, in setup, and when there's no time limit.
    The Storyteller can rename it (*Timer name…*). Players without the client mod see it too.
 2. **T : O : M : D**, the setup count for everyone in a game: how many Townsfolk, Outsiders, Minions and Demons a game
    of this many players (Travellers not counted) has. It's the usual count, not the real one: a Baron's extra

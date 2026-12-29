@@ -900,7 +900,9 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record DayTimer(Part part, int seconds, boolean still) {
 		public enum Part {
 			DISCUSSION,
-			NOMINATIONS
+			NOMINATIONS,
+			/** The day's execution has taken place, and something is still to come of it. */
+			AFTERWARDS
 		}
 	}
 

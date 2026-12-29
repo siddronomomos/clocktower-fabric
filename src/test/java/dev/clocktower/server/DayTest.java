@@ -262,6 +262,44 @@ class DayTest {
 		assertEquals(List.of(new Event.TenSecondsLeft(), new Event.Second()), ticks(1), "it goes on from there");
 	}
 
+	/** An execution that something is still to come of (a Boomdandy's): the day goes on, and hands with it. */
+	@Test
+	void aHandRaisedOrLoweredWhileTheTownWatchesSuchAnExecutionStaysAsItWasSet() {
+		day.toggleHand(seat(3));
+		game.execute(seat(2), true);
+		game.townWatches(true);
+		day.goesOnUntimed();
+		day.lowerHand(seat(3));
+		assertTrue(day.toggleHand(seat(4)));
+		assertTrue(day.wantsToSpeak(seat(4)));
+		game.townWatches(false);
+		day.changeSeen();
+		assertFalse(day.wantsToSpeak(seat(3)), "the Storyteller lowered it");
+		assertTrue(day.wantsToSpeak(seat(4)), "and this one is still up");
+	}
+
+	@Test
+	void theStorytellerKeepsTheNumbersOfASecretVoteWhileTheTownWatchesSuchAnExecution() {
+		game.nominate(seat(1), seat(2));
+		day.nominated();
+		day.setVoteSecret(true);
+		game.setHand(seat(1), true);
+		game.setHand(seat(3), true);
+		day.startClock(false);
+		ticks(1000);
+		Map<Integer, Integer> counted = Map.of(seat(3), 1, seat(1), 2);
+		assertEquals(counted, day.voteNumbers());
+		game.execute(seat(2), true);
+		game.townWatches(true);
+		day.goesOnUntimed();
+		assertEquals(counted, day.voteNumbers());
+		assertEquals(Map.of(), day.townNumbers(), "the town learns none of them");
+		game.townWatches(false);
+		day.changeSeen();
+		assertEquals(counted, day.voteNumbers());
+		assertEquals(Map.of(), day.townNumbers());
+	}
+
 	@Test
 	void aDuskWithAnExecutionLeavesTheTimerThereUntilTheTownHasSeenIt() {
 		day.startNominations();

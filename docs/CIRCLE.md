@@ -116,7 +116,8 @@ they see it again when the game is closed.
 **Set timer…** changes the time left of the current part: minutes like `5` or `2:30`, or `0` for no time limit.
 
 When something is still to come of the day's execution (a Boomdandy's explosion; see [GRIMOIRE.md](GRIMOIRE.md)), the
-day goes on after it.
+day goes on after it. Nothing is timed then, unless the Storyteller sets a timer: *Time left 2:59*, and nothing happens
+on its own when it runs out. While players point it stands still.
 
 ## Voting
 

@@ -1941,6 +1941,7 @@ public final class Controller {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
 				session.day.stopClock();
 				play(new Stage.Scene.Executed(seatView(executed.get().seat()), executed.get().died(), executionStyle(null)));
+				afterAnExecution();
 			}
 			if (revived.isPresent() && !session.game.phase().isNight()) {
 				// Back to life by an ability, by day: shown at their seat, as when the Storyteller revives someone.
@@ -1953,6 +1954,13 @@ public final class Controller {
 			}
 			session.nightHelper.readyStep();
 		});
+	}
+
+	/** An execution has taken place: where something is still to come of it, the day's timer has nothing more to time. */
+	private void afterAnExecution() {
+		if (session.runner.dayGoesOn(session.game)) {
+			session.day.goesOnUntimed();
+		}
 	}
 
 	public void dismissSuggestion(Actor actor, int suggestionId) {
@@ -2007,6 +2015,7 @@ public final class Controller {
 			if (game.phase().isNight()) {
 				sendNightOrder();
 			}
+			afterAnExecution();
 			giveItems();
 			session.town.phaseChanged();
 		});
@@ -2070,6 +2079,7 @@ public final class Controller {
 			}
 			ExecutionResult executed = session.game.execute(seat.id(), !survives, override);
 			play(new Stage.Scene.Executed(seatView(seat), executed.died(), executionStyle(style)));
+			afterAnExecution();
 		});
 	}
 

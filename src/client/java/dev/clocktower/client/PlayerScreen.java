@@ -145,7 +145,7 @@ final class PlayerScreen extends GrimoireScreen {
 		}
 
 		Snapshot.DayTimer day = s.dayTimer();
-		if (day != null) {
+		if (day != null && day.part() != Snapshot.DayTimer.Part.AFTERWARDS) {
 			boolean discussion = day.part() == Snapshot.DayTimer.Part.DISCUSSION;
 			heading(discussion ? "Discussion" : "Nominations");
 			text(discussion

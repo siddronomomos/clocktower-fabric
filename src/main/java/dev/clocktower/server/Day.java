@@ -90,8 +90,9 @@ final class Day {
 	/** Ticks since this part of the day began. */
 	private int partTicks;
 	/**
-	 * What the town still sees of the day, from dusk until it knows of that ({@link #changeSeen}): at once, or once it has
-	 * seen how the day's execution ended, and by then even the next day may have broken. The Storyteller has that at once.
+	 * What the town still sees of the day, from dusk, or from an execution that something is still to come of, until it knows
+	 * of that ({@link #changeSeen}): at once, or once it has seen how the day's execution ended, and by then even the next
+	 * day may have broken. The Storyteller has that at once.
 	 */
 	private Seen asItWas;
 	/** The voting clock, while it runs. */
@@ -103,8 +104,8 @@ final class Day {
 	private Map<Integer, Integer> lastCount = Map.of();
 	/** Whether those are the Storyteller's alone to see: the vote was secret. */
 	private boolean countIsSecret;
-	/** Players whose hand is up while no vote is open: they want to speak. The Storyteller sees it. */
-	private final Set<Integer> wantsToSpeak = new LinkedHashSet<>();
+	/** Players whose hand is up while no vote is open: they want to speak. The Storyteller sees it. Each phase has its own. */
+	private Set<Integer> wantsToSpeak = new LinkedHashSet<>();
 
 	Day(Game game, Supplier<Settings> settings) {
 		this.game = game;
@@ -155,13 +156,13 @@ final class Day {
 		if (asItWas != null) {
 			return asItWas.text();
 		}
-		if (part == null) {
+		if (part == null || part == Part.AFTERWARDS && timerTicks < 0) {
 			return "Day " + game.townView().day();
 		}
 		if (timerTicks < 0) {
 			return title(part);
 		}
-		return timerTicks == 0 ? title(part) + ": time's up" : title(part) + " " + time(secondsLeft());
+		return timerTicks > 0 ? title(part) + " " + time(secondsLeft()) : part == Part.AFTERWARDS ? "Time's up" : title(part) + ": time's up";
 	}
 
 	/**
@@ -236,10 +237,10 @@ final class Day {
 	 * and the timer, which are there for as long as it is that day for the town ({@link #changeSeen}).
 	 */
 	void newPhase(PhaseChange change) {
-		if (change instanceof PhaseChange.Dusk && asItWas == null) {
-			asItWas = new Seen(timer(true), text(), timerBar(), townNumbers(), new LinkedHashSet<>(wantsToSpeak));
+		if (change instanceof PhaseChange.Dusk) {
+			staysAsItWas();
 		}
-		wantsToSpeak.clear();
+		wantsToSpeak = new LinkedHashSet<>();
 		clock = null;
 		lastCount = Map.of();
 		if (change instanceof PhaseChange.Dawn) {
@@ -271,6 +272,27 @@ final class Day {
 		game.announce("Nominations are open" + (seconds > 0 ? " (" + duration(seconds) + ")" : "") + ". Take your seats.");
 	}
 
+	/**
+	 * The day's execution has taken place, and something is still to come of it: until dusk nothing is timed but what the
+	 * Storyteller times. The town still sees the day as it was, for as long as it watches how the execution ends.
+	 */
+	void goesOnUntimed() {
+		if (part == Part.AFTERWARDS) {
+			return;
+		}
+		if (game.townIsWatching()) {
+			staysAsItWas();
+		}
+		begin(Part.AFTERWARDS, 0);
+	}
+
+	/** To the town the day is as it is now until it knows more ({@link #changeSeen}). */
+	private void staysAsItWas() {
+		if (asItWas == null) {
+			asItWas = new Seen(timer(true), text(), timerBar(), townNumbers(), wantsToSpeak);
+		}
+	}
+
 	/** A part of the day begins, timed for {@code seconds} (0: no time limit). */
 	private void begin(Part newPart, int seconds) {
 		part = newPart;
@@ -290,8 +312,8 @@ final class Day {
 		}
 		timerTicks = seconds == 0 ? -1 : seconds * VoteClock.TICKS_PER_SECOND;
 		timerTotal = timerTicks;
-		String name = title(part).toLowerCase(Locale.ROOT);
-		game.announce(seconds == 0 ? "No time limit for " + name + "." : duration(seconds) + " left for " + name + ".");
+		String forWhat = part == Part.AFTERWARDS ? "" : " for " + title(part).toLowerCase(Locale.ROOT);
+		game.announce((seconds == 0 ? "No time limit" : duration(seconds) + " left") + forWhat + ".");
 	}
 
 	/** The Storyteller names the timer in the boss bar, blank for its usual name. Returns the name (null: the usual one). */
@@ -427,11 +449,9 @@ final class Day {
 			}
 			if (timerTicks == 0) {
 				boolean discussion = part == Part.DISCUSSION;
+				game.announce(part == Part.NOMINATIONS ? "The time for nominations is up." : "Time's up.");
 				if (discussion) {
-					game.announce("Time's up.");
 					openNominations();
-				} else {
-					game.announce("The time for nominations is up.");
 				}
 				events.add(new Event.TimeUp(discussion));
 				return;
@@ -473,7 +493,11 @@ final class Day {
 	}
 
 	private static String title(Part part) {
-		return part == Part.DISCUSSION ? "Discussion" : "Nominations";
+		return switch (part) {
+			case DISCUSSION -> "Discussion";
+			case NOMINATIONS -> "Nominations";
+			case AFTERWARDS -> "Time left";
+		};
 	}
 
 	/** Whole seconds left on the timer (rounded up), or -1 for no limit. */

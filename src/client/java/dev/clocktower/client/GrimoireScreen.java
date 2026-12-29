@@ -1948,18 +1948,23 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		drawTooltip(g, lines, mx, my, look.character(), look.team());
 	}
 
-	/** "Discussion 4:31", "Nominations 1:05", "Nominations: time's up", or null outside the day. */
+	/** "Discussion 4:31", "Nominations 1:05", "Nominations: time's up", or null outside the day and while nothing is timed after its execution. */
 	protected final String dayTimerText() {
 		Snapshot.DayTimer day = state().dayTimer();
-		if (day == null) {
+		int left = ClientState.daySecondsLeft();
+		boolean afterwards = day != null && day.part() == Snapshot.DayTimer.Part.AFTERWARDS;
+		if (day == null || afterwards && left < 0) {
 			return null;
 		}
-		String part = day.part() == Snapshot.DayTimer.Part.DISCUSSION ? "Discussion" : "Nominations";
-		int left = ClientState.daySecondsLeft();
+		String part = switch (day.part()) {
+			case DISCUSSION -> "Discussion";
+			case NOMINATIONS -> "Nominations";
+			case AFTERWARDS -> "Time left";
+		};
 		if (left < 0) {
 			return part;
 		}
-		return left == 0 ? part + ": time's up" : part + " " + left / 60 + ":" + String.format(Locale.ROOT, "%02d", left % 60);
+		return left > 0 ? part + " " + left / 60 + ":" + String.format(Locale.ROOT, "%02d", left % 60) : afterwards ? "Time's up" : part + ": time's up";
 	}
 
 	/** With its first letter a capital: "good" as "Good". */

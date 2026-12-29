@@ -239,7 +239,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     instead. The same goes for deaths in the night and revivals: the game has already changed when the show starts.
 55. **The day has two parts: discussion, then nominations.** Each has a timer the Storyteller sets (defaults in
     `settings.json`; 0 = no limit). When the discussion time is up, nominations open by themselves; the Storyteller can
-    open them early, and recording a nomination opens them too. (`Day`)
+    open them early, and recording a nomination opens them too. (What is left of a day after its execution, #95, is a
+    third, with no time limit of its own.) (`Day`)
 56. **During nominations everyone stays seated.** Once a second, anyone not riding their own seat is sat back down.
     Anyone watching a show (as a spectator) is left alone until it ends. (`CircleStage.keepSeated`)
 57. **When the nomination time is up nothing happens on its own** except a bell: the Storyteller decides when to go to

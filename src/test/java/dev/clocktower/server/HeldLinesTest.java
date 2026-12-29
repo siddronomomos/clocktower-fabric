@@ -293,6 +293,44 @@ class HeldLinesTest {
 		});
 	}
 
+	/** Nothing times what is left of a Boomdandy's day but what the Storyteller times: at once for them, and for the town once it has seen the blow. */
+	@Test
+	void aTimeSetBeforeTheBlowIsForWhatIsLeftOfTheDay() {
+		controller.handleAction(host, new Action.Assign(2, "boomdandy"));
+		controller.startNominations(host);
+		stage.showing = true;
+		controller.handleAction(host, new Action.Execute(2, true, "axe"));
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.AFTERWARDS, -1, true), chat.lastState(host.id()).dayTimer());
+		assertEquals(Snapshot.DayTimer.Part.NOMINATIONS, chat.lastState(p(1).id()).dayTimer().part());
+		controller.setDayTimer(host, 180);
+		assertEquals(180, chat.lastState(host.id()).dayTimer().seconds());
+		assertFalse(chat.received(p(1).id(), "3 minutes left."));
+		stage.showing = false;
+		controller.tick();
+		assertTrue(chat.received(p(1).id(), "3 minutes left."));
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.AFTERWARDS, 180, false), chat.lastState(p(1).id()).dayTimer());
+		controller.execute(host, 2, true, "axe");
+		controller.confirm(host, chat.lastState(host.id()).warning().id());
+		assertEquals(180, chat.lastState(host.id()).dayTimer().seconds(), "nor does another execution that day take it away");
+	}
+
+	/** The Storyteller has gone on to the next day meanwhile: that one is timed as it is. */
+	@Test
+	void aBoomdandysBlowSeenLateLeavesTheNextDayAlone() {
+		controller.handleAction(host, new Action.Assign(2, "boomdandy"));
+		stage.showing = true;
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		controller.next(host);
+		controller.confirm(host, chat.lastState(host.id()).warning().id()); // dusk, though they haven't exploded
+		controller.next(host);
+		controller.startNominations(host);
+		controller.setDayTimer(host, 120);
+		stage.showing = false;
+		controller.tick();
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.NOMINATIONS, 120, false), chat.lastState(host.id()).dayTimer());
+		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.NOMINATIONS, 120, false), chat.lastState(p(3).id()).dayTimer());
+	}
+
 	@Test
 	void theirScreensAndTheChatLearnItOnTheTickTheSeatInTheSquareShowsItInEveryStyle() {
 		for (ExecutionStyle style : ExecutionStyle.values()) {
