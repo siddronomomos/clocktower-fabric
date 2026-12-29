@@ -59,9 +59,9 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 				// By day every answer that waits is listed, its Send drawn as the first button.
 				waiting.add(new Waiting(info, answer(info, true)));
 			} else if (info.seat() == nextSeat) {
-				Row send = answer(info, true);
-				waiting.add(new Waiting(info, send));
-				next = send.onLeft();
+				Row row = answer(info, true);
+				waiting.add(new Waiting(info, row));
+				next = space(row);
 			} else if (info.seat() != stepSeat) {
 				// Another player's answer: an ordinary pair.
 				waiting.add(new Waiting(info, answer(info, false)));
@@ -127,6 +127,10 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 			Message(int seat) {
 				this(List.of(seat), List.of());
 			}
+		}
+
+		/** Opens the copy of the Grimoire for this seat, to change before it is sent. */
+		record Copy(int seat) implements Press {
 		}
 
 		/** Opens the box of words to tell this seat, begun with these. */
@@ -201,15 +205,15 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		Row goOrSkip = new Row("Go to them", goTo, "Skip", skip, false);
 		Snapshot.PendingInfo info = state.pendingInfo().stream().filter(waits -> waits.seat() == seat).findFirst().orElse(null);
 		if (info != null) {
-			Row send = answer(info, first);
-			return new Own(new Step(on, info, null, false, null, List.of(send, goOrSkip)), send.onLeft());
+			// (The space bar goes by the row as it would be with nothing ahead of it.)
+			return new Own(new Step(on, info, null, false, null, List.of(answer(info, first), goOrSkip)), space(answer(info, true)));
 		}
 		Snapshot.Prompt prompt = state.prompt();
 		if (prompt == null || prompt.seat() != seat || !prompt.automatic()) {
 			// A character the Storyteller runs by hand: the mod can't know what comes next, so no first button.
 			List<Row> byHand = new ArrayList<>();
 			if (on.grimoire() && !shownTonight(state, seat)) {
-				byHand.add(new Row("Show", new Press.Send(Action.SendMessage.to(seat, Action.Card.of(InfoCard.GRIMOIRE))), null, null, false));
+				byHand.add(new Row("Show", new Press.Send(Action.SendMessage.to(seat, Action.Card.of(InfoCard.GRIMOIRE))), "Other…", new Press.Copy(seat), false));
 			}
 			byHand.add(new Row("Message…", message, "Done", skip, false));
 			byHand.add(new Row("Go to them", goTo, null, null, false));
@@ -260,18 +264,28 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		return new Own(new Step(on, null, prompt, awaited, answered ? last : null, rows), next);
 	}
 
-	/** An answer's buttons: Send, or Show for the Grimoire itself, and Other… for something of the Storyteller's own. */
-	private static Row answer(Snapshot.PendingInfo info, boolean main) {
+	/**
+	 * An answer's buttons: Send, or Show for the Grimoire itself, and Other… for something of the Storyteller's own.
+	 *
+	 * @param next whether it is the next thing to do. The Grimoire with something named over it (Poisoned, the Magician)
+	 *             takes a click even so, on an ordinary pair: once it is shown there is no taking it back
+	 */
+	private static Row answer(Snapshot.PendingInfo info, boolean next) {
 		int seat = info.seat();
 		Press send = new Press.Send(new Action.SendInfo(seat));
 		List<Snapshot.Shown> parts = info.parts();
 		if (parts.stream().anyMatch(part -> part.kind() == PieceKind.GRIMOIRE)) {
-			// It opens on their screen. Other… is something else altogether.
-			return new Row("Show", send, "Other…", new Press.Message(seat), main);
+			// It opens on their screen. Other… is the copy of it, to change first.
+			return new Row("Show", send, "Other…", new Press.Copy(seat), next && info.caveats().isEmpty());
 		}
 		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief())
 			: new Press.Message(List.of(seat), List.of(Snapshot.NightCard.of(InfoCard.YOU_LEARN, parts)));
-		return new Row("Send", send, "Other…", other, main);
+		return new Row("Send", send, "Other…", other, next);
+	}
+
+	/** What the space bar does with the answer that is next: it is sent, unless that takes a click. */
+	private static Press space(Row answer) {
+		return answer.main() ? answer.onLeft() : new Press.Nothing();
 	}
 
 	/** Whether this player was sent the Grimoire tonight. */

@@ -239,14 +239,14 @@ class MenusTest {
 		assertEquals(List.of(message(3), changeCharacter(3), evil), pickedUp(t, 3));
 	}
 
-	/** Only the Spy looks at the Grimoire among the seven, and only at night: it is sent them from their menu. */
+	/** Only the Spy looks at the Grimoire among the seven, and only at night: their menu opens the copy to send them. */
 	@Test
 	void theGrimoireIsShownToTheSpyAtNight() {
 		Table t = Nights.seven();
 		List<Entry> start = joined(List.of(heading("Character"), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
 			heading("Tonight"), sends("Wake", new Action.Wake(2)), sends("Their ability tonight", new Action.OpenPrompt(2)),
 			message(2), red("Kill", new Does.Ask(2))), player(2).subList(0, 3));
-		Entry show = sends("Show the Grimoire", Action.SendMessage.to(2, new Action.Card("grimoire", List.of())));
+		Entry show = opens("Show the Grimoire…", new Does.ShowGrimoire(2));
 		assertEquals(joined(start, List.of(show), player(2).subList(3, 6)), rightClick(t.state(), 2));
 		assertEquals(show, pickedUp(t, 2).getLast());
 		t.showGrimoire(2);
@@ -409,7 +409,7 @@ class MenusTest {
 		Table t = Nights.seven();
 		assertEquals(List.of(message(5), changeCharacter(5), evil), pickedUp(t, 5));
 		assertEquals(List.of(message(2), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
-			sends("Show the Grimoire", Action.SendMessage.to(2, new Action.Card("grimoire", List.of())))), pickedUp(t, 2));
+			opens("Show the Grimoire…", new Does.ShowGrimoire(2))), pickedUp(t, 2));
 
 		t = acting(firstDay(), new Action.Kill(1, false));
 		assertEquals(List.of(changeCharacter(5), evil, opens("Nominates themselves", new Does.SendAndPutDown(new Action.Nominate(5, 5)))),
@@ -741,13 +741,13 @@ class MenusTest {
 		return List.of(
 			new Moment("before the game", () -> acting(beforeTheNextGame(), new Action.AddSeat()),
 				Set.of("Make good", "Make evil", "Follow", "Teleport to them", "Remove from game", "Recall to the town square"), Map.of()),
-			new Moment("the first night", Nights::seven, andWhilePlaying("Wake", "Their ability tonight", "Show the Grimoire", "Give Minion info",
+			new Moment("the first night", Nights::seven, andWhilePlaying("Wake", "Their ability tonight", "Give Minion info",
 				"Give Demon info", "Done", "Go to the day"), Map.of()),
 			new Moment("the second night, with a Traveller, everyone in one voice group", () -> {
 				Table t = acting(acting(withAlex(firstDay()), twoDead), new Action.Next(), new Action.Wake(3));
 				t.controller().attachVoice(new Voice(Optional.of(UUID.randomUUID())));
 				return acting(t, new Action.MarkNightStep(t.step(NightStep.Kind.DUSK), true));
-			}, andWhilePlaying("Wake", "Put to sleep", "Their ability tonight", "Show the Grimoire", "Revive", "Mark ghost vote used", "Give back ghost vote",
+			}, andWhilePlaying("Wake", "Put to sleep", "Their ability tonight", "Revive", "Mark ghost vote used", "Give back ghost vote",
 				"Join their voice group", "Traveller leaves", "Done", "Not done yet", "Go to the day"), Map.of()),
 			new Moment("the first day, nobody in a voice group", () -> {
 				Table t = acting(firstDay(), new Action.Mark(3));

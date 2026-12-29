@@ -85,7 +85,7 @@ the icons.
 
 | Click | What it does |
 |---|---|
-| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Message…*, *Change character…*, *Make evil* (or *Make good*), and *Show the Grimoire* for a player whose character looks at it. They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
+| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Message…*, *Change character…*, *Make evil* (or *Make good*), and *Show the Grimoire…* for a player whose character looks at it. They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
 | Left, on another player | By day, with no vote and no *Day ability…* open: **the player you picked up nominates this one** (the others carry a pointing hand while someone is picked up). It counts wherever on their token or name you click, also where the picked-up player's menu lies over them; the menu moves out of the players' way when it can. |
 | Left, while an ability waits for players (the night helper's step, or *Day ability…*) | **Picks the player for it** (green rim), or unpicks them. It counts wherever on their token or name you click, so nobody is shrouded by mistake; once enough are picked, a click on anyone else does nothing. To kill or revive someone meanwhile, use the right-click menu. |
 | Left, on the top quarter | Puts the shroud on: by day the player dies; at night you first choose how (the "Dead" / "Killed" reminder tokens of the characters in play, or none; a "Died Today" only notes a death by day, so it isn't among them). On a shroud, takes it off (revives). Hovering shows the shroud faintly first. |
@@ -111,7 +111,7 @@ the icons.
 - for a Traveller, by night or day: *Traveller leaves* (not while the open vote is on them, or was called by them)
 - an **empty seat** has only what can be done with one: *Seat a player here…* and the Town screen, and in setup *Change
   character…* and *Remove from game*
-- **Show the Grimoire**, at night: only for a player whose character looks at the Grimoire (the **Spy**, the
+- **Show the Grimoire…**, at night: only for a player whose character looks at the Grimoire (the **Spy**, the
   **Widow**, an **Apprentice**, who may have the ability of one); nobody else has it. See below.
 - with Simple Voice Chat on the server: *Join their voice group* and *Let someone into their group…* (see
   [VOICECHAT.md](VOICECHAT.md))
@@ -198,9 +198,20 @@ beside it clears it. *More seats* shows more seat numbers, so a town can be laid
 **All of this is kept with the world** (in its save folder), not with the Storyteller: it is set once, and is the same
 for every Storyteller who runs a game there. See [CIRCLE.md](CIRCLE.md).
 
-**Showing the Grimoire** (the Spy, the Widow). *Show the Grimoire* in that player's menu, and *Show* in the night
-helper, send them **a copy** of it: every seat's character, alignment and reminder tokens and the Demon's bluffs, as
-they are at that moment. It opens on their screen at once, and stays as you sent it whatever you change afterwards.
+**Showing the Grimoire** (the Spy, the Widow). The player gets **a copy** of it: every seat's character, alignment and
+reminder tokens and the Demon's bluffs, as they are at that moment. It opens on their screen at once, and stays as you
+sent it whatever you change afterwards. *Show*, in the night helper, sends it as it is. *Other…* there, and *Show the
+Grimoire…* in the player's menu, open the copy for you to change first:
+
+- click a player for another character; right-click them for *No character*, *Make evil* / *Make good* and their
+  reminder tokens. Tokens are added and dragged as in your own grimoire; a right-click or a Shift-click takes one off.
+- the Demon's bluffs are in the panel: click one for another, right-click it to take it out, or *Take the bluffs out*.
+- **in gold, what may keep them from seeing all of it**: they are poisoned or drunk, or a Magician or a Poppy Grower is
+  at work. With a Magician, one button takes out the Demon's and the Magician's characters, with nothing left to tell
+  the two apart. Nothing is changed for you.
+- *Show it to …* sends it; *Start again* goes back to the Grimoire as it is; *Cancel* sends nothing.
+
+Only the copy changes: your own grimoire, and the game, stay as they are.
 
 **The end of the game is the grimoire's reveal**, and works as it does in the app.
 
@@ -302,9 +313,11 @@ nothing changes in your grimoire, unless you press a button for it.
   - **A choice nobody is asked for tonight** (who a dead Moonchild chose by day, who the Sweetheart makes drunk, the
     Evil Twin's twin, the two the Demon picked for the Barber): it says *Pick 1* and has no *Ask*. Click the players
     and press *Work it out*, or *Nobody*.
-  - **The Spy**: *The Grimoire*, and *Show* opens it on their screen.
+  - **The Spy**: *The Grimoire*. *Show* opens it on their screen, and *Other…* opens the copy, to change first (see
+    above). With anything in gold over it, neither is the first button: it takes a click.
   - **A character you run by hand** (the mod has no behaviour for it): *Message…* and *Done*, and no first button: the
-    mod can't know what comes next. The Widow's step also has *Show* for the Grimoire, until she has been shown it.
+    mod can't know what comes next. The Widow's step also has *Show* and *Other…* for the Grimoire, until she has been
+    shown it.
   - **A player whose character you changed without telling them** is woken as the one they believe they are. Who
     they really are is yours to remember. Once a *You are* card tells them, their new character's step comes in its
     own place in the night.
@@ -358,7 +371,7 @@ one card or several, sent together. From the top down:
 - **Signs to show**: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player* (then click one
   at the table), *Character* and *Custom* to add one of those. The Shugenja also has *Clockwise* and *Anticlockwise*,
   and the General *Neutral*. What you pick goes on the last card.
-- In orange, **what only their character is shown**: *The Grimoire* (the Spy, the Widow), and the cards a script gives
+- In orange, **what only their character is shown**: *The Grimoire…* (the Spy, the Widow), and the cards a script gives
   a character of its own (see [SCRIPTS.md](SCRIPTS.md)).
 - **The cards.** Picking one puts it in the message and greys it; picked again, it is taken out. Some fill in what your
   grimoire knows:

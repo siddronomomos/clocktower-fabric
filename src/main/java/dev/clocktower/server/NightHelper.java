@@ -59,9 +59,9 @@ final class NightHelper {
 
 	/**
 	 * An answer worked out for a player, waiting for the Storyteller: in words; piece by piece, as a night card shows it
-	 * (empty: words only); and what may change it (empty: say it as it is).
+	 * (empty: words only).
 	 */
-	record Answer(String text, List<Shown> shown, List<String> caveats) {
+	record Answer(String text, List<Shown> shown) {
 		/** Whether what they learn is the Grimoire itself (the Spy's): sent, it opens on their screen. */
 		boolean isGrimoire() {
 			return shown.stream().anyMatch(piece -> piece.kind() == PieceKind.GRIMOIRE);
@@ -115,13 +115,18 @@ final class NightHelper {
 		return sheet;
 	}
 
-	/** The answers waiting for the Storyteller: in a few words and piece by piece, as they go on a card. */
+	/**
+	 * The answers waiting for the Storyteller: in a few words and piece by piece, as they go on a card, and what may change
+	 * each as things are now (they may have been poisoned since it was worked out).
+	 */
 	List<Snapshot.PendingInfo> waitingAnswers() {
 		List<Snapshot.PendingInfo> waiting = new ArrayList<>();
-		answers.keySet().forEach(seatId -> answer(seatId).ifPresent(answer -> {
+		answers.keySet().forEach(seatId -> game.findSeat(seatId).ifPresent(seat -> answer(seatId).ifPresent(answer -> {
 			String brief = answer.shown().isEmpty() ? answer.text() : String.join(", ", answer.shown().stream().map(Shown::label).toList());
-			waiting.add(new Snapshot.PendingInfo(seatId, answer.text(), brief, answer.shown(), answer.caveats()));
-		}));
+			// (The Grimoire shows everyone as they are: who might read as what is nothing to do with it.)
+			waiting.add(new Snapshot.PendingInfo(seatId, answer.text(), brief, answer.shown(),
+				answer.isGrimoire() ? Caveats.ofTheGrimoire(game, seat) : Caveats.of(game, seat)));
+		})));
 		return waiting;
 	}
 
@@ -458,10 +463,7 @@ final class NightHelper {
 
 	/** Keeps a true answer for the Storyteller: to send as it is, to change, or to drop. */
 	private void offer(Seat seat, AbilityResult result) {
-		// (The Grimoire shows everyone as they are: who might read as what is nothing to do with it.)
-		boolean grimoire = result.answer().stream().anyMatch(part -> part.kind() == PieceKind.GRIMOIRE);
-		answers.put(seat.id(), new Answer(result.suggestedInfo(), shown(result.answer()),
-			grimoire ? Caveats.ownState(game, seat) : Caveats.of(game, seat)));
+		answers.put(seat.id(), new Answer(result.suggestedInfo(), shown(result.answer())));
 	}
 
 	/** The pieces of an answer as a night card shows them; a player who has left the game is left out. */

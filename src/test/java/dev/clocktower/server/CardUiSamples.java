@@ -15,9 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The samples of the card screens, for the same screenshot run as {@link UiSamples}: the message the Storyteller puts
- * together, a player's own night cards, the copy of the Grimoire they were sent, and the table to pick a player at.
- * They are the cases with the least room: long names, many things in a message, a player with a sign or a card of their
- * own.
+ * together, a player's own night cards, the copy of the Grimoire from both sides, and the table to pick a player at. They
+ * are the cases with the least room: long names, many things in a message, a player with a sign or a card of their own.
  */
 class CardUiSamples {
 	/** Demon info at its longest, and the step it is at; the same players to pick from. */
@@ -100,6 +99,9 @@ class CardUiSamples {
 		t.act(new Action.AddToken(5, "said they're the Chef", null));
 		t.turnTo(t.step(2));
 		write("c0-storyteller-cards-spy-step.json", t.chat(), t.host().id());
+		write("c1-storyteller-cards-copy.json", t.chat(), t.host().id());
+		write("c2-storyteller-cards-copy-folded.json", t.chat(), t.host().id());
+		write("c3-storyteller-cards-nightcard.json", t.chat(), t.host().id());
 		t.act(Action.SendMessage.to(2, Action.Card.of(InfoCard.GRIMOIRE), Action.Card.of(InfoCard.MAKE_A_CHOICE)));
 		Actor spy = t.players().get(1);
 		write("c4-player-cards-showngrimoire.json", t.chat(), spy.id());

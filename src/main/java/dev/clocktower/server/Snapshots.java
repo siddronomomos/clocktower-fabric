@@ -2,9 +2,11 @@ package dev.clocktower.server;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.clocktower.action.Action;
 import dev.clocktower.core.Caveats;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightOrderSheet;
@@ -15,6 +17,7 @@ import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.SpecialCards;
+import dev.clocktower.core.Team;
 import dev.clocktower.core.TownView;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.Abilities;
@@ -22,10 +25,15 @@ import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -116,11 +124,31 @@ public final class Snapshots {
 			numbered(seats), characters(game.demonBluffs()));
 	}
 
+	/** The same, but as the Storyteller made it: the characters, sides, reminder tokens and bluffs are theirs. */
+	static Snapshot.GrimoireCopy grimoireCopy(Controller.Session session, Action.Copy made, Function<String, Snapshot.Character> characters) {
+		Snapshot.GrimoireCopy copy = grimoireCopy(session);
+		Map<Integer, Action.CopiedSeat> seats = new HashMap<>();
+		made.seats().forEach(seat -> seats.put(seat.seat(), seat));
+		if (!seats.keySet().equals(copy.seats().stream().map(Snapshot.GrimoireSeat::id).collect(Collectors.toSet()))) {
+			throw new GameRuleException("The circle has changed since that copy was made: open it again.");
+		}
+		return copy.withSeats(numbered(copy.seats().stream().map(seat -> {
+			Action.CopiedSeat as = seats.get(seat.id());
+			return seat.withCharacter(characters.apply(as.character()), characters.apply(as.believes()), team(as.team()))
+				.withTokens(as.tokens().stream().map(token -> new Snapshot.Token(0, Snapshot.Shown.word(token.label()).label(), seat.id(),
+					token.isPublic(), Optional.ofNullable(characters.apply(token.source())).map(Snapshot.Character::id).orElse(""))).toList());
+		}).toList())).withBluffs(made.bluffs().stream().map(characters).filter(Objects::nonNull).toList());
+	}
+
 	/** Their tokens numbered from 1 round the circle: the game's own numbers say in what order the tokens were laid down. */
 	private static List<Snapshot.GrimoireSeat> numbered(List<Snapshot.GrimoireSeat> seats) {
 		int[] next = {1};
 		return seats.stream().map(seat -> seat.withTokens(seat.tokens().stream()
 			.map(token -> new Snapshot.Token(next[0]++, token.label(), token.seat(), token.isPublic(), token.source())).toList())).toList();
+	}
+
+	private static Team team(String word) {
+		return Arrays.stream(Team.values()).filter(team -> team.name().equalsIgnoreCase(word)).findFirst().orElse(null);
 	}
 
 	/**
@@ -194,7 +222,7 @@ public final class Snapshots {
 			seat.hasRole() ? session.game.sideToTell(seat) : null,
 			session.day.wantsToSpeak(seat.id()), g.tokens(), session.nightHelper.isAwake(seat.id()), session.messages.of(seat.id()),
 			session.revealedSeats.contains(seat.id()), session.revealing.contains(seat.id()), looksAtGrimoire,
-			Caveats.ownState(session.game, seat),
+			looksAtGrimoire ? Caveats.ofTheGrimoire(session.game, seat) : Caveats.ownState(session.game, seat),
 			SpecialCards.cards(session.game, seat).stream().map(card -> new Snapshot.NightCard(card.id(), card.title(), List.of())).toList(),
 			SpecialCards.signs(seat),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,

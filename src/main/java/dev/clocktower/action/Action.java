@@ -230,8 +230,13 @@ public sealed interface Action {
 	record Sleep(int seat) implements Action {
 	}
 
-	/** Sends players a message, the same to each. */
-	record SendMessage(List<Integer> seats, List<Card> cards) implements Action {
+	/**
+	 * Sends players a message, the same to each.
+	 *
+	 * @param grimoire the copy of the Grimoire that goes with it, as the Storyteller made it; null for one of the Grimoire
+	 *                 as it is, or where none goes with it
+	 */
+	record SendMessage(List<Integer> seats, List<Card> cards, @Nullable Copy grimoire) implements Action {
 		public SendMessage {
 			seats = list(seats);
 			cards = list(cards);
@@ -239,7 +244,7 @@ public sealed interface Action {
 
 		/** A message to one player. */
 		public static SendMessage to(int seat, Card... cards) {
-			return new SendMessage(List.of(seat), List.of(cards));
+			return new SendMessage(List.of(seat), List.of(cards), null);
 		}
 	}
 
@@ -453,6 +458,31 @@ public sealed interface Action {
 		private static String written(PieceKind kind) {
 			return kind.name().toLowerCase(Locale.ROOT);
 		}
+	}
+
+	/** A copy of the Grimoire as the Storyteller made it: every seat, and the Demon's bluffs. */
+	record Copy(List<CopiedSeat> seats, List<String> bluffs) {
+		public Copy {
+			seats = list(seats);
+			bluffs = list(bluffs);
+		}
+	}
+
+	/**
+	 * A seat of a copy of the Grimoire.
+	 *
+	 * @param character its character; null for none
+	 * @param believes  the character they believe they are, where it is another; else null
+	 * @param team      its alignment; null for none
+	 */
+	record CopiedSeat(int seat, String character, String believes, String team, List<CopiedToken> tokens) {
+		public CopiedSeat {
+			tokens = list(tokens);
+		}
+	}
+
+	/** A reminder token in a copy of the Grimoire: a character's (source), or a custom one. */
+	record CopiedToken(String label, String source, @SerializedName("public") boolean isPublic) {
 	}
 
 	/** A list left out reads as empty; it can't be changed. */

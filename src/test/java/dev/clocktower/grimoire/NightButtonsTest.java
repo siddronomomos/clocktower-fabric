@@ -553,7 +553,7 @@ class NightButtonsTest {
 	}
 
 	@Test
-	void otherBeginsTheirCardWithTheAnswerOrOpensTheBoxOfWords() {
+	void otherBeginsTheirCardWithTheAnswerOrOpensTheBoxOfWordsOrTheCopy() {
 		Table t = Nights.fiveWithAnAnswer();
 		NightButtons night = buttons(t);
 		Snapshot.PendingInfo answer = t.state().pendingInfo().getFirst();
@@ -564,7 +564,7 @@ class NightButtonsTest {
 		assertEquals(List.of("[Send]* [Other…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(new Press.Words(1, t.state().pendingInfo().getFirst().brief()), night.step().rows().getFirst().onRight());
 		night = buttons(Nights.theSpysGrimoire());
-		assertEquals(new Press.Message(List.of(2), List.of()), night.step().rows().getFirst().onRight());
+		assertEquals(new Press.Copy(2), night.step().rows().getFirst().onRight());
 	}
 
 	// ------------------------------------------------------------ no step
@@ -684,14 +684,40 @@ class NightButtonsTest {
 		assertTrue(t.state().nightSheet().stream().noneMatch(step -> step.current() && step.label().equals("Lil' Monsta")));
 	}
 
+	/** Once the Grimoire is shown there is no taking it back: with something in gold over it, showing it takes a click. */
+	@Test
+	void theGrimoireWithSomethingInGoldOverItTakesAClick() {
+		Table t = Nights.theSpysGrimoire();
+		assertEquals("[Show]* [Other…]", read(buttons(t).step().rows().getFirst()));
+		t.act(new Action.AddToken(2, "Poisoned", "poisoner"));
+		NightButtons night = buttons(t);
+		assertEquals(List.of("Poisoned (Poisoner)"), night.step().answer().caveats(), "though it was worked out before");
+		assertEquals(List.of("[Show] [Other…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(new Press.Nothing(), night.space());
+
+		t = Nights.seated("tb", "washerwoman", "spy", "magician", "imp", "empath", "poppygrower", "soldier");
+		t.turnTo(2);
+		assertEquals(List.of("Magician", "Poppy Grower"), buttons(t).step().answer().caveats());
+		assertEquals(List.of("Magician", "Poppy Grower"), t.state().seats().get(1).caveats());
+		assertEquals(new Press.Nothing(), buttons(t).space());
+		t.act(new Action.AddToken(3, "Drunk", "philosopher"));
+		assertEquals(List.of("Poppy Grower"), buttons(t).step().answer().caveats(), "the one whose ability works");
+		// By their official jinx a Magician has no ability while a Vizier is in play.
+		t = Nights.seated("tb", "washerwoman", "spy", "magician", "imp", "vizier");
+		t.turnTo(2);
+		assertEquals(List.of(), buttons(t).step().answer().caveats());
+		assertEquals(send(new Action.SendInfo(2)), buttons(t).space());
+	}
+
 	/** Nobody runs the Widow but the Storyteller: the Grimoire is shown from the step, and that ticks nothing off. */
 	@Test
 	void theWidowsStepShowsTheGrimoire() {
 		Table t = Nights.seated("tb", "washerwoman", "widow", "chef", "imp", "empath");
 		t.turnTo(2);
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Show]", "[Message…] [Done]", "[Go to them]"), read(night.step()));
+		assertEquals(List.of("[Show] [Other…]", "[Message…] [Done]", "[Go to them]"), read(night.step()));
 		assertNull(night.space());
+		assertEquals(new Press.Copy(2), night.step().rows().getFirst().onRight());
 		t.act(((Press.Send) night.step().rows().getFirst().onLeft()).action());
 		assertTrue(NightButtons.shownTonight(t.state(), 2));
 		assertEquals(List.of("[Message…] [Done]", "[Go to them]"), read(buttons(t).step()), "once a night");

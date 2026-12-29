@@ -30,8 +30,9 @@ import dev.clocktower.snapshot.Snapshot;
  * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen
  * ("-refused": after a Save it refused), "-menu" the right-click menu of the third seat, "-nightcard" the message to the
  * player being woken ("-begun": with what they or their side are told in it; "-many": to four players), "-mycards" a
- * player's own night cards, "-showngrimoire" the Grimoire a player was sent, "-choose" the table to pick a player in
- * ("-several": more than one), "-ping" the list the ping item opens, and "-closed" the grimoire with its drawer folded away.
+ * player's own night cards, "-showngrimoire" the Grimoire a player was sent, "-copy" the one being made for them
+ * ("-folded": with its panel away), "-choose" the table to pick a player in ("-several": more than one), "-ping" the list
+ * the ping item opens, and "-closed" the grimoire with its drawer folded away.
  * The sample states are written by the tests whose names end in {@code UiSamples}. Never active otherwise.
  */
 final class UiScreenshots {
@@ -157,6 +158,13 @@ final class UiScreenshots {
 		} else if (file.contains("-showngrimoire")) {
 			ClientState.state().nightMessages().stream().filter(message -> message.grimoire() != null).findFirst()
 				.ifPresent(message -> client.setScreenAndShow(SentGrimoireScreen.toMe(screen, message, false)));
+		} else if (file.contains("-copy")) {
+			GrimoireEditScreen copy = GrimoireEditScreen.toShow(screen, wokenSeat());
+			client.setScreenAndShow(copy);
+			if (file.contains("-folded")) {
+				copy.tabs.closeRight();
+				copy.relayout();
+			}
 		} else if (file.contains("-choose")) {
 			client.setScreenAndShow(file.contains("-several") ? ChoosePlayerScreen.several(screen, () -> true, List.of(2, 5), picked -> { })
 				: ChoosePlayerScreen.one(screen, () -> true, picked -> { }));

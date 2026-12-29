@@ -3,10 +3,13 @@ package dev.clocktower.action;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.InfoCard;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** The network's side of an action: what a screen sends, as the server reads it. */
@@ -70,6 +73,18 @@ class ActionJsonTest {
 		assertEquals("{\"a\":\"message.answer\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}",
 			ActionJson.write(new Action.Answer(List.of(Action.CardItem.word("Yes")))));
 		assertEquals("{\"a\":\"ping\"}", ActionJson.write(new Action.Ping(null)), "a part with nothing in it is left out");
+	}
+
+	/** The longest thing a screen sends: with every seat taken and three tokens beside each there is room to spare. */
+	@Test
+	void aCopyOfAFullCircleCanBeSent() {
+		List<Action.CopiedToken> tokens = Collections.nCopies(3, new Action.CopiedToken("Something Bad Might Happen", "boomdandy", false));
+		Action.Copy copy = new Action.Copy(IntStream.rangeClosed(1, 20).mapToObj(seat ->
+			new Action.CopiedSeat(seat, "fortuneteller", "washerwoman", "good", tokens)).toList(), List.of("fortuneteller", "washerwoman", "investigator"));
+		Action message = new Action.SendMessage(List.of(2), List.of(Action.Card.of(InfoCard.GRIMOIRE)), copy);
+		String json = ActionJson.write(message);
+		assertTrue(json.length() < ActionJson.MOST_LETTERS / 2, json.length() + " letters");
+		assertEquals(message, ActionJson.read(json));
 	}
 
 	@Test

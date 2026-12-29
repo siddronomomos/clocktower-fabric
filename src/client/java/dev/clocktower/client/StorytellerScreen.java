@@ -452,6 +452,7 @@ final class StorytellerScreen extends GrimoireScreen {
 		switch (press) {
 			case NightButtons.Press.Send(var action) -> ClientState.send(action);
 			case NightButtons.Press.Message(var seats, var begun) -> minecraft.setScreenAndShow(new MessageScreen(this, seats, begun));
+			case NightButtons.Press.Copy(var seat) -> openCopy(seat);
 			case NightButtons.Press.Words(var seat, var words) -> minecraft.setScreenAndShow(
 				new TextScreen(this, "Tell " + seatName(seat), "What they learn", words, t -> ClientState.send(new Action.Tell(seat, t))));
 			case NightButtons.Press.PickCharacter() -> pickCharacter("The character they choose", id -> {
@@ -831,10 +832,14 @@ final class StorytellerScreen extends GrimoireScreen {
 			case Gestures.Does.Substitute(var seat) -> pickNewcomer("Who takes " + seatName(seat) + "'s seat?",
 				n -> ClientState.send(new Action.Substitute(seat, n)));
 			case Gestures.Does.Message(var seat) -> openMessage(seat);
+			case Gestures.Does.ShowGrimoire(var seat) -> openCopy(seat);
 			case Gestures.Does.Tell(var seat) -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(seat),
 				"Private message", "", t -> ClientState.send(new Action.Tell(seat, t))));
 			case Gestures.Does.LetIntoGroup(var seat) -> pickVisitor(seat);
 			case Gestures.Does.AddToken(var seat) -> pickToken(seat);
+			case Gestures.Does.TakeCharacterOff _, Gestures.Does.TurnSide _, Gestures.Does.TakeTokenOff _ -> {
+				// (Only in a copy of the Grimoire: see GrimoireEditScreen.)
+			}
 		}
 	}
 
@@ -968,6 +973,11 @@ final class StorytellerScreen extends GrimoireScreen {
 	/** Opens the message to a player, with nothing in it yet. */
 	void openMessage(int seat) {
 		minecraft.setScreenAndShow(new MessageScreen(this, List.of(seat), List.of()));
+	}
+
+	/** Opens the copy of the Grimoire a player is to be sent, to change before it goes. */
+	void openCopy(int seat) {
+		minecraft.setScreenAndShow(GrimoireEditScreen.toShow(this, seat));
 	}
 
 	void pickToken(int seat) {

@@ -107,7 +107,7 @@ class NightStepsTest {
 		helper.readyStep();
 		// Worked out, ready to send: the prompt has nothing left to ask, and the answer says what may change it.
 		assertNull(helper.prompt());
-		assertEquals(List.of("Poisoned (Poisoner)"), helper.answer(3).orElseThrow().caveats());
+		assertEquals(List.of("Poisoned (Poisoner)"), helper.waitingAnswers().getFirst().caveats());
 	}
 
 	@Test
@@ -116,7 +116,7 @@ class NightStepsTest {
 		NightHelper.Answer answer = helper.answer(3).orElseThrow();
 		assertEquals(List.of(PieceKind.PLAYER, PieceKind.PLAYER, PieceKind.CHARACTER), answer.shown().stream().map(Shown::kind).toList(),
 			"two players and a Townsfolk, as the night card shows them");
-		assertEquals(List.of(), answer.caveats());
+		assertEquals(List.of(), helper.waitingAnswers().getFirst().caveats());
 
 		helper.told(game.seat(3));
 		assertTrue(helper.answer(3).isEmpty());

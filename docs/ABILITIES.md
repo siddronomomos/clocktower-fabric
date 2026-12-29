@@ -160,6 +160,9 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   - the Recluse is alive;
   - Legion is alive.
 
+  Over the Grimoire (the Spy's answer) it is what keeps them from seeing all of it: a Magician or a Poppy Grower at work,
+  or that they are the Alchemist.
+
   Each is named and no more (*Vortox*, *Spy*, *Recluse*, *Legion*): what it does is yours to know. So is who else only
   believes they have their character (a Lunatic): the helper doesn't say.
 

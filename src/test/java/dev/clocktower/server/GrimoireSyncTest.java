@@ -236,7 +236,7 @@ class GrimoireSyncTest {
 		assertEquals("Unknown action \"teleport\".", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
 		controller.handleAction(p(1), "not json");
 		assertEquals("That action couldn't be read.", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
-		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"" + "x".repeat(9000) + "\"}");
+		controller.handleAction(p(1), "{\"a\":\"note.add\",\"seat\":2,\"label\":\"" + "x".repeat(17000) + "\"}");
 		assertEquals("That action is too large.", chat.texts(p(1).id(), Line.Kind.ERROR).getLast());
 	}
 

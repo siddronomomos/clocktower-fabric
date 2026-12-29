@@ -16,12 +16,20 @@ import net.minecraft.client.gui.screens.Screen;
  */
 abstract class GrimoireCopyScreen extends GrimoireScreen {
 	private final Screen parent;
-	private final GrimoireCopy copy;
+	private GrimoireCopy copy;
 
 	GrimoireCopyScreen(Screen parent, GrimoireCopy copy) {
 		super("The Grimoire", EdgeTabs.Open.withInfo());
 		this.parent = parent;
 		this.copy = copy;
+	}
+
+	protected final GrimoireCopy copy() {
+		return copy;
+	}
+
+	protected final void copy(GrimoireCopy changed) {
+		copy = changed;
 	}
 
 	/** Whether there is still a reason for it to be open. */

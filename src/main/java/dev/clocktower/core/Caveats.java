@@ -11,14 +11,16 @@ import java.util.Optional;
  * A reminder is a few words, not a rule: the Storyteller knows what poisoned means.
  *
  * <p>It looks at the player's own state (poisoned, drunk, the Marionette) and at characters in play that bend
- * information: the Vortox, the Spy, the Recluse and Legion, named and no more. Who else is really what is the
- * Storyteller's to remember. It knows the official characters by their ids.
+ * information, named and no more: the Vortox, the Spy, the Recluse and Legion; for the Grimoire, the Magician and the
+ * Poppy Grower at work, and the Alchemist. It knows the official characters by their ids.
  */
 public final class Caveats {
 	static final String VORTOX = "vortox";
 	static final String SPY = "spy";
 	static final String RECLUSE = "recluse";
 	private static final String LEGION = "legion";
+	private static final String POPPY_GROWER = "poppygrower";
+	private static final String ALCHEMIST = "alchemist";
 
 	private Caveats() {
 	}
@@ -35,6 +37,21 @@ public final class Caveats {
 		// (Who may register as something they aren't.)
 		for (String id : List.of(SPY, RECLUSE, LEGION)) {
 			alive(game, id).filter(other -> other.id() != seat.id()).ifPresent(other -> out.add(other.trueRole().name()));
+		}
+		return out;
+	}
+
+	/**
+	 * What may change what a player who looks at the Grimoire sees of it: their own state, and by the official jinxes the
+	 * Magician and the Poppy Grower at work, and being the Alchemist themself.
+	 */
+	public static List<String> ofTheGrimoire(Game game, Seat seat) {
+		List<String> out = ownState(game, seat);
+		if (seat.hasRole() && game.characterOf(seat).id().equals(ALCHEMIST)) {
+			out.add(game.characterOf(seat).name());
+		}
+		for (String id : List.of(CharacterIds.MAGICIAN, POPPY_GROWER)) {
+			game.atWork(id).ifPresent(owner -> out.add(owner.trueRole().name()));
 		}
 		return out;
 	}

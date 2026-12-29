@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
  * An {@link Action} as it crosses the network: JSON, whose "a" says which action it is ({@code {"a":"wake","seat":3}}).
  */
 public final class ActionJson {
+	/** The longest an action can be: a copy of the Grimoire of a full circle is less than half of it. */
+	public static final int MOST_LETTERS = 16384;
 	/** NaN and infinities are written as they are: what is typed in the settings screen is sent for the server to check. */
 	private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeSpecialFloatingPointValues().create();
 

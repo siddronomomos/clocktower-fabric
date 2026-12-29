@@ -554,6 +554,11 @@ public final class Controller {
 		});
 	}
 
+	/** A character as the screens have it; null for none. */
+	private Snapshot.Character noted(String characterId) {
+		return characterId == null || characterId.isBlank() ? null : Snapshots.character(character(characterId));
+	}
+
 	/** A player puts a character in one of their own three bluff places, or empties it (null). Only they see it. */
 	public void myBluff(Actor actor, int slot, String characterId) {
 		run(actor, () -> {
@@ -1392,13 +1397,16 @@ public final class Controller {
 	 * Sends players a message the Storyteller put together, the same to each: cards with what is on them, in that order.
 	 * Each player's game opens it; it stays with them for the night (see {@link #answer}), and is kept in their
 	 * notes. All of it is checked before any of them gets it.
+	 *
+	 * @param copy the copy of the Grimoire that goes with it, as the Storyteller made it; null for the Grimoire as it is
 	 */
-	public void sendMessage(Actor actor, List<Integer> seatIds, List<Action.Card> cards) {
+	public void sendMessage(Actor actor, List<Integer> seatIds, List<Action.Card> cards, Action.Copy copy) {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.game.requireInProgress();
 			List<Seat> to = seatIds.stream().distinct().map(this::seat).toList();
-			Snapshot.NightMessage message = session.messages.read(to, cards, () -> Snapshots.grimoireCopy(session));
+			Snapshot.NightMessage message = session.messages.read(to, cards,
+				() -> copy == null ? Snapshots.grimoireCopy(session) : Snapshots.grimoireCopy(session, copy, this::noted));
 			session.messages.send(to, message);
 			taken(actor);
 			sayWhoItWaitsFor(actor, to, message.grimoire() != null);

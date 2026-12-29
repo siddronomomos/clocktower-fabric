@@ -5,6 +5,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.Snapshot.GrimoireCopy;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
@@ -15,12 +16,24 @@ import java.util.stream.Stream;
  * A message being put together: by the Storyteller for a player, or by a player for the Storyteller. It is cards in order,
  * each with what is on it; signs and words picked before any card are on a first one with no title. Each step gives a new
  * draft.
+ *
+ * @param grimoire the copy of the Grimoire that goes with its card; null for none. Without the card it is forgotten: the
+ *                 next one begins with the Grimoire as it is then
  */
-public record Draft(List<NightCard> cards) {
+public record Draft(List<NightCard> cards, GrimoireCopy grimoire) {
 	public static final Draft EMPTY = new Draft(List.of());
 
 	public Draft {
 		cards = List.copyOf(cards);
+		grimoire = cards.stream().anyMatch(card -> card.is(InfoCard.GRIMOIRE)) ? grimoire : null;
+	}
+
+	public Draft(List<NightCard> cards) {
+		this(cards, null);
+	}
+
+	private Draft now(List<NightCard> others) {
+		return new Draft(others, grimoire);
 	}
 
 	public boolean isEmpty() {
@@ -44,25 +57,31 @@ public record Draft(List<NightCard> cards) {
 	/** One thing more, on the last card. */
 	public Draft with(Shown piece) {
 		if (cards.isEmpty()) {
-			return new Draft(List.of(NightCard.loose(List.of(piece))));
+			return now(List.of(NightCard.loose(List.of(piece))));
 		}
 		List<NightCard> more = new ArrayList<>(cards);
 		more.set(more.size() - 1, cards.getLast().with(joined(cards.getLast().items(), List.of(piece))));
-		return new Draft(more);
+		return now(more);
 	}
 
 	/** One card more, with what the grimoire filled in for it on it. The first card takes what was picked before it. */
 	public Draft withCard(NightCard card) {
 		boolean first = cards.size() == 1 && cards.getFirst().title().isEmpty();
 		List<Shown> before = first ? cards.getFirst().items() : List.of();
-		return new Draft(joined(first ? List.of() : cards, List.of(card.with(joined(card.items(), before)))));
+		return now(joined(first ? List.of() : cards, List.of(card.with(joined(card.items(), before)))));
+	}
+
+	/** With this copy of the Grimoire, on its card. */
+	public Draft withGrimoire(GrimoireCopy copy) {
+		List<NightCard> with = has(InfoCard.GRIMOIRE.id()) ? cards : withCard(NightCard.of(InfoCard.GRIMOIRE, List.of())).cards();
+		return new Draft(with, copy);
 	}
 
 	/** Without that card, and without all that is on it. */
 	public Draft withoutCard(int index) {
 		List<NightCard> left = new ArrayList<>(cards);
 		left.remove(index);
-		return new Draft(left);
+		return now(left);
 	}
 
 	/** Without one thing on one of its cards, both counted from 0. */
@@ -75,7 +94,7 @@ public record Draft(List<NightCard> cards) {
 		}
 		List<NightCard> fewer = new ArrayList<>(cards);
 		fewer.set(index, card.with(items));
-		return new Draft(fewer);
+		return now(fewer);
 	}
 
 	/**
@@ -84,7 +103,7 @@ public record Draft(List<NightCard> cards) {
 	 */
 	public Draft sentTo(Snapshot own, List<Integer> before, List<Integer> players) {
 		boolean allLook = own.seats().stream().filter(seat -> players.contains(seat.id())).allMatch(Snapshot.Seat::seesGrimoire);
-		return new Draft(cards.stream().filter(card -> allLook || !card.is(InfoCard.GRIMOIRE)).map(card -> InfoCard.byId(card.card())
+		return now(cards.stream().filter(card -> allLook || !card.is(InfoCard.GRIMOIRE)).map(card -> InfoCard.byId(card.card())
 			.filter(known -> card.items().equals(filledIn(own, before, known))).map(known -> card.with(filledIn(own, players, known))).orElse(card)).toList());
 	}
 
@@ -94,7 +113,8 @@ public record Draft(List<NightCard> cards) {
 
 	/** The message as the Storyteller sends it to these players. */
 	public Action.SendMessage toSend(List<Integer> players) {
-		return new Action.SendMessage(players, cards.stream().map(card -> new Action.Card(card.card(), items(card))).toList());
+		return new Action.SendMessage(players, cards.stream().map(card -> new Action.Card(card.card(), items(card))).toList(),
+			grimoire == null ? null : GrimoireCopies.toSend(grimoire));
 	}
 
 	/** What is on it, as a player answers with it. */

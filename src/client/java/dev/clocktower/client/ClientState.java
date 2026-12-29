@@ -177,12 +177,15 @@ public final class ClientState {
 		return state.role();
 	}
 
-	/** Sends an action to the server. */
+	/** Sends an action to the server. What can't be sent is said as the server says a refusal: in a line. */
 	public static void send(Action action) {
-		if (ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
-			ClientPlayNetworking.send(new ClocktowerNetwork.ActionPayload(ActionJson.write(action)));
-		} else {
+		String json = ActionJson.write(action);
+		if (!ClientPlayNetworking.canSend(ClocktowerNetwork.ActionPayload.TYPE)) {
 			log("error", "This server doesn't have Clocktower installed.");
+		} else if (json.length() > ActionJson.MOST_LETTERS) {
+			log("error", "That is too much to send at once.");
+		} else {
+			ClientPlayNetworking.send(new ClocktowerNetwork.ActionPayload(json));
 		}
 	}
 

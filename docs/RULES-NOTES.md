@@ -256,9 +256,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     belong to a person, so the substitute starts with none. (`Controller.substitute`)
 63. **The Grimoire is shown on screen, and only to a character that looks at it** (the official data says so of the Spy,
     the Widow and the Apprentice), at night. What the player gets is a copy: every seat's character, alignment, deaths
-    and reminder tokens, and the Demon's bluffs, as they were when it was sent. Nothing of the Storyteller's own work
-    (prompts, suggestions, messages) is in it, nor in what order the tokens were laid down. It can't be taken away; it
-    goes at dawn. (`SpecialCards.looksAtGrimoire`, `Snapshots.grimoireCopy`)
+    and reminder tokens, and the Demon's bluffs, as they were when it was sent, with whatever the Storyteller changed in
+    it. Nothing of the Storyteller's own work (prompts, suggestions, messages) is in it, nor in what order the tokens
+    were laid down. It can't be taken away; it goes at dawn. The official jinxes (the Magician, the Poppy Grower, being
+    the Alchemist) are named to the Storyteller, who changes the copy or doesn't show it: nothing is taken out by itself.
+    (`SpecialCards.looksAtGrimoire`, `Snapshots.grimoireCopy`, `GrimoireCopies`)
 
 ## Art
 

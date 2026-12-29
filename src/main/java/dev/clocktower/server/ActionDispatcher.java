@@ -9,15 +9,12 @@ import dev.clocktower.core.GameRuleException;
  * is the Storyteller, the rules, ...), so a modified client can't do more than the screens.
  */
 final class ActionDispatcher {
-	/** Actions bigger than this are refused. */
-	static final int MAX_LENGTH = 8192;
-
 	private ActionDispatcher() {
 	}
 
 	/** The action a screen sent, as JSON. */
 	static Action read(String json) {
-		if (json == null || json.length() > MAX_LENGTH) {
+		if (json == null || json.length() > ActionJson.MOST_LETTERS) {
 			throw new GameRuleException("That action is too large.");
 		}
 		return ActionJson.read(json);
@@ -82,7 +79,7 @@ final class ActionDispatcher {
 			case Action.Announce(var text) -> c.announce(actor, text);
 			case Action.Wake(var seat) -> c.wake(actor, seat);
 			case Action.Sleep(var seat) -> c.sleep(actor, seat);
-			case Action.SendMessage(var seats, var cards) -> c.sendMessage(actor, seats, cards);
+			case Action.SendMessage(var seats, var cards, var grimoire) -> c.sendMessage(actor, seats, cards, grimoire);
 			case Action.Answer(var items) -> c.answer(actor, items);
 			case Action.MinionInfo() -> c.minionInfo(actor);
 			case Action.DemonInfo() -> c.demonInfo(actor);

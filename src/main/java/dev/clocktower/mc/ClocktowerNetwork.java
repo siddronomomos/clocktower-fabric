@@ -1,6 +1,7 @@
 package dev.clocktower.mc;
 
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.action.ActionJson;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
 import dev.clocktower.server.IconPack;
@@ -108,7 +109,7 @@ public final class ClocktowerNetwork {
 	public record ActionPayload(String json) implements CustomPacketPayload {
 		public static final Type<ActionPayload> TYPE = new Type<>(ClocktowerMod.id("action"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, ActionPayload> CODEC =
-			StreamCodec.composite(ByteBufCodecs.stringUtf8(8192), ActionPayload::json, ActionPayload::new);
+			StreamCodec.composite(ByteBufCodecs.stringUtf8(ActionJson.MOST_LETTERS), ActionPayload::json, ActionPayload::new);
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {

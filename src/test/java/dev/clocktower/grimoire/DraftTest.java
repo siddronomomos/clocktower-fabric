@@ -53,7 +53,7 @@ class DraftTest {
 	void itIsSentCardByCardAndAnsweredAsOneRow() {
 		Draft draft = card(Draft.EMPTY.with(YES), InfoCard.THIS_PLAYER_IS).with(KAT);
 		assertEquals(new Action.SendMessage(List.of(2, 5), List.of(new Action.Card("this_player_is", List.of(Action.CardItem.word("Yes"),
-			Action.CardItem.player(3))))), draft.toSend(List.of(2, 5)));
+			Action.CardItem.player(3)))), null), draft.toSend(List.of(2, 5)));
 		assertEquals(List.of(Action.CardItem.word("Yes"), Action.CardItem.player(3)), draft.toAnswer());
 	}
 
@@ -120,5 +120,23 @@ class DraftTest {
 		Draft demon = card(Draft.EMPTY, InfoCard.THIS_IS_THE_DEMON, Draft.filledIn(own, List.of(2), InfoCard.THIS_IS_THE_DEMON).toArray(Shown[]::new));
 		assertEquals("This is the Demon: jeb_", demon.cards().getFirst().words());
 		assertEquals("This is the Demon", demon.sentTo(own, List.of(2), List.of(1)).cards().getFirst().words());
+	}
+
+	/** The copy goes with its card: out of the message it is forgotten, and so it is where not everyone looks at it. */
+	@Test
+	void theGrimoireStaysWithItsCard() {
+		Table t = Nights.seated("tb", "washerwoman", "poisoner", "spy", "imp", "empath", "widow", "saint");
+		Snapshot own = t.state();
+		Snapshot.GrimoireCopy copy = GrimoireCopies.of(own);
+		Draft draft = card(Draft.EMPTY, InfoCard.MAKE_A_CHOICE).withGrimoire(copy);
+		assertEquals(List.of("make_a_choice", "grimoire"), draft.cards().stream().map(NightCard::card).toList());
+		assertEquals(draft, draft.withGrimoire(copy), "once");
+		assertNotNull(draft.with(YES).toSend(List.of(3)).grimoire());
+		assertNull(draft.withoutCard(1).withGrimoire(null).grimoire());
+		assertNull(draft.withoutCard(1).grimoire());
+		assertSame(copy, draft.sentTo(own, List.of(3), List.of(3, 6)).grimoire(), "the Widow looks at it too");
+		Draft others = draft.sentTo(own, List.of(3), List.of(3, 1));
+		assertNull(others.grimoire());
+		assertEquals(List.of("make_a_choice"), others.cards().stream().map(NightCard::card).toList());
 	}
 }

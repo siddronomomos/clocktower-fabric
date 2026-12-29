@@ -9,8 +9,8 @@ Demon's bluffs. With a capital letter there is only one.
 **A player's own grimoire**: the same table on a player's screen, with what they have been told and what they noted down
 themselves. Nobody else sees it.
 
-**The copy**: the Grimoire as it was when the Storyteller sent it to a player (a Spy). It doesn't follow the Grimoire
-afterwards.
+**The copy**: the Grimoire as it was when the Storyteller sent it to a player (a Spy), with whatever the Storyteller
+changed in it first. It doesn't follow the Grimoire afterwards.
 
 **Message**: everything the Storyteller sends a player in one go, or a player answers in one go.
 

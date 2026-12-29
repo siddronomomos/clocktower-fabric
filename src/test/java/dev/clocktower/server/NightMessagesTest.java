@@ -30,7 +30,7 @@ class NightMessagesTest {
 	private SeatedGame t = SeatedGame.of("tb", "washerwoman", "poisoner", "spy", "imp", "empath", "magician", "saint");
 
 	private void send(List<Integer> to, Action.Card... cards) {
-		t.act(new Action.SendMessage(to, List.of(cards)));
+		t.act(new Action.SendMessage(to, List.of(cards), null));
 	}
 
 	private List<NightMessage> of(int seat) {

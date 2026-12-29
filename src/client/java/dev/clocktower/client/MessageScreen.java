@@ -212,12 +212,17 @@ final class MessageScreen extends DraftScreen {
 	private List<Special> specials(List<? extends Snapshot.Seat> seats) {
 		List<Special> specials = new ArrayList<>();
 		if (seats.stream().allMatch(Snapshot.Seat::seesGrimoire)) {
-			specials.add(new Special(InfoCard.GRIMOIRE.title(), null, draft.has(GRIMOIRE), () -> pick(NightCard.of(InfoCard.GRIMOIRE, List.of()))));
+			specials.add(new Special(InfoCard.GRIMOIRE.title() + "…", null, draft.has(GRIMOIRE), this::makeGrimoire));
 		}
 		seats.getFirst().specialCards().stream().filter(card -> seats.stream().allMatch(seat -> seat.specialCards().contains(card)))
 			.forEach(card -> specials.add(new Special(card.title(), SpecialCards.characterOf(card.card()).map(Icons::characterById).orElse(null),
 				draft.has(card.card()), () -> pick(card))));
 		return specials;
+	}
+
+	/** The copy that goes in the message, to change first: as it was left, or a new one. */
+	private void makeGrimoire() {
+		minecraft.setScreenAndShow(GrimoireEditScreen.forMessage(this, to, draft.grimoire(), copy -> change(draft.withGrimoire(copy))));
 	}
 
 	/** A card is picked: it goes in the message, with what the grimoire can fill in for it; or, picked again, out of it. */

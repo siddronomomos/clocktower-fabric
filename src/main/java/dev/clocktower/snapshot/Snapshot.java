@@ -408,9 +408,9 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 
 	/**
 	 * A copy of the Grimoire, as a player whose character looks at it (the Spy, the Widow) is sent it: every seat with
-	 * its character, alignment and reminder tokens, and the Demon's bluffs, as they were then. Nothing of the Storyteller's
-	 * own work (prompts, suggestions, messages) is in it. The script's characters and the night order come empty: whoever
-	 * looks at it has them, and {@link #seenWith} puts them in.
+	 * its character, alignment and reminder tokens, and the Demon's bluffs, as they were then, with what the Storyteller
+	 * changed in them. Nothing of the Storyteller's own work (prompts, suggestions, messages) is in it. The script's
+	 * characters and the night order come empty: whoever looks at it has them, and {@link #seenWith} puts them in.
 	 */
 	record GrimoireCopy(Phase phase, int day, int night, List<Character> characters, String script,
 	                    List<Character> fabled, NightOrder nightOrder, String table, List<GrimoireSeat> seats,
@@ -431,6 +431,14 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		/** This copy with what whoever looks at it has already: the script's characters and the order they wake in. */
 		public GrimoireCopy seenWith(Snapshot own) {
 			return new GrimoireCopy(phase, day, night, own.characters(), script, fabled, own.nightOrder(), table, seats, bluffs);
+		}
+
+		public GrimoireCopy withSeats(List<GrimoireSeat> changed) {
+			return new GrimoireCopy(phase, day, night, characters, script, fabled, nightOrder, table, changed, bluffs);
+		}
+
+		public GrimoireCopy withBluffs(List<Character> changed) {
+			return new GrimoireCopy(phase, day, night, characters, script, fabled, nightOrder, table, seats, changed);
 		}
 	}
 
@@ -533,7 +541,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return false;
 		}
 
-		/** What may change what they are told tonight, in a few words each: poisoned, drunk. */
+		/**
+		 * What may change what they are told tonight, in a few words each: poisoned, drunk; and for someone who looks at the
+		 * Grimoire, whoever keeps them from seeing all of it.
+		 */
 		default List<String> caveats() {
 			return List.of();
 		}
@@ -580,6 +591,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                    Team team, List<Token> tokens) implements Seat {
 		public GrimoireSeat {
 			tokens = copy(tokens);
+		}
+
+		/** The same seat with another character on it, and that side. */
+		public GrimoireSeat withCharacter(Character another, Character believed, Team side) {
+			return new GrimoireSeat(id, name, alive, ghost, connected, traveller, uuid, empty, another, believed, side, tokens);
 		}
 
 		public GrimoireSeat withTokens(List<Token> others) {

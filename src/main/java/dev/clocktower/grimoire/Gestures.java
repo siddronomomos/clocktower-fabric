@@ -3,7 +3,6 @@ package dev.clocktower.grimoire;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.Bag;
 import dev.clocktower.core.CharacterType;
-import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
@@ -22,9 +21,8 @@ import java.util.stream.Collectors;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
- * it holds: what a left click on a seat does with what its tooltip says and what it shows the
- * mouse, also where the grimoire is there to choose a player in; what the menus on a player
- * offer; what is on each line of a night's order, with its menu; and what
+ * it holds: what a left click on a seat does with what its tooltip says and what it shows the mouse, also where the
+ * grimoire is there to choose a player in, or a copy being made; what the menus on a player offer; what is on each line of a night's order, with its menu; and what
  * the Storyteller's keys do, with their rows in the cog's menu and their buttons under the table.
  */
 public final class Gestures {
@@ -138,6 +136,22 @@ public final class Gestures {
 		record Message(int seat) implements Does {
 		}
 
+		/** The copy of the Grimoire to send the player, to change first. */
+		record ShowGrimoire(int seat) implements Does {
+		}
+
+		/** The seat's character is taken off, in a copy of the Grimoire. */
+		record TakeCharacterOff(int seat) implements Does {
+		}
+
+		/** The seat is turned to the other side, in a copy of the Grimoire. */
+		record TurnSide(int seat) implements Does {
+		}
+
+		/** The reminder token is taken off, in a copy of the Grimoire. */
+		record TakeTokenOff(int token) implements Does {
+		}
+
 		/** A private message to the player, to write. */
 		record Tell(int seat) implements Does {
 		}
@@ -206,6 +220,12 @@ public final class Gestures {
 			picks.add(seat.id());
 		}
 		return new SeatClick(new Does.Picks(picks), List.of(out ? "Click: unpick them" : "Click: pick them"), Offer.NONE);
+	}
+
+	/** A left click on a seat of a copy of the Grimoire the Storyteller is making: another character there. */
+	public static SeatClick copyClick(Snapshot.Seat seat) {
+		return seat.empty() ? SeatClick.NOTHING
+			: new SeatClick(new Does.ChangeCharacter(seat.id()), List.of("Click: another character", "Right-click: everything else"), Offer.NONE);
 	}
 
 	/** A copy of the Grimoire is drawn as the Storyteller's own is, and only looked at: nothing in it changes the game. */
@@ -395,6 +415,25 @@ public final class Gestures {
 		};
 	}
 
+	/** The menu of a right click on a seat of a copy they are making: what whoever it is for will see there. */
+	public static List<Entry> copyMenu(Snapshot.Seat seat) {
+		if (seat.empty()) {
+			return List.of();
+		}
+		int id = seat.id();
+		List<Entry> menu = new ArrayList<>();
+		menu.add(changeCharacter(id));
+		if (seat.character() != null) {
+			menu.add(Entry.of("No character", new Does.TakeCharacterOff(id)));
+			menu.add(Entry.of("Make " + otherSide(seat), new Does.TurnSide(id)));
+		}
+		// (Every token has its row: on a small table not all of them are drawn.)
+		addPart(menu, "Reminder tokens", seat.tokens().stream()
+			.map(token -> Entry.of("Take off " + token.label(), new Does.TakeTokenOff(token.id()))).toList());
+		menu.add(Entry.of("Add a reminder token…", new Does.AddToken(id)));
+		return menu;
+	}
+
 	/** A player's own guesses and reminder tokens. */
 	private static List<Entry> playersMenu(Snapshot state, Snapshot.Seat seat) {
 		int id = seat.id();
@@ -543,8 +582,11 @@ public final class Gestures {
 	}
 
 	private static Entry changeTeam(Snapshot.Seat seat) {
-		String other = seat.team() == Team.EVIL ? "good" : "evil";
-		return Entry.sends("Make " + other, new Action.SetTeam(seat.id(), other));
+		return Entry.sends("Make " + otherSide(seat), new Action.SetTeam(seat.id(), otherSide(seat)));
+	}
+
+	private static String otherSide(Snapshot.Seat seat) {
+		return (seat.team() == Team.EVIL ? Team.GOOD : Team.EVIL).displayName();
 	}
 
 	private static Entry voteToken(Snapshot.Seat seat) {
@@ -567,7 +609,7 @@ public final class Gestures {
 	/** Showing the Grimoire: only to a player whose character looks at it (the Spy, the Widow), when it does. */
 	private static void addGrimoire(List<Entry> menu, Snapshot.Seat seat) {
 		if (seat.seesGrimoire()) {
-			menu.add(Entry.sends("Show the Grimoire", Action.SendMessage.to(seat.id(), Action.Card.of(InfoCard.GRIMOIRE))));
+			menu.add(Entry.of("Show the Grimoire…", new Does.ShowGrimoire(seat.id())));
 		}
 	}
 
