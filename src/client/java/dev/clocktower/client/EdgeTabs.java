@@ -33,9 +33,8 @@ final class EdgeTabs {
 	static final String INFO = "info";
 	private static final String[][] LEFT = {{"text", "TEXT"}, {"npcs", "NPCS"}, {"bluffs", "BLUFFS"}};
 	private static final String[][] RIGHT = {{INFO, "INFO"}, {"characters", "CHARACTERS"}, {"first", "FIRST NIGHT"}, {"other", "OTHER NIGHTS"}};
-	private static final List<Group> TYPES = List.of(new Group(CharacterType.TOWNSFOLK, "Townsfolk"),
-		new Group(CharacterType.OUTSIDER, "Outsiders"), new Group(CharacterType.MINION, "Minions"),
-		new Group(CharacterType.DEMON, "Demons"), new Group(CharacterType.TRAVELLER, "Travellers"));
+	private static final List<CharacterType> TYPES = List.of(CharacterType.TOWNSFOLK, CharacterType.OUTSIDER, CharacterType.MINION,
+		CharacterType.DEMON, CharacterType.TRAVELLER);
 	/** The players who have a character, under its name on a night sheet: purple ink. */
 	private static final int IN_PLAY = 0xFF6A2AA0;
 
@@ -113,10 +112,6 @@ final class EdgeTabs {
 	}
 
 	private record Tab(String id, boolean leftSide, int x, int y, int h) {
-	}
-
-	/** A group of the character sheet: a type of character, and what more than one of them are called. */
-	private record Group(CharacterType type, String name) {
 	}
 
 	/** Something in a panel that can be hovered or clicked. */
@@ -395,23 +390,22 @@ final class EdgeTabs {
 		y = heading(g, Ui.fit(script == null ? "Characters" : script, w), x, y, 0xFF8E1E1E);
 		List<Snapshot.Character> all = host.state().characters();
 		int stripX = x - 3 - STRIP;
-		for (Group type : TYPES) {
-			List<Snapshot.Character> ofType = all.stream().filter(c -> c.type() == type.type()).toList();
+		for (CharacterType type : TYPES) {
+			List<Snapshot.Character> ofType = all.stream().filter(c -> c.type() == type).toList();
 			if (ofType.isEmpty()) {
 				continue;
 			}
 			int groupTop = y;
 			for (Snapshot.Character character : ofType) {
 				Icons.draw(g, character, Icons.usualTeam(character), x, y, 12, Ui.WHITE);
-				g.text(Ui.font(), Ui.fit(character.name(), w - 16), x + 15, y + 2, GrimoireScreen.typeColor(type.type()), false);
+				g.text(Ui.font(), Ui.fit(character.name(), w - 16), x + 15, y + 2, GrimoireScreen.typeColor(type), false);
 				hits.add(new Hit(x, y, w, 13, null, null,
 					List.of(character.name(), character.ability()), character));
 				y += 14;
 			}
 			// One of a type is named as one ("Demon"); and a group is at least as tall as its name is long, so that
 			// the name is never cut short.
-			String label = (ofType.size() == 1 && type.name().endsWith("s") ? type.name().substring(0, type.name().length() - 1) : type.name())
-				.toUpperCase(Locale.ROOT);
+			String label = type.displayName(ofType.size()).toUpperCase(Locale.ROOT);
 			y = Math.max(y, groupTop + (int) Math.ceil(Ui.font().width(label) * 0.5f) + 2);
 			upward(g, label, stripX, groupTop, y - groupTop);
 			g.fill(stripX, y + 1, stripX + STRIP, y + 2, 0xFF4A0E0E);

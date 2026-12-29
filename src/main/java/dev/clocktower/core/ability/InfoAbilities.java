@@ -7,7 +7,6 @@ import dev.clocktower.core.Team;
 import dev.clocktower.core.GameRuleException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -83,8 +82,7 @@ final class InfoAbilities {
 				List<Seat> others = ctx.game().seats().stream().filter(seat -> seat.id() != ctx.owner().id()).toList();
 				List<Seat> matching = others.stream().filter(seat -> ctx.game().characterOf(seat).type() == type).toList();
 				if (matching.isEmpty()) {
-					return ctx.info("There are no " + typeName(type) + (type == CharacterType.TOWNSFOLK ? "" : "s")
-						+ " in play (other than you).", Part.number(0));
+					return ctx.info("There are no " + type.displayName(0) + " in play (other than you).", Part.number(0));
 				}
 				Seat match = matching.get(ctx.random().nextInt(matching.size()));
 				List<Seat> decoys = others.stream().filter(seat -> seat.id() != match.id()).toList();
@@ -150,7 +148,7 @@ final class InfoAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				Seat executed = ctx.executedToday().orElseThrow();
 				return ctx.info("The player executed today, " + executed.name() + ", is a "
-					+ typeName(ctx.game().characterOf(executed).type()) + ".", Part.word(typeName(ctx.game().characterOf(executed).type())));
+					+ ctx.game().characterOf(executed).type().displayName() + ".", Part.word(ctx.game().characterOf(executed).type().displayName()));
 			}
 		};
 	}
@@ -177,10 +175,5 @@ final class InfoAbilities {
 				return ctx.info(target.name() + " is the " + ctx.game().characterOf(target).name() + ".", Part.character(ctx.game().characterOf(target)));
 			}
 		};
-	}
-
-	static String typeName(CharacterType type) {
-		String lower = type.name().toLowerCase(Locale.ROOT);
-		return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
 	}
 }

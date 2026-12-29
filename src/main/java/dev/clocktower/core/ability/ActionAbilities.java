@@ -123,7 +123,7 @@ final class ActionAbilities {
 				}
 				RoleDefinition character = ctx.game().characterOf(target);
 				if (character.type() != type) {
-					return ctx.effect(target.name() + " is the " + character.name() + ", not a " + InfoAbilities.typeName(type)
+					return ctx.effect(target.name() + " is the " + character.name() + ", not a " + type.displayName()
 						+ "; nothing would happen. The ability is used up.");
 				}
 				ctx.suggest("Revive " + target.name(), new Suggestion.Revive(target.id()));
@@ -860,7 +860,7 @@ final class ActionAbilities {
 				if (ctx.broken()) {
 					ctx.game().tellStoryteller(ctx.label() + " was nominated for the first time, but their ability isn't working.");
 				} else if (caught && nominator.isAlive()) {
-					String why = (type == null ? "evil player" : InfoAbilities.typeName(type)) + " nominated the " + ctx.role().name();
+					String why = (type == null ? "evil player" : type.displayName()) + " nominated the " + ctx.role().name();
 					if (executed) {
 						ctx.suggest("Execute " + nominator.name() + " (" + why + ")", new Suggestion.Execute(nominator.id(), nomination.id()));
 					} else {

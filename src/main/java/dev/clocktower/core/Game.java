@@ -368,7 +368,7 @@ public final class Game {
 			tellCharacter(seat, "You are the ");
 		}
 		warnings.forEach(this::tellStoryteller);
-		activeJinxes().forEach(j -> tellStoryteller("Jinx in play (" + j.characterId() + " + " + j.otherId() + "): " + j.reason()));
+		activeJinxes().forEach(j -> tellStoryteller("Jinx in play (" + nameOf(j.characterId()) + " + " + nameOf(j.otherId()) + "): " + j.reason()));
 		if (script != null) {
 			script.extraRules().forEach(rule -> tellStoryteller("A rule of this script: " + rule));
 		}
@@ -415,7 +415,7 @@ public final class Game {
 			int have = actual.getOrDefault(type, 0);
 			int want = expected.countOf(type);
 			if (have != want) {
-				warnings.add("Expected " + want + " " + plural(type, want) + " for " + players + " players, found " + have
+				warnings.add("Expected " + want + " " + type.displayName(want) + " for " + players + " players, found " + have
 					+ ". This is fine only if a character in play changes the setup.");
 			}
 		}
@@ -594,15 +594,21 @@ public final class Game {
 	 */
 	public RoleDefinition characterOf(Seat seat) {
 		for (ReminderToken token : tokens) {
-			if (token.seatId() == seat.id() && !token.sourceRoleId().isEmpty()) {
-				RoleDefinition source = script().flatMap(s -> s.find(token.sourceRoleId()))
-					.or(() -> known.apply(token.sourceRoleId())).orElse(null);
-				if (source != null && source.neverDealt()) {
-					return source;
-				}
+			RoleDefinition source = token.seatId() == seat.id() ? characterOf(token.sourceRoleId()).orElse(null) : null;
+			if (source != null && source.neverDealt()) {
+				return source;
 			}
 		}
 		return seat.trueRole();
+	}
+
+	/** The character with this id: the script's, or else the server's; empty for "", a custom token's. */
+	private Optional<RoleDefinition> characterOf(String roleId) {
+		return roleId.isEmpty() ? Optional.empty() : script().flatMap(s -> s.find(roleId)).or(() -> known.apply(roleId));
+	}
+
+	private String nameOf(String roleId) {
+		return characterOf(roleId).map(RoleDefinition::name).orElse(roleId);
 	}
 
 	/**
@@ -1776,17 +1782,6 @@ public final class Game {
 			throw new GameRuleException(role.name() + " is a " + role.type().name().toLowerCase()
 				+ " character and can't be given to a player.");
 		}
-	}
-
-	private static String plural(CharacterType type, int count) {
-		String name = switch (type) {
-			case TOWNSFOLK -> "Townsfolk";
-			case OUTSIDER -> count == 1 ? "Outsider" : "Outsiders";
-			case MINION -> count == 1 ? "Minion" : "Minions";
-			case DEMON -> count == 1 ? "Demon" : "Demons";
-			default -> type.name();
-		};
-		return name;
 	}
 
 	private static String capitalize(String s) {

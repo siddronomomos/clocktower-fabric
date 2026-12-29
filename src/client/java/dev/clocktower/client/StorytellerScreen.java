@@ -908,7 +908,7 @@ class StorytellerScreen extends GrimoireScreen {
 	private void pickCharacter(String title, boolean fabled, Consumer<String> onPick) {
 		List<PickerScreen.Option> options = state().characters().stream()
 			.filter(c -> ADDED_TO_GAME.contains(c.type()) == fabled)
-			.map(c -> PickerScreen.Option.character(c, typeName(c.type()) + ": " + c.ability()))
+			.map(c -> PickerScreen.Option.character(c, c.type().displayName() + ": " + c.ability()))
 			.toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, title, options, o -> onPick.accept(o.id())));
 	}

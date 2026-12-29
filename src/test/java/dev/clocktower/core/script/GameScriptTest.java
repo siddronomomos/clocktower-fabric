@@ -82,7 +82,7 @@ class GameScriptTest {
 		List<String> storyteller = game.drainOutbox().stream()
 			.filter(m -> m.audience().equals(Audience.storyteller())).map(m -> m.text()).toList();
 		assertTrue(storyteller.contains(
-			"Jinx in play (empath + poisoner): The Poisoner can't target the Empath on the first night."),
+			"Jinx in play (Empath + Poisoner): The Poisoner can't target the Empath on the first night."),
 			storyteller::toString);
 		assertEquals(1, game.activeJinxes().size());
 	}

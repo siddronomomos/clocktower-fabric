@@ -1797,11 +1797,6 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
 	}
 
-	/** A type of character as a word: "Townsfolk", "Demon"; "" for none. */
-	protected static String typeName(CharacterType type) {
-		return type == null ? "" : capital(type.name().toLowerCase(Locale.ROOT));
-	}
-
 	/** "1 hand up", "3 hands up". */
 	protected static String handsUp(int hands) {
 		return hands + (hands == 1 ? " hand up" : " hands up");

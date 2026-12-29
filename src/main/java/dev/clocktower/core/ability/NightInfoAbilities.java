@@ -473,8 +473,8 @@ final class NightInfoAbilities {
 				List<RoleDefinition> roles = ctx.game().seats().stream().filter(seat -> seat.hasRole() && ctx.game().characterOf(seat).type() == type)
 					.map(seat -> ctx.game().characterOf(seat)).distinct().toList();
 				List<String> names = roles.stream().map(RoleDefinition::name).distinct().toList();
-				return ctx.info(names.isEmpty() ? "No " + InfoAbilities.typeName(type) + " characters are in play."
-					: InfoAbilities.typeName(type) + " characters in play: " + String.join(", ", names) + ".",
+				return ctx.info(names.isEmpty() ? "No " + type.displayName() + " characters are in play."
+					: type.displayName() + " characters in play: " + String.join(", ", names) + ".",
 					roles.isEmpty() ? new Part[] {Part.number(0)} : roles.stream().map(Part::character).toArray(Part[]::new));
 			}
 		};

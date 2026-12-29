@@ -1,5 +1,7 @@
 package dev.clocktower.core;
 
+import java.util.Locale;
+
 /**
  * The kinds of character a script can contain. The first five sit in the
  * circle; Fabled and Loric are Storyteller-side characters that change how the
@@ -31,5 +33,15 @@ public enum CharacterType {
 	/** Whether a player can hold this character. */
 	public boolean isSeatable() {
 		return seatable;
+	}
+
+	/** In a word: "Townsfolk", "Demon". */
+	public String displayName() {
+		return name().charAt(0) + name().substring(1).toLowerCase(Locale.ROOT);
+	}
+
+	/** What so many of them are: 1 "Demon", 2 "Demons", 2 "Townsfolk". */
+	public String displayName(int count) {
+		return count == 1 || this == TOWNSFOLK || !seatable ? displayName() : displayName() + "s";
 	}
 }

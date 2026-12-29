@@ -35,12 +35,12 @@ final class CharactersScreen extends BoxScreen {
 	 * for words on dark, as on the HUD), and the glow round a chosen token, a darker one of the same hue.
 	 */
 	private static final List<Type> TYPES = List.of(
-		new Type(CharacterType.TOWNSFOLK, "Townsfolk", Ui.TOWNSFOLK, 0xFF4D7BB3),
-		new Type(CharacterType.OUTSIDER, "Outsiders", Ui.OUTSIDER, 0xFF3DBBCC),
-		new Type(CharacterType.MINION, "Minions", Ui.MINION, 0xFFBE6F4F),
-		new Type(CharacterType.DEMON, "Demons", Ui.DEMON, 0xFFBE3F39));
+		new Type(CharacterType.TOWNSFOLK, Ui.TOWNSFOLK, 0xFF4D7BB3),
+		new Type(CharacterType.OUTSIDER, Ui.OUTSIDER, 0xFF3DBBCC),
+		new Type(CharacterType.MINION, Ui.MINION, 0xFFBE6F4F),
+		new Type(CharacterType.DEMON, Ui.DEMON, 0xFFBE3F39));
 
-	private record Type(CharacterType type, String label, int words, int glow) {
+	private record Type(CharacterType type, int words, int glow) {
 	}
 
 	private record Tile(Snapshot.Character character, int x, int y, int size) {
@@ -249,7 +249,7 @@ final class CharactersScreen extends BoxScreen {
 			int want = needed(type);
 			// The type's count beside its rows, in its colour: green once there are as many as the game needs.
 			int countsY = y + (rows * (tile + 4) - 4) / 2 - 8;
-			Ui.centred(g, kind.label(), b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, kind.words(), false);
+			Ui.centred(g, kind.type().displayName(2), b.x() + 6 + COUNTS_W / 2, countsY, 0.75f, kind.words(), false);
 			Ui.centred(g, have + " / " + want, b.x() + 6 + COUNTS_W / 2, countsY + 8, 1f, have == want ? 0xFF9FE0A0 : Ui.TEXT, false);
 			for (int i = 0; i < list.size(); i++) {
 				Snapshot.Character character = list.get(i);
