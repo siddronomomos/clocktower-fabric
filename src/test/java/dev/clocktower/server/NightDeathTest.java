@@ -85,9 +85,8 @@ class NightDeathTest {
 		ticks(NightDeath.EVERY);
 		assertEquals(2, commands.matching("CustomName:\"" + CircleStage.REAPER_NAME + "\"").size(), "then the next one");
 		assertTrue(commands.contains("kill @e[tag=ct_night_2]"), "and the first one's props are gone");
-		assertTrue(commands.indexOf(whisked("ct_night_2_body")) >= 0
-			&& commands.indexOf(gone("ct_night_2_body")) > commands.indexOf(whisked("ct_night_2_body")),
-			"struck, they die slumped in their seat, and are taken away only when it ends");
+		assertEquals(List.of(), commands.matching(whisked("ct_night_2_body")), "struck, they die slumped in their seat...");
+		assertEquals(commands.firstTick("kill @e[tag=ct_night_2]"), commands.firstTick(whiskedAtTheEnd("ct_night_2")), "...and are taken away only when it ends");
 		// Their soul left the body: their own body model again, named as a soul.
 		String soul = commands.matching("\"ct_night_2_soul\"").getFirst();
 		assertTrue(soul.contains("summon minecraft:mannequin") && soul.contains("profile:{name:\"Player2\"}")
@@ -166,9 +165,9 @@ class NightDeathTest {
 			"gone without a death scene");
 		// The player dies slumped in their seat, and stays there until the show ends: not Minecraft's own death, which
 		// would tip them over through the arm of the chair and puff them into smoke.
-		assertTrue(commands.indexOf(whisked("ct_night_2_body")) >= 0
-			&& commands.indexOf(gone("ct_night_2_body")) > commands.indexOf(whisked("ct_night_2_body")),
-			"their body too");
+		assertEquals(List.of(), commands.matching(whisked("ct_night_2_body")));
+		int whisked = commands.indexOf(whiskedAtTheEnd("ct_night_2"));
+		assertTrue(whisked >= 0 && whisked < commands.indexOf("kill @e[tag=ct_night_2]"), "their body too");
 		assertEquals(0, commands.matching("minecraft:armor_stand").size(), "no armor stands");
 
 		controller.revive(host, chat.seat("Player2"));
@@ -249,11 +248,11 @@ class NightDeathTest {
 		commands.clear();
 		controller.next(host); // dusk: Player2 is executed, in a square nobody is in
 		ticks(Execution.END + 5);
-		assertTrue(commands.matching("ct_standin_s").isEmpty(), "no stand-in sits in for anyone: nobody watches from the circle");
 		for (Actor player : players) {
 			if (player.name().equals("Player2")) {
 				continue;
 			}
+			assertEquals(List.of(), commands.summons("ct_standin_s" + chat.seat(player.name())), "no stand-in sits in for " + player.name() + ", who isn't watching");
 			String as = "execute as " + player.id() + " ";
 			assertTrue(commands.matching(as + "unless entity @s[gamemode=spectator] run gamemode spectator").isEmpty(), player.name() + " stays at home");
 			assertTrue(commands.seating(player.id()).isEmpty(), player.name() + " isn't sat down in the circle");
@@ -273,11 +272,12 @@ class NightDeathTest {
 		controller.handleAction(host, new Action.EveryoneHome());
 		assertTrue(commands.matching(uuid).isEmpty(), "they are left watching");
 		ticks(Execution.END + 5);
-		int restored = commands.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s");
 		List<String> home = commands.matching("run tp " + uuid + " ");
 		assertEquals(1, home.size(), "then they go home, like everyone else");
 		assertTrue(home.getFirst().endsWith(" 30.5 64 30.5 0 0"), "looking the way their home's spot keeps: " + home.getFirst());
-		assertTrue(restored >= 0 && commands.indexOf(home.getFirst()) > restored, "with their game mode back first");
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]"), commands.firstTick(home.getFirst()), "as the show's things go");
+		assertEquals(commands.firstTick(home.getFirst()) + CircleStage.UNSEEN,
+			commands.firstTick("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"), "and nobody sees them on their way");
 		assertTrue(commands.seating(players.get(1).id()).isEmpty(), "and aren't sat in the circle alone");
 	}
 
@@ -442,7 +442,7 @@ class NightDeathTest {
 			assertFalse(summons.isEmpty(), style + " shows something");
 			// Their stand-in sits in their seat; on the clock tower it stands on top of the tower behind it instead.
 			assertEquals(style != NightDeathStyle.CLOCK,
-				commands.contains("ride @e[tag=ct_night_2_body,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"),
+				commands.contains("ride @e[tag=ct_night_2_body,tag=!ct_leaving,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"),
 				style + ": their stand-in sits in their seat");
 			assertEquals(1, summons.stream().filter(c -> c.startsWith("execute in minecraft:overworld run summon minecraft:mannequin")
 				&& c.contains("\"ct_night_2_body\"")).count(), style + ": one stand-in");

@@ -97,6 +97,11 @@ final class Commands extends AbstractList<String> implements Consumer<String> {
 		return "execute as @e[tag=" + tag + ",tag=!ct_leaving] at @s run tp @s ~ ~300 ~";
 	}
 
+	/** The same for whichever of a show's figures are still there when everything with its tag is cleared away. */
+	static String whiskedAtTheEnd(String tag) {
+		return "execute as @e[type=minecraft:mannequin,tag=" + tag + ",tag=!ct_leaving] at @s run tp @s ~ ~300 ~";
+	}
+
 	/** ...and what ends them there, a few ticks later. */
 	static String gone(String tag) {
 		return "kill @e[tag=" + tag + ",tag=ct_leaving]";

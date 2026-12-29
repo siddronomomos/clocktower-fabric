@@ -4,9 +4,14 @@ import dev.clocktower.core.EndingSeen;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The stage the tests hand the controller: everything it is handed reaches the stage it plays on (a circle in the
@@ -38,6 +43,61 @@ final class RecordingStage implements Stage {
 	RecordingStage(Stage stage, Commands commands) {
 		this.stage = stage;
 		this.commands = commands;
+	}
+
+	/** Who is where in the square: whom a show has made a spectator and not let go yet, who sits in which seat, and the seats with a stand-in. */
+	record Square(Set<UUID> spectators, Map<UUID, Integer> sitting, Set<Integer> standIns) {
+	}
+
+	/** The square as the commands still kept leave it, with everyone online and in adventure mode, and nobody sitting before them. */
+	Square square() {
+		Square square = new Square(new HashSet<>(), new HashMap<>(), new TreeSet<>());
+		Set<UUID> satInTheLast = Set.of();
+		for (String command : commands) {
+			UUID player = playerIn(command);
+			if (player == null) {
+				if (command.contains("\"" + Show.STAND_IN + "\"")) {
+					square.standIns.add(seatIn(command));
+				} else if (command.startsWith("execute as @e[tag=" + Show.STAND_IN + "_s") && command.endsWith(" run tag @s add " + Show.LEAVING)) {
+					square.standIns.remove(seatIn(command));
+				} else if (command.endsWith(" on passengers run tag @s add ct_reseat")) {
+					satInTheLast = Set.copyOf(square.sitting.keySet());
+				} else if (command.equals("kill @e[tag=" + CircleStage.TAG + "]")) {
+					// The circle goes, to be laid again or for good: its cushions and the stand-ins too.
+					square.sitting.clear();
+					square.standIns.clear();
+				}
+			} else if (command.endsWith(" run gamemode spectator @s")) {
+				square.spectators.add(player);
+				square.sitting.remove(player);
+			} else if (command.endsWith(" run gamemode adventure @s")) {
+				square.spectators.remove(player);
+			} else if (command.contains(" run ride @s mount ")) {
+				// (In a circle laid again, only whoever sat in the last one.)
+				if (!command.contains("ct_reseat") || satInTheLast.contains(player)) {
+					square.sitting.put(player, seatIn(command));
+				}
+			} else if (command.contains(" on vehicle ")) {
+				square.sitting.remove(player, seatIn(command));
+			} else if (command.contains(" dismount") || command.contains(" tp ")) {
+				square.sitting.remove(player);
+			}
+		}
+		return square;
+	}
+
+	private static final Pattern PLAYER = Pattern.compile("(?:execute as |ride |run tp )([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) ");
+	private static final Pattern SEAT = Pattern.compile("ct_(?:standin_)?s(\\d+)");
+
+	/** The player a command is run for, or null. */
+	private static UUID playerIn(String command) {
+		Matcher named = PLAYER.matcher(command);
+		return named.find() ? UUID.fromString(named.group(1)) : null;
+	}
+
+	/** The seat a command is about, by its number: the last it names. */
+	private static int seatIn(String command) {
+		return SEAT.matcher(command).results().mapToInt(found -> Integer.parseInt(found.group(1))).reduce(-1, (a, b) -> b);
 	}
 
 	@Override

@@ -130,8 +130,6 @@ abstract class Execution extends Show {
 		} else {
 			spared(seat);
 		}
-		// Whatever is left of the stand-in goes quietly, then every prop.
-		vanish(END - 3, CONDEMNED);
 		stage.over(playing, EXEC);
 	}
 

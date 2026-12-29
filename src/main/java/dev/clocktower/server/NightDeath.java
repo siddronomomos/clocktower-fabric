@@ -76,14 +76,7 @@ abstract class NightDeath extends Show {
 		clockOutOfSight();
 		at(0, seatLabel(seat, false));
 		scene(s, seat, tag, body);
-		vanish(NIGHT_END - 4, body);
 		stage.over(playing, tag);
-	}
-
-	/** The player's stand-in sits in their seat as the day breaks, and acts out their last moments there (the pack's doing: its {@code clip}). */
-	List<String> seated(Spot s, SeatView seat, String clip, String tag, String body) {
-		return List.of(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), s.facingIn(), seat, clip, NIGHT, tag, body),
-			"ride @e[tag=" + body + ",limit=1] mount " + seatOf(seat));
 	}
 
 	/**

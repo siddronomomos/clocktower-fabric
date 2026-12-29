@@ -98,10 +98,11 @@ class ShowsTest {
 			assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_" + mode + "] run gamemode " + mode + " @s"));
 			assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_" + mode + "] run tag @s remove ct_gm_" + mode));
 		}
-		assertEquals(commands.firstTick("kill @e[tag=ct_exec]") + 1, commands.firstTick("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"),
-			"a tick after the show is cleared away");
-		assertTrue(after.indexOf("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s")
-			< after.indexOf("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"), "then they sit down again");
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]"),
+			commands.firstTick("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"),
+			"they sit down again as the show is cleared away");
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]") + CircleStage.UNSEEN,
+			commands.firstTick("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"), "and are seen there a moment later");
 		for (String part : CLOCK_PARTS) {
 			assertTrue(after.contains(sight(part, true)), part + " is back");
 		}
@@ -160,18 +161,22 @@ class ShowsTest {
 
 	@Test
 	void theStandInIsRemovedWithoutADeathSceneOfItsOwn() {
+		ticks(1);
+		commands.clear();
 		controller.execute(host, chat.seat("Player2"), true, "anvil");
 		ticks(Execution.END + 5);
 		// A survivor's stand-in mustn't fall over and puff into smoke when the show ends: it's whisked away first (too small
-		// to see, and far overhead), before the show's props are cleared away, and it with them.
-		int whisked = commands.indexOf(whisked("ct_condemned"));
-		assertTrue(whisked >= 0 && whisked < commands.indexOf("kill @e[tag=ct_exec]"));
-		int small = commands.indexOf("execute as @e[tag=ct_condemned,tag=!ct_leaving] run attribute @s minecraft:scale base set 0.07");
-		assertTrue(small >= 0 && small < whisked, "made too small to see first");
-		// When the props are cleared away, whoever was whisked off a moment ago is ended at once: simply killed, a
-		// figure takes a second to die, and would still be there (far overhead) when the show is over.
+		// to see, and far overhead), as the show's props are cleared away, and it with them.
 		int cleared = commands.indexOf("kill @e[tag=ct_exec]");
-		assertEquals("execute as @e[tag=ct_exec,tag=ct_leaving] run data merge entity @s {DeathTime:19s}", commands.get(cleared - 1));
+		int whisked = commands.indexOf(whiskedAtTheEnd("ct_exec"));
+		assertTrue(whisked >= 0 && whisked < cleared);
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]"), commands.firstTick(whiskedAtTheEnd("ct_exec")), "not before: it would be missing from the picture");
+		int small = commands.indexOf("execute as @e[type=minecraft:mannequin,tag=ct_exec,tag=!ct_leaving] run attribute @s minecraft:scale base set 0.07");
+		assertTrue(small >= 0 && small < whisked, "made too small to see first");
+		// It is ended there a tick later: players are told at once of a death, and see it red, but only then that it moved.
+		// (Simply killed, it would take a second to die.)
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]") + 1, commands.firstTick("kill @e[tag=ct_gone]"));
+		assertEquals("execute as @e[tag=ct_gone] run data merge entity @s {DeathTime:19s}", commands.get(commands.indexOf("kill @e[tag=ct_gone]") - 1));
 		// Marking who is leaving never complains when nobody is there (a figure that left earlier in the show).
 		assertTrue(commands.stream().noneMatch(c -> c.startsWith("tag @e[")), "every tag is given by whoever gets it");
 	}
@@ -372,12 +377,11 @@ class ShowsTest {
 		assertEquals(1, commands.matching("CustomName:\"" + Revival.BODY_REVIVED + "\"").size(), "the revived player's clip");
 		int body = commands.indexOf(commands.matching("\"ct_revive_2_body\"").getFirst());
 		assertTrue(body > commands.indexOf(soul));
-		assertEquals("ride @e[tag=ct_revive_2_body,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]", commands.get(body + 1));
+		assertEquals("ride @e[tag=ct_revive_2_body,tag=!ct_leaving,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]", commands.get(body + 1));
 		assertEquals(1, commands.matching("totem_of_undying").size());
-		int cleared = commands.indexOf("kill @e[tag=ct_revive_2]");
-		List<String> after = commands.subList(cleared, commands.size());
-		assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
-		assertTrue(after.contains("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"));
+		int cleared = commands.firstTick("kill @e[tag=ct_revive_2]");
+		assertEquals(cleared, commands.firstTick("execute as " + uuid + " unless entity @s[tag=ct_seated] run ride @s mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s2,limit=1]"));
+		assertEquals(cleared + CircleStage.UNSEEN, commands.firstTick("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
 		assertTrue(commands.stream().noneMatch(c -> c.contains("\n")), "one command per line");
 		// The angel comes down six blocks and rises away again, a small step every tick; the soul comes down five.
 		assertEquals(-6.0, steps("ct_revive_2_angel", false), 1e-6, "the angel comes down");
@@ -900,10 +904,9 @@ class ShowsTest {
 					style + ": props tagged");
 				assertEquals(1, commands.matching("summon minecraft:mannequin").stream().filter(c -> c.contains("\"ct_condemned\"")).count(),
 					style + ": one stand-in");
-				int removed = commands.indexOf("kill @e[tag=ct_exec]");
+				int removed = commands.firstTick("kill @e[tag=ct_exec]");
 				assertTrue(removed >= 0, style + " removes its props");
-				assertTrue(commands.subList(removed, commands.size()).stream().anyMatch(c -> c.startsWith(sitsDown(p(3).id()))),
-					style + " seats the player again");
+				assertEquals(removed, commands.firstTick(sitsDown(p(3).id())), style + " seats the player again");
 				assertEquals(dies ? 1 : 0, commands.matching("soul_fire_flame").size(), style + (dies ? " dies" : " survives"));
 				// Spared: a totem pops out of them and bursts, and their name turns gold, with "spared!" over it.
 				assertEquals(dies, commands.matching("totem_of_undying").isEmpty(), style + (dies ? " dies" : " survives"));
@@ -993,8 +996,7 @@ class ShowsTest {
 		// When it is over, whoever holds a seat by then sits down in it, not the player the show took from it.
 		assertEquals(List.of(sitsDown(newcomer.id()) + " @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + given + ",limit=1]"),
 			commands.seating(newcomer.id()), "whoever took over seat 3 sits down in it");
-		assertEquals(commands.firstTick("kill @e[tag=ct_exec]") + 1, commands.firstTick(sitsDown(newcomer.id())),
-			"a tick after the show is cleared away");
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]"), commands.firstTick(sitsDown(newcomer.id())), "as the show is cleared away");
 		assertEquals(List.of(), commands.matching("mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + emptied + ",limit=1]"),
 			"and nobody is sat in seat 4, emptied meanwhile");
 		for (int n = 3; n <= 4; n++) {
@@ -1040,20 +1042,19 @@ class ShowsTest {
 		for (int seat : new int[] {1, 3, 4, 5}) {
 			String summon = commands.matching("\"ct_standin_s" + seat + "\"").stream().filter(c -> c.contains("summon minecraft:mannequin")).findFirst().orElseThrow();
 			assertTrue(summon.contains("profile:{name:\"Player" + seat + "\"}"), summon);
-			assertTrue(commands.contains("ride @e[tag=ct_standin_s" + seat + ",limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat + ",limit=1]"));
+			assertTrue(commands.contains("ride @e[tag=ct_standin_s" + seat + ",tag=!ct_leaving,limit=1] mount @e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + seat + ",limit=1]"));
 		}
 		assertTrue(commands.matching("\"ct_standin_s2\"").isEmpty(), "not in the seat of the one it is about");
 
 		commands.clear();
-		ticks(Execution.END + 5);
-		// When it is over the stand-ins go (without a death scene) and everyone sits down again in their own game mode.
-		assertTrue(commands.contains(whisked("ct_standin_s1")));
+		ticks(Execution.END + CircleStage.UNSEEN + Show.GONE_AFTER);
+		// When it is over everyone sits down again at once. The others see them a moment later, in their own game mode, as
+		// their stand-in goes (without a death scene): players hear only then where the others are.
+		int over = commands.firstTick("kill @e[tag=ct_exec]");
+		assertEquals(over, commands.firstTick(sitsDown(p(1).id())));
+		assertEquals(over + CircleStage.UNSEEN, commands.firstTick("execute as " + watcher + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
+		assertEquals(over + CircleStage.UNSEEN, commands.firstTick(whisked("ct_standin_s1")));
 		assertTrue(commands.contains(gone("ct_standin_s1")));
-		assertTrue(commands.contains("execute as " + watcher + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"));
-		assertFalse(commands.seating(p(1).id()).isEmpty());
-		assertTrue(commands.indexOf("execute as @e[tag=ct_standin_s1,tag=!ct_leaving] run ride @s dismount") >= 0
-			&& commands.indexOf("execute as @e[tag=ct_standin_s1,tag=!ct_leaving] run ride @s dismount") < commands.indexOf(commands.seating(p(1).id()).getFirst()),
-			"the stand-in is out of the seat before they sit in it");
 	}
 
 	@Test

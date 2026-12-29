@@ -70,9 +70,8 @@ final class Revival extends Show {
 		drift(20, soul, -5.0, 38);
 		// A burst of light, and they sit there again, alive.
 		vanish(REVIVE_BACK - 1, soul);
-		at(REVIVE_BACK, standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), in, seat, BODY_REVIVED, REVIVE, tag, body),
-			"ride @e[tag=" + body + ",limit=1] mount " + seatOf(seat),
-			in() + "particle minecraft:totem_of_undying " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.45 90 force",
+		at(REVIVE_BACK, seated(s, seat, BODY_REVIVED, REVIVE, tag, body));
+		at(REVIVE_BACK, in() + "particle minecraft:totem_of_undying " + s.at(0, 0, 1) + " 0.3 0.6 0.3 0.45 90 force",
 			in() + "particle minecraft:end_rod " + s.at(0, 0, 1) + " 0.2 0.5 0.2 0.12 40 force",
 			in() + "playsound minecraft:item.totem.use master @a " + s.at(0, 0, 1) + " 1.5 1.1");
 		// They gasp, alive.
@@ -85,7 +84,6 @@ final class Revival extends Show {
 		at(98, in() + "particle minecraft:cloud " + xyz(beside[0], beside[1], beside[2]) + " 0.4 0.4 0.4 0.02 25 force");
 		vanish(98, angel);
 		glide(92, light, 12, 10);
-		vanish(REVIVE_END - 4, body);
 		stage.over(playing, tag);
 	}
 }

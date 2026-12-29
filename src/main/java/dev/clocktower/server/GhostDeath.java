@@ -32,7 +32,7 @@ final class GhostDeath extends NightDeath {
 
 	@Override
 	void scene(Spot s, SeatView seat, String tag, String body) {
-		at(0, seated(s, seat, BODY_NIGHT_GHOST, tag, body));
+		at(0, seated(s, seat, BODY_NIGHT_GHOST, NIGHT, tag, body));
 		String ghost = tag + "_ghost";
 		double[] foot = s.point(0, 0, 0);
 		at(0, prop(foot[0], foot[1] + 0.3, foot[2], "\"minecraft:white_stained_glass\"", -0.4, 0, -0.4, 0.8, 6.5, 0.8, 0, LIT, NIGHT, tag),

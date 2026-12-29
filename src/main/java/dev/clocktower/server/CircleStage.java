@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * The circle in the world, built from vanilla entities with commands:
@@ -370,18 +372,8 @@ public final class CircleStage implements Stage {
 	}
 
 	private void removeAll() {
-		// Body models (stand-ins, the shows' figures) and crows go without a death scene: they are whisked far overhead,
-		// out of the circle's tag, and die there a tick later. Killed where they are, each would topple over, red.
 		run("kill @e[tag=" + GONE + "]");
-		for (String type : new String[] {"minecraft:mannequin", "minecraft:parrot"}) {
-			String living = "@e[type=" + type + ",tag=" + TAG + "]";
-			run("execute as " + living + " run ride @s dismount");
-			run("execute as " + living + " run tag @s add " + GONE);
-			run("execute as " + living + " at @s run tp @s ~ ~300 ~");
-		}
-		run("execute as @e[tag=" + GONE + "] run tag @s remove " + TAG);
-		run("kill @e[tag=" + TAG + "]");
-		schedule(1, List.of("execute as @e[tag=" + GONE + "] run data merge entity @s {DeathTime:19s}", "kill @e[tag=" + GONE + "]"));
+		allGoes(TAG);
 		standIns.clear();
 		shown.keySet().removeIf(id -> !keepsLook(id));
 		shownNumbers.clear();
@@ -389,6 +381,20 @@ public final class CircleStage implements Stage {
 		shownCentre = "";
 		built = false;
 		builtSeats = List.of();
+	}
+
+	/**
+	 * Everything with this tag goes. The body models (stand-ins, the shows' figures) and the crows go without a death scene:
+	 * they are out of sight at once, and die there a tick later. Killed where they are, each would topple over, red.
+	 */
+	private void allGoes(String tag) {
+		for (String kind : new String[] {"minecraft:mannequin", "minecraft:parrot"}) {
+			Show.whiskedAway("type=" + kind + ",tag=" + tag).forEach(this::run);
+			run("execute as @e[type=" + kind + ",tag=" + tag + "] run tag @s add " + GONE);
+		}
+		run("execute as @e[tag=" + GONE + "] run tag @s remove " + tag);
+		run("kill @e[tag=" + tag + "]");
+		schedule(1, List.of("execute as @e[tag=" + GONE + "] run data merge entity @s {DeathTime:19s}", "kill @e[tag=" + GONE + "]"));
 	}
 
 	private String cushionData(SeatView seat) {
@@ -498,35 +504,35 @@ public final class CircleStage implements Stage {
 			return;
 		}
 		for (SeatView seat : seats) {
-			int index = builtSeats.indexOf(seat.seatId());
-			if (seat.player() == null || index < 0 || pendingSeats.containsKey(seat.seatId())) {
-				continue; // offline, not in the circle, or watching a show
+			// (Not who is offline, who isn't in the circle, or who watches a show; nor who is back in the middle of one: a
+			// stand-in sits in their chair.)
+			if (seat.player() != null && builtSeats.contains(seat.seatId()) && !pendingSeats.containsKey(seat.seatId()) && !away.contains(seat.seatId())) {
+				sitDown(seat);
 			}
-			double[] place = seatPlace(index, builtSeats.size());
-			double[] p = {place[0], place[2]};
-			String player = seat.player().toString();
-			String seatEntity = "@e[type=minecraft:cushion,tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId() + ",limit=1]";
-			String standing = "execute as " + player + " unless entity @s[tag=ct_seated] ";
-			run("tag " + player + " remove ct_seated");
-			run("execute as " + seatEntity + " on passengers run tag @s add ct_seated");
-			run(standing + "run ride @s dismount");
-			run(standing + "in " + settings.circle().dimension() + " run tp @s " + num(p[0]) + " "
-				+ num(place[1] + CUSHION_HEIGHT) + " " + num(p[1]) + " " + num(facingCentre(index, builtSeats.size())) + " 0");
-			run(standing + "run ride @s mount " + seatEntity);
 		}
 	}
 
 	private void seat(SeatView seat) {
-		int count = builtSeats.size();
-		int index = builtSeats.indexOf(seat.seatId());
-		if (index < 0) {
+		if (!builtSeats.contains(seat.seatId())) {
 			return;
 		}
+		if (playing.stream().noneMatch(show -> show.unseen.contains(seat.player()))) {
+			// Someone who left during a show comes back as a spectator: they get their game mode back before they sit. And
+			// whoever takes a seat during one is seen in it from now on: the stand-in that sat there makes room.
+			Show.fromSpectator(seat.player()).forEach(this::run);
+			away.remove(seat.seatId());
+			takeStandIn(seat.seatId());
+		}
+		sitDown(seat);
+	}
+
+	/** They sit down on their own cushion, whatever their game mode. */
+	private void sitDown(SeatView seat) {
+		int count = builtSeats.size();
+		int index = builtSeats.indexOf(seat.seatId());
 		double[] place = seatPlace(index, count);
 		double[] p = {place[0], place[2]};
 		String player = seat.player().toString();
-		// Someone who left during a show comes back as a spectator: they get their game mode back before they sit.
-		Show.fromSpectator(seat.player()).forEach(this::run);
 		// Whoever sits on their own cushion already stays as they are: nobody is made to get up and sit down again
 		// (the view would jump, and "press Shift to get up" would be said again).
 		String seatEntity = "@e[type=minecraft:cushion,tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId() + ",limit=1]";
@@ -694,10 +700,13 @@ public final class CircleStage implements Stage {
 		private final long ends;
 		/** Its audience in the circle's order, with what puts each one where it wants them (null: the seat it is about). */
 		private final Map<Integer, List<String>> seats = new LinkedHashMap<>();
-		/** The seats whose players it took: each is sat in again a tick after it ends, unless another show has it. */
+		/** The seats whose players it took: each is back in their own as it ends, unless another show has them. */
 		private final List<Integer> taken = new ArrayList<>();
 		/** The seats of the players it has its own figure of: none of them gets a stand-in. */
 		private final Set<Integer> figures = new HashSet<>();
+		/** Once it has ended, whoever it took and isn't seen again yet; and the seats those of them are in who sat down again. */
+		private final Set<UUID> unseen = new LinkedHashSet<>();
+		private final Set<Integer> unseenIn = new HashSet<>();
 		/** The tag of whatever it puts in the world, which goes at its end ({@link CircleStage#over}). */
 		private String props;
 		private boolean holdsLook;
@@ -712,6 +721,8 @@ public final class CircleStage implements Stage {
 
 	/** The shows playing, in the order they were handed over. */
 	private final List<Playing> playing = new ArrayList<>();
+	/** The seats whose players are away: a show has taken them where it wants them, and none has let them go since. */
+	private final Set<Integer> away = new HashSet<>();
 	/** The seats a stand-in sits in at this moment. */
 	private final Set<Integer> standIns = new HashSet<>();
 	/** Whether who is in a show has changed since the controller last asked. */
@@ -734,11 +745,6 @@ public final class CircleStage implements Stage {
 		return changed;
 	}
 
-	/** Whether this seat's player watches a show, now or soon: a spectator, with a stand-in in their seat. */
-	boolean watching(int seatId) {
-		return playing.stream().anyMatch(show -> !show.ended && show.seats.get(seatId) != null);
-	}
-
 	/** Whether a show about this seat hasn't reached the moment that changes it: the seat keeps the look it has. */
 	boolean keepsLook(int seatId) {
 		return playing.stream().anyMatch(show -> show.holdsLook && show.about.seatId() == seatId);
@@ -747,9 +753,9 @@ public final class CircleStage implements Stage {
 	/**
 	 * A show about this seat plays from {@code from} ticks from now until {@code until}: its player watches it from
 	 * where {@code place} puts them, with no stand-in in their seat (the show has its own figure of them), and so does
-	 * the circle ({@link #audience}); a tick after it ends, the seats it took are sat in again. Until {@code keepsLook} the
-	 * seat keeps the look it had (its cushion's colour, the pad on its chair, its label): nobody reads off a cushion what
-	 * the show hasn't got to yet.
+	 * the circle ({@link #audience}); as it ends they are all back in their seats, and a moment later everyone sees them
+	 * there. Until {@code keepsLook} the seat keeps the look it had (its cushion's colour, the pad on its chair, its label):
+	 * nobody reads off a cushion what the show hasn't got to yet.
 	 */
 	Playing begins(SeatView about, int from, int until, int keepsLook, Function<SeatView, List<String>> place) {
 		Playing show = audience(new Playing(about, now + until), from, place);
@@ -757,7 +763,7 @@ public final class CircleStage implements Stage {
 		take(show, about);
 		schedule(from, place.apply(about));
 		cue(until, () -> ended(show));
-		cue(until + 1, () -> reseated(show));
+		cue(until + UNSEEN, () -> seenAgain(show));
 		if (built && shown.containsKey(id)) {
 			SeatView is = shown.get(id);
 			SeatView was = lookBefore.get(id);
@@ -840,7 +846,7 @@ public final class CircleStage implements Stage {
 	void over(Playing show, String props) {
 		show.props = props;
 		cue((int) (show.ends - now), () -> {
-			Show.clearAway(props).forEach(this::run);
+			allGoes(props);
 			clock.inSight(true);
 			if (playing.stream().noneMatch(other -> !other.ended && other.about != null && other.about.seatId() == show.about.seatId())) {
 				run(Show.seatLabel(show.about, true));
@@ -856,6 +862,7 @@ public final class CircleStage implements Stage {
 	/** A show begins: the seat it is about loses its stand-in, and everyone else is put where it wants them, a stand-in in their seat. */
 	private void begun(Playing show) {
 		show.begun = true;
+		away.addAll(show.seats.keySet());
 		show.seats.forEach((id, place) -> {
 			if (place == null) {
 				show.figures.add(id);
@@ -867,18 +874,44 @@ public final class CircleStage implements Stage {
 		});
 	}
 
-	/** A show ends: the seat it was about takes a stand-in if its player watches another, and a stand-in goes once its player watches none. */
+	/**
+	 * How long after a show its audience still isn't seen. A player's game takes a moment to hear where the others have
+	 * gone, and would draw them all where the show's camera was until then.
+	 */
+	static final int UNSEEN = 3;
+
+	/**
+	 * A show ends, and its things go. In that same moment whoever it took is back in their own place and looks out of their
+	 * own eyes, unless another show has them. For a moment they are spectators still, whom nobody sees, and whoever sat down
+	 * in their seat again has a stand-in there.
+	 */
 	private void ended(Playing show) {
 		show.ended = true;
-		show.seats.forEach((id, place) -> {
-			if (place == null) {
-				show.figures.remove(id);
-				putStandIn(id);
-			} else if (!watching(id)) {
-				takeStandIn(id);
+		show.figures.clear();
+		for (int seatId : show.taken) {
+			if (playing.stream().noneMatch(other -> !other.ended && other.taken.contains(seatId))) {
+				SeatView seat = pendingSeats.remove(seatId);
+				show.unseen.add(seat.player());
+				if (backInPlace(seat)) {
+					show.unseenIn.add(seatId);
+				}
 			}
-		});
+		}
+		away.removeIf(id -> playing.stream().noneMatch(other -> !other.ended && other.seats.containsKey(id)));
+		show.seats.keySet().forEach(this::standInOrNone);
 		audienceChanged |= !show.seats.isEmpty();
+	}
+
+	/** A moment after a show ended whoever it took is seen again, in their own game mode, unless another show has them by now. */
+	private void seenAgain(Playing show) {
+		playing.remove(show);
+		show.unseen.stream().filter(player -> !awayInAShow(player)).forEach(player -> Show.fromSpectator(player).forEach(this::run));
+		show.unseenIn.forEach(this::standInOrNone);
+	}
+
+	/** Whether a show has this player: one that is still to begin takes them only then. */
+	private boolean awayInAShow(UUID player) {
+		return pendingSeats.values().stream().anyMatch(seat -> player.equals(seat.player()) && away.contains(seat.seatId()));
 	}
 
 	/** A show has reached the moment that changes its seat: the seat takes the look it has now, unless another show holds it. */
@@ -890,38 +923,45 @@ public final class CircleStage implements Stage {
 	}
 
 	/**
-	 * A tick after a show ended: whoever it took sits down again, or goes home after everyone, unless another show has
-	 * them. In a seat that changed hands while it played, whoever holds it by then sits down instead.
+	 * Whoever a show took from this seat sits down in it again (true), or goes home after everyone. In a seat that changed
+	 * hands while it played, whoever holds it by then sits down instead.
 	 */
-	private void reseated(Playing show) {
-		playing.remove(show);
-		for (int seatId : show.taken) {
-			if (playing.stream().anyMatch(other -> other.taken.contains(seatId))) {
-				continue;
-			}
-			SeatView seat = pendingSeats.remove(seatId);
-			int index = builtSeats.indexOf(seatId);
-			SeatView holds = index < 0 ? null : lastView.seats().get(index);
-			Settings.Pos home = atHome && index >= 0 ? settings.circle().home(index) : null;
-			if (holds != null && !seat.player().equals(holds.player())) {
-				// The seat is someone else's by then, or nobody's (given to a substitute, emptied, its player gone from the
-				// server): whoever the show took gets their game mode back where they are, and whoever holds it sits down.
-				// Nobody is sent to its home: who takes a seat while everyone is at home is sent there at once.
-				Show.fromSpectator(seat.player()).forEach(this::run);
-				if (holds.player() != null && home == null) {
-					seat(holds);
-				}
-			} else if (home != null) {
-				// Everyone went home while they watched: they follow, rather than sit in the circle alone.
-				Show.fromSpectator(seat.player()).forEach(this::run);
-				run(in() + "tp " + seat.player() + " " + spot(home));
-			} else if (built && index >= 0) {
-				seat(seat);
-			} else {
-				// Their seat is gone (they left the game during the show): no cushion, but still their game mode.
-				Show.fromSpectator(seat.player()).forEach(this::run);
-			}
+	private boolean backInPlace(SeatView seat) {
+		int index = builtSeats.indexOf(seat.seatId());
+		if (!built || index < 0) {
+			// Their seat is gone (they left the game during the show): there is no cushion for them.
+			return false;
 		}
+		SeatView holds = lastView.seats().get(index);
+		Settings.Pos home = atHome ? settings.circle().home(index) : null;
+		if (!seat.player().equals(holds.player())) {
+			// The seat is someone else's by then, or nobody's (given to a substitute, emptied, its player gone from the
+			// server): whoever the show took stays where they are, and whoever holds it sits down. Nobody is sent to its home:
+			// who takes a seat while everyone is at home is sent there at once.
+			if (holds.player() != null && home == null) {
+				seat(holds);
+			}
+			return false;
+		}
+		if (home != null) {
+			// Everyone went home while they watched: they follow, rather than sit in the circle alone.
+			run(in() + "tp " + seat.player() + " " + spot(home));
+			return false;
+		}
+		sitDown(seat);
+		return true;
+	}
+
+	/** The circle goes while a show has them: they are left where their chair was, or at home with everyone. */
+	private void upFromTheirChair(SeatView seat) {
+		int index = builtSeats.indexOf(seat.seatId());
+		if (!built || index < 0 || !seat.player().equals(lastView.seats().get(index).player())) {
+			return;
+		}
+		Settings.Pos home = atHome ? settings.circle().home(index) : null;
+		double[] place = seatPlace(index, builtSeats.size());
+		run(in() + "tp " + seat.player() + " " + (home != null ? spot(home)
+			: num(place[0]) + " " + num(place[1]) + " " + num(place[2]) + " " + num(facingCentre(index, builtSeats.size())) + " 0"));
 	}
 
 	/** The seats of the circle whose players are here to watch a show: every seat with a player in it. */
@@ -932,13 +972,26 @@ public final class CircleStage implements Stage {
 		return lastView.seats().stream().filter(seat -> seat.player() != null && builtSeats.contains(seat.seatId())).toList();
 	}
 
-	/** Sits a stand-in in a seat whose player is watching a show, unless one is there or a show has its own figure of them. */
+	/** Whether a stand-in is wanted in this seat: its player is away, or was a moment ago and isn't seen in it yet. */
+	private boolean wantsStandIn(int seatId) {
+		return away.contains(seatId) || playing.stream().anyMatch(show -> show.unseenIn.contains(seatId));
+	}
+
+	/** Sits a stand-in in a seat that wants one, unless one is there or a show has its own figure of its player. */
 	private void putStandIn(int seatId) {
 		SeatView seat = shown.get(seatId);
-		if (seat == null || !built || !watching(seatId) || playing.stream().anyMatch(show -> show.figures.contains(seatId)) || !standIns.add(seatId)) {
+		if (seat == null || !built || !wantsStandIn(seatId) || playing.stream().anyMatch(show -> show.figures.contains(seatId)) || !standIns.add(seatId)) {
 			return;
 		}
 		new Show(this, 0).standInFor(seat).forEach(this::run);
+	}
+
+	private void standInOrNone(int seatId) {
+		if (wantsStandIn(seatId)) {
+			putStandIn(seatId);
+		} else {
+			takeStandIn(seatId);
+		}
 	}
 
 	/** Takes a seat's stand-in away without a death scene: out of sight at once, and gone a few ticks later. */
@@ -1107,10 +1160,11 @@ public final class CircleStage implements Stage {
 
 	@Override
 	public void clear() {
-		// Every show still playing is cut: whoever was watching one gets their game mode back.
-		for (SeatView seat : pendingSeats.values()) {
-			Show.fromSpectator(seat.player()).forEach(this::run);
-		}
+		// Every show still playing is cut: whoever was watching one stands where their chair was, as everyone does when the
+		// circle goes (all of them looked out of the same spot), and gets their game mode back.
+		pendingSeats.values().forEach(this::upFromTheirChair);
+		Stream.concat(pendingSeats.values().stream().map(SeatView::player), playing.stream().flatMap(show -> show.unseen.stream())).distinct()
+			.forEach(player -> Show.fromSpectator(player).forEach(this::run));
 		scheduled.clear();
 		withTheView.clear();
 		endWaits.clear();
@@ -1120,6 +1174,7 @@ public final class CircleStage implements Stage {
 		clock.showsCut();
 		pendingSeats.clear();
 		playing.clear();
+		away.clear();
 		holders.clear();
 		removeAll();
 		audienceChanged = true;
@@ -1133,7 +1188,7 @@ public final class CircleStage implements Stage {
 	 */
 	@Override
 	public void playerJoined(UUID player) {
-		if (pendingSeats.values().stream().noneMatch(seat -> player.equals(seat.player()))) {
+		if (!awayInAShow(player)) {
 			Show.fromSpectator(player).forEach(this::run);
 		}
 	}

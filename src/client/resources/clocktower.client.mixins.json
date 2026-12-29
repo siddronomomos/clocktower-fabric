@@ -11,6 +11,7 @@
 		"LyingDownMixin",
 		"SharedCameraMixin",
 		"ShowLensMixin",
+		"SkinAtOnceMixin",
 		"SoulCapeMixin",
 		"SoulTintMixin"
 	],

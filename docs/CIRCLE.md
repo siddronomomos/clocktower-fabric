@@ -34,13 +34,14 @@ stays there for the next games, whoever runs them. Press it again to move the ci
   timer, the nominee or the vote count. While a show plays (an execution at the centre, a death in the night, a
   revival, the end of the game), the clock and its text are out of sight; they come back when the last show playing
   is over.
-- **Everyone watches a show as a spectator** (an execution, a death in the night, a revival, the end of the game):
-  they see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere
-  else. A **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. When the show
-  is over they sit down again in their own game mode. Nobody at home is fetched to watch but the player the show is
-  about, who watches it alone, then goes home again (or sits down, if their seat has no home spot); for the end of the
-  game, everyone is. See [ANIMATIONS.md](ANIMATIONS.md).
-- When the game is closed, the circle is removed.
+- **Everyone watches a show as a spectator** (an execution, a death in the night, a revival, the end of the game): they
+  see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere else. A
+  **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. As the show ends they are
+  back in their seat, and a moment later in their own game mode. Nobody at home is fetched to watch but the player the
+  show is about, who watches it alone, then goes home again (or sits down, if their seat has no home spot); for the end
+  of the game, everyone is. See [ANIMATIONS.md](ANIMATIONS.md).
+- When the game is closed, the circle is removed, and everyone stands where their chair was, even if a show was still
+  playing.
 
 ## Any map: seats and homes where you want them
 

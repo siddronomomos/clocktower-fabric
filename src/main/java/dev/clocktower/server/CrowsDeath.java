@@ -25,7 +25,7 @@ final class CrowsDeath extends NightDeath {
 
 	@Override
 	void scene(Spot s, SeatView seat, String tag, String body) {
-		at(0, seated(s, seat, BODY_NIGHT_CROWS, tag, body));
+		at(0, seated(s, seat, BODY_NIGHT_CROWS, NIGHT, tag, body));
 		int crows = 3;
 		String flock = tag + "_crows";
 		List<String> start = new ArrayList<>();

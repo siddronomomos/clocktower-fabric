@@ -129,14 +129,14 @@ their skin. It is the stand-in that is beheaded, hanged, drowned, burnt or flatt
 
 - While the show runs, the real player is in **spectator mode**, at the show's camera with everyone else (see
   [Everyone watches](#everyone-watches)). They can fly around and watch their own death from anywhere.
-- When it ends, the stand-in is gone, the player gets back the game mode they had (survival, adventure or creative),
-  and is sat on their cushion again. If the Storyteller sent everyone home while it played, they go to their home
+- As it ends the player is back on their own cushion, and a moment later in the game mode they had (survival, adventure
+  or creative), their stand-in gone. If the Storyteller sent everyone home while it played, they go to their home
   instead, like everyone else.
 - Nobody is left a spectator by accident. If the game is closed in the middle of a show, everyone watching gets their
   game mode back at once. Someone who left the server during their show gets it back when they join again, whatever
-  happened to the game meanwhile. Someone whose seat was emptied or given to a substitute during a show gets it back
-  when the show ends, where they are, and it is whoever holds the seat by then who is sat on its cushion (nobody is, if
-  everyone was sent home and the seat has a home). A player who was already a spectator stays one.
+  happened to the game meanwhile. Someone whose seat was emptied or given to a substitute during a show gets it back a
+  moment after the show ends, where they are, and it is whoever holds the seat by then who is sat on its cushion (nobody
+  is, if everyone was sent home and the seat has a home). A player who was already a spectator stays one.
 - Other players can't hurt the stand-in or push it about, so nobody ends a show early with their fists.
 - An offline player's stand-in still plays its part. A name Minecraft can't look a skin up for gets the default skin.
 
@@ -157,6 +157,11 @@ They are spectators: free to fly off and look from anywhere else (a cut brings t
 the game they are only turned, never moved, but for their own reveal). With the mod, spectators aren't drawn to each
 other, so nobody sees the faint heads of the others round their own eyes. Someone who is a spectator of their own
 accord, and not for a show, is left where they are.
+
+**A show ends with a clean cut.** In the same tick as its things go, everyone looks out of their own eyes again, in
+their own seat. For three ticks more the others see the stand-in there, not yet the player: a player's game takes a
+moment to hear where the others have gone, and would draw them all where the camera was. (Nobody is drawn a figure they
+are inside of, their own stand-in least of all.) When another show follows, they go from one to the next.
 
 **The show's lens.** Every show is staged for one field of view, Minecraft's *Normal* (70): that is how close its
 camera stands, and what it keeps out of the picture. With a wider one the show would be small in the middle of the

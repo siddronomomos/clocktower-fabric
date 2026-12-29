@@ -544,10 +544,10 @@ class CircleAndClockTest {
 		assertEquals(1, commands.summons("ct_pool").size());
 		assertTrue(commands.contains(gone("ct_executioner")));
 		assertTrue(commands.matching("soul_fire_flame").size() == 1, "they died");
-		int cageRemoved = commands.indexOf("kill @e[tag=ct_exec]");
-		List<String> after = commands.subList(cageRemoved, commands.size());
-		assertTrue(after.contains("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"), "their game mode back");
-		assertTrue(after.stream().anyMatch(c -> c.startsWith(sitsDown(p(2).id()))), "back to their cushion");
+		int cleared = commands.firstTick("kill @e[tag=ct_exec]");
+		assertEquals(cleared, commands.firstTick(sitsDown(p(2).id())), "back on their cushion");
+		assertEquals(cleared + CircleStage.UNSEEN, commands.firstTick("execute as " + uuid + " if entity @s[tag=ct_gm_adventure] run gamemode adventure @s"),
+			"and seen there, in their own game mode");
 	}
 
 	@Test

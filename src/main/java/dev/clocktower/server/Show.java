@@ -210,6 +210,19 @@ class Show {
 		return standInPosed("", pos, yaw, seat, clip, tags);
 	}
 
+	/** How much lower than what it sits on a figure's feet are, as Minecraft sits it there. */
+	private static final double FEET_LOWER = 0.6;
+
+	/**
+	 * The player's stand-in, sat on their own cushion, acting a part (its {@code clip}). The last of its tags is its own. It
+	 * appears where it sits: the players hear that it rides the cushion only a tick later.
+	 */
+	List<String> seated(Spot s, SeatView seat, String clip, String... tags) {
+		return List.of(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT - FEET_LOWER), s.facingIn(), seat, clip, tags),
+			// (Not one from a moment ago that is on its way out of the world: it still has the tag.)
+			"ride @e[tag=" + tags[tags.length - 1] + ",tag=!" + LEAVING + ",limit=1] mount " + seatOf(seat));
+	}
+
 	/** A stand-in that lies down from the moment it appears: in the pose "swimming" (face down) or "sleeping" (on its back). */
 	String standInLying(String pose, String pos, float yaw, SeatView seat, String clip, String... tags) {
 		return standInPosed("pose:\"" + pose + "\",", pos, yaw, seat, clip, tags);
@@ -293,20 +306,18 @@ class Show {
 
 	/** What takes the figures with a tag out of sight at once: too small to see, and far overhead. */
 	static List<String> whiskAway(String tag) {
-		String who = "execute as @e[tag=" + tag + ",tag=!" + LEAVING + "] ";
+		return whiskedAway("tag=" + tag);
+	}
+
+	/** The same for the figures a selector's arguments say. */
+	static List<String> whiskedAway(String figures) {
+		String who = "execute as @e[" + figures + ",tag=!" + LEAVING + "] ";
 		return List.of(who + "run ride @s dismount",
 			who + "run attribute @s minecraft:scale base set " + num(TINY),
 			who + "at @s run tp @s ~ ~300 ~",
+			// (Something of its data written has Minecraft tell the players all this in the same tick, not up to two later.)
+			who + "run data merge entity @s {Silent:1b}",
 			who + "run tag @s add " + LEAVING);
-	}
-
-	/**
-	 * What clears a show away: everything with its tag goes. Whichever of its figures was whisked away a moment ago is
-	 * ended at once, where it is (out of sight): simply killed, a figure takes a second to die, and is still there
-	 * meanwhile.
-	 */
-	static List<String> clearAway(String tag) {
-		return List.of("execute as @e[tag=" + tag + ",tag=" + LEAVING + "] run data merge entity @s {DeathTime:19s}", "kill @e[tag=" + tag + "]");
 	}
 
 	/** What ends the figures that were whisked away: they die at once, unseen (their dying is set to its last moment). */
@@ -416,9 +427,7 @@ class Show {
 		if (s == null) {
 			return List.of();
 		}
-		String tag = CircleStage.standInTag(seat.seatId());
-		return List.of(standIn(s.at(0, 0, CircleStage.CUSHION_HEIGHT), s.facingIn(), seat, BODY_WATCH, STAND_IN, tag),
-			"ride @e[tag=" + tag + ",limit=1] mount " + seatOf(seat));
+		return seated(s, seat, BODY_WATCH, STAND_IN, CircleStage.standInTag(seat.seatId()));
 	}
 
 	// ================================================================ props

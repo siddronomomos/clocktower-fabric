@@ -40,7 +40,7 @@ final class ReaperDeath extends NightDeath {
 
 	@Override
 	void scene(Spot s, SeatView seat, String tag, String body) {
-		at(0, seated(s, seat, BODY_NIGHT_REAPER, tag, body));
+		at(0, seated(s, seat, BODY_NIGHT_REAPER, NIGHT, tag, body));
 		String reaper = tag + "_reaper";
 		at(0,
 			figure(s.at(REAPER_BEHIND, 0, -2), s.facingIn(), "reaper", CircleStage.REAPER_NAME, SCYTHE, NIGHT, tag, reaper),

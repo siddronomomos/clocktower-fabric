@@ -8,8 +8,13 @@ import dev.clocktower.server.Stage.Scene;
 import dev.clocktower.server.Stage.SeatView;
 import dev.clocktower.server.Stage.View;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -25,7 +30,7 @@ class ShowsPlayingTest {
 	private static final String BELL = "playsound minecraft:block.bell.resonate";
 	private final Commands commands = new Commands();
 	private CircleStage circle;
-	private Stage stage;
+	private RecordingStage stage;
 	/** The tick in which the scenes were last handed over: a show that begins at once plays from the next one. */
 	private int handedOver;
 
@@ -136,11 +141,13 @@ class ShowsPlayingTest {
 		assertFalse(stage.audienceChanged(), "and is told so once");
 		for (int id = 1; id <= 7; id++) {
 			assertTrue(stage.inAShow(id), "seat " + id);
-			assertEquals(id != 2, circle.watching(id), "a stand-in in every seat but the condemned's: seat " + id);
 		}
 		assertTrue(circle.keepsLook(2));
 
 		tickUntil(from);
+		for (int id = 1; id <= 7; id++) {
+			assertEquals(id == 2 ? 0 : 1, commands.summons(CircleStage.standInTag(id)).size(), "a stand-in in every seat but the condemned's: seat " + id);
+		}
 		assertEquals(from, commands.firstTick(spectator(2)), "the condemned watches it from its camera too");
 		assertEquals(from, commands.firstTick(spectator(1)), "as everyone else does");
 		assertEquals(from, commands.firstTick(CLOCK_HIDDEN), "the voting clock goes out of sight");
@@ -157,22 +164,92 @@ class ShowsPlayingTest {
 		for (int id = 1; id <= 7; id++) {
 			assertTrue(stage.inAShow(id), "seat " + id);
 		}
+		assertEquals(List.of(), seated(), "nobody sits down while it plays");
 		tickUntil(end);
 		for (int id = 1; id <= 7; id++) {
 			assertFalse(stage.inAShow(id), "seat " + id);
-			assertFalse(circle.watching(id), "seat " + id);
 		}
 		assertTrue(stage.audienceChanged(), "everyone is told it is over");
 		assertEquals(end, commands.firstTick("kill @e[tag=" + Execution.EXEC + "]"), "its props go");
 		assertEquals(end, commands.firstTick(nameOver(2, true)), "the name over the seat is back");
 		assertEquals(end, commands.firstTick(CLOCK_BACK), "and so is the clock");
-		assertEquals(List.of(), seated(), "nobody sits down while it is cleared away");
-		tickUntil(end + 1);
-		assertEquals(List.of(1, 2, 3, 4, 5, 6, 7), seated().stream().sorted().toList(), "a tick later everyone sits down, each once");
-		commands.clear();
-		stage.seatEveryone(seats(2));
+		assertEquals(List.of(1, 2, 3, 4, 5, 6, 7), seated().stream().sorted().toList(), "and everyone sits down, each once");
+		assertEquals(end, commands.firstTick(standInSummoned(2)), "a stand-in in the condemned's seat now too");
+		tickUntil(end + CircleStage.UNSEEN - 1);
 		for (int id = 1; id <= 7; id++) {
-			assertFalse(commands.seating(player(id)).isEmpty(), "the show has let go of them: seat " + id);
+			assertEquals(List.of(), commands.matching(ownGameMode(id)), "still unseen there: seat " + id);
+			assertEquals(List.of(), commands.matching(whisked(CircleStage.standInTag(id))), "their stand-in still in their place: seat " + id);
+		}
+		tickUntil(end + CircleStage.UNSEEN);
+		for (int id = 1; id <= 7; id++) {
+			assertEquals(end + CircleStage.UNSEEN, commands.firstTick(ownGameMode(id)), "seen again: seat " + id);
+			assertEquals(end + CircleStage.UNSEEN, commands.firstTick(whisked(CircleStage.standInTag(id))), "and their stand-in makes room: seat " + id);
+		}
+	}
+
+	@Test
+	void closedAMomentAfterAShowNobodyIsLeftASpectator() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + Execution.END + 1);
+		commands.clear();
+		stage.clear();
+		for (int id = 1; id <= 7; id++) {
+			assertFalse(commands.matching(ownGameMode(id)).isEmpty(), "seat " + id);
+		}
+	}
+
+	@Test
+	void closedDuringAShowEveryoneStandsWhereTheirChairWas() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 40);
+		assertTheClosedGameLeavesEveryoneInTheirOwnPlace();
+	}
+
+	@Test
+	void closedAfterTheEndHasBeenShownEveryoneStandsWhereTheirChairWas() {
+		place(PLACED, seats());
+		tickUntil(3);
+		stage.revealBegins(seats(), List.of());
+		tickUntil(200);
+		assertTheClosedGameLeavesEveryoneInTheirOwnPlace();
+	}
+
+	private void assertTheClosedGameLeavesEveryoneInTheirOwnPlace() {
+		commands.clear();
+		stage.clear();
+		Set<String> places = new HashSet<>();
+		for (int id = 1; id <= 7; id++) {
+			List<String> put = commands.matching("tp " + player(id) + " ");
+			assertEquals(1, put.size(), "seat " + id);
+			places.add(put.getFirst().substring(put.getFirst().indexOf("tp ") + 40));
+			assertEquals(List.of(), commands.seating(player(id)), "there is no chair to sit in any more: seat " + id);
+			assertFalse(commands.matching(ownGameMode(id)).isEmpty(), "seat " + id);
+		}
+		assertEquals(7, places.size(), "each in a place of their own: " + places);
+	}
+
+	@Test
+	void takenByANewShowAMomentAfterTheLastTheyStaySpectators() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(2), executed(2, ExecutionStyle.AXE));
+		int end = handedOver + Execution.END;
+		tickUntil(end + 1);
+		commands.clear();
+		handOver(seats(2, 3), executed(3, ExecutionStyle.AXE));
+		int over = handedOver + Execution.END;
+		tickUntil(over - 1);
+		for (int id = 1; id <= 7; id++) {
+			assertEquals(List.of(), commands.matching(ownGameMode(id)), "nobody gets up in the middle of it: seat " + id);
+			assertEquals(id == 3 ? 1 : 0, commands.matching(whisked(CircleStage.standInTag(id))).size(), "nor does any stand-in but the condemned's: seat " + id);
+		}
+		tickUntil(over + CircleStage.UNSEEN);
+		for (int id = 1; id <= 7; id++) {
+			assertEquals(over + CircleStage.UNSEEN, commands.firstTick(ownGameMode(id)), "seat " + id);
 		}
 	}
 
@@ -194,9 +271,9 @@ class ShowsPlayingTest {
 		assertFalse(circle.keepsLook(2));
 		assertEquals(stroke, commands.firstTick(cushion(2)));
 		assertTrue(commands.matching(cushion(2)).getFirst().contains("color:\"red\""), commands.matching(cushion(2)).getFirst());
-		tickUntil(end);
+		tickUntil(end - 1);
 		assertEquals(List.of(), commands.seating(player(2)));
-		tickUntil(end + 1);
+		tickUntil(end + CircleStage.UNSEEN);
 		assertEquals(1, commands.seating(player(2)).size(), "sat down once, when both are over");
 	}
 
@@ -217,7 +294,6 @@ class ShowsPlayingTest {
 		assertEquals(lands, commands.firstTick(whisked(CircleStage.standInTag(4))), "the revealed figure takes the seat from its stand-in");
 		for (int id = 1; id <= 7; id++) {
 			assertTrue(stage.inAShow(id), "seat " + id);
-			assertTrue(circle.watching(id), "seat " + id);
 		}
 
 		commands.clear();
@@ -229,7 +305,6 @@ class ShowsPlayingTest {
 		stage.clear();
 		for (int id = 1; id <= 7; id++) {
 			assertFalse(stage.inAShow(id), "the game is closed: seat " + id);
-			assertFalse(circle.watching(id), "the game is closed: seat " + id);
 		}
 	}
 
@@ -242,15 +317,12 @@ class ShowsPlayingTest {
 		tickUntil(first + 40);
 		handOver(seats(2, 3), executed(3, ExecutionStyle.AXE));
 		int second = handedOver;
-		assertTrue(circle.watching(1) && circle.watching(2) && circle.watching(3), "Player3 still watches the first show");
-		tickUntil(second + Execution.END - 1);
-		assertTrue(circle.watching(1) && circle.watching(2));
-		assertFalse(circle.watching(3), "the second show is about Player3: no stand-in in their seat");
-		tickUntil(second + Execution.END);
-		assertFalse(circle.watching(1) || circle.watching(2));
+		tickUntil(second);
+		assertEquals(List.of(), commands.matching(whisked(CircleStage.standInTag(3))), "Player3 still watches the first show");
+		tickUntil(second + Execution.END + CircleStage.UNSEEN);
 		assertEquals(second + 1, commands.firstTick(whisked(CircleStage.standInTag(3))), "the second show's figure takes seat 3");
 		assertEquals(first + Execution.END, commands.firstTick(standInSummoned(2)), "Player2 watches the second show once theirs is over");
-		assertEquals(second + Execution.END, commands.firstTick(whisked(CircleStage.standInTag(1))), "Player1 watched both");
+		assertEquals(second + Execution.END + CircleStage.UNSEEN, commands.firstTick(whisked(CircleStage.standInTag(1))), "Player1 watched both");
 	}
 
 	@Test
@@ -265,12 +337,10 @@ class ShowsPlayingTest {
 		int from = handedOver + 1;
 		int end = handedOver + Execution.END;
 		assertTrue(stage.inAShow(6));
-		assertTrue(circle.watching(6), "nobody to fetch, but a stand-in in the seat");
 		tickUntil(from);
-		assertEquals(from, commands.firstTick(standInSummoned(6)));
+		assertEquals(from, commands.firstTick(standInSummoned(6)), "nobody to fetch, but a stand-in in the seat");
 		tickUntil(end);
 		assertEquals(end, commands.firstTick(whisked(CircleStage.standInTag(6))));
-		tickUntil(end + 1);
 		assertEquals(List.of(1, 2, 3, 4, 5, 7), seated().stream().sorted().toList(), "everyone who is there sits down, each once");
 		assertEquals(List.of(), commands.stream().filter(command -> command.contains("null")).toList());
 	}
@@ -281,9 +351,9 @@ class ShowsPlayingTest {
 		tickUntil(3);
 		handOver(seats(2, 3), executed(2, ExecutionStyle.AXE), executed(3, ExecutionStyle.GUILLOTINE));
 		int end = handedOver + Execution.END;
-		tickUntil(end);
+		tickUntil(end - 1);
 		assertEquals(List.of(), seated(), "nobody before both are over");
-		tickUntil(end + 1);
+		tickUntil(end + CircleStage.UNSEEN);
 		assertEquals(List.of(1, 2, 4, 5, 6, 7, 3), seated(),
 			"each once, by the show handed over last: those who watched it, round the circle, then the player it was about");
 	}
@@ -303,18 +373,17 @@ class ShowsPlayingTest {
 		commands.clear();
 		assertTrue(stage.audienceChanged(), "the condemned is in it");
 		for (int id = 1; id <= 7; id++) {
-			assertFalse(circle.watching(id), "seat " + id);
 			assertEquals(id == 4, stage.inAShow(id), "nobody but the condemned, who is fetched: seat " + id);
 		}
 		assertTrue(circle.keepsLook(4), "their seat keeps its look until the blow all the same");
 		tickUntil(from);
 		assertEquals(from, commands.firstTick(spectator(4)), "the condemned is fetched to watch it");
-		tickUntil(end + 1);
+		tickUntil(end + CircleStage.UNSEEN);
 		assertTrue(stage.audienceChanged(), "and is told it is over");
 		assertEquals(List.of(), commands.matching("\"" + Show.STAND_IN + "\""), "no stand-in sits in for anyone");
 		assertEquals(List.of(), seated(), "nobody is sat down in the circle");
-		assertEquals(end + 1, commands.firstTick("run tp " + player(4) + " "), "the condemned goes home after everyone");
-		assertEquals(end + 1, commands.firstTick(ownGameMode(4)), "in their own game mode");
+		assertEquals(end, commands.firstTick("run tp " + player(4) + " "), "the condemned goes home after everyone");
+		assertEquals(end + CircleStage.UNSEEN, commands.firstTick(ownGameMode(4)), "and is seen there, in their own game mode");
 	}
 
 	@Test
@@ -329,9 +398,9 @@ class ShowsPlayingTest {
 		left.remove(4);
 		stage.show(new View(left, null, ""));
 		commands.clear();
-		tickUntil(end + 1);
+		tickUntil(end + CircleStage.UNSEEN);
 		assertEquals(List.of(1, 2, 3, 4, 6, 7), seated().stream().sorted().toList(), "everyone who still has a seat sits down, each once");
-		assertEquals(end + 1, commands.firstTick(ownGameMode(5)), "no seat, but their own game mode");
+		assertEquals(end + CircleStage.UNSEEN, commands.firstTick(ownGameMode(5)), "no seat, but their own game mode");
 	}
 
 	@Test
@@ -375,7 +444,7 @@ class ShowsPlayingTest {
 		int first = handedOver + NightDeath.DAWN_PAUSE;
 		int second = first + NightDeath.EVERY;
 		commands.clear();
-		assertTrue(stage.inAShow(1) && circle.watching(1), "in both from the moment they are handed over");
+		assertTrue(stage.inAShow(1), "in both from the moment they are handed over");
 		tickUntil(first - 1);
 		assertFalse(stage.takenByAShow(1), "but where they were until the first begins");
 		tickUntil(first);
@@ -385,11 +454,11 @@ class ShowsPlayingTest {
 		assertEquals(first, commands.firstTick(spectator(1)), "the first death takes its audience when it begins, after the pause");
 		assertEquals(first, commands.firstTick(standInSummoned(5)), "Player5 among them, a stand-in in their seat");
 		assertEquals(first + ReaperDeath.REAPER_KILL, commands.firstTick(cushion(3)), "its seat looks as it did until the reaper strikes");
-		assertEquals(first + NightDeath.NIGHT_END, commands.firstTick(whisked(CircleStage.standInTag(5))),
-			"Player5's stand-in sits there until it is over: the next death is their own");
+		assertEquals(List.of(), commands.matching(whisked(CircleStage.standInTag(5))));
 		commands.clear();
 		tickUntil(second + ReaperDeath.REAPER_KILL - 1);
 		assertEquals(second, commands.firstTick(spectator(1)), "the second takes its audience when it begins");
+		assertEquals(second, commands.firstTick(whisked(CircleStage.standInTag(5))), "Player5's stand-in sits there until then: this death is their own");
 		assertEquals(List.of(), commands.matching(cushion(5)), "Player5's seat looks as it did until the reaper strikes them");
 		assertTrue(circle.keepsLook(5));
 		tickUntil(second + ReaperDeath.REAPER_KILL);
@@ -445,7 +514,7 @@ class ShowsPlayingTest {
 		assertEquals(List.of(), seated(), "nobody sits down: the end of the game has them all");
 		for (int id = 1; id <= 7; id++) {
 			assertTrue(stage.inAShow(id), "seat " + id);
-			assertTrue(circle.watching(id), "seat " + id);
+			assertEquals(List.of(), commands.matching(whisked(CircleStage.standInTag(id))), "their stand-in stays too: seat " + id);
 		}
 		commands.clear();
 		stage.clear();
@@ -469,6 +538,124 @@ class ShowsPlayingTest {
 		tickUntil(handedOver + Execution.END + 1);
 		assertEquals(1, commands.seating(substitute).size(), "whoever the second show found in the seat sits down in it");
 		assertEquals(List.of(), commands.seating(player(5)), "not whoever the first show found there");
+	}
+
+	// ------------------------------------------------------------ how every show ends
+
+	/** A kind of show: the seats as the town knows them when it is handed over, and the tag of the things that go as it ends. */
+	private record Kind(String name, List<SeatView> seats, Scene scene, String things) {
+	}
+
+	private static List<Kind> kinds() {
+		Scene lastNight = new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.CROWS), new Died(seat(5, false), NightDeathStyle.GHOST)),
+			List.of(seat(2, true)), false);
+		return List.of(new Kind("an execution", seats(), executed(2, ExecutionStyle.AXE), Execution.EXEC),
+			new Kind("a revival", seats(), new Scene.Revived(seat(2, true)), "ct_revive_2"),
+			new Kind("two deaths in the night and a revival", seats(3, 5), lastNight, "ct_revive_2"));
+	}
+
+	/** Hands a scene over in a circle of its own, with these seats. */
+	private void play(Settings settings, List<SeatView> seats, Scene scene) {
+		commands.clear();
+		place(settings, seats);
+		handOver(seats, scene);
+	}
+
+	/** Ticks until nobody is in a show any more: the tick in which the last one ended. */
+	private int tickUntilItIsOver() {
+		while (IntStream.rangeClosed(1, 8).anyMatch(stage::inAShow)) {
+			stage.tick();
+		}
+		return commands.now();
+	}
+
+	/** The square with whoever has one of these seats sitting in it, in their own game mode: no spectator and no stand-in is left. */
+	private static RecordingStage.Square justThem(List<SeatView> seats) {
+		return new RecordingStage.Square(Set.of(), sitting(seats), Set.of());
+	}
+
+	private static Map<UUID, Integer> sitting(List<SeatView> seats) {
+		return seats.stream().filter(seat -> seat.player() != null).collect(Collectors.toMap(SeatView::player, SeatView::seatId));
+	}
+
+	@Test
+	void asAnyShowEndsEveryoneIsBackInTheirSeatAndAMomentLaterTheyAreSeenThere() {
+		for (Kind kind : kinds()) {
+			play(PLACED, kind.seats(), kind.scene());
+			int over = tickUntilItIsOver();
+			assertEquals(over, commands.firstTick("kill @e[tag=" + kind.things() + "]"), kind.name() + ": its things go in that same tick");
+			for (int id = 1; id <= 7; id++) {
+				assertEquals(over, commands.firstTick(sitsDown(player(id))), kind.name() + ": nobody sits down before it, Player" + id);
+			}
+			RecordingStage.Square asItEnds = stage.square();
+			assertEquals(sitting(seats()), asItEnds.sitting(), kind.name());
+			assertEquals(sitting(seats()).keySet(), asItEnds.spectators(), kind.name() + ": nobody is seen there yet...");
+			assertEquals(Set.of(1, 2, 3, 4, 5, 6, 7), asItEnds.standIns(), kind.name() + ": ...but a stand-in in each seat");
+			tickUntil(over + CircleStage.UNSEEN - 1);
+			assertEquals(asItEnds, stage.square(), kind.name());
+			tickUntil(over + CircleStage.UNSEEN);
+			assertEquals(justThem(seats()), stage.square(), kind.name());
+		}
+	}
+
+	/** What is still there at the end of a show, by its tag, and the tag of all that goes then: taken away any earlier, it would be missing from the picture. */
+	private record ToTheEnd(Scene scene, String things, String... stay) {
+	}
+
+	@Test
+	void whatIsThereAtTheEndOfAShowIsThereToItsLastTick() {
+		List<ToTheEnd> shows = new ArrayList<>();
+		for (ExecutionStyle style : ExecutionStyle.values()) {
+			shows.add(new ToTheEnd(new Scene.Executed(seat(2, true), false, style), Execution.EXEC, Execution.CONDEMNED));
+			// (Nobody's body is left on the pyre, under the anvil or where the light has struck.)
+			if (!Set.of(ExecutionStyle.PYRE, ExecutionStyle.ANVIL, ExecutionStyle.JUDGEMENT).contains(style)) {
+				shows.add(new ToTheEnd(executed(2, style), Execution.EXEC, Execution.CONDEMNED));
+			}
+		}
+		for (NightDeathStyle style : NightDeathStyle.values()) {
+			shows.add(new ToTheEnd(new Scene.LastNight(List.of(new Died(seat(2, false), style)), List.of(), false), "ct_night_2", "ct_night_2_body"));
+		}
+		shows.add(new ToTheEnd(new Scene.Revived(seat(2, true)), "ct_revive_2", "ct_revive_2_body"));
+		for (ToTheEnd show : shows) {
+			play(PLACED, seats(), show.scene());
+			int over = tickUntilItIsOver();
+			for (String tag : show.stay()) {
+				assertEquals(1, commands.summons(tag).size(), show.scene() + ": " + tag);
+				assertEquals(List.of(), commands.stream().filter(command -> command.equals(whisked(tag)) || command.equals("kill @e[tag=" + tag + "]")).toList(),
+					show.scene().toString());
+			}
+			assertEquals(over, commands.firstTick("kill @e[tag=" + show.things() + "]"), show.scene().toString());
+		}
+	}
+
+	/** Whoever takes a seat while a show plays isn't in it: they sit there, and the stand-in in it makes room. */
+	@Test
+	void whoeverTakesASeatDuringAShowSitsThereAlone() {
+		List<SeatView> seats = with(seats(2), empty(6));
+		play(PLACED, seats, executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 30);
+		assertTrue(stage.square().standIns().contains(6));
+		takes(seat(6, true), with(seats, seat(6, true)));
+		assertFalse(stage.square().standIns().contains(6));
+		assertEquals(6, stage.square().sitting().get(player(6)));
+		tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+		assertEquals(justThem(seats()), stage.square());
+	}
+
+	/** Whoever is back in the middle of a show finds a stand-in in their chair: they are put on it once that has gone. */
+	@Test
+	void nobodyIsMadeToSitInTheirStandIn() {
+		SeatView offline = new SeatView(4, null, "Player4", true, true, false, false, null);
+		play(PLACED, with(seats(2), offline), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		stage.playerJoined(player(4));
+		changed(seats(2));
+		stage.keepSeated(seats(2));
+		assertEquals(Map.of(), stage.square().sitting(), "during nominations, say");
+		int over = tickUntilItIsOver();
+		stage.keepSeated(seats(2));
+		tickUntil(over + CircleStage.UNSEEN);
+		assertEquals(justThem(seats(2)), stage.square());
 	}
 
 	/** Whoever leaves the server gets up first: Minecraft would take along what they sit on. Whatever a show is still to tell of them makes no difference. */
@@ -517,6 +704,47 @@ class ShowsPlayingTest {
 	private List<SeatView> changed(List<SeatView> seats) {
 		stage.show(new View(seats, null, ""));
 		return seats;
+	}
+
+	/** Somebody takes a seat, and sits down in it at once. */
+	private List<SeatView> takes(SeatView newcomer, List<SeatView> seats) {
+		changed(seats);
+		sitDown(List.of(newcomer));
+		return seats;
+	}
+
+	private List<SeatView> sitDown(List<SeatView> seats) {
+		stage.seatEveryone(seats);
+		return seats;
+	}
+
+	@Test
+	void aCircleLaidAgainBeforeAnyoneIsSeenHasThemAndTheirStandInsInItAgain() {
+		play(PLACED, seats(), executed(2, ExecutionStyle.AXE));
+		int over = tickUntilItIsOver();
+		tickUntil(over + 1);
+		List<SeatView> more = new ArrayList<>(seats(2));
+		more.add(seat(8, true));
+		takes(seat(8, true), more);
+		assertEquals(new RecordingStage.Square(sitting(seats()).keySet(), sitting(more), Set.of(1, 2, 3, 4, 5, 6, 7)), stage.square(),
+			"whoever has just joined is seen at once");
+		tickUntil(over + CircleStage.UNSEEN);
+		assertEquals(justThem(more), stage.square());
+	}
+
+	@Test
+	void whoeverLeavesTheServerAsAShowEndsHasTheirOwnGameModeAsSoonAsTheyAreBack() {
+		for (int left = -1; left < CircleStage.UNSEEN; left++) {
+			for (int away : new int[] {1, 2, 60}) {
+				play(PLACED, seats(), executed(2, ExecutionStyle.AXE));
+				tickUntil(handedOver + Execution.END + left);
+				changed(with(seats(2), empty(4)));
+				tickUntil(commands.now() + away);
+				commands.clear();
+				stage.playerJoined(player(4));
+				assertFalse(commands.matching(ownGameMode(4)).isEmpty(), "gone " + left + " ticks after its end, for " + away);
+			}
+		}
 	}
 
 	// What runs in one tick runs in an order, and each kind of show has its own.
