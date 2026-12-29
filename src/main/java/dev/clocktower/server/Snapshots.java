@@ -170,10 +170,13 @@ public final class Snapshots {
 	}
 
 	private static Snapshot.GrimoireSeat grimoireSeat(Controller.Session session, Seat seat, boolean alive, boolean ghostVote) {
-		boolean misled = seat.hasRole() && !seat.shownRole().id().equals(seat.trueRole().id());
+		// (With the game over, the one who held the Chef and was the Drunk is the Drunk.)
+		boolean over = session.game.phase() == Phase.ENDED && seat.hasRole();
+		RoleDefinition is = over ? session.game.characterOf(seat) : seat.trueRole();
+		RoleDefinition had = over && !is.id().equals(seat.trueRole().id()) ? seat.trueRole() : seat.shownRole();
 		return new Snapshot.GrimoireSeat(seat.id(), seat.name(), alive, ghostVote, seat.isConnected(),
-			traveller(seat), seat.playerId(), seat.isEmpty(), seat.hasRole() ? character(seat.trueRole()) : null,
-			misled ? character(seat.shownRole()) : null, seat.team(), seat.hasRole() ? seat.knownTeam() : null,
+			traveller(seat), seat.playerId(), seat.isEmpty(), seat.hasRole() ? character(is) : null,
+			seat.hasRole() && !had.id().equals(is.id()) ? character(had) : null, seat.team(), seat.hasRole() ? seat.knownTeam() : null,
 			session.day.wantsToSpeak(seat.id()), tokens(session.game.remindersOn(seat.id())));
 	}
 
@@ -183,7 +186,8 @@ public final class Snapshots {
 		int index = session.game.seats().indexOf(seat);
 		String inside = Controller.playerUuid(seat).flatMap(session.town::insideOf).orElse(null);
 		return new Snapshot.StorytellerSeat(g.id(), g.name(), g.alive(), g.ghost(), g.connected(), g.traveller(),
-			seat.isExiled(), g.uuid(), g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(), g.hand(), g.tokens(),
+			seat.isExiled(), g.uuid(), g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(),
+			seat.hasRole() ? session.game.sideToTell(seat) : null, g.hand(), g.tokens(),
 			session.nightHelper.isAwake(seat.id()), session.nightHelper.cards(seat.id()), session.revealedSeats.contains(seat.id()),
 			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,
@@ -196,14 +200,16 @@ public final class Snapshots {
 	}
 
 	/**
-	 * After the game, a seat whose character the Storyteller has shown to everyone carries it: the character, the
-	 * alignment, and what the reminder tokens beside it say.
+	 * After the game, a seat whose character the Storyteller has shown to everyone carries it: who they truly were, the
+	 * character they held where that was another's (the Drunk's Chef), the alignment, and what the reminder tokens beside
+	 * it say.
 	 */
 	private static Snapshot.Revealed revealed(Controller.Session session, Seat seat) {
 		if (!session.revealedSeats.contains(seat.id()) || !seat.hasRole()) {
 			return null;
 		}
-		return new Snapshot.Revealed(character(seat.trueRole()), seat.team(),
+		RoleDefinition was = session.game.characterOf(seat);
+		return new Snapshot.Revealed(character(was), was.id().equals(seat.trueRole().id()) ? null : character(seat.trueRole()), seat.team(),
 			session.game.remindersOn(seat.id()).stream().map(ReminderToken::label).toList());
 	}
 

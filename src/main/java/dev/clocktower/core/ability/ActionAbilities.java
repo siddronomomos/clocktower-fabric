@@ -2,6 +2,7 @@ package dev.clocktower.core.ability;
 
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.ReminderToken;
@@ -216,8 +217,8 @@ final class ActionAbilities {
 				List<String> texts = new ArrayList<>();
 				List<Suggestion.Effect> effects = new ArrayList<>();
 				for (Seat minion : ctx.game().seats()) {
-					if (minion.isAlive() && minion.hasRole() && minion.trueRole().type() == CharacterType.MINION) {
-						texts.add(minion.name() + " (" + minion.trueRole().name() + ") becomes the " + ctx.role().name());
+					if (minion.isAlive() && minion.hasRole() && ctx.game().characterOf(minion).type() == CharacterType.MINION) {
+						texts.add(minion.name() + " (" + ctx.game().characterOf(minion).name() + ") becomes the " + ctx.role().name());
 						effects.add(new Suggestion.ChangeCharacter(minion.id(), ctx.role(), true, true));
 					}
 				}
@@ -366,6 +367,14 @@ final class ActionAbilities {
 	}
 
 	/**
+	 * The character a player hands on when two swap: who they truly are (a Philosopher, not the character they gained). But
+	 * someone who isn't to know that they are the Drunk, or the Marionette, hands on the one they hold.
+	 */
+	private static RoleDefinition handedOn(Game game, Seat seat) {
+		return game.isSecretlySomeoneElse(seat) ? seat.trueRole() : game.characterOf(seat);
+	}
+
+	/**
 	 * Moonchild, Sweetheart, Barber: once, after they die, the Storyteller enters players. The Moonchild's, chosen
 	 * aloud by day, dies that night if good; with {@code drunk}, the Sweetheart's (the Storyteller's own choice) is
 	 * drunk from then on; with {@code swap}, the two the Demon chose swap characters (the Barber's). Their step of
@@ -415,8 +424,8 @@ final class ActionAbilities {
 				}
 				if (swap) {
 					Seat other = targets.get(1);
-					RoleDefinition first = target.trueRole();
-					RoleDefinition second = other.trueRole();
+					RoleDefinition first = handedOn(ctx.game(), target);
+					RoleDefinition second = handedOn(ctx.game(), other);
 					ctx.suggest(target.name() + " becomes the " + second.name(), new Suggestion.ChangeCharacter(target.id(), second, false, true));
 					ctx.suggest(other.name() + " becomes the " + first.name(), new Suggestion.ChangeCharacter(other.id(), first, false, true));
 					return ctx.effect(target.name() + " and " + other.name() + " would swap characters.");

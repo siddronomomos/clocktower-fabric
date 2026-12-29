@@ -4,6 +4,7 @@ import dev.clocktower.core.script.Jinx;
 import dev.clocktower.core.script.Script;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,6 +48,8 @@ import java.util.stream.Stream;
 public final class Game {
 	/** Most people that can sit in the circle, including Travellers. */
 	public static final int MAX_SEATS = 20;
+
+	private static final String ALCHEMIST = "alchemist";
 
 	/** Good's win when no Demon is alive. */
 	private static final GameResult DEMON_IS_DEAD = new GameResult(Team.GOOD, "The Demon is dead.");
@@ -206,7 +209,7 @@ public final class Game {
 		Seat seat = seat(seatId);
 		requireSeatable(role);
 		seat.setRoles(role, role);
-		seat.setTeam(role.type().defaultTeam());
+		seat.setTeam(characterOf(seat).type().defaultTeam());
 		tellTeamIfUnusual(seat);
 	}
 
@@ -589,19 +592,29 @@ public final class Game {
 	// -------------------------------------------------------- reminders
 
 	/**
-	 * The character a seat truly is, for the setup's numbers, for true information (an Undertaker, a Ravenkeeper) and
-	 * for the reveal after the game: its own, or the one that is never dealt (the Drunk) whose reminder token sits
-	 * beside it. The Drunk's player holds a Townsfolk, but they are the Drunk, an Outsider. The token's character is
-	 * looked up on the script, then among the characters the server has ({@link #setKnownCharacters}).
+	 * The character a seat truly is, for the setup's numbers, for true information (an Undertaker, a Ravenkeeper) and for
+	 * the reveal after the game: its own, or the one whose "Is the ..." token sits beside it. The Drunk's player holds a
+	 * Townsfolk, but they are the Drunk, an Outsider; a Philosopher who gained the Dreamer's ability holds the Dreamer, and
+	 * is the Philosopher. The token's character is looked up on the script, then among the characters the server has
+	 * ({@link #setKnownCharacters}).
 	 */
 	public RoleDefinition characterOf(Seat seat) {
-		for (ReminderToken token : tokens) {
-			RoleDefinition source = token.seatId() == seat.id() ? characterOf(token.sourceRoleId()).orElse(null) : null;
-			if (source != null && source.neverDealt()) {
-				return source;
-			}
-		}
-		return seat.trueRole();
+		return named(seat).stream().filter(Named::holds).findFirst().map(Named::role).orElse(seat.trueRole());
+	}
+
+	/**
+	 * A token beside a player that says who they really are.
+	 *
+	 * @param holds whether that can be, with the character they hold: a token stays where it lies when that one changes
+	 */
+	private record Named(ReminderToken token, RoleDefinition role, boolean holds) {
+	}
+
+	/** The tokens beside a player that say who they really are: the ones the player isn't to know of first. */
+	private List<Named> named(Seat seat) {
+		return remindersOn(seat.id()).stream().flatMap(token -> characterOf(token.sourceRoleId()).filter(role -> role.isNamedBy(token.label()))
+			.map(role -> new Named(token, role, seat.hasRole() && canBeSecretly(role, seat.trueRole().type()))).stream())
+			.sorted(Comparator.comparing(named -> !isKeptFromThem(named.role()))).toList();
 	}
 
 	/** The character with this id: the script's, or else the server's; empty for "", a custom token's. */
@@ -611,6 +624,51 @@ public final class Game {
 
 	private String nameOf(String roleId) {
 		return characterOf(roleId).map(RoleDefinition::name).orElse(roleId);
+	}
+
+	/**
+	 * Whether someone who holds a character of this type can really be this one. (A token stays where it lies when the
+	 * character beside it changes: the Philosopher who was swapped with the Demon is no Philosopher any more.)
+	 */
+	public static boolean canBeSecretly(RoleDefinition really, CharacterType held) {
+		boolean good = held == CharacterType.TOWNSFOLK || held == CharacterType.OUTSIDER;
+		return switch (really.id()) {
+			case "philosopher", CharacterIds.MARIONETTE -> good;
+			case ALCHEMIST -> held == CharacterType.MINION;
+			default -> really.neverDealt() ? held == CharacterType.TOWNSFOLK : held != CharacterType.DEMON;
+		};
+	}
+
+	/** Whether a player who really is this character isn't to know it: the Drunk, the Marionette. */
+	private static boolean isKeptFromThem(RoleDefinition really) {
+		return really.neverDealt() || really.id().equals(CharacterIds.MARIONETTE);
+	}
+
+	/**
+	 * Whether a player given this character keeps the one they hold, with its token beside them, as they aren't to know:
+	 * the Drunk always, the Marionette where they hold a good character.
+	 */
+	public boolean isGivenAsAToken(RoleDefinition role, Seat seat) {
+		return role.neverDealt() || role.id().equals(CharacterIds.MARIONETTE) && seat.hasRole() && canBeSecretly(role, seat.trueRole().type());
+	}
+
+	/** A token beside a player that says they are really someone else, whether or not that can still be; what it says. */
+	public Optional<String> tokenNamingThem(int seatId) {
+		return named(seat(seatId)).stream().map(named -> named.token().label()).findFirst();
+	}
+
+	/** Whether a player is really someone else than they think, by a token beside them, and isn't to be told. */
+	public boolean isSecretlySomeoneElse(Seat seat) {
+		return seat.hasRole() && !characterOf(seat).id().equals(seat.trueRole().id()) && isKeptFromThem(characterOf(seat));
+	}
+
+	/**
+	 * The side a player may be told they are on: theirs. But with the side of someone they aren't to know they are (an evil
+	 * Marionette), it is the one that goes with the character they hold. A Drunk who has turned evil may know it.
+	 */
+	public Team sideToTell(Seat seat) {
+		return isSecretlySomeoneElse(seat) && seat.team() == characterOf(seat).type().defaultTeam() ? seat.trueRole().type().defaultTeam()
+			: seat.team();
 	}
 
 	/**
@@ -624,24 +682,56 @@ public final class Game {
 	}
 
 	/**
-	 * Puts the reminder token of a character that is never dealt (the Drunk) beside a seat, saying what that
-	 * character's own token says. The token breaks their ability, and they keep the character they hold. Any other
-	 * token of that character goes, however it was placed: there is one at a time.
+	 * Puts the reminder token of a character a player isn't to know they are (the Drunk, the Marionette) beside a seat,
+	 * saying what that character's own token says. The token breaks their ability, and they keep the character they hold.
+	 * Any other token of that character goes, however it was placed: there is one at a time.
 	 */
 	public ReminderToken makeSecretly(int seatId, RoleDefinition role) {
 		// The new token goes down first: if it is refused, the old one is still there.
-		ReminderToken token = placeReminder(role.id(), secretLabel(role), seatId, TokenEffect.DRUNK);
-		tokens.removeIf(older -> older.id() != token.id() && older.sourceRoleId().equals(role.id()));
+		String label = secretLabel(role);
+		ReminderToken token = placeReminder(role.id(), label, seatId, role.neverDealt() ? TokenEffect.DRUNK : TokenWords.effect(label, role.id()));
+		tokens.stream().filter(older -> older.id() != token.id() && older.sourceRoleId().equals(role.id())).map(ReminderToken::id).toList()
+			.forEach(this::removeReminder);
 		return token;
 	}
 
 	/**
-	 * What the token of a character that is never dealt says: its own token that names the drunkenness, or "Is the"
-	 * and its name.
+	 * Takes off the tokens that say a player is really someone else, as they are about to become another character for good
+	 * (a Pit-Hag's doing). A Philosopher's own, laid down just before their new character, stays.
+	 *
+	 * @return what the tokens said
+	 */
+	public List<String> forgetWhoTheyWere(int seatId) {
+		Seat seat = seat(seatId);
+		// (Also one that says nothing just now: beside a Demon, it would speak again beside a Townsfolk.)
+		List<ReminderToken> off = named(seat).stream().filter(named -> !seat.hasRole() || !named.role().id().equals(seat.trueRole().id()))
+			.map(Named::token).toList();
+		tokens.removeAll(off);
+		return off.stream().map(ReminderToken::label).toList();
+	}
+
+	/**
+	 * What the token of a character a player isn't to know they are says: its own token that names them, or "Is the" and
+	 * its name.
 	 */
 	private static String secretLabel(RoleDefinition role) {
 		return Stream.concat(role.reminders().stream(), role.globalReminders().stream())
-			.filter(text -> text.toLowerCase(Locale.ROOT).contains("drunk")).findFirst().orElse("Is the " + role.name());
+			.filter(text -> text.toLowerCase(Locale.ROOT).contains(role.name().toLowerCase(Locale.ROOT))).findFirst()
+			.orElse("Is the " + role.name());
+	}
+
+	/**
+	 * Does something with a player's tokens. Where that makes them really someone of the other side (the Marionette's token
+	 * put down, or taken off), they go over to it with it, quietly.
+	 */
+	private void withTheirSide(int seatId, Runnable change) {
+		Seat seat = findSeat(seatId).filter(Seat::hasRole).orElse(null);
+		Team before = seat == null ? null : characterOf(seat).type().defaultTeam();
+		change.run();
+		if (before != null && before == seat.team()) {
+			Team now = characterOf(seat).type().defaultTeam();
+			seat.setTeam(now == null ? before : now);
+		}
 	}
 
 	/** Places a private reminder token (only the Storyteller sees it). */
@@ -654,7 +744,7 @@ public final class Game {
 		String source = sourceRoleId == null ? "" : sourceRoleId;
 		boolean isPublic = characterOf(source).filter(role -> role.has(SpecialFeature.Kind.PUBLIC_TOKENS)).isPresent();
 		ReminderToken token = new ReminderToken(nextTokenId++, label, source, seatId, effect == null ? TokenEffect.NONE : effect, isPublic);
-		tokens.add(token);
+		withTheirSide(seatId, () -> tokens.add(token));
 		sayWhereItIs(token);
 		return token;
 	}
@@ -667,16 +757,17 @@ public final class Game {
 	}
 
 	public void removeReminder(int tokenId) {
-		if (!tokens.removeIf(t -> t.id() == tokenId)) {
-			throw new GameRuleException("There is no reminder token " + tokenId + ".");
-		}
+		ReminderToken token = token(tokenId);
+		withTheirSide(token.seatId(), () -> tokens.remove(token));
 	}
 
 	/** Moves a reminder token next to another seat (dragging it in the grimoire). */
 	public ReminderToken moveReminder(int tokenId, int seatId) {
 		seat(seatId);
 		int from = token(tokenId).seatId();
-		ReminderToken token = replaceToken(tokenId, t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), seatId, t.effect(), t.isPublic()));
+		withTheirSide(from, () -> withTheirSide(seatId, () -> replaceToken(tokenId,
+			t -> new ReminderToken(t.id(), t.label(), t.sourceRoleId(), seatId, t.effect(), t.isPublic()))));
+		ReminderToken token = token(tokenId);
 		if (from != seatId) {
 			sayWhereItIs(token);
 		}
@@ -719,8 +810,8 @@ public final class Game {
 	}
 
 	/**
-	 * True if the seat is poisoned or drunk, so its ability doesn't work: by a token beside it, or by one that makes
-	 * everyone else drunk (the Minstrel's; Travellers stay sober).
+	 * True if the seat's ability doesn't work: by a token beside it (they are poisoned or drunk, or really the Marionette),
+	 * or by one that makes everyone else drunk (the Minstrel's; Travellers stay sober).
 	 */
 	public boolean abilityIsBroken(int seatId) {
 		return tokens.stream().anyMatch(t -> t.seatId() == seatId ? t.effect().breaksAbility()
@@ -1550,8 +1641,9 @@ public final class Game {
 	/** One player's own view of themselves. */
 	public PlayerView viewFor(int seatId) {
 		Seat seat = seat(seatId);
-		// Nobody is told their character before the game starts.
-		return new PlayerView(phase == Phase.SETUP ? null : seat.shownRole(), toldTeam(seat), List.copyOf(seat.inbox()));
+		// Nobody is told who they are before the game starts: neither their character nor their side.
+		boolean told = phase != Phase.SETUP;
+		return new PlayerView(told ? seat.shownRole() : null, told ? toldTeam(seat) : null, List.copyOf(seat.inbox()));
 	}
 
 	// ------------------------------------------------------- listeners
@@ -1703,11 +1795,13 @@ public final class Game {
 
 	/**
 	 * A player hears their alignment in so many words when it isn't the one their character normally has, and always
-	 * when they are a Traveller. Called whenever they are told who they are.
+	 * when they are a Traveller; but not a Marionette, who isn't to know ({@link #sideToTell}). Called whenever they are
+	 * told who they are.
 	 */
-	private static void tellTeamIfUnusual(Seat seat) {
-		boolean unusual = seat.hasRole() && (seat.isTraveller() || seat.team() != seat.trueRole().type().defaultTeam());
-		seat.setToldTeam(unusual ? seat.team() : null);
+	private void tellTeamIfUnusual(Seat seat) {
+		Team side = seat.hasRole() ? sideToTell(seat) : null;
+		boolean unusual = seat.hasRole() && (seat.isTraveller() || side != seat.trueRole().type().defaultTeam());
+		seat.setToldTeam(unusual ? side : null);
 	}
 
 	private List<Seat> seatsOfType(CharacterType type) {

@@ -365,7 +365,7 @@ class ActionAbilityTest {
 		assertTrue(t.game().pendingWin().isEmpty(), "the game goes on");
 		assertEquals(List.of("Tell P5 who they are"), waiting(t));
 		t.applyAll();
-		assertEquals("You are: Imp, evil", t.seat(5).inbox().getLast().text());
+		assertEquals("You are: Evil, Imp", t.seat(5).inbox().getLast().text());
 		assertEquals(new AbilityRunner.Wake(false, "not tonight"), t.runner().wakeTonight(5), "the new Imp doesn't act tonight");
 		t.next().next();
 		assertTrue(t.runner().wakeTonight(5).wakes(), "and kills from the next night");

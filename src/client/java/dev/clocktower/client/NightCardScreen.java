@@ -364,7 +364,7 @@ final class NightCardScreen extends BoxScreen {
 			case "these_are_your_minions" -> seatsOfType(CharacterType.MINION).forEach(this::fillInPlayer);
 			case "you_are" -> {
 				Snapshot.Seat s = ClientState.seat(seat);
-				Team team = s == null ? null : s.team();
+				Team team = s == null ? null : s.sideToTell();
 				if (team != null) {
 					String word = GrimoireScreen.capital(team.displayName());
 					pieces.add(new Piece(PieceKind.WORD, word, word, true));

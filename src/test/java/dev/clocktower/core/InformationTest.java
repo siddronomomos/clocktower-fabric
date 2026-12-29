@@ -24,11 +24,14 @@ class InformationTest {
 	}
 
 	@Test
-	void aPlayerLearnsTheirCharacterWhenTheGameStartsNotWhenItIsDealt() {
+	void aPlayerLearnsWhoTheyAreWhenTheGameStartsNotWhenItIsDealt() {
 		Game game = seatedGame(7);
+		game.setTeam(1, Team.EVIL, false);
 		assertNull(game.viewFor(1).character(), "dealt, but nobody is told anything yet");
+		assertNull(game.viewFor(1).toldTeam());
 		game.start();
 		assertEquals(EMPATH, game.viewFor(1).character());
+		assertEquals(Team.EVIL, game.viewFor(1).toldTeam());
 	}
 
 	@Test

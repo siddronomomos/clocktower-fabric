@@ -306,8 +306,8 @@ nothing changes in your grimoire, unless you press a button for it.
     *These characters are not in play*) and as a line in their chat. With fewer than three bluffs chosen it says so
     first, and waits for *Do it anyway*.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
-- **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Vortox*, *Spy*, *Recluse*. The
-  answer shown is always the true one; what you tell them is yours to decide.
+- **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Marionette*, *Vortox*, *Spy*,
+  *Recluse*. The answer shown is always the true one; what you tell them is yours to decide.
 - **To apply** comes first in the panel: the answer of a later step may depend on it (who the Demon killed), so that
   answer isn't worked out until you have applied or dismissed what waits.
   - A line that begins *Or …* is another way of the one before it (the Sailor is drunk, *or* the player they chose;
@@ -397,8 +397,9 @@ have typed stays when the window changes size.
 - **The cog** has what your hotbar items do: *Raise or lower my hand*, *Ping a player…*, and at night *Night cards*.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.
 - **After the game** every token lies face down, yours too, and the Storyteller reveals the players one at a time:
-  each one's token then turns over and shows who they were, in their side's colour. When the Storyteller shows the
-  result, the winner's name is written in the middle of your table.
+  each one's token then turns over and shows who they were, in their side's colour (a Drunk is the Drunk, with the
+  Townsfolk they held as a smaller icon). When the Storyteller shows the result, the winner's name is written in the
+  middle of your table.
 - **If you are the Spy or the Widow**, the Storyteller can show you the Grimoire: it opens on your screen, and *See
   the Grimoire* brings it back while it is being shown.
 - **What you've been told:** your character, the cards and information the Storyteller has given you, and what you

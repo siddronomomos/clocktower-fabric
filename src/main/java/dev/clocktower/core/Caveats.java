@@ -10,9 +10,9 @@ import java.util.Optional;
  * answer the mod works out isn't passed on blindly. It never decides: the Storyteller chooses what each player learns.
  * A reminder is a few words, not a rule: the Storyteller knows what poisoned means.
  *
- * <p>It looks at the player's own state (poisoned, drunk) and at characters in play that bend information: the
- * Vortox, the Spy and the Recluse, named and no more. Who is really what is the Storyteller's to remember. It knows the
- * official characters by their ids.
+ * <p>It looks at the player's own state (poisoned, drunk, the Marionette) and at characters in play that bend
+ * information: the Vortox, the Spy and the Recluse, named and no more. Who else is really what is the Storyteller's to
+ * remember. It knows the official characters by their ids.
  */
 public final class Caveats {
 	static final String VORTOX = "vortox";
@@ -41,8 +41,8 @@ public final class Caveats {
 	}
 
 	/**
-	 * What of the player's own state stops their ability working: poisoned or drunk. (For an ability that only does
-	 * something; who reads as what matters to one that learns something.)
+	 * What of the player's own state stops their ability working: poisoned, drunk, or really the Marionette. (For an
+	 * ability that only does something; who reads as what matters to one that learns something.)
 	 */
 	public static List<String> ownState(Game game, Seat seat) {
 		List<String> out = new ArrayList<>();

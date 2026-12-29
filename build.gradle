@@ -30,7 +30,7 @@ loom {
 
 	runs {
 		// Development only: screenshots of the grimoire screens with the sample states that
-		// the UiSamples test writes to build/uitest. Run "gradlew test runUiScreenshots".
+		// the tests whose names end in UiSamples write to build/uitest. Run "gradlew test runUiScreenshots".
 		uiScreenshots {
 			client()
 			name "UI screenshots"

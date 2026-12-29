@@ -11,7 +11,8 @@ import java.util.List;
  * what they know of themself and guess of the others; to someone outside the game, only who has been revealed.
  *
  * @param character the character whose icon is on it; null for none
- * @param second    a second, smaller icon: the character they believe they are; null for none
+ * @param second    a second, smaller icon: the character they believe they are, or held while they were really another;
+ *                  null for none
  * @param team      which of the icon's colours it has: the good one's, the evil one's or (null) neither's
  * @param ring      the colour of the ring round the token, or 0 for none
  * @param label     the character in words: for the tooltip, and on the token where there is no icon; "" for nothing known
@@ -50,18 +51,19 @@ record SeatLook(Snapshot.Character character, Snapshot.Character second, Team te
 		List<Chip> chips = seat.tokens().stream().map(token -> new Chip(token.id(), seat.id(), token.label(),
 			token.isPublic() ? PUBLIC_TOKEN : PRIVATE_TOKEN, token.source(), token.isPublic(), true)).toList();
 		boolean faceDown = state.phase() == Phase.ENDED && character != null && !seat.shownToAll();
-		return new SeatLook(character, seat.believes(), seat.team(), ring(seat.team()), names(seat), chips, faceDown);
+		return new SeatLook(character, seat.believes(), seat.team(), ring(seat.team()), names(state, seat), chips, faceDown);
 	}
 
 	/**
 	 * Who a player is in the Grimoire, in words, and who they believe they are where that is another: "Empath (believes
-	 * Monk)". "" for a seat with no character.
+	 * Monk)"; once the game is over, who they had been taken for: "Drunk (Chef)". "" for a seat with no character.
 	 */
-	static String names(Snapshot.Seat seat) {
+	static String names(Snapshot state, Snapshot.Seat seat) {
 		if (seat.character() == null) {
 			return "";
 		}
-		return seat.character().name() + (seat.believes() == null ? "" : " (believes " + seat.believes().name() + ")");
+		String other = state.phase() == Phase.ENDED ? " (" : " (believes ";
+		return seat.character().name() + (seat.believes() == null ? "" : other + seat.believes().name() + ")");
 	}
 
 	/** As a player's own grimoire has it: their own character, their guesses, the public tokens and their own. */
@@ -99,8 +101,8 @@ record SeatLook(Snapshot.Character character, Snapshot.Character second, Team te
 
 	/** Who a revealed player was: their character, their alignment, and the reminder tokens that were beside them. */
 	private static SeatLook revealed(Snapshot.Revealed was, List<Chip> chips) {
-		String who = was.character().name() + " (" + was.team().displayName() + ")";
-		return new SeatLook(was.character(), null, was.team(), ring(was.team()),
+		String who = was.character().name() + (was.held() == null ? "" : " (" + was.held().name() + ")") + ", " + was.team().displayName();
+		return new SeatLook(was.character(), was.held(), was.team(), ring(was.team()),
 			was.tokens().isEmpty() ? who : who + " [" + String.join(", ", was.tokens()) + "]", chips, false);
 	}
 

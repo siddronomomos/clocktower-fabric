@@ -322,7 +322,8 @@ them).
    down on the chair, and the token turns on its edge.
 2. The light lands in a burst of sparks. The token is **face up**: it swells large, showing the character's icon, and
    settles a little higher, with the **character's name** written under it, over the player's. (A Drunk who believed
-   they were the Chef is shown as *Drunk (Chef)*.) This is the moment the token turns over in everyone's grimoire too.
+   they were the Chef is shown as *Drunk (Chef)*, and so are a Marionette, a Philosopher and an Alchemist with the
+   character they held.) This is the moment the token turns over in everyone's grimoire too.
 3. In the light, **the player's stand-in is on its feet** in front of its chair, holding what its character carries,
    in **a ring of sparks of its kind**: white for a Townsfolk, with a bell; sea green for an Outsider, with a chime;
    cloud for a Traveller; flames for a Minion; and for the Demon two rings of fire, smoke, thunder and a roar, while

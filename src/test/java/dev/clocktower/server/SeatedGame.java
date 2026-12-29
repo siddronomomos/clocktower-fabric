@@ -49,6 +49,16 @@ record SeatedGame(Controller controller, FakeMessenger chat, Actor host, List<Ac
 		controller.handleAction(host, action);
 	}
 
+	void next() {
+		controller.next(host);
+	}
+
+	void ticks(int n) {
+		for (int i = 0; i < n; i++) {
+			controller.tick();
+		}
+	}
+
 	/** The Storyteller's state. */
 	Snapshot.Storyteller state() {
 		return (Snapshot.Storyteller) chat.lastState(host.id());

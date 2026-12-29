@@ -153,12 +153,13 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   gold over it, in a few words, **what may change it**:
   - the player is poisoned or drunk (a *Poisoned*, *Drunk* or *Is The Drunk* token on them, whoever placed it; or the
     Minstrel's token that makes everyone drunk);
+  - the player is the Marionette (its token is beside them);
   - the Vortox is alive (for a Townsfolk: not for the Drunk, who only holds one);
   - the Spy is alive;
   - the Recluse is alive.
 
-  Each is named and no more (*Vortox*, *Spy*, *Recluse*): what it does is yours to know. So is who only believes they
-  have their character (a Lunatic, a Marionette): the helper doesn't say.
+  Each is named and no more (*Vortox*, *Spy*, *Recluse*): what it does is yours to know. So is who else only believes
+  they have their character (a Lunatic): the helper doesn't say.
 
   Before a choice is made only the first shows (what stops the ability working): who reads as what matters once
   there is an answer. Information is only ever sent with *Send* or from *Other…*. The helper never says what a

@@ -25,6 +25,7 @@ public final class TokenWords {
 			case "poisoned" -> TokenEffect.POISONED;
 			// ("Is The Drunk" is the Drunk's own; "Drunk 3", "Drunk 2", "Drunk 1" are the Courtier's count down.)
 			case "drunk", "is the drunk", "drunk 3", "drunk 2", "drunk 1" -> TokenEffect.DRUNK;
+			case "is the marionette" -> TokenEffect.MARIONETTE;
 			case "protected", "safe" -> source.equals(ANGEL) ? TokenEffect.NONE : TokenEffect.PROTECTED;
 			// The Minstrel's: everyone else is drunk while it lies there.
 			case "everyone is drunk" -> TokenEffect.OTHERS_DRUNK;

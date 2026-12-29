@@ -493,6 +493,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return null;
 		}
 
+		/** The alignment they may be told they have: theirs, but not an evil Marionette's, who isn't to know who they are. */
+		default Team sideToTell() {
+			return null;
+		}
+
 		/** Whether their hand is up to speak. */
 		default boolean hand() {
 			return false;
@@ -571,7 +576,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	/** A seat in the Storyteller's grimoire: the Grimoire's, and what only the Storyteller works with. */
 	record StorytellerSeat(int id, String name, boolean alive, boolean ghost, boolean connected, String traveller,
 	                       boolean exiled, String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
-	                       Team team, Team thinksTeam, boolean hand, List<Token> tokens, boolean awake,
+	                       Team team, Team thinksTeam, Team sideToTell, boolean hand, List<Token> tokens, boolean awake,
 	                       List<NightCard> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
 	                       boolean grimoireShown, boolean home, boolean door, String inside,
 	                       @SerializedName("private") boolean isPrivate) implements Seat {
@@ -581,8 +586,12 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		}
 	}
 
-	/** A character shown to everyone after the game, with its alignment and the reminder tokens beside it. */
-	record Revealed(@SerializedName("char") Character character, Team team, List<String> tokens) {
+	/**
+	 * A character shown to everyone after the game, with its alignment and the reminder tokens beside it.
+	 *
+	 * @param held the character they held, where they were really another (the Drunk's Chef); else null
+	 */
+	record Revealed(@SerializedName("char") Character character, Character held, Team team, List<String> tokens) {
 		public Revealed {
 			tokens = copy(tokens);
 		}

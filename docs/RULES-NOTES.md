@@ -286,10 +286,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)
 75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as
     evil), the Vortox's false information, and broken abilities (poisoned, drunk) are never applied by the mod: they
-    are named in a word or two over the true answer, and the Storyteller chooses what is told. Who only believes
-    they have their character is the Storyteller's to remember: such a player is woken as that character, with no
-    note and no step for the true one. An answer that needs no choice is worked out ahead, with dice of its own, and
-    recorded only when it is sent; it waits while anything is still to be applied (a kill it may depend on).
+    are named in a word or two over the true answer, and the Storyteller chooses what is told. So is a Marionette,
+    whose ability never works. Who else only believes they have their character is the Storyteller's to remember: such
+    a player is woken as that character, with no note and no step for the true one. An answer that needs no choice is
+    worked out ahead, with dice of its own, and recorded only when it is sent; it waits while anything is still to be
+    applied (a kill it may depend on).
     (`Caveats`, `AbilityRunner.previewNight`, `NightHelper.readyStep`)
 76. **Who wakes is a guide, not a rule.** A player is greyed out on the night sheet when they're dead (unless their
     ability works on the night they die: the Ravenkeeper, the Sage), when their ability has nothing to do tonight, or
@@ -356,9 +357,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
       suggested at dawn.
     - The Witch has no ability once three players or fewer live.
     - The Philosopher becomes the character they choose in the grimoire (their token "Is The Philosopher" says who they
-      were); the drunkenness of a player who had it already has no end, and is the Storyteller's to remove.
+      truly are: #90); the drunkenness of a player who had it already has no end, and is the Storyteller's to remove.
     - The Pit-Hag changes a character, never an alignment. After a change by the Pit-Hag, the Barber or the
       Philosopher, telling the player who they are is the next suggestion.
+    - Of the two who swap for the Barber, a Philosopher hands on the Philosopher, not the character they gained; a Drunk
+      hands on the character they hold.
     - The Evil Twin's twin is the player the Storyteller enters on the first night (the "Twin" token). While both live
       and the Evil Twin is sober, the Demon's death isn't proposed as a win.
 78. **TP takes the Storyteller to the player**, wherever they stand; if they're offline, to their home, else to their
@@ -432,3 +435,15 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     or tell a player in it, reaches that player as the show ends for them. Whoever joins, leaves or changes seats
     meanwhile does so at once. With no show there is nothing to wait for. (`Game.townWatches`, `Game.townView`,
     `Stage.executionUnseen`, `Controller.putBefore`)
+90. **Who a player truly is goes by a token beside them, for four characters who hold another's:** the Drunk, the
+    Marionette, the Philosopher and the Alchemist. Their *Is the …* token makes them that character for the setup's
+    numbers, for true information and for the reveal ("Philosopher (Dreamer)"). It
+    counts only beside a character they can hold (a good one for the Marionette and the Philosopher, a Townsfolk for
+    the Drunk, a Minion for the Alchemist): left beside someone who has become something else, it says nothing. A
+    Marionette is evil and an Alchemist good: the token takes the player over to that side, quietly, and taking it off
+    takes them back. The Drunk and the Marionette don't know: nothing tells them, and their ability never works. Told
+    who they are, an evil Marionette is told they are good; a Drunk who has turned evil is told that they are evil.
+    Making a player with a good character the Marionette puts the token beside them, as for the Drunk (#83). When the
+    game is over, every grimoire shows who they truly were, with the character they held as a smaller icon.
+    (`Game.characterOf`, `Game.sideToTell`, `Game.isGivenAsAToken`, `RoleDefinition.isNamedBy`,
+    `TokenEffect.MARIONETTE`, `Snapshots.revealed`)

@@ -11,3 +11,8 @@ themselves. Nobody else sees it.
 
 **Special feature**: anything a character brings to the game's own tools. The official data lists them under `special`:
 they are about cards, votes, tokens, the bag, the night and the end of the game.
+
+**Who a player truly is**: the character the Grimoire has for them, or the one whose *Is the …* token lies beside them (the
+Drunk, the Marionette).
+
+**Who a player believes they are**: the character they were last told, by the bag or on a *You are* card.

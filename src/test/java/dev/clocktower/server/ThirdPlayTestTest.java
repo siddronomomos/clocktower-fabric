@@ -305,10 +305,14 @@ class ThirdPlayTestTest {
 		assertTrue(figure.contains("CustomName:\"ct.body.reveal.drunk\""), figure);
 		assertTrue(commands.stream().anyMatch(c -> c.contains("ct_ending_s1_name") && c.contains("{text:\"Drunk (Chef)\"")),
 			"the Drunk, and in brackets the Townsfolk they held");
-		// In the grimoires the token turns over as what they held, with the Drunk's token beside it.
+		// In every grimoire too it is the Drunk's token that turns over, with what they held as the smaller one.
 		var revealed = seat(chat.lastState(p(2).id()), 1).revealed();
-		assertEquals("chef", revealed.character().id());
+		assertEquals("drunk", revealed.character().id());
+		assertEquals("chef", revealed.held().id());
 		assertEquals(List.of("Is The Drunk"), revealed.tokens());
+		assertEquals("drunk", seat(state(), 1).character().id());
+		assertEquals("chef", seat(state(), 1).believes().id());
+		assertNull(seat(state(), 2).believes());
 	}
 
 	@Test

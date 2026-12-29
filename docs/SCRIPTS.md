@@ -55,7 +55,7 @@ A script is the JSON the script tool exports: a list where each entry is one of 
 | `ability` | recommended | Ability text shown to the player (a warning if missing) |
 | `firstNight`, `otherNight` | no | Fallback night-order number when the character isn't on the night order list; 0 = doesn't wake |
 | `firstNightReminder`, `otherNightReminder` | no | Prompts for the Storyteller |
-| `reminders`, `remindersGlobal` | no | Reminder token labels |
+| `reminders`, `remindersGlobal` | no | Reminder token labels. The global ones can be placed also when the character isn't in play |
 | `setup` | no | `true` if the character changes the setup |
 | `jinxes` | no | `[{"id": "other", "reason": "..."}]` special rules with another character |
 | `special` | no | What the character brings to the game's own tools (below) |
@@ -69,6 +69,7 @@ The mod uses these:
 | `type` | `name` | `value` | What it does |
 |---|---|---|---|
 | `reminder` | `public` | | Everyone sees its tokens |
+| `reveal` | `replace-character` | | The first of its `remindersGlobal` says that whoever it lies beside is truly this character (but not beside a Demon) |
 
 For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;
 without it, at any time of a game that is being played. Every other official feature is read and kept; the mod does what

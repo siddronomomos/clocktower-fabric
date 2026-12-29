@@ -164,10 +164,22 @@ class SectsAndVioletsTest {
 		assertEquals(List.of("Tell P3 who they are", "Tell P5 who they are"), waiting(t), "which is the next thing to apply");
 		t.applyAll();
 		assertEquals("oracle", t.seat(3).shownRole().id());
-		assertEquals("You are: Oracle, good", t.seat(3).inbox().getLast().text());
+		assertEquals("You are: Good, Oracle", t.seat(3).inbox().getLast().text());
 
 		t.next().next();
 		assertEquals(new AbilityRunner.Wake(false, "dead"), t.runner().wakeTonight(1), "that night alone");
+	}
+
+	/** A Philosopher hands on who they truly are; a Drunk, whom nobody can tell that they are one, the character they hold. */
+	@Test
+	void whatAPhilosopherOrADrunkHandsOnToWhoeverTheySwapWith() {
+		for (List<String> who : List.of(List.of("philosopher", "Philosopher"), List.of("drunk", "Dreamer"))) {
+			Table t = Table.amongAll("barber", "witch", "dreamer", "vortox", "oracle").start().next();
+			t.put(who.getFirst(), "Is The " + (who.getFirst().equals("drunk") ? "Drunk" : "Philosopher"), 3);
+			t.game().execute(1, true);
+			t.next();
+			assertEquals(List.of("P3 becomes the Oracle", "P5 becomes the " + who.getLast()), texts(t.night(1, 3, 5)));
+		}
 	}
 
 	// ------------------------------------------------------------ Philosopher, Cerenovus, Pit-Hag
@@ -229,6 +241,38 @@ class SectsAndVioletsTest {
 		GameRuleException evil = assertThrows(GameRuleException.class,
 			() -> t.runner().resolveNight(2, List.of(3), List.of(Table.role("vortox")), false));
 		assertEquals("Cerenovus (P2) chooses a good character; the Vortox isn't one.", evil.getMessage());
+	}
+
+	/** Whoever is made someone else is that from now on, whatever a token beside them said they really were. */
+	@Test
+	void whoeverThePitHagMakesSomeoneElseIsNoLongerTheDrunk() {
+		Table t = Table.amongAll("clockmaker", "pithag", "dreamer", "vortox", "oracle").toNightTwo();
+		t.put("drunk", "Is the Drunk", 3);
+		t.put("philosopher", "Is The Philosopher", 3);
+		t.put("poisoner", "Poisoned", 1);
+		assertEquals("drunk", t.game().characterOf(t.seat(3)).id());
+		t.runner().resolveNight(2, List.of(3), List.of(Table.role("sage")), false);
+		t.game().drainOutbox();
+		t.applyAll();
+		assertEquals("sage", t.game().characterOf(t.seat(3)).id());
+		assertFalse(t.game().abilityIsBroken(3));
+		assertEquals(List.of("Poisoned"), t.game().reminders().stream().map(token -> token.label()).toList(), "no other token goes");
+		List<String> said = t.game().drainOutbox().stream().map(message -> message.text()).toList();
+		assertTrue(said.contains("The \"Is the Drunk\" token beside them is gone.") && said.contains("The \"Is The Philosopher\" token beside them is gone."),
+			said::toString);
+	}
+
+	/** The Philosopher's own token says who they really are, and stays through their change. */
+	@Test
+	void thePhilosophersOwnTokenStaysWhicheverIsAppliedFirst() {
+		for (boolean tokenFirst : new boolean[] {true, false}) {
+			Table t = Table.amongAll("philosopher", "witch", "clockmaker", "vortox", "oracle").start();
+			List<Suggestion> becomes = t.runner().resolveNight(1, List.of(), List.of(Table.role("dreamer")), false).suggestions();
+			t.runner().apply(becomes.get(tokenFirst ? 1 : 0).id());
+			t.runner().apply(becomes.get(tokenFirst ? 0 : 1).id());
+			assertEquals("dreamer", t.seat(1).trueRole().id());
+			assertEquals("philosopher", t.game().characterOf(t.seat(1)).id(), "with the token " + (tokenFirst ? "first" : "last"));
+		}
 	}
 
 	@Test

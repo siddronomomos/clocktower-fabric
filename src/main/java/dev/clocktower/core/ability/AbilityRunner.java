@@ -14,6 +14,7 @@ import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -481,7 +482,9 @@ public final class AbilityRunner implements GameListener {
 			case Suggestion.RemoveGhostVote g -> game.removeGhostVote(g.seatId());
 			case Suggestion.ChangeCharacter c -> {
 				// The grimoire changes; the player isn't told until the Storyteller shows them who they are now.
+				List<String> off = game.forgetWhoTheyWere(c.seatId());
 				game.changeCharacter(c.seatId(), c.role(), false);
+				off.forEach(token -> game.tellStoryteller("The \"" + token + "\" token beside them is gone."));
 				if (c.replacesDeadDemon() && game.demonAlive()) {
 					game.dismissDemonIsDead();
 				}
@@ -497,8 +500,9 @@ public final class AbilityRunner implements GameListener {
 				// In words, when nobody shows it as a card (see take).
 				Seat told = game.seat(t.seatId());
 				game.tellCharacter(told.id(), told.trueRole());
-				game.tellAlignment(told.id(), told.team());
-				game.sendPrivate(told.id(), "You are: " + told.trueRole().name() + ", " + told.team().displayName());
+				Team side = game.sideToTell(told);
+				game.tellAlignment(told.id(), side);
+				game.sendPrivate(told.id(), "You are: " + (side == Team.GOOD ? "Good" : "Evil") + ", " + told.trueRole().name());
 			}
 			case Suggestion.DeclareWin w -> game.declareWinner(w.team(), w.reason());
 		}

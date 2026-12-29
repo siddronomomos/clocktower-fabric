@@ -38,6 +38,19 @@ public record RoleDefinition(
 	BehaviourSpec behaviour,
 	List<SpecialFeature> specials
 ) implements Featured {
+	/** Whether a player can be this character while they hold another, by its reminder token beside them. */
+	public boolean isAToken() {
+		return neverDealt() || has(SpecialFeature.Kind.TAKES_THE_PLACE) && !globalReminders.isEmpty();
+	}
+
+	/**
+	 * Whether a token of this character with these words says that the player beside it is really this character, whatever
+	 * they hold: "Is The Philosopher", and any token of one who believes they are a Townsfolk (the Drunk).
+	 */
+	public boolean isNamedBy(String words) {
+		return isAToken() && (neverDealt() || globalReminders.getFirst().equalsIgnoreCase(words));
+	}
+
 	/**
 	 * True for a character that is never handed out as a token (the Drunk): it believes it is a Townsfolk, so a
 	 * Townsfolk is dealt in its place and its reminder token sits beside whoever is secretly it.

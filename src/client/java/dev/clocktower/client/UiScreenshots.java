@@ -31,7 +31,7 @@ import dev.clocktower.snapshot.Snapshot;
  * ("-refused": after a Save it refused), "-menu" the right-click menu of the third seat, "-nightcard" the night card of
  * the player being woken, "-mycards" a player's own night cards, "-ping" the list the ping item opens, and "-closed" the
  * grimoire with its drawer folded away.
- * The sample states are written by the {@code UiSamples} test. Never active otherwise.
+ * The sample states are written by the tests whose names end in {@code UiSamples}. Never active otherwise.
  */
 final class UiScreenshots {
 	private static final int[][] SIZES = {{1280, 720, 2}, {1280, 720, 3}, {854, 480, 2}};

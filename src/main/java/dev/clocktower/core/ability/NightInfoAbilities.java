@@ -28,8 +28,8 @@ final class NightInfoAbilities {
 		return seat.hasRole() && seat.trueRole().type() == CharacterType.DEMON;
 	}
 
-	private static boolean isMinion(Seat seat) {
-		return seat.hasRole() && seat.trueRole().type() == CharacterType.MINION;
+	private static boolean isMinion(AbilityContext ctx, Seat seat) {
+		return seat.hasRole() && ctx.game().characterOf(seat).type() == CharacterType.MINION;
 	}
 
 	/** Fortune Teller: two players; yes if either is the Demon, or carries the Red Herring. */
@@ -126,7 +126,7 @@ final class NightInfoAbilities {
 						continue;
 					}
 					for (int m = 0; m < n; m++) {
-						if (isMinion(circle.get(m))) {
+						if (isMinion(ctx, circle.get(m))) {
 							int steps = Math.abs(d - m);
 							best = Math.min(best, Math.min(steps, n - steps));
 						}
@@ -293,7 +293,7 @@ final class NightInfoAbilities {
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				List<String> nominators = new ArrayList<>();
 				for (Nomination nomination : ctx.game().nominationsToday()) {
-					ctx.game().findSeat(nomination.nominatorSeatId()).filter(NightInfoAbilities::isMinion).ifPresent(seat -> {
+					ctx.game().findSeat(nomination.nominatorSeatId()).filter(seat -> isMinion(ctx, seat)).ifPresent(seat -> {
 						if (!nominators.contains(seat.name())) {
 							nominators.add(seat.name());
 						}

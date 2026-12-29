@@ -479,15 +479,15 @@ class StorytellerScreen extends GrimoireScreen {
 		Team team = seat.team();
 		heading(seat.name());
 		icon(character, team);
-		text((character == null ? "No character" : SeatLook.names(seat))
+		text((character == null ? "No character" : SeatLook.names(state(), seat))
 			+ (team == null ? "" : ", " + team.displayName()), WHITE);
 		if (character != null) {
 			text(character.ability(), GREY);
 		}
 		// A change the Storyteller made that the player hasn't been told of.
 		Team thinks = seat.thinksTeam();
-		boolean misled = thinks != null && team != null && thinks != team;
-		if (believes != null || misled) {
+		boolean misled = thinks != null && thinks != seat.sideToTell();
+		if (phase() != Phase.ENDED && (believes != null || misled)) {
 			text("Not told yet" + (misled ? ": they think they are " + thinks.displayName() : "") + ".", GOLD);
 			button("Tell them who they are", () -> ClientState.send(new Action.TellWhoTheyAre(id)));
 		}

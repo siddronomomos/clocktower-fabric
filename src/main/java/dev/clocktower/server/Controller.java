@@ -1004,15 +1004,19 @@ public final class Controller {
 			Seat seat = seat(seatId);
 			RoleDefinition role = character(character);
 			boolean setup = session.game.phase() == Phase.SETUP;
-			if (role.neverDealt()) {
-				// The Drunk is nobody's token: it is a reminder beside the Townsfolk who is secretly it.
-				if (!seat.hasRole() || seat.trueRole().type() != CharacterType.TOWNSFOLK) {
-					throw new GameRuleException("The " + role.name() + " isn't handed out: give " + seat.name()
-						+ " a Townsfolk, then choose the " + role.name() + " again and its token goes beside them.");
-				}
+			boolean isAToken = session.game.isGivenAsAToken(role, seat);
+			// The Drunk is nobody's token: it is a reminder beside the Townsfolk who is secretly it. So is the Marionette, before
+			// the game, beside someone with a good character. (Later a player may become the Marionette outright.)
+			if (isAToken && (!seat.hasRole() || !Game.canBeSecretly(role, seat.trueRole().type()))
+				|| setup && !isAToken && role.id().equals(CharacterIds.MARIONETTE)) {
+				throw new GameRuleException("The " + role.name() + " isn't handed out: give " + seat.name()
+					+ (role.neverDealt() ? " a Townsfolk" : " a good character") + ", then choose the " + role.name()
+					+ " again and its token goes beside them.");
+			}
+			if (isAToken) {
 				session.game.makeSecretly(seat.id(), role);
 				reply(actor, Line.Kind.FEEDBACK, seat.name() + " keeps the " + seat.trueRole().name() + " and is the " + role.name()
-					+ ": its token is beside them.");
+					+ ": its token is beside them." + (seat.team() == role.type().defaultTeam() ? "" : " They are " + seat.team().displayName() + "."));
 				return;
 			}
 			if (setup) {
@@ -1021,7 +1025,8 @@ public final class Controller {
 				// Only the grimoire changes. The player hears of it when the Storyteller shows them a "You are" card.
 				session.game.changeCharacter(seat.id(), role, false);
 			}
-			reply(actor, Line.Kind.FEEDBACK, seat.name() + " is the " + role.name() + "." + (setup ? "" : " They haven't been told."));
+			reply(actor, Line.Kind.FEEDBACK, seat.name() + " is the " + role.name() + "." + (setup ? "" : " They haven't been told.")
+				+ session.game.tokenNamingThem(seat.id()).map(token -> " The \"" + token + "\" token is still beside them.").orElse(""));
 		});
 	}
 
@@ -1576,7 +1581,7 @@ public final class Controller {
 			throw new GameRuleException(seat.name() + " has no character yet.");
 		}
 		RoleDefinition character = seat.trueRole();
-		Team team = seat.team();
+		Team team = session.game.sideToTell(seat);
 		String detail = character.name() + ", " + team.displayName();
 		boolean night = session.game.phase().isNight();
 		putBefore(seat, () -> {
@@ -2503,8 +2508,10 @@ public final class Controller {
 			Seat seat = seat(seatId);
 			String sourceId = source == null || source.isBlank() ? "" : character(source).id();
 			String words = requireText(label);
+			Team before = seat.team();
 			ReminderToken token = session.game.placeReminder(sourceId, words, seat.id(), TokenWords.effect(words, sourceId));
-			reply(actor, Line.Kind.FEEDBACK, "Token " + token.id() + " \"" + token.label() + "\" placed on " + seat.name() + ".");
+			reply(actor, Line.Kind.FEEDBACK, "Token " + token.id() + " \"" + token.label() + "\" placed on " + seat.name() + "."
+				+ (seat.team() == before ? "" : " They are " + seat.team().displayName() + " now, and haven't been told."));
 		});
 	}
 
