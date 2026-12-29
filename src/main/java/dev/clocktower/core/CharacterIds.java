@@ -14,6 +14,8 @@ public final class CharacterIds {
 	public static final String MARIONETTE = "marionette";
 	/** The Magician: to the Minions one of the Demons, and to the Demon one of the Minions. */
 	static final String MAGICIAN = "magician";
+	/** The Preacher: who takes a Minion's ability. */
+	public static final String PREACHER = "preacher";
 
 	private CharacterIds() {
 	}

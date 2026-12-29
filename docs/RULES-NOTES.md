@@ -137,10 +137,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 
 ## Abilities
 
-33. **A broken ability does nothing.** An ability is broken when its player is poisoned or drunk, and (for night and
-    day actions) when the player only believes they have that character. Information abilities still show the
-    Storyteller the true answer, flagged, and the Storyteller decides what the player sees. (`AbilityRunner`,
-    `AbilityContext`)
+33. **A broken ability does nothing.** An ability is broken when its player is poisoned or drunk or really the
+    Marionette, or the Preacher has taken it (#98), and (for night and day actions) when the player only believes they
+    have that character. Information abilities still show the Storyteller the true answer, flagged, and the Storyteller
+    decides what the player sees. (`AbilityRunner`, `AbilityContext`)
 34. **Information is suggested, never sent automatically.** The Storyteller always decides what a player is shown,
     because registration and broken abilities are their judgement. (`AbilityResult.suggestedInfo`)
 35. **Actions run for the believed character; reactions run for the true character.** A player who believes they're
@@ -488,9 +488,11 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Exorcist. Shown *You are* with Lil' Monsta, whoever babysits keeps their own character and their own step of the
     night. (`Featured.dealtInItsPlace`, `Game.nobodys`, `Game.isTheDemon`, `Game.hasLostItsDemon`,
     `NightMessages.tellThemWhoTheyAre`)
-93. **The same character twice** is a warning when the game starts, but not one that can be there more often: the Village
-    Idiot and Legion; any good or evil character with the Atheist or the Pope. With the Pope a character in play is no
-    unusual bluff either, and there can be more than one Drunk, each with a token of their own. A reminder token says
-    whose character it belongs to, not whose player: of two Grandmothers, the mod takes the same Grandchild for both.
-    With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are chosen
-    by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)
+93. **The same character twice** is a warning when the game starts, but not one that can be there more often: the
+    Village Idiot and Legion; any good or evil character with the Atheist or the Pope. With the Pope a character in play
+    is no unusual bluff either, and there can be more than one Drunk, each with a token of their own. A reminder token
+    says whose character it belongs to, not whose player: of two Grandmothers, the mod takes the same Grandchild for
+    both. With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are
+    chosen by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)
+98. **What the Preacher takes comes back** when the Preacher dies, or is drunk or poisoned: the *No Ability* token keeps
+    a Minion from their ability only while the Preacher's own works. (`Game.abilityIsBroken`)

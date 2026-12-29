@@ -1,5 +1,6 @@
 package dev.clocktower.core.ability;
 
+import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.DeathCause;
@@ -31,14 +32,25 @@ class TokenWordsTest {
 
 	@Test
 	void theOfficialTokensThatDoSomething() {
-		assertEquals(Map.of("Poisoned", TokenEffect.POISONED, "Drunk", TokenEffect.DRUNK, "Is The Drunk", TokenEffect.DRUNK,
-			"Drunk 3", TokenEffect.DRUNK, "Drunk 2", TokenEffect.DRUNK, "Drunk 1", TokenEffect.DRUNK,
-			"Safe", TokenEffect.PROTECTED, "Everyone Is Drunk", TokenEffect.OTHERS_DRUNK, "Is The Marionette", TokenEffect.MARIONETTE),
+		assertEquals(Map.ofEntries(entry("Poisoned", TokenEffect.POISONED), entry("Drunk", TokenEffect.DRUNK), entry("Is The Drunk", TokenEffect.DRUNK),
+			entry("Drunk 3", TokenEffect.DRUNK), entry("Drunk 2", TokenEffect.DRUNK), entry("Drunk 1", TokenEffect.DRUNK),
+			entry("Safe", TokenEffect.PROTECTED), entry("Everyone Is Drunk", TokenEffect.OTHERS_DRUNK), entry("Is The Marionette", TokenEffect.MARIONETTE),
+			entry("No Ability", TokenEffect.NO_ABILITY), entry("Has Ability", TokenEffect.KEEPS_ABILITY)),
 			official().stream().filter(token -> token.effect() != TokenEffect.NONE)
 				.collect(Collectors.toMap(Token::words, Token::effect, (one, same) -> {
 					assertEquals(one, same);
 					return one;
 				})));
+	}
+
+	/** The Preacher's says what was done to somebody; everyone else's, that their own ability is used up. The Pixie has another's. */
+	@Test
+	void whoseAbilityItIs() {
+		assertEquals(List.of("preacher"), official().stream().filter(token -> token.effect() == TokenEffect.NO_ABILITY).map(Token::source).toList());
+		assertEquals(Set.of("vigormortis", "bonecollector", "banshee"),
+			official().stream().filter(token -> token.effect() == TokenEffect.KEEPS_ABILITY).map(Token::source).collect(Collectors.toSet()));
+		assertEquals(TokenEffect.NONE, TokenWords.effect("No Ability", "slayer"));
+		assertEquals(TokenEffect.NONE, TokenWords.effect("Has Ability", "pixie"));
 	}
 
 	/** (The one official token with that word, the Angel's, stops no death. A server's own characters may have one that does.) */

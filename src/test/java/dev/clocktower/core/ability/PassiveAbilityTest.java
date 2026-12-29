@@ -3,9 +3,11 @@ package dev.clocktower.core.ability;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.Audience;
+import dev.clocktower.core.Caveats;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.List;
@@ -100,6 +102,38 @@ class PassiveAbilityTest {
 		t.game().execute(4, true); // 4 alive when the Demon dies
 		assertEquals(Team.GOOD, t.game().pendingWin().orElseThrow().winner());
 		assertEquals(List.of(), t.runner().pendingSuggestions());
+	}
+
+	/** The Preacher's token lies beside her from first to last: it does something only while the Preacher's own ability works. */
+	@Test
+	void whoeverThePreacherChoseHasTheirAbilityBackWithoutThePreacher() {
+		Table t = Table.amongAll("empath", "washerwoman", "investigator", "seamstress", "preacher", "scarletwoman", "imp").start().next();
+		t.put("preacher", "No Ability", 6);
+		assertTrue(t.game().abilityIsBroken(6));
+		assertEquals(List.of("No ability (Preacher)"), Caveats.ownState(t.game(), t.seat(6)));
+		ReminderToken poison = t.put("poisoner", "Poisoned", 5);
+		assertFalse(t.game().abilityIsBroken(6));
+		assertEquals(List.of(), Caveats.ownState(t.game(), t.seat(6)), "nor is the Storyteller told so");
+		t.game().removeReminder(poison.id());
+		assertTrue(t.game().abilityIsBroken(6));
+		t.game().kill(5, DeathCause.DAY_KILL);
+		t.game().execute(7, true);
+		assertEquals(List.of("P6 (Scarlet Woman) becomes the Imp"), t.runner().pendingSuggestions().stream().map(Suggestion::text).toList());
+	}
+
+	/** Put down as a note that the Preacher has none, or one seat too far: whether it says so isn't asked of itself. */
+	@Test
+	void theirOwnTokenBesideThePreacherTakesTheirAbility() {
+		Table t = Table.amongAll("empath", "washerwoman", "investigator", "poisoner", "preacher", "scarletwoman", "imp").start();
+		t.put("preacher", "No Ability", 4);
+		assertTrue(t.game().abilityIsBroken(4));
+		t.put("preacher", "No Ability", 5);
+		assertTrue(t.game().abilityIsBroken(5));
+		assertFalse(t.game().abilityIsBroken(4), "the Preacher's own doesn't work any more");
+		t.next();
+		t.game().nominate(1, 7);
+		t.game().setHand(5, true);
+		assertEquals(1, t.game().closeVote().votes(), "their hand is a vote like any other");
 	}
 
 	/** Day 1 with the Mayor in seat 1, a Poisoner, a Washerwoman, the Imp and an Empath. */

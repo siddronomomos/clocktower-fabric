@@ -669,17 +669,17 @@ public final class Game {
 	}
 
 	/**
-	 * The living player whose ability of this character works, if there is one: whoever holds it, though they are really
-	 * the Philosopher, but not when they are poisoned or drunk, or only think they are it. (A Magician has none while a
-	 * Vizier is in play, by their official jinx.)
+	 * The player whose ability of this character works, if there is one: whoever holds it, though they are really the
+	 * Philosopher, but not when they are poisoned or drunk, or only think they are it. They are alive, or dead with their
+	 * ability (one of the Vigormortis's Minions). (A Magician has none while a Vizier is in play, by their official jinx.)
 	 */
 	public Optional<Seat> atWork(String roleId) {
 		return seats.stream().filter(seat -> isAtWork(seat, roleId)).findFirst();
 	}
 
-	/** Whether this is a living player whose ability of this character works (see {@link #atWork}): there can be two. */
+	/** Whether this is a player whose ability of this character works (see {@link #atWork}): there can be two. */
 	boolean isAtWork(Seat seat, String roleId) {
-		return seat.isAlive() && seat.hasRole() && seat.trueRole().id().equals(roleId) && !abilityIsBroken(seat.id())
+		return (seat.isAlive() || hasEffect(seat.id(), TokenEffect.KEEPS_ABILITY)) && seat.hasRole() && seat.trueRole().id().equals(roleId) && !abilityIsBroken(seat.id())
 			&& !(roleId.equals(CharacterIds.MAGICIAN) && seats.stream().anyMatch(other -> other.hasRole() && other.trueRole().id().equals(VIZIER)));
 	}
 
@@ -859,12 +859,22 @@ public final class Game {
 	}
 
 	/**
-	 * True if the seat's ability doesn't work: by a token beside it (they are poisoned or drunk, or really the Marionette),
-	 * or by one that makes everyone else drunk (the Minstrel's; Travellers stay sober).
+	 * True if the seat's ability doesn't work: by a token beside it (they are poisoned or drunk, the Preacher chose them, or
+	 * they are really the Marionette), or by one that makes everyone else drunk (the Minstrel's; Travellers stay sober).
 	 */
 	public boolean abilityIsBroken(int seatId) {
-		return tokens.stream().anyMatch(t -> t.seatId() == seatId ? t.effect().breaksAbility()
+		return tokens.stream().anyMatch(t -> t.seatId() == seatId ? t.effect().breaksAbility() && doesWhatItSays(t)
 			: t.effect() == TokenEffect.OTHERS_DRUNK && !findSeat(seatId).map(Seat::isTraveller).orElse(true));
+	}
+
+	/**
+	 * Whether a token that breaks an ability does so now. The Preacher's: only while the Preacher's own ability works. (One
+	 * beside a Preacher asks nobody: it would be asked about itself.)
+	 */
+	public boolean doesWhatItSays(ReminderToken token) {
+		return token.effect() != TokenEffect.NO_ABILITY
+			|| findSeat(token.seatId()).filter(seat -> seat.hasRole() && seat.trueRole().id().equals(token.sourceRoleId())).isPresent()
+			|| hasItsAbility(token.sourceRoleId());
 	}
 
 	// ---------------------------------------------------------- phases

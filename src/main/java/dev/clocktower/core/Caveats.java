@@ -57,7 +57,7 @@ public final class Caveats {
 	}
 
 	/**
-	 * What of the player's own state stops their ability working: poisoned, drunk, or really the Marionette. (For an
+	 * What of the player's own state stops their ability working: poisoned, drunk, without one, or really the Marionette. (For an
 	 * ability that only does something; who reads as what matters to one that learns something.)
 	 */
 	public static List<String> ownState(Game game, Seat seat) {
@@ -68,8 +68,8 @@ public final class Caveats {
 		for (ReminderToken token : game.reminders()) {
 			// A token beside them, or one beside somebody else that makes everyone else drunk (the Minstrel's).
 			boolean theirs = token.seatId() == seat.id();
-			if (theirs ? token.effect().breaksAbility() : token.effect() == TokenEffect.OTHERS_DRUNK && !seat.isTraveller()) {
-				String effect = theirs ? token.effect().name().toLowerCase(Locale.ROOT) : "drunk";
+			if (theirs ? token.effect().breaksAbility() && game.doesWhatItSays(token) : token.effect() == TokenEffect.OTHERS_DRUNK && !seat.isTraveller()) {
+				String effect = theirs ? token.effect().name().toLowerCase(Locale.ROOT).replace('_', ' ') : "drunk";
 				// (Whose token it is, unless that says the same again: the Drunk's "Drunk".)
 				String from = roleName(game, token.sourceRoleId()).filter(name -> !name.equalsIgnoreCase(effect)).map(name -> " (" + name + ")").orElse("");
 				out.add(Character.toUpperCase(effect.charAt(0)) + effect.substring(1) + from);

@@ -31,7 +31,8 @@ A character without a `behaviour` still works. The Storyteller runs it by hand u
   live, use *Execute (survives)*.
 - **Unusual actions are warnings.** Waking a dead player, acting twice in a night, or an unusual target (themselves,
   a dead player, the player they chose last night) shows a warning with *[Do it anyway]*.
-- **An ability doesn't work** if its player is poisoned or drunk. An action also doesn't work if the player only
+- **An ability doesn't work** if its player is poisoned or drunk or really the Marionette, or while the Preacher's *No
+  Ability* lies beside them and the Preacher's own ability works. An action also doesn't work if the player only
   *believes* they have the character. In that case effects don't happen, and for information the Storyteller still sees
   the true answer, flagged as "not working", and may show something else.
 - Normally each player acts **once per night** and dead players don't act; the Storyteller can override both.
