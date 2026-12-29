@@ -1,0 +1,13 @@
+# Words
+
+What the words mean that the screens, these pages and the code use, where another word would do or the same word could
+mean two things.
+
+**The Grimoire**: what the Storyteller has: who every player truly is, their alignment, the reminder tokens and the
+Demon's bluffs. With a capital letter there is only one.
+
+**A player's own grimoire**: the same table on a player's screen, with what they have been told and what they noted down
+themselves. Nobody else sees it.
+
+**Special feature**: anything a character brings to the game's own tools. The official data lists them under `special`:
+they are about cards, votes, tokens, the bag, the night and the end of the game.

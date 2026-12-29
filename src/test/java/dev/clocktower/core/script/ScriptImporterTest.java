@@ -6,6 +6,9 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DataValidationException;
 import dev.clocktower.core.NightOrderSheet;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.SpecialFeature;
+import dev.clocktower.core.SpecialFeature.Kind;
+import dev.clocktower.core.SpecialFeature.Time;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -144,6 +147,41 @@ class ScriptImporterTest {
 			"The script has no Minions.",
 			"The script has only 1 Townsfolk; even a 5-player game needs 3."), script.warnings());
 	}
+
+	@Test
+	void theSpecialFeaturesOfACharacterAreRead() {
+		Script script = importer.importScript(SCRIPT_WITH_AN_EMPATH.formatted("""
+			[{"type": "signal", "name": "card", "value": "Count your neighbours", "time": "firstNight"},
+			 {"type": "signal", "name": "player", "value": " Ask me again "},
+			 {"type": "signal", "name": "grimoire", "time": "night"},
+			 {"type": "vote", "name": "multiplier", "value": -1}, {"type": "vote", "name": "multiplier", "value": "3"}]"""));
+		assertEquals(List.of(new SpecialFeature(Kind.CARD, "Count your neighbours", Time.FIRST_NIGHT),
+			new SpecialFeature(Kind.ANSWER, "Ask me again", Time.ANY), new SpecialFeature(Kind.GRIMOIRE, "", Time.NIGHT),
+			new SpecialFeature(Kind.VOTE_COUNTS_AS, "-1", Time.ANY), new SpecialFeature(Kind.VOTE_COUNTS_AS, "3", Time.ANY)),
+			script.find("empath").orElseThrow().specials());
+	}
+
+	@Test
+	void aSpecialFeatureTheModCantMakeOutIsLeftOutWithANote() {
+		Script script = importer.importScript(SCRIPT_WITH_AN_EMPATH.formatted("""
+			[{"type": "signal", "name": "gong"}, "grimoire", {"type": "signal", "name": "card"},
+			 {"type": "vote", "name": "multiplier", "value": "twice"}, {"type": "signal", "name": "grimoire", "time": "teatime"},
+			 {"type": "vote", "name": "hidden"}]"""));
+		assertEquals(List.of(new SpecialFeature(Kind.HIDDEN_VOTE, "", Time.ANY)), script.find("empath").orElseThrow().specials());
+		List<String> notes = script.warnings().stream().filter(note -> note.contains("special feature")).toList();
+		assertEquals(5, notes.size(), notes::toString);
+		assertEquals("Entry 1 (\"empath\"): a special feature the mod doesn't know was ignored: {\"type\":\"signal\",\"name\":\"gong\"}",
+			notes.getFirst());
+
+		Script notAList = importer.importScript(SCRIPT_WITH_AN_EMPATH.formatted("\"grimoire\""));
+		assertEquals(List.of(), notAList.find("empath").orElseThrow().specials());
+		assertTrue(notAList.warnings().contains("Entry 1 (\"empath\"): \"special\" isn't a list; it was ignored."));
+	}
+
+	/** A script with an Empath of its own, whose special features are to be filled in. */
+	private static final String SCRIPT_WITH_AN_EMPATH = """
+		[{"id": "empath", "name": "Empath", "team": "townsfolk", "ability": "How many?", "special": %s},
+		 "washerwoman", "monk", "poisoner", "imp"]""";
 
 	// ---------------------------------------------------------- invalid
 

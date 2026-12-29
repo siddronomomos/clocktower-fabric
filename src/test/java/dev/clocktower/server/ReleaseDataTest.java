@@ -5,12 +5,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.SpecialFeature;
+import dev.clocktower.core.SpecialFeature.Kind;
+import dev.clocktower.core.SpecialFeature.Time;
 import dev.clocktower.core.script.Script;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -129,6 +136,33 @@ class ReleaseDataTest {
 		assertTrue(data.problems().stream().anyMatch(p -> p.contains("botc/roles.json is not valid JSON")));
 		assertTrue(data.script("tb").isEmpty());
 		assertTrue(data.scripts().isEmpty(), "nor are the mod's copies used instead of a broken file");
+	}
+
+	/** The official list of special features: the mod knows every one of them, and which characters have which. */
+	@Test
+	void theDataThatComesWithTheModHasEverySpecialFeatureOfTheOfficialList() {
+		ServerData data = ServerData.builtInOnly();
+		assertEquals(List.of(), data.notes().stream().filter(note -> note.contains("special")).toList());
+		Map<Kind, Set<String>> having = new EnumMap<>(Kind.class);
+		data.registry().all().forEach(role -> role.specials().forEach(special ->
+			having.computeIfAbsent(special.kind(), kind -> new TreeSet<>()).add(role.id())));
+		assertEquals(Map.ofEntries(
+			Map.entry(Kind.NOT_IN_THE_BAG, Set.of("drunk", "marionette", "lilmonsta")),
+			Map.entry(Kind.MORE_THAN_ONE, Set.of("villageidiot", "legion")),
+			Map.entry(Kind.MORE_THAN_ONE_GOOD, Set.of("atheist", "pope")),
+			Map.entry(Kind.MORE_THAN_ONE_EVIL, Set.of("atheist", "pope")),
+			Map.entry(Kind.POINTING, Set.of("boomdandy", "fiddler", "lilmonsta")),
+			Map.entry(Kind.GHOST_VOTES, Set.of("ferryman")),
+			Map.entry(Kind.SENDS_CHARACTERS, Set.of("gardener")),
+			Map.entry(Kind.OPEN_EYES, Set.of("wraith")),
+			Map.entry(Kind.GRIMOIRE, Set.of("spy", "widow", "apprentice")),
+			Map.entry(Kind.HIDDEN_VOTE, Set.of("organgrinder")),
+			Map.entry(Kind.VOTE_COUNTS_AS, Set.of("thief", "bureaucrat", "godofug")),
+			Map.entry(Kind.TAKES_THE_PLACE, Set.of("philosopher", "alchemist", "drunk", "marionette")),
+			Map.entry(Kind.PUBLIC_TOKENS, Set.of("godofug"))), having, "all but a script's own card and answer");
+		assertEquals(List.of(new SpecialFeature(Kind.VOTE_COUNTS_AS, "-1", Time.ANY)),
+			data.registry().find("thief").orElseThrow().specials());
+		assertEquals(List.of(new SpecialFeature(Kind.GRIMOIRE, "", Time.NIGHT)), data.registry().find("widow").orElseThrow().specials());
 	}
 
 	/** Checks the real files when they've been copied into run/config/clocktower/botc on this PC; skipped otherwise. */

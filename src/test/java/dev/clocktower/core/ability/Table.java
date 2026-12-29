@@ -40,7 +40,7 @@ record Table(Game game, AbilityRunner runner) {
 		RoleDefinition.Builder given = RoleDefinition.builder(role.id(), role.name(), role.type()).ability(role.ability())
 			.firstNight(role.firstNight(), role.firstNightReminder()).otherNight(role.otherNight(), role.otherNightReminder())
 			.reminders(role.reminders().toArray(String[]::new)).globalReminders(role.globalReminders().toArray(String[]::new))
-			.setup(role.setup());
+			.setup(role.setup()).specials(role.specials());
 		return given.behaviour(behaviour[0], Arrays.copyOfRange(behaviour, 1, behaviour.length)).build();
 	}
 

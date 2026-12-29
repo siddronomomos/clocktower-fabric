@@ -21,6 +21,7 @@ import java.util.Objects;
  * @param globalReminders    reminder tokens that stay available even when this character isn't in play
  * @param setup              true if this character changes the setup (e.g. adds Outsiders)
  * @param behaviour          the built-in behaviour that runs this ability, or null if the Storyteller runs it by hand
+ * @param specials           what it brings to the game's own tools, in the data's order (the Spy: the Grimoire)
  */
 public record RoleDefinition(
 	String id,
@@ -34,7 +35,8 @@ public record RoleDefinition(
 	List<String> reminders,
 	List<String> globalReminders,
 	boolean setup,
-	BehaviourSpec behaviour
+	BehaviourSpec behaviour,
+	List<SpecialFeature> specials
 ) {
 	/**
 	 * True for a character that is never handed out as a token (the Drunk): it believes it is a Townsfolk, so a
@@ -62,6 +64,7 @@ public record RoleDefinition(
 		otherNightReminder = otherNightReminder == null ? "" : otherNightReminder;
 		reminders = reminders == null ? List.of() : List.copyOf(reminders);
 		globalReminders = globalReminders == null ? List.of() : List.copyOf(globalReminders);
+		specials = specials == null ? List.of() : List.copyOf(specials);
 	}
 
 	public static Builder builder(String id, String name, CharacterType type) {
@@ -81,6 +84,7 @@ public record RoleDefinition(
 		private final List<String> globalReminders = new ArrayList<>();
 		private boolean setup;
 		private BehaviourSpec behaviour;
+		private final List<SpecialFeature> specials = new ArrayList<>();
 
 		private Builder(String id, String name, CharacterType type) {
 			this.id = id;
@@ -125,9 +129,14 @@ public record RoleDefinition(
 			return this;
 		}
 
+		public Builder specials(List<SpecialFeature> specials) {
+			this.specials.addAll(specials);
+			return this;
+		}
+
 		public RoleDefinition build() {
 			return new RoleDefinition(id, name, type, ability, firstNight, otherNight,
-				firstNightReminder, otherNightReminder, reminders, globalReminders, setup, behaviour);
+				firstNightReminder, otherNightReminder, reminders, globalReminders, setup, behaviour, specials);
 		}
 	}
 }

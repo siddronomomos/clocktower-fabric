@@ -7,12 +7,14 @@ import dev.clocktower.core.BehaviourSpec;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.RoleDefinition;
+import dev.clocktower.core.SpecialFeature;
 import dev.clocktower.core.ability.Abilities;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -22,7 +24,8 @@ import java.util.Set;
  *  "ability": "...", "firstNight": 30, "otherNight": 40,
  *  "firstNightReminder": "...", "otherNightReminder": "...",
  *  "reminders": ["..."], "remindersGlobal": ["..."], "setup": false,
- *  "jinxes": [{"id": "other", "reason": "..."}]}</pre>
+ *  "jinxes": [{"id": "other", "reason": "..."}],
+ *  "special": [{"type": "signal", "name": "card", "value": "...", "time": "night"}]}</pre>
  */
 final class CharacterParser {
 	static final Map<String, CharacterType> TEAMS = Map.of(
@@ -88,6 +91,7 @@ final class CharacterParser {
 		List<Jinx> jinxes = parseJinxes(f.array("jinxes"), id, label, problems);
 		String behaviourKey = object.has("behaviour") ? "behaviour" : "behavior";
 		BehaviourSpec behaviour = parseBehaviour(object.get(behaviourKey), label, problems);
+		List<SpecialFeature> specials = parseSpecials(object.get("special"), label, warnings);
 
 		for (String key : object.keySet()) {
 			if (!KNOWN_FIELDS.contains(key)) {
@@ -99,8 +103,49 @@ final class CharacterParser {
 			return null;
 		}
 		RoleDefinition role = new RoleDefinition(id, name, type, ability, firstNight, otherNight,
-			firstNightReminder, otherNightReminder, reminders, globalReminders, setup, behaviour);
+			firstNightReminder, otherNightReminder, reminders, globalReminders, setup, behaviour, specials);
 		return new Parsed(role, jinxes);
+	}
+
+	/**
+	 * Reads the special features. The list is the official app's and grows with it, so what the mod can't make out is
+	 * left out with a note: a script is never refused for it.
+	 */
+	private static List<SpecialFeature> parseSpecials(JsonElement element, String label, List<String> warnings) {
+		if (element == null || element.isJsonNull()) {
+			return List.of();
+		}
+		if (!element.isJsonArray()) {
+			warnings.add(label + ": \"special\" isn't a list; it was ignored.");
+			return List.of();
+		}
+		List<SpecialFeature> specials = new ArrayList<>();
+		for (JsonElement entry : element.getAsJsonArray()) {
+			parseSpecial(entry).ifPresentOrElse(specials::add,
+				() -> warnings.add(label + ": a special feature the mod doesn't know was ignored: " + entry));
+		}
+		return specials;
+	}
+
+	private static Optional<SpecialFeature> parseSpecial(JsonElement entry) {
+		if (!entry.isJsonObject()) {
+			return Optional.empty();
+		}
+		JsonObject object = entry.getAsJsonObject();
+		String value = word(object, "value").strip();
+		return SpecialFeature.Kind.of(word(object, "type"), word(object, "name"))
+			.filter(kind -> switch (kind) {
+				case CARD, ANSWER -> !value.isEmpty();
+				case VOTE_COUNTS_AS -> value.matches("-?\\d{1,3}");
+				default -> true;
+			})
+			.flatMap(kind -> SpecialFeature.Time.of(word(object, "time")).map(time -> new SpecialFeature(kind, value, time)));
+	}
+
+	/** A text or a number as it is written; "" for neither. */
+	private static String word(JsonObject object, String key) {
+		JsonElement element = object.get(key);
+		return element != null && element.isJsonPrimitive() ? element.getAsString() : "";
 	}
 
 	/**

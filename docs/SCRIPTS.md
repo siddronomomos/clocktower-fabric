@@ -58,7 +58,16 @@ A script is the JSON the script tool exports: a list where each entry is one of 
 | `reminders`, `remindersGlobal` | no | Reminder token labels |
 | `setup` | no | `true` if the character changes the setup |
 | `jinxes` | no | `[{"id": "other", "reason": "..."}]` special rules with another character |
-| `image`, `edition`, `flavor`, `special` | no | Accepted and ignored |
+| `special` | no | What the character brings to the game's own tools (below) |
+| `image`, `edition`, `flavor` | no | Accepted and ignored |
+
+### Special features
+
+`special` is a list, as in the official data: `[{"type": "signal", "name": "card", "value": "…", "time": "night"}]`.
+
+For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;
+without it, at any time of a game that is being played. Every official feature is read and kept. One that can't be read
+is left out, with a note.
 
 ### What makes a script fail to import
 
@@ -72,7 +81,7 @@ A script is the JSON the script tool exports: a list where each entry is one of 
 
 ### Warnings (the script still imports)
 
-- Unknown fields, which are ignored.
+- Unknown fields, which are ignored; and special features the mod can't read.
 - A character with no ability text.
 - No Minions, or fewer than 3 Townsfolk.
 - A jinx with a character that isn't on the script (the jinx is ignored).
