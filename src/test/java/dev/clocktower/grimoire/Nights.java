@@ -116,7 +116,7 @@ final class Nights {
 	static Map<String, Table> all() throws ReflectiveOperationException {
 		Map<String, Table> nights = new LinkedHashMap<>();
 		for (Method recipe : Nights.class.getDeclaredMethods()) {
-			if (!Modifier.isPrivate(recipe.getModifiers()) && recipe.getReturnType() == Table.class) {
+			if (!Modifier.isPrivate(recipe.getModifiers()) && recipe.getReturnType() == Table.class && recipe.getParameterCount() == 0) {
 				nights.put(recipe.getName(), (Table) recipe.invoke(null));
 			}
 		}
@@ -129,7 +129,7 @@ final class Nights {
 	}
 
 	/** A game on that script, started (the first night), with these characters in seats 1, 2, ... */
-	private static Table seated(String script, String... characters) {
+	static Table seated(String script, String... characters) {
 		Table t = Table.inSetup(script, characters);
 		t.controller().start(t.host());
 		return t;

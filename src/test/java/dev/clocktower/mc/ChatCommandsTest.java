@@ -141,12 +141,12 @@ class ChatCommandsTest {
 		assertTrue(clicks.containsAll(List.of(
 			"[Your character and notes] | click | clocktower me",
 			"[Watch this game] | click | clocktower watch",
-			"✉ Player1 answers: Yes | [Card] | clocktower st card seat=1",
+			"✉ Player1 answers: Yes | [Message] | clocktower st message seat=1",
 			"✉ Player1 answers: Yes | [TP] | clocktower st tp seat=1",
 			"Minion info | [Give] | clocktower st minioninfo",
 			"Demon info | [Give] | clocktower st demoninfo",
 			"Poisoner (Player2) | [TP] | clocktower st tp seat=2",
-			"Poisoner (Player2) | [Card] | clocktower st card seat=2",
+			"Poisoner (Player2) | [Message] | clocktower st message seat=2",
 			"Poisoner (Player2) | [Done] | clocktower st done step=character:2:poisoner",
 			"✋ Player3 raised their hand. | [TP] | clocktower st tp seat=3",
 			"✋ Player3 raised their hand. | [Lower] | clocktower st lower seat=3",
@@ -160,8 +160,8 @@ class ChatCommandsTest {
 		Line poisoner = lineTo(host, "Poisoner (Player2)");
 		Line minionInfo = lineTo(host, "Minion info");
 		Line demonInfo = lineTo(host, "Demon info");
-		enter(host, button(poisoner, "[Card]"));
-		assertEquals(host.id() + " card 2", opened.getLast());
+		enter(host, button(poisoner, "[Message]"));
+		assertEquals(host.id() + " message 2", opened.getLast());
 		enter(host, button(poisoner, "[Done]"));
 		assertTrue(step("character:2:poisoner").done());
 		enter(host, button(minionInfo, "[Give]"));
@@ -214,7 +214,7 @@ class ChatCommandsTest {
 	 */
 	@Test
 	void theStWordsOfSomeoneElseAreRefusedAsTheScreensActionsAre() throws CommandSyntaxException {
-		for (String command : List.of("/clocktower st tp 1", "/clocktower st card 1", "/clocktower st lower 1",
+		for (String command : List.of("/clocktower st tp 1", "/clocktower st message 1", "/clocktower st lower 1",
 			"/clocktower st done character:1:empath", "/clocktower st minioninfo", "/clocktower st demoninfo")) {
 			Actor visitor = new Actor(UUID.randomUUID(), "Visitor", false);
 			enter(visitor, command);
@@ -226,7 +226,7 @@ class ChatCommandsTest {
 	@Test
 	void theWordsAndArgumentsAreTheseInThisOrder() {
 		assertEquals(List.of("clocktower me", "clocktower circle", "clocktower watch", "clocktower hud", "clocktower hud night",
-				"clocktower vote yes", "clocktower vote no", "clocktower st tp <seat>", "clocktower st card <seat>",
+				"clocktower vote yes", "clocktower vote no", "clocktower st tp <seat>", "clocktower st message <seat>",
 				"clocktower st lower <seat>", "clocktower st done <step>", "clocktower st minioninfo", "clocktower st demoninfo"),
 			List.of(dispatcher.getAllUsage(dispatcher.getRoot(), host, false)));
 		assertEquals("clocktower st tp seat=-1", path("/clocktower st tp -1"));

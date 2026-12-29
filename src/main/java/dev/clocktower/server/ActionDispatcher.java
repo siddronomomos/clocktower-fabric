@@ -76,7 +76,7 @@ final class ActionDispatcher {
 			case Action.WorkOut(var seat, var targets, var characters) -> c.workOut(actor, seat, targets, characters);
 			case Action.SendInfo(var seat) -> c.sendInfo(actor, seat);
 			case Action.TellWhoTheyAre(var seat) -> c.tellWhoTheyAre(actor, seat);
-			case Action.OpenCard(var seat) -> c.openCard(actor, seat);
+			case Action.OpenMessage(var seat) -> c.openMessage(actor, seat);
 			case Action.NightOrderToChat() -> c.nightOrderToChat(actor);
 			case Action.LowerHand(var seat) -> c.lowerHand(actor, seat);
 			case Action.Tell(var seat, var text) -> c.tell(actor, seat, text);

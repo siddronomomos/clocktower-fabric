@@ -3,32 +3,44 @@ package dev.clocktower.client;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * The table, there only to click a player in: whom a card is about. It is whoever's grimoire they have, with its
- * characters or its guesses; but its tabs are away, and a click on a player picks them and does nothing else. Any player
- * can be picked: the one looking, the dead, someone who is away.
+ * The table, there only to click a player in: whom a card is about, or who gets a message. It is whoever's grimoire they
+ * have, with its characters or its guesses; but its tabs are away, and a click on a player picks them and does nothing
+ * else. Any player can be picked: the one looking, the dead, someone who is away.
  */
 final class ChoosePlayerScreen extends GrimoireScreen {
+	private static final int PICKED = 0xFF40FF40;
+
 	private final Screen opener;
 	/** Whether the screen it goes back to still needs a player. */
 	private final BooleanSupplier wanted;
-	private final Consumer<Snapshot.Seat> then;
+	private final boolean several;
+	private final Consumer<List<Integer>> then;
+	private List<Integer> picked;
 
-	private ChoosePlayerScreen(Screen opener, BooleanSupplier wanted, Consumer<Snapshot.Seat> then) {
-		super("Click a player", new EdgeTabs.Open());
+	private ChoosePlayerScreen(Screen opener, BooleanSupplier wanted, boolean several, List<Integer> picked, Consumer<List<Integer>> then) {
+		super(several ? "Click the players" : "Click a player", new EdgeTabs.Open());
 		this.opener = opener;
 		this.wanted = wanted;
+		this.several = several;
+		this.picked = List.copyOf(picked);
 		this.then = then;
 	}
 
 	/** One player: the first click is the answer. */
 	static ChoosePlayerScreen one(Screen opener, BooleanSupplier wanted, Consumer<Snapshot.Seat> then) {
-		return new ChoosePlayerScreen(opener, wanted, then);
+		return new ChoosePlayerScreen(opener, wanted, false, List.of(), picked -> then.accept(ClientState.seat(picked.getFirst())));
+	}
+
+	/** One player or more, with those already picked. */
+	static ChoosePlayerScreen several(Screen opener, BooleanSupplier wanted, List<Integer> picked, Consumer<List<Integer>> then) {
+		return new ChoosePlayerScreen(opener, wanted, true, picked, then);
 	}
 
 	@Override
@@ -53,8 +65,13 @@ final class ChoosePlayerScreen extends GrimoireScreen {
 	}
 
 	@Override
+	protected int seatOutline(Snapshot.Seat seat) {
+		return picked.contains(seat.id()) ? PICKED : 0;
+	}
+
+	@Override
 	protected Gestures.SeatClick seatClick(Snapshot.Seat seat, double x, double y, boolean shift) {
-		return Gestures.choosing(seat, List.of());
+		return Gestures.choosing(seat, picked);
 	}
 
 	@Override
@@ -65,14 +82,29 @@ final class ChoosePlayerScreen extends GrimoireScreen {
 	@Override
 	protected void perform(Gestures.Does does) {
 		if (does instanceof Gestures.Does.Picks(var seats)) {
-			leave();
-			then.accept(ClientState.seat(seats.getFirst()));
+			picked = seats;
+			if (!several) {
+				finish();
+			}
 		}
 	}
 
 	@Override
 	protected void buildPanel(Snapshot state) {
+		if (several) {
+			quick("Everyone", CtButton.Style.NORMAL, () -> {
+				picked = state().seats().stream().filter(seat -> !seat.empty()).map(Snapshot.Seat::id).toList();
+				rebuildWidgets();
+			});
+			quick("Done", CtButton.Style.PRIMARY, picked.isEmpty() ? null : this::finish);
+		}
 		quick("Cancel", CtButton.Style.NORMAL, this::leave);
+	}
+
+	private void finish() {
+		List<Integer> answer = picked;
+		leave();
+		then.accept(answer);
 	}
 
 	@Override
@@ -80,6 +112,12 @@ final class ChoosePlayerScreen extends GrimoireScreen {
 		if (!wanted.getAsBoolean()) {
 			leave();
 			return;
+		}
+		List<Integer> there = new ArrayList<>(picked);
+		there.removeIf(id -> seatById(id) == null || seatById(id).empty());
+		if (there.size() < picked.size()) {
+			picked = there;
+			rebuildWidgets();
 		}
 		super.tick();
 	}

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PieceKind;
@@ -44,8 +45,8 @@ class NightButtonsTest {
 	 * helper's, or nothing but use the key up, or what the topmost button drawn first does; at night, while a warning or
 	 * a win waits, no row is drawn first and the space bar only uses the key up; at night at most one row is drawn first;
 	 * a button alone is never drawn first; no button does nothing; each Apply and Dismiss acts on its own suggestion;
-	 * what is to apply and the answers that wait come in the state's order; and every Card… opens the empty night card of
-	 * the step's player.
+	 * what is to apply and the answers that wait come in the state's order; and every Message… opens the empty message to
+	 * the step's player, or to the Minions where the step has none (Lil' Monsta).
 	 */
 	private static NightButtons buttons(Snapshot state, List<Integer> picked, String character) {
 		NightButtons night = NightButtons.of(state, picked, character);
@@ -76,13 +77,13 @@ class NightButtonsTest {
 		assertEquals(state.pendingInfo().stream().filter(info -> info.seat() != seat).toList(),
 			night.waiting().stream().map(NightButtons.Waiting::answer).toList());
 		if (night.step() != null) {
-			Press emptyCard = new Press.Card(seat, null, List.of());
+			Press emptyMessage = new Press.Message(seat < 0 ? state.evilInfo().minions().seats() : List.of(seat), List.of());
 			for (Row row : night.step().rows()) {
-				if (row.left().equals("Card…")) {
-					assertEquals(emptyCard, row.onLeft(), read(row));
+				if (row.left().equals("Message…")) {
+					assertEquals(emptyMessage, row.onLeft(), read(row));
 				}
-				if ("Card…".equals(row.right())) {
-					assertEquals(emptyCard, row.onRight(), read(row));
+				if ("Message…".equals(row.right())) {
+					assertEquals(emptyMessage, row.onRight(), read(row));
 				}
 			}
 		}
@@ -228,14 +229,18 @@ class NightButtonsTest {
 	void giveIsTheFirstButtonOfMinionInfoAndOfDemonInfo() {
 		Table t = Nights.seven();
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Give]* [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give]* [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(send(new Action.MinionInfo()), night.space());
-		assertEquals(send(new Action.MarkNightStep(t.step(NightStep.Kind.MINION_INFO), true)), night.step().rows().getFirst().onRight());
+		assertEquals(send(new Action.MarkNightStep(t.step(NightStep.Kind.MINION_INFO), true)), night.step().rows().getLast().onLeft());
+		Snapshot.EvilInfo evil = t.state().evilInfo();
+		assertEquals(new Press.Message(evil.minions().seats(), evil.minions().cards()), night.step().rows().getFirst().onRight(), "the same cards, to change first");
 		t = Nights.demonInfoNext();
 		night = buttons(t);
-		assertEquals(List.of("[Give]* [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give]* [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(send(new Action.DemonInfo()), night.space());
-		assertEquals(send(new Action.MarkNightStep(t.step(NightStep.Kind.DEMON_INFO), true)), night.step().rows().getFirst().onRight());
+		assertEquals(send(new Action.MarkNightStep(t.step(NightStep.Kind.DEMON_INFO), true)), night.step().rows().getLast().onLeft());
+		evil = t.state().evilInfo();
+		assertEquals(new Press.Message(evil.demons().seats(), evil.demons().cards()), night.step().rows().getFirst().onRight());
 	}
 
 	@Test
@@ -259,10 +264,10 @@ class NightButtonsTest {
 	void askIsTheFirstButtonOfAChoiceThatIsThePlayers() {
 		Table t = Nights.theButler();
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(t.state().prompt(), night.step().prompt());
 		assertEquals(ask(6, "make_a_choice"), night.space());
-		assertEquals(new Press.Card(6, null, List.of()), night.step().rows().getFirst().onRight());
+		assertEquals(new Press.Message(List.of(6), List.of()), night.step().rows().getFirst().onRight());
 		// A choice that may be nobody is asked with the card that asks whether they use their ability.
 		night = buttons(Nights.thePo());
 		assertEquals(List.of("[Ask]* [Nobody]", "[Go to them] [Skip]"), read(night.step()));
@@ -295,7 +300,7 @@ class NightButtonsTest {
 	void workItOutIsTheFirstButtonOfAStepLeftOpenWithNoChoice() {
 		Table t = Nights.aSentStepTurnedBackTo();
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Work it out]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Work it out]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(workOut(1, List.of(), List.of()), night.space());
 		// Its prompt goes with it, for the warning that she has acted tonight.
 		assertEquals(t.state().prompt(), night.step().prompt());
@@ -307,23 +312,23 @@ class NightButtonsTest {
 	void applyIsTheFirstButtonWhileSomethingWaitsAndTheStepsOwnIsAnOrdinaryOne() {
 		NightButtons night = buttons(Nights.aMasterToApply());
 		assertEquals("[Apply]* [Dismiss]", read(night.toApply().getFirst().row()));
-		assertEquals(List.of("[Give] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give] [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(apply(night), night.space());
 		Table t = Nights.noChoiceUnderAnApply();
 		night = buttons(t);
-		assertEquals(List.of("[Work it out] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Work it out] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(t.state().prompt(), night.step().prompt());
 		assertEquals(apply(night), night.space());
 		night = buttons(Nights.anAnswerUnderAnApply());
 		assertEquals(List.of("[Send] [Other…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(apply(night), night.space());
 		night = buttons(Nights.theDeadMoonchildUnderAnApply());
-		assertEquals(List.of("[Nobody] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Nobody] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(apply(night), night.space());
 		// Two to apply: the oldest is the first button, the other an ordinary one.
 		night = buttons(Nights.nightFallsOnTwoToApply());
 		assertEquals(List.of("[Apply]* [Dismiss]", "[Apply] [Dismiss]"), night.toApply().stream().map(apply -> read(apply.row())).toList());
-		assertEquals(List.of("[Ask] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(apply(night), night.space());
 		assertEquals(send(new Action.DismissSuggestion(night.toApply().get(1).suggestion().id())), night.toApply().get(1).row().onRight());
 	}
@@ -342,33 +347,33 @@ class NightButtonsTest {
 	void aChoiceThatIsTheStorytellersToEnterHasNoFirstButtonUntilThePlayersAreClicked() {
 		Table t = Nights.theDeadMoonchild();
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Nobody] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Nobody] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertNull(night.space());
 		night = buttons(t, 1);
-		assertEquals(List.of("[Work it out]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Work it out]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(workOut(1, List.of(1), List.of()), night.space());
 		// A card that asks, shown to them by hand, leaves the choice the Storyteller's to enter: no question waits.
 		t = Nights.theDeadMoonchild();
 		t.act(Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
 		assertEquals("Make a choice", t.state().seats().getFirst().exchange().getLast().words());
 		night = buttons(t);
-		assertEquals(List.of("[Nobody] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Nobody] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
 		assertNull(night.step().reply());
 		assertNull(night.space());
 		t = Nights.theEvilTwin();
 		night = buttons(t);
-		assertEquals(List.of("[Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertNull(night.space());
 		night = buttons(t, 1);
-		assertEquals(List.of("[Work it out]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Work it out]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(workOut(2, List.of(1), List.of()), night.space());
 	}
 
 	@Test
 	void onceAskedTheStepWaitsWithAskAgainAndNoFirstButton() {
 		NightButtons night = buttons(Nights.thePoisonerAsked());
-		assertEquals(List.of("[Ask again] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask again] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertTrue(night.step().awaited());
 		assertNull(night.space());
 		assertEquals(ask(2, "make_a_choice"), night.step().rows().getFirst().onLeft(), "the card that asked them, again");
@@ -393,14 +398,14 @@ class NightButtonsTest {
 		Snapshot.Seat poisoner = t.state().seats().get(1);
 		assertEquals("This is the Demon: jeb_", poisoner.exchange().getLast().words());
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
 		assertNull(night.step().reply());
 		assertEquals(ask(2, "make_a_choice"), night.space());
 		// Half an answer (a player, and no character) is the step's reply, and Ask is the first button again.
 		t = Nights.theGamblersHalfAnswer();
 		night = buttons(t);
-		assertEquals(List.of("[Ask]* [Card…]", "[Character…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Character…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
 		assertEquals(t.state().seats().getFirst().exchange().getLast(), night.step().reply());
 		assertEquals(List.of(PieceKind.PLAYER), night.step().reply().cards().getFirst().items().stream().map(Snapshot.Shown::kind).toList());
@@ -416,7 +421,7 @@ class NightButtonsTest {
 		assertTrue(night.toApply().getFirst().suggestion().ends());
 		assertEquals("[Apply]* [Dismiss]", read(apply), "it is the first thing to decide");
 		assertEquals(new Press.Nothing(), night.space(), "but the key does nothing there, and is used up");
-		assertEquals(List.of("[Ask] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		// Pressed until it sends nothing more, the game still goes on.
 		Table two = Nights.nightFallsOnTwoToApply();
 		for (int presses = 0; presses < 10 && buttons(two).space() instanceof Press.Send(Action action); presses++) {
@@ -436,7 +441,7 @@ class NightButtonsTest {
 		t.act(((Press.Send) night.toApply().getFirst().row().onRight()).action());
 		night = buttons(t);
 		assertEquals(List.of(), night.toApply());
-		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(ask(2, "make_a_choice"), night.space());
 		assertNull(t.state().result());
 	}
@@ -448,7 +453,7 @@ class NightButtonsTest {
 		Table t = Nights.turnedBackAndWarned();
 		assertNotNull(t.state().warning());
 		NightButtons night = buttons(t);
-		assertEquals(List.of("[Work it out] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Work it out] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(new Press.Nothing(), night.space(), "what the warning holds back is not pressed again");
 		// Demon info with no bluffs chosen waits for Do it anyway; Cancel gives the step its first button back.
@@ -456,11 +461,11 @@ class NightButtonsTest {
 		t.act(new Action.DemonInfo());
 		assertNotNull(t.state().warning());
 		night = buttons(t);
-		assertEquals(List.of("[Give] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give] [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(new Press.Nothing(), night.space());
 		t.act(new Action.DismissWarning());
 		night = buttons(t);
-		assertEquals(List.of("[Give]* [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give]* [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(send(new Action.DemonInfo()), night.space());
 	}
 
@@ -470,7 +475,7 @@ class NightButtonsTest {
 		assertNotNull(t.state().pendingWin());
 		NightButtons night = buttons(t);
 		assertEquals(List.of("[Apply] [Dismiss]", "[Apply] [Dismiss]"), night.toApply().stream().map(apply -> read(apply.row())).toList());
-		assertEquals(List.of("[Ask] [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask] [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(new Press.Nothing(), night.space(), "nothing is applied under a win to confirm");
 		// Dismissed, the win leaves the oldest to apply the first button again.
 		t.act(new Action.DismissWin());
@@ -504,8 +509,8 @@ class NightButtonsTest {
 		assertEquals(workOut(1, List.of(), List.of("grandmother")), night.space());
 		// The Gambler's takes both.
 		t = Nights.theGambler();
-		assertEquals(List.of("[Ask]* [Card…]", "[Character…]", "[Go to them] [Skip]"), read(buttons(t, 1).step()));
-		assertEquals(List.of("[Ask]* [Card…]", "[Another character…]", "[Go to them] [Skip]"), read(buttons(t, "grandmother").step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Character…]", "[Go to them] [Skip]"), read(buttons(t, 1).step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Another character…]", "[Go to them] [Skip]"), read(buttons(t, "grandmother").step()));
 		night = buttons(t, "grandmother", 1);
 		assertEquals(List.of("[Work it out]* [Ask]", "[Another character…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(workOut(1, List.of(1), List.of("grandmother")), night.space());
@@ -513,7 +518,7 @@ class NightButtonsTest {
 
 	@Test
 	void nobodySendsWhatWorkItOutWouldWithWhatIsPicked() {
-		// Beside Card… where the choice is the Storyteller's to enter, beside Ask, and beside Ask again.
+		// Beside Message… where the choice is the Storyteller's to enter, beside Ask, and beside Ask again.
 		assertEquals(workOut(1, List.of(), List.of()), buttons(Nights.theDeadMoonchild()).step().rows().getFirst().onLeft());
 		assertEquals(workOut(4, List.of(), List.of()), buttons(Nights.thePo()).step().rows().getFirst().onRight());
 		assertEquals(workOut(1, List.of(), List.of()), buttons(Nights.theCourtierAsked()).step().rows().getFirst().onRight());
@@ -552,13 +557,14 @@ class NightButtonsTest {
 		Table t = Nights.fiveWithAnAnswer();
 		NightButtons night = buttons(t);
 		Snapshot.PendingInfo answer = t.state().pendingInfo().getFirst();
-		assertEquals(new Press.Card(1, "you_learn", answer.parts()), night.step().rows().getFirst().onRight());
+		assertEquals(new Press.Message(List.of(1), List.of(new Snapshot.NightCard("you_learn", "You learn", answer.parts()))),
+			night.step().rows().getFirst().onRight());
 		t = Nights.anAnswerOfWordsOnly();
 		night = buttons(t);
 		assertEquals(List.of("[Send]* [Other…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(new Press.Words(1, t.state().pendingInfo().getFirst().brief()), night.step().rows().getFirst().onRight());
 		night = buttons(Nights.theSpysGrimoire());
-		assertEquals(new Press.Card(2, null, List.of()), night.step().rows().getFirst().onRight());
+		assertEquals(new Press.Message(List.of(2), List.of()), night.step().rows().getFirst().onRight());
 	}
 
 	// ------------------------------------------------------------ no step
@@ -647,12 +653,12 @@ class NightButtonsTest {
 	@Test
 	void aCharacterRunByHandHasNoFirstButton() {
 		NightButtons night = buttons(Nights.aCharacterRunByHand());
-		assertEquals(List.of("[Card…] [Done]", "[Go to them]"), read(night.step()));
+		assertEquals(List.of("[Message…] [Done]", "[Go to them]"), read(night.step()));
 		assertNull(night.space());
 		// Under something to apply, the Apply is the first.
 		night = buttons(Nights.byHandUnderAnApply());
 		assertEquals("[Apply]* [Dismiss]", read(night.toApply().getFirst().row()));
-		assertEquals(List.of("[Card…] [Done]", "[Go to them]"), read(night.step()));
+		assertEquals(List.of("[Message…] [Done]", "[Go to them]"), read(night.step()));
 		assertEquals(apply(night), night.space());
 	}
 
@@ -663,19 +669,34 @@ class NightButtonsTest {
 		assertNull(night.space());
 	}
 
+	/** Lil' Monsta is nobody's: the helper stops at its line all the same, and the Minions are the ones to wake. */
+	@Test
+	void atLilMonstasLineTheMinionsAreWoken() {
+		Table t = Nights.lilMonstasLine();
+		NightButtons night = buttons(t);
+		assertEquals("Lil' Monsta", night.step().on().label());
+		assertEquals(List.of("[Message…] [Done]"), read(night.step()));
+		List<Integer> minions = t.state().seats().stream().filter(seat -> seat.character().type() == CharacterType.MINION).map(Snapshot.Seat::id).toList();
+		assertEquals(2, minions.size());
+		assertEquals(new Press.Message(minions, List.of()), night.step().rows().getFirst().onLeft());
+		assertNull(night.space());
+		t.act(((Press.Send) night.step().rows().getFirst().onRight()).action());
+		assertTrue(t.state().nightSheet().stream().noneMatch(step -> step.current() && step.label().equals("Lil' Monsta")));
+	}
+
 	@Test
 	void anotherPlayersAnswerIsAnOrdinaryPairWhileTheHelperIsOnAStepOrSomethingIsToApply() {
 		NightButtons night = buttons(Nights.anotherSeatsAnswerWaits());
-		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Ask]* [Message…]", "[Go to them] [Skip]"), read(night.step()));
 		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(ask(6, "make_a_choice"), night.space(), "the space bar is the step's");
 		night = buttons(Nights.minionInfoOverAnAnswer());
-		assertEquals(List.of("[Give]* [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give]* [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(send(new Action.MinionInfo()), night.space());
 		// Under something to apply, the Apply is the first.
 		night = buttons(Nights.minionInfoBetweenAnApplyAndAnAnswer());
-		assertEquals(List.of("[Give] [Skip]"), read(night.step()));
+		assertEquals(List.of("[Give] [Other…]", "[Skip]"), read(night.step()));
 		assertEquals(List.of("[Send] [Other…]"), night.waiting().stream().map(waiting -> read(waiting.row())).toList());
 		assertEquals(apply(night), night.space());
 		// And so on no step.

@@ -112,6 +112,12 @@ public final class ClientState {
 		return seat == null ? "?" : seat.name();
 	}
 
+	/** Several players in a few words: "Ann", "Ann, Bob", "Ann, Bob +3". */
+	static String seatNames(List<Integer> seats) {
+		String first = String.join(", ", seats.stream().limit(2).map(ClientState::seatName).toList());
+		return seats.size() > 2 ? first + " +" + (seats.size() - 2) : first;
+	}
+
 	/** Whether the server has this player in a show now: in its audience, or as the one it is about. */
 	public static boolean inAShow() {
 		// (Only a player is ever in one. Someone outside the game has a "watching" of their own: that they follow it.)

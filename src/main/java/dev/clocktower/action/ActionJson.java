@@ -75,7 +75,7 @@ public final class ActionJson {
 		entry("act", Action.WorkOut.class),
 		entry("sendinfo", Action.SendInfo.class),
 		entry("reveal", Action.TellWhoTheyAre.class),
-		entry("card.open", Action.OpenCard.class),
+		entry("message.open", Action.OpenMessage.class),
 		entry("night.chat", Action.NightOrderToChat.class),
 		entry("hand.lower", Action.LowerHand.class),
 		entry("tell", Action.Tell.class),

@@ -28,9 +28,10 @@ import dev.clocktower.snapshot.Snapshot;
  * file name contains "-selected" is shown with the third seat selected, and one with "-picker"
  * shows the character picker ("-picker-travellers" its Travellers tab, "-picker-fabled" the picker of the Fabled and
  * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen
- * ("-refused": after a Save it refused), "-menu" the right-click menu of the third seat, "-nightcard" the night card of
- * the player being woken, "-mycards" a player's own night cards, "-choose" the table to pick a player in, "-ping" the list
- * the ping item opens, and "-closed" the grimoire with its drawer folded away.
+ * ("-refused": after a Save it refused), "-menu" the right-click menu of the third seat, "-nightcard" the message to the
+ * player being woken ("-begun": with what they or their side are told in it; "-many": to four players), "-mycards" a
+ * player's own night cards, "-choose" the table to pick a player in ("-several": more than one), "-ping" the list the ping
+ * item opens, and "-closed" the grimoire with its drawer folded away.
  * The sample states are written by the tests whose names end in {@code UiSamples}. Never active otherwise.
  */
 final class UiScreenshots {
@@ -156,7 +157,8 @@ final class UiScreenshots {
 		} else if (file.contains("-showngrimoire")) {
 			client.setScreenAndShow(new ShownGrimoireScreen(screen));
 		} else if (file.contains("-choose")) {
-			client.setScreenAndShow(ChoosePlayerScreen.one(screen, () -> true, picked -> { }));
+			client.setScreenAndShow(file.contains("-several") ? ChoosePlayerScreen.several(screen, () -> true, List.of(2, 5), picked -> { })
+				: ChoosePlayerScreen.one(screen, () -> true, picked -> { }));
 		} else if (file.contains("-charpick")) {
 			client.setScreenAndShow(new CharactersScreen(screen));
 		} else if (file.contains("-edition")) {
@@ -166,16 +168,7 @@ final class UiScreenshots {
 			grimoire.openSeatMenu(3);
 		}
 		if (file.contains("-nightcard") && screen instanceof StorytellerScreen storyteller) {
-			// The night card of the player the night helper is on (the Empath, in the sample); with "-exchange", of the
-			// player the most cards have gone back and forth with tonight.
-			List<Snapshot.PendingInfo> waiting = ClientState.state().pendingInfo();
-			int seat = waiting.isEmpty() ? 3 : waiting.getFirst().seat();
-			if (file.contains("-exchange")) {
-				seat = ClientState.state().seats().stream()
-					.max(Comparator.comparingInt(s -> s.exchange().size()))
-					.map(s -> s.id()).orElse(seat);
-			}
-			storyteller.openCard(seat);
+			openMessage(client, storyteller, file);
 		} else if (file.contains("-mycards")) {
 			client.setScreenAndShow(new NightCardsScreen(screen));
 		} else if (file.contains("-ping")) {
@@ -208,5 +201,28 @@ final class UiScreenshots {
 			size[0], size[1], size[2]);
 		shot = false;
 		wait = SETTLE_TICKS;
+	}
+
+	/** The player the night helper is on, else whoever has an answer waiting, else the third seat's. */
+	private static int wokenSeat() {
+		return ClientState.state().nightSheet().stream().filter(step -> step.current() && step.seat() >= 0).map(Snapshot.SheetStep::seat).findFirst()
+			.or(() -> ClientState.state().pendingInfo().stream().map(Snapshot.PendingInfo::seat).findFirst()).orElse(3);
+	}
+
+	/**
+	 * The message to the player the night helper is on; with "-exchange", to the player the most has gone back and forth
+	 * with tonight; "-begun" with what is told at Minion or Demon info in it; "-many" to four players.
+	 */
+	private static void openMessage(Minecraft client, StorytellerScreen storyteller, String file) {
+		Snapshot state = ClientState.state();
+		if (file.contains("-begun")) {
+			client.setScreenAndShow(new MessageScreen(storyteller, state.evilInfo().demons().seats(), state.evilInfo().demons().cards()));
+		} else if (file.contains("-many")) {
+			client.setScreenAndShow(new MessageScreen(storyteller, state.seats().stream().limit(4).map(Snapshot.Seat::id).toList(), List.of()));
+		} else if (file.contains("-exchange")) {
+			state.seats().stream().max(Comparator.comparingInt(seat -> seat.exchange().size())).ifPresent(seat -> storyteller.openMessage(seat.id()));
+		} else {
+			storyteller.openMessage(wokenSeat());
+		}
 	}
 }

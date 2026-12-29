@@ -148,8 +148,8 @@ class MenusTest {
 		return opens("Change character…", new Does.ChangeCharacter(seat));
 	}
 
-	private static Entry nightCard(int seat) {
-		return opens("Night card…", new Does.NightCard(seat));
+	private static Entry message(int seat) {
+		return opens("Message…", new Does.Message(seat));
 	}
 
 	private static List<Entry> executions(int seat) {
@@ -211,12 +211,12 @@ class MenusTest {
 		Table t = Nights.seven();
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(4), sends("Make good", new Action.SetTeam(4, "good")),
 			heading("Tonight"), sends("Wake", new Action.Wake(4)), sends("Their ability tonight", new Action.OpenPrompt(4)),
-			nightCard(4), red("Kill", new Does.Ask(4))), player(4)), rightClick(t.state(), 4));
+			message(4), red("Kill", new Does.Ask(4))), player(4)), rightClick(t.state(), 4));
 		t.act(new Action.Wake(4));
 		t.act(new Action.Follow(4));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(4), sends("Make good", new Action.SetTeam(4, "good")),
 			heading("Tonight"), sends("Put to sleep", new Action.Sleep(4)), sends("Their ability tonight", new Action.OpenPrompt(4)),
-			nightCard(4), red("Kill", new Does.Ask(4)), heading("Player"), sends("Stop following", new Action.Follow(4))),
+			message(4), red("Kill", new Does.Ask(4)), heading("Player"), sends("Stop following", new Action.Follow(4))),
 			player(4).subList(2, 6)), rightClick(t.state(), 4));
 		assertEquals(sends("Follow", new Action.Follow(3)), fromPlayer(rightClick(t.state(), 3)).get(1), "Papa isn't the one followed");
 	}
@@ -229,14 +229,14 @@ class MenusTest {
 		Entry evil = sends("Make evil", new Action.SetTeam(1, "evil"));
 		Entry vote = sends("Mark ghost vote used", new Action.TakeGhostVote(1));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(1), evil, heading("Tonight"), sends("Wake", new Action.Wake(1)),
-			sends("Their ability tonight", new Action.OpenPrompt(1)), nightCard(1), sends("Revive", new Action.Revive(1, false)), vote),
+			sends("Their ability tonight", new Action.OpenPrompt(1)), message(1), sends("Revive", new Action.Revive(1, false)), vote),
 			player(1)), rightClick(t.state(), 1));
-		assertEquals(List.of(nightCard(1), changeCharacter(1), evil, vote), pickedUp(t, 1));
+		assertEquals(List.of(message(1), changeCharacter(1), evil, vote), pickedUp(t, 1));
 		evil = sends("Make evil", new Action.SetTeam(3, "evil"));
 		assertEquals(joined(List.of(heading("Character"), changeCharacter(3), evil, heading("Tonight"),
-			sends("Put to sleep", new Action.Sleep(3)), sends("Their ability tonight", new Action.OpenPrompt(3)), nightCard(3),
+			sends("Put to sleep", new Action.Sleep(3)), sends("Their ability tonight", new Action.OpenPrompt(3)), message(3),
 			red("Kill", new Does.Ask(3))), player(3)), rightClick(t.state(), 3));
-		assertEquals(List.of(nightCard(3), changeCharacter(3), evil), pickedUp(t, 3));
+		assertEquals(List.of(message(3), changeCharacter(3), evil), pickedUp(t, 3));
 	}
 
 	/** Only the Spy looks at the Grimoire among the seven: it is shown from their menu, and taken away again there. */
@@ -245,7 +245,7 @@ class MenusTest {
 		Table t = Nights.seven();
 		List<Entry> start = joined(List.of(heading("Character"), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
 			heading("Tonight"), sends("Wake", new Action.Wake(2)), sends("Their ability tonight", new Action.OpenPrompt(2)),
-			nightCard(2), red("Kill", new Does.Ask(2))), player(2).subList(0, 3));
+			message(2), red("Kill", new Does.Ask(2))), player(2).subList(0, 3));
 		Entry show = sends("Show the Grimoire", new Action.ShowGrimoire(2, false));
 		Entry takeAway = sends("Take the Grimoire away", new Action.ShowGrimoire(2, true));
 		assertEquals(joined(start, List.of(show), player(2).subList(3, 6)), rightClick(t.state(), 2));
@@ -261,7 +261,7 @@ class MenusTest {
 	void theRightClickMenuByDay() {
 		Table t = withAlex(firstDay());
 		List<Entry> start = List.of(heading("Character"), changeCharacter(1), sends("Make evil", new Action.SetTeam(1, "evil")),
-			heading("Today"), nightCard(1), sends("Day ability…", new Action.OpenPrompt(1)),
+			heading("Today"), message(1), sends("Day ability…", new Action.OpenPrompt(1)),
 			sends("Nominates themselves", new Action.Nominate(1, 1)), opens("Calls for an exile…", new Does.CallForExile(1)));
 		List<Entry> end = joined(executions(1), List.of(red("Kill", new Does.Send(new Action.Kill(1, false)))), player(1));
 		assertEquals(joined(start, List.of(sends("Mark for execution", new Action.Mark(1))), end), rightClick(t.state(), 1));
@@ -274,7 +274,7 @@ class MenusTest {
 	void theRightClickMenuOfTheDead() {
 		Table t = acting(withAlex(firstDay()), new Action.Kill(1, false));
 		List<Entry> start = joined(List.of(heading("Character"), changeCharacter(1), sends("Make evil", new Action.SetTeam(1, "evil")),
-			heading("Today"), nightCard(1), sends("Day ability…", new Action.OpenPrompt(1)),
+			heading("Today"), message(1), sends("Day ability…", new Action.OpenPrompt(1)),
 			sends("Nominates themselves", new Action.Nominate(1, 1)), opens("Calls for an exile…", new Does.CallForExile(1)),
 			sends("Mark for execution", new Action.Mark(1))), executions(1), List.of(sends("Revive", new Action.Revive(1, false))));
 		assertEquals(joined(start, List.of(sends("Mark ghost vote used", new Action.TakeGhostVote(1))), player(1)),
@@ -407,8 +407,8 @@ class MenusTest {
 	void theMenuOfAPlayerPickedUp() {
 		Entry evil = sends("Make evil", new Action.SetTeam(5, "evil"));
 		Table t = Nights.seven();
-		assertEquals(List.of(nightCard(5), changeCharacter(5), evil), pickedUp(t, 5));
-		assertEquals(List.of(nightCard(2), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
+		assertEquals(List.of(message(5), changeCharacter(5), evil), pickedUp(t, 5));
+		assertEquals(List.of(message(2), changeCharacter(2), sends("Make good", new Action.SetTeam(2, "good")),
 			sends("Show the Grimoire", new Action.ShowGrimoire(2, false))), pickedUp(t, 2));
 
 		t = acting(firstDay(), new Action.Kill(1, false));
@@ -435,7 +435,7 @@ class MenusTest {
 		t.act(new Action.Nominate(1, 3));
 		assertNotNull(t.state().vote(), "a vote is on");
 		Entry evil = sends("Make evil", new Action.SetTeam(5, "evil"));
-		assertEquals(joined(List.of(heading("Character"), changeCharacter(5), evil, heading("Today"), nightCard(5),
+		assertEquals(joined(List.of(heading("Character"), changeCharacter(5), evil, heading("Today"), message(5),
 			sends("Day ability…", new Action.OpenPrompt(5)), sends("Mark for execution", new Action.Mark(5)),
 			red("Kill", new Does.Send(new Action.Kill(5, false)))), player(5)), rightClick(t.state(), 5));
 		assertEquals(List.of(changeCharacter(5), evil), pickedUp(t, 5));
@@ -526,7 +526,7 @@ class MenusTest {
 			sends("Done", new Action.MarkNightStep(t.step(NightStep.Kind.DEMON_INFO), true))),
 			line(state, NightStep.Kind.DEMON_INFO).menu());
 		assertEquals(List.of(5), seats(line(state, true, "empath")));
-		assertEquals(List.of(heading("Dinnerbone"), nightCard(5), sends("Their ability tonight", new Action.OpenPrompt(5)),
+		assertEquals(List.of(heading("Dinnerbone"), message(5), sends("Their ability tonight", new Action.OpenPrompt(5)),
 			sends("Teleport to them", new Action.TeleportTo(5)), sends("Done", new Action.MarkNightStep("character:5:empath", true))),
 			line(state, true, "empath").menu());
 		NightLine chef = line(state, true, "chef");
@@ -571,7 +571,7 @@ class MenusTest {
 		Table t = twoEmpaths();
 		NightLine both = line(t.state(), true, "empath");
 		assertEquals(List.of(3, 5), seats(both));
-		assertEquals(List.of("Papa", "Night card…", "Their ability tonight", "Teleport to them", "Done", "Dinnerbone", "Night card…",
+		assertEquals(List.of("Papa", "Message…", "Their ability tonight", "Teleport to them", "Done", "Dinnerbone", "Message…",
 			"Their ability tonight", "Teleport to them", "Done"), words(both.menu()));
 		assertFalse(both.done());
 		t.act(new Action.MarkNightStep("character:3:empath", true));

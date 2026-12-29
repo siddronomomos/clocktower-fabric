@@ -211,8 +211,8 @@ public sealed interface Action {
 	record TellWhoTheyAre(int seat) implements Action {
 	}
 
-	/** Opens a player's night card on the Storyteller's screen. */
-	record OpenCard(int seat) implements Action {
+	/** Opens the message to a player on the Storyteller's screen. */
+	record OpenMessage(int seat) implements Action {
 	}
 
 	record NightOrderToChat() implements Action {

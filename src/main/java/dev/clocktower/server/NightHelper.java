@@ -345,7 +345,7 @@ final class NightHelper {
 		// their ability working.
 		warnings.addAll(ability.map(AbilityPrompt::needsChoice).orElse(true) ? Caveats.ownState(game, seat) : Caveats.of(game, seat));
 		if (ability.isEmpty()) {
-			// (What the night sheet says about it is on its night card and in the night tabs; it isn't repeated here.)
+			// (What the night sheet says about it is on the message to them and in the night tabs; it isn't repeated here.)
 			Snapshot.Prompt byHand = new Snapshot.Prompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"), "By hand",
 				0, 0, true, false, 0, false, warnings);
 			if (noStep) {

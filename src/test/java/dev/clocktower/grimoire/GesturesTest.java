@@ -81,7 +81,7 @@ class GesturesTest {
 	private static final String SHIFT = "Shift-click: the same, silently (no show, nothing said)";
 	private static final String ADD_TOKEN = "The purple token beside it: add a reminder token";
 	private static final List<String> DAY_MENU = List.of("Click: character, alignment, nominate", REST);
-	private static final List<String> NIGHT_MENU = List.of("Click: character and alignment, night card", REST);
+	private static final List<String> NIGHT_MENU = List.of("Click: character and alignment, message", REST);
 	private static final List<String> PICK = List.of("Click: pick them", REST);
 	private static final List<String> UNPICK = List.of("Click: unpick them", REST);
 

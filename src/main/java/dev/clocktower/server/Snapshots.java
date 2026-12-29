@@ -2,6 +2,7 @@ package dev.clocktower.server;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.clocktower.core.Caveats;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.Message;
@@ -186,6 +187,7 @@ public final class Snapshots {
 			seat.hasRole() ? session.game.sideToTell(seat) : null, g.hand(), g.tokens(),
 			session.nightHelper.isAwake(seat.id()), session.messages.of(seat.id()), session.revealedSeats.contains(seat.id()),
 			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
+			Caveats.ownState(session.game, seat),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,
 			inside != null && session.town.isPrivate(inside));
 	}

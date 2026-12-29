@@ -172,7 +172,7 @@ class SecondPlayTestTest {
 		controller.handleAction(p(1), new Action.Answer(List.of(Action.CardItem.player(3), Action.CardItem.word("Got it"))));
 		Line told = chat.lines(host.id()).stream().filter(l -> l.text().contains("Player1 answers")).findFirst().orElseThrow();
 		assertTrue(told.text().contains("Player3, Got it"), told.text());
-		assertTrue(told.buttons().stream().anyMatch(b -> b.label().equals("[Card]") && b.command().endsWith("st card 1")), "with a way back to their card");
+		assertTrue(told.buttons().stream().anyMatch(b -> b.label().equals("[Message]") && b.command().endsWith("st message 1")), "with a way back to their card");
 		assertEquals(2, myMessages(1).size());
 		assertEquals(Snapshot.NightMessage.From.PLAYER, myMessages(1).get(1).from());
 		assertEquals(2, seatForHost(1).exchange().size());

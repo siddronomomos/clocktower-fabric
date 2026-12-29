@@ -377,9 +377,12 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
-	/** A step the mod has nothing to work out for. */
+	/** A step the mod has nothing to work out for: what may change what they are told. */
 	private void byHandTexts(Snapshot.SheetStep on) {
-		if (on.kind() != NightStep.Kind.CHARACTER && state().evilInfo().at(on.kind()).seats().isEmpty()) {
+		Snapshot.Seat seat = seatById(on.seat());
+		if (seat != null) {
+			caveats(seat.caveats());
+		} else if (on.kind() != NightStep.Kind.CHARACTER && state().evilInfo().at(on.kind()).seats().isEmpty()) {
 			text("Nobody to tell", GREY);
 		}
 	}
@@ -445,13 +448,7 @@ class StorytellerScreen extends GrimoireScreen {
 	private void press(NightButtons.Press press) {
 		switch (press) {
 			case NightButtons.Press.Send(var action) -> ClientState.send(action);
-			case NightButtons.Press.Card(var seat, var card, var parts) -> {
-				if (card == null) {
-					openCard(seat);
-				} else {
-					minecraft.setScreenAndShow(NightCardScreen.forStoryteller(this, seat, card, parts));
-				}
-			}
+			case NightButtons.Press.Message(var seats, var begun) -> minecraft.setScreenAndShow(new MessageScreen(this, seats, begun));
 			case NightButtons.Press.Words(var seat, var words) -> minecraft.setScreenAndShow(
 				new TextScreen(this, "Tell " + seatName(seat), "What they learn", words, t -> ClientState.send(new Action.Tell(seat, t))));
 			case NightButtons.Press.PickCharacter() -> pickCharacter("The character they choose", id -> {
@@ -830,7 +827,7 @@ class StorytellerScreen extends GrimoireScreen {
 				n -> ClientState.send(new Action.Substitute(seat, n)));
 			case Gestures.Does.Substitute(var seat) -> pickNewcomer("Who takes " + seatName(seat) + "'s seat?",
 				n -> ClientState.send(new Action.Substitute(seat, n)));
-			case Gestures.Does.NightCard(var seat) -> openCard(seat);
+			case Gestures.Does.Message(var seat) -> openMessage(seat);
 			case Gestures.Does.Tell(var seat) -> minecraft.setScreenAndShow(new TextScreen(this, "Tell " + seatName(seat),
 				"Private message", "", t -> ClientState.send(new Action.Tell(seat, t))));
 			case Gestures.Does.LetIntoGroup(var seat) -> pickVisitor(seat);
@@ -965,9 +962,9 @@ class StorytellerScreen extends GrimoireScreen {
 		}));
 	}
 
-	/** Opens the night card for a player: what to show them, and what the night sheet says to do with them. */
-	void openCard(int seat) {
-		minecraft.setScreenAndShow(NightCardScreen.forStoryteller(this, seat));
+	/** Opens the message to a player, with nothing in it yet. */
+	void openMessage(int seat) {
+		minecraft.setScreenAndShow(new MessageScreen(this, List.of(seat), List.of()));
 	}
 
 	void pickToken(int seat) {

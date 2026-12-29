@@ -144,10 +144,10 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   execution, a Ravenkeeper who didn't die tonight, a first-night character, a Zombuul after a day with a death, a
   Moonchild who is alive), *used up*, or the character that keeps them asleep (*Exorcist*). Their buttons still work.
   Minion or Demon info with *nobody to tell* is greyed out too.
-- **A step at a time.** In the grimoire it is on one step of the night, with the next thing to do as its first button,
-  and moves on when that step is done (see [GRIMOIRE.md](GRIMOIRE.md)). An ability that asks its player for no choice
-  is worked out before you get to it; one that asks for a choice is worked out from the players (and the character)
-  they answer with on their night card, or the ones you click. Until you send its answer, that choice can be made
+- **A step at a time.** In the grimoire it is on one step of the night, with the next thing to do as its first
+  button, and moves on when that step is done (see [GRIMOIRE.md](GRIMOIRE.md)). An ability that asks its player for
+  no choice is worked out before you get to it; one that asks for a choice is worked out from the players (and the
+  character) they answer your message with, or the ones you click. Until you send its answer, that choice can be made
   again. A few choices nobody is asked for tonight, and you enter them yourself: the player a dead Moonchild chose
   aloud, the two the Demon picked for the Barber.
 - **The true answer** is what it shows, as it goes on a night card: a number, *Yes* or *No*, players, characters. In

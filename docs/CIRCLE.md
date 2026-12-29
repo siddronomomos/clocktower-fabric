@@ -46,9 +46,9 @@ stays there for the next games, whoever runs them. Press it again to move the ci
 
 The circle is only the starting layout. Each seat can be anywhere: a bench, a balcony, a table in a hall.
 
-All of it is set in the **Town** screen (key **3** in the grimoire, the cog, or *Seat, home and door…* in a player's
-menu): a row for each seat number, with a button for each spot. Stand at the spot and press its button; the **×**
-beside a spot clears it.
+All of it is set in the **Town** screen (key **3** in the grimoire, the cog, or *Town: seats, homes, doors…* in a
+player's menu): a row for each seat number, with a button for each spot. Stand at the spot and press its button; the
+**×** beside a spot clears it.
 
 - **Its place**: the seat moves to where you stand. The cushion, chair, label and vote number go there. Players are
   seated there, and the clock's hands point at it from the town square. While everyone is at home, neither this nor

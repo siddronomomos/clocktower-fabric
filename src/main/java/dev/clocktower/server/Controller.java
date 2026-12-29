@@ -1474,7 +1474,7 @@ public final class Controller {
 			Snapshot.NightMessage answer = session.messages.answer(seat, items);
 			String text = answer.words();
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "✉ " + seat.name() + " answers: " + text)
-				.button("[Card]", CMD + " st card " + seat.id(), "Open their night card").button("[TP]", CMD + " st tp " + seat.id(), "Go to them"));
+				.button("[Message]", CMD + " st message " + seat.id(), "Send them a message").button("[TP]", CMD + " st tp " + seat.id(), "Go to them"));
 			stage.sound(session.storyteller, Stage.Sound.PING);
 			reply(actor, Line.Kind.FEEDBACK, "Sent to the Storyteller: " + text);
 			// (Kept with what they were told tonight: the card asked, and this is what they said.)
@@ -1520,11 +1520,11 @@ public final class Controller {
 		}
 	}
 
-	/** Opens the night card for a player on the Storyteller's screen (the [Card] button of the night order in chat). */
-	public void openCard(Actor actor, int seatId) {
+	/** Opens the message to a player on the Storyteller's screen (the [Message] button of the night order in chat). */
+	public void openMessage(Actor actor, int seatId) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			messenger.open(actor.id(), "card", seat(seatId).id());
+			messenger.open(actor.id(), "message", seat(seatId).id());
 		});
 	}
 
@@ -1543,7 +1543,7 @@ public final class Controller {
 
 	/**
 	 * Tonight's night order, in the Storyteller's chat: a line for each step, with buttons to go to that player, to
-	 * open their night card, and to tick the step off. Players who won't wake tonight are said to be asleep, and why.
+	 * send them a message, and to tick the step off. Players who won't wake tonight are said to be asleep, and why.
 	 */
 	private void sendNightOrder() {
 		Game game = session.game;
@@ -1567,7 +1567,7 @@ public final class Controller {
 					line = Line.of(Line.Kind.STORYTELLER, (step.seatDead() ? "☠ " : "") + step.label() + asleep);
 					if (step.seatId() >= 0) {
 						line = line.button("[TP]", CMD + " st tp " + step.seatId(), "Go to them")
-							.button("[Card]", CMD + " st card " + step.seatId(), step.reminder().isEmpty() ? "Show them a night card" : step.reminder());
+							.button("[Message]", CMD + " st message " + step.seatId(), step.reminder().isEmpty() ? "Send them a message" : step.reminder());
 					}
 					line = line.button("[Done]", CMD + " st done " + step.key(), "Tick this step off");
 				}

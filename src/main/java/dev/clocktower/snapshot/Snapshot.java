@@ -539,6 +539,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return false;
 		}
 
+		/** What may change what they are told tonight, in a few words each: poisoned, drunk. */
+		default List<String> caveats() {
+			return List.of();
+		}
+
 		/** Whether their home has a spot set. */
 		default boolean home() {
 			return false;
@@ -579,11 +584,12 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                       boolean exiled, String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
 	                       Team team, Team thinksTeam, Team sideToTell, boolean hand, List<Token> tokens, boolean awake,
 	                       List<NightMessage> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
-	                       boolean grimoireShown, boolean home, boolean door, String inside,
+	                       boolean grimoireShown, List<String> caveats, boolean home, boolean door, String inside,
 	                       @SerializedName("private") boolean isPrivate) implements Seat {
 		public StorytellerSeat {
 			tokens = copy(tokens);
 			exchange = copy(exchange);
+			caveats = copy(caveats);
 		}
 	}
 
@@ -797,6 +803,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		public Told {
 			seats = copy(seats);
 			cards = copy(cards);
+		}
+
+		/** What is on this card of theirs; nothing where they aren't shown it. */
+		public List<Shown> on(InfoCard card) {
+			return cards.stream().filter(shown -> shown.is(card)).findFirst().map(NightCard::items).orElse(List.of());
 		}
 	}
 

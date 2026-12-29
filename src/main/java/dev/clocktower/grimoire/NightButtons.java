@@ -117,10 +117,15 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		record Send(Action action) implements Press {
 		}
 
-		/** Opens this seat's night card: empty ({@code card} null), or begun as that card with these parts on it. */
-		record Card(int seat, String card, List<Snapshot.Shown> parts) implements Press {
-			public Card {
-				parts = List.copyOf(parts);
+		/** Opens the message to these seats: begun with these cards, or with none. */
+		record Message(List<Integer> seats, List<Snapshot.NightCard> begun) implements Press {
+			public Message {
+				seats = List.copyOf(seats);
+				begun = List.copyOf(begun);
+			}
+
+			Message(int seat) {
+				this(List.of(seat), List.of());
 			}
 		}
 
@@ -173,18 +178,26 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		int seat = on.seat();
 		Press skip = new Press.Send(new Action.MarkNightStep(on.key(), true));
 		if (on.kind() == NightStep.Kind.MINION_INFO || on.kind() == NightStep.Kind.DEMON_INFO) {
-			Press give = new Press.Send(on.kind() == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo());
+			Snapshot.Told told = state.evilInfo().at(on.kind());
+			Row alone = new Row("Skip", skip, null, null, false);
 			if (!on.wakes()) {
-				return new Own(new Step(on, null, null, false, null, List.of(new Row("Skip", skip, null, null, false))), null);
+				return new Own(new Step(on, null, null, false, null, List.of(alone)), null);
 			}
-			return new Own(new Step(on, null, null, false, null, List.of(new Row("Give", give, "Skip", skip, first))), give);
+			Press give = new Press.Send(on.kind() == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo());
+			Press other = new Press.Message(told.seats(), told.cards());
+			return new Own(new Step(on, null, null, false, null, List.of(new Row("Give", give, "Other…", other, first), alone)), give);
 		}
 		if (seat < 0) {
-			// A line with no player: a Fabled's or a Loric's; or that of a character who is nobody's (Lil' Monsta).
-			return new Own(new Step(on, null, null, false, null, List.of(new Row("Done", skip, null, null, false))), null);
+			// A line with no player: a Fabled's or a Loric's; or that of a character who is nobody's (Lil' Monsta), for whom
+			// the Minions wake.
+			boolean npc = state.fabled().stream().anyMatch(fabled -> fabled.id().equals(NightStep.characterIn(on.key())));
+			List<Integer> wake = npc ? List.of() : state.evilInfo().minions().seats();
+			Row row = wake.isEmpty() ? new Row("Done", skip, null, null, false)
+				: new Row("Message…", new Press.Message(wake, List.of()), "Done", skip, false);
+			return new Own(new Step(on, null, null, false, null, List.of(row)), null);
 		}
 		Press goTo = new Press.Send(new Action.TeleportTo(seat));
-		Press openCard = new Press.Card(seat, null, List.of());
+		Press message = new Press.Message(seat);
 		Row goOrSkip = new Row("Go to them", goTo, "Skip", skip, false);
 		Snapshot.PendingInfo info = state.pendingInfo().stream().filter(waits -> waits.seat() == seat).findFirst().orElse(null);
 		if (info != null) {
@@ -195,14 +208,14 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		if (prompt == null || prompt.seat() != seat || !prompt.automatic()) {
 			// A character the Storyteller runs by hand: the mod can't know what comes next, so no first button.
 			return new Own(new Step(on, null, null, false, null,
-				List.of(new Row("Card…", openCard, "Done", skip, false), new Row("Go to them", goTo, null, null, false))), null);
+				List.of(new Row("Message…", message, "Done", skip, false), new Row("Go to them", goTo, null, null, false))), null);
 		}
 		if (!prompt.needsChoice()) {
 			// No choice to make, yet not worked out ahead: something above waits to be applied first, or it is unusual (a
 			// dead player), and so the Storyteller's to ask for.
 			Press work = new Press.Send(new Action.WorkOut(seat, List.of(), List.of()));
 			return new Own(new Step(on, null, prompt, false, null,
-				List.of(new Row("Work it out", work, "Card…", openCard, first), goOrSkip)), work);
+				List.of(new Row("Work it out", work, "Message…", message, first), goOrSkip)), work);
 		}
 		Press work = new Press.Send(new Action.WorkOut(seat, picked, character == null ? List.of() : List.of(character)));
 		int min = prompt.min();
@@ -216,12 +229,12 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		boolean awaited = last != null && !answered
 			&& last.cards().stream().anyMatch(card -> InfoCard.byId(card.card()).map(InfoCard::asks).orElse(false));
 		boolean ready = (prompt.max() == 0 || picked.size() >= Math.max(1, min)) && (prompt.characters() == 0 || character != null);
-		String beside = min == 0 ? "Nobody" : "Card…";
-		Press onBeside = min == 0 ? work : openCard;
+		String beside = min == 0 ? "Nobody" : "Message…";
+		Press onBeside = min == 0 ? work : message;
 		List<Row> rows = new ArrayList<>();
 		Press next = null;
 		if (ready) {
-			rows.add(new Row("Work it out", work, asks ? "Ask" : "Card…", asks ? ask : openCard, first));
+			rows.add(new Row("Work it out", work, asks ? "Ask" : "Message…", asks ? ask : message, first));
 			next = work;
 		} else if (awaited) {
 			// Asked already, and not answered: no first button.
@@ -231,9 +244,9 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 			next = ask;
 		} else if (min == 0) {
 			// Theirs to enter, and nothing entered yet: no first button.
-			rows.add(new Row("Nobody", work, "Card…", openCard, false));
+			rows.add(new Row("Nobody", work, "Message…", message, false));
 		} else {
-			rows.add(new Row("Card…", openCard, null, null, false));
+			rows.add(new Row("Message…", message, null, null, false));
 		}
 		if (prompt.characters() > 0) {
 			rows.add(new Row(character == null ? "Character…" : "Another character…", new Press.PickCharacter(), null, null, false));
@@ -247,11 +260,12 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		int seat = info.seat();
 		Press send = new Press.Send(new Action.SendInfo(seat));
 		List<Snapshot.Shown> parts = info.parts();
-		// The Grimoire itself (the Spy): it opens on their screen. Anything else is a night card of the Storyteller's own.
+		// The Grimoire itself (the Spy): it opens on their screen. Anything else is a message of the Storyteller's own.
 		if (parts.stream().anyMatch(part -> part.kind() == PieceKind.GRIMOIRE)) {
-			return new Row("Show", send, "Other…", new Press.Card(seat, null, List.of()), main);
+			return new Row("Show", send, "Other…", new Press.Message(seat), main);
 		}
-		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief()) : new Press.Card(seat, "you_learn", parts);
+		Press other = parts.isEmpty() ? new Press.Words(seat, info.brief())
+			: new Press.Message(List.of(seat), List.of(Snapshot.NightCard.of(InfoCard.YOU_LEARN, parts)));
 		return new Row("Send", send, "Other…", other, main);
 	}
 

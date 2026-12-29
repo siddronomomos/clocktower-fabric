@@ -75,8 +75,8 @@ Everything is done from the grimoire: press **G**. See **[docs/GRIMOIRE.md](docs
    unusual: the wrong numbers, or no circle built yet.)
 2. Once per world, press **3** for the **Town** screen: stand in the middle and press *Build circle here*, and set
    each seat's home and door, and the public places. They are kept with the world and belong to the seat numbers.
-3. At night, the night order comes in your chat: each line has **[TP]** to go to that player and **[Card]** to open
-   their night card. Then *Dawn*.
+3. At night, the night order comes in your chat: each line has **[TP]** to go to that player and **[Message]** to show
+   them something. Then *Dawn*.
 4. By day, players talk, then *Start nominations*. Pick up the nominator (click them), click the nominee, and press
    *Countdown* (or *Start*) for the vote. *Dusk* executes the player marked for execution.
 5. *Reveal Grimoire* (the cog's menu) ends the game and asks who won. Every token then lies face down: click a token

@@ -142,8 +142,8 @@ public final class Gestures {
 		record Substitute(int seat) implements Does {
 		}
 
-		/** The night card to show the player. */
-		record NightCard(int seat) implements Does {
+		/** The message to put together for the player. */
+		record Message(int seat) implements Does {
 		}
 
 		/** A private message to the player, to write. */
@@ -201,8 +201,8 @@ public final class Gestures {
 	}
 
 	/**
-	 * A left click on a seat of a grimoire that is there to choose players in (whom a card is about), and for nothing
-	 * else: any player, whoever they are; nobody in an empty seat.
+	 * A left click on a seat of a grimoire that is there to choose players in (whom a card is about, who gets a message),
+	 * and for nothing else: any player, whoever they are; nobody in an empty seat.
 	 *
 	 * @param picked the players picked, in the order they were
 	 */
@@ -308,7 +308,7 @@ public final class Gestures {
 
 	private static List<String> menu(Snapshot state, Phase phase) {
 		return List.of(betweenVotes(state) ? "Click: character, alignment, nominate"
-			: "Click: character and alignment" + (phase.isNight() ? ", night card" : ""), REST);
+			: "Click: character and alignment" + (phase.isNight() ? ", message" : ""), REST);
 	}
 
 	/** The game's phase: setup, for a state that has none. */
@@ -465,7 +465,7 @@ public final class Gestures {
 			rows.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(id)));
 		}
 		if (playing(state)) {
-			rows.add(Entry.of("Night card…", new Does.NightCard(id)));
+			rows.add(Entry.of("Message…", new Does.Message(id)));
 		}
 		if (phase == Phase.DAY) {
 			rows.add(Entry.sends("Day ability…", new Action.OpenPrompt(id)));
@@ -522,7 +522,7 @@ public final class Gestures {
 	/**
 	 * The menu of the player the Storyteller picks up, as in the app: their character and their alignment; by day with no
 	 * vote open, nominating themselves (with no ability open, clicking another player instead makes this one nominate
-	 * them); at night their night card. A dead player's ghost vote can be marked used or given back. Everything else about
+	 * them); at night a message. A dead player's ghost vote can be marked used or given back. Everything else about
 	 * a player is on the right-click menu ({@link #seatMenu}), where the same things have the same names.
 	 */
 	public static List<Entry> shortMenu(Snapshot state, Snapshot.Seat seat) {
@@ -530,7 +530,7 @@ public final class Gestures {
 		Phase phase = phase(state);
 		List<Entry> menu = new ArrayList<>();
 		if (phase.isNight()) {
-			menu.add(Entry.of("Night card…", new Does.NightCard(id)));
+			menu.add(Entry.of("Message…", new Does.Message(id)));
 		}
 		menu.addAll(characterRows(state, seat));
 		addGrimoire(menu, seat, phase);
@@ -647,7 +647,7 @@ public final class Gestures {
 			switch (step.kind()) {
 				case CHARACTER -> state.seats().stream().filter(s -> s.id() == step.seat()).findFirst().ifPresent(seat -> {
 					menu.add(Entry.heading(seat.name()));
-					menu.add(Entry.of("Night card…", new Does.NightCard(seat.id())));
+					menu.add(Entry.of("Message…", new Does.Message(seat.id())));
 					menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(seat.id())));
 					addTeleport(menu, state, seat);
 				});

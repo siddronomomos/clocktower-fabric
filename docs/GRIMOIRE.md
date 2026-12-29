@@ -65,7 +65,7 @@ The grimoire is laid out like the table of the game, and like the online app for
     second also what to do at each step, a third closes it. In the Storyteller's grimoire the characters in play have
     a dot on the red strip and their players' names under them, and on the night itself this is the **night
     helper**: done steps are ticked, players who won't wake are greyed with the reason, and clicking a line gives
-    *Night card…*, *Their ability tonight*, *Teleport to them* and *Done* (*Not done yet* on a step that is done).
+    *Message…*, *Their ability tonight*, *Teleport to them* and *Done* (*Not done yet* on a step that is done).
 - **In the bottom right corner:** the phase, how many are alive, and how many votes there are.
 - **The bar under the table** has the next step of the game: *Dawn*, *Start nominations*, *Dusk*, *Show night
   deaths*... The one that comes next stands out: by day the night's deaths while they are still to be shown, then
@@ -84,7 +84,7 @@ the icons.
 
 | Click | What it does |
 |---|---|
-| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Night card…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
+| Left | Picks the player up and opens their short menu in the middle of the table. By day: *Change character…*, *Make evil* (or *Make good*) and, with no vote open, *Nominates themselves*. At night: *Message…*, *Change character…*, *Make evil* (or *Make good*). They are the same things, by the same names, as on the right-click menu. A dead player also has *Mark ghost vote used* / *Give back ghost vote*. Click the table to put them down. |
 | Left, on another player | By day, with no vote and no *Day ability…* open: **the player you picked up nominates this one** (the others carry a pointing hand while someone is picked up). It counts wherever on their token or name you click, also where the picked-up player's menu lies over them; the menu moves out of the players' way when it can. |
 | Left, while an ability waits for players (the night helper's step, or *Day ability…*) | **Picks the player for it** (green rim), or unpicks them. It counts wherever on their token or name you click, so nobody is shrouded by mistake; once enough are picked, a click on anyone else does nothing. To kill or revive someone meanwhile, use the right-click menu. |
 | Left, on the top quarter | Puts the shroud on: by day the player dies; at night you first choose how (the "Dead" / "Killed" reminder tokens of the characters in play, or none; a "Died Today" only notes a death by day, so it isn't among them). On a shroud, takes it off (revives). Hovering shows the shroud faintly first. |
@@ -98,13 +98,13 @@ the icons.
 - until the game is over: *Change character…*, *Make good/evil*
   (the list of characters has tabs: the characters that are dealt in one, the Travellers in another)
 - at night: *Wake* / *Put to sleep*, *Their ability tonight*
-- *Night card…*: what to show a player you have woken (see below)
+- by night or day: *Message…*, to show or tell the player something (see below)
 - by day: *Day ability…*, and *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is
   for when you decide otherwise)
 - by day with no vote open: *Nominates themselves*, *Execute (dies)*, *Execute (survives)*, and with a Traveller in the
   circle *Calls for an exile…* (then click the Traveller, anywhere on their token)
 - by night or day: *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*
-- *Follow*, *Tell…*, *Teleport to them*, *Seat, home and door…* (opens the Town screen, below), *Substitute…*, and in
+- *Follow*, *Tell…*, *Teleport to them*, *Town: seats, homes, doors…* (the Town screen, below), *Substitute…*, and in
   setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online and not in the game, to click;
   *Someone else…* takes a name.)
 - for a Traveller, by night or day: *Traveller leaves* (not while the open vote is on them, or was called by them)
@@ -281,7 +281,7 @@ nothing changes in your grimoire, unless you press a button for it.
   done it is on the next by itself.
   - **Someone who learns something without choosing** (an Empath, a Washerwoman, an Undertaker): their true answer is
     there already, written large: a number, *Yes* or *No*, or the players and characters to show. *Send* shows it to
-    them as a night card and their step is done; *Other…* opens their night card with that answer on it, to change
+    them as a night card and their step is done; *Other…* opens the message with that answer on it, to change
     before you send it (or to show something else altogether).
   - **Someone who chooses** (a Poisoner, a Fortune Teller, the Demon): *Ask* shows them a *Make a choice* card. The
     players they answer with are taken as their choice and worked out at once. Or click the players in the circle
@@ -303,21 +303,21 @@ nothing changes in your grimoire, unless you press a button for it.
     Evil Twin's twin, the two the Demon picked for the Barber): it says *Pick 1* and has no *Ask*. Click the players
     and press *Work it out*, or *Nobody*.
   - **The Spy**: *The Grimoire*, and *Show* opens it on their screen.
-  - **A character you run by hand** (the mod has no behaviour for it): *Card…* and *Done*, and no first button: the
+  - **A character you run by hand** (the mod has no behaviour for it): *Message…* and *Done*, and no first button: the
     mod can't know what comes next.
   - **A player whose character you changed without telling them** is woken as the one they believe they are. Who
     they really are is yours to remember. Once a *You are* card tells them, their new character's step comes in its
     own place in the night.
   - **Minion info, Demon info**: *Give*. They get it in one message (*This is the Demon* and *The other Minions*;
     *These are your Minions* and *These characters are not in play*; Legion are shown each other), and as a line in
-    their chat. With nobody to tell there is only *Skip*.
+    their chat. *Other…* opens that message first, for you to change. With nobody to tell there is only *Skip*.
     In gold is whoever makes it different tonight: a Magician at work is shown to both sides (*With Dan (Magician)*);
     a Marionette is told nothing and left out, and the Demon gets a card for them (*And Bob (Marionette)*), as for a
     Lunatic, but not with that Magician about (*Without Bob (Marionette)*); a Minion of the good team, or one who hasn't
     been told what they are, isn't told (*Not Eve (not told yet)*). With fewer than three bluffs chosen, or with a Poppy
     Grower, Tor or Lil' Monsta, it says so first and waits for *Do it anyway*.
-  - **Lil' Monsta** has a step and no player: only *Done*. Its *Is The Demon* token goes beside whoever the Minions
-    choose.
+  - **Lil' Monsta** has a step and no player: *Message…* is to the Minions, who wake for it. Its *Is The Demon* token
+    goes beside whoever they choose.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
 - **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Marionette*, *Vortox*, *Spy*,
   *Recluse*, *Legion*. The answer shown is always the true one; what you tell them is yours to decide.
@@ -342,33 +342,40 @@ nothing changes in your grimoire, unless you press a button for it.
   click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss* yourself.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
-chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**
+chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Message]**
 and **[Done]**, and **[Give]** for *Minion info* and *Demon info*, with what is different in them. The ticks also show
 in the night row at the top of the screen.
 
-**The night card** (*Night card…* in a player's menu, or **[Card]** in the chat) is what you show a player you have
-woken:
+**A message** (*Message…* in a player's menu, or **[Message]** in the chat) is what you show a player you have woken:
+one card or several, sent together. From the top down:
 
-- **Message:** along the top, what you are about to show: the card, then everything added to it, in order. Click a
-  box to take it off again; the bin empties the message.
-- In gold: what the night sheet says to do with that character tonight.
-- Things to show: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player* (then click one
-  at the table), *Character*, *Custom* to add one of those.
-- The cards. Picking one puts it in the message and greys it; some fill in what your grimoire knows:
-  - *Use your ability?*, *Make a choice*, *These characters are not in play*: the card alone.
-  - *This is the Demon*: the Demon, if there is one. *These are your Minions*: the Minions.
+- **Whom it wakes.** The sign beside their name sends it to more players: click them at the table, or *Everyone*. Each
+  gets the same message, and none of them is told of the others. What was filled in for one player is filled in anew
+  for the next.
+- **What is in it so far**: each card, then what is on it, in order. Click a box to take it out (a card goes with all
+  that is on it); the bin empties it.
+- In gold, what may change what they are told, and under it what the night sheet says to do with that character tonight.
+- **Signs to show**: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player* (then click one
+  at the table), *Character* and *Custom* to add one of those. What you pick goes on the last card.
+- **The cards.** Picking one puts it in the message and greys it; picked again, it is taken out. Some fill in what your
+  grimoire knows:
+  - *Use your ability?*, *Make a choice*: the card alone.
+  - *These characters are not in play*: the Demon's bluffs, once you have chosen them.
+  - *This is the Demon*, for a Minion or an evil Traveller, and *These are your Minions*, for the Demon: the same players
+    as at Minion and Demon info.
   - *You are*: that player's alignment and character.
   - *This player is*: asks for a player, then a character. *This character selected you*: asks for a character.
-- Player boxes are red or blue by their alignment in your grimoire (the player you send it to sees them all alike).
-- *Send* shows it to the player, and wakes them if they weren't awake. Under the cards you see tonight's exchange
-  with that player: what you showed, and what they answered.
-- Whoever is away gets it when they are back, and whoever is watching a show once that is over: you are told so.
+- **What has passed between you tonight.** The wheel scrolls it.
+
+*Send* shows it to them, and wakes them if they weren't awake. It stays on your screen until it has been taken: if
+something in it can't be sent, the reason is said over the buttons and nothing is lost. By day a message wakes nobody.
+Whoever is away gets it when they are back, and whoever is watching a show once that is over: you are told so.
+Player boxes are red or blue by their alignment in your grimoire (the player you send it to sees them all alike).
 
 **On the player's side** it opens on their screen: all of tonight's cards in a row, oldest first, with what is on each
 under it and their own answers between. What is new is in full colour. Under the row is their answer, put together from
-the same signs (*Got it*, *Yes*, *No*, a number, a player, a character, words). It stays there until it has been taken:
-if something in it can't be sent, the reason is said over the buttons and nothing is lost. It comes to your chat with
-**[Card]** and **[TP]**, and is kept with what they have been told.
+the same signs, with the same way to pick a player at the table. Their answer comes to your chat with **[Message]** and
+**[TP]**, and is kept with what they have been told.
 
 - If they are in the middle of something (choosing, typing, their inventory, a show), it opens once they are back.
 - They close it when they like, and can bring it back until morning with *Night cards* in their grimoire (*Cards*, for

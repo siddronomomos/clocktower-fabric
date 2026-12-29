@@ -59,7 +59,7 @@ class FakeMessenger implements Messenger {
 		Messenger.super.card(player, title, detail);
 	}
 
-	/** The screens the server asked each player's game to open: "card 3", "ping -1", " -1" for the grimoire. */
+	/** The screens the server asked each player's game to open: "message 3", "ping -1", " -1" for the grimoire. */
 	final List<String> opened = new ArrayList<>();
 
 	/** Whoever was told that the message or the answer they had put together was taken, in order. */

@@ -45,7 +45,7 @@ final class ChatCommands<S> {
 			// The buttons of the Storyteller's chat lines run these. The controller refuses them from anyone else.
 			.then(literal("st")
 				.then(literal("tp").then(seat().executes(c -> action(c, new Action.TeleportTo(seatOf(c))))))
-				.then(literal("card").then(seat().executes(c -> action(c, new Action.OpenCard(seatOf(c))))))
+				.then(literal("message").then(seat().executes(c -> action(c, new Action.OpenMessage(seatOf(c))))))
 				.then(literal("lower").then(seat().executes(c -> action(c, new Action.LowerHand(seatOf(c))))))
 				.then(literal("done").then(argument("step", StringArgumentType.greedyString()).executes(c -> action(c,
 					new Action.MarkNightStep(StringArgumentType.getString(c, "step"), true)))))

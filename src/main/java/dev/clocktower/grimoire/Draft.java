@@ -1,6 +1,10 @@
 package dev.clocktower.grimoire;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.InfoCard;
+import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.ArrayList;
@@ -74,8 +78,22 @@ public record Draft(List<NightCard> cards) {
 		return new Draft(fewer);
 	}
 
+	/**
+	 * The same for other players. A card with no more on it than was filled in for the ones before has what is filled in for
+	 * these: who Ann is doesn't go to Bob.
+	 */
+	public Draft sentTo(Snapshot own, List<Integer> before, List<Integer> players) {
+		return new Draft(cards.stream().map(card -> InfoCard.byId(card.card())
+			.filter(known -> card.items().equals(filledIn(own, before, known))).map(known -> card.with(filledIn(own, players, known))).orElse(card)).toList());
+	}
+
 	private static <T> List<T> joined(List<T> some, List<T> more) {
 		return Stream.concat(some.stream(), more.stream()).toList();
+	}
+
+	/** The message as the Storyteller sends it to these players. */
+	public Action.SendMessage toSend(List<Integer> players) {
+		return new Action.SendMessage(players, cards.stream().map(card -> new Action.Card(card.card(), items(card))).toList());
 	}
 
 	/** What is on it, as a player answers with it. */
@@ -85,5 +103,41 @@ public record Draft(List<NightCard> cards) {
 
 	private static List<Action.CardItem> items(NightCard card) {
 		return card.items().stream().map(item -> Action.CardItem.of(item.kind(), item.value())).toList();
+	}
+
+	/**
+	 * What the Storyteller's grimoire fills in for a card shown to the players in these seats. The Demon and the Minions only
+	 * for those who are to learn of them: the Demon also for a Traveller on their side, but not for a Lunatic. Who they are
+	 * only for one player.
+	 */
+	public static List<Shown> filledIn(Snapshot own, List<Integer> seats, InfoCard card) {
+		Snapshot.Told minions = own.evilInfo().minions();
+		Snapshot.Told demons = own.evilInfo().demons();
+		return switch (card) {
+			// (Among Legion each learns who the others are.)
+			case THIS_IS_THE_DEMON -> demons.seats().containsAll(seats) ? demons.on(card)
+				: seats.stream().allMatch(seat -> minions.seats().contains(seat) || isEvilTraveller(own, seat)) ? minions.on(card) : List.of();
+			case THE_OTHER_MINIONS -> minions.seats().containsAll(seats) ? minions.on(card) : List.of();
+			case THESE_ARE_YOUR_MINIONS -> demons.seats().containsAll(seats) ? demons.on(card) : List.of();
+			case NOT_IN_PLAY -> seats.stream().allMatch(seat -> isMisledDemon(own, seat)) ? List.of()
+				: own.bluffs().stream().map(Shown::character).toList();
+			case YOU_ARE -> seats.size() > 1 ? List.of()
+				: own.seats().stream().filter(seat -> seat.id() == seats.getFirst()).findFirst().map(Draft::whoTheyAre).orElse(List.of());
+			default -> List.of();
+		};
+	}
+
+	private static boolean isEvilTraveller(Snapshot own, int id) {
+		return own.seats().stream().anyMatch(seat -> seat.id() == id && seat.traveller() != null && seat.team() == Team.EVIL);
+	}
+
+	/** Someone who thinks they are the Demon, and isn't (the Lunatic): what they are told is made up. */
+	private static boolean isMisledDemon(Snapshot own, int id) {
+		return own.seats().stream().filter(seat -> seat.id() == id).anyMatch(seat -> seat.believes() != null
+			&& seat.believes().type() == CharacterType.DEMON && !own.evilInfo().demons().seats().contains(id));
+	}
+
+	private static List<Shown> whoTheyAre(Snapshot.Seat seat) {
+		return Stream.concat(Stream.ofNullable(seat.sideToTell()).map(Shown::side), Stream.ofNullable(seat.character()).map(Shown::character)).toList();
 	}
 }

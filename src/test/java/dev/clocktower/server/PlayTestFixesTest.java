@@ -98,16 +98,16 @@ class PlayTestFixesTest {
 		}
 		assertTrue(header >= 0, "sent when the night begins");
 		Line step = lines.subList(header, lines.size()).stream().filter(l -> l.buttons().size() == 3).findFirst().orElseThrow();
-		assertEquals(List.of("[TP]", "[Card]", "[Done]"), step.buttons().stream().map(Line.Button::label).toList());
+		assertEquals(List.of("[TP]", "[Message]", "[Done]"), step.buttons().stream().map(Line.Button::label).toList());
 		String seat = step.buttons().getFirst().command().substring("/clocktower st tp ".length());
-		assertEquals("/clocktower st card " + seat, step.buttons().get(1).command());
+		assertEquals("/clocktower st message " + seat, step.buttons().get(1).command());
 		assertEquals("/clocktower st done character:" + seat + ":" + CHARACTERS[Integer.parseInt(seat) - 1], step.buttons().get(2).command(),
 			"[Done] ticks off that step, by its key");
 
-		// [Card] opens the night card for that player on the Storyteller's screen; only the Storyteller may.
-		controller.handleAction(host, new Action.OpenCard(Integer.parseInt(seat)));
-		assertEquals(host.id() + " card " + seat, chat.opened.getLast());
-		controller.handleAction(p(1), new Action.OpenCard(Integer.parseInt(seat)));
+		// [Message] opens the message to that player on the Storyteller's screen; only the Storyteller may.
+		controller.handleAction(host, new Action.OpenMessage(Integer.parseInt(seat)));
+		assertEquals(host.id() + " message " + seat, chat.opened.getLast());
+		controller.handleAction(p(1), new Action.OpenMessage(Integer.parseInt(seat)));
 		assertEquals(1, chat.opened.size());
 
 		// The next night's order is sent when that night begins.

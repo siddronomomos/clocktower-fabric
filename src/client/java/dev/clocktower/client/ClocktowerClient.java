@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.action.Action;
 import dev.clocktower.mc.ClocktowerNetwork;
+import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -104,18 +105,16 @@ public final class ClocktowerClient implements ClientModInitializer {
 	}
 
 	/**
-	 * Opens the screen the server asks for: the grimoire, the night card for a seat (the Storyteller clicked [Card] in
+	 * Opens the screen the server asks for: the grimoire, the message to a player (the Storyteller clicked [Message] in
 	 * the chat), a player's own night cards (one has just come), the Grimoire as the Storyteller shows it to them, or the
 	 * list of players to ping (the ping item). "sent" opens none: what the open card screen sent has been taken.
 	 */
 	private static void open(Minecraft client, String screen, int seat) {
 		Screen current = client.gui.screen();
 		switch (screen) {
-			case "card" -> {
-				// "Back" goes to where the Storyteller was: their grimoire if it was open, the world if they clicked [Card]
-				// in the chat while walking the town.
-				client.setScreenAndShow(NightCardScreen.forStoryteller(current instanceof GrimoireScreen ? current : null, seat));
-			}
+			// "Back" goes to where the Storyteller was: their grimoire if it was open, the world if they clicked [Message] in
+			// the chat while walking the town.
+			case "message" -> client.setScreenAndShow(new MessageScreen(current instanceof StorytellerScreen ? current : null, List.of(seat), List.of()));
 			case "cards" -> NightCardsScreen.arrived();
 			case "grimoire" -> {
 				// The Storyteller is showing this player the Grimoire (a Spy, a Widow).

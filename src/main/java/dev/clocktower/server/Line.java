@@ -13,7 +13,7 @@ import java.util.List;
  * @param suggest      true to put the command in the chat box instead of running it
  * @param hover        hover text, or null
  * @param detail       for a card, the line under the title (players, characters, ...); otherwise null
- * @param buttons      buttons after the text ("[TP] [Card]"), each running a command of its own; usually none
+ * @param buttons      buttons after the text ("[TP] [Message]"), each running a command of its own; usually none
  */
 public record Line(Kind kind, String text, String clickCommand, boolean suggest, String hover, String detail, List<Button> buttons) {
 	/** A button at the end of a chat line: clicking it runs a command. */

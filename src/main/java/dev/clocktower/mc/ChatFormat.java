@@ -41,7 +41,7 @@ final class ChatFormat {
 			});
 		}
 		MutableComponent out = prefix.append(body);
-		// Buttons after the text, each with a command of its own: "[TP] [Card]".
+		// Buttons after the text, each with a command of its own: "[TP] [Message]".
 		for (Line.Button button : line.buttons()) {
 			out.append(Component.literal(" "));
 			out.append(Component.literal(button.label()).withStyle(style -> {
