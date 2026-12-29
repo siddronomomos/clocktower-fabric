@@ -25,9 +25,8 @@ import java.util.stream.Stream;
 
 /**
  * An explosion, and players pointing at players: what is still to come of a day's execution (a Boomdandy's), and what a
- * pointing comes to (who dies, who wins); and who babysits a Demon that is nobody's (Lil' Monsta). As with everything an
- * ability would do it is suggested to the Storyteller, through the {@link AbilityRunner} this is a part of, and nothing of
- * it happens until they apply it.
+ * pointing comes to (who dies, who wins, who babysits). As with everything an ability would do it is suggested to the
+ * Storyteller, through the {@link AbilityRunner} this is a part of, and nothing of it happens until they apply it.
  */
 public final class BlastAndPointing {
 	/** What a pointing has come to, once it is frozen. */
@@ -36,7 +35,7 @@ public final class BlastAndPointing {
 		record Nobody() implements Result {
 		}
 
-		/** As many point at one as at another. */
+		/** As many point at one as at another; or, of who babysits, they don't all point at the same player. */
 		record Undecided() implements Result {
 		}
 
@@ -184,7 +183,8 @@ public final class BlastAndPointing {
 		if (most.isEmpty()) {
 			return new Result.Nobody();
 		}
-		if (most.size() > 1) {
+		boolean decided = pointing.decides() == Pointing.Decides.WHO_BABYSITS ? pointing.isAgreed() : most.size() == 1;
+		if (!decided) {
 			return new Result.Undecided();
 		}
 		Seat one = game.seat(most.getFirst());
@@ -231,8 +231,16 @@ public final class BlastAndPointing {
 				String reason = result instanceof Result.One one ? one.seat().name() + " won the contest." : "The contest was a tie.";
 				runner.suggest(winner.displayName() + " wins: " + reason, new Suggestion.DeclareWin(winner, reason));
 			}
-			// (Whom the Minions have babysit is the Storyteller's to put down.)
-			case WHO_BABYSITS, ANYTHING -> {
+			case WHO_BABYSITS -> {
+				if (result instanceof Result.One(var seat, _, _)) {
+					RoleDefinition demon = runner.roleById(pointing.characterId()).orElseThrow();
+					String token = demon.demonToken().orElseThrow();
+					// (It is nobody's: not the babysitter's, whose own ability's tokens go when they die.)
+					runner.suggest("Place \"" + token + "\" on " + seat.name(),
+						new Suggestion.PlaceToken(demon.id(), token, seat.id(), TokenEffect.NONE, AbilityContext.Expiry.NEVER, -1, 0));
+				}
+			}
+			case ANYTHING -> {
 			}
 		}
 		return waiting().filter(s -> !before.contains(s.id())).toList();
@@ -267,9 +275,11 @@ public final class BlastAndPointing {
 			.flatMap(chosen -> game.findSeat(chosen.seatId()));
 	}
 
-	/** The Storyteller says who babysits. */
+	/** The Storyteller says who babysits, whatever the Minions point at. */
 	public void babysits(int seatId, boolean override) {
 		RoleDefinition demon = game.nobodys().stream().filter(role -> role.demonToken().isPresent()).findFirst()
+			.or(() -> game.currentPointing().filter(pointing -> pointing.decides() == Pointing.Decides.WHO_BABYSITS)
+				.flatMap(pointing -> runner.roleById(pointing.characterId())))
 			.orElseThrow(() -> new GameRuleException("Nobody has to babysit."));
 		Seat seat = game.seat(seatId);
 		warnOfADeadDemon(seat, override);
@@ -281,10 +291,13 @@ public final class BlastAndPointing {
 		RuleWarning.check(game.reallyAlive(seat) ? List.of() : List.of(seat.name() + " is dead: good wins."), override);
 	}
 
-	/** Whoever this token lies beside is the Demon now. In the night they are shown it. */
+	/** Whoever this token lies beside is the Demon now. In the night they are shown it; and the Minions have no more to point at. */
 	void onDemonMarked(ReminderToken token) {
 		if (game.phase().isNight()) {
 			babysitter = new Babysitter(token.seatId(), game.night());
+		}
+		if (game.currentPointing().filter(pointing -> pointing.decides() == Pointing.Decides.WHO_BABYSITS).isPresent()) {
+			game.closePointing();
 		}
 		// (Whoever had it before isn't to be told any more.)
 		nobodyIsToldThatTheyAre(token.sourceRoleId());

@@ -111,7 +111,7 @@ final class NightHelper {
 			sheet.add(new Snapshot.SheetStep(step.kind(), step.label(), step.seatId(), step.seatDead(), step.reminder(),
 				wake.wakes(), wake.why(), key, doneTonight.contains(key), key.equals(current),
 				game.findSeat(step.seatId()).filter(seat -> SpecialCards.wakesForTheGrimoire(game, seat)).isPresent(),
-				game.evilInfo().about(step.kind()),
+				together ? Caveats.ofTheMinionsTogether(game) : game.evilInfo().about(step.kind()),
 				together && runner.blastAndPointing().tonightsBabysitter().isPresent()));
 		}
 		return sheet;
@@ -216,6 +216,14 @@ final class NightHelper {
 		if (game.phase().isNight()) {
 			awake.remove(seat.id());
 			stepDone(stepOf(seat));
+		}
+	}
+
+	/** The step of a character that is nobody's (Lil' Monsta) is done. */
+	void done(String characterId) {
+		String key = NightStep.characterKey(-1, characterId);
+		if (game.phase().isNight() && tonight(key).isPresent()) {
+			stepDone(key);
 		}
 	}
 

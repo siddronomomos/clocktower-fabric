@@ -2,12 +2,15 @@ package dev.clocktower.grimoire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.grimoire.Nights.Table;
+import dev.clocktower.server.Actor;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -224,5 +227,33 @@ class MiddleBoxTest {
 		assertEquals(Phase.DAY, t.state().phase());
 		t.act(((Gestures.Does.Send) box(t).buttons().getFirst().does()).action());
 		assertEquals(Phase.ENDED, t.state().phase(), "a click ends it");
+	}
+
+	@Test
+	void inTheNightTheMinionsAreFrozenFirstOfAll() {
+		Table t = Nights.lilMonstasLine();
+		List<Integer> minions = t.state().evilInfo().minions().seats();
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		MiddleBox box = box(t);
+		assertEquals("Who babysits?", box.title());
+		assertEquals("[Countdown] [Freeze]* [Cancel]!", read(box));
+		assertEquals(send(new Action.FreezePointing()), box.space());
+		Actor other = t.players().get(t.state().seats().stream().map(Snapshot.Seat::id).filter(id -> !minions.contains(id)).findFirst().orElseThrow() - 1);
+		assertTrue(MiddleBox.of(t.sent().latest(other.id())).isEmpty(), "nobody else is to know that they are awake");
+
+		as(t, minions.getFirst(), new Action.Point(minions.getFirst()));
+		as(t, minions.getLast(), new Action.Point(minions.getLast()));
+		t.act(new Action.FreezePointing());
+		assertEquals("They don't agree", box(t).title());
+		assertEquals("[Choose…]* [Point again] [Close]", read(box(t)));
+		assertEquals(new Gestures.Does.ChooseBabysitter(), box(t).space());
+
+		t.act(new Action.Babysits(minions.getFirst()));
+		assertTrue(MiddleBox.of(t.state()).isEmpty(), "chosen by the Storyteller: they have nothing more to point at");
+		MiddleBox closing = boxOf(t, minions.getFirst());
+		assertEquals("Close your eyes", closing.title());
+		assertEquals(t.state().seats().get(minions.getFirst() - 1).name() + " babysits", closing.line().whole());
+		assertEquals("", read(closing));
+		assertNotNull(t.state().nightSheet().stream().filter(step -> step.key().equals(NightStep.characterKey(-1, "lilmonsta")) && step.chosen()).findFirst().orElse(null));
 	}
 }

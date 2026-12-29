@@ -146,19 +146,22 @@ else than three, or a death something stands in the way of, is a warning.) With 
 Then *Start pointing* is next. *Dismiss* leaves either out, and *Dusk* asks first while one is still to come. The day's
 timer is gone by then; *Set timer…* gives the town a time to talk, if you want one.
 
-**Players pointing at players.** For two characters the others decide by pointing, all at once:
+**Players pointing at players.** For three characters the others decide by pointing, all at once:
 
 | Whose | Start it with | Who points, at whom | What comes of it |
 |---|---|---|---|
 | The **Boomdandy**, by day after the explosion | *Start pointing* under the table | Everyone, the dead too, at anyone | Whoever has the most fingers on them dies: *Ann dies*. With a tie, nobody |
 | The **Fiddler**, by day | *Start pointing…* in the NPCS tab or the cog's menu; click the two, the Demon being picked already (if there is just one) | Everyone, at one of the two | The one with more wins it for their side: *Good won* or *Evil won*. A tie is evil's |
+| **Lil' Monsta**, each night | *Start pointing* at its step | The Minions, at anyone, themselves too | When they agree, *Ann babysits*; else *Choose…* yourself |
 
 It is run from the box in the middle: what they decide, how many point so far, and three buttons that stay in their
 places. **Countdown** counts ten seconds down, for everyone who points to hear; **Freeze** ends it at once. Then nobody
 can change their mind: the first button says what comes of it, *Point again* lets them go on (so does somebody they
 point at leaving the game), and *Close* leaves it at that. (*Cancel*, before it is frozen, only calls it off: you can
 start it again.) On every token is whom that player points at, and on whoever is pointed at, how many do. Meanwhile
-there is no nominating, no execution and no dusk.
+there is no nominating, no execution, no dusk and no dawn. The Minions point on their own screens and nobody else learns
+of it; once it is over they are told who babysits, and to close their eyes. Should you choose somebody else that night,
+they are told again.
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open, nobody pointing and no win waiting for you); **C** opens or closes the character sheet, **O** the night
@@ -370,10 +373,11 @@ nothing changes in your grimoire, unless you press a button for it.
     Grower, Tor or Lil' Monsta, it says so first and waits for *Do it anyway*.
   - **Someone who says yes or no** (the Organ Grinder: *Drunk until dusk?*): *Ask* shows them the question, and their
     *Yes* or *No* is taken as it; or press *Yes* or *No* yourself.
-  - **Lil' Monsta** has a step and no player: the Minions wake for it, and *Message…* is to them. With *Choose…* you
-    click whoever babysits (for a dead one it asks first: good wins then); its *Is The Demon* token goes beside them, and
-    off whoever had it, and *Done* is the first button from then on. Showing them who they are is then under **To
-    apply**.
+  - **Lil' Monsta** has a step and no player: the Minions wake for it. *Start pointing* has them point at who babysits
+    (above), and with *Choose…* you click the player yourself (for a dead one it asks first: good wins then); its *Is
+    The Demon* token goes beside them, and off whoever had it, and *Done* is the first button from then on. Showing them
+    who they are is then under **To apply**. *Message…* is to the Minions. With a Magician or a Poppy Grower at work,
+    who is named in gold, neither is the first button.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
 - **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Marionette*, *Vortox*, *Spy*,
   *Recluse*, *Legion*. The answer shown is always the true one; what you tell them is yours to decide.
@@ -388,12 +392,13 @@ nothing changes in your grimoire, unless you press a button for it.
 - **Under it, the whole night**, a line a step: done (✔), the one it is on (▶), and greyed with the reason whoever
   won't wake (*dead*, *not tonight*, *used up*). Click any line to turn to that step, in any order; a step you turn
   back to keeps its tick.
-- **The space bar** presses the first button: *Apply* while something waits under **To apply**, otherwise the step's own
-  (*Send*, *Show*, *Ask*, *Work it out*, *Give*), or, when the helper is on no step, the *Send* (or *Show*) of the first
-  answer still waiting, in seat order. A choice that is yours to enter has no first button until you have clicked the
-  players. Once pressed, it does nothing more until your grimoire has the server's answer, or a second has passed:
-  pressed twice, it sends once. In the box in the middle, and where *Do it anyway* has just come up, a button takes no
-  press for half a second after its words have changed, by the key or by a click.
+- **The space bar** presses the first button (while players point, the lit one in the middle): *Apply* while something
+  waits under **To apply**, otherwise the step's own (*Send*, *Show*, *Ask*, *Work it out*, *Give*), or, when the helper
+  is on no step, the *Send* (or *Show*) of the first answer still waiting, in seat order. A choice that is yours to
+  enter has no first button until you have clicked the players. Once pressed, it does nothing more until your grimoire
+  has the server's answer, or a second has passed: pressed twice, it sends once. In the box in the middle, and where *Do
+  it anyway* has just come up, a button takes no press for half a second after its words have changed, by the key or by
+  a click.
 - **The space bar never ends the game, and a warning or a win stops it.** While what waits to be applied would end it
   (*Evil wins: The Saint was executed*, or what a contest has come to), and while a warning or a win to confirm waits,
   the space bar does nothing: click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss*
@@ -487,7 +492,7 @@ have typed stays when the window changes size.
 - **When you are asked to point**, the box in the middle says what is decided. Click a player to point at them, yourself
   too, and again to point at nobody; you see whom everyone else points at, and may change your mind until it is frozen.
   Until it is over a click on a token is for nothing else. It costs no vote, and the dead point too. (In your seat your
-  hand item points at whoever you look at.)
+  hand item points at whoever you look at.) A Minion asked at night finds their grimoire open for it.
 - **A show closes your grimoire** as it begins (an execution, an explosion, a death at dawn, a revival, the end of the
   game), with any box over it, so that you see it. Open it again when you like: it stays open then, though another show
   may follow at once.

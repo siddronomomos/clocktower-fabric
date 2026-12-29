@@ -86,6 +86,22 @@ class FingersTest {
 		assertEquals(List.of(1, 3, 4), shaded(own(t, 2)));
 	}
 
+	/** Told to close their eyes, the Minions see no fingers any more; and nobody is in the shade, though they can point at nobody. */
+	@Test
+	void whoeverClosesTheirEyesSeesATableLikeAnyOther() {
+		Table t = Nights.lilMonstasLine();
+		List<Integer> minions = t.state().evilInfo().minions().seats();
+		int minion = minions.getFirst();
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		minions.forEach(id -> points(t, id, minion));
+		assertEquals(Map.of(minion, minions.size()), Fingers.of(own(t, minion)).count());
+		t.act(new Action.FreezePointing());
+		t.act(new Action.ClosePointing());
+		assertEquals("Close your eyes", own(t, minion).pointing().title());
+		assertEquals(Fingers.NONE, Fingers.of(own(t, minion)));
+		assertEquals(List.of(), shaded(own(t, minion)));
+	}
+
 	/** They are written large on every token or on none: where the longest of them has the room. */
 	@Test
 	void theyFitWhereTheLongestOfThemDoes() {

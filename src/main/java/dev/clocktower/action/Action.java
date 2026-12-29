@@ -327,7 +327,7 @@ public sealed interface Action {
 	record PointAgain() implements Action {
 	}
 
-	/** The Storyteller says who babysits the Demon that is nobody's (Lil' Monsta). */
+	/** The Storyteller says who babysits the Demon that is nobody's (Lil' Monsta), whatever the Minions point at. */
 	record Babysits(int seat) implements Action {
 	}
 

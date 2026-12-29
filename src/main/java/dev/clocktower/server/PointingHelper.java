@@ -1,5 +1,6 @@
 package dev.clocktower.server;
 
+import dev.clocktower.core.Caveats;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameListener;
 import dev.clocktower.core.GameRuleException;
@@ -12,30 +13,36 @@ import dev.clocktower.core.ability.BlastAndPointing;
 import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Players pointing at players, as the Storyteller runs it: who is asked, the countdown, and the words for it. Whom each
- * points at is the game's ({@link Game#currentPointing}), and what comes of it the abilities' to suggest
- * ({@link BlastAndPointing}). The whole town sees it, in their grimoires and in the square.
+ * Players pointing at players, as the Storyteller runs it: who is asked, the countdown, who may see any of it, and the
+ * words for it. Whom each points at is the game's ({@link Game#currentPointing}), and what comes of it the abilities' to
+ * suggest ({@link BlastAndPointing}).
+ *
+ * <p>By day the whole town sees it, in their grimoires and in the square. In the night (Lil' Monsta's) only those who
+ * point do, on their own screens: nobody else is to know that they are awake.
  */
 final class PointingHelper implements GameListener {
 	/** The seconds counted down before it is frozen. */
 	static final int COUNTDOWN = 10;
+	/** How long whoever pointed in the night is told to close their eyes, once it is over, in ticks. */
+	static final int EYES_CLOSE = 80;
 
 	/** Something that happened in a tick. */
 	enum Event {
 		/** Another second of the countdown has passed. */
 		SECOND,
-		/** What everyone sees has changed: it is frozen, as the countdown is over. */
+		/** What some of them see has changed: it is frozen, as the countdown is over; or their eyes have been closed for long enough. */
 		CHANGED
 	}
 
-	/** What has become of a pointing, for everyone to be told. */
-	record Became(Pointing pointing, Pointing.Moment moment) {
+	/** What has become of a pointing, for those who point to be told; and whether that was in the night. */
+	record Became(Pointing pointing, Pointing.Moment moment, boolean atNight) {
 	}
 
 	private final Game game;
@@ -43,6 +50,13 @@ final class PointingHelper implements GameListener {
 	private final List<Became> toTell = new ArrayList<>();
 	/** Ticks left of the countdown; 0 while none runs. */
 	private int countdown;
+	/** Whoever pointed in the night, for as long as their screen tells them to close their eyes; at what, and for how long still. */
+	private final Set<Integer> closeTheirEyes = new HashSet<>();
+	private Pointing over;
+	private int closing;
+	/** Whoever pointed tonight at who babysits, once that was over, and what they have been told of it. */
+	private List<Integer> told = List.of();
+	private String toldThem = "";
 
 	PointingHelper(Game game, BlastAndPointing comesOfIt) {
 		this.game = game;
@@ -50,11 +64,18 @@ final class PointingHelper implements GameListener {
 		game.addListener(this);
 	}
 
-	/** A countdown is over with whatever becomes of it. */
+	/** A countdown is over with whatever becomes of it. And once it is over itself, whoever pointed in the night is to close their eyes. */
 	@Override
 	public void onPointed(Game g, Pointing pointing, Pointing.Moment moment) {
 		countdown = 0;
-		toTell.add(new Became(pointing, moment));
+		closing = 0;
+		closeTheirEyes.clear();
+		if (moment == Pointing.Moment.OVER && game.phase().isNight()) {
+			closeTheirEyes.addAll(pointing.pointers());
+			over = pointing;
+			closing = EYES_CLOSE;
+		}
+		toTell.add(new Became(pointing, moment, game.phase().isNight()));
 	}
 
 	/** What has become of a pointing since this was last asked. */
@@ -62,6 +83,28 @@ final class PointingHelper implements GameListener {
 		List<Became> due = List.copyOf(toTell);
 		toTell.clear();
 		return due;
+	}
+
+	/**
+	 * A pointing in the night is over: what whoever pointed is told of it now. (Who babysits, if that is what they decided,
+	 * and somebody has been chosen; "" for nothing.)
+	 */
+	String tells(Pointing pointing) {
+		if (pointing.decides() == Pointing.Decides.WHO_BABYSITS) {
+			told = pointing.pointers();
+			toldThem = whoBabysits(pointing);
+		}
+		return whoBabysits(pointing);
+	}
+
+	/** Whoever is to be told once more who babysits, as it is somebody else by now than when they were told. Asked once. */
+	List<Integer> toTellAnew() {
+		String now = whoBabysits();
+		if (told.isEmpty() || now.isEmpty() || now.equals(toldThem)) {
+			return List.of();
+		}
+		toldThem = now;
+		return told;
 	}
 
 	// ======================================================= running it
@@ -81,7 +124,8 @@ final class PointingHelper implements GameListener {
 					warnings.add(two.getFirst().name() + " and " + two.getLast().name() + " are both " + two.getFirst().team().displayName() + ".");
 				}
 			}
-			case WHO_BABYSITS, ANYTHING -> {
+			case WHO_BABYSITS -> warnings.addAll(Caveats.warningsOfTheMinionsTogether(game));
+			case ANYTHING -> {
 			}
 		}
 		return warnings;
@@ -104,6 +148,10 @@ final class PointingHelper implements GameListener {
 
 	/** Called once per server tick: runs the countdown. */
 	List<Event> tick() {
+		if (closing > 0 && --closing == 0) {
+			closeTheirEyes.clear();
+			return List.of(Event.CHANGED);
+		}
 		if (countdown == 0) {
 			return List.of();
 		}
@@ -118,13 +166,22 @@ final class PointingHelper implements GameListener {
 	/** Dawn or dusk. */
 	void newPhase() {
 		countdown = 0;
+		closing = 0;
+		closeTheirEyes.clear();
+		told = List.of();
+		toldThem = "";
 	}
 
-	// ======================================================= what everyone sees
+	// ======================================================= who sees what
 
-	/** Whom each points at in the square, by seat: null while nobody is asked to. */
+	/** Whether a player sees it, and whom the others point at: everyone by day; in the night only whoever points. */
+	boolean sees(Seat seat) {
+		return game.currentPointing().filter(pointing -> !game.phase().isNight() || pointing.pointers().contains(seat.id())).isPresent();
+	}
+
+	/** Whom each points at in the square, by seat: null while nobody is asked to there. */
 	Map<Integer, Integer> inTheSquare() {
-		return game.currentPointing().map(Pointing::fingers).orElse(null);
+		return game.phase().isNight() ? null : game.currentPointing().map(Pointing::fingers).orElse(null);
 	}
 
 	/** The seconds left of the countdown; 0 while none runs. */
@@ -132,9 +189,22 @@ final class PointingHelper implements GameListener {
 		return (countdown + VoteClock.TICKS_PER_SECOND - 1) / VoteClock.TICKS_PER_SECOND;
 	}
 
+	/** Who babysits, once it has been chosen tonight, for whoever pointed at them: "Dan babysits"; "" before. */
+	String whoBabysits() {
+		return comesOfIt.tonightsBabysitter().map(chosen -> chosen.name() + " babysits").orElse("");
+	}
+
+	/** The same after this pointing; "" too when it was about something else. */
+	private String whoBabysits(Pointing pointing) {
+		return pointing.decides() == Pointing.Decides.WHO_BABYSITS ? whoBabysits() : "";
+	}
+
 	/** What a player's grimoire has of it, or null. */
 	Snapshot.Pointing seenBy(Seat seat) {
-		if (game.currentPointing().isEmpty()) {
+		if (closeTheirEyes.contains(seat.id()) && game.phase().isNight()) {
+			return new Snapshot.Pointing("Close your eyes", whoBabysits(over), 0, true, false, List.of(), Map.of(), null);
+		}
+		if (!sees(seat)) {
 			return null;
 		}
 		Pointing pointing = current();
@@ -200,12 +270,14 @@ final class PointingHelper implements GameListener {
 			case BlastAndPointing.Result.Undecided() -> switch (pointing.decides()) {
 				case WHO_DIES -> "A tie";
 				case WHO_WINS -> "A tie: evil wins";
-				case WHO_BABYSITS, ANYTHING -> question(pointing);
+				case WHO_BABYSITS -> "They don't agree";
+				case ANYTHING -> question(pointing);
 			};
 			case BlastAndPointing.Result.One(var seat, var dead, var spared) -> switch (pointing.decides()) {
 				case WHO_DIES -> dead ? seat.name() + " is dead already" : !spared.isEmpty() ? seat.name() + " (" + spared + "!)" : question(pointing);
 				case WHO_WINS -> seat.name() + " won";
-				case WHO_BABYSITS, ANYTHING -> question(pointing);
+				case WHO_BABYSITS -> dead ? seat.name() + " is dead: good wins" : question(pointing);
+				case ANYTHING -> question(pointing);
 			};
 		};
 	}
@@ -214,6 +286,7 @@ final class PointingHelper implements GameListener {
 	private Snapshot.Outcome outcome() {
 		return comesOfIt.outcome().map(suggestion -> new Snapshot.Outcome(suggestion.id(), switch (suggestion.effect()) {
 			case Suggestion.DeclareWin win -> win.team() == Team.GOOD ? "Good won" : "Evil won";
+			case Suggestion.PlaceToken token -> name(token.seatId()) + " babysits";
 			case Suggestion.Kill kill -> name(kill.seatId()) + " dies";
 			default -> suggestion.text();
 		}, suggestion.effect() instanceof Suggestion.DeclareWin)).orElse(null);
@@ -221,13 +294,15 @@ final class PointingHelper implements GameListener {
 
 	/** What everyone who is asked reads in the chat as it begins. */
 	String asking(Pointing pointing) {
-		return question(pointing) + (pointing.decides() == Pointing.Decides.ANYTHING ? ":" : " Everyone points,")
-			+ " the dead too: click a player in your grimoire, or look at one and use your hand item. It costs no vote.";
+		String how = "click a player in your grimoire";
+		return question(pointing) + (game.phase().isNight() ? " Point at somebody: " + how + ". You see whom the others point at."
+			: (pointing.decides() == Pointing.Decides.ANYTHING ? ":" : " Everyone points,") + " the dead too: " + how
+				+ ", or look at one and use your hand item. It costs no vote.");
 	}
 
-	/** The boss bar while they do: how it is done, and then what it has come to; null while they don't. */
+	/** The boss bar while they do, by day: how it is done, and then what it has come to. */
 	Controller.Bar bar() {
-		if (game.currentPointing().isEmpty()) {
+		if (inTheSquare() == null) {
 			return null;
 		}
 		String words = current().isFrozen() ? count(current()) : question(current()) + " Look at a player and use your hand item";

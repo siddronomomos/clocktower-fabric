@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * What the night helper writes in gold over an answer: what may change a player's information tonight, so the true
@@ -53,6 +54,22 @@ public final class Caveats {
 			game.atWork(id).ifPresent(owner -> out.add(owner.trueRole().name()));
 		}
 		return out;
+	}
+
+	/**
+	 * Who, at work, changes how the Minions choose Lil' Monsta's babysitter, by the official jinxes: with the Magician the
+	 * Storyteller chooses, and with the Poppy Grower the Minions wake one by one.
+	 */
+	public static List<String> ofTheMinionsTogether(Game game) {
+		return Stream.of(CharacterIds.MAGICIAN, POPPY_GROWER).flatMap(id -> game.atWork(id).stream()).map(owner -> owner.trueRole().name()).toList();
+	}
+
+	/** The same in so many words, for a Storyteller about to have the Minions choose together. */
+	public static List<String> warningsOfTheMinionsTogether(Game game) {
+		List<String> warnings = new ArrayList<>();
+		game.atWork(CharacterIds.MAGICIAN).ifPresent(owner -> warnings.add("With a " + owner.trueRole().name() + " you normally choose who babysits."));
+		game.atWork(POPPY_GROWER).ifPresent(owner -> warnings.add("With a " + owner.trueRole().name() + " the Minions normally wake one by one."));
+		return warnings;
 	}
 
 	/**

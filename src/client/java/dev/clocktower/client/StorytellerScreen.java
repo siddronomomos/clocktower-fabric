@@ -904,6 +904,7 @@ final class StorytellerScreen extends GrimoireScreen {
 					ClientState.send(new Action.StartPointing(character, two));
 				}));
 			}
+			case Gestures.Does.ChooseBabysitter() -> chooseBabysitter();
 			case Gestures.Does.TakeCharacterOff _, Gestures.Does.TurnSide _, Gestures.Does.TakeTokenOff _ -> {
 				// (Only in a copy of the Grimoire: see GrimoireEditScreen.)
 			}

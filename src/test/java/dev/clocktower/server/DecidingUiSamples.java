@@ -4,13 +4,18 @@ import static dev.clocktower.server.UiSamples.write;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.CharacterType;
+import dev.clocktower.snapshot.Snapshot;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The samples of what the town decides together besides an ordinary vote, for the same screenshot run as {@link UiSamples}:
- * who lives through an explosion, players pointing at players, and a secret vote.
+ * who lives through an explosion, players pointing at players by day and in the night, and a secret vote.
  */
 class DecidingUiSamples {
 	/** Nine players on the first day, one of them dead; the Boomdandy is in seat 5, the Imp in seat 7. */
@@ -66,6 +71,27 @@ class DecidingUiSamples {
 		point(t, 8, 7);
 		write("e9-storyteller-deciding-contest-closed.json", t.chat(), t.host().id());
 		write("f0-player-deciding-contest-closed.json", t.chat(), t.player(6));
+	}
+
+	@Test
+	void writeWhoBabysits(@TempDir Path config) throws IOException {
+		Files.createDirectories(config.resolve("scripts"));
+		Files.writeString(config.resolve("scripts/odd-ones.json"), """
+			[{"id": "_meta", "name": "Odd ones"}, "washerwoman", "chef", "empath", "monk", "mayor", "slayer", "soldier", "virgin", "ravenkeeper",
+			 "librarian", "investigator", "butler", "saint", "poisoner", "spy", "baron", "scarletwoman", "lilmonsta"]""");
+		SeatedGame t = SeatedGame.inSetup(ServerData.load(config), "oddones", 8);
+		t.act(new Action.DealChosen(List.of("chef", "empath", "monk", "mayor", "slayer", "saint", "scarletwoman", "baron", "lilmonsta")));
+		t.controller().start(t.host());
+		assertEquals(List.of(), t.errors());
+		List<Integer> minions = t.state().seats().stream().filter(seat -> seat.character().type() == CharacterType.MINION).map(Snapshot.Seat::id).toList();
+		t.act(new Action.GoToNightStep(t.state().nightSheet().stream().filter(step -> step.label().equals("Lil' Monsta")).findFirst().orElseThrow().key()));
+		write("f1-storyteller-deciding-babysitter.json", t.chat(), t.host().id());
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		point(t, minions.getFirst(), minions.getFirst());
+		write("f2-storyteller-deciding-minions.json", t.chat(), t.host().id());
+		write("f3-player-deciding-minions-closed.json", t.chat(), t.player(minions.getFirst()));
+		t.act(new Action.ClosePointing());
+		write("f4-player-deciding-close-your-eyes-closed.json", t.chat(), t.player(minions.getFirst()));
 	}
 
 	@Test

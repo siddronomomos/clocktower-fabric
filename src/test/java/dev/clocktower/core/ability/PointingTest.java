@@ -33,6 +33,14 @@ class PointingTest {
 		return t.start();
 	}
 
+	/** Both Minions point at this player, and it is frozen. */
+	private static void agreeOn(Game game, int babysitter) {
+		start(game, "lilmonsta");
+		game.point(4, babysitter);
+		game.point(5, babysitter);
+		game.freezePointing();
+	}
+
 	private static Pointing start(Game game, String character, Integer... between) {
 		return game.startPointing(Table.role(character), new LinkedHashSet<>(List.of(between)));
 	}
@@ -225,6 +233,26 @@ class PointingTest {
 		assertEquals(List.of("P7 dies."), said(game));
 	}
 
+	/** Whom the Minions agree on is the Demon: its token goes beside them, and they are shown it; or none is suggested. */
+	@Test
+	void whomTheMinionsAgreeOnBabysits() {
+		Table t = byNight();
+		Game game = t.game();
+		start(game, "lilmonsta");
+		game.point(4, 5);
+		game.point(5, 4);
+		game.freezePointing();
+		assertEquals(List.of(), pending(t), "they don't agree: the Storyteller chooses");
+		game.pointAgain();
+		game.point(5, 5);
+		game.freezePointing();
+		assertEquals(List.of("Place \"Is The Demon\" on P5"), pending(t));
+		applyFirst(t);
+		assertTrue(game.isTheDemon(game.seat(5)));
+		assertTrue(game.currentPointing().isEmpty());
+		assertEquals(List.of("Show P5: You are: Lil' Monsta"), pending(t));
+	}
+
 	/** Whoever babysits is the Demon, however the token was put down: there is one of it, and beside a dead player good wins. */
 	@Test
 	void thereIsOneBabysitter() {
@@ -242,16 +270,36 @@ class PointingTest {
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
 	}
 
-	/** A dead one is warned of. Put right, a wrong click is no win any more. */
 	@Test
-	void whoBabysitsIsTheStorytellersChoice() {
+	void aDeadBabysitterIsWarnedOf() {
+		Table t = byNight();
+		Game game = t.game();
+		game.kill(5, DeathCause.NIGHT_KILL);
+		agreeOn(game, 5);
+		int chosen = t.runner().blastAndPointing().outcome().orElseThrow().id();
+		assertEquals(List.of("P5 is dead: good wins."), assertThrows(RuleWarning.class, () -> t.runner().apply(chosen)).warnings());
+		assertFalse(game.isTheDemon(game.seat(5)));
+		assertTrue(game.currentPointing().isPresent(), "nothing has happened");
+		t.runner().apply(chosen, List.of(), true);
+		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
+	}
+
+	/** Where they don't agree, say: with the same warning. Put right, a wrong click is no win any more. */
+	@Test
+	void whoBabysitsCanBeTheStorytellersChoice() {
 		Table t = byNight();
 		Game game = t.game();
 		BlastAndPointing choice = t.runner().blastAndPointing();
 		game.kill(5, DeathCause.NIGHT_KILL);
+		start(game, "lilmonsta");
+		game.point(4, 4);
+		game.point(5, 5);
+		game.freezePointing();
 		assertEquals(List.of("P5 is dead: good wins."), assertThrows(RuleWarning.class, () -> choice.babysits(5, false)).warnings());
 		assertEquals(List.of(), game.reminders());
+		assertTrue(game.currentPointing().isPresent());
 		choice.babysits(5, true);
+		assertTrue(game.currentPointing().isEmpty());
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
 		choice.babysits(6, false);
 		assertTrue(game.pendingWin().isEmpty());
@@ -290,6 +338,40 @@ class PointingTest {
 		assertEquals(List.of(), pending(t), "nor when it is gone from the game");
 		assertEquals(Optional.empty(), choice.tonightsBabysitter());
 		assertEquals(List.of(), t.game().reminders());
+	}
+
+	/** The Storyteller decides otherwise than they do: by a token of their own, or by last night's, dragged to somebody else. */
+	@Test
+	void aTokenPutDownByHandTakesThePlaceOfWhatTheMinionsAgreedOn() {
+		Table t = byNight();
+		Game game = t.game();
+		agreeOn(game, 4);
+		assertEquals(List.of("Place \"Is The Demon\" on P4"), pending(t));
+		t.put("lilmonsta", "Is The Demon", 5);
+		assertTrue(game.currentPointing().isEmpty());
+		assertEquals(List.of("Show P5: You are: Lil' Monsta"), pending(t));
+		t.next().next();
+		agreeOn(game, 4);
+		game.moveReminder(game.remindersOn(5).getFirst().id(), 1);
+		assertTrue(game.currentPointing().isEmpty());
+		assertEquals(List.of("Show P1: You are: Lil' Monsta"), pending(t));
+	}
+
+	/** The Demon's token is Lil' Monsta's, and not one of the tokens of whoever babysat first. */
+	@Test
+	void aPoisonersDeathEndsTheirPoisonAndNotTheBabysitting() {
+		Table t = byNight();
+		Game game = t.game();
+		t.nightApplied(4, 1);
+		agreeOn(game, 4);
+		applyFirst(t);
+		game.moveReminder(game.remindersOn(4).getFirst().id(), 5);
+		t.applyAll().next();
+		game.execute(4, true);
+		assertEquals(List.of("The Poisoner died, so their poison ends: remove \"Poisoned\" on P1"), pending(t));
+		t.applyAll();
+		game.kill(5, DeathCause.DAY_KILL);
+		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
 	}
 
 	@Test

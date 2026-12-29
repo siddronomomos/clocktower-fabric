@@ -12,7 +12,7 @@ import java.util.function.ToIntFunction;
  *
  * @param words whom each of them points at: "☞ Bob"
  * @param count how many point at each who is pointed at
- * @param among whom they may point at; empty while nobody is asked to point
+ * @param among whom they may point at; empty while nobody may at anyone (they are only told to close their eyes)
  */
 public record Fingers(Map<Integer, String> words, Map<Integer, Integer> count, Set<Integer> among) {
 	public static final Fingers NONE = new Fingers(Map.of(), Map.of(), Set.of());

@@ -37,6 +37,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			PackCheck.reset();
 			ClientState.forget();
+			PlayerScreen.forget();
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ClocktowerNetwork.CardPayload.TYPE,
 			(payload, context) -> context.client().execute(() -> ClientState.showCard(payload.title(), payload.detail())));
@@ -78,6 +79,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			// (What is put before them waits for one that is still to begin, too.)
 			boolean inAShow = ClientState.inAShow();
 			NightCardsScreen.tick(client, inAShow);
+			PlayerScreen.tick(client, inAShow);
 			StorytellerScreen.forgetPicks();
 			EyesClosedScreen.tick(client);
 		});

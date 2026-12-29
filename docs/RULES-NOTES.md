@@ -505,14 +505,18 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     says whose character it belongs to, not whose player: of two Grandmothers, the mod takes the same Grandchild for
     both. With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are
     chosen by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)
-94. **Players point at players** for the Boomdandy (who dies) and the Fiddler (which of two wins), once the Storyteller
-    asks them to, and until they freeze it. Everyone points, the dead too. They may point at anyone, at themselves, and
-    at someone dead; for the Fiddler only at the two of the contest. While anyone points nothing else of the day goes
-    on. What comes of it is suggested, once it is frozen: with a tie nobody dies of the Boomdandy's; a tie, or nobody
-    pointing at either, is evil's win of the Fiddler's. Somebody who comes into the circle meanwhile points too. Once it
-    is frozen it stands, though one who pointed leaves; if somebody they pointed at does, they may point again, and
-    whoever has left points at nobody any more. The end of the game ends it without a word; taken back, that is still to
-    come. (`Pointing`, `Game.startPointing`, `BlastAndPointing`, `PointingHelper`)
+94. **Players point at players** for the Boomdandy (who dies), the Fiddler (which of two wins) and Lil' Monsta (who
+    babysits), once the Storyteller asks them to, and until they freeze it. By day everyone points, the dead too; for
+    Lil' Monsta only the Minions who have been told that they are one, dead ones as well. They may point at anyone, at
+    themselves, and at someone dead; for the Fiddler only at the two of the contest. While anyone points nothing else of
+    the day or the night goes on. What comes of it is suggested, once it is frozen: with a tie nobody dies of the
+    Boomdandy's; a tie, or nobody pointing at either, is evil's win of the Fiddler's; the Minions must all who point
+    point at the same player, else the Storyteller chooses. A babysitter who is dead means that good wins, which it
+    warns of. There is one babysitter at a time: the *Is The Demon* token put beside one comes off the other. Whoever
+    pointed hears who it is. Somebody who comes into the circle meanwhile points too. Once it is frozen it stands,
+    though one who pointed leaves; if somebody they pointed at does, they may point again, and whoever has left points
+    at nobody any more. The end of the game ends it without a word; taken back, that is still to come. (`Pointing`,
+    `Game.startPointing`, `BlastAndPointing`, `PointingHelper`)
 95. **The day goes on after a Boomdandy's execution** until the explosion and the pointing after it are done or
     dismissed, though there is no other execution that day. It explodes whether or not it dies of the execution, but not
     if its ability doesn't work, or if it was dead already. Whoever doesn't live through it dies at once, together:

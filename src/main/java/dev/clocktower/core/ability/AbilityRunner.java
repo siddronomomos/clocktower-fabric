@@ -452,6 +452,9 @@ public final class AbilityRunner implements GameListener {
 		ExecutionResult executed = null;
 		switch (suggestion.effect()) {
 			case Suggestion.PlaceToken t -> {
+				if (roleById(t.sourceRoleId()).filter(role -> role.marksTheDemon(t.label())).isPresent()) {
+					blastAndPointing.warnOfADeadDemon(game.seat(t.seatId()), override);
+				}
 				ReminderToken token = game.placeReminder(t.sourceRoleId(), t.label(), t.seatId(), t.tokenEffect());
 				if (t.expiry() != AbilityContext.Expiry.NEVER) {
 					tokenExpiry.put(token.id(), t.expiry());

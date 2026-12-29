@@ -254,12 +254,13 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		if (seat < 0) {
 			// A line with no player: a Fabled's or a Loric's; or that of a character who is nobody's (Lil' Monsta), for whom
 			// the Minions wake.
-			boolean npc = state.fabled().stream().anyMatch(fabled -> fabled.id().equals(NightStep.characterIn(on.key())));
+			String nobodys = NightStep.characterIn(on.key());
+			boolean npc = state.fabled().stream().anyMatch(fabled -> fabled.id().equals(nobodys));
 			List<Integer> wake = npc ? List.of() : state.evilInfo().minions().seats();
 			if (wake.isEmpty()) {
 				return new Own(new Step(on, null, null, false, null, List.of(new Row("Done", skip, null, null, false))), null);
 			}
-			return together(on, first, new Press.Message(wake, List.of()), skip);
+			return together(state, on, first, nobodys, new Press.Message(wake, List.of()), skip);
 		}
 		Press goTo = new Press.Send(new Action.TeleportTo(seat));
 		Press message = new Press.Message(seat);
@@ -354,17 +355,24 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	}
 
 	/**
-	 * The step of a character that is nobody's, for whom the Minions wake together: the Storyteller chooses who babysits it.
-	 * Once somebody has been chosen tonight, whatever else there is to the step is the Storyteller's own, and it is done.
+	 * The step of a character that is nobody's, for whom the Minions wake together: they point at who babysits it, or the
+	 * Storyteller chooses. With something named over it (the Magician, the Poppy Grower) none of its buttons is the first:
+	 * how it is chosen is different then. Once somebody has been chosen tonight, whatever else there is to the step is the
+	 * Storyteller's own, and it is done.
 	 */
-	private static Own together(Snapshot.SheetStep on, boolean first, Press message, Press done) {
-		Press choose = new Press.Babysitter();
+	private static Own together(Snapshot state, Snapshot.SheetStep on, boolean first, String character, Press message, Press done) {
+		if (state.pointing() != null) {
+			return new Own(new Step(on, null, null, false, null, List.of(new Row("Message…", message, null, null, false))), null);
+		}
+		// (Whoever is still shown something in the square can't be asked yet: it waits.)
+		Press point = state.showOn() ? null : new Press.Send(new Action.StartPointing(character, List.of()));
+		boolean plain = on.caveats().isEmpty() && point != null;
 		if (on.chosen()) {
 			return new Own(new Step(on, null, null, false, null, List.of(new Row("Done", done, "Message…", message, first),
-				new Row("Choose…", choose, null, null, false))), done);
+				new Row("Start pointing", point, "Choose…", new Press.Babysitter(), false))), done);
 		}
-		return new Own(new Step(on, null, null, false, null, List.of(new Row("Choose…", choose, "Message…", message, first),
-			new Row("Done", done, null, null, false))), choose);
+		return new Own(new Step(on, null, null, false, null, List.of(new Row("Start pointing", point, "Choose…", new Press.Babysitter(), first && plain),
+			new Row("Message…", message, "Done", done, false))), plain ? point : new Press.Nothing());
 	}
 
 	/**

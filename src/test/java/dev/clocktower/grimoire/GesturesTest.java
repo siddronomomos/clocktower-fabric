@@ -204,6 +204,42 @@ class GesturesTest {
 		assertEquals(List.of("Click: guess their character", ADD_TOKEN), click(own(t, 1), 3, NOBODY).hints());
 	}
 
+	/**
+	 * In the night too: from the freeze until they have closed their eyes, a Minion's click that comes a moment too late does
+	 * nothing, anywhere on anyone. To guess who somebody is there is the menu of a right click all the while.
+	 */
+	@Test
+	void untilTheMinionsHaveClosedTheirEyesAClickDoesNothing() {
+		Table t = Nights.lilMonstasLine();
+		List<Integer> minions = t.state().evilInfo().minions().seats();
+		int minion = minions.getFirst();
+		int babysits = minions.getLast();
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		minions.forEach(id -> t.controller().handleAction(t.players().get(id - 1), new Action.Point(babysits)));
+		t.act(new Action.FreezePointing());
+		Snapshot frozen = own(t, minion);
+		String at = "Points at " + seat(frozen, babysits).name();
+		for (Place place : everyPlace(frozen)) {
+			List<String> hints = minions.contains(place.seat().id()) ? List.of(at) : List.of();
+			assertSeatClick(new Gestures.Does.Nothing(), hints, Gestures.Offer.NONE, place.click(frozen));
+		}
+
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		Snapshot closing = own(t, minion);
+		assertEquals("Close your eyes", closing.pointing().title());
+		for (Place place : everyPlace(closing)) {
+			assertEquals(Gestures.SeatClick.NOTHING, place.click(closing), place.toString());
+		}
+		for (Snapshot state : List.of(frozen, closing)) {
+			assertEquals("Guess their character…", words(Gestures.seatMenu(state, state.role(), seat(state, babysits))).getFirst());
+		}
+		for (int tick = 0; tick < 100 && own(t, minion).pointing() != null; tick++) {
+			t.controller().tick();
+		}
+		assertSeatClick(new Gestures.Does.Ask(babysits), List.of("Click: guess their character", ADD_TOKEN), Gestures.Offer.NONE,
+			click(own(t, minion), babysits, NOBODY));
+	}
+
 	/** The Fiddler's contest is between two players, who are chosen first; nobody else can be pointed at. */
 	@Test
 	void theFiddlersContestIsBetweenTwo() {

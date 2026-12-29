@@ -2,6 +2,7 @@ package dev.clocktower.grimoire;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.core.Nomination;
+import dev.clocktower.core.Phase;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -158,26 +159,31 @@ public record MiddleBox(String title, Tick tick, Line line, int countdown, boole
 	}
 
 	private static List<Button> pointingButtons(Snapshot state, Snapshot.Pointing pointing) {
+		boolean night = state.phase() != null && state.phase().isNight();
 		boolean frozen = pointing.frozen();
-		String widest = widestOutcome(state);
+		// (By day the countdown is what everyone waits for; the Minions, who see each other's fingers, need none.)
+		String widest = widestOutcome(state, night);
 		Button first;
 		if (!frozen) {
-			first = Button.of("Countdown", Look.MAIN, pointing.countdown() > 0 ? null : new Action.CountDownPointing());
+			first = Button.of("Countdown", night ? Look.PLAIN : Look.MAIN, pointing.countdown() > 0 ? null : new Action.CountDownPointing());
 		} else if (pointing.outcome() != null) {
 			first = Button.of(pointing.outcome().button(), Look.MAIN, new Action.ApplySuggestion(pointing.outcome().suggestion()));
+		} else if (night) {
+			first = new Button("Choose…", Look.MAIN, new Gestures.Does.ChooseBabysitter(), "They don't agree: you choose", "Choose…");
 		} else {
 			first = Button.of("Countdown", Look.PLAIN, null);
 		}
 		Button second = frozen ? Button.of("Point again", Look.PLAIN, new Action.PointAgain()).tip("They still point as now, and may change their mind")
-			: Button.of("Freeze", Look.PLAIN, new Action.FreezePointing());
+			: Button.of("Freeze", night ? Look.MAIN : Look.PLAIN, new Action.FreezePointing());
 		Button third = Button.of(frozen ? "Close" : "Cancel", frozen ? Look.PLAIN : Look.DANGER, new Action.ClosePointing())
 			.tip(frozen ? "Nothing comes of it" : null);
-		boolean nothingComes = frozen && pointing.outcome() == null;
+		boolean nothingComes = frozen && pointing.outcome() == null && !night;
 		return List.of(first.room(widest), second.room("Point again"), nothingComes ? third.as(Look.MAIN).room("Cancel") : third.room("Cancel"));
 	}
 
-	/** The longest words the first button may come to hold: whoever has the longest name dies. */
-	private static String widestOutcome(Snapshot state) {
-		return state.seats().stream().map(Snapshot.Seat::name).max((a, b) -> Integer.compare(a.length(), b.length())).orElse("") + " dies";
+	/** The longest words the first button may come to hold: whoever has the longest name dies, or babysits. */
+	private static String widestOutcome(Snapshot state, boolean night) {
+		String longest = state.seats().stream().map(Snapshot.Seat::name).max((a, b) -> Integer.compare(a.length(), b.length())).orElse("");
+		return night ? longest + " babysits" : state.phase() == Phase.DAY ? longest + " dies" : "Countdown";
 	}
 }

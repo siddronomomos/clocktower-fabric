@@ -3,9 +3,12 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,8 +18,9 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-/** Players pointing at players, as the Storyteller runs it and everyone sees it. */
+/** Players pointing at players, as the Storyteller runs it and everyone sees it: by day the whole town, in the night only those who do. */
 class PointingHelperTest {
 	/** A stage with no world that notes what it was shown, and who heard what; a show is on while {@code showing}. */
 	private static final class Watched extends EmptyStage {
@@ -369,7 +373,175 @@ class PointingHelperTest {
 		assertNull(t.state().pointing());
 	}
 
-	/** Nor a word of it; and should the ending be taken back, who dies is still to come, though it had been frozen. */
+	/** A game with Lil' Monsta on its first night: the Poisoner, the Spy and the Baron are awake for it, and nobody else knows. */
+	private void lilMonsta(Path dir) throws Exception {
+		Files.createDirectories(dir.resolve("scripts"));
+		Files.writeString(dir.resolve("scripts/odd-ones.json"), """
+			[{"id": "_meta", "name": "Odd ones"}, "chef", "empath", "washerwoman", "librarian", "monk", "saint", "poisoner", "spy", "baron", "imp", "lilmonsta"]""");
+		t = SeatedGame.inSetup(ServerData.load(dir), "oddones", 9);
+		t.controller().attachStage(stage);
+		t.act(new Action.DealChosen(List.of("chef", "empath", "washerwoman", "librarian", "monk", "saint", "poisoner", "spy", "baron", "lilmonsta")));
+		t.controller().start(t.host());
+	}
+
+	private List<Integer> minions() {
+		return t.state().seats().stream().filter(seat -> seat.character().type() == CharacterType.MINION).map(Snapshot.Seat::id).toList();
+	}
+
+	/** The first seat that isn't a Minion's. */
+	private int someoneGood() {
+		return t.state().seats().stream().map(Snapshot.Seat::id).filter(id -> !minions().contains(id)).findFirst().orElseThrow();
+	}
+
+	/** Whatever happens at Lil' Monsta's step, whoever isn't a Minion has the same screens, lines and sounds as without it. */
+	@Test
+	void inTheNightOnlyTheMinionsKnow(@TempDir Path dir) throws Exception {
+		lilMonsta(dir);
+		List<Integer> minions = minions();
+		assertEquals(3, minions.size());
+		int good = someoneGood();
+		int states = t.chat().stateCount(t.player(good));
+		t.chat().clear();
+		stage.heard.clear();
+		stage.square.clear();
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		assertEquals("Who babysits?", seen(minions.get(0)).title());
+		assertTrue(((Snapshot.StorytellerSeat) t.seat(minions.get(0))).awake());
+		points(minions.get(0), minions.get(1));
+		points(minions.get(1), minions.get(1));
+		points(good, minions.get(1));
+		assertEquals("Nobody is asked to point now.", lines(good).getLast(), "as if nobody were");
+		t.act(new Action.CountDownPointing());
+		t.ticks(201);
+		assertTrue(stage.heard.get(t.player(minions.get(2))).contains(Stage.Sound.COUNTDOWN));
+		assertTrue(seen(minions.get(2)).frozen());
+		assertEquals(2, seen(minions.get(2)).fingers().size());
+		String name = t.seat(minions.get(1)).name();
+		assertEquals(name + " babysits", t.state().pointing().outcome().button());
+		stage.heard.get(t.player(minions.get(2))).clear();
+		t.act(new Action.PointAgain());
+		assertEquals("You may point again.", lines(minions.get(2)).getLast());
+		assertEquals(List.of(Stage.Sound.NOMINATION), stage.heard.get(t.player(minions.get(2))));
+		t.act(new Action.FreezePointing());
+		assertNull(t.controller().timerBar(), "a bar would be everyone's");
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		assertNull(seen(good));
+		assertEquals(1, lines(good).size(), lines(good).toString());
+		assertEquals(states, t.chat().stateCount(t.player(good)), "not one state was sent to them");
+		assertNull(stage.heard.get(t.player(good)));
+		assertTrue(stage.square.stream().allMatch(view -> view.pointing() == null));
+		// The Minions are told to close their eyes, for a moment; they sleep, the step is done, and the babysitter is to be shown it.
+		assertEquals("Close your eyes", seen(minions.get(0)).title());
+		assertFalse(((Snapshot.StorytellerSeat) t.seat(minions.get(0))).awake());
+		t.ticks(PointingHelper.EYES_CLOSE + 1);
+		assertNull(seen(minions.get(0)));
+		assertTrue(t.state().nightSheet().stream().filter(step -> step.label().equals("Lil' Monsta")).allMatch(Snapshot.SheetStep::done));
+		assertEquals("Show " + name + ": You are: Lil' Monsta", t.state().suggestions().getFirst().text());
+	}
+
+	/** They don't agree, and the Storyteller chooses: whoever pointed hears who it is, and nobody else does. */
+	@Test
+	void whoeverPointedIsToldWhomTheStorytellerChose(@TempDir Path dir) throws Exception {
+		lilMonsta(dir);
+		List<Integer> minions = minions();
+		int chosen = minions.get(2);
+		t.chat().withoutTheMod.add(t.player(minions.get(1)));
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		points(minions.get(0), minions.get(0));
+		points(minions.get(1), minions.get(1));
+		t.act(new Action.FreezePointing());
+		assertEquals("They don't agree", t.state().pointing().title());
+		assertNull(t.state().pointing().outcome());
+		t.chat().clear();
+		t.act(new Action.Babysits(chosen));
+		String name = t.seat(chosen).name();
+		for (int minion : minions) {
+			assertEquals(List.of(name + " babysits."), t.chat().texts(t.player(minion), Line.Kind.PRIVATE));
+			assertEquals("Close your eyes", seen(minion).title());
+			assertEquals(name + " babysits", seen(minion).line());
+		}
+		assertEquals(List.of(Line.card("Close your eyes", name + " babysits")),
+			t.chat().lines(t.player(minions.get(1))).stream().filter(line -> line.kind() == Line.Kind.CARD).toList(), "without the mod it is across their screen");
+		for (int seat = 1; seat <= 9; seat++) {
+			assertTrue(minions.contains(seat) || lines(seat).isEmpty(), lines(seat).toString());
+		}
+
+		// The Storyteller chose the wrong one: whoever was told hears it again, and once.
+		int right = minions.get(0);
+		t.chat().clear();
+		t.act(new Action.Babysits(right));
+		for (int minion : minions) {
+			assertEquals(List.of(t.seat(right).name() + " babysits."), t.chat().texts(t.player(minion), Line.Kind.PRIVATE));
+		}
+		t.act(new Action.AddToken(right, "Drunk", "philosopher"));
+		assertEquals(1, lines(right).size());
+		assertEquals(List.of(), lines(someoneGood()));
+
+		// Another night, called off with nobody chosen: last night's is not named.
+		t.next();
+		t.next();
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		t.chat().clear();
+		t.act(new Action.ClosePointing());
+		assertEquals(List.of(), lines(minions.get(0)));
+		assertEquals("Close your eyes", seen(minions.get(0)).title());
+		assertEquals("", seen(minions.get(0)).line());
+	}
+
+	/** Whoever plays without the mod has no grimoire to see it in: in the night they are told whom each of them points at. */
+	@Test
+	void withoutTheModTheyAreToldWhomEachPointsAt(@TempDir Path dir) throws Exception {
+		lilMonsta(dir);
+		List<Integer> minions = minions();
+		int plain = minions.get(0);
+		int second = minions.get(1);
+		int third = minions.get(2);
+		int good = someoneGood();
+		t.chat().withoutTheMod.addAll(List.of(t.player(plain), t.player(good)));
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		t.chat().clear();
+		points(plain, second);
+		assertEquals(List.of("You point at " + t.seat(second).name() + "."), lines(plain));
+		points(second, third);
+		points(third, null);
+		points(plain, null);
+		assertEquals(List.of("You point at " + t.seat(second).name() + ".", t.seat(second).name() + " points at " + t.seat(third).name() + ".",
+			t.seat(third).name() + " points at nobody.", "You point at nobody."), lines(plain));
+		assertEquals(List.of(), lines(second), "with it they see it on their table");
+		assertEquals(List.of(), lines(good), "and whoever sleeps hears nothing");
+	}
+
+	/** The game is ended meanwhile, by a wrong click even: nobody else learns that somebody was awake, and those who were sleep again. */
+	@Test
+	void theEndOfTheGameInTheNightGoesWithoutAWordOfIt(@TempDir Path dir) throws Exception {
+		lilMonsta(dir);
+		int good = someoneGood();
+		List<Integer> minions = minions();
+		t.chat().withoutTheMod.add(t.player(minions.getLast()));
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		points(minions.getFirst(), good);
+		assertTrue(t.seat(minions.getFirst()).awake());
+		t.chat().clear();
+		t.act(new Action.DeclareWinner("evil", null));
+		assertNull(t.state().pointing());
+		assertNull(((Snapshot.Player) t.stateOf(minions.getFirst())).pointing());
+		assertEquals(lines(good), lines(minions.getLast()), "nor anything of closing their eyes");
+		t.act(new Action.CancelReveal());
+		assertEquals(Phase.FIRST_NIGHT, t.state().phase());
+		for (int seat = 1; seat <= 9; seat++) {
+			assertTrue(lines(seat).stream().noneMatch(line -> line.contains("point")), lines(seat).toString());
+			assertFalse(t.seat(seat).awake());
+		}
+		// The night goes on: whoever pointed hears whom the Storyteller chooses all the same.
+		t.chat().clear();
+		t.act(new Action.Babysits(minions.getLast()));
+		for (int minion : minions) {
+			assertEquals(List.of(t.seat(minions.getLast()).name() + " babysits."), t.chat().texts(t.player(minion), Line.Kind.PRIVATE));
+		}
+		assertEquals(List.of(), lines(good));
+	}
+
+	/** By day too; and should the ending be taken back, who dies is still to come, though it had been frozen. */
 	@Test
 	void theEndOfTheGameByDayGoesWithoutAWordOfIt() {
 		exploded();
@@ -399,6 +571,28 @@ class PointingHelperTest {
 		assertEquals(List.of(), t.state().suggestions());
 		t.act(new Action.ClosePointing());
 		assertNull(t.state().pointing());
+	}
+
+	/** Who babysits is nobody's business but of those who pointed at it: here everyone points at night for another character, as a script may have it. */
+	@Test
+	void whoeverPointedForSomethingElseIsNotToldWhoBabysits(@TempDir Path dir) throws Exception {
+		Files.createDirectories(dir.resolve("scripts"));
+		Files.writeString(dir.resolve("scripts/odd-ones.json"), """
+			[{"id": "_meta", "name": "Odd ones"}, {"id": "chef", "name": "Chef", "team": "townsfolk", "ability": "", "special": [{"type": "ability", "name": "pointing", "time": "night"}]},
+			"empath", "washerwoman", "librarian", "monk", "saint", "poisoner", "spy", "baron", "imp", "lilmonsta"]""");
+		t = SeatedGame.inSetup(ServerData.load(dir), "oddones", 9);
+		t.controller().attachStage(stage);
+		t.act(new Action.DealChosen(List.of("chef", "empath", "washerwoman", "librarian", "monk", "saint", "poisoner", "spy", "baron", "lilmonsta")));
+		t.controller().start(t.host());
+		int babysits = minions().getFirst();
+		t.act(new Action.Babysits(babysits));
+		t.act(new Action.StartPointing("chef", List.of()));
+		assertEquals(9, t.state().pointing().among().size());
+		t.act(new Action.ClosePointing());
+		int good = someoneGood();
+		assertEquals("Close your eyes", seen(good).title());
+		assertEquals("", seen(good).line());
+		assertTrue(lines(good).stream().noneMatch(line -> line.contains("babysits")), lines(good).toString());
 	}
 
 	/** Without the mod they point with the buttons in the chat. */
@@ -568,6 +762,28 @@ class PointingHelperTest {
 		assertEquals(Map.of(), seen(3).fingers(), "out of the circle there is nobody");
 		assertEquals(told, stage.hotbar.size());
 		assertFalse(t.chat().received(chef.id(), "Your hand is up"));
+	}
+
+	/** In the night whoever is seen to look about is seen to be awake: the hand item opens the grimoire of those who point. */
+	@Test
+	void inTheNightTheHandItemOpensTheirGrimoire(@TempDir Path dir) throws Exception {
+		lilMonsta(dir);
+		inAWorld();
+		int minion = minions().getFirst();
+		int good = someoneGood();
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		standing.put(t.player(minion), lookingAt(t.controller().settings().circle(), 9, minion, good));
+		t.chat().opened.clear();
+		t.controller().useItem(t.players().get(minion - 1), "hand");
+		assertEquals(List.of(t.player(minion) + "  -1"), t.chat().opened);
+		assertEquals(Map.of(), seen(minion).fingers());
+		t.chat().withoutTheMod.add(t.player(minion));
+		t.chat().clear();
+		t.controller().useItem(t.players().get(minion - 1), "hand");
+		assertEquals(List.of("Point at:"), lines(minion), "without the mod it brings the buttons again");
+		assertEquals(10, t.chat().lines(t.player(minion)).getFirst().buttons().size());
+		t.controller().useItem(t.players().get(good - 1), "hand");
+		assertEquals("Your hand is up: the Storyteller can see it.", lines(good).getLast(), "for anyone else it is what it always is");
 	}
 
 	/** The hand item points at whoever its player looks at: at their feet or at the name over them, but not from the floor or the sky. */

@@ -539,11 +539,14 @@ public final class Controller {
 			Set<Integer> two = new LinkedHashSet<>(between);
 			requireNothingShown();
 			RuleWarning.check(session.pointing.warnings(by, two), override);
-			beginPointing(by, two);
+			beginPointing(actor, by, two);
 		});
 	}
 
-	/** What would tell anyone more than they have seen waits for the show. */
+	/**
+	 * What would tell anyone more than they have seen waits for the show: whom everyone may point at after a blast, or
+	 * that night has fallen.
+	 */
 	private void requireNothingShown() {
 		if (somebodyWatches()) {
 			throw new GameRuleException("Everyone is still watching: wait until the show is over.");
@@ -556,41 +559,87 @@ public final class Controller {
 	}
 
 	/**
-	 * They are asked to point: everyone, who take their seats for it. Whoever plays without the mod gets the buttons for it in
-	 * the chat.
+	 * They are asked to point: by day everyone, who take their seats for it; in the night those who do, who are woken for it.
+	 * Whoever plays without the mod gets the buttons for it in the chat.
 	 */
-	private void beginPointing(RoleDefinition by, Set<Integer> between) {
-		Pointing pointing = session.game.startPointing(by, between);
-		session.day.pointingStarts();
-		session.game.announce(session.pointing.asking(pointing));
+	private void beginPointing(Actor actor, RoleDefinition by, Set<Integer> between) {
+		Game game = session.game;
+		boolean night = game.phase().isNight();
+		Pointing pointing = game.startPointing(by, between);
+		List<Seat> pointers = pointing.pointers().stream().map(game::seat).toList();
+		String asked = session.pointing.asking(pointing);
+		if (night) {
+			pointers.forEach(seat -> {
+				session.nightHelper.wake(seat.id());
+				game.sendPrivate(seat.id(), asked);
+			});
+		} else {
+			session.day.pointingStarts();
+			game.announce(asked);
+		}
 		flush();
-		everyoneToTheSquare();
-		soundToEveryone(Stage.Sound.NOMINATION);
-		pointing.pointers().stream().map(session.game::seat).filter(Seat::isConnected).flatMap(seat -> playerUuid(seat).stream())
-			.filter(id -> !messenger.hasScreens(id)).forEach(id -> messenger.send(id, pointAt(pointing)));
+		if (!night) {
+			everyoneToTheSquare();
+		}
+		soundToWhoeverSees(Stage.Sound.NOMINATION);
+		for (Seat seat : pointers) {
+			playerUuid(seat).filter(id -> seat.isConnected()).ifPresent(id -> {
+				if (!messenger.hasScreens(id)) {
+					messenger.send(id, pointAt(pointing));
+				} else if (night) {
+					messenger.card(id, session.pointing.question(pointing), "Point at a player");
+				}
+			});
+		}
+		List<String> away = names(pointers, seat -> !seat.isConnected());
+		if (night && !away.isEmpty()) {
+			reply(actor, Line.Kind.WARNING, "Not here now: " + String.join(", ", away) + ".");
+		}
 	}
 
 	/** For whoever plays without the mod: a button for each they may point at, and one for nobody. */
 	private Line pointAt(Pointing pointing) {
-		Line line = Line.of(Line.Kind.PUBLIC, "Point at:");
+		Line line = Line.of(session.game.phase().isNight() ? Line.Kind.PRIVATE : Line.Kind.PUBLIC, "Point at:");
 		for (int at : pointing.among()) {
 			line = line.button("[" + session.game.seat(at).name() + "]", CMD + " point " + at, "Point at them");
 		}
 		return line.button("[Nobody]", CMD + " point none", "Point at nobody");
 	}
 
-	/** A player points at another ({@code at} null: at nobody). Whoever plays without the mod can't see that they do, so they are told. */
+	/**
+	 * A player points at another ({@code at} null: at nobody). Whoever plays without the mod can't see that they do, so they
+	 * are told; and in the night, whom the others point at.
+	 */
 	public void point(Actor actor, Integer at) {
 		run(actor, () -> {
-			session.game.point(requireSeat(actor).id(), at);
+			Game game = session.game;
+			Seat seat = requireSeat(actor);
+			game.point(seat.id(), at);
+			String whom = at == null ? "nobody" : game.seat(at).name();
 			if (!messenger.hasScreens(actor.id())) {
-				reply(actor, Line.Kind.FEEDBACK, "You point at " + (at == null ? "nobody" : session.game.seat(at).name()) + ".");
+				reply(actor, Line.Kind.FEEDBACK, "You point at " + whom + ".");
+			}
+			if (game.phase().isNight()) {
+				game.currentPointing().orElseThrow().pointers().stream().filter(other -> other != seat.id()).map(game::seat).filter(Seat::isConnected)
+					.flatMap(other -> playerUuid(other).stream()).filter(other -> !messenger.hasScreens(other))
+					.forEach(other -> messenger.send(other, Line.of(Line.Kind.PRIVATE, seat.name() + " points at " + whom + ".")));
 			}
 		});
 	}
 
-	/** A player points at whoever they look at, with the hand item; at the same one again, at nobody. */
+	/**
+	 * A player points at whoever they look at, with the hand item; at the same one again, at nobody. In the night they do it
+	 * in their grimoire, or without the mod in the chat: whoever is seen to look about is seen to be awake.
+	 */
 	private void pointWithTheHand(Actor actor, Seat seat, Pointing pointing) {
+		if (session.game.phase().isNight()) {
+			if (messenger.hasScreens(actor.id())) {
+				messenger.open(actor.id(), "", -1);
+			} else {
+				messenger.send(actor.id(), pointAt(pointing));
+			}
+			return;
+		}
 		List<Seat> seats = session.game.seats();
 		Optional<Seat> at = players.locationOf(actor.id()).map(from -> settings.circle().lookedAt(from, seats.size()))
 			.filter(OptionalInt::isPresent).map(index -> seats.get(index.getAsInt()));
@@ -606,7 +655,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.pointing.countDown();
-			soundToEveryone(Stage.Sound.COUNTDOWN);
+			soundToWhoeverSees(Stage.Sound.COUNTDOWN);
 		});
 	}
 
@@ -632,7 +681,7 @@ public final class Controller {
 		});
 	}
 
-	/** The Storyteller says who babysits the Demon that is nobody's (Lil' Monsta). */
+	/** The Storyteller says who babysits the Demon that is nobody's (Lil' Monsta), whatever the Minions point at. */
 	public void babysits(Actor actor, int seatId) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
@@ -642,7 +691,7 @@ public final class Controller {
 		});
 	}
 
-	/** Something has become of a pointing, whoever's doing it was: everyone is told. */
+	/** Something has become of a pointing, whoever's doing it was: those who see it are told. */
 	private void tellOf(PointingHelper.Became became) {
 		Pointing pointing = became.pointing();
 		switch (became.moment()) {
@@ -650,15 +699,17 @@ public final class Controller {
 			case BEGUN -> {
 			}
 			case FROZEN -> {
-				session.game.announce(session.pointing.count(pointing) + ".");
-				soundToEveryone(Stage.Sound.CLOCK_DONE);
+				tellWhoeverPoints(pointing, session.pointing.count(pointing) + ".");
+				soundToWhoeverSees(Stage.Sound.CLOCK_DONE);
 			}
 			case AGAIN -> {
-				session.game.announce("You may point again.");
-				soundToEveryone(Stage.Sound.NOMINATION);
+				tellWhoeverPoints(pointing, "You may point again.");
+				soundToWhoeverSees(Stage.Sound.NOMINATION);
 			}
 			case OVER -> {
-				if (!pointing.isFrozen() && session.game.phase() != Phase.ENDED) {
+				if (became.atNight()) {
+					nobodyPointsAnyMore(pointing);
+				} else if (!pointing.isFrozen() && session.game.phase() != Phase.ENDED) {
 					// (The end of the game goes without a word of it.)
 					session.game.announce("The pointing is cancelled.");
 				}
@@ -666,11 +717,46 @@ public final class Controller {
 		}
 	}
 
+	private void tellWhoeverPoints(Pointing pointing, String line) {
+		if (session.game.phase().isNight()) {
+			pointing.pointers().forEach(id -> session.game.sendPrivate(id, line));
+		} else {
+			session.game.announce(line);
+		}
+	}
+
+	/**
+	 * A pointing in the night is over. Whoever was woken for it hears who babysits, if somebody has been chosen, and sleeps
+	 * again; and on the first night its step is done. (Was it the end of the game, there is nothing to hear.)
+	 */
+	private void nobodyPointsAnyMore(Pointing pointing) {
+		pointing.pointers().forEach(session.nightHelper::sleep);
+		String chosen = session.pointing.tells(pointing);
+		if (session.game.phase() == Phase.ENDED) {
+			return;
+		}
+		if (!chosen.isEmpty()) {
+			tellWhoeverPoints(pointing, chosen + ".");
+		}
+		for (int id : pointing.pointers()) {
+			session.game.findSeat(id).flatMap(Controller::playerUuid).filter(player -> !messenger.hasScreens(player))
+				.ifPresent(player -> messenger.send(player, Line.card("Close your eyes", chosen)));
+		}
+		if (session.game.phase() == Phase.FIRST_NIGHT && session.game.seats().stream().anyMatch(session.game::isTheDemon)) {
+			session.nightHelper.done(pointing.characterId());
+		}
+	}
+
+	private void soundToWhoeverSees(Stage.Sound sound) {
+		stage.sound(session.storyteller, sound);
+		session.game.seats().stream().filter(session.pointing::sees).forEach(seat -> playerUuid(seat).ifPresent(id -> stage.sound(id, sound)));
+	}
+
 	/** Plays what a pointing did in a tick. */
 	private void playPointing(List<PointingHelper.Event> events) {
 		for (PointingHelper.Event event : events) {
 			switch (event) {
-				case SECOND -> soundToEveryone(Stage.Sound.COUNTDOWN);
+				case SECOND -> soundToWhoeverSees(Stage.Sound.COUNTDOWN);
 				case CHANGED -> {
 				}
 			}
@@ -678,7 +764,7 @@ public final class Controller {
 		if (!events.isEmpty()) {
 			flush();
 		}
-		if (session.game.currentPointing().isPresent() && !session.town.atHome() && ticks % VoteClock.TICKS_PER_SECOND == 0) {
+		if (session.pointing.inTheSquare() != null && !session.town.atHome() && ticks % VoteClock.TICKS_PER_SECOND == 0) {
 			stage.keepSeated(seatViews());
 		}
 	}
@@ -1932,7 +2018,7 @@ public final class Controller {
 			}
 			if (effect instanceof Suggestion.StartPointing start) {
 				requireNothingShown();
-				beginPointing(character(start.roleId()), Set.of());
+				beginPointing(actor, character(start.roleId()), Set.of());
 				return;
 			}
 			if (effect instanceof Suggestion.Explode explosion) {
@@ -2940,6 +3026,7 @@ public final class Controller {
 		}
 		townSeesMore();
 		session.pointing.toTell().forEach(this::tellOf);
+		session.pointing.toTellAnew().forEach(id -> session.game.sendPrivate(id, session.pointing.whoBabysits() + "."));
 		deliver();
 		doWhatWaited();
 		session.runner.drainNewSuggestions().forEach(s -> suggestionLines(session.storyteller, s));

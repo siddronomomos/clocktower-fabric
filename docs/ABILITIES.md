@@ -131,8 +131,8 @@ the official reminder.
 
 Of the other official characters the mod works out the **Boomdandy**'s explosion, the **Organ Grinder**'s yes or no, and
 that the **Vizier** can't die by day; and with the characters' own tools (see [RULES-NOTES.md](RULES-NOTES.md) #94 to
-#96 and #98) what players decide by pointing for the Boomdandy and the **Fiddler**, and the Organ Grinder's secret
-votes.
+#96 and #98) what players decide by pointing for the Boomdandy, the **Fiddler** and **Lil' Monsta**, and the Organ
+Grinder's secret votes.
 
 **Why those are by hand.** Their abilities are the Storyteller's own judgment, with nothing for the mod to work out:
 how the Recluse registers (the helper names them over every answer); whether the Gossip spoke true, and who dies of

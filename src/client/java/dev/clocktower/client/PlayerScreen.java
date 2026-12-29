@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 
 /**
  * A player's own grimoire: one seat per player, their own character filled in,
@@ -38,13 +40,76 @@ final class PlayerScreen extends GrimoireScreen {
 		return state().seatId();
 	}
 
+	// ------------------------------------------------------------ pointing in the night
+
+	/** Whether they have been shown the pointing that is on in the night. */
+	private static boolean shownToPoint;
 	/** Whom they point at: the second half of a double click was meant for how it was, and doesn't take their finger off again. */
 	private final SteadyButtons finger = new SteadyButtons(System::currentTimeMillis);
+	/** Whether this grimoire opened by itself, for them to point in: it goes again with that. */
+	private boolean cameByItself;
+	/** Where it goes back to then: their cards, or null for the world. */
+	private Screen cameOver;
+
+	/**
+	 * Each tick: whoever is woken to point at somebody (a Minion, for Lil' Monsta) finds their grimoire open for it, once they
+	 * are free: in the world, or at their cards, which come back afterwards with whatever answer they were putting together.
+	 *
+	 * @param busy whether a show has them: nothing is put over it
+	 */
+	static void tick(Minecraft client, boolean busy) {
+		Snapshot state = ClientState.state();
+		Screen open = client.gui.screen();
+		if (open instanceof NightCardsScreen cards && cards.parent instanceof PlayerScreen grimoire) {
+			// (All of tonight's are before them: once they have put these away, those it opened over don't come back.)
+			grimoire.cameOver = null;
+		}
+		if (state.pointing() == null || !state.pointing().mine()) {
+			// (Not theirs any more: they are told to close their eyes. The next one is another.)
+			shownToPoint = false;
+		}
+		if (state.pointing() == null) {
+			if (open instanceof PlayerScreen grimoire && grimoire.cameByItself) {
+				client.setScreenAndShow(grimoire.cameOver);
+			}
+			return;
+		}
+		boolean asked = state.phase() != null && state.phase().isNight() && PointingGestures.points(state);
+		if (!asked || shownToPoint || busy) {
+			return;
+		}
+		if (open == null || open instanceof NightCardsScreen) {
+			PlayerScreen grimoire = new PlayerScreen();
+			grimoire.cameByItself = true;
+			grimoire.cameOver = open;
+			grimoire.settling.byItself();
+			client.setScreenAndShow(grimoire);
+		} else if (!(open instanceof PlayerScreen)) {
+			return;
+		}
+		ClientState.clearCard();
+		shownToPoint = true;
+	}
 
 	/** A voter's hand goes up at once: what the key does to it never changes under their finger. */
 	@Override
 	protected boolean spaceBarIsReady() {
 		return true;
+	}
+
+	/** They have come to a world: if they are asked to point there, they haven't been shown it yet. */
+	static void forget() {
+		shownToPoint = false;
+	}
+
+	/** One that opened by itself goes back to what it opened over. */
+	@Override
+	protected void leave() {
+		if (cameByItself) {
+			minecraft.setScreenAndShow(cameOver);
+		} else {
+			super.leave();
+		}
 	}
 
 	/** This player's own character, or null while they have none. */

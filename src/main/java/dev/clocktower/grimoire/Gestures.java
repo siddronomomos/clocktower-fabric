@@ -172,6 +172,10 @@ public final class Gestures {
 		/** The two players this character has everyone choose between (the Fiddler's contest), to click. */
 		record ChooseTwo(String character) implements Does {
 		}
+
+		/** The player who babysits a Demon that is nobody's (Lil' Monsta), to click: its token goes beside them. */
+		record ChooseBabysitter() implements Does {
+		}
 	}
 
 	/** What a seat shows the mouse: the shroud or the vote token faintly where a click puts it, or a pointing hand. */

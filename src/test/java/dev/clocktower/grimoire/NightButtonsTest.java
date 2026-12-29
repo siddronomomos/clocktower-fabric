@@ -671,27 +671,45 @@ class NightButtonsTest {
 		assertNull(night.space());
 	}
 
-	/** Lil' Monsta is nobody's: the helper stops at its line all the same, for the Storyteller to choose who babysits. The Minions are the ones to wake. */
+	/** Lil' Monsta is nobody's: the helper stops at its line all the same, and the Minions are the ones who point. */
 	@Test
-	void atLilMonstasLineTheStorytellerChoosesWhoBabysits() {
+	void atLilMonstasLineTheMinionsPoint() {
 		Table t = Nights.lilMonstasLine();
 		NightButtons night = buttons(t);
 		assertEquals("Lil' Monsta", night.step().on().label());
-		assertEquals(List.of("[Choose…]* [Message…]", "[Done]"), read(night.step()));
+		assertEquals(List.of("[Start pointing]* [Choose…]", "[Message…] [Done]"), read(night.step()));
 		List<Integer> minions = t.state().seats().stream().filter(seat -> seat.character().type() == CharacterType.MINION).map(Snapshot.Seat::id).toList();
 		assertEquals(2, minions.size());
-		assertEquals(new Press.Message(minions, List.of()), night.step().rows().getFirst().onRight());
-		assertEquals(new Press.Babysitter(), night.space());
+		assertEquals(new Press.Message(minions, List.of()), night.step().rows().getLast().onLeft());
+		assertEquals(new Press.Babysitter(), night.step().rows().getFirst().onRight());
+		assertEquals(send(new Action.StartPointing("lilmonsta", List.of())), night.space());
 
-		// Once somebody has been chosen it is done, but for whatever else there is to the step.
-		t.act(new Action.Babysits(minions.getFirst()));
+		t.act(((Press.Send) night.space()).action());
+		assertEquals(List.of("[Message…]"), read(buttons(t).step()), "the rest is in the box in the middle meanwhile");
+		assertNull(buttons(t).space());
+		t.act(new Action.ClosePointing());
+
+		// The Storyteller chooses, or they have pointed: it is done, but for whatever else there is to the step.
+		t.act(new Action.AddToken(minions.getFirst(), "Is The Demon", "lilmonsta"));
 		night = buttons(t);
 		assertEquals("[Apply]* [Dismiss]", read(night.toApply().getFirst().row()), "whoever babysits is shown it");
 		t.act(((Press.Send) night.space()).action());
 		night = buttons(t);
-		assertEquals(List.of("[Done]* [Message…]", "[Choose…]"), read(night.step()));
+		assertEquals(List.of("[Done]* [Message…]", "[Start pointing] [Choose…]"), read(night.step()));
 		t.act(((Press.Send) night.space()).action());
 		assertTrue(t.state().nightSheet().stream().noneMatch(step -> step.current() && step.label().equals("Lil' Monsta")));
+	}
+
+	/** With a Magician or a Poppy Grower at work how it is chosen is the Storyteller's: they are named, and nothing is the first button. */
+	@Test
+	void withAMagicianNothingIsFirstAtLilMonstasLine() {
+		Table t = Nights.lilMonstasLine();
+		int good = t.state().seats().stream().filter(seat -> seat.character().type() == CharacterType.TOWNSFOLK).map(Snapshot.Seat::id).findFirst().orElseThrow();
+		t.act(new Action.Assign(good, "magician"));
+		NightButtons night = buttons(t);
+		assertEquals(List.of("Magician"), night.step().on().caveats());
+		assertEquals(List.of("[Start pointing] [Choose…]", "[Message…] [Done]"), read(night.step()));
+		assertEquals(new Press.Nothing(), night.space());
 	}
 
 	/** A choice that is a yes or a no (the Organ Grinder's): asked with the question on the card, or clicked as the Storyteller has it from them. */
