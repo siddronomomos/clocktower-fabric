@@ -31,13 +31,13 @@ final class PlayerScreen extends GrimoireScreen {
 		return Snapshot.Role.PLAYER;
 	}
 
-	private static int mySeat() {
-		return ClientState.state().seatId();
+	private int mySeat() {
+		return state().seatId();
 	}
 
 	/** This player's own character, or null while they have none. */
-	private static Snapshot.Character myCharacter() {
-		Snapshot.Me me = ClientState.state().me();
+	private Snapshot.Character myCharacter() {
+		Snapshot.Me me = state().me();
 		return me == null ? null : me.character();
 	}
 
@@ -46,19 +46,19 @@ final class PlayerScreen extends GrimoireScreen {
 
 	@Override
 	protected String selfTitle() {
-		return ClientState.state().storyteller() == null ? "" : "Storyteller";
+		return state().storyteller() == null ? "" : "Storyteller";
 	}
 
 	/** The top-left corner is the Storyteller's, as in the app: their picture is ringed in orange while they talk. */
 	@Override
 	protected UUID cornerPlayer() {
-		UUID storyteller = ClientState.uuid(ClientState.state().storytellerId());
+		UUID storyteller = ClientState.uuid(state().storytellerId());
 		return storyteller != null ? storyteller : super.cornerPlayer();
 	}
 
 	@Override
 	protected String cornerName() {
-		String storyteller = ClientState.state().storyteller();
+		String storyteller = state().storyteller();
 		return storyteller == null ? super.cornerName() : storyteller;
 	}
 
@@ -67,7 +67,7 @@ final class PlayerScreen extends GrimoireScreen {
 	protected void cogMenu(CtMenu m) {
 		m.add("Raise or lower my hand", () -> ClientState.send(new Action.ToggleHand()));
 		m.add("Ping a player…", () -> PingScreen.open(minecraft));
-		if (!ClientState.state().nightCards().isEmpty()) {
+		if (!state().nightCards().isEmpty()) {
 			m.add("Night cards", () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
 		}
 	}
@@ -76,7 +76,7 @@ final class PlayerScreen extends GrimoireScreen {
 
 	@Override
 	Snapshot.Character bluffAt(int slot) {
-		List<String> mine = ClientState.state().myBluffs();
+		List<String> mine = state().myBluffs();
 		return slot < mine.size() && mine.get(slot) != null ? Icons.characterById(mine.get(slot)) : null;
 	}
 
@@ -86,7 +86,7 @@ final class PlayerScreen extends GrimoireScreen {
 			ClientState.send(new Action.MyBluff(slot, null));
 			return;
 		}
-		List<PickerScreen.Option> options = ClientState.state().characters().stream()
+		List<PickerScreen.Option> options = state().characters().stream()
 			.map(c -> PickerScreen.Option.character(c, c.ability())).toList();
 		minecraft.setScreenAndShow(new PickerScreen(this, "Bluff " + (slot + 1) + " of 3", options,
 			o -> ClientState.send(new Action.MyBluff(slot, o.id()))));
@@ -105,7 +105,7 @@ final class PlayerScreen extends GrimoireScreen {
 		// The Demon is shown three bluffs: their bluffs tab opens by itself, once, so they have somewhere to put them.
 		boolean demon = character != null && character.type() == CharacterType.DEMON;
 		if (demon && !bluffsShownToDemon) {
-			EdgeTabs.openLeft("bluffs");
+			tabs.openLeft("bluffs");
 		}
 		bluffsShownToDemon = demon;
 		heading("You");
@@ -193,7 +193,7 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	private void pickGuess(int seat) {
-		List<PickerScreen.Option> options = ClientState.state().characters().stream()
+		List<PickerScreen.Option> options = state().characters().stream()
 			.filter(c -> c.type() != CharacterType.FABLED && c.type() != CharacterType.LORIC)
 			.map(c -> PickerScreen.Option.character(c, c.ability()))
 			.toList();
@@ -202,12 +202,12 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	/** The character this player guessed for a seat, from the script's list, or null. */
-	private static Snapshot.Character guessCharacter(int seatId) {
-		String id = ClientState.state().guesses().get(seatId);
+	private Snapshot.Character guessCharacter(int seatId) {
+		String id = state().guesses().get(seatId);
 		if (id == null) {
 			return null;
 		}
-		for (Snapshot.Character c : ClientState.state().characters()) {
+		for (Snapshot.Character c : state().characters()) {
 			if (id.equals(c.id())) {
 				return c;
 			}
@@ -224,7 +224,7 @@ final class PlayerScreen extends GrimoireScreen {
 	/** Who won, once the Storyteller has shown it (until then this grimoire isn't told). */
 	@Override
 	protected Team shownResult() {
-		Snapshot.Result result = ClientState.state().result();
+		Snapshot.Result result = state().result();
 		return result == null ? null : result.team();
 	}
 
@@ -249,7 +249,7 @@ final class PlayerScreen extends GrimoireScreen {
 		if (seat.id() != mySeat()) {
 			return null;
 		}
-		Snapshot.Me me = ClientState.state().me();
+		Snapshot.Me me = state().me();
 		return me.team() != null ? me.team() : Icons.usualTeam(me.character());
 	}
 
@@ -259,7 +259,7 @@ final class PlayerScreen extends GrimoireScreen {
 	 * for any text. Only you see them.
 	 */
 	void pickToken(int seat) {
-		Snapshot s = ClientState.state();
+		Snapshot s = state();
 		List<Snapshot.Character> inMyGrimoire = new ArrayList<>();
 		Snapshot.Character mine = myCharacter();
 		if (mine != null) {
@@ -275,12 +275,12 @@ final class PlayerScreen extends GrimoireScreen {
 			(source, label) -> ClientState.send(new Action.AddNote(seat, label, source)));
 	}
 
-	private static String guessName(int seatId) {
-		String id = ClientState.state().guesses().get(seatId);
+	private String guessName(int seatId) {
+		String id = state().guesses().get(seatId);
 		if (id == null) {
 			return null;
 		}
-		for (Snapshot.Character c : ClientState.state().characters()) {
+		for (Snapshot.Character c : state().characters()) {
 			if (id.equals(c.id())) {
 				return c.name();
 			}
@@ -331,13 +331,13 @@ final class PlayerScreen extends GrimoireScreen {
 	protected List<Chip> chipsFor(Snapshot.Seat seat) {
 		int id = seat.id();
 		List<Chip> chips = new ArrayList<>();
-		for (Snapshot.Token t : ClientState.state().publicTokens()) {
+		for (Snapshot.Token t : state().publicTokens()) {
 			if (t.seat() == id) {
 				// A public token shows its character's icon, as the physical token would on the table.
 				chips.add(new Chip("public", t.id(), id, t.label(), 0xFF8A6A1A, t.source(), true));
 			}
 		}
-		for (Snapshot.Note n : ClientState.state().notes()) {
+		for (Snapshot.Note n : state().notes()) {
 			if (n.seat() == id) {
 				// Your own tokens: their character's icon, or text for a custom one.
 				chips.add(new Chip("note", n.id(), id, n.label(), 0xFF2F5F3F, n.source(), false));

@@ -168,7 +168,7 @@ final class TalkingCues {
 	/** A talker's name: as the game they are in has it, or as the server lists them. */
 	private static String name(Minecraft client, UUID who) {
 		String id = who.toString();
-		Snapshot own = ClientState.ownState();
+		Snapshot own = ClientState.state();
 		for (Snapshot.Seat seat : own.seats()) {
 			if (id.equals(seat.uuid())) {
 				return seat.name();

@@ -16,8 +16,8 @@ final class LobbyScreen extends GrimoireScreen {
 	LobbyScreen() {
 		super("Clocktower");
 		// A sheet left open in the last game has nothing on it here.
-		if (EdgeTabs.closeSheets()) {
-			EdgeTabs.openRight(EdgeTabs.INFO);
+		if (tabs.closeSheets()) {
+			tabs.openRight(EdgeTabs.INFO);
 		}
 	}
 
@@ -40,7 +40,7 @@ final class LobbyScreen extends GrimoireScreen {
 
 	@Override
 	protected void cogMenu(CtMenu m) {
-		Snapshot state = ClientState.state();
+		Snapshot state = state();
 		// (During a game the settings are its Storyteller's.)
 		if (state.canHost() && (state.game() == null || state.game().phase() == Phase.ENDED)) {
 			m.add("Settings…", () -> SettingsScreen.open(this));
@@ -130,7 +130,7 @@ final class LobbyScreen extends GrimoireScreen {
 
 	@Override
 	protected void seatMiddleClicked(Snapshot.Seat seat) {
-		perform(Gestures.seatClick(ClientState.state(), role(), seat, held(), false, false, false).does());
+		perform(Gestures.seatClick(state(), role(), seat, held(), false, false, false).does());
 	}
 
 	@Override

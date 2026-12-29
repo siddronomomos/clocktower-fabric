@@ -25,10 +25,11 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	/** The Grimoire being shown, or null once it has been taken away. */
-	private Snapshot.ShownGrimoire shown() {
+	@Override
+	protected Snapshot.ShownGrimoire state() {
 		if (shownVersion != ClientState.version() || shown == null) {
 			shownVersion = ClientState.version();
-			Snapshot own = ClientState.ownState();
+			Snapshot own = ClientState.state();
 			shown = own.grimoire() == null ? null : own.grimoire().seenWith(own);
 		}
 		return shown;
@@ -36,73 +37,50 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 
 	@Override
 	public void tick() {
-		if (shown() == null) {
+		if (state() == null) {
 			minecraft.setScreenAndShow(parent instanceof ShownGrimoireScreen ? null : parent);
 			return;
 		}
-		ClientState.through(shown(), () -> {
-			super.tick();
-			return null;
-		});
+		super.tick();
 	}
 
 	@Override
 	protected void init() {
-		if (shown() == null) {
-			return;
-		}
-		ClientState.through(shown(), () -> {
+		if (state() != null) {
 			super.init();
-			return null;
-		});
+		}
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		if (shown() == null) {
-			return;
-		}
-		ClientState.through(shown(), () -> {
+		if (state() != null) {
 			super.extractRenderState(g, mx, my, delta);
-			return null;
-		});
+		}
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		return shown() != null && ClientState.through(shown(), () -> super.mouseClicked(event, doubleClick));
+		return state() != null && super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		return shown() != null && ClientState.through(shown(), () -> super.mouseReleased(event));
+		return state() != null && super.mouseReleased(event);
 	}
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-		return shown() != null && ClientState.through(shown(), () -> super.mouseScrolled(x, y, scrollX, scrollY));
+		return state() != null && super.mouseScrolled(x, y, scrollX, scrollY);
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		return shown() != null && ClientState.through(shown(), () -> super.keyPressed(event));
+		return state() != null && super.keyPressed(event);
 	}
 
 	@Override
 	public void onClose() {
-		leave(false);
-	}
-
-	/**
-	 * Back to where the player was. (A click or a key here is handled while this client reads the shown Grimoire in
-	 * place of its own state; the screen it goes back to is this player's own, so it is opened with that put away:
-	 * or it would be laid out as if the player had no character and no cards.)
-	 */
-	private void leave(boolean toOwnGrimoire) {
-		ClientState.through(null, () -> {
-			minecraft.setScreenAndShow(parent != null || !toOwnGrimoire ? parent : GrimoireScreen.forRole());
-			return null;
-		});
+		minecraft.setScreenAndShow(parent);
 	}
 
 	@Override
@@ -111,7 +89,7 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 		text("The Storyteller is showing you the Grimoire: every player's character, alignment and reminder tokens, as they are now.", WHITE);
 		text("It closes when the Storyteller takes it away, or when day comes. The Demon's bluffs aren't part of it.", GREY);
 		// (Shown while the player was out in the world, there is no grimoire behind it to go back to: theirs is opened.)
-		quick("Back to my grimoire", CtButton.Style.PRIMARY, () -> leave(true));
+		quick("Back to my grimoire", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(parent != null ? parent : forRole()));
 	}
 
 	/** (Short: the plate is as wide as its words, and a wider one would lie over the top-left seat.) */

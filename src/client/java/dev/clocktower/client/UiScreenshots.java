@@ -120,7 +120,8 @@ final class UiScreenshots {
 			Stream.of(ClientState.state().storytellerId(), seats.size() > 1 ? seats.get(1).uuid() : null,
 				seats.size() > 4 ? seats.get(4).uuid() : null).map(ClientState::uuid).filter(Objects::nonNull).forEach(talking::add);
 		}
-		GrimoireScreen.setDrawerOpen(!file.contains("-closed"));
+		EdgeTabs.Open tabs = EdgeTabs.Open.OWN;
+		tabs.openRight(EdgeTabs.INFO);
 		StorytellerScreen.setSeatsMode(file.contains("-seatsmode"));
 		Screen screen = GrimoireScreen.forRole();
 		if (screen instanceof GrimoireScreen grimoire && sample.getFileName().toString().contains("-selected")) {
@@ -129,16 +130,16 @@ final class UiScreenshots {
 		client.setScreenAndShow(screen);
 		// The edge tabs: "-text", "-npcs", "-bluffs" on the left; "-scriptsheet", "-firstnight", "-othernights" (with
 		// "wide" for what to do at each step) on the right.
-		EdgeTabs.openLeft(file.contains("-text") ? "text" : file.contains("-npcs") ? "npcs" : file.contains("-bluffs") ? "bluffs" : "");
+		tabs.openLeft(file.contains("-text") ? "text" : file.contains("-npcs") ? "npcs" : file.contains("-bluffs") ? "bluffs" : "");
 		if (file.contains("-closed")) {
-			EdgeTabs.closeRight();
+			tabs.closeRight();
 		}
 		if (file.contains("-scriptsheet")) {
-			EdgeTabs.openRight("characters");
+			tabs.openRight("characters");
 		} else if (file.contains("-firstnight")) {
-			EdgeTabs.openNight("first", file.contains("-firstnightwide"));
+			tabs.openNight("first", file.contains("-firstnightwide"));
 		} else if (file.contains("-othernights")) {
-			EdgeTabs.openNight("other", file.contains("-othernightswide"));
+			tabs.openNight("other", file.contains("-othernightswide"));
 		}
 		if (screen instanceof GrimoireScreen grimoire) {
 			grimoire.relayout();

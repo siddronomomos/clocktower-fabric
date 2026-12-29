@@ -69,8 +69,8 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** The game's phase: setup, for a state that has none. */
-	private static Phase phase() {
-		return Objects.requireNonNullElse(ClientState.state().phase(), Phase.SETUP);
+	private Phase phase() {
+		return Objects.requireNonNullElse(state().phase(), Phase.SETUP);
 	}
 
 	// ------------------------------------------------------------ panel
@@ -225,7 +225,7 @@ class StorytellerScreen extends GrimoireScreen {
 			.filter(seat -> seat.character() != null && !seat.shownToAll() && !seat.revealing()).count();
 	}
 
-	private static boolean ended() {
+	private boolean ended() {
 		return phase() == Phase.ENDED;
 	}
 
@@ -287,7 +287,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (prompt.automatic()) {
 			if (max > 0) {
 				text((prompt.min() == 0 ? "May pick " : "Picks ") + max
-					+ (targets.isEmpty() ? "" : ": " + String.join(", ", targets.stream().map(GrimoireScreen::seatName).toList())), targets.isEmpty() ? GREY : WHITE);
+					+ (targets.isEmpty() ? "" : ": " + String.join(", ", targets.stream().map(this::seatName).toList())), targets.isEmpty() ? GREY : WHITE);
 			}
 			mainButtons("Work it out", () -> ClientState.send(new Action.WorkOut(seat, List.copyOf(targets), List.of())),
 				"Close", () -> ClientState.send(new Action.ClosePrompt()));
@@ -368,7 +368,7 @@ class StorytellerScreen extends GrimoireScreen {
 			text(prompt.instruction(), GREY);
 			if (prompt.needsChoice()) {
 				// Their choice: what they answer with on their card is taken as it; or click the players in the circle.
-				List<String> chosen = new ArrayList<>(targets.stream().map(GrimoireScreen::seatName).toList());
+				List<String> chosen = new ArrayList<>(targets.stream().map(this::seatName).toList());
 				if (chosenCharacter != null) {
 					chosen.add(characterName(chosenCharacter));
 				}
@@ -392,8 +392,8 @@ class StorytellerScreen extends GrimoireScreen {
 		return verb + max + (characters > 0 ? " and a character" : "");
 	}
 
-	private static String characterName(String id) {
-		for (Snapshot.Character c : ClientState.state().characters()) {
+	private String characterName(String id) {
+		for (Snapshot.Character c : state().characters()) {
 			if (id.equals(c.id())) {
 				return c.name();
 			}
@@ -497,7 +497,7 @@ class StorytellerScreen extends GrimoireScreen {
 		}
 		// Their seat's home (where whoever sits there is sent) and its door (walking through it at night is its private
 		// voice group). They are the seat's, by its number: the Town screen sets them.
-		int number = ClientState.state().seats().indexOf(seat) + 1;
+		int number = state().seats().indexOf(seat) + 1;
 		text("Seat " + number + "'s home: " + (seat.home() ? "set" : "not set") + ". Door: "
 			+ (seat.door() ? "set" : "not set") + ".", GREY);
 		String inside = seat.inside();
@@ -530,7 +530,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** Chooses a player to put into {@code host}'s voice group (a visit at night, say). */
 	private void pickVisitor(int host) {
-		List<PickerScreen.Option> options = ClientState.state().seats().stream()
+		List<PickerScreen.Option> options = state().seats().stream()
 			.filter(seat -> seat.id() != host)
 			.map(seat -> new PickerScreen.Option(String.valueOf(seat.id()), seat.name(),
 				"Puts them in " + seatName(host) + "'s voice group", seat.character()))
@@ -545,7 +545,7 @@ class StorytellerScreen extends GrimoireScreen {
 	 */
 	private void pickDeath(int seat) {
 		List<PickerScreen.Option> options = new ArrayList<>();
-		for (Gestures.TokenOf token : Gestures.deathTokens(ClientState.state())) {
+		for (Gestures.TokenOf token : Gestures.deathTokens(state())) {
 			String source = token.character().id();
 			options.add(new PickerScreen.Option(source + "|" + token.words(), token.words(),
 				"From the " + token.character().name(), null, source));
@@ -568,7 +568,7 @@ class StorytellerScreen extends GrimoireScreen {
 	 */
 	@Override
 	protected void cogMenu(CtMenu m) {
-		Snapshot s = ClientState.state();
+		Snapshot s = state();
 		Phase phase = phase();
 		boolean setup = phase == Phase.SETUP;
 		boolean playing = !setup && phase != Phase.ENDED;
@@ -685,7 +685,7 @@ class StorytellerScreen extends GrimoireScreen {
 		Snapshot.Seat seat = seatById(seatId);
 		if (seat != null) {
 			selectedSeat = seatId;
-			openMenuInTheMiddle(menuOf(seat.name(), Gestures.shortMenu(ClientState.state(), seat)));
+			openMenuInTheMiddle(menuOf(seat.name(), Gestures.shortMenu(state(), seat)));
 		}
 	}
 
@@ -694,7 +694,7 @@ class StorytellerScreen extends GrimoireScreen {
 		rebuildWidgets();
 	}
 
-	private static boolean inSetup() {
+	private boolean inSetup() {
 		return phase() == Phase.SETUP;
 	}
 
@@ -754,8 +754,8 @@ class StorytellerScreen extends GrimoireScreen {
 	}
 
 	/** The key of that name in the grimoire's state; null if it has none. */
-	private static Gestures.Key key(String name) {
-		for (Gestures.Key key : Gestures.keys(ClientState.state(), seatsMode)) {
+	private Gestures.Key key(String name) {
+		for (Gestures.Key key : Gestures.keys(state(), seatsMode)) {
 			if (key.name().equals(name)) {
 				return key;
 			}
@@ -814,10 +814,10 @@ class StorytellerScreen extends GrimoireScreen {
 			case Gestures.Does.Timer() -> setTime();
 			case Gestures.Does.Settings() -> SettingsScreen.open(this);
 			case Gestures.Does.Sheet(var id) -> {
-				if (EdgeTabs.rightOpen().equals(id)) {
-					EdgeTabs.closeRight();
+				if (tabs.rightOpen().equals(id)) {
+					tabs.closeRight();
 				} else {
-					EdgeTabs.openRight(id);
+					tabs.openRight(id);
 				}
 				rebuildWidgets();
 			}
@@ -864,14 +864,14 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	Snapshot.Character bluffAt(int slot) {
-		List<Snapshot.Character> bluffs = ClientState.state().bluffs();
+		List<Snapshot.Character> bluffs = state().bluffs();
 		return slot < bluffs.size() ? bluffs.get(slot) : null;
 	}
 
 	/** A bluff place was clicked: choose a good character for it, or (right click) take it out. */
 	@Override
 	void bluffClicked(int slot, boolean clear) {
-		List<String> now = new ArrayList<>(ClientState.state().bluffs().stream().map(c -> c.id()).toList());
+		List<String> now = new ArrayList<>(state().bluffs().stream().map(c -> c.id()).toList());
 		if (clear) {
 			if (slot < now.size()) {
 				now.remove(slot);
@@ -907,7 +907,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** {@code fabled}: the characters that are added to the game instead, the Fabled in one tab and the Loric in another. */
 	private void pickCharacter(String title, boolean fabled, Consumer<String> onPick) {
-		List<PickerScreen.Option> options = ClientState.state().characters().stream()
+		List<PickerScreen.Option> options = state().characters().stream()
 			.filter(c -> ADDED_TO_GAME.contains(c.type()) == fabled)
 			.map(c -> PickerScreen.Option.character(c, typeName(c.type()) + ": " + c.ability()))
 			.toList();
@@ -920,7 +920,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** Asks for an online player, a Traveller character and an alignment, then adds them to the circle. */
 	private void addTraveller() {
-		List<PickerScreen.Option> travellers = ClientState.state().characters().stream()
+		List<PickerScreen.Option> travellers = state().characters().stream()
 			.filter(c -> c.type() == CharacterType.TRAVELLER)
 			.map(c -> new PickerScreen.Option(c.id(), c.name(), c.ability(), c))
 			.toList();
@@ -944,7 +944,7 @@ class StorytellerScreen extends GrimoireScreen {
 		if (minecraft.player != null) {
 			taken.add(minecraft.player.getGameProfile().name().toLowerCase(Locale.ROOT));
 		}
-		for (Snapshot.Seat seat : ClientState.state().seats()) {
+		for (Snapshot.Seat seat : state().seats()) {
 			if (!seat.empty()) {
 				taken.add(seat.name().toLowerCase(Locale.ROOT));
 			}
@@ -979,8 +979,8 @@ class StorytellerScreen extends GrimoireScreen {
 	 * The good characters a bluff is chosen from, without those chosen already. The ones not in play come first; the
 	 * ones in play are kept apart, in a tab of their own: still there to choose, but never by mistake.
 	 */
-	private static List<PickerScreen.Option> bluffOptions(Collection<String> chosen) {
-		Snapshot s = ClientState.state();
+	private List<PickerScreen.Option> bluffOptions(Collection<String> chosen) {
+		Snapshot s = state();
 		List<PickerScreen.Option> free = new ArrayList<>();
 		List<PickerScreen.Option> played = new ArrayList<>();
 		for (Snapshot.Character c : s.characters()) {
@@ -1018,7 +1018,7 @@ class StorytellerScreen extends GrimoireScreen {
 	 * script (the bluffs among them), then "Custom…".
 	 */
 	void pickToken(int seat) {
-		Snapshot s = ClientState.state();
+		Snapshot s = state();
 		List<Snapshot.Character> everyone = new ArrayList<>(s.bluffs());
 		everyone.addAll(s.characters());
 		TokenPicker.open(this, "Token for " + seatName(seat), List.copyOf(Gestures.charactersInPlay(s)), everyone,
@@ -1028,7 +1028,7 @@ class StorytellerScreen extends GrimoireScreen {
 	/** Asks how long is left of this part of the day: "5" (minutes), "2:30", or "0" for no limit. */
 	private void setTime() {
 		// Discussion has no timer until one is set here: the settings' discussion time is offered to begin with.
-		Snapshot state = ClientState.state();
+		Snapshot state = state();
 		Snapshot.DayTimer day = state.dayTimer();
 		boolean untimed = day != null && day.part() == Snapshot.DayTimer.Part.DISCUSSION && day.seconds() < 0;
 		int usual = ClientState.integer(ClientState.obj(state.settings(), "day"), "discussionMinutes", -1);
@@ -1096,7 +1096,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	protected Team shownResult() {
-		Snapshot.Result result = ClientState.state().result();
+		Snapshot.Result result = state().result();
 		return result != null && result.announced() ? result.team() : null;
 	}
 

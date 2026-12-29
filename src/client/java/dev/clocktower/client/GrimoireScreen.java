@@ -147,13 +147,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	private static final Pattern KEY_IN_BRACKETS = Pattern.compile("(.+) \\(\\S{1,6}\\)");
 
-	/** The tabs down both edges, and the panel the open one shows. */
-	private final EdgeTabs edge = new EdgeTabs(this);
+	/** Which of the tabs down both edges are open, and the tabs themselves with the panel the open one shows. */
+	protected final EdgeTabs.Open tabs;
+	private final EdgeTabs edge;
 	/** Whether the INFO panel has anything in it this frame; with nothing, it and its tab aren't there. */
 	private boolean infoContent;
-	/** What needed attention when the screen was last built ("" for nothing); with the news, when the drawer last opened. */
-	private static String seenAttention = "";
-	private static String seenNews = "";
 
 	protected Integer selectedSeat;
 	private int seenVersion = -1;
@@ -192,8 +190,20 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private double mouseX;
 	private double mouseY;
 
+	/** The grimoire of whoever plays here: its open tabs are as they were left. */
 	protected GrimoireScreen(String title) {
+		this(title, EdgeTabs.Open.OWN);
+	}
+
+	protected GrimoireScreen(String title, EdgeTabs.Open tabs) {
 		super(Component.literal(title));
+		this.tabs = tabs;
+		this.edge = new EdgeTabs(this, tabs);
+	}
+
+	/** What this grimoire is drawn from: the game as this player knows it; or a copy of the Grimoire. */
+	protected Snapshot state() {
+		return ClientState.state();
 	}
 
 	/** The role this screen is for. */
@@ -219,12 +229,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** What a left click on this seat would do with the mouse there, with its tooltip's last lines and its offer. */
 	private Gestures.SeatClick seatClickAt(Snapshot.Seat seat, double x, double y, boolean shift) {
 		TableLayout.SeatSpot spot = asDrawn.spots().get(seat.id());
-		return Gestures.seatClick(ClientState.state(), role(), seat, held(), spot.onTop(x, y), spot.onVoteToken(x, y), shift);
+		return Gestures.seatClick(state(), role(), seat, held(), spot.onTop(x, y), spot.onVoteToken(x, y), shift);
 	}
 
 	/** The menu of a right click on a seat, as {@link Gestures#seatMenu} decided it. */
 	private CtMenu seatMenu(Snapshot.Seat seat) {
-		return menuOf(seat.name(), Gestures.seatMenu(ClientState.state(), role(), seat));
+		return menuOf(seat.name(), Gestures.seatMenu(state(), role(), seat));
 	}
 
 	/** A menu with these entries: a click on one does what it does. */
@@ -298,8 +308,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * tokens: the tabs down both edges are away, every token lies face down until the Storyteller turns it over, and
 	 * the middle is kept for who won.
 	 */
-	protected static boolean revealing() {
-		return ClientState.state().phase() == Phase.ENDED;
+	protected final boolean revealing() {
+		return state().phase() == Phase.ENDED;
 	}
 
 	/** True while the tabs down both edges are away. */
@@ -431,7 +441,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	@Override
 	public void tick() {
-		if (ClientState.role() != role()) {
+		if (state().role() != role()) {
 			minecraft.setScreenAndShow(forRole());
 			return;
 		}
@@ -444,15 +454,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected void init() {
 		Icons.refresh();
 		seenVersion = ClientState.version();
-		Snapshot state = ClientState.state();
-		String attention = attention(state);
-		String news = news(state);
-		if (!attention.isEmpty() && !attention.equals(seenAttention) || !news.isEmpty() && !news.equals(seenNews)) {
-			// Something to do, or something new to read: the INFO panel opens by itself.
-			EdgeTabs.openRight(EdgeTabs.INFO);
-		}
-		seenAttention = attention;
-		seenNews = news;
+		Snapshot state = state();
+		tabs.heed(attention(state), news(state));
 		panelTexts.clear();
 		panelIcons.clear();
 		panelButtons.clear();
@@ -499,7 +502,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** The table for the state on screen: the seats, the room the tabs and the bar of buttons leave it, and what is in the middle. */
 	private TableLayout table() {
-		Snapshot state = ClientState.state();
+		Snapshot state = state();
 		return new TableLayout(measure, new TableLayout.Room(circleLeft(), circleRight(), tableBottom()), state.seats(), this::seatCharacter,
 			movesSeats(), middle(state));
 	}
@@ -667,17 +670,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** True while the INFO panel is showing (it is open, and has something in it). */
 	private boolean infoOpen() {
-		return !tabsHidden() && EdgeTabs.infoOpen() && infoContent;
+		return !tabsHidden() && tabs.infoOpen() && infoContent;
 	}
 
 	// What the edge tabs ask of the screen they are on.
 
 	boolean hasInfo() {
 		return infoContent;
-	}
-
-	boolean needsAttention() {
-		return !seenAttention.isEmpty();
 	}
 
 	void relayout() {
@@ -722,7 +721,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** Whether seats can be moved, as {@link #canMoveSeats} says, but never in a grimoire that is only looked at. */
 	private boolean movesSeats() {
-		return !Gestures.lookOnly(ClientState.state()) && canMoveSeats();
+		return !Gestures.lookOnly(state()) && canMoveSeats();
 	}
 
 	/** A seat was dragged onto another: it takes that place ({@code toIndex} counts from 0). */
@@ -941,21 +940,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	private void toggleDrawer() {
-		if (EdgeTabs.infoOpen()) {
-			EdgeTabs.closeRight();
+		if (tabs.infoOpen()) {
+			tabs.closeRight();
 		} else {
-			EdgeTabs.openRight(EdgeTabs.INFO);
+			tabs.openRight(EdgeTabs.INFO);
 		}
 		rebuildWidgets();
-	}
-
-	/** For the screenshots: the INFO panel open, or folded away. */
-	static void setDrawerOpen(boolean open) {
-		if (open) {
-			EdgeTabs.openRight(EdgeTabs.INFO);
-		} else {
-			EdgeTabs.closeRight();
-		}
 	}
 
 	/** The vote whose buttons were last placed, on which table, and whether they went under it. */
@@ -987,7 +977,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		placedChips.clear();
 		moreMarks.clear();
 		addSpots.clear();
-		Snapshot state = ClientState.state();
+		Snapshot state = state();
 		List<? extends Snapshot.Seat> seats = state.seats();
 		int n = seats.size();
 		asDrawn = table();
@@ -1360,24 +1350,24 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** A place as it is called: "seat 3's home", or a public place by the name the Storyteller gave it. */
-	protected static String placeName(String key) {
+	protected final String placeName(String key) {
 		if (key.startsWith("home:")) {
 			return "seat " + key.substring(5) + "'s home";
 		}
 		String wanted = key.substring(key.indexOf(':') + 1);
-		return ClientState.state().places().stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
+		return state().places().stream().filter(name -> name.equalsIgnoreCase(wanted)).findFirst().orElse(wanted);
 	}
 
 	/**
 	 * Where a player is, in a few words, while it is somewhere private: "At home", "Inside Kat's home", "Inside
 	 * Graveyard". Null otherwise, and in every grimoire but the Storyteller's (nobody else is told).
 	 */
-	private static String whereabouts(Snapshot.Seat seat) {
+	private String whereabouts(Snapshot.Seat seat) {
 		String inside = seat.inside();
 		if (inside == null || !seat.isPrivate()) {
 			return null;
 		}
-		List<? extends Snapshot.Seat> seats = ClientState.state().seats();
+		List<? extends Snapshot.Seat> seats = state().seats();
 		if (inside.equals("home:" + (seats.indexOf(seat) + 1))) {
 			return "At home";
 		}
@@ -1507,7 +1497,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** The table under the tokens: a block of the game, darkened, a different one for each edition. */
 	private void drawBackground(GuiGraphicsExtractor g) {
-		Snapshot state = ClientState.state();
+		Snapshot state = state();
 		// (Someone looking on from outside a game is told its script with the game, not with their own state.)
 		String block = tableBlock(state.table(), state.game() != null ? state.game().script() : state.script());
 		Identifier texture = Identifier.withDefaultNamespace("textures/block/" + block + ".png");
@@ -1576,7 +1566,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** In the bottom right corner of the table: the phase, how many are alive, and how many votes there are. */
 	private void drawStatus(GuiGraphicsExtractor g) {
-		List<? extends Snapshot.Seat> seats = ClientState.state().seats();
+		List<? extends Snapshot.Seat> seats = state().seats();
 		if (seats.isEmpty()) {
 			return;
 		}
@@ -1762,10 +1752,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** The cog's menu for this grimoire; empty if it has none. It opens on the page it was last left on this phase. */
 	private CtMenu cog() {
 		CtMenu m = new CtMenu("Game");
-		if (!Gestures.lookOnly(ClientState.state())) {
+		if (!Gestures.lookOnly(state())) {
 			cogMenu(m);
 		}
-		Phase phase = ClientState.state().phase();
+		Phase phase = state().phase();
 		if (phase != cogPhase) {
 			cogPhase = phase;
 			cogPage = -1;
@@ -2030,8 +2020,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return false;
 	}
 
-	private static String characterName(String id) {
-		for (Snapshot.Character c : ClientState.state().characters()) {
+	private String characterName(String id) {
+		for (Snapshot.Character c : state().characters()) {
 			if (id.equals(c.id())) {
 				return c.name();
 			}
@@ -2066,7 +2056,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (!seat.alive()) {
 			lines.add(seat.ghost() ? "Dead, has a ghost vote" : "Dead, ghost vote used");
 		}
-		if (Objects.equals(ClientState.state().aboutToDie(), id)) {
+		if (Objects.equals(state().aboutToDie(), id)) {
 			lines.add("Marked for execution");
 		}
 		String where = whereabouts(seat);
@@ -2078,8 +2068,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** "Discussion 4:31", "Nominations 1:05", "Nominations: time's up", or null outside the day. */
-	protected static String dayTimerText() {
-		Snapshot.DayTimer day = ClientState.state().dayTimer();
+	protected final String dayTimerText() {
+		Snapshot.DayTimer day = state().dayTimer();
 		if (day == null) {
 			return null;
 		}
@@ -2107,7 +2097,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** The day's timer in as few words as say it: the time left alone, for where a reminder token is in the way. */
-	protected static String shortTimerText() {
+	protected final String shortTimerText() {
 		String whole = dayTimerText();
 		int left = ClientState.daySecondsLeft();
 		if (whole == null || left < 0) {
@@ -2144,7 +2134,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** Text in the middle of the circle. */
 	protected String centerText() {
-		Snapshot s = ClientState.state();
+		Snapshot s = state();
 		return switch (s.phase()) {
 			case SETUP -> "Setting up";
 			case FIRST_NIGHT, NIGHT -> "Night " + s.night();
@@ -2311,7 +2301,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return true;
 		}
 		int button = event.button();
-		boolean lookOnly = Gestures.lookOnly(ClientState.state());
+		boolean lookOnly = Gestures.lookOnly(state());
 		if (button == LEFT) {
 			for (Map.Entry<Integer, int[]> add : addSpots.entrySet()) {
 				int[] at = add.getValue();
@@ -2377,7 +2367,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			int moved = movingSeat;
 			movingSeat = null;
 			Integer target = seatAt(event.x(), event.y());
-			List<? extends Snapshot.Seat> seats = ClientState.state().seats();
+			List<? extends Snapshot.Seat> seats = state().seats();
 			if (target != null && target != moved) {
 				seatMoved(moved, indexOf(seats, target));
 			} else if (target != null && seatById(moved) != null) {
@@ -2419,7 +2409,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return true;
 		}
 		if (menu == null) {
-			if (!Gestures.lookOnly(ClientState.state()) && hotkey(event.input())) {
+			if (!Gestures.lookOnly(state()) && hotkey(event.input())) {
 				return true;
 			}
 			if (ClocktowerClient.isGrimoireKey(event)) {
@@ -2452,7 +2442,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			menu = null;
 			return;
 		}
-		if (hasSheets() && EdgeTabs.closeSheets()) {
+		if (hasSheets() && tabs.closeSheets()) {
 			relayout();
 			return;
 		}
@@ -2464,8 +2454,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return asDrawn == null ? null : asDrawn.seatAt(x, y);
 	}
 
-	protected static Snapshot.Seat seatById(int seatId) {
-		for (Snapshot.Seat seat : ClientState.state().seats()) {
+	protected final Snapshot.Seat seatById(int seatId) {
+		for (Snapshot.Seat seat : state().seats()) {
 			if (seat.id() == seatId) {
 				return seat;
 			}
@@ -2473,7 +2463,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return null;
 	}
 
-	protected static String seatName(int seatId) {
+	protected final String seatName(int seatId) {
 		Snapshot.Seat seat = seatById(seatId);
 		return seat == null ? "?" : seat.name();
 	}

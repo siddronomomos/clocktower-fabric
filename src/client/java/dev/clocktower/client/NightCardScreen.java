@@ -124,7 +124,7 @@ final class NightCardScreen extends BoxScreen {
 		if (!storyteller) {
 			return ClientState.state().nightCards();
 		}
-		Snapshot.Seat theirs = GrimoireScreen.seatById(seat);
+		Snapshot.Seat theirs = ClientState.seat(seat);
 		return theirs == null ? List.of() : theirs.exchange();
 	}
 
@@ -161,7 +161,7 @@ final class NightCardScreen extends BoxScreen {
 		return switch (kind) {
 			case PLAYER -> {
 				// Only the Storyteller's grimoire knows: a player's own screen shows every player alike.
-				Snapshot.Seat s = GrimoireScreen.seatById(parse(value));
+				Snapshot.Seat s = ClientState.seat(parse(value));
 				Team team = s == null ? null : s.team();
 				yield team == Team.EVIL ? EVIL : team == Team.GOOD ? GOOD : PLAIN;
 			}
@@ -299,7 +299,7 @@ final class NightCardScreen extends BoxScreen {
 
 		int by = height - 24;
 		if (storyteller) {
-			Snapshot.Seat theirs = GrimoireScreen.seatById(seat);
+			Snapshot.Seat theirs = ClientState.seat(seat);
 			boolean awake = theirs != null && theirs.awake();
 			int count = awake ? 3 : 2;
 			int bx = width / 2 - (count * 104 - 4) / 2;
@@ -363,7 +363,7 @@ final class NightCardScreen extends BoxScreen {
 			case "this_is_the_demon" -> seatsOfType(CharacterType.DEMON).forEach(this::fillInPlayer);
 			case "these_are_your_minions" -> seatsOfType(CharacterType.MINION).forEach(this::fillInPlayer);
 			case "you_are" -> {
-				Snapshot.Seat s = GrimoireScreen.seatById(seat);
+				Snapshot.Seat s = ClientState.seat(seat);
 				Team team = s == null ? null : s.team();
 				if (team != null) {
 					String word = GrimoireScreen.capital(team.displayName());
@@ -426,7 +426,7 @@ final class NightCardScreen extends BoxScreen {
 		if (storyteller) {
 			// With no card, the first thing added is the card's own words.
 			ClientState.send(new Action.ShowCard(seat, card == null ? "custom" : card, items));
-			note = "Sent to " + GrimoireScreen.seatName(seat) + ".";
+			note = "Sent to " + ClientState.seatName(seat) + ".";
 		} else {
 			ClientState.send(new Action.ReplyToCard(items));
 			note = "Sent to the Storyteller.";
@@ -499,9 +499,9 @@ final class NightCardScreen extends BoxScreen {
 			seenFromOther = fromOther;
 		}
 		if (storyteller) {
-			Snapshot.Seat s = GrimoireScreen.seatById(seat);
+			Snapshot.Seat s = ClientState.seat(seat);
 			Snapshot.Character character = s == null ? null : s.character();
-			String who = "Wake " + GrimoireScreen.seatName(seat) + (character == null ? "" : "  (" + character.name() + ")");
+			String who = "Wake " + ClientState.seatName(seat) + (character == null ? "" : "  (" + character.name() + ")");
 			g.centeredText(font, Ui.fit(who, width - 20), width / 2, 8, Ui.WHITE);
 			int y = queueY + BOX_H + 4;
 			for (String line : reminder) {
@@ -533,7 +533,7 @@ final class NightCardScreen extends BoxScreen {
 		int y = historyY;
 		for (Snapshot.NightCard entry : exchange.subList(from, exchange.size())) {
 			boolean theirs = entry.from() == Snapshot.NightCard.From.PLAYER;
-			String who = theirs ? (storyteller ? GrimoireScreen.seatName(seat) : "You") + " answered: " : storyteller ? "Shown: " : "Earlier: ";
+			String who = theirs ? (storyteller ? ClientState.seatName(seat) : "You") + " answered: " : storyteller ? "Shown: " : "Earlier: ";
 			g.centeredText(font, Ui.fit(who + words(entry), w), width / 2, y, theirs ? 0xFF9FE0A0 : Ui.TEXT_DIM);
 			y += 10;
 		}

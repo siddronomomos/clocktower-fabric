@@ -24,10 +24,9 @@ import net.minecraft.util.FormattedCharSequence;
  *       <b>CHARACTERS</b> (the script), <b>FIRST NIGHT</b> and <b>OTHER NIGHTS</b> (the order characters wake in:
  *       one click shows the order, a second also what to do at each step, a third closes it).</li>
  * </ul>
- * At most one panel is open on each side. As in the app they lie over the table: a left panel is a box beside its
- * tab, as tall as what is in it; the right ones are parchment sheets with a red strip down their left side (the
- * types' names, or a dot for each character in play). Only INFO keeps its own room. Which tabs are open is
- * remembered while the grimoire is closed and reopened.
+ * At most one panel is open on each side ({@link Open}). As in the app they lie over the table: a left panel is a box
+ * beside its tab, as tall as what is in it; the right ones are parchment sheets with a red strip down their left side
+ * (the types' names, or a dot for each character in play). Only INFO keeps its own room.
  */
 final class EdgeTabs {
 	static final int TAB_W = 12;
@@ -40,11 +39,78 @@ final class EdgeTabs {
 	/** The players who have a character, under its name on a night sheet: purple ink. */
 	private static final int IN_PLAY = 0xFF6A2AA0;
 
-	private static String left = "";
-	private static String right = "";
-	private static boolean nightWide;
-	private static int scrollLeft;
-	private static int scrollRight;
+	/**
+	 * Which panels are open, how far each is scrolled, and what the INFO panel last opened by itself for. Whoever plays
+	 * here has one, {@link #OWN}: it is remembered while their grimoire is closed and reopened.
+	 */
+	static final class Open {
+		static final Open OWN = new Open();
+		private String left = "";
+		private String right = "";
+		private boolean nightWide;
+		private int scrollLeft;
+		private int scrollRight;
+		/** How tall what is in the left panel was when it was last drawn. */
+		private int leftContent = 60;
+		private String attention = "";
+		private String news = "";
+
+		boolean infoOpen() {
+			return right.equals(INFO);
+		}
+
+		void openRight(String id) {
+			right = id;
+			nightWide = false;
+			scrollRight = 0;
+		}
+
+		void closeRight() {
+			right = "";
+			nightWide = false;
+		}
+
+		void openLeft(String id) {
+			left = id;
+			scrollLeft = 0;
+		}
+
+		/** Closes the sheets that lie over the table (every panel but INFO); true if one was open. */
+		boolean closeSheets() {
+			boolean open = !left.isEmpty() || !(right.isEmpty() || infoOpen());
+			left = "";
+			if (!infoOpen()) {
+				closeRight();
+			}
+			return open;
+		}
+
+		String rightOpen() {
+			return right;
+		}
+
+		/** For the screenshots: a night tab, opened wide or not. */
+		void openNight(String id, boolean wide) {
+			openRight(id);
+			nightWide = wide;
+		}
+
+		/**
+		 * What needs attention now ("" for nothing), and what is new to read: when either changes to something else, the
+		 * INFO panel opens by itself.
+		 */
+		void heed(String attentionNow, String newsNow) {
+			if (!attentionNow.isEmpty() && !attentionNow.equals(attention) || !newsNow.isEmpty() && !newsNow.equals(news)) {
+				openRight(INFO);
+			}
+			attention = attentionNow;
+			news = newsNow;
+		}
+
+		boolean needsAttention() {
+			return !attention.isEmpty();
+		}
+	}
 
 	private record Tab(String id, boolean leftSide, int x, int y, int h) {
 	}
@@ -61,59 +127,20 @@ final class EdgeTabs {
 	}
 
 	private final GrimoireScreen host;
+	private final Open open;
 	private final List<Tab> tabs = new ArrayList<>();
 	private final List<Hit> hits = new ArrayList<>();
 
-	EdgeTabs(GrimoireScreen host) {
+	EdgeTabs(GrimoireScreen host, Open open) {
 		this.host = host;
+		this.open = open;
 	}
 
-	// ------------------------------------------------------------ which is open
-
-	static boolean infoOpen() {
-		return right.equals(INFO);
-	}
-
-	static void openRight(String id) {
-		right = id;
-		nightWide = false;
-		scrollRight = 0;
-	}
-
-	static void closeRight() {
-		right = "";
-		nightWide = false;
-	}
-
-	static void openLeft(String id) {
-		left = id;
-		scrollLeft = 0;
-	}
-
-	/** Closes the sheets that lie over the table (every panel but INFO); true if one was open. */
-	static boolean closeSheets() {
-		boolean open = !left.isEmpty() || !(right.isEmpty() || right.equals(INFO));
-		left = "";
-		if (!right.equals(INFO)) {
-			closeRight();
-		}
-		return open;
-	}
-
-	static String rightOpen() {
-		return right;
-	}
-
-	/** For the screenshots: a night tab, opened wide or not. */
-	static void openNight(String id, boolean wide) {
-		right = id;
-		nightWide = wide;
-		scrollRight = 0;
-	}
+	// ------------------------------------------------------------ the room they take
 
 	/** How much of the left edge the open panel takes (without the tabs). */
 	int leftPanelWidth() {
-		return left.isEmpty() || host.tabsHidden() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
+		return open.left.isEmpty() || host.tabsHidden() ? 0 : Math.clamp(host.width * 28 / 100, 110, 180);
 	}
 
 	/** How much of the right edge the open panel takes (without the tabs). */
@@ -121,11 +148,11 @@ final class EdgeTabs {
 		if (host.tabsHidden()) {
 			return 0;
 		}
-		return switch (right) {
+		return switch (open.right) {
 			case "" -> 0;
 			case INFO -> host.hasInfo() ? host.panelW() : 0;
 			case "characters" -> Math.clamp(host.width * 26 / 100, 110, 170);
-			default -> nightWide ? Math.clamp(host.width * 6 / 10, 220, 430) : Math.clamp(host.width * 24 / 100, 104, 150);
+			default -> open.nightWide ? Math.clamp(host.width * 6 / 10, 220, 430) : Math.clamp(host.width * 24 / 100, 104, 150);
 		};
 	}
 
@@ -139,7 +166,7 @@ final class EdgeTabs {
 
 	int rightEdge() {
 		// (While the grimoire is revealed the tabs are away, as in the app: the table has the whole screen.)
-		return host.tabsHidden() ? host.width - 2 : host.width - (infoOpen() ? rightPanelWidth() : 0) - TAB_W;
+		return host.tabsHidden() ? host.width - 2 : host.width - (open.infoOpen() ? rightPanelWidth() : 0) - TAB_W;
 	}
 
 	/** Where the left tabs begin: under the picture in the top left corner. */
@@ -154,7 +181,6 @@ final class EdgeTabs {
 
 	/** The open left panel's box, as drawn last: x, y, w, h. The box is as tall as what is in it (last frame's). */
 	private int[] leftBox = {0, 0, 0, 0};
-	private static int leftContent = 60;
 
 	private static float tabScale(int screenHeight) {
 		// Full-size letters where the screen is tall enough for all the tabs; smaller ones otherwise.
@@ -180,7 +206,7 @@ final class EdgeTabs {
 		int openTabY = LEFT_TABS;
 		int ty = LEFT_TABS;
 		for (String[] tab : LEFT) {
-			if (tab[0].equals(left)) {
+			if (tab[0].equals(open.left)) {
 				openTabY = ty;
 			}
 			ty += tabH(font, tab[1], scale) + 2;
@@ -188,24 +214,24 @@ final class EdgeTabs {
 		int lw = leftPanelWidth();
 		leftBox = new int[] {0, 0, 0, 0};
 		if (lw > 0) {
-			int boxH = Math.clamp(leftContent + 12, 40, host.height - LEFT_TABS);
+			int boxH = Math.clamp(open.leftContent + 12, 40, host.height - LEFT_TABS);
 			int top = Math.clamp(openTabY - 8, LEFT_TABS - 4, Math.max(LEFT_TABS - 4, host.height - boxH - 2));
 			leftBox = new int[] {0, top, lw, boxH};
 			g.fill(0, top, lw, top + boxH, 0xF0120E0C);
 			Ui.panel(g, 0, top, lw, boxH);
 			g.enableScissor(3, top + 3, lw - 3, top + boxH - 3);
-			int start = top + 6 - scrollLeft;
-			int end = switch (left) {
+			int start = top + 6 - open.scrollLeft;
+			int end = switch (open.left) {
 				case "text" -> drawText(g, 6, start, lw - 12);
 				case "npcs" -> drawNpcs(g, 6, start, lw - 12);
 				default -> drawBluffs(g, 6, start, lw - 12);
 			};
 			g.disableScissor();
-			leftContent = end - start;
-			scrollLeft = Math.clamp(scrollLeft, 0, Math.max(0, leftContent - (boxH - 12)));
+			open.leftContent = end - start;
+			open.scrollLeft = Math.clamp(open.scrollLeft, 0, Math.max(0, open.leftContent - (boxH - 12)));
 		}
 		int rw = rightPanelWidth();
-		if (rw > 0 && !right.equals(INFO)) {
+		if (rw > 0 && !open.infoOpen()) {
 			// A sheet of parchment laid over the table, as the app's character and night sheets are.
 			int x0 = host.width - rw;
 			int bottom = host.height - 2;
@@ -214,11 +240,11 @@ final class EdgeTabs {
 			g.fill(x0 + 3 + STRIP, RIGHT_TOP + 3, x0 + 4 + STRIP, bottom - 3, 0xFF4A0E0E);
 			g.enableScissor(x0 + 3, RIGHT_TOP + 3, host.width - 3, bottom - 3);
 			int x = x0 + 6 + STRIP;
-			int start = RIGHT_TOP + 6 - scrollRight;
-			int end = right.equals("characters") ? drawCharacters(g, x, start, rw - 12 - STRIP)
-				: drawNight(g, x, start, rw - 12 - STRIP, right.equals("first"));
+			int start = RIGHT_TOP + 6 - open.scrollRight;
+			int end = open.right.equals("characters") ? drawCharacters(g, x, start, rw - 12 - STRIP)
+				: drawNight(g, x, start, rw - 12 - STRIP, open.right.equals("first"));
 			g.disableScissor();
-			scrollRight = Math.clamp(scrollRight, 0, Math.max(0, end - start - (bottom - RIGHT_TOP - 12)));
+			open.scrollRight = Math.clamp(open.scrollRight, 0, Math.max(0, end - start - (bottom - RIGHT_TOP - 12)));
 		}
 		// The tabs: down the screen's edges; the open one sticks out of its panel's inner side, and so does any other
 		// that would lie over the panel's words (as on the right, where they all go beside the sheet). One that only
@@ -226,7 +252,7 @@ final class EdgeTabs {
 		int y = LEFT_TABS;
 		for (String[] tab : LEFT) {
 			if (host.hasSheets()) {
-				boolean beside = tab[0].equals(left)
+				boolean beside = tab[0].equals(open.left)
 					|| y < leftBox[1] + leftBox[3] - 6 && y + tabH(font, tab[1], scale) > leftBox[1] + 6;
 				y = tab(g, font, tab, true, beside ? lw : 0, y, mx, my);
 			}
@@ -244,11 +270,11 @@ final class EdgeTabs {
 		String label = tab[1];
 		float scale = tabScale(host.height);
 		int h = tabH(font, label, scale);
-		boolean open = (leftSide ? left : right).equals(tab[0]);
+		boolean isOpen = (leftSide ? open.left : open.right).equals(tab[0]);
 		boolean hover = Ui.inside(mx, my, x, y, TAB_W, h);
 		// Something waits in the panel: the tab itself turns red (a flag beside it would lie over the names by it).
-		boolean waiting = tab[0].equals(INFO) && !open && host.needsAttention();
-		Ui.sprite(g, "tab", x, y, TAB_W, h, open ? Ui.WHITE : 0xFFD0D0D0);
+		boolean waiting = tab[0].equals(INFO) && !isOpen && open.needsAttention();
+		Ui.sprite(g, "tab", x, y, TAB_W, h, isOpen ? Ui.WHITE : 0xFFD0D0D0);
 		if (waiting) {
 			g.fill(x + 1, y + 1, x + TAB_W - 1, y + h - 1, 0xFFB03020);
 		}
@@ -257,7 +283,7 @@ final class EdgeTabs {
 		g.pose().translate(x + TAB_W / 2f + 4 * scale, y + h / 2f);
 		g.pose().rotate((float) (Math.PI / 2));
 		g.pose().scale(scale, scale);
-		g.text(font, label, -font.width(label) / 2, 0, open ? Ui.GOLD : hover || waiting ? Ui.WHITE : 0xFFC0B090, false);
+		g.text(font, label, -font.width(label) / 2, 0, isOpen ? Ui.GOLD : hover || waiting ? Ui.WHITE : 0xFFC0B090, false);
 		g.pose().popMatrix();
 		tabs.add(new Tab(tab[0], leftSide, x, y, h));
 		return y + h + 2;
@@ -296,10 +322,10 @@ final class EdgeTabs {
 
 	private int drawNpcs(GuiGraphicsExtractor g, int x, int y, int w) {
 		y = heading(g, "Fabled and Loric", x, y, Ui.GOLD);
-		List<Snapshot.Character> npcs = ClientState.state().fabled();
+		List<Snapshot.Character> npcs = host.state().fabled();
 		int tile = 30;
 		int columns = Math.max(1, (w + 4) / (tile + 4));
-		boolean canAdd = !Gestures.lookOnly(ClientState.state()) && host.canAddNpc();
+		boolean canAdd = !Gestures.lookOnly(host.state()) && host.canAddNpc();
 		int shown = npcs.size() + (canAdd ? 1 : 0);
 		if (shown == 0) {
 			return small(g, "None in play.", x, y, w, Ui.TEXT_DIM);
@@ -329,7 +355,7 @@ final class EdgeTabs {
 	private int drawBluffs(GuiGraphicsExtractor g, int x, int y, int w) {
 		y = heading(g, host.bluffsTitle(), x, y, Ui.GOLD);
 		int tile = Math.min(36, (w - 8) / 3);
-		boolean lookOnly = Gestures.lookOnly(ClientState.state());
+		boolean lookOnly = Gestures.lookOnly(host.state());
 		for (int i = 0; i < 3; i++) {
 			int slot = i;
 			int tx = x + i * (tile + 4);
@@ -365,9 +391,9 @@ final class EdgeTabs {
 	 * beside it, and each character's icon and name in its team's colour.
 	 */
 	private int drawCharacters(GuiGraphicsExtractor g, int x, int y, int w) {
-		String script = ClientState.state().script();
+		String script = host.state().script();
 		y = heading(g, Ui.fit(script == null ? "Characters" : script, w), x, y, 0xFF8E1E1E);
-		List<Snapshot.Character> all = ClientState.state().characters();
+		List<Snapshot.Character> all = host.state().characters();
 		int stripX = x - 3 - STRIP;
 		for (Group type : TYPES) {
 			List<Snapshot.Character> ofType = all.stream().filter(c -> c.type() == type.type()).toList();
@@ -416,8 +442,8 @@ final class EdgeTabs {
 		Font font = Ui.font();
 		y = heading(g, first ? "First night" : "Other nights", x, y, 0xFF8E1E1E);
 		int stripX = x - 3 - STRIP;
-		int nameW = nightWide ? Math.min(96, w / 3) : w - 16;
-		for (Gestures.NightLine night : Gestures.nightLines(ClientState.state(), first)) {
+		int nameW = open.nightWide ? Math.min(96, w / 3) : w - 16;
+		for (Gestures.NightLine night : Gestures.nightLines(host.state(), first)) {
 			Snapshot.NightOrderEntry entry = night.entry();
 			NightStep.Kind kind = entry.kind();
 			String id = entry.id();
@@ -427,9 +453,9 @@ final class EdgeTabs {
 			boolean done = night.done();
 			boolean sleeps = night.asleep();
 			boolean marked = !players.isEmpty();
-			List<FormattedCharSequence> text = nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
+			List<FormattedCharSequence> text = open.nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
 			List<String> who = players.stream().map(p -> p.name()).toList();
-			int rowH = Math.max(14 + (nightWide && marked ? 6 : 0), text.size() * 8 + 4);
+			int rowH = Math.max(14 + (open.nightWide && marked ? 6 : 0), text.size() * 8 + 4);
 
 			int top = y;
 			if (marked) {
@@ -450,7 +476,7 @@ final class EdgeTabs {
 				}, x + 7, y + 3, colour);
 			}
 			g.text(font, Ui.fit((done ? "✔ " : "") + name, nameW), x + 16, y + 3, colour, false);
-			if (nightWide && marked) {
+			if (open.nightWide && marked) {
 				small(g, Ui.fit(String.join(", ", who), (int) (nameW / 0.75f)), x + 16, y + 13, nameW, IN_PLAY);
 			}
 			int ty = y + 3;
@@ -511,7 +537,7 @@ final class EdgeTabs {
 	boolean overPanel(double mx, double my) {
 		int rw = rightPanelWidth();
 		return Ui.inside(mx, my, leftBox[0], leftBox[1], leftBox[2], leftBox[3])
-			|| (rw > 0 && !right.equals(INFO) && mx >= host.width - rw && my >= RIGHT_TOP);
+			|| (rw > 0 && !open.infoOpen() && mx >= host.width - rw && my >= RIGHT_TOP);
 	}
 
 	private Tab tabAt(double mx, double my) {
@@ -545,20 +571,20 @@ final class EdgeTabs {
 		Tab tab = tabAt(mx, my);
 		if (tab != null) {
 			if (tab.leftSide()) {
-				openLeft(left.equals(tab.id()) ? "" : tab.id());
+				open.openLeft(open.left.equals(tab.id()) ? "" : tab.id());
 			} else if (tab.id().equals("first") || tab.id().equals("other")) {
 				// Closed, then the order, then the order with what to do, then closed again.
-				if (!right.equals(tab.id())) {
-					openRight(tab.id());
-				} else if (!nightWide) {
-					nightWide = true;
+				if (!open.right.equals(tab.id())) {
+					open.openRight(tab.id());
+				} else if (!open.nightWide) {
+					open.nightWide = true;
 				} else {
-					closeRight();
+					open.closeRight();
 				}
-			} else if (right.equals(tab.id())) {
-				closeRight();
+			} else if (open.right.equals(tab.id())) {
+				open.closeRight();
 			} else {
-				openRight(tab.id());
+				open.openRight(tab.id());
 			}
 			host.relayout();
 			return true;
@@ -578,12 +604,12 @@ final class EdgeTabs {
 
 	boolean scroll(double mx, double my, double amount) {
 		if (Ui.inside(mx, my, leftBox[0], leftBox[1], leftBox[2], leftBox[3])) {
-			scrollLeft = Math.max(0, scrollLeft - (int) (amount * 20));
+			open.scrollLeft = Math.max(0, open.scrollLeft - (int) (amount * 20));
 			return true;
 		}
 		int rw = rightPanelWidth();
-		if (rw > 0 && !right.equals(INFO) && mx >= host.width - rw && my >= RIGHT_TOP) {
-			scrollRight = Math.max(0, scrollRight - (int) (amount * 20));
+		if (rw > 0 && !open.infoOpen() && mx >= host.width - rw && my >= RIGHT_TOP) {
+			open.scrollRight = Math.max(0, open.scrollRight - (int) (amount * 20));
 			return true;
 		}
 		return false;

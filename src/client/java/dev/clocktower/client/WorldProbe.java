@@ -204,13 +204,13 @@ abstract class WorldProbe {
 
 	/** Whether this player's own grimoire has been shown a seat's character (at the end of the game). */
 	boolean revealedInGrimoire(int seatId) {
-		return context.computeOnClient(client -> ClientState.ownState().seats().stream()
+		return context.computeOnClient(client -> ClientState.state().seats().stream()
 			.anyMatch(seat -> seat.id() == seatId && seat.revealed() != null));
 	}
 
 	/** Whether this player's own grimoire says who won (at the end of the game). */
 	boolean resultInGrimoire() {
-		return context.computeOnClient(client -> ClientState.ownState().result() != null);
+		return context.computeOnClient(client -> ClientState.state().result() != null);
 	}
 
 	/** The circle's own entities are all there, and no more: counted {@code when}, for so many seats. */

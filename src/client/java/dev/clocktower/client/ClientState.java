@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
@@ -91,36 +90,25 @@ public final class ClientState {
 		return Math.max(0, seconds - (int) ((System.currentTimeMillis() - dayTimerChangedAt) / 1000));
 	}
 
-	/**
-	 * The state the screens draw: this client's own, or, while a screen is looking through another one (the Grimoire
-	 * the Storyteller is showing a Spy), that one.
-	 */
+	/** The game as this client knows it. */
 	public static Snapshot state() {
-		return lens != null ? lens : state;
+		return state;
 	}
 
-	/** This client's own state, whatever is being looked through. */
-	static Snapshot ownState() {
-		return state;
+	/** The seat with this id; null for none. */
+	static Snapshot.Seat seat(int id) {
+		return state.seats().stream().filter(seat -> seat.id() == id).findFirst().orElse(null);
+	}
+
+	static String seatName(int id) {
+		Snapshot.Seat seat = seat(id);
+		return seat == null ? "?" : seat.name();
 	}
 
 	/** Whether the server has this player in a show now: in its audience, or as the one it is about. */
 	public static boolean inAShow() {
 		// (Only a player is ever in one. Someone outside the game has a "watching" of their own: that they follow it.)
 		return state instanceof Snapshot.Player player && player.watching();
-	}
-
-	private static Snapshot lens;
-
-	/** Runs {@code body} with every read of the state going to {@code other} instead of this client's own. */
-	static <T> T through(Snapshot other, Supplier<T> body) {
-		Snapshot before = lens;
-		lens = other;
-		try {
-			return body.get();
-		} finally {
-			lens = before;
-		}
 	}
 
 	private static int followedVersion = -1;
@@ -188,7 +176,7 @@ public final class ClientState {
 	}
 
 	public static Snapshot.Role role() {
-		return state().role();
+		return state.role();
 	}
 
 	/** Sends an action to the server. */

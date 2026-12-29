@@ -656,7 +656,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		if (countTagged("ct_ending") != 0) {
 			findings.add("the ending was taken back, but " + countTagged("ct_ending") + " of its things are still in the square");
 		}
-		Phase phaseNow = context.computeOnClient(client -> ClientState.ownState().phase());
+		Phase phaseNow = context.computeOnClient(client -> ClientState.state().phase());
 		if (phaseNow == null || phaseNow == Phase.ENDED) {
 			findings.add("the ending was taken back, but the game hasn't gone on (the player's grimoire says " + phaseNow + ")");
 		}
@@ -822,12 +822,12 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 
 		// A night card there and back: the Storyteller's card reaches this player's game, and their answer is kept
 		// with what they have been told.
-		int mySeat = context.computeOnClient(client -> ClientState.ownState().seatId());
-		int other = context.computeOnClient(client -> ClientState.ownState().seats().stream()
+		int mySeat = context.computeOnClient(client -> ClientState.state().seatId());
+		int other = context.computeOnClient(client -> ClientState.state().seats().stream()
 			.mapToInt(seat -> seat.id()).filter(id -> id != mySeat).findFirst().orElse(-1));
 		onController(c -> c.handleAction(STORYTELLER, new Action.ShowCard(mySeat, "make_a_choice", List.of())));
 		context.waitTicks(10);
-		int cards = context.computeOnClient(client -> ClientState.ownState().nightCards().size());
+		int cards = context.computeOnClient(client -> ClientState.state().nightCards().size());
 		if (cards == 0) {
 			findings.add("the Storyteller's night card didn't reach the player's game");
 		}
@@ -836,11 +836,11 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		}
 		context.runOnClient(client -> ClientState.send(new Action.ReplyToCard(List.of(Action.CardItem.player(other)))));
 		context.waitTicks(10);
-		List<String> told = context.computeOnClient(client -> ClientState.ownState().inbox());
+		List<String> told = context.computeOnClient(client -> ClientState.state().inbox());
 		if (told.isEmpty() || !told.getLast().startsWith("You answered: ")) {
 			findings.add("the player's answer to a night card isn't kept with what they were told: " + told);
 		}
-		if (context.computeOnClient(client -> ClientState.ownState().nightCards().size()) <= cards) {
+		if (context.computeOnClient(client -> ClientState.state().nightCards().size()) <= cards) {
 			findings.add("the player's answer to a night card isn't shown on their own card");
 		}
 		// They put the card away, as a player does.
