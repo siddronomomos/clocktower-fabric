@@ -525,21 +525,22 @@ public final class Controller {
 
 	/** Raises or lowers the actor's hand in the current vote. Hands are public. */
 	public void vote(Actor actor, boolean raised) {
-		run(actor, () -> {
-			Seat seat = requireSeat(actor);
-			Game game = session.game;
-			boolean before = game.currentVote().map(n -> n.raisedHands().contains(seat.id())).orElse(false);
-			game.setHand(seat.id(), raised);
-			if (before != raised) {
-				game.announce(seat.name() + (raised ? " raises their hand." : " lowers their hand."));
-				// A dead player's hand is their one vote: said as it goes up, while it can still come down.
-				boolean exile = game.currentVote().map(n -> n.kind() == Nomination.Kind.EXILE).orElse(false);
-				boolean alive = game.townView().seat(seat.id()).orElseThrow().alive();
-				if (raised && !alive && !exile) {
-					reply(actor, Line.Kind.FEEDBACK, "You are dead: this is your one vote. It is spent if your hand is up when the clock reaches you.");
-				}
+		run(actor, () -> vote(actor, requireSeat(actor), raised));
+	}
+
+	private void vote(Actor actor, Seat seat, boolean raised) {
+		Game game = session.game;
+		boolean before = game.currentVote().map(n -> n.raisedHands().contains(seat.id())).orElse(false);
+		game.setHand(seat.id(), raised);
+		if (before != raised) {
+			game.announce(seat.name() + (raised ? " raises their hand." : " lowers their hand."));
+			// A dead player's hand is their one vote: said as it goes up, while it can still come down.
+			boolean exile = game.currentVote().map(n -> n.kind() == Nomination.Kind.EXILE).orElse(false);
+			boolean alive = game.townView().seat(seat.id()).orElseThrow().alive();
+			if (raised && !alive && !exile) {
+				reply(actor, Line.Kind.FEEDBACK, "You are dead: this is your one vote. It is spent if your hand is up when the clock reaches you.");
 			}
-		});
+		}
 	}
 
 	// =========================================== player grimoire
@@ -1580,12 +1581,9 @@ public final class Controller {
 	public void toggleHand(Actor actor) {
 		run(actor, () -> {
 			Seat seat = requireSeat(actor);
-			Game game = session.game;
-			Optional<Nomination> vote = game.currentVote();
+			Optional<Nomination> vote = session.game.currentVote();
 			if (vote.isPresent()) {
-				boolean raised = vote.get().raisedHands().contains(seat.id());
-				game.setHand(seat.id(), !raised);
-				game.announce(seat.name() + (raised ? " lowers their hand." : " raises their hand."));
+				vote(actor, seat, !vote.get().raisedHands().contains(seat.id()));
 				return;
 			}
 			if (!session.day.toggleHand(seat.id())) {

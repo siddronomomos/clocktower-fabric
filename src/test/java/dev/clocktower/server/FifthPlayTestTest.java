@@ -253,6 +253,12 @@ class FifthPlayTestTest {
 		assertFalse(chat.received(p(5).id(), "your one vote"), "the living vote as often as they like");
 		controller.handleAction(p(3), new Action.Vote(true));
 		assertTrue(chat.received(p(3).id(), "You are dead: this is your one vote."), chat.texts(p(3).id()).toString());
+		// Their hand item is told the same.
+		controller.toggleHand(p(3)); // down
+		chat.clear();
+		controller.toggleHand(p(3));
+		assertTrue(chat.received(p(3).id(), "Player3 raises their hand."));
+		assertTrue(chat.received(p(3).id(), "You are dead: this is your one vote."), chat.texts(p(3).id()).toString());
 	}
 
 	// ------------------------------------------------------------ a second game straight after the first
