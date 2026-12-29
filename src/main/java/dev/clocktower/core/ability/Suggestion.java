@@ -18,7 +18,25 @@ import java.util.List;
  */
 public record Suggestion(int id, String text, Effect effect) {
 	public sealed interface Effect permits PlaceToken, RemoveTokens, Kill, Execute, Revive, ShowCard, RemoveGhostVote, ChangeCharacter,
-		TellCharacter, LivesOn, PlayOn, DeclareWin {
+		TellCharacter, LivesOn, PlayOn, DeclareWin, Explode, StartPointing {
+	}
+
+	/**
+	 * An explosion: everyone dies but as many as may live, and who they are is the Storyteller's to pick as they apply it
+	 * ({@link AbilityRunner#apply(int, List, boolean)}). Until then the day goes on.
+	 *
+	 * @param seatId whose chair blows up (they may be dead by now, or have been spared)
+	 * @param alive  how many live, not counting Travellers
+	 * @param picked who is picked to begin with (the Demon)
+	 */
+	public record Explode(int seatId, int alive, List<Integer> picked) implements Effect {
+		public Explode {
+			picked = List.copyOf(picked);
+		}
+	}
+
+	/** Everyone starts pointing, as this character has them do. */
+	public record StartPointing(String roleId) implements Effect {
 	}
 
 	/**

@@ -85,7 +85,7 @@ final class ActionDispatcher {
 			case Action.Answer(var items) -> c.answer(actor, items);
 			case Action.MinionInfo() -> c.minionInfo(actor);
 			case Action.DemonInfo() -> c.demonInfo(actor);
-			case Action.ApplySuggestion(var id) -> c.applySuggestion(actor, id);
+			case Action.ApplySuggestion(var id, var players) -> c.applySuggestion(actor, id, players);
 			case Action.DismissSuggestion(var id) -> c.dismissSuggestion(actor, id);
 			case Action.Confirm(var id) -> c.confirm(actor, id);
 			case Action.DismissWarning() -> c.dismissWarning(actor);

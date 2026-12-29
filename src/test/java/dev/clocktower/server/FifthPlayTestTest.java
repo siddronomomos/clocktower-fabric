@@ -364,7 +364,7 @@ class FifthPlayTestTest {
 			}
 		}
 		assertTrue(evilWins >= 0, "the Saint's execution is still waiting to be applied");
-		controller.applySuggestion(host, evilWins);
+		controller.applySuggestion(host, evilWins, List.of());
 		assertEquals(Phase.ENDED, phase());
 		controller.cancelReveal(host);
 		assertEquals(Phase.NIGHT, phase());

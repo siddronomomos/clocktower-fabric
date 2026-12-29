@@ -71,9 +71,10 @@ The grimoire is laid out like the table of the game, and like the online app for
     helper**: done steps are ticked, players who won't wake are greyed with the reason, and clicking a line gives
     *Message…*, *Their ability tonight*, *Teleport to them* and *Done* (*Not done yet* on a step that is done).
 - **In the bottom right corner:** the phase, how many are alive, and how many votes there are.
-- **The bar under the table** has the next step of the game: *Dawn*, *Start nominations*, *Dusk*, *Show night
-  deaths*... The one that comes next stands out: by day the night's deaths while they are still to be shown, then
-  *Start nominations* while the town is talking, then *Dusk*.
+- **The bar under the table** has the next step of the game: *Dawn*, *Start nominations*, *Dusk*, *Show night deaths*...
+  The one that comes next stands out: by day the night's deaths while they are still to be shown, then *Start
+  nominations* while the town is talking, then *Dusk* (after a Boomdandy's execution *Explode…* and *Start pointing*
+  come before it).
 - **Hover** anything for its full text: a token shows its character, the reminders there was no room for beside it, and
   what the mouse buttons do.
 
@@ -107,7 +108,7 @@ the icons.
 - by day: *Day ability…*, and *Mark for execution* / *Clear the mark* (the count of a vote marks by the rules; this is
   for when you decide otherwise)
 - by day with no vote open: *Nominates themselves*, *Execute (dies)*, *Execute (survives)*, and with a Traveller in the
-  circle *Calls for an exile…* (then click the Traveller, anywhere on their token)
+  circle *Calls for an exile…* (then click the Traveller, anywhere on their token); on the Boomdandy, *Start pointing*
 - by night or day: *Kill* / *Revive*, and for a dead player *Mark ghost vote used* / *Give back ghost vote*
 - *Follow*, *Tell…*, *Teleport to them*, *Town: seats, homes, doors…* (the Town screen, below), *Substitute…*, and in
   setup *Remove from game*. (*Substitute…* and *Add Traveller…* offer whoever is online and not in the game, to click;
@@ -137,10 +138,18 @@ clock to its end their screen is dark, with their own hand on it. Whom the vote 
 is marked for execution (secret)*), and so is a ghost vote spent in it, which its player knows of. An exile is never
 secret. A Butler's hand counts only with their master's up: your line in the chat says so when it doesn't.
 
-**Players pointing at players.** For the Fiddler the others decide by pointing, all at once:
+**An explosion.** With a **Boomdandy** marked, dusk executes them, but the day goes on: the button under the table says
+*Explode…* and opens the INFO panel. **Click who lives**, the Demon being picked already (if there is just one); whoever
+would die has the shroud on them, faintly, and the panel names them, with whatever would normally keep one of them alive
+(*Fay: Sailor*). *Explode* turns red once three are picked, and sets it off when the execution has been seen. (Anything
+else than three, or a death something stands in the way of, is a warning.) With three or fewer alive nobody else dies.
+Then *Start pointing* is next. *Dismiss* leaves either out, and *Dusk* asks first while one is still to come.
+
+**Players pointing at players.** For two characters the others decide by pointing, all at once:
 
 | Whose | Start it with | Who points, at whom | What comes of it |
 |---|---|---|---|
+| The **Boomdandy**, by day after the explosion | *Start pointing* under the table | Everyone, the dead too, at anyone | Whoever has the most fingers on them dies: *Ann dies*. With a tie, nobody |
 | The **Fiddler**, by day | *Start pointing…* in the NPCS tab or the cog's menu; click the two, the Demon being picked already (if there is just one) | Everyone, at one of the two | The one with more wins it for their side: *Good won* or *Evil won*. A tie is evil's |
 
 It is run from the box in the middle: what they decide, how many point so far, and three buttons that stay in their

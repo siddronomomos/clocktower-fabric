@@ -120,9 +120,11 @@ class MiddleBoxTest {
 
 	// ------------------------------------------------------------ players pointing
 
-	/** Five players on a day, and everyone is asked to point. */
+	/** The Boomdandy has exploded: Notch, TheOneAndOnly and the Imp in seat 5 are alive, and everyone is asked to point. */
 	private static Table theyPoint() {
 		Table t = aDay("washerwoman", "empath", "chef", "boomdandy", "imp");
+		t.act(new Action.Execute(4, false, null));
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id(), List.of(1, 2, 5)));
 		t.act(new Action.StartPointing("boomdandy", List.of()));
 		return t;
 	}
@@ -166,6 +168,19 @@ class MiddleBoxTest {
 		assertEquals("A tie", box.title());
 		assertEquals("[Countdown]- [Point again] [Close]*", read(box));
 		assertEquals(send(new Action.ClosePointing()), box.space());
+	}
+
+	/** The pointing that was suggested has begun, wherever it was begun from. Called off, it is still to come; closed once it was frozen, it is not. */
+	@Test
+	void aPointingBegunFromTheMenuIsTheOneThatWasSuggested() {
+		Table t = theyPoint();
+		assertEquals(List.of(), t.state().suggestions());
+		t.act(new Action.ClosePointing());
+		assertEquals(List.of("Everyone points at who dies"), t.state().suggestions().stream().map(Snapshot.Suggestion::text).toList());
+		t.act(new Action.StartPointing("boomdandy", List.of()));
+		t.act(new Action.FreezePointing());
+		t.act(new Action.ClosePointing());
+		assertEquals(List.of(), t.state().suggestions());
 	}
 
 	@Test

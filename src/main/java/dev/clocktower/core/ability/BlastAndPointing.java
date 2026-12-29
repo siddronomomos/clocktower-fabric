@@ -1,19 +1,27 @@
 package dev.clocktower.core.ability;
 
+import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.Phase;
 import dev.clocktower.core.Pointing;
+import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Players pointing at players: what a pointing comes to (who dies, who wins). As with everything an ability would do it is
- * suggested to the Storyteller, through the {@link AbilityRunner} this is a part of, and nothing of it happens until they
- * apply it.
+ * An explosion, and players pointing at players: what is still to come of a day's execution (a Boomdandy's), and what a
+ * pointing comes to (who dies, who wins). As with everything an ability would do it is suggested to the Storyteller, through
+ * the {@link AbilityRunner} this is a part of, and nothing of it happens until they apply it.
  */
 public final class BlastAndPointing {
 	/** What a pointing has come to, once it is frozen. */
@@ -38,6 +46,10 @@ public final class BlastAndPointing {
 
 	private final Game game;
 	private final AbilityRunner runner;
+	/** Who has exploded, by seat, and on which day (the last time). */
+	private final Map<Integer, Integer> explodedOnDay = new HashMap<>();
+	/** The last day on which it stood whom everyone points at; -1: none, or not since the last explosion. */
+	private int pointedOnDay = -1;
 	/** What is suggested of the pointing that is frozen now: what comes of it, and then what to do instead. */
 	private final List<Suggestion> pointed = new ArrayList<>();
 
@@ -46,8 +58,106 @@ public final class BlastAndPointing {
 		this.runner = runner;
 	}
 
+	// ======================================================= an explosion
+
+	/** Suggests that this player explodes, all but so many dying with it. The Demon is picked to live, where it is clear who that is. */
+	void suggestExplosion(Seat seat, int alive) {
+		// (Executed once more, to put the first time right: they explode once.)
+		if (explodedOnDay.getOrDefault(seat.id(), -1) == game.day()) {
+			return;
+		}
+		waiting().filter(s -> s.effect() instanceof Suggestion.Explode before && before.seatId() == seat.id()).forEach(runner::drop);
+		runner.suggest(seat.name() + " explodes", new Suggestion.Explode(seat.id(), alive, game.theOneDemon().map(Seat::id).map(List::of).orElse(List.of())));
+	}
+
+	/** It goes off: everyone dies but whom the Storyteller picked. Then everyone is to point at who else does. */
+	void explode(Suggestion.Explode explosion, List<Integer> picked, boolean override) {
+		Set<Integer> living = whoLives(explosion, picked);
+		RuleWarning.check(warnings(explosion, living), override);
+		game.blast(living);
+		explodedOnDay.put(explosion.seatId(), game.day());
+		pointedOnDay = -1;
+		suggestThatEveryonePoints();
+	}
+
+	private void suggestThatEveryonePoints() {
+		runner.suggest("Everyone points at who dies", new Suggestion.StartPointing(CharacterIds.BOOMDANDY));
+	}
+
+	/** Who lives through it: whom the Storyteller picked, as far as they are still here; or everyone, when no more are left than may live. */
+	private Set<Integer> whoLives(Suggestion.Explode explosion, List<Integer> picked) {
+		Set<Integer> living = game.seats().stream().map(Seat::id).collect(Collectors.toSet());
+		if (asksWhoLives(explosion)) {
+			living.retainAll(picked);
+		}
+		return living;
+	}
+
+	/** Everyone who is really alive, but for the Travellers: those whose number decides the game. */
+	private List<Seat> playersLeft() {
+		return game.seats().stream().filter(seat -> game.reallyAlive(seat) && !seat.isTraveller()).toList();
+	}
+
+	/** Whether the Storyteller has to pick who lives through this explosion: there are more left than may live. */
+	public boolean asksWhoLives(Suggestion.Explode explosion) {
+		return playersLeft().size() > explosion.alive();
+	}
+
+	/** Why an explosion that leaves these alive would be unusual. */
+	private List<String> warnings(Suggestion.Explode explosion, Set<Integer> living) {
+		List<String> warnings = new ArrayList<>();
+		long live = playersLeft().stream().filter(seat -> living.contains(seat.id())).count();
+		if (asksWhoLives(explosion) && live != explosion.alive()) {
+			warnings.add(live + " would live, not " + explosion.alive() + ".");
+		}
+		Map<Integer, String> spared = sparedFromABlast();
+		for (Seat seat : game.seats()) {
+			if (game.reallyAlive(seat) && !living.contains(seat.id())) {
+				if (game.isTheDemon(seat)) {
+					warnings.add(seat.name() + " is the Demon, and would die.");
+				}
+				if (spared.containsKey(seat.id())) {
+					warnings.add(seat.name() + " wouldn't normally die: " + spared.get(seat.id()) + ".");
+				}
+			}
+		}
+		return warnings;
+	}
+
+	/** What stands in the way of a living player's death by day of an explosion, for each it isn't nothing for. */
+	public Map<Integer, String> sparedFromABlast() {
+		Map<Integer, String> spared = new LinkedHashMap<>();
+		game.seats().stream().filter(game::reallyAlive).filter(seat -> !spares(seat).isEmpty()).forEach(seat -> spared.put(seat.id(), spares(seat)));
+		return spared;
+	}
+
 	private String spares(Seat seat) {
 		return String.join(", ", runner.spares(seat, DeathCause.EXPLOSION, false));
+	}
+
+	/** Whether there has been an explosion today: only then would everyone point at who dies. */
+	public boolean hasExploded() {
+		return explodedOnDay.containsValue(game.day());
+	}
+
+	/** Whether something is still to come of the day's execution before night falls: an explosion, or the pointing after it. */
+	boolean isStillToCome() {
+		return stillToCome().findFirst().isPresent();
+	}
+
+	private Stream<Suggestion> stillToCome() {
+		return waiting().filter(s -> s.effect() instanceof Suggestion.Explode || s.effect() instanceof Suggestion.StartPointing);
+	}
+
+	/** Why it would be unusual for night to fall now: something is still to come of the day's execution. */
+	public List<String> duskWarnings() {
+		return stillToCome()
+			.map(s -> s.effect() instanceof Suggestion.Explode e ? game.seat(e.seatId()).name() + " hasn't exploded." : "Nobody has pointed yet.").toList();
+	}
+
+	/** The day is over: what was still to come of it isn't any more. */
+	void nightFalls() {
+		stillToCome().forEach(runner::drop);
 	}
 
 	private Stream<Suggestion> waiting() {
@@ -75,8 +185,21 @@ public final class BlastAndPointing {
 		pointed.clear();
 		before.forEach(runner::drop);
 		switch (moment) {
+			// (However it was begun, from its character's menu say: this is the one that was suggested.)
+			case BEGUN -> waiting().filter(s -> s.effect() instanceof Suggestion.StartPointing start && start.roleId().equals(pointing.characterId()))
+				.forEach(runner::drop);
 			case FROZEN -> pointed.addAll(suggestWhatComesOf(pointing));
-			case BEGUN, AGAIN, OVER -> {
+			case AGAIN -> {
+			}
+			case OVER -> {
+				if (pointing.decides() == Pointing.Decides.WHO_DIES && game.phase() == Phase.DAY && hasExploded()) {
+					if (pointing.isFrozen()) {
+						pointedOnDay = game.day();
+					} else if (pointedOnDay != game.day()) {
+						// (Called off, before whom they point at stood: who dies is still to come.)
+						suggestThatEveryonePoints();
+					}
+				}
 			}
 		}
 	}

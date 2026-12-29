@@ -427,7 +427,7 @@ class WinConditionTest {
 		assertTrue(game.demonAlive(), "dead to everyone's eyes only");
 	}
 
-	/** Whom a contest begins with: with two alive it isn't clear. */
+	/** Whom a contest and an explosion begin with: with two alive it isn't clear. */
 	@Test
 	void theOneDemonIsTheOnlyOneReallyAlive() {
 		Game game = dayOne(7);

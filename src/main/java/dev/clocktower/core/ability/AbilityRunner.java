@@ -433,6 +433,17 @@ public final class AbilityRunner implements GameListener {
 	 * @return the execution it carried out, if the suggestion called for one
 	 */
 	public Optional<ExecutionResult> apply(int suggestionId) {
+		return apply(suggestionId, List.of(), false);
+	}
+
+	/**
+	 * The Storyteller applies a suggestion.
+	 *
+	 * @param players  who they picked for it, where it asks for players: who lives, of an explosion
+	 * @param override whether they were warned of what is unusual about that, and do it anyway
+	 * @return the execution it carried out, if the suggestion called for one
+	 */
+	public Optional<ExecutionResult> apply(int suggestionId, List<Integer> players, boolean override) {
 		Suggestion suggestion = pending.get(suggestionId);
 		if (suggestion == null) {
 			throw new GameRuleException("There is no waiting suggestion " + suggestionId + ".");
@@ -519,6 +530,9 @@ public final class AbilityRunner implements GameListener {
 				game.sendPrivate(told.id(), "You are: " + (side == Team.GOOD ? "Good" : "Evil") + ", " + told.trueRole().name());
 			}
 			case Suggestion.DeclareWin w -> game.declareWinner(w.team(), w.reason());
+			case Suggestion.Explode e -> blastAndPointing.explode(e, players, override);
+			// (Whoever is to point has to be asked: that is the server's to do.)
+			case Suggestion.StartPointing _ -> throw new IllegalStateException("Nobody has been asked to point.");
 		}
 		pending.remove(suggestionId);
 		dropAlternativesOf(suggestionId);
@@ -526,7 +540,7 @@ public final class AbilityRunner implements GameListener {
 		return Optional.ofNullable(executed);
 	}
 
-	/** The part of it that is about players pointing at players. */
+	/** The part of it that is about an explosion, and about players pointing at players. */
 	public BlastAndPointing blastAndPointing() {
 		return blastAndPointing;
 	}
@@ -534,6 +548,11 @@ public final class AbilityRunner implements GameListener {
 	@Override
 	public void onPointed(Game g, Pointing pointing, Pointing.Moment moment) {
 		blastAndPointing.onPointed(pointing, moment);
+	}
+
+	@Override
+	public boolean dayGoesOn(Game g) {
+		return blastAndPointing.isStillToCome();
 	}
 
 	/**
@@ -609,6 +628,7 @@ public final class AbilityRunner implements GameListener {
 				forEachTrueAbility((ability, ctx) -> ability.onDawn(ctx));
 			}
 			case NIGHT -> {
+				blastAndPointing.nightFalls();
 				forEachTrueAbility((ability, ctx) -> ability.onNightfall(ctx));
 				suggestExpiry(AbilityContext.Expiry.DUSK, "It's dusk: remove the tokens that last until dusk");
 			}
@@ -626,7 +646,12 @@ public final class AbilityRunner implements GameListener {
 			diedByExecutionSeatId = dead.id();
 		}
 		deaths.merge(dead.id(), 1, Integer::sum);
-		if (cause != DeathCause.EXPLOSION) {
+		if (cause == DeathCause.EXPLOSION) {
+			// (Whoever goes up in smoke takes along what their ability was still to do.)
+			pendingSuggestions().stream()
+				.filter(s -> s.effect() instanceof Suggestion.PlaceToken token && token.tokenEffect() != TokenEffect.NONE && token.ownerSeatId() == dead.id())
+				.forEach(this::drop);
+		} else {
 			blastAndPointing.diedOtherwise(dead);
 		}
 		forEachTrueAbility((ability, ctx) -> ability.onDeath(ctx, dead, cause));

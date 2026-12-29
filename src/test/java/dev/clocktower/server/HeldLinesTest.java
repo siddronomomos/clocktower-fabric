@@ -217,6 +217,15 @@ class HeldLinesTest {
 		List<Click> clicks = List.of(
 			new Click("they die", 2, () -> controller.handleAction(host, new Action.Execute(2, false, "axe"))),
 			new Click("they are spared", 2, () -> controller.handleAction(host, new Action.Execute(2, true, "axe"))),
+			new Click("they die, and are to explode", 2, () -> {
+				controller.assign(host, 2, "boomdandy");
+				controller.handleAction(host, new Action.Execute(2, false, "axe"));
+				assertNotNull(chat.lastState(host.id()).suggestions().getFirst().toCome());
+			}),
+			new Click("they are spared, and are to explode", 2, () -> {
+				controller.assign(host, 2, "boomdandy");
+				controller.handleAction(host, new Action.Execute(2, true, "axe"));
+			}),
 			new Click("night falls", 2, () -> controller.next(host)),
 			new Click("night falls during a show by day", 2, () -> {
 				controller.handleAction(host, new Action.Execute(2, false, "axe"));

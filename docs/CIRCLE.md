@@ -110,9 +110,13 @@ they see it again when the game is closed.
    discussion also opens nominations. When the nomination time is up, a bell rings. A later nomination is still possible,
    but asks the Storyteller to confirm.
 3. **Dusk.** The Storyteller presses **Dusk** (**Dusk: execute <name>** once a player is marked for execution). That
-   player, if there is one, is executed with the animation, and the night begins.
+   player, if there is one, is executed with the animation, and the night begins (or, after a Boomdandy's execution,
+   with the next *Dusk*: see below).
 
 **Set timer…** changes the time left of the current part: minutes like `5` or `2:30`, or `0` for no time limit.
+
+When something is still to come of the day's execution (a Boomdandy's explosion; see [GRIMOIRE.md](GRIMOIRE.md)), the
+day goes on after it.
 
 ## Voting
 

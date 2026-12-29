@@ -21,6 +21,7 @@ import dev.clocktower.core.Team;
 import dev.clocktower.core.TownView;
 import dev.clocktower.core.VoteClock;
 import dev.clocktower.core.ability.Abilities;
+import dev.clocktower.core.ability.BlastAndPointing;
 import dev.clocktower.core.ability.Suggestion;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -80,9 +81,10 @@ public final class Snapshots {
 	 * @param lastCircle in an empty circle, how many of the last game's players could be seated again; else null
 	 * @param hud        what their HUD shows
 	 * @param voice      whether Simple Voice Chat is there
+	 * @param showOn     whether anyone in the circle is still being shown something in the square
 	 */
 	static Snapshot.Storyteller storyteller(Controller.Session session, List<RoleDefinition> pool, Map<String, String> scripts,
-	                                        Settings settings, Integer lastCircle, Snapshot.Hud hud, boolean voice) {
+	                                        Settings settings, Integer lastCircle, Snapshot.Hud hud, boolean voice, boolean showOn) {
 		Game game = session.game;
 		List<Snapshot.StorytellerSeat> seats = game.seats().stream().map(seat -> storytellerSeat(session, settings, seat))
 			.toList();
@@ -105,7 +107,7 @@ public final class Snapshots {
 			session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
-			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice, session.pointing.storytellers(),
+			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice, session.pointing.storytellers(), showOn,
 			game.markIsSecret(), game.theOneDemon().map(Seat::id).orElse(null));
 	}
 
@@ -322,7 +324,23 @@ public final class Snapshots {
 	/** What the mod suggests the Storyteller does now. */
 	private static List<Snapshot.Suggestion> suggestions(Controller.Session session) {
 		return session.runner.pendingSuggestions().stream()
-			.map(s -> new Snapshot.Suggestion(s.id(), s.text(), s.effect() instanceof Suggestion.DeclareWin)).toList();
+			.map(s -> new Snapshot.Suggestion(s.id(), s.text(), s.effect() instanceof Suggestion.DeclareWin, toCome(session, s.effect()))).toList();
+	}
+
+	/** Something that is still to come of the day's execution; null for what is only applied. */
+	private static Snapshot.ToCome toCome(Controller.Session session, Suggestion.Effect effect) {
+		return switch (effect) {
+			case Suggestion.Explode explosion -> new Snapshot.ToCome("Explode", whoLives(session, explosion));
+			case Suggestion.StartPointing _ -> new Snapshot.ToCome("Start pointing", null);
+			default -> null;
+		};
+	}
+
+	private static Snapshot.Picks whoLives(Controller.Session session, Suggestion.Explode explosion) {
+		Game game = session.game;
+		BlastAndPointing blast = session.runner.blastAndPointing();
+		return new Snapshot.Picks(blast.asksWhoLives(explosion) ? explosion.alive() : 0, game.seats().stream().filter(game::reallyAlive).map(Seat::id).toList(),
+			explosion.picked(), blast.sparedFromABlast());
 	}
 
 	private static Snapshot.Warning warning(Controller.Session session) {

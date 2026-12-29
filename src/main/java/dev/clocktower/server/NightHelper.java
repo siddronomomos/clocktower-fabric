@@ -435,9 +435,9 @@ final class NightHelper {
 	 *
 	 * @return the execution it carried out, if the suggestion called for one
 	 */
-	Optional<ExecutionResult> apply(int suggestionId) {
+	Optional<ExecutionResult> apply(int suggestionId, List<Integer> players, boolean override) {
 		boolean stepWoke = stepWakes();
-		Optional<ExecutionResult> executed = runner.apply(suggestionId);
+		Optional<ExecutionResult> executed = runner.apply(suggestionId, players, override);
 		if (stepWoke && !stepWakes() && game.phase().isNight()) {
 			advance();
 		}

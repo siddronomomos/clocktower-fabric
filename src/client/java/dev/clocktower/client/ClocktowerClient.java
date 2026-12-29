@@ -78,6 +78,7 @@ public final class ClocktowerClient implements ClientModInitializer {
 			// (What is put before them waits for one that is still to begin, too.)
 			boolean inAShow = ClientState.inAShow();
 			NightCardsScreen.tick(client, inAShow);
+			StorytellerScreen.forgetPicks();
 			EyesClosedScreen.tick(client);
 		});
 

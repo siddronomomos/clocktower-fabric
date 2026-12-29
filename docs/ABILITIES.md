@@ -99,6 +99,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 |---|---|---|
 | `believesTownsfolk` | | You're drunk and believe you're a Townsfolk. Never dealt: a Townsfolk is dealt in its place, with this character's reminder token beside them (see RULES-NOTES #83). |
 | `executionLoses` | | If you're executed and die, your team loses (suggested to the Storyteller). |
+| `explodes` | alive = 3 | If you are executed, whether or not you die of it, everyone dies at once but that many, not counting Travellers: the Storyteller picks who lives, with the Demon picked to begin with (if there is just one). Whatever would keep one of the others alive is flagged. Then having everyone point at who dies next is suggested. The day goes on until both are done or dismissed (the Boomdandy). |
 | `noGhostVote` | | You don't get a ghost vote when you die. |
 | `inheritDemon` | minAlive = 5 | If the Demon dies with at least that many players alive (counting the Demon, not Travellers), you become the Demon, before any other Minion. Telling you is the next suggestion. |
 | `setup` | **outsiders** | The expected setup has that many more Outsiders and fewer Townsfolk (negative for fewer Outsiders, never fewer than none). |
@@ -128,9 +129,10 @@ the official reminder.
 | Bad Moon Rising | 20 of 25: Grandmother, Sailor, Chambermaid, Exorcist, Innkeeper, Gambler, Courtier, Professor, Minstrel, Tea Lady, Fool, Moonchild, Godfather, Devil's Advocate, Assassin, Mastermind, Zombuul, Pukka, Shabaloth, Po | Gossip, Pacifist, Goon, Tinker, Lunatic |
 | Sects & Violets | 22 of 25: Clockmaker, Dreamer, Snake Charmer, Mathematician, Flowergirl, Town Crier, Oracle, Seamstress, Philosopher, Juggler, Sage, Sweetheart, Klutz, Barber, Evil Twin, Witch, Cerenovus, Pit-Hag, Fang Gu, Vigormortis, Vortox, No Dashii | Savant, Artist, Mutant |
 
-Of the other official characters the mod works out the **Organ Grinder**'s yes or no, and that the **Vizier** can't die
-by day; and with the characters' own tools (see [RULES-NOTES.md](RULES-NOTES.md) #94, #96 and #98) what players decide
-by pointing for the **Fiddler**, and the Organ Grinder's secret votes.
+Of the other official characters the mod works out the **Boomdandy**'s explosion, the **Organ Grinder**'s yes or no, and
+that the **Vizier** can't die by day; and with the characters' own tools (see [RULES-NOTES.md](RULES-NOTES.md) #94 to
+#96 and #98) what players decide by pointing for the Boomdandy and the **Fiddler**, and the Organ Grinder's secret
+votes.
 
 **Why those are by hand.** Their abilities are the Storyteller's own judgment, with nothing for the mod to work out:
 how the Recluse registers (the helper names them over every answer); whether the Gossip spoke true, and who dies of

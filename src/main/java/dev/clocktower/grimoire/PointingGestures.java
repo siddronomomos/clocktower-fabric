@@ -64,7 +64,7 @@ public final class PointingGestures {
 			: Entry.sends("Start pointing", new Action.StartPointing(character.id(), List.of())));
 	}
 
-	/** The same for the cog's menu, of the Fabled and Loric in the game. */
+	/** The same for the cog's menu, of the Fabled and Loric in the game: a player's character has it in the player's own menu. */
 	public static List<Entry> start(Snapshot state) {
 		return state.fabled().stream().flatMap(npc -> start(state, npc).stream()).toList();
 	}

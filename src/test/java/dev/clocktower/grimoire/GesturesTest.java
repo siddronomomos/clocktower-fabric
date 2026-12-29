@@ -125,17 +125,60 @@ class GesturesTest {
 		}
 	}
 
-	// ------------------------------------------------------------ players pointing at players
+	// ------------------------------------------------------------ players pointing at players, and an explosion
+
+	/** The Boomdandy in seat 4 was executed on the first day; the Imp is in seat 5. */
+	private static Table executedBoomdandy(String... others) {
+		List<String> characters = new ArrayList<>(List.of("washerwoman", "empath", "chef", "boomdandy", "imp"));
+		characters.addAll(List.of(others));
+		Table t = Nights.seated("tb", characters.toArray(String[]::new));
+		t.act(new Action.Next());
+		t.act(new Action.Execute(4, false, null));
+		return t;
+	}
 
 	private static List<String> words(List<Gestures.Entry> menu) {
 		return menu.stream().map(Gestures.Entry::words).toList();
 	}
 
 	@Test
+	void whoLivesThroughAnExplosionIsClicked() {
+		Table t = executedBoomdandy();
+		Snapshot state = t.state();
+		assertSeatClick(new Gestures.Does.Picks(List.of(5, 1)), List.of("Click: they live", REST), Gestures.Offer.NONE, click(state, 1, picks(5)));
+		assertSeatClick(new Gestures.Does.Picks(List.of(5)), List.of("Click: they die", REST), Gestures.Offer.NONE, click(state, 1, picks(5, 1)));
+		// Anywhere on the token, and with a player picked up too: nobody is nominated or shrouded by mistake.
+		assertEquals(new Gestures.Does.Picks(List.of(2)), click(state, 2, up(1), true, false, false).does());
+		assertTrue(Gestures.wouldDie(state, seat(state, 2), List.of(5, 1)));
+		assertFalse(Gestures.wouldDie(state, seat(state, 1), List.of(5, 1)));
+		assertFalse(Gestures.wouldDie(state, seat(state, 4), List.of(5, 1)), "dead already");
+		// An ability that is open has the clicks first.
+		t.act(new Action.OpenPrompt(1));
+		assertTrue(Gestures.explosion(t.state()).isEmpty());
+		t.act(new Action.ClosePrompt());
+		assertTrue(Gestures.explosion(t.state()).isPresent());
+	}
+
+	/** The pointing after one explosion waits, and somebody else explodes too (an Alchemist with the same ability): who lives through that is picked all the same. */
+	@Test
+	void whoLivesIsPickedThoughSomethingElseIsToComeFirst() {
+		Table t = executedBoomdandy();
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id(), List.of(1, 2, 3, 5)));
+		t.act(new Action.Confirm(t.state().warning().id()));
+		t.act(new Action.Assign(3, "boomdandy"));
+		t.act(new Action.Execute(3, true, null));
+		t.act(new Action.Confirm(t.state().warning().id()));
+		assertEquals(List.of("Start pointing", "Explode"), t.state().suggestions().stream().filter(waits -> waits.toCome() != null).map(waits -> waits.toCome().button()).toList());
+		assertEquals("Explode", Gestures.explosion(t.state()).orElseThrow().toCome().button());
+		assertEquals(new Gestures.Does.Picks(List.of(1)), click(t.state(), 1, NOBODY).does());
+	}
+
+	@Test
 	void whoeverPointsClicksThePlayerTheyPointAt() {
-		Table t = Nights.seated("tb", "washerwoman", "empath", "chef", "boomdandy", "imp");
-		t.act(new Action.Next());
-		t.act(new Action.Kill(3, true));
+		Table t = executedBoomdandy();
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id(), List.of(1, 2, 5)));
+		assertTrue(words(Gestures.seatMenu(t.state(), Snapshot.Role.STORYTELLER, seat(t.state(), 4))).contains("Start pointing"), "from the Boomdandy's own menu");
+		assertFalse(words(Gestures.seatMenu(t.state(), Snapshot.Role.STORYTELLER, seat(t.state(), 1))).contains("Start pointing"));
 		t.act(new Action.StartPointing("boomdandy", List.of()));
 		// The dead too, at anyone, themselves as well.
 		assertSeatClick(new Gestures.Does.Send(new Action.Point(5)), List.of("Click: point at them"), Gestures.Offer.NONE, click(own(t, 3), 5, NOBODY));
@@ -150,6 +193,7 @@ class GesturesTest {
 		noSeatCarriesTheHand(t.state(), "while players point");
 		List<String> menu = words(Gestures.seatMenu(t.state(), Snapshot.Role.STORYTELLER, seat(t.state(), 1)));
 		assertFalse(menu.contains("Nominates themselves") || menu.contains("Execute (dies)"), menu.toString());
+		assertFalse(words(Gestures.seatMenu(t.state(), Snapshot.Role.STORYTELLER, seat(t.state(), 4))).contains("Start pointing"), "they do already");
 
 		// Once it is frozen a click does nothing: one a moment too late isn't for guessing.
 		t.act(new Action.FreezePointing());
@@ -203,6 +247,9 @@ class GesturesTest {
 		t.act(new Action.StartPointing("fiddler", List.of(theDemon(t), 2)));
 		assertEquals(List.of(2, 5), own(t, 1).pointing().among());
 		t.act(new Action.ClosePointing());
+		// Who lives through an explosion begins with the same one.
+		t.act(new Action.Execute(3, false, null));
+		assertEquals(List.of(5), Gestures.explosion(t.state()).orElseThrow().toCome().picks().picked());
 	}
 
 	@Test

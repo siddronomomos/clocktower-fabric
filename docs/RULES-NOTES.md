@@ -198,7 +198,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - a player choosing themselves when they normally can't
     - a dead target where a living one is normal
     - executing somebody who wouldn't normally die of it
-    - pointing between two of the same side
+    - an explosion that leaves other than three alive, or kills the Demon or somebody who wouldn't normally die
+    - dusk while an explosion, or the pointing after it, is still to come
+    - pointing for a Boomdandy who hasn't exploded, or between two of the same side
 
     Things that can't make sense stay errors: a vote already in progress, the wrong number of choices, or killing
     someone already dead. The grimoire's menus leave out what would only be such an error just then (executing someone
@@ -506,12 +508,17 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     on. What comes of it is suggested, once it is frozen: with a tie nobody dies of the Boomdandy's; a tie, or nobody
     pointing at either, is evil's win of the Fiddler's. Somebody who comes into the circle meanwhile points too. Once it
     is frozen it stands, though one who pointed leaves; if somebody they pointed at does, they may point again, and
-    whoever has left points at nobody any more. The end of the game ends it without a word. (`Pointing`,
-    `Game.startPointing`, `BlastAndPointing`, `PointingHelper`)
-95. **In an explosion all but a few players die at once.** Abilities hear of the deaths once everyone has fallen, so that
-    nobody who dies in it takes the Demon's place. A win is looked for once, after all of them: with the Demon among
-    them good wins, also when only two are left, unless an ability keeps good from winning (the Evil Twin's, or the
-    Mastermind's extra day). (`Game.blast`)
+    whoever has left points at nobody any more. The end of the game ends it without a word; taken back, that is still to
+    come. (`Pointing`, `Game.startPointing`, `BlastAndPointing`, `PointingHelper`)
+95. **The day goes on after a Boomdandy's execution** until the explosion and the pointing after it are done or
+    dismissed, though there is no other execution that day. It explodes whether or not it dies of the execution, but not
+    if its ability doesn't work, or if it was dead already. Whoever doesn't live through it dies at once, together:
+    abilities hear of the deaths once everyone has fallen, so that nobody who dies in it takes the Demon's place. A win
+    is looked for once, after all of them: with the Demon among them good wins, also when only two are left, unless an
+    ability keeps good from winning (the Evil Twin's, or the Mastermind's extra day). Whoever can't die, or not by day
+    (a Vizier), is the Storyteller's to spare. A pointing that is called off before it is frozen is still to come. It
+    explodes once a day, though its execution is put right afterwards.
+    (`Game.blast`, `GameListener.dayGoesOn`, `BlastAndPointing`)
 96. **A vote is secret while an Organ Grinder's ability works**, from the nomination on; the Storyteller may switch it
     for each vote, until the clock starts. The town knows that there was a vote, on whom, and that it is over. It
     doesn't learn how many voted, or who is about to die, before dusk; once one secret vote was counted that day, that

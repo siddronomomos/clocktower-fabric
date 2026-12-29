@@ -1895,8 +1895,9 @@ public final class Controller {
 
 	// ------------------------------------------------ suggestions
 
-	public void applySuggestion(Actor actor, int suggestionId) {
-		run(actor, () -> {
+	/** The Storyteller applies what the mod suggests, with the players they picked for it, where it asks for players. */
+	public void applySuggestion(Actor actor, int suggestionId, List<Integer> players) {
+		runOverridable(actor, override -> {
 			requireStoryteller(actor);
 			Suggestion.Effect effect = session.runner.pendingSuggestions().stream().filter(s -> s.id() == suggestionId)
 				.map(Suggestion::effect).findFirst().orElse(null);
@@ -1919,9 +1920,22 @@ public final class Controller {
 				session.nightHelper.readyStep();
 				return;
 			}
+			if (effect instanceof Suggestion.StartPointing start) {
+				requireNothingShown();
+				beginPointing(character(start.roleId()), Set.of());
+				return;
+			}
+			if (effect instanceof Suggestion.Explode) {
+				// Everyone dies at once but whom the Storyteller picked, and the town is back in the square for it.
+				requireNothingShown();
+				session.runner.apply(suggestionId, players, override);
+				session.town.toTownSquare(session.storyteller);
+				reply(actor, Line.Kind.FEEDBACK, "Done.");
+				return;
+			}
 			Optional<Seat> revived = effect instanceof Suggestion.Revive revive ? session.game.findSeat(revive.seatId()) : Optional.empty();
 			boolean wasOver = session.game.result().isPresent();
-			Optional<ExecutionResult> executed = session.nightHelper.apply(suggestionId);
+			Optional<ExecutionResult> executed = session.nightHelper.apply(suggestionId, players, override);
 			reply(actor, Line.Kind.FEEDBACK, "Done.");
 			if (executed.isPresent()) {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
@@ -1959,7 +1973,12 @@ public final class Controller {
 			requireStoryteller(actor);
 			Game game = session.game;
 			// Dusk would execute them, and they would die: a warning if something says they shouldn't (a Devil's Advocate).
-			RuleWarning.check(game.duskWouldExecute().map(seat -> session.runner.executionWarnings(seat.id())).orElse(List.of()), override);
+			// And one if something is still to come of the day's execution (a Boomdandy who hasn't exploded).
+			List<String> warnings = new ArrayList<>(game.duskWouldExecute().map(seat -> session.runner.executionWarnings(seat.id())).orElse(List.of()));
+			if (game.phase() == Phase.DAY) {
+				warnings.addAll(session.runner.blastAndPointing().duskWarnings());
+			}
+			RuleWarning.check(warnings, override);
 			PhaseChange change = game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
 			// The night helper starts each phase afresh, and at dawn the night's messages go.
@@ -3085,7 +3104,7 @@ public final class Controller {
 			Integer lastCircle = session.game.phase() == Phase.SETUP && session.game.seats().isEmpty()
 				? lastCircleFor(session).size() : null;
 			next.put(session.storyteller, Snapshots.storyteller(session, characterPool(), scripts, settings, lastCircle,
-				hud(session.storyteller), voice.available()));
+				hud(session.storyteller), voice.available(), somebodyWatches()));
 			for (Seat seat : session.game.seats()) {
 				playerUuid(seat).ifPresent(id -> next.put(id, Snapshots.player(session, seat, session.notesOf(id),
 					characterPool(), hud(id), stage.inAShow(seat.id()))));

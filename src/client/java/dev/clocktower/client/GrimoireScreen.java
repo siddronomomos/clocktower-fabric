@@ -395,6 +395,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return 0;
 	}
 
+	/** Whether this player would die of what is about to happen, as it is chosen so far: the shroud lies on them, faintly. */
+	protected boolean wouldDie(Snapshot.Seat seat) {
+		return false;
+	}
+
 	static Screen forRole() {
 		return switch (ClientState.role()) {
 			case STORYTELLER -> new StorytellerScreen();
@@ -833,15 +838,17 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Two buttons side by side, or one under the other if either label wouldn't fit. */
-	protected void buttons(String left, Runnable onLeft, String right, Runnable onRight) {
+	protected CtButton buttons(String left, Runnable onLeft, String right, Runnable onRight) {
+		return buttons(left, onLeft, CtButton.Style.NORMAL, right, onRight);
+	}
+
+	/** As above, the left one in a style of its own. Returns that one. */
+	protected CtButton buttons(String left, Runnable onLeft, CtButton.Style style, String right, Runnable onRight) {
 		int half = (panelWidth() - 4) / 2;
-		if (font.width(left) + 12 > half || font.width(right) + 12 > half) {
-			button(left, onLeft);
-			button(right, onRight);
-			return;
-		}
-		addButton(panelX(), half, left, onLeft, false, CtButton.Style.NORMAL);
-		addButton(panelX() + half + 4, half, right, onRight, true, CtButton.Style.NORMAL);
+		boolean sideBySide = font.width(left) + 12 <= half && font.width(right) + 12 <= half;
+		CtButton first = addButton(panelX(), sideBySide ? half : panelWidth(), left, onLeft, !sideBySide, style);
+		addButton(sideBySide ? panelX() + half + 4 : panelX(), sideBySide ? half : panelWidth(), right, onRight, true, CtButton.Style.NORMAL);
+		return first;
 	}
 
 	/** Two buttons side by side, the left one the thing to do next (in the colour of the step that moves the game on). */
@@ -859,13 +866,14 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		panelY += font.lineHeight + 3;
 	}
 
-	private void addButton(int x, int w, String label, Runnable onPress, boolean advance, CtButton.Style style) {
+	private CtButton addButton(int x, int w, String label, Runnable onPress, boolean advance, CtButton.Style style) {
 		CtButton b = new CtButton(x, panelY, w, BUTTON_H, label, onPress).style(style);
 		addRenderableWidget(b);
 		panelButtons.add(b);
 		if (advance) {
 			panelY += BUTTON_H + 2;
 		}
+		return b;
 	}
 
 	/** Character tokens side by side in the drawer: as many places as fit three in a row. */
@@ -884,7 +892,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** A button in the bar under the circle, always visible: the next step of the game. With nothing to do it is greyed. */
 	protected void quick(String label, CtButton.Style style, Runnable onPress) {
-		quick.add(new Quick(label, style, onPress, null));
+		quick(label, style, onPress, null);
+	}
+
+	/** As above, with its tooltip. */
+	protected void quick(String label, CtButton.Style style, Runnable onPress, String tip) {
+		quick.add(new Quick(label, style, onPress, tip));
 	}
 
 	// -------------------------------------------------------------- draw
@@ -1159,7 +1172,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				// Nothing over a token.
 			} else if (!alive) {
 				Ui.sprite(g, "shroud", cx - shroud / 2, y, shroud, shroud);
-			} else if (offer == Gestures.Offer.SHROUD && menu == null && dragging == null) {
+			} else if (wouldDie(seat) || offer == Gestures.Offer.SHROUD && menu == null && dragging == null) {
 				Ui.sprite(g, "shroud", cx - shroud / 2, y, shroud, shroud, 0x70FFFFFF);
 			}
 			// A vote token on the shroud, its centre piece: the dead player's ghost vote is spent. Where it is still theirs,

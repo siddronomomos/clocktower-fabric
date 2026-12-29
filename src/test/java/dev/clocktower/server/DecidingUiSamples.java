@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The samples of what the town decides together besides an ordinary vote, for the same screenshot run as {@link UiSamples}:
- * players pointing at players, and a secret vote.
+ * who lives through an explosion, players pointing at players, and a secret vote.
  */
 class DecidingUiSamples {
 	/** Nine players on the first day, one of them dead; the Boomdandy is in seat 5, the Imp in seat 7. */
@@ -23,6 +23,36 @@ class DecidingUiSamples {
 
 	private static void point(SeatedGame t, int from, Integer at) {
 		t.controller().handleAction(t.players().get(from - 1), new Action.Point(at));
+	}
+
+	@Test
+	void writeTheExplosionAndThePointing() throws IOException {
+		SeatedGame t = aDay();
+		t.act(new Action.Execute(5, false, null));
+		assertEquals("Explode", t.state().suggestions().getFirst().toCome().button());
+		write("e1-storyteller-deciding-explosion.json", t.chat(), t.host().id());
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id(), List.of(1, 7, 8)));
+		write("e1b-storyteller-deciding-explosion-warned.json", t.chat(), t.host().id());
+		t.act(new Action.Confirm(t.state().warning().id()));
+		assertEquals(List.of(), t.errors());
+		write("e2-storyteller-deciding-exploded.json", t.chat(), t.host().id());
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id()));
+		point(t, 1, 7);
+		point(t, 2, 7);
+		point(t, 3, 8);
+		point(t, 5, 1);
+		point(t, 6, 7);
+		point(t, 7, 8);
+		write("e3-storyteller-deciding-pointing-closed.json", t.chat(), t.host().id());
+		write("e4-player-deciding-pointing-closed.json", t.chat(), t.player(3));
+		t.act(new Action.CountDownPointing());
+		t.ticks(60);
+		write("e5-storyteller-deciding-countdown-closed.json", t.chat(), t.host().id());
+		t.act(new Action.FreezePointing());
+		assertEquals(List.of(), t.errors());
+		assertEquals("Grumm dies", t.state().pointing().outcome().button());
+		write("e6-storyteller-deciding-frozen-closed.json", t.chat(), t.host().id());
+		write("e7-player-deciding-frozen.json", t.chat(), t.player(8));
 	}
 
 	@Test

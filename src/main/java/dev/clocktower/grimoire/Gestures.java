@@ -44,7 +44,8 @@ public final class Gestures {
 	 * @param pickedUp the player picked up; null if none
 	 * @param exileBy  the player whose exile call is being made, while the Storyteller is to click the Traveller; null
 	 *                 if none
-	 * @param picks    the players clicked for the open prompt, in the order they were clicked
+	 * @param picks    the players clicked for the open prompt, or for the suggestion that asks for players, in the order they
+	 *                 were clicked
 	 */
 	public record Held(Integer pickedUp, Integer exileBy, List<Integer> picks) {
 		public Held {
@@ -70,7 +71,7 @@ public final class Gestures {
 		record SendExileCall(Action.CallForExile action) implements Does {
 		}
 
-		/** The players clicked for the open prompt become these. */
+		/** The players clicked for the open prompt, or for the suggestion that asks for players, become these. */
 		record Picks(List<Integer> seats) implements Does {
 			public Picks {
 				seats = List.copyOf(seats);
@@ -275,9 +276,10 @@ public final class Gestures {
 
 	/**
 	 * The Storyteller. Some clicks take the whole token, so that nobody is shrouded by mistake: the exile call being made;
-	 * after the game the reveal; by day, with a player picked up and no vote or prompt, the nomination (the others carry
-	 * the hand); and the picks of an open prompt that takes players. Else it matters where on the token it is: a dead
-	 * player's vote token, or the top quarter (the shroud); anywhere else the player is picked up, or put down.
+	 * after the game the reveal; who lives through an explosion; by day, with a player picked up and no vote or prompt, the
+	 * nomination (the others carry the hand); and the picks of an open prompt that takes players. Else it matters where on
+	 * the token it is: a dead player's vote token, or the top quarter (the shroud); anywhere else the player is picked up, or
+	 * put down.
 	 */
 	private static SeatClick storyteller(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
 		boolean shift) {
@@ -299,6 +301,16 @@ public final class Gestures {
 			// After the game a click on a player shows everyone who they were.
 			Does does = seat.shownToAll() || seat.revealing() ? new Does.Nothing() : new Does.Send(new Action.RevealCharacter(id));
 			return new SeatClick(does, ended(seat), Offer.NONE);
+		}
+		Snapshot.Picks living = explosion(state).map(waits -> waits.toCome().picks()).orElse(null);
+		if (living != null && living.among().contains(id)) {
+			// Who lives through it. (As many as they like: an unusual number is a warning.)
+			List<Integer> picks = new ArrayList<>(held.picks());
+			boolean lives = picks.remove(Integer.valueOf(id));
+			if (!lives) {
+				picks.add(id);
+			}
+			return new SeatClick(new Does.Picks(picks), List.of(lives ? "Click: they die" : "Click: they live", REST), Offer.NONE);
 		}
 		boolean nominates = up != null && up != id && betweenVotes(state) && prompt == null;
 		if (nominates) {
@@ -366,6 +378,29 @@ public final class Gestures {
 	/** By day with nothing open: the only time the game takes a nomination, a call for an exile or an execution. */
 	private static boolean betweenVotes(Snapshot state) {
 		return phase(state) == Phase.DAY && nothingOpen(state);
+	}
+
+	/** What is still to come of the day's execution, if anything is. */
+	public static Optional<Snapshot.Suggestion> toCome(Snapshot state) {
+		return state.suggestions().stream().filter(suggestion -> suggestion.toCome() != null).findFirst();
+	}
+
+	/**
+	 * The explosion that waits for the Storyteller to pick who lives, if one does. An ability prompt that is open has the
+	 * clicks first.
+	 */
+	public static Optional<Snapshot.Suggestion> explosion(Snapshot state) {
+		return state.prompt() != null || state.phase() != Phase.DAY ? Optional.empty() : asksWhoLives(state).filter(waits -> waits.toCome().picks().count() > 0);
+	}
+
+	/** The explosion that waits, whether or not there is anyone to pick: with three or fewer left everyone lives. */
+	public static Optional<Snapshot.Suggestion> asksWhoLives(Snapshot state) {
+		return state.suggestions().stream().filter(suggestion -> suggestion.toCome() != null && suggestion.toCome().picks() != null).findFirst();
+	}
+
+	/** Whether a player would die of the explosion that waits, with these picked to live. */
+	public static boolean wouldDie(Snapshot state, Snapshot.Seat seat, List<Integer> living) {
+		return seat.alive() && !living.contains(seat.id()) && explosion(state).filter(waits -> waits.toCome().picks().among().contains(seat.id())).isPresent();
 	}
 
 	/** A call for an exile also needs a Traveller in the circle who hasn't been exiled. */
@@ -529,6 +564,9 @@ public final class Gestures {
 		}
 		if (phase == Phase.DAY) {
 			rows.add(Entry.sends("Day ability…", new Action.OpenPrompt(id)));
+			if (seat.character() != null) {
+				PointingGestures.start(state, seat.character()).ifPresent(rows::add);
+			}
 			if (betweenVotes(state)) {
 				rows.add(Entry.sends("Nominates themselves", new Action.Nominate(id, id)));
 			}

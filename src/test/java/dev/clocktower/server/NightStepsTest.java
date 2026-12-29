@@ -103,7 +103,7 @@ class NightStepsTest {
 		assertEquals(1, runner.pendingSuggestions().size());
 		assertTrue(helper.answer(3).isEmpty());
 
-		helper.apply(runner.pendingSuggestions().getFirst().id());
+		helper.apply(runner.pendingSuggestions().getFirst().id(), List.of(), false);
 		helper.readyStep();
 		// Worked out, ready to send: the prompt has nothing left to ask, and the answer says what may change it.
 		assertNull(helper.prompt());

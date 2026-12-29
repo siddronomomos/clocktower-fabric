@@ -21,9 +21,11 @@ class FingersTest {
 		return t;
 	}
 
-	/** Everyone is asked to point. */
+	/** The Boomdandy has exploded, and everyone is asked to point. */
 	private static Table theyPoint() {
 		Table t = aDay();
+		t.act(new Action.Execute(4, false, null));
+		t.act(new Action.ApplySuggestion(t.state().suggestions().getFirst().id(), List.of(1, 2, 5)));
 		t.act(new Action.StartPointing("boomdandy", List.of()));
 		return t;
 	}

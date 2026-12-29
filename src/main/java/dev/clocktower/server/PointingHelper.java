@@ -70,13 +70,18 @@ final class PointingHelper implements GameListener {
 	List<String> warnings(RoleDefinition by, Set<Integer> between) {
 		List<String> warnings = new ArrayList<>();
 		switch (Pointing.Decides.of(by.id())) {
+			case WHO_DIES -> {
+				if (!comesOfIt.hasExploded()) {
+					warnings.add("The " + by.name() + " hasn't exploded.");
+				}
+			}
 			case WHO_WINS -> {
 				List<Seat> two = between.stream().map(game::seat).toList();
 				if (two.size() == 2 && two.getFirst().team() == two.getLast().team()) {
 					warnings.add(two.getFirst().name() + " and " + two.getLast().name() + " are both " + two.getFirst().team().displayName() + ".");
 				}
 			}
-			case WHO_DIES, WHO_BABYSITS, ANYTHING -> {
+			case WHO_BABYSITS, ANYTHING -> {
 			}
 		}
 		return warnings;

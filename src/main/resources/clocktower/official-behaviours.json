@@ -70,5 +70,6 @@
   "po": {"kind": "demonKill", "optional": "true", "threeAfterNone": "true"},
 
   "organgrinder": {"kind": "drunkByChoice"},
+  "boomdandy": {"kind": "explodes"},
   "vizier": {"kind": "safeByDay"}
 }

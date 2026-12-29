@@ -100,6 +100,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
+	/** Whether anyone in the circle is still being shown something in the square: what would run ahead of it waits. */
+	default boolean showOn() {
+		return false;
+	}
+
 	/** Whether {@link #aboutToDie} is the Storyteller's alone to know until dusk. */
 	default boolean markIsSecret() {
 		return false;
@@ -392,8 +397,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
 	                   List<SheetStep> nightSheet, List<Suggestion> suggestions, List<PendingInfo> pendingInfo,
 	                   Prompt prompt, Warning warning, Result pendingWin, Result result, EvilInfo evilInfo,
-	                   Integer following, Integer lastCircle, Hud hud, boolean voice, Pointing pointing, boolean markIsSecret,
-	                   Integer theDemon) implements Snapshot {
+	                   Integer following, Integer lastCircle, Hud hud, boolean voice, Pointing pointing, boolean showOn,
+	                   boolean markIsSecret, Integer theDemon) implements Snapshot {
 		public Storyteller {
 			characters = copy(characters);
 			fabled = copy(fabled);
@@ -940,8 +945,39 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record ScriptChoice(String key, String name) {
 	}
 
-	/** Something the mod suggests the Storyteller does. One that ends the game is never the space bar's: it takes a click. */
-	record Suggestion(int id, String text, boolean ends) {
+	/**
+	 * Something the mod suggests the Storyteller does.
+	 *
+	 * @param ends   whether it ends the game: it is never the space bar's then, but takes a click
+	 * @param toCome for what is still to come of the day's execution; null for what is only applied
+	 */
+	record Suggestion(int id, String text, boolean ends, ToCome toCome) {
+	}
+
+	/**
+	 * Something that is still to come of the day's execution: the day goes on until then, and there is a button for it under
+	 * the table too.
+	 *
+	 * @param button the words of its button
+	 * @param picks  whom the Storyteller picks for it first; null where nobody is to be picked
+	 */
+	record ToCome(String button, Picks picks) {
+	}
+
+	/**
+	 * Players the Storyteller picks for a suggestion before they apply it: who lives through an explosion.
+	 *
+	 * @param count  how many it is for, not counting Travellers; 0: nobody has to be picked
+	 * @param among  whom it is about, by seat: everyone who is alive
+	 * @param picked who is picked to begin with
+	 * @param spared what would stand in the way of a death, by seat
+	 */
+	record Picks(int count, List<Integer> among, List<Integer> picked, Map<Integer, String> spared) {
+		public Picks {
+			among = copy(among);
+			picked = copy(picked);
+			spared = copy(spared);
+		}
 	}
 
 	/**

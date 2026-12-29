@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -724,6 +725,79 @@ class NightButtonsTest {
 		t.act(((Press.Send) buttons(t).step().rows().get(1).onRight()).action());
 		assertEquals(List.of(), t.state().suggestions());
 		assertTrue(t.state().nightSheet().stream().filter(step -> step.seat() == 2).allMatch(Snapshot.SheetStep::done));
+	}
+
+	/** An explosion: who lives is picked first, by day. */
+	@Test
+	void whoLivesThroughAnExplosionIsInTheWords() {
+		Table t = Nights.seated("tb", "washerwoman", "sailor", "chef", "boomdandy", "imp", "empath");
+		t.act(new Action.Next());
+		t.act(new Action.Execute(4, false, null));
+		Snapshot.Suggestion waits = t.state().suggestions().getFirst();
+		assertEquals("Explode", waits.toCome().button());
+		assertEquals(List.of(5), waits.toCome().picks().picked(), "the Demon, to begin with");
+		NightButtons.ToApply explosion = NightButtons.of(t.state(), waits.toCome().picks().picked(), null).toApply().getFirst();
+		assertEquals(new NightButtons.Survivors("Click who lives: 2 more", "Live: Dinnerbone", "Die: Notch, TheOneAndOnly, Papa, ABCDEFGHIJKLMNOP",
+			List.of("TheOneAndOnly: Sailor"), false), explosion.survivors());
+		assertEquals("[Explode] [Dismiss]", read(explosion.row()));
+		explosion = NightButtons.of(t.state(), List.of(5, 1, 2), null).toApply().getFirst();
+		assertEquals(new NightButtons.Survivors("", "Live: Notch, TheOneAndOnly, Dinnerbone", "Die: Papa, ABCDEFGHIJKLMNOP", List.of(), true), explosion.survivors());
+		assertEquals(send(new Action.ApplySuggestion(waits.id(), List.of(5, 1, 2))), explosion.row().onLeft());
+		assertEquals("4 live, not 3", NightButtons.of(t.state(), List.of(5, 1, 2, 3), null).toApply().getFirst().survivors().ask());
+
+		t.act(((Press.Send) explosion.row().onLeft()).action());
+		NightButtons.ToApply next = NightButtons.of(t.state(), List.of(), null).toApply().getFirst();
+		assertEquals("[Start pointing] [Dismiss]", read(next.row()));
+		assertNull(next.survivors());
+	}
+
+	/** The Boomdandy in seat 4 has been executed; the Imp is in seat 5, and a Traveller, Alex, in seat 7. */
+	private static Table anExplosionWithATraveller() {
+		Table t = Nights.seated("tb", "washerwoman", "empath", "chef", "boomdandy", "imp", "monk");
+		t.act(new Action.Next());
+		t.controller().addTraveller(t.host(), UUID.randomUUID(), "Alex", "scapegoat", "good");
+		t.act(new Action.Execute(4, false, null));
+		return t;
+	}
+
+	/** The explosion in the panel, with these picked to live. */
+	private static NightButtons.ToApply explosion(Table t, Integer... picked) {
+		return NightButtons.of(t.state(), List.of(picked), null).toApply().getFirst();
+	}
+
+	/** They may live through it like anyone, on top of the three. */
+	@Test
+	void aTravellerPickedToLiveIsNoneOfTheThree() {
+		Table t = anExplosionWithATraveller();
+		assertEquals(new NightButtons.Survivors("Click who lives: 1 more", "Live: Notch, Dinnerbone, Alex",
+			"Die: TheOneAndOnly, Papa, ABCDEFGHIJKLMNOP", List.of(), false), explosion(t, 5, 1, 7).survivors());
+		assertEquals(new NightButtons.Survivors("", "Live: Notch, TheOneAndOnly, Dinnerbone, Alex", "Die: Papa, ABCDEFGHIJKLMNOP", List.of(), true),
+			explosion(t, 5, 1, 7, 2).survivors());
+		assertEquals("", explosion(t, 5, 1, 2).survivors().ask(), "nor are they missed");
+		assertEquals("4 live, not 3", explosion(t, 5, 1, 2, 3, 7).survivors().ask());
+		t.act(((Press.Send) explosion(t, 5, 1, 7, 2).row().onLeft()).action());
+		assertNull(t.state().warning(), "there is nothing unusual in it");
+		assertEquals(List.of(1, 2, 5, 7), alive(t));
+	}
+
+	/** Whoever has gone since they were picked is in none of the words, and the rest of them live all the same. */
+	@Test
+	void whoeverHasGoneSinceTheyWerePickedIsNotMissed() {
+		Table t = anExplosionWithATraveller();
+		t.act(new Action.TravellerLeaves(7));
+		NightButtons.ToApply explosion = explosion(t, 5, 7, 1, 2);
+		assertEquals(new NightButtons.Survivors("", "Live: Notch, TheOneAndOnly, Dinnerbone", "Die: Papa, ABCDEFGHIJKLMNOP", List.of(), true), explosion.survivors());
+		// Of one who has died there is one more to pick.
+		t.act(new Action.Kill(2, true));
+		assertEquals(new NightButtons.Survivors("Click who lives: 1 more", "Live: Notch, Dinnerbone", "Die: Papa, ABCDEFGHIJKLMNOP",
+			List.of(), false), explosion(t, 5, 7, 1, 2).survivors());
+		t.act(((Press.Send) explosion(t, 5, 7, 1, 2, 3).row().onLeft()).action());
+		assertNull(t.state().warning());
+		assertEquals(List.of(1, 3, 5), alive(t));
+	}
+
+	private static List<Integer> alive(Table t) {
+		return t.state().seats().stream().filter(Snapshot.Seat::alive).map(Snapshot.Seat::id).toList();
 	}
 
 	/** Once the Grimoire is shown there is no taking it back: with something in gold over it, showing it takes a click. */

@@ -7,6 +7,7 @@ import dev.clocktower.core.PieceKind;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * The night helper's buttons, worked out from the Storyteller's state and what they have picked for the open prompt:
@@ -32,7 +33,8 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	/**
 	 * The buttons for this state.
 	 *
-	 * @param picked    the players picked for the open prompt, in the order they were picked
+	 * @param picked    the players picked, in the order they were picked: for the open prompt, or by day to live through the
+	 *                  explosion that waits
 	 * @param character the character picked for it; null if none
 	 */
 	public static NightButtons of(Snapshot state, List<Integer> picked, String character) {
@@ -45,7 +47,15 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		for (int i = 0; i < suggestions.size(); i++) {
 			Snapshot.Suggestion suggestion = suggestions.get(i);
 			Press dismiss = new Press.Send(new Action.DismissSuggestion(suggestion.id()));
-			toApply.add(new ToApply(suggestion, new Row("Apply", apply(suggestion), "Dismiss", dismiss, ahead != null && i == 0)));
+			if (suggestion.toCome() == null) {
+				toApply.add(new ToApply(suggestion, new Row("Apply", apply(suggestion), "Dismiss", dismiss, ahead != null && i == 0), null));
+				continue;
+			}
+			// Still to come of the day's execution: it waits until the town has seen what there is to see.
+			Snapshot.Picks picks = suggestion.toCome().picks();
+			Survivors living = picks == null ? null : survivors(state, picks, picked);
+			Press goes = state.showOn() ? null : living == null ? apply(suggestion) : new Press.Send(new Action.ApplySuggestion(suggestion.id(), picked));
+			toApply.add(new ToApply(suggestion, new Row(suggestion.toCome().button(), goes, "Dismiss", dismiss, false), living));
 		}
 		Snapshot.SheetStep on = night ? current(state) : null;
 		Own own = on == null ? new Own(null, null) : forStep(state, on, ahead == null, picked, character);
@@ -82,8 +92,46 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		return pointed == null ? state.suggestions() : state.suggestions().stream().filter(suggestion -> suggestion.id() != pointed.suggestion()).toList();
 	}
 
-	/** Something the mod suggests, with its Apply and Dismiss. */
-	public record ToApply(Snapshot.Suggestion suggestion, Row row) {
+	/**
+	 * Something the mod suggests, with its Apply and Dismiss.
+	 *
+	 * @param survivors for an explosion, who lives through it as picked so far; else null
+	 */
+	public record ToApply(Snapshot.Suggestion suggestion, Row row, Survivors survivors) {
+	}
+
+	/**
+	 * Who lives through an explosion and who dies of it, as picked so far, in words.
+	 *
+	 * @param ask    what is still to click, or what is out of the ordinary in how many live; "" for neither
+	 * @param live   who lives; "" for nobody yet
+	 * @param die    who dies
+	 * @param spared those of them something would keep alive, and what
+	 * @param ready  whether as many are picked as live through it
+	 */
+	public record Survivors(String ask, String live, String die, List<String> spared, boolean ready) {
+		public Survivors {
+			spared = List.copyOf(spared);
+		}
+	}
+
+	private static Survivors survivors(Snapshot state, Snapshot.Picks picks, List<Integer> picked) {
+		if (picks.count() == 0) {
+			return new Survivors("", "", "Nobody else dies", List.of(), true);
+		}
+		List<Snapshot.Seat> alive = picks.among().stream().flatMap(id -> state.seats().stream().filter(seat -> seat.id() == id)).map(Snapshot.Seat.class::cast).toList();
+		List<Snapshot.Seat> live = alive.stream().filter(seat -> picked.contains(seat.id())).toList();
+		List<Snapshot.Seat> die = alive.stream().filter(seat -> !picked.contains(seat.id())).toList();
+		// (Travellers don't count among those who live.)
+		int missing = picks.count() - (int) live.stream().filter(seat -> seat.traveller() == null).count();
+		String ask = missing > 0 ? "Click who lives: " + missing + " more" : missing < 0 ? picks.count() - missing + " live, not " + picks.count() : "";
+		return new Survivors(ask, live.isEmpty() ? "" : "Live: " + names(live), "Die: " + (die.isEmpty() ? "nobody" : names(die)),
+			die.stream().filter(seat -> picks.spared().containsKey(seat.id())).map(seat -> seat.name() + ": " + picks.spared().get(seat.id())).toList(),
+			missing == 0);
+	}
+
+	private static String names(List<Snapshot.Seat> seats) {
+		return seats.stream().map(Snapshot.Seat::name).collect(Collectors.joining(", "));
 	}
 
 	/**
@@ -110,6 +158,7 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	/**
 	 * Two buttons side by side, or one ({@code right} and {@code onRight} null).
 	 *
+	 * @param onLeft what the left one does; null: it is greyed, as it has to wait for a show
 	 * @param main whether they are drawn as the first button's pair: the left one as the first button, and the two never
 	 *             stacked. Never a button alone. The row the space bar presses is drawn so, and so is an Apply that would
 	 *             end the game, where the key is only used up; by day, every answer; at night, while a warning or a win
@@ -172,7 +221,7 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 
 	/** These buttons with none drawn as the first, and the space bar used up. */
 	private NightButtons noneFirst() {
-		List<ToApply> plainApply = toApply.stream().map(apply -> new ToApply(apply.suggestion(), ordinary(apply.row()))).toList();
+		List<ToApply> plainApply = toApply.stream().map(apply -> new ToApply(apply.suggestion(), ordinary(apply.row()), apply.survivors())).toList();
 		Step plainStep = step == null ? null : new Step(step.on(), step.answer(), step.prompt(), step.awaited(), step.reply(),
 			step.rows().stream().map(NightButtons::ordinary).toList());
 		List<Waiting> plainWaiting = waiting.stream().map(answer -> new Waiting(answer.answer(), ordinary(answer.row()))).toList();

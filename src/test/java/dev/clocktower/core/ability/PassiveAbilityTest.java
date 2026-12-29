@@ -11,6 +11,7 @@ import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class PassiveAbilityTest {
@@ -144,6 +145,7 @@ class PassiveAbilityTest {
 			ReminderToken taken = t.put(token.getFirst(), token.getLast(), 5);
 			assertTrue(t.game().abilityIsBroken(5));
 			assertEquals(List.of("P5 wouldn't normally die: Vizier."), t.runner().executionWarnings(5));
+			assertEquals(Map.of(5, "Vizier"), t.runner().blastAndPointing().sparedFromABlast());
 			t.game().removeReminder(taken.id());
 		}
 		t.put("poisoner", "Poisoned", 5);
@@ -162,6 +164,7 @@ class PassiveAbilityTest {
 		t.start().next();
 		t.put("lilmonsta", "Is The Demon", 5);
 		assertEquals(List.of(), t.runner().executionWarnings(5));
+		assertEquals(Map.of(5, "Vizier"), t.runner().blastAndPointing().sparedFromABlast());
 		assertEquals("Kill P5 (they are the Demon; Vizier!)", t.day(2, 5).suggestions().getFirst().text());
 	}
 

@@ -1032,8 +1032,8 @@ public final class Game {
 		} else if (!executedToday) {
 			announce("Nobody was executed today.");
 		}
-		if (phase == Phase.ENDED || pendingWin != null) {
-			// Stay in the day until the Storyteller confirms or dismisses the win.
+		if (phase == Phase.ENDED || pendingWin != null || executed != null && asksListeners(l -> l.dayGoesOn(this))) {
+			// Stay in the day until the Storyteller confirms or dismisses the win, or has seen to what comes of the execution.
 			return new PhaseChange.Dusk(executed, false);
 		}
 		phase = Phase.NIGHT;
@@ -1931,7 +1931,7 @@ public final class Game {
 			cancelVote();
 		}
 		if (pointing != null) {
-			// (It is called off, whatever it had come to.)
+			// (It is called off, whatever it had come to: should the ending be taken back, that is still to come.)
 			pointing.thaw();
 			closePointing();
 		}

@@ -269,8 +269,15 @@ public sealed interface Action {
 	record DemonInfo() implements Action {
 	}
 
-	/** Applies what the night helper suggests. */
-	record ApplySuggestion(int id) implements Action {
+	/**
+	 * Applies what the mod suggests.
+	 *
+	 * @param players who was picked for it, where it asks for players (who lives through an explosion)
+	 */
+	record ApplySuggestion(int id, List<Integer> players) implements Action {
+		public ApplySuggestion(int id) {
+			this(id, List.of());
+		}
 	}
 
 	record DismissSuggestion(int id) implements Action {

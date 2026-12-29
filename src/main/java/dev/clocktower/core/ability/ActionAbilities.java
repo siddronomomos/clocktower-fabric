@@ -912,4 +912,18 @@ final class ActionAbilities {
 			}
 		};
 	}
+
+	/** Boomdandy: executed, they explode, whether or not they die of it. */
+	static Ability explodes(Abilities.Settings s) {
+		int alive = s.integer("alive");
+		return new Ability() {
+			@Override
+			public void onExecution(AbilityContext ctx, Seat executed, boolean dies) {
+				if (executed.id() != ctx.owner().id() || !executed.isAlive() || ctx.broken()) {
+					return;
+				}
+				ctx.runner().blastAndPointing().suggestExplosion(executed, alive);
+			}
+		};
+	}
 }

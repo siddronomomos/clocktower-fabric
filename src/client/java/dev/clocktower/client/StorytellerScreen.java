@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -52,6 +53,37 @@ final class StorytellerScreen extends GrimoireScreen {
 	private int targetsForPromptSeat = -1;
 	/** The warning's "Do it anyway" comes up where another button was: a double click there was meant for that one. */
 	private final SteadyButtons warned = new SteadyButtons(System::currentTimeMillis);
+
+	/**
+	 * Who lives through an explosion, as clicked so far.
+	 *
+	 * @param suggestion the explosion it is for
+	 */
+	private record Living(int suggestion, List<Integer> seats) {
+	}
+
+	/**
+	 * As the Storyteller last picked them, for the explosion of that number; null while they have picked nobody. It is kept
+	 * while the grimoire is closed: they may look round the square meanwhile.
+	 */
+	private static Living picked;
+
+	/** Each tick: once no explosion waits, whom they picked for it is forgotten (the numbers begin again with the next game). */
+	static void forgetPicks() {
+		if (picked != null && Gestures.asksWhoLives(ClientState.state()).filter(waits -> waits.id() == picked.suggestion()).isEmpty()) {
+			picked = null;
+		}
+	}
+
+	/** Who lives through the explosion that waits, as picked so far: whom they picked for it, or whom it begins with. Null while none waits. */
+	private Living living() {
+		return Gestures.asksWhoLives(state()).map(waits -> {
+			Snapshot.Picks picks = waits.toCome().picks();
+			List<Integer> live = picked != null && picked.suggestion() == waits.id() ? picked.seats() : picks.picked();
+			// (Whoever has left since isn't among them any more.)
+			return new Living(waits.id(), live.stream().filter(picks.among()::contains).toList());
+		}).orElse(null);
+	}
 
 	StorytellerScreen() {
 		super("Grimoire");
@@ -125,7 +157,8 @@ final class StorytellerScreen extends GrimoireScreen {
 			tonightSection(s, helper);
 		} else {
 			promptSection(s);
-			helper = NightButtons.of(s, targets, chosenCharacter);
+			Living living = living();
+			helper = NightButtons.of(s, living == null ? targets : living.seats(), chosenCharacter);
 			infoSection(helper);
 			suggestionSection(helper);
 		}
@@ -133,6 +166,9 @@ final class StorytellerScreen extends GrimoireScreen {
 		selectedSection();
 		quickBar(s, phase);
 	}
+
+	/** Why a button is greyed that has to wait for a show. */
+	private static final String ONCE_SEEN = "Once the show is over";
 
 	/** The next step of the game, always under the circle. */
 	private void quickBar(Snapshot s, Phase phase) {
@@ -171,9 +207,10 @@ final class StorytellerScreen extends GrimoireScreen {
 				List<String> deaths = s.nightDeaths();
 				List<String> revivals = s.nightRevivals();
 				// The day's next step is the one that stands out: the night's deaths while they are still to be shown,
-				// then the nominations while the town is still talking, then dusk.
+				// then the nominations while the town is still talking, then what is still to come of the day's execution, then dusk.
 				boolean toShow = !(deaths.isEmpty() && revivals.isEmpty()) && !s.nightDeathsShown();
 				boolean talking = s.dayTimer() != null && s.dayTimer().part() == Snapshot.DayTimer.Part.DISCUSSION;
+				Snapshot.ToCome toCome = Gestures.toCome(s).map(Snapshot.Suggestion::toCome).orElse(null);
 				if (toShow) {
 					// Only someone back from the dead last night: the button says so.
 					quick(deaths.isEmpty() ? "Show the revival" : "Show night deaths", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.ShowNightDeaths()));
@@ -181,7 +218,20 @@ final class StorytellerScreen extends GrimoireScreen {
 				if (talking) {
 					quick("Start nominations", toShow ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.send(new Action.StartNominations()));
 				}
-				keyedButtons(s, toShow || talking ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY);
+				if (toCome != null) {
+					CtButton.Style style = toShow || talking ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY;
+					if (toCome.picks() != null) {
+						// Who lives is clicked first: that is in the panel, with the button that sets it off.
+						quick(toCome.button() + "…", style, () -> {
+							tabs.openRight(EdgeTabs.INFO);
+							rebuildWidgets();
+						});
+					} else {
+						int id = Gestures.toCome(s).orElseThrow().id();
+						quick(toCome.button(), style, s.showOn() ? null : () -> ClientState.send(new Action.ApplySuggestion(id)), s.showOn() ? ONCE_SEEN : null);
+					}
+				}
+				keyedButtons(s, toShow || talking || toCome != null ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY);
 			}
 			default -> {
 				// (The reveal's buttons are in its box, in the middle of the table.)
@@ -427,18 +477,31 @@ final class StorytellerScreen extends GrimoireScreen {
 		heading("To apply");
 		for (NightButtons.ToApply item : helper.toApply()) {
 			text(capital(item.suggestion().text()), WHITE);
-			buttonRow(item.row());
+			NightButtons.Survivors survivors = item.survivors();
+			if (survivors == null) {
+				buttonRow(item.row());
+				continue;
+			}
+			text(survivors.ask(), GOLD);
+			text(survivors.live(), WHITE);
+			text(survivors.die(), RED);
+			survivors.spared().forEach(line -> text(line, GOLD));
+			NightButtons.Row row = item.row();
+			// (In red once as many are picked as live: until then it is no more than there.)
+			buttons(row.left(), row.onLeft() == null ? null : () -> press(row.onLeft()), survivors.ready() ? CtButton.Style.DANGER : CtButton.Style.NORMAL,
+				row.right(), () -> press(row.onRight())).tooltip(row.onLeft() == null ? ONCE_SEEN : null);
 		}
 	}
 
 	/** A row of the night helper's buttons: one alone, a pair with the first button, or an ordinary pair. */
 	private void buttonRow(NightButtons.Row row) {
+		Runnable left = row.onLeft() == null ? null : () -> press(row.onLeft());
 		if (row.right() == null) {
-			button(row.left(), () -> press(row.onLeft()));
+			button(row.left(), left);
 		} else if (row.main()) {
-			mainButtons(row.left(), () -> press(row.onLeft()), row.right(), () -> press(row.onRight()));
+			mainButtons(row.left(), left, row.right(), () -> press(row.onRight()));
 		} else {
-			buttons(row.left(), () -> press(row.onLeft()), row.right(), () -> press(row.onRight()));
+			buttons(row.left(), left, row.right(), () -> press(row.onRight())).tooltip(left == null ? ONCE_SEEN : null);
 		}
 	}
 
@@ -792,8 +855,13 @@ final class StorytellerScreen extends GrimoireScreen {
 				exileBy = null;
 			}
 			case Gestures.Does.Picks(var seats) -> {
-				targets.clear();
-				targets.addAll(seats);
+				Optional<Snapshot.Suggestion> explosion = Gestures.explosion(state());
+				if (explosion.isPresent()) {
+					picked = new Living(explosion.get().id(), seats);
+				} else {
+					targets.clear();
+					targets.addAll(seats);
+				}
 			}
 			case Gestures.Does.PickUp(var seat) -> pickUp(seat);
 			case Gestures.Does.PutDown() -> selectedSeat = null;
@@ -1022,7 +1090,7 @@ final class StorytellerScreen extends GrimoireScreen {
 	@Override
 	protected int seatOutline(Snapshot.Seat seat) {
 		int id = seat.id();
-		if (targets.contains(id)) {
+		if (held().picks().contains(id)) {
 			return 0xFF40FF40;
 		}
 		// A hand up to speak: a gold ring, until the Storyteller lowers it or a vote opens.
@@ -1049,7 +1117,12 @@ final class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	protected Gestures.Held held() {
-		return new Gestures.Held(selectedSeat, exileBy, targets);
+		return new Gestures.Held(selectedSeat, exileBy, Gestures.explosion(state()).isPresent() ? living().seats() : targets);
+	}
+
+	@Override
+	protected boolean wouldDie(Snapshot.Seat seat) {
+		return Gestures.explosion(state()).isPresent() && Gestures.wouldDie(state(), seat, living().seats());
 	}
 
 	/** Reminder tokens are added from the faint purple token on the inner side of a player's token. */

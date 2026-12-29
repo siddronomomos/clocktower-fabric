@@ -18,11 +18,12 @@ import org.junit.jupiter.api.Test;
 
 /** Players pointing at players, as the Storyteller runs it and everyone sees it. */
 class PointingHelperTest {
-	/** A stage with no world that notes what it was shown, and who heard what. */
+	/** A stage with no world that notes what it was shown, and who heard what; a show is on while {@code showing}. */
 	private static final class Watched extends EmptyStage {
 		private final List<View> square = new ArrayList<>();
 		private final Map<UUID, List<Sound>> heard = new HashMap<>();
 		private final List<String> hotbar = new ArrayList<>();
+		private boolean showing;
 
 		@Override
 		public void show(View view) {
@@ -38,6 +39,11 @@ class PointingHelperTest {
 		public void actionBar(UUID who, String text) {
 			hotbar.add(text);
 		}
+
+		@Override
+		public boolean inAShow(int seatId) {
+			return showing;
+		}
 	}
 
 	private final Watched stage = new Watched();
@@ -52,6 +58,18 @@ class PointingHelperTest {
 		stage.square.clear();
 	}
 
+	/** The Boomdandy has exploded: the Chef, the Empath and the Imp are alive. */
+	private void exploded() {
+		aDay();
+		t.act(new Action.Execute(5, false, null));
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
+	}
+
+	private Snapshot.Suggestion suggested(String text) {
+		return t.state().suggestions().stream().filter(s -> s.text().startsWith(text)).findFirst()
+			.orElseThrow(() -> new AssertionError(text + ": " + t.state().suggestions()));
+	}
+
 	private Snapshot.Pointing seen(int seat) {
 		return ((Snapshot.Player) t.stateOf(seat)).pointing();
 	}
@@ -64,9 +82,9 @@ class PointingHelperTest {
 		return t.chat().texts(t.player(seat));
 	}
 
-	/** Everyone is asked to point. */
+	/** Everyone is asked to point, as the explosion calls for. */
 	private void everyonePoints() {
-		t.act(new Action.StartPointing("boomdandy", List.of()));
+		t.act(new Action.ApplySuggestion(suggested("Everyone points at who dies").id()));
 	}
 
 	/** Somebody more joins, as a good Traveller, in the last seat. */
@@ -96,11 +114,11 @@ class PointingHelperTest {
 	}
 
 	@Test
-	void everyonePointsAndTheOneWithTheMostDies() {
-		aDay();
-		t.act(new Action.Kill(3, true));
+	void afterTheBlastEveryonePointsAndTheOneWithTheMostDies() {
+		exploded();
+		Snapshot.Suggestion start = suggested("Everyone points at who dies");
 		t.chat().clear();
-		everyonePoints();
+		t.act(new Action.ApplySuggestion(start.id()));
 		assertEquals("Who dies?", t.state().pointing().title());
 		assertEquals("0 of 7 point", t.state().pointing().line());
 		assertEquals("Click a player", seen(3).line());
@@ -139,8 +157,8 @@ class PointingHelperTest {
 
 	@Test
 	void frozenByMistakeTheyPointAgainAndClosedNobodyDies() {
-		aDay();
-		everyonePoints();
+		exploded();
+		t.act(new Action.ApplySuggestion(suggested("Everyone points at who dies").id()));
 		points(1, 7);
 		points(2, 1);
 		t.act(new Action.FreezePointing());
@@ -158,7 +176,7 @@ class PointingHelperTest {
 		assertEquals(List.of(), t.state().suggestions(), "nothing comes of it");
 		assertEquals(List.of(), lines(1), "nobody is told that it was cancelled: it was frozen");
 		assertTrue(t.state().warning() == null && t.state().vote() == null);
-		// Again, and thought better of before it is frozen.
+		// Again, from the menu this time, and thought better of before it is frozen.
 		t.act(new Action.StartPointing("boomdandy", List.of()));
 		t.act(new Action.ClosePointing());
 		assertEquals("The pointing is cancelled.", lines(1).getLast());
@@ -167,7 +185,7 @@ class PointingHelperTest {
 	/** A Traveller has to go once it is frozen on them: they may point again, are told so, and every screen goes on. */
 	@Test
 	void whenWhoeverTheyPointAtLeavesTheyPointAgain() {
-		aDay();
+		exploded();
 		joins("Tom");
 		everyonePoints();
 		points(1, 8);
@@ -195,7 +213,7 @@ class PointingHelperTest {
 	/** Once it is frozen whoever pointed may leave: it stands, words and button. */
 	@Test
 	void whoeverPointedStillCountsWhenTheyLeaveOnceItIsFrozen() {
-		aDay();
+		exploded();
 		joins("Tom");
 		everyonePoints();
 		points(8, 7);
@@ -217,7 +235,7 @@ class PointingHelperTest {
 	/** Whoever takes an empty seat meanwhile, or joins as a Traveller, points too, and can be pointed at. */
 	@Test
 	void whoeverComesWhileTheyPointPointsToo() {
-		aDay();
+		exploded();
 		t.act(new Action.VacateSeat(3));
 		everyonePoints();
 		assertEquals("0 of 6 point", t.state().pointing().line());
@@ -256,10 +274,30 @@ class PointingHelperTest {
 		assertEquals("ABCDEFGHIJKLMNOP won", t.state().pointing().title());
 	}
 
+	/** What stands in the way of the death is said where the question was. */
+	@Test
+	void whatStandsInTheWay() {
+		t = SeatedGame.of("tb", "fool", "empath", "washerwoman", "librarian", "boomdandy", "monk", "imp");
+		t.next();
+		t.act(new Action.StartPointing("boomdandy", List.of()));
+		assertEquals(List.of("The Boomdandy hasn't exploded."), t.state().warning().lines());
+		t.act(new Action.Confirm(t.state().warning().id()));
+		points(2, 1);
+		t.act(new Action.FreezePointing());
+		assertEquals("Notch (Fool!)", t.state().pointing().title());
+		assertEquals(2, t.state().suggestions().size(), "kill them, or put the Fool's token down instead");
+		t.act(new Action.Kill(3, true));
+		t.act(new Action.PointAgain());
+		points(2, 3);
+		t.act(new Action.FreezePointing());
+		assertEquals("Papa is dead already", t.state().pointing().title());
+		assertNull(t.state().pointing().outcome());
+	}
+
 	/** Once it is frozen the bar has what it came to. Opened again, everyone is told, with the bell it began with. */
 	@Test
 	void whenTheyMayPointAgainEveryoneIsTold() {
-		aDay();
+		exploded();
 		everyonePoints();
 		points(3, 7);
 		points(4, 7);
@@ -276,6 +314,22 @@ class PointingHelperTest {
 			assertEquals(List.of("You may point again."), lines(seat));
 			assertEquals(List.of(Stage.Sound.NOMINATION), stage.heard.get(t.player(seat)));
 		}
+	}
+
+	/** Nothing of it is anywhere until everyone has seen what came before it. */
+	@Test
+	void itWaitsForTheShow() {
+		exploded();
+		stage.showing = true;
+		t.controller().tick();
+		int start = suggested("Everyone points at who dies").id();
+		t.act(new Action.ApplySuggestion(start));
+		assertEquals("Everyone is still watching: wait until the show is over.", t.errors().getLast());
+		assertNull(t.state().pointing());
+		assertEquals(start, suggested("Everyone points at who dies").id(), "it is still there to start");
+		stage.showing = false;
+		t.act(new Action.ApplySuggestion(start));
+		assertNotNull(t.state().pointing());
 	}
 
 	/** Two of them, in the order they sit, whoever was picked first; the side with more fingers wins. */
@@ -307,10 +361,10 @@ class PointingHelperTest {
 		assertNull(t.state().pointing());
 	}
 
-	/** Nor a word of it; and should the ending be taken back, nothing is left of it, though it had been frozen. */
+	/** Nor a word of it; and should the ending be taken back, who dies is still to come, though it had been frozen. */
 	@Test
 	void theEndOfTheGameByDayGoesWithoutAWordOfIt() {
-		aDay();
+		exploded();
 		everyonePoints();
 		points(1, 7);
 		t.act(new Action.FreezePointing());
@@ -326,7 +380,7 @@ class PointingHelperTest {
 	/** Killed by hand once it is frozen: there is no button left to kill them with. */
 	@Test
 	void whoeverIsDeadByThenIsNotToDieOnceMore() {
-		aDay();
+		exploded();
 		everyonePoints();
 		points(1, 2);
 		t.act(new Action.FreezePointing());
@@ -342,9 +396,9 @@ class PointingHelperTest {
 	/** Without the mod they point with the buttons in the chat. */
 	@Test
 	void whoeverHasNoModHasButtons() {
-		aDay();
+		exploded();
 		t.chat().withoutTheMod.add(t.player(2));
-		everyonePoints();
+		t.act(new Action.ApplySuggestion(suggested("Everyone points at who dies").id()));
 		Line buttons = t.chat().lines(t.player(2)).getLast();
 		assertEquals("Point at:", buttons.text());
 		assertEquals(8, buttons.buttons().size());
@@ -375,6 +429,48 @@ class PointingHelperTest {
 		assertEquals("Nominations 0:15", t.controller().timerBar().title());
 	}
 
+	/** Dusk asks first, while something is still to come of the day's execution. */
+	@Test
+	void duskAsksFirst() {
+		aDay();
+		t.act(new Action.Mark(5));
+		t.next();
+		assertEquals(Phase.DAY, t.state().phase());
+		t.next();
+		assertEquals(List.of("Dinnerbone hasn't exploded."), t.state().warning().lines());
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 7)));
+		assertEquals(List.of("2 would live, not 3."), t.state().warning().lines());
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
+		t.next();
+		assertEquals(List.of("Nobody has pointed yet."), t.state().warning().lines());
+		t.act(new Action.Confirm(t.state().warning().id()));
+		assertEquals(Phase.NIGHT, t.state().phase());
+	}
+
+	/** Whether the Storyteller's grimoire has anyone inside their home. */
+	private boolean atHome() {
+		return t.state().seats().stream().anyMatch(seat -> ((Snapshot.StorytellerSeat) seat).inside() != null);
+	}
+
+	/** Everyone has been sent home; seat 1's home is far off in the world. */
+	private void sentHome() {
+		inAWorld();
+		standing.put(t.host().id(), new Players.Location("minecraft:overworld", 40, 64, 40));
+		t.act(new Action.SetTownSpot("home", 0, false));
+		t.act(new Action.EveryoneHome());
+		assertTrue(atHome());
+	}
+
+	/** They are fetched for an explosion, and sit in the square from then on. */
+	@Test
+	void anExplosionBringsEveryoneBackFromTheirHomes() {
+		aDay();
+		t.act(new Action.Execute(5, false, null));
+		sentHome();
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
+		assertFalse(atHome());
+	}
+
 	/** Somebody in this seat of so many, who looks straight ahead at whoever sits in the other. */
 	private static Players.Location lookingAt(Settings.Circle circle, int seats, int from, int at) {
 		double[] own = circle.place(from - 1, seats);
@@ -386,7 +482,7 @@ class PointingHelperTest {
 	/** By day the hand item points at whoever its player looks at, and used on them again, at nobody. */
 	@Test
 	void theHandItemPointsAtWhoeverItsPlayerLooksAt() {
-		aDay();
+		exploded();
 		inAWorld();
 		everyonePoints();
 		Settings.Circle circle = t.controller().settings().circle();

@@ -220,7 +220,7 @@ class ControllerTest {
 		int suggestion = chat.lastState(host.id()).suggestions().get(0).id();
 		controller.next(host);
 		assertFalse(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 died last night."), "not applied, so nobody died");
-		controller.applySuggestion(host, suggestion);
+		controller.applySuggestion(host, suggestion, List.of());
 		assertTrue(chat.texts(p(1).id(), Line.Kind.PUBLIC).contains("Player3 has died."));
 	}
 

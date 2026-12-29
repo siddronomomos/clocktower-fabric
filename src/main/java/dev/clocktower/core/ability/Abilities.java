@@ -131,6 +131,8 @@ public final class Abilities {
 			new Param("notAgain", ParamType.BOOL, "false"), new Param("savesFromExecution", ParamType.BOOL, "false"),
 			new Param("stopsDemon", ParamType.BOOL, "false"), new Param("killsNominator", ParamType.BOOL, "false"),
 			new Param("unlessAlive", ParamType.INT, "0"));
+		kind("explodes", "If you are executed, all but so many players die, picked by the Storyteller; then everyone points at who dies next.",
+			ActionAbilities::explodes, new Param("alive", ParamType.INT, "3"));
 		// Passive
 		kind("believesTownsfolk", "You believe you are a Townsfolk, but you are drunk.",
 			PassiveAbilities::believesTownsfolk);

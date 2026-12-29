@@ -29,6 +29,14 @@ public interface GameListener {
 		return false;
 	}
 
+	/**
+	 * True while the day goes on though its execution has just taken place: something is still to come of it before night
+	 * falls (a Boomdandy's explosion).
+	 */
+	default boolean dayGoesOn(Game game) {
+		return false;
+	}
+
 	/** Players point at players, and this has just become of it. */
 	default void onPointed(Game game, Pointing pointing, Pointing.Moment moment) {
 	}
