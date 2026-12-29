@@ -113,7 +113,7 @@ public final class Abilities {
 			ActionAbilities::gainAbility, nights("each"), new Param("token", ParamType.TEXT, ""));
 		kind("madness", "Choose a player and a good character: they must seem to be it tomorrow.",
 			ActionAbilities::madness, nights("each"), new Param("token", ParamType.TEXT, "Mad"));
-		kind("transform", "Choose a player and a character that isn't in play: they become it.",
+		kind("transform", "Choose a player and a character that isn't in play (or the Village Idiot): they become it.",
 			ActionAbilities::transform, nights("other"));
 		kind("twin", "You and a player of the other team know each other. If they are executed, your team wins; good can't win while you both live.",
 			ActionAbilities::twin, new Param("token", ParamType.TEXT, "Twin"));

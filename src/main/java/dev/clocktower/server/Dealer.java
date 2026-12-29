@@ -79,7 +79,7 @@ final class Dealer {
 	}
 
 	private static Bag bag(Game game, List<RoleDefinition> characters) {
-		return new Bag(characters, Abilities.outsidersAdded(characters), players(game).size());
+		return new Bag(characters, game.fabled(), Abilities.outsidersAdded(characters), players(game).size());
 	}
 
 	private static List<Seat> players(Game game) {

@@ -284,13 +284,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Storyteller sends everyone home; players at home aren't pulled back to their seats until the town square.
     (`Settings.Circle`, `CircleStage.seatPlace`, `Controller.everyoneHome`)
 74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)
-75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as
-    evil), the Vortox's false information, and broken abilities (poisoned, drunk) are never applied by the mod: they
-    are named in a word or two over the true answer, and the Storyteller chooses what is told. So is a Marionette,
-    whose ability never works. Who else only believes they have their character is the Storyteller's to remember: such
-    a player is woken as that character, with no note and no step for the true one. An answer that needs no choice is
-    worked out ahead, with dice of its own, and recorded only when it is sent; it waits while anything is still to be
-    applied (a kill it may depend on).
+75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as evil,
+    Legion as Minions too), the Vortox's false information, and broken abilities (poisoned, drunk) are never applied by
+    the mod: they are named in a word or two over the true answer, and the Storyteller chooses what is told. So is a
+    Marionette, whose ability never works. Who else only believes they have their character is the Storyteller's to
+    remember: such a player is woken as that character, with no note and no step for the true one. An answer that needs
+    no choice is worked out ahead, with dice of its own, and recorded only when it is sent; it waits while anything is
+    still to be applied (a kill it may depend on).
     (`Caveats`, `AbilityRunner.previewNight`, `NightHelper.readyStep`)
 76. **Who wakes is a guide, not a rule.** A player is greyed out on the night sheet when they're dead (unless their
     ability works on the night they die: the Ravenkeeper, the Sage), when their ability has nothing to do tonight, or
@@ -394,8 +394,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Outsider, and true information (an Undertaker, a Ravenkeeper, a Washerwoman's pair) names them as the Drunk, and
     so does their reveal after the game, however the token got there, on any script or on none. Choosing the Drunk for
     a player who holds a Townsfolk puts the token beside them and takes it from anyone else, also one placed by hand:
-    there is one such token at a time.
-    (`Dealer`, `Game.makeSecretly`, `Game.characterOf`, `TokenWords.effect`, `Controller.assign`)
+    there is one such token at a time (but see #93). (`Dealer`, `Game.makeSecretly`, `Game.characterOf`,
+    `TokenWords.effect`, `Controller.assign`)
     - **Nor is the Marionette**: chosen like a Minion, it asks for one more Townsfolk too, and its token goes beside a
       good player next to the Demon. If neither of the Demon's neighbours is one, one of them swaps characters with a
       player who is. (An Outsider chosen instead of that Townsfolk is the one who gets the token.) Before the game
@@ -460,3 +460,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     Storyteller's by hand: the Scarlet Woman (who babysits in their place if they die with five or more alive) and the
     Exorcist. Shown *You are* with Lil' Monsta, whoever babysits keeps their own character and their own step of the
     night. (`Featured.dealtInItsPlace`, `Game.nobodys`, `Game.isTheDemon`, `Game.hasLostItsDemon`)
+93. **The same character twice** is a warning when the game starts, but not one that can be there more often: the Village
+    Idiot and Legion; any good or evil character with the Atheist or the Pope. With the Pope a character in play is no
+    unusual bluff either, and there can be more than one Drunk, each with a token of their own. A reminder token says
+    whose character it belongs to, not whose player: of two Grandmothers, the mod takes the same Grandchild for both.
+    With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are chosen
+    by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)

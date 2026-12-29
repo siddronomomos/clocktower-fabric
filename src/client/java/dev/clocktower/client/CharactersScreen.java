@@ -19,10 +19,11 @@ import net.minecraft.client.input.MouseButtonEvent;
 /**
  * Choosing the characters to deal (key 5 in the Storyteller's grimoire, before the game), in a box over the grimoire
  * as in the app: the script's characters in rows for each type (wrapping, each row in the middle), with how many are
- * chosen and how many a game of this size has beside them; a chosen one glows in its team's colour. <i>Pass out</i>
- * deals the chosen characters to the players at random (nobody is told yet); <i>Shuffle</i> picks a random set of the
- * right numbers; <i>Sort</i> puts each row in the order of the alphabet, or back in the script's own; <i>Clear</i>
- * chooses none. A click beside the box closes it.
+ * chosen and how many a game of this size has beside them; a chosen one glows in its team's colour. One that can be in
+ * the game more than once (the Village Idiot, Legion) says how often it is: a click adds one, a right-click takes one
+ * away. <i>Pass out</i> deals the chosen characters to the players at random (nobody is told yet); <i>Shuffle</i> picks
+ * a random set of the right numbers; <i>Sort</i> puts each row in the order of the alphabet, or back in the script's
+ * own; <i>Clear</i> chooses none. A click beside the box closes it.
  *
  * <p>What is chosen, and how many of each type that asks for, is the {@link Bag}'s to say.
  */
@@ -191,7 +192,8 @@ final class CharactersScreen extends BoxScreen {
 				int rowX = b.gridX() + (Math.min(b.perRow(), maxRow()) - inRow) * (tile + 4) / 2;
 				int x = rowX + (i % b.perRow()) * (tile + 4);
 				int ty = y + row * (tile + 4);
-				boolean picked = bag.count(character.id()) > 0;
+				int count = bag.count(character.id());
+				boolean picked = count > 0;
 				boolean hover = Ui.inside(mx, my, x, ty, tile, tile);
 				int glow = kind.glow();
 				if (picked) {
@@ -214,6 +216,14 @@ final class CharactersScreen extends BoxScreen {
 				for (int line = 0; line < name.size(); line++) {
 					Ui.centred(g, name.get(line), x + tile / 2, band + 2 + line * 5, 0.5f, picked ? Ui.TEXT : 0xFFB8B0A0, false);
 				}
+				if (count > 1) {
+					// How often it is chosen, on its corner.
+					String often = "×" + count;
+					int w = font.width(often) + 3;
+					g.fill(x + tile - w + 2, ty - 3, x + tile + 3, ty + 8, Ui.EDGE);
+					g.fill(x + tile - w + 3, ty - 2, x + tile + 2, ty + 7, glow);
+					g.text(font, often, x + tile - w + 5, ty - 1, Ui.WHITE);
+				}
 				tiles.add(new Tile(character, x, ty, tile));
 			}
 			y += rows * (tile + 4) + 4;
@@ -228,9 +238,10 @@ final class CharactersScreen extends BoxScreen {
 
 	private void tooltip(GuiGraphicsExtractor g, Snapshot.Character character, int mx, int my) {
 		List<String> text = new ArrayList<>(List.of(character.name(), character.ability()));
-		if (character.dealtInItsPlace().isPresent()) {
-			text.add("Nobody is dealt this token: choose one more " + character.dealtInItsPlace().get().displayName() + "."
-				+ (character.has(SpecialFeature.Kind.TAKES_THE_PLACE) ? " A player gets its reminder token." : ""));
+		character.dealtInItsPlace().ifPresent(type -> text.add("Nobody is dealt this token: choose one more " + type.displayName() + "."
+			+ (character.has(SpecialFeature.Kind.TAKES_THE_PLACE) ? " A player gets its reminder token." : "")));
+		if (bag.canRepeat(character)) {
+			text.add("Click: one more. Right-click: one fewer.");
 		}
 		Ui.tooltip(g, text, 200, mx, my, width, height);
 	}

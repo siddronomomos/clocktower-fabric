@@ -84,7 +84,7 @@ Night abilities take an optional `nights` setting: `"first"`, `"other"` or `"eac
 | `drunkCharacter` | days = 3, nights = each | Once per game, you may choose a character: whoever has it is drunk for that many days (chosen at night, the Courtier's three nights and three days). |
 | `gainAbility` | token (none), nights = each | Once per game, you may choose a good character: you become it, and whoever had it is drunk. `token` is your own reminder (the Philosopher's "Is The Philosopher"). |
 | `madness` | token = Mad, nights = each | Choose a player and a good character: the token goes beside them until dusk, and they are shown who chose them and which character (the Cerenovus). |
-| `transform` | nights = other | Choose a player and a character: if it isn't in play, they become it (the Pit-Hag). |
+| `transform` | nights = other | Choose a player and a character: if it isn't in play (or is the Village Idiot, of whom there can be one more), they become it (the Pit-Hag). |
 | `afterDeath` | drunk = false, swap = false | After you die, the Storyteller enters a player: the one you chose aloud by day, who dies that night if good (the Moonchild). With `drunk`, a player of the Storyteller's choice is drunk from then on (the Sweetheart). With `swap`, the two players the Demon chooses swap characters (the Barber). The character's step of the night only shows on that night. |
 | `twin` | token = Twin | On the first night the Storyteller enters your twin, and each of you is shown the other. While you both live, good's win isn't proposed; if your twin is executed, your team's win is suggested (the Evil Twin). |
 | `dayShot` | | Once per game, by day, publicly choose a player: if they're the Demon, they die. |
@@ -156,10 +156,11 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   - the player is the Marionette (its token is beside them);
   - the Vortox is alive (for a Townsfolk: not for the Drunk, who only holds one);
   - the Spy is alive;
-  - the Recluse is alive.
+  - the Recluse is alive;
+  - Legion is alive.
 
-  Each is named and no more (*Vortox*, *Spy*, *Recluse*): what it does is yours to know. So is who else only believes
-  they have their character (a Lunatic): the helper doesn't say.
+  Each is named and no more (*Vortox*, *Spy*, *Recluse*, *Legion*): what it does is yours to know. So is who else only
+  believes they have their character (a Lunatic): the helper doesn't say.
 
   Before a choice is made only the first shows (what stops the ability working): who reads as what matters once
   there is an answer. Information is only ever sent with *Send* or from *Other…*. The helper never says what a

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-/** The characters chosen for a game, and how many of each type it asks for. */
+/** The characters chosen for a game: how many of each type it asks for, and which can be in it more than once. */
 class BagTest {
 	private static final List<RoleDefinition> SCRIPT = characters("chef", "empath", "washerwoman", "librarian", "investigator", "monk",
 		"soldier", "mayor", "virgin", "slayer", "ravenkeeper", "villageidiot", "atheist", "butler", "drunk", "saint", "recluse",
@@ -21,8 +21,8 @@ class BagTest {
 		return Arrays.stream(ids).map(id -> ServerData.builtInOnly().registry().find(id).orElseThrow()).toList();
 	}
 
-	private static Bag bag(int players, String... chosen) {
-		Bag bag = new Bag(SCRIPT, Abilities.outsidersAdded(SCRIPT), players);
+	private static Bag bag(int players, List<RoleDefinition> npcs, String... chosen) {
+		Bag bag = new Bag(SCRIPT, npcs, Abilities.outsidersAdded(SCRIPT), players);
 		List.of(chosen).forEach(bag::add);
 		return bag;
 	}
@@ -38,18 +38,18 @@ class BagTest {
 
 	@Test
 	void theCharactersInItChangeWhatItNeeds() {
-		assertNeeds(5, 1, 1, 1, bag(8));
-		assertNeeds(3, 3, 1, 1, bag(8, "baron"));
-		assertNeeds(6, 1, 1, 1, bag(8, "drunk"));
-		assertNeeds(6, 1, 1, 1, bag(8, "marionette"));
-		assertNeeds(5, 1, 2, 1, bag(8, "lilmonsta"));
-		assertNeeds(5, 3, 2, 1, bag(8, "baron", "drunk", "marionette", "lilmonsta"));
-		assertNeeds(0, 0, 0, 0, bag(4, "drunk"));
+		assertNeeds(5, 1, 1, 1, bag(8, List.of()));
+		assertNeeds(3, 3, 1, 1, bag(8, List.of(), "baron"));
+		assertNeeds(6, 1, 1, 1, bag(8, List.of(), "drunk"));
+		assertNeeds(6, 1, 1, 1, bag(8, List.of(), "marionette"));
+		assertNeeds(5, 1, 2, 1, bag(8, List.of(), "lilmonsta"));
+		assertNeeds(5, 3, 2, 1, bag(8, List.of(), "baron", "drunk", "marionette", "lilmonsta"));
+		assertNeeds(0, 0, 0, 0, bag(4, List.of(), "drunk"));
 	}
 
 	@Test
 	void theOnesNobodyIsHandedAreChosenOnTopOfOneForEachPlayer() {
-		Bag bag = bag(7, "chef", "empath", "washerwoman", "librarian", "monk", "poisoner", "lilmonsta");
+		Bag bag = bag(7, List.of(), "chef", "empath", "washerwoman", "librarian", "monk", "poisoner", "lilmonsta");
 		assertEquals(6, bag.dealt());
 		assertFalse(bag.isFull());
 		bag.add("spy");
@@ -60,7 +60,7 @@ class BagTest {
 
 	@Test
 	void aClickPutsOneInAndTakesItOutAgain() {
-		Bag bag = bag(7);
+		Bag bag = bag(7, List.of());
 		bag.click(character("chef"));
 		assertEquals(1, bag.count("chef"));
 		bag.click(character("chef"));
@@ -69,12 +69,54 @@ class BagTest {
 	}
 
 	@Test
+	void oneThatCanBeThereMoreOftenGoesInOnceMoreWithEveryClick() {
+		Bag bag = bag(7, List.of());
+		for (int i = 0; i < 3; i++) {
+			bag.click(character("villageidiot"));
+		}
+		bag.click(character("legion"));
+		bag.click(character("legion"));
+		assertEquals(3, bag.count("villageidiot"));
+		assertEquals(2, bag.count("legion"));
+		assertEquals(3, bag.count(TOWNSFOLK));
+		assertEquals(List.of("villageidiot", "villageidiot", "villageidiot", "legion", "legion"), bag.ids());
+		bag.takeOut("villageidiot");
+		assertEquals(2, bag.count("villageidiot"));
+		bag.takeOut("chef");
+		assertEquals(4, bag.ids().size(), "there was none to take out");
+	}
+
+	@Test
+	void withTheAtheistOrThePopeAnyCanAndWithoutThemItComesOut() {
+		Bag bag = bag(7, List.of(), "chef", "atheist");
+		bag.click(character("chef"));
+		bag.click(character("saint"));
+		bag.click(character("saint"));
+		assertEquals(2, bag.count("chef"));
+		assertEquals(2, bag.count("saint"));
+		bag.click(character("atheist"));
+		assertEquals(2, bag.count("atheist"), "even the Atheist");
+		bag.takeOut("atheist");
+		bag.takeOut("atheist");
+		assertFalse(bag.canRepeat(character("chef")));
+		bag.click(character("chef"));
+		assertEquals(0, bag.count("chef"), "both of them");
+
+		Bag withThePope = bag(7, characters("pope"), "chef");
+		withThePope.click(character("chef"));
+		withThePope.click(character("poisoner"));
+		withThePope.click(character("poisoner"));
+		assertEquals(2, withThePope.count("chef"));
+		assertEquals(2, withThePope.count("poisoner"));
+	}
+
+	@Test
 	void aRandomSetHasTheRightNumbersWhateverComesUp() {
 		HashSet<String> cameUp = new HashSet<>();
 		Random random = new Random(1);
 		for (int players = 5; players <= 15; players++) {
 			for (int time = 0; time < 60; time++) {
-				Bag bag = bag(players);
+				Bag bag = bag(players, List.of());
 				bag.shuffle(random);
 				String what = players + " players, time " + time + ": " + bag.ids();
 				assertTrue(bag.isFull(), what);
@@ -93,7 +135,7 @@ class BagTest {
 	@Test
 	void aTableOfTheWrongSizeGetsNoRandomSet() {
 		for (int players : new int[] {0, 4, 16}) {
-			Bag bag = bag(players);
+			Bag bag = bag(players, List.of());
 			bag.shuffle(new Random(1));
 			assertEquals(List.of(), bag.ids(), players + " players");
 		}
@@ -102,12 +144,12 @@ class BagTest {
 	@Test
 	void moreTownsfolkMakeUpForTooFewOfAnotherType() {
 		List<RoleDefinition> few = characters("chef", "empath", "washerwoman", "librarian", "investigator", "monk", "soldier", "baron", "imp");
-		Bag bag = new Bag(few, Abilities.outsidersAdded(few), 8);
+		Bag bag = new Bag(few, List.of(), Abilities.outsidersAdded(few), 8);
 		bag.shuffle(new Random(1));
 		assertTrue(bag.isFull());
 		assertEquals(0, bag.count(OUTSIDER));
 		assertEquals(6, bag.count(TOWNSFOLK));
-		Bag tooFew = new Bag(few, Abilities.outsidersAdded(few), 12);
+		Bag tooFew = new Bag(few, List.of(), Abilities.outsidersAdded(few), 12);
 		tooFew.shuffle(new Random(1));
 		assertFalse(tooFew.isFull());
 	}

@@ -350,6 +350,8 @@ class OfficialNightTest {
 		assertEquals(List.of("Spy", "Recluse"), Caveats.of(t.game(), t.seat(3)));
 		t.game().kill(4, DeathCause.NIGHT_KILL);
 		assertFalse(Caveats.of(t.game(), t.seat(1)).stream().anyMatch(c -> c.contains("Spy")), "a dead Spy registers no more");
+		Table legion = Table.of("chef", "legion", "legion", "legion", "empath").start();
+		assertEquals(List.of("Legion"), Caveats.of(legion.game(), legion.seat(1)), "each is a Minion too, to whoever asks");
 	}
 
 	@Test

@@ -20,6 +20,9 @@ import java.util.stream.Stream;
  * effects. They only ever suggest the change; the Storyteller applies it.
  */
 final class ActionAbilities {
+	/** By their jinx, the Pit-Hag can always make one more. */
+	private static final String VILLAGE_IDIOT = "villageidiot";
+
 	private ActionAbilities() {
 	}
 
@@ -629,7 +632,7 @@ final class ActionAbilities {
 		};
 	}
 
-	/** Pit-Hag: a player becomes a character that isn't in play. Telling them is the next suggestion. */
+	/** Pit-Hag: a player becomes a character that isn't in play (or a Village Idiot). Telling them is the next suggestion. */
 	static Ability transform(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
 		return new Ability() {
@@ -655,7 +658,7 @@ final class ActionAbilities {
 				}
 				boolean inPlay = Stream.concat(ctx.game().seats().stream().filter(Seat::hasRole).map(ctx.game()::characterOf), ctx.game().nobodys().stream())
 					.anyMatch(role -> role.id().equals(chosen.id()));
-				if (inPlay) {
+				if (inPlay && !chosen.id().equals(VILLAGE_IDIOT)) {
 					return ctx.effect("The " + chosen.name() + " is in play; nothing would happen.");
 				}
 				ctx.suggest(target.name() + " becomes the " + chosen.name(), new Suggestion.ChangeCharacter(target.id(), chosen, false, true));

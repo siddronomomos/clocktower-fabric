@@ -11,13 +11,14 @@ import java.util.Optional;
  * A reminder is a few words, not a rule: the Storyteller knows what poisoned means.
  *
  * <p>It looks at the player's own state (poisoned, drunk, the Marionette) and at characters in play that bend
- * information: the Vortox, the Spy and the Recluse, named and no more. Who else is really what is the Storyteller's to
- * remember. It knows the official characters by their ids.
+ * information: the Vortox, the Spy, the Recluse and Legion, named and no more. Who else is really what is the
+ * Storyteller's to remember. It knows the official characters by their ids.
  */
 public final class Caveats {
 	static final String VORTOX = "vortox";
 	static final String SPY = "spy";
 	static final String RECLUSE = "recluse";
+	private static final String LEGION = "legion";
 
 	private Caveats() {
 	}
@@ -31,11 +32,9 @@ public final class Caveats {
 		if (game.characterOf(seat).type() == CharacterType.TOWNSFOLK && alive(game, VORTOX).isPresent()) {
 			out.add("Vortox");
 		}
-		if (alive(game, SPY).filter(spy -> spy.id() != seat.id()).isPresent()) {
-			out.add("Spy");
-		}
-		if (alive(game, RECLUSE).filter(recluse -> recluse.id() != seat.id()).isPresent()) {
-			out.add("Recluse");
+		// (Who may register as something they aren't.)
+		for (String id : List.of(SPY, RECLUSE, LEGION)) {
+			alive(game, id).filter(other -> other.id() != seat.id()).ifPresent(other -> out.add(other.trueRole().name()));
 		}
 		return out;
 	}

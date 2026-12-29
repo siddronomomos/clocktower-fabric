@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * What a few characters bring to the game's own tools, from the Storyteller's screen to everyone's: the box of characters
- * with some in it handed to nobody, and tokens everyone sees.
+ * with some in it twice or handed to nobody, and tokens everyone sees.
  */
 class SpecialFeaturesTest {
 	private SeatedGame t;
@@ -79,6 +79,24 @@ class SpecialFeaturesTest {
 		Bag bag = Gestures.bag(t.state(), Gestures.charactersOnTheTable(t.state()));
 		assertEquals(List.of("chef", "empath", "imp", "monk", "poisoner"), bag.ids().stream().sorted().toList());
 		assertFalse(bag.isFull());
+	}
+
+	@Test
+	void eachOfTwoDrunksGetsATokenOfTheirOwn(@TempDir Path dir) throws Exception {
+		t = SeatedGame.inSetup(ServerData.builtInOnly(), "tb", 7);
+		t.act(new Action.AddFabled("pope"));
+		t.act(new Action.DealChosen(List.of("chef", "empath", "monk", "mayor", "washerwoman", "drunk", "drunk", "poisoner", "imp")));
+		assertEquals(2, t.state().seats().stream().filter(seat -> !seat.tokens().isEmpty()).count());
+		assertEquals(List.of("chef", "drunk", "drunk", "empath", "imp", "mayor", "monk", "poisoner", "washerwoman"),
+			Gestures.charactersOnTheTable(t.state()).stream().sorted().toList(), "both are chosen when the box is opened again");
+		// Chosen by hand, there is one more of them; without the Pope the token goes from one to the other.
+		int townsfolk = t.state().seats().stream().filter(seat -> seat.tokens().isEmpty() && seat.character().type() == CharacterType.TOWNSFOLK)
+			.findFirst().orElseThrow().id();
+		t.act(new Action.Assign(townsfolk, "drunk"));
+		assertEquals(3, t.state().seats().stream().filter(seat -> !seat.tokens().isEmpty()).count());
+		t.act(new Action.RemoveFabled("pope"));
+		t.act(new Action.Assign(townsfolk, "drunk"));
+		assertEquals(List.of(townsfolk), t.state().seats().stream().filter(seat -> !seat.tokens().isEmpty()).map(Snapshot.Seat::id).toList());
 	}
 
 	@Test

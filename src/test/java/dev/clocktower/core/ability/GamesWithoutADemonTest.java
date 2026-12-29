@@ -7,6 +7,7 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.ReminderToken;
+import dev.clocktower.core.RuleWarning;
 import dev.clocktower.server.ServerData;
 import java.util.List;
 import java.util.Map;
@@ -160,6 +161,45 @@ class GamesWithoutADemonTest {
 		assertEquals(List.of(), t.game().nobodys());
 		assertTrue(NightOrder.tonight(t.game()).stream().noneMatch(line -> line.roleId().equals("lilmonsta")),
 			"they wake as who they believe they are");
+	}
+
+	@Test
+	void whoCanBeInAGameMoreThanOnceIsNoWarning() {
+		Table idiots = Table.of("villageidiot", "villageidiot", "villageidiot", "poisoner", "imp");
+		assertEquals(List.of(), idiots.game().startWarnings());
+		Table chefs = Table.of("chef", "chef", "washerwoman", "poisoner", "imp");
+		assertEquals(List.of("The character 'chef' is held by 2 players."), chefs.game().startWarnings());
+		chefs.game().addFabled(Table.role("pope"));
+		assertEquals(List.of(), chefs.game().startWarnings());
+		// With the Pope, one of them may be a bluff as well.
+		chefs.game().setDemonBluffs(List.of(Table.role("chef"), Table.role("monk"), Table.role("mayor")));
+		assertEquals(3, chefs.game().demonBluffs().size());
+	}
+
+	/** Several may have it: that makes it no better a bluff. */
+	@Test
+	void aVillageIdiotInPlayIsAnUnusualBluff() {
+		Table t = Table.of("villageidiot", "chef", "washerwoman", "poisoner", "imp");
+		assertEquals(List.of("Village Idiot is in play."), assertThrows(RuleWarning.class,
+			() -> t.game().setDemonBluffs(List.of(Table.role("villageidiot"), Table.role("monk"), Table.role("mayor")))).warnings());
+	}
+
+	/** The Drunk who thinks they are the Atheist changes nothing: there is a Demon, and one of each character. */
+	@Test
+	void onlyARealAtheistLetsAnyoneBeThereTwice() {
+		Table t = Table.amongAll("atheist", "chef", "chef", "poisoner", "imp");
+		assertFalse(t.game().startWarnings().contains("The character 'chef' is held by 2 players."));
+		t.game().makeSecretly(1, Table.role("drunk"));
+		assertTrue(t.game().startWarnings().contains("The character 'chef' is held by 2 players."));
+	}
+
+	/** Of two Drunks dealt, one may hold the very Atheist who makes two of them possible. */
+	@Test
+	void eachOfTheDrunksDealtKeepsATokenOfTheirOwn() {
+		Table t = Table.amongAll("atheist", "chef", "empath", "washerwoman", "librarian");
+		t.game().dealSecretly(Map.of(1, Table.role("drunk"), 2, Table.role("drunk")));
+		assertEquals(2, t.game().reminders().size());
+		assertTrue(t.game().isSecretlySomeoneElse(t.seat(1)) && t.game().isSecretlySomeoneElse(t.seat(2)));
 	}
 
 	// ------------------------------------------------------------ what is gone from the setup

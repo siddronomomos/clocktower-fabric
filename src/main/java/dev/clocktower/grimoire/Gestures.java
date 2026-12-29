@@ -11,6 +11,7 @@ import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -640,7 +641,7 @@ public final class Gestures {
 
 	/** The bag for this table, with these characters in it. */
 	public static Bag bag(Snapshot state, List<String> characters) {
-		Bag bag = new Bag(state.characters(), state.setupChanges(), playersToDealTo(state));
+		Bag bag = new Bag(state.characters(), state.fabled(), state.setupChanges(), playersToDealTo(state));
 		// (One that the script doesn't have any more is out of it.)
 		characters.stream().filter(id -> state.characters().stream().anyMatch(character -> character.id().equals(id))).forEach(bag::add);
 		return bag;
@@ -652,15 +653,21 @@ public final class Gestures {
 	}
 
 	/**
-	 * The characters that are on the table before the game, by id: those the players have, and those in the game that nobody
-	 * is handed (the Drunk, by its token; Lil' Monsta).
+	 * The characters that are on the table before the game, by id, each as often as it is there: those the players have,
+	 * and those in the game that nobody is handed (the Drunk, by its token; Lil' Monsta).
 	 */
 	public static List<String> charactersOnTheTable(Snapshot state) {
 		List<String> table = new ArrayList<>(state.seats().stream().map(Snapshot.Seat::character)
 			.filter(character -> character != null && !isATraveller(character)).map(Snapshot.Character::id).toList());
 		state.characters().stream().filter(character -> character.dealtInItsPlace().isPresent() && state.inPlay().contains(character.id())
-			&& !table.contains(character.id())).map(Snapshot.Character::id).toList().forEach(table::add);
+			&& !table.contains(character.id())).map(Snapshot.Character::id).toList()
+			.forEach(id -> table.addAll(Collections.nCopies(Math.max(1, seatsWithATokenOf(state, id)), id)));
 		return table;
+	}
+
+	/** How many players have a reminder token of this character: with the Pope there can be two Drunks. */
+	private static int seatsWithATokenOf(Snapshot state, String character) {
+		return (int) state.seats().stream().filter(seat -> seat.tokens().stream().anyMatch(token -> character.equals(token.source()))).count();
 	}
 
 	private static boolean isATraveller(Snapshot.Character character) {

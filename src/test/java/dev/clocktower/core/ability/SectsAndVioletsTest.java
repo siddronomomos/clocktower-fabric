@@ -243,6 +243,20 @@ class SectsAndVioletsTest {
 		assertEquals("Cerenovus (P2) chooses a good character; the Vortox isn't one.", evil.getMessage());
 	}
 
+	/** There can always be one more Village Idiot, their jinx says; Lil' Monsta is in play though no player has it. */
+	@Test
+	void thePitHagMakesOneMoreVillageIdiotButNoSecondLilMonsta() {
+		Table t = Table.of("villageidiot", "pithag", "dreamer", "monk", "oracle");
+		t.game().setNobodys(List.of(Table.role("lilmonsta")));
+		t.toNightTwo();
+		assertEquals(List.of("P3 becomes the Village Idiot"),
+			texts(t.runner().resolveNight(2, List.of(3), List.of(Table.role("villageidiot")), false)));
+		t.next().next();
+		AbilityResult inPlay = t.runner().resolveNight(2, List.of(3), List.of(Table.role("lilmonsta")), false);
+		assertEquals(List.of(), texts(inPlay));
+		assertEquals("Pit-Hag (P2): The Lil' Monsta is in play; nothing would happen.", inPlay.storytellerNote());
+	}
+
 	/** Whoever is made someone else is that from now on, whatever a token beside them said they really were. */
 	@Test
 	void whoeverThePitHagMakesSomeoneElseIsNoLongerTheDrunk() {

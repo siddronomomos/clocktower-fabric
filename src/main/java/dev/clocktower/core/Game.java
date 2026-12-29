@@ -271,7 +271,8 @@ public final class Game {
 			if (bluff.type() != CharacterType.TOWNSFOLK && bluff.type() != CharacterType.OUTSIDER) {
 				warnings.add(bluff.name() + " is not a good character; bluffs are normally good.");
 			}
-			if (inPlay.contains(bluff.id())) {
+			// (With the Pope a character in play may be a bluff as well.)
+			if (inPlay.contains(bluff.id()) && fabled.stream().noneMatch(npc -> npc.has(SpecialFeature.Kind.MORE_THAN_ONE_GOOD))) {
 				warnings.add(bluff.name() + " is in play.");
 			}
 		}
@@ -436,7 +437,7 @@ public final class Game {
 					+ ". This is fine only if a character in play changes the setup.");
 			}
 		}
-		seats.stream().collect(Collectors.groupingBy(s -> s.trueRole().id(), Collectors.counting()))
+		seats.stream().filter(seat -> !canRepeat(seat.trueRole())).collect(Collectors.groupingBy(s -> s.trueRole().id(), Collectors.counting()))
 			.forEach((id, count) -> {
 				if (count > 1) {
 					warnings.add("The character '" + id + "' is held by " + count + " players.");
@@ -461,6 +462,11 @@ public final class Game {
 			}
 		}
 		return List.copyOf(warnings);
+	}
+
+	/** Whether a character can be in this game more than once, with who else is in it ({@link Bag#canRepeat}). */
+	private boolean canRepeat(RoleDefinition role) {
+		return Bag.canRepeat(role, Stream.concat(seats.stream().filter(Seat::hasRole).map(this::characterOf), fabled.stream()).toList());
 	}
 
 	// ---------------------------------------------------------- players
@@ -715,13 +721,17 @@ public final class Game {
 	/**
 	 * Puts the reminder token of a character a player isn't to know they are (the Drunk, the Marionette) beside a seat,
 	 * saying what that character's own token says. The token breaks their ability, and they keep the character they hold.
-	 * Any other token of that character goes, however it was placed: there is one at a time.
+	 * Any other token of that character goes, however it was placed: there is one at a time, unless the character can be
+	 * in the game more than once.
 	 */
 	public ReminderToken makeSecretly(int seatId, RoleDefinition role) {
 		// The new token goes down first: if it is refused, the old one is still there.
+		boolean alone = !canRepeat(role);
 		ReminderToken token = placeSecretly(seatId, role);
-		tokens.stream().filter(older -> older.id() != token.id() && older.sourceRoleId().equals(role.id())).map(ReminderToken::id).toList()
-			.forEach(this::removeReminder);
+		if (alone) {
+			tokens.stream().filter(older -> older.id() != token.id() && older.sourceRoleId().equals(role.id())).map(ReminderToken::id).toList()
+				.forEach(this::removeReminder);
+		}
 		return token;
 	}
 

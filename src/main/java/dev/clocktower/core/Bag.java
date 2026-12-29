@@ -1,6 +1,7 @@
 package dev.clocktower.core;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,8 +13,9 @@ import java.util.Set;
  * The bag: the characters chosen for a game, before they are passed out, and how many of each type a game of this size
  * has beside them.
  *
- * <p>One that is handed to nobody can be chosen too, and then one more is dealt in its place
- * ({@link Featured#dealtInItsPlace}).
+ * <p>A character is in it once, or more often where its own special feature or another's allows it: the Village Idiot and
+ * Legion; any good character with the Atheist. One that is handed to nobody can be chosen too, and then one more is
+ * dealt in its place ({@link Featured#dealtInItsPlace}).
  */
 public final class Bag {
 	/** With one of these the numbers are never the usual ones: no evil at all, or most players Legion. Only the Storyteller chooses them. */
@@ -23,6 +25,7 @@ public final class Bag {
 		CharacterType.TOWNSFOLK);
 
 	private final List<? extends Featured> characters;
+	private final List<? extends Featured> npcs;
 	private final Map<String, Integer> outsiders;
 	private final int players;
 	private final Map<String, Integer> chosen = new LinkedHashMap<>();
@@ -31,14 +34,35 @@ public final class Bag {
 	 * An empty bag.
 	 *
 	 * @param characters the characters there are to choose from
+	 * @param npcs       the Fabled and Loric in the game
 	 * @param outsiders  how many more Outsiders a character makes the game have, in place of as many Townsfolk (below 0:
 	 *                   fewer), by its id; the others are left out
 	 * @param players    how many there are to be dealt a character
 	 */
-	public Bag(List<? extends Featured> characters, Map<String, Integer> outsiders, int players) {
+	public Bag(List<? extends Featured> characters, List<? extends Featured> npcs, Map<String, Integer> outsiders, int players) {
 		this.characters = characters;
+		this.npcs = npcs;
 		this.outsiders = outsiders;
 		this.players = players;
+	}
+
+	/**
+	 * Whether a character can be in a game more than once, beside these others: by its own doing (the Village Idiot), or by
+	 * that of one of them (the Atheist, the Pope).
+	 */
+	public static boolean canRepeat(Featured character, Collection<? extends Featured> others) {
+		SpecialFeature.Kind all = switch (character.type()) {
+			case TOWNSFOLK, OUTSIDER -> SpecialFeature.Kind.MORE_THAN_ONE_GOOD;
+			default -> SpecialFeature.Kind.MORE_THAN_ONE_EVIL;
+		};
+		return character.has(SpecialFeature.Kind.MORE_THAN_ONE) || others.stream().anyMatch(other -> other.has(all));
+	}
+
+	/** Whether this one can be in the bag more than once, with what else is in it and the Fabled and Loric in the game. */
+	public boolean canRepeat(Featured character) {
+		List<Featured> others = new ArrayList<>(npcs);
+		characters.stream().filter(other -> count(other.id()) > 0).forEach(others::add);
+		return canRepeat(character, others);
 	}
 
 	/** How often a character is in it. */
@@ -63,9 +87,11 @@ public final class Bag {
 		chosen.computeIfPresent(id, (key, count) -> count > 1 ? count - 1 : null);
 	}
 
-	/** A click on a character: it goes in, or comes out again. */
+	/** A click on a character: one more goes in, or one that is in it and can't be more than once comes out again. */
 	public void click(Featured character) {
-		if (chosen.remove(character.id()) == null) {
+		if (count(character.id()) > 0 && !canRepeat(character)) {
+			chosen.remove(character.id());
+		} else {
 			add(character.id());
 		}
 	}

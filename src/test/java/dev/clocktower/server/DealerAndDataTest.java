@@ -186,6 +186,19 @@ class DealerAndDataTest {
 		}
 	}
 
+	/** With the Pope there can be two: each has a token of their own, on another player. */
+	@Test
+	void twoMarionettesAreTwoPlayers() {
+		for (int seed = 0; seed < 200; seed++) {
+			Game game = seated(7);
+			game.addFabled(characters("pope").getFirst());
+			Dealer.Deal deal = Dealer.dealChosen(game, new Random(seed), characters("empath", "chef", "washerwoman", "investigator", "librarian",
+				"poisoner", "marionette", "marionette", "imp"));
+			assertEquals(List.of("marionette", "marionette"), deal.secretly().values().stream().map(RoleDefinition::id).toList());
+			deal.secretly().keySet().forEach(seat -> assertEquals(Team.GOOD, deal.characters().get(seat).type().defaultTeam()));
+		}
+	}
+
 	/** With nobody evil the Atheist is to be true; with evil in the game nobody can be the Atheist but the Drunk, or the Marionette. */
 	@Test
 	void theDrunkHoldsTheAtheistOnlyInAGameWithEvilInIt() {
