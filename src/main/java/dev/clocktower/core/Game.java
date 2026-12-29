@@ -1440,7 +1440,7 @@ public final class Game {
 		VoteResult.Outcome outcome;
 
 		currentVote = null;
-		vote.close(votes, threshold);
+		vote.close(votes, threshold, voter -> isTheDemon(seat(voter)));
 
 		if (vote.kind() == Nomination.Kind.EXECUTION) {
 			for (int voterId : vote.raisedHands()) {
@@ -1487,7 +1487,8 @@ public final class Game {
 		Nomination vote = requireVoteInProgress();
 		int threshold = currentThreshold();
 		currentVote = null;
-		vote.close(0, threshold);
+		// (Nobody has voted in it.)
+		vote.close(0, threshold, voter -> false);
 		announce("The vote is cancelled.");
 	}
 

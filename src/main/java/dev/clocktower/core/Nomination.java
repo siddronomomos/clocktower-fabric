@@ -3,6 +3,7 @@ package dev.clocktower.core;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * One nomination and its vote. An {@link Kind#EXECUTION} nomination can put the
@@ -21,6 +22,7 @@ public final class Nomination {
 	private final int day;
 	private final Set<Integer> raisedHands = new LinkedHashSet<>();
 	private final Set<Integer> lockedHands = new LinkedHashSet<>();
+	private final Set<Integer> demonsVotes = new LinkedHashSet<>();
 	private int voteCount;
 	private int threshold;
 
@@ -66,6 +68,14 @@ public final class Nomination {
 		return lockedHands.contains(seatId);
 	}
 
+	/**
+	 * Whoever had their hand raised and was a Demon as the vote closed. (By the night somebody else may be the Demon: Lil'
+	 * Monsta has a new babysitter before the Flowergirl learns whether the Demon voted.)
+	 */
+	public Set<Integer> demonsVotes() {
+		return Collections.unmodifiableSet(demonsVotes);
+	}
+
 	/** Final number of votes; only meaningful once closed. */
 	public int voteCount() {
 		return voteCount;
@@ -88,8 +98,9 @@ public final class Nomination {
 		lockedHands.add(seatId);
 	}
 
-	void close(int voteCount, int threshold) {
+	void close(int voteCount, int threshold, Predicate<Integer> isADemon) {
 		this.voteCount = voteCount;
 		this.threshold = threshold;
+		raisedHands.stream().filter(isADemon).forEach(demonsVotes::add);
 	}
 }

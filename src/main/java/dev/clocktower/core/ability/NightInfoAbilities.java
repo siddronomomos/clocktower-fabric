@@ -251,6 +251,11 @@ final class NightInfoAbilities {
 		};
 	}
 
+	/** Today's nominations: a call for an exile is none, and the hands up for one are no votes. */
+	private static List<Nomination> forExecutionToday(AbilityContext ctx) {
+		return ctx.game().nominationsToday().stream().filter(nomination -> nomination.kind() == Nomination.Kind.EXECUTION).toList();
+	}
+
 	/** Flowergirl: whether a Demon voted today. */
 	static Ability demonVoted(Abilities.Settings s) {
 		Abilities.Nights nights = s.nights();
@@ -265,9 +270,9 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				List<String> voters = new ArrayList<>();
-				for (Nomination nomination : ctx.game().nominationsToday()) {
-					for (int voter : nomination.raisedHands()) {
-						ctx.game().findSeat(voter).filter(ctx.game()::isTheDemon).ifPresent(seat -> {
+				for (Nomination nomination : forExecutionToday(ctx)) {
+					for (int voter : nomination.demonsVotes()) {
+						ctx.game().findSeat(voter).ifPresent(seat -> {
 							if (!voters.contains(seat.name())) {
 								voters.add(seat.name());
 							}
@@ -294,7 +299,7 @@ final class NightInfoAbilities {
 			@Override
 			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
 				List<String> nominators = new ArrayList<>();
-				for (Nomination nomination : ctx.game().nominationsToday()) {
+				for (Nomination nomination : forExecutionToday(ctx)) {
 					ctx.game().findSeat(nomination.nominatorSeatId()).filter(seat -> isMinion(ctx, seat)).ifPresent(seat -> {
 						if (!nominators.contains(seat.name())) {
 							nominators.add(seat.name());

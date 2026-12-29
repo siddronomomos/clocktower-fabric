@@ -60,6 +60,43 @@ class SectsAndVioletsTest {
 		assertFalse(t.runner().wakeTonight(1).wakes(), "that was their night");
 	}
 
+	// ------------------------------------------------------------ Flowergirl
+
+	/** (Lil' Monsta has a new babysitter by the time she wakes.) */
+	@Test
+	void theFlowergirlLearnsWhetherWhoeverWasTheDemonThenVoted() {
+		for (boolean voted : new boolean[] {true, false}) {
+			Table t = Table.amongAll("flowergirl", "witch", "dreamer", "cerenovus", "oracle", "sage", "clockmaker");
+			t.game().setNobodys(List.of(Table.role("lilmonsta")));
+			t.start();
+			t.put("lilmonsta", "Is The Demon", 2);
+			t.next();
+			t.game().nominate(3, 5);
+			t.game().setHand(voted ? 2 : 4, true);
+			t.game().closeVote();
+			t.next();
+			t.put("lilmonsta", "Is The Demon", 4);
+			assertEquals(voted ? "Yes: the Demon voted today (P2)." : "No: the Demon didn't vote today.", t.night(1).suggestedInfo());
+		}
+	}
+
+	/** Hands for an exile are no votes, and calling for one is no nomination; and in a vote that is cancelled nobody has voted. */
+	@Test
+	void neitherAnExileNorACancelledVoteIsToldOfAtNight() {
+		Table t = Table.amongAll("flowergirl", "witch", "towncrier", "cerenovus", "oracle", "sage", "vortox");
+		t.game().addTraveller("uuid-8", "P8", Table.role("thief"), Team.GOOD);
+		t.start().next();
+		t.game().callForExile(2, 8);
+		t.game().setHand(7, true);
+		t.game().closeVote();
+		t.game().nominate(1, 5);
+		t.game().setHand(7, true);
+		t.game().cancelVote();
+		t.next();
+		assertEquals("No: the Demon didn't vote today.", t.night(1).suggestedInfo());
+		assertEquals("No: no Minion nominated today.", t.night(3).suggestedInfo());
+	}
+
 	// ------------------------------------------------------------ Witch
 
 	@Test
