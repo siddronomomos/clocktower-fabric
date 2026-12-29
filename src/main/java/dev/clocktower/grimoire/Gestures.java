@@ -286,7 +286,7 @@ public final class Gestures {
 			return new SeatClick(new Does.SendAndPutDown(new Action.Nominate(up, id)),
 				List.of("Click: " + name(state.seats(), up) + " nominates " + seat.name(), REST), Offer.HAND);
 		}
-		if (prompt != null && prompt.automatic() && prompt.max() > 0) {
+		if (prompt != null && prompt.automatic() && prompt.max() > 0 && !prompt.yesOrNo()) {
 			List<Integer> picks = new ArrayList<>(held.picks());
 			if (picks.remove(Integer.valueOf(id))) {
 				return new SeatClick(new Does.Picks(picks), List.of("Click: unpick them", REST), Offer.NONE);

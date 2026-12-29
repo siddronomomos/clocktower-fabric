@@ -328,7 +328,7 @@ final class NightHelper {
 		if (ability.isEmpty()) {
 			// (What the night sheet says about it is on the message to them and in the night tabs; it isn't repeated here.)
 			Snapshot.Prompt byHand = new Snapshot.Prompt(seat.id(), seat.name() + (shown == null ? "" : " (" + shown.name() + ")"), "By hand",
-				0, 0, true, false, 0, false, warnings);
+				0, 0, true, false, 0, false, warnings, false);
 			if (noStep) {
 				return byHand;
 			}
@@ -381,6 +381,10 @@ final class NightHelper {
 		}
 	}
 
+	/** The two answers to a question that is a yes or a no, as they are on the cards. */
+	private static final String YES = "Yes";
+	private static final String NO = "No";
+
 	/**
 	 * A player has answered the Storyteller. The players (and the character) their ability asks for, answered while the
 	 * prompt open is theirs, are worked out at once: the Storyteller sees the result, and still decides what is told and
@@ -390,6 +394,15 @@ final class NightHelper {
 		Snapshot.Prompt open = prompt;
 		if (open == null || open.seat() != seat.id() || !open.automatic() || !open.ask() || !open.needsChoice()
 			|| !game.phase().isNight()) {
+			return;
+		}
+		if (open.yesOrNo()) {
+			// (Both at once is neither.)
+			List<String> said = shown.stream().filter(s -> s.kind() == PieceKind.WORD && (s.label().equals(YES) || s.label().equals(NO)))
+				.map(Shown::label).distinct().toList();
+			if (said.size() == 1) {
+				workOut(seat, said.getFirst().equals(YES) ? List.of(seat.id()) : List.of(), List.of(), true);
+			}
 			return;
 		}
 		List<Integer> chosen = shown.stream().filter(s -> s.kind() == PieceKind.PLAYER).map(s -> Integer.parseInt(s.value())).toList();
@@ -491,7 +504,7 @@ final class NightHelper {
 	/** The prompt the Storyteller has open for an ability the mod runs. */
 	private static Snapshot.Prompt prompt(int seatId, AbilityPrompt p, List<String> warnings) {
 		return new Snapshot.Prompt(seatId, p.label(), p.instruction(), p.minTargets(), p.maxTargets(), p.allowSelf(), true,
-			p.characters(), !p.byStoryteller(), warnings);
+			p.characters(), !p.byStoryteller(), warnings, p.yesOrNo());
 	}
 
 	// ======================================================= who is awake, and what was sent

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PieceKind;
@@ -682,6 +683,47 @@ class NightButtonsTest {
 		assertNull(night.space());
 		t.act(((Press.Send) night.step().rows().getFirst().onRight()).action());
 		assertTrue(t.state().nightSheet().stream().noneMatch(step -> step.current() && step.label().equals("Lil' Monsta")));
+	}
+
+	/** A choice that is a yes or a no (the Organ Grinder's): asked with the question on the card, or clicked as the Storyteller has it from them. */
+	@Test
+	void aYesOrANoIsAskedAndClicked() {
+		Table t = Nights.seated("tb", "washerwoman", "organgrinder", "chef", "monk", "imp");
+		t.turnTo(2);
+		NightButtons night = buttons(t);
+		assertEquals("Drunk until dusk?", night.step().prompt().instruction());
+		assertEquals(List.of("[Ask]* [Message…]", "[Yes] [No]", "[Go to them] [Skip]"), read(night.step()));
+		Action ask = Action.SendMessage.to(2, Action.Card.of(InfoCard.MAKE_A_CHOICE, Action.CardItem.word("Drunk until dusk?")));
+		assertEquals(send(ask), night.space());
+		t.act(ask);
+		night = buttons(t);
+		assertEquals(List.of("[Ask again] [Message…]", "[Yes] [No]", "[Go to them] [Skip]"), read(night.step()));
+		assertTrue(night.step().awaited());
+		assertNull(night.space());
+		// Clicking players does nothing: there is nobody to pick.
+		assertEquals(new Gestures.Does.PickUp(3),
+			Gestures.seatClick(t.state(), Snapshot.Role.STORYTELLER, Nights.seat(t.state(), 3), new Gestures.Held(null, null, List.of()), false, false, false).does());
+
+		t.answer(2, Action.CardItem.word("Yes"));
+		NightButtons.ToApply drunk = buttons(t).toApply().getFirst();
+		assertEquals("Place \"Drunk\" on TheOneAndOnly (until dusk)", drunk.suggestion().text());
+		assertTrue(t.state().nightSheet().stream().filter(step -> step.seat() == 2).allMatch(Snapshot.SheetStep::done));
+		t.act(((Press.Send) drunk.row().onLeft()).action());
+		assertEquals(List.of("Drunk"), Nights.seat(t.state(), 2).tokens().stream().map(Snapshot.Token::label).toList());
+
+		// It is a new night, and a new question; a no changes nothing.
+		t.act(new Action.Next());
+		t.act(new Action.Next());
+		assertEquals("It's dusk: remove the tokens that last until dusk: \"Drunk\" on TheOneAndOnly", buttons(t).toApply().getFirst().suggestion().text());
+		t.act(((Press.Send) buttons(t).toApply().getFirst().row().onLeft()).action());
+		assertEquals(List.of(), Nights.seat(t.state(), 2).tokens());
+		t.turnTo(2);
+		t.act(ask);
+		t.answer(2, Action.CardItem.word("Yes"), Action.CardItem.word("No"));
+		assertEquals(List.of("[Ask]* [Message…]", "[Yes] [No]", "[Go to them] [Skip]"), read(buttons(t).step()), "both is neither: they are asked once more");
+		t.act(((Press.Send) buttons(t).step().rows().get(1).onRight()).action());
+		assertEquals(List.of(), t.state().suggestions());
+		assertTrue(t.state().nightSheet().stream().filter(step -> step.seat() == 2).allMatch(Snapshot.SheetStep::done));
 	}
 
 	/** Once the Grimoire is shown there is no taking it back: with something in gold over it, showing it takes a click. */

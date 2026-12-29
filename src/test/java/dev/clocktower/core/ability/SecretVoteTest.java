@@ -245,6 +245,17 @@ class SecretVoteTest {
 		assertTrue(seemsToHaveTheirVote(2), "it isn't taken from them at dusk");
 	}
 
+	/** Asked each night whether they are to be drunk until dusk: the Storyteller reads what they said, whether it does anything or not. */
+	@Test
+	void theirNoIsWrittenDownToo() {
+		t.next();
+		game.drainOutbox();
+		assertEquals(List.of(), t.night(6).suggestions());
+		assertEquals(List.of("Organ Grinder (P6): no."), said(Audience.Kind.STORYTELLER));
+		assertEquals(List.of("Place \"Drunk\" on P6 (until dusk)"), t.night(6, 6).suggestions().stream().map(Suggestion::text).toList());
+		assertEquals(List.of("Organ Grinder (P6): P6 would be drunk until dusk."), said(Audience.Kind.STORYTELLER));
+	}
+
 	/** The Minstrel's token lies beside the Minstrel, and everyone else is drunk, the Organ Grinder too. */
 	@Test
 	void whileAMinstrelHasEveryoneDrunkTheVotesAreOpen() {

@@ -318,6 +318,9 @@ public final class AbilityRunner implements GameListener {
 		List<Seat> targets = new ArrayList<>(ids.size());
 		for (int id : ids) {
 			Seat target = game.seat(id);
+			if (prompt.yesOrNo() && target.id() != actor.id()) {
+				throw new GameRuleException(prompt.label() + " says yes or no.");
+			}
 			if (!prompt.allowSelf() && target.id() == actor.id()) {
 				all.add(prompt.label() + " normally can't choose themselves.");
 			}

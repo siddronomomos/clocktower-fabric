@@ -342,6 +342,8 @@ nothing changes in your grimoire, unless you press a button for it.
     Lunatic, but not with that Magician about (*Without Bob (Marionette)*); a Minion of the good team, or one who hasn't
     been told what they are, isn't told (*Not Eve (not told yet)*). With fewer than three bluffs chosen, or with a Poppy
     Grower, Tor or Lil' Monsta, it says so first and waits for *Do it anyway*.
+  - **Someone who says yes or no** (the Organ Grinder: *Drunk until dusk?*): *Ask* shows them the question, and their
+    *Yes* or *No* is taken as it; or press *Yes* or *No* yourself.
   - **Lil' Monsta** has a step and no player: *Message…* is to the Minions, who wake for it. Its *Is The Demon* token
     goes beside whoever they choose.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.

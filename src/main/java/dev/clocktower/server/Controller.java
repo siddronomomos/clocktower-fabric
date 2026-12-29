@@ -1285,7 +1285,7 @@ public final class Controller {
 				: (p.max() == 0 ? "Choose" : "Choose " + (p.min() == p.max() ? p.min() : p.min() + "-" + p.max())
 				+ " player" + (p.max() == 1 ? "" : "s") + (p.allowSelf() ? "" : " (not themselves)"))
 				+ (p.characters() == 0 ? "" : p.max() == 0 ? " a character" : " and a character") + ".";
-			reply(actor, Line.Kind.STORYTELLER, p.label() + ": " + (p.instruction().isEmpty() ? "" : p.instruction() + ". ") + choose);
+			reply(actor, Line.Kind.STORYTELLER, p.label() + ": " + (p.yesOrNo() ? p.instruction() : (p.instruction().isEmpty() ? "" : p.instruction() + ". ") + choose));
 			p.warnings().forEach(w -> reply(actor, Line.Kind.WARNING, w));
 		});
 	}

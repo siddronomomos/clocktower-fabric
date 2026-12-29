@@ -226,17 +226,17 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 			return new Own(new Step(on, null, prompt, false, null,
 				List.of(new Row("Work it out", work, "Message…", message, first), goOrSkip)), work);
 		}
+		if (prompt.yesOrNo()) {
+			return yesOrNo(state, on, prompt, first, message, goOrSkip);
+		}
 		Press work = new Press.Send(new Action.WorkOut(seat, picked, character == null ? List.of() : List.of(character)));
 		int min = prompt.min();
 		// (Asked of the player, unless the choice is one the Storyteller enters: what a dead player chose aloud, say.)
 		boolean asks = prompt.ask();
 		Press ask = new Press.Send(Action.SendMessage.to(seat, Action.Card.of(min == 0 ? InfoCard.USE_YOUR_ABILITY : InfoCard.MAKE_A_CHOICE)));
-		List<Snapshot.NightMessage> exchange = asks ? exchange(state, seat) : List.of();
-		Snapshot.NightMessage last = exchange.isEmpty() ? null : exchange.getLast();
+		Snapshot.NightMessage last = asks ? lastBetween(state, seat) : null;
 		boolean answered = last != null && last.from() == Snapshot.NightMessage.From.PLAYER;
-		// The last message to them tonight asks them something, and they haven't answered.
-		boolean awaited = last != null && !answered
-			&& last.cards().stream().anyMatch(card -> InfoCard.byId(card.card()).map(InfoCard::asks).orElse(false));
+		boolean awaited = isAwaited(last);
 		boolean ready = (prompt.max() == 0 || picked.size() >= Math.max(1, min)) && (prompt.characters() == 0 || character != null);
 		String beside = min == 0 ? "Nobody" : "Message…";
 		Press onBeside = min == 0 ? work : message;
@@ -262,6 +262,34 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		}
 		rows.add(goOrSkip);
 		return new Own(new Step(on, null, prompt, awaited, answered ? last : null, rows), next);
+	}
+
+	/** The last message between the Storyteller and this player tonight; null for none. */
+	private static Snapshot.NightMessage lastBetween(Snapshot state, int seat) {
+		List<Snapshot.NightMessage> exchange = exchange(state, seat);
+		return exchange.isEmpty() ? null : exchange.getLast();
+	}
+
+	/** Whether it asks them something, and they haven't answered. */
+	private static boolean isAwaited(Snapshot.NightMessage last) {
+		return last != null && last.from() == Snapshot.NightMessage.From.STORYTELLER
+			&& last.cards().stream().anyMatch(card -> InfoCard.byId(card.card()).map(InfoCard::asks).orElse(false));
+	}
+
+	/**
+	 * A step whose choice is a yes or a no (the Organ Grinder's): the question goes on the card they are asked with, and
+	 * their answer is taken as it. Or the Storyteller has it from them, and clicks it.
+	 */
+	private static Own yesOrNo(Snapshot state, Snapshot.SheetStep on, Snapshot.Prompt prompt, boolean first, Press message, Row goOrSkip) {
+		int seat = prompt.seat();
+		Press ask = new Press.Send(Action.SendMessage.to(seat, Action.Card.of(InfoCard.MAKE_A_CHOICE, Action.CardItem.word(prompt.instruction()))));
+		Snapshot.NightMessage last = lastBetween(state, seat);
+		boolean awaited = isAwaited(last);
+		Row yesOrNo = new Row("Yes", new Press.Send(new Action.WorkOut(seat, List.of(seat), List.of())),
+			"No", new Press.Send(new Action.WorkOut(seat, List.of(), List.of())), false);
+		boolean answered = last != null && last.from() == Snapshot.NightMessage.From.PLAYER;
+		return new Own(new Step(on, null, prompt, awaited, answered ? last : null,
+			List.of(new Row(awaited ? "Ask again" : "Ask", ask, "Message…", message, first && !awaited), yesOrNo, goOrSkip)), awaited ? null : ask);
 	}
 
 	/**

@@ -358,8 +358,10 @@ final class StorytellerScreen extends GrimoireScreen {
 				if (chosenCharacter != null) {
 					chosen.add(characterName(chosenCharacter));
 				}
-				text(choiceLine(prompt.min(), prompt.max(), prompt.characters(), prompt.ask())
-					+ (chosen.isEmpty() ? "" : ": " + String.join(", ", chosen)), chosen.isEmpty() ? GREY : WHITE);
+				if (!prompt.yesOrNo()) {
+					text(choiceLine(prompt.min(), prompt.max(), prompt.characters(), prompt.ask())
+						+ (chosen.isEmpty() ? "" : ": " + String.join(", ", chosen)), chosen.isEmpty() ? GREY : WHITE);
+				}
 				if (step.reply() != null) {
 					text("Answered: " + step.reply().words(), WHITE);
 				} else if (step.awaited()) {

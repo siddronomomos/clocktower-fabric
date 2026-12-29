@@ -99,6 +99,8 @@ public final class Abilities {
 			new Param("outsiders", ParamType.INT, "0"), new Param("players", ParamType.INT, "1"), new Param("optional", ParamType.BOOL, "false"),
 			new Param("threeAfterNone", ParamType.BOOL, "false"), new Param("ifNobodyDiedToday", ParamType.BOOL, "false"),
 			new Param("looksDeadOnce", ParamType.BOOL, "false"), new Param("selfKillPasses", ParamType.BOOL, "false"));
+		kind("drunkByChoice", "Say yes or no: whether you are drunk until dusk.",
+			ActionAbilities::drunkByChoice, nights("each"));
 		kind("poisonKill", "Choose a player: they are poisoned. The player poisoned before dies, then is healthy.",
 			ActionAbilities::poisonKill, nights("each"));
 		kind("guessCharacter", "Choose a player and guess their character: if you guess wrong, you die.",

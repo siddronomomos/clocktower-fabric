@@ -738,6 +738,20 @@ class NightHelperTest {
 		assertTrue(step("character:1:courtier").done());
 	}
 
+	/** The Organ Grinder's yes or no is no choice of players: the Storyteller's chat has the question, and then what they said. */
+	@Test
+	void aYesOrANoReadsAsOneInTheStorytellersChat() {
+		begin("tb", "washerwoman", "organgrinder", "chef", "imp", "empath");
+		controller.handleAction(host, new Action.OpenPrompt(2));
+		assertEquals("Organ Grinder (Player2): Drunk until dusk?", chat.texts(host.id(), Line.Kind.STORYTELLER).getLast());
+		controller.handleAction(host, new Action.WorkOut(2, List.of(), List.of()));
+		assertEquals("Organ Grinder (Player2): no.", chat.texts(host.id(), Line.Kind.STORYTELLER).getLast());
+		controller.handleAction(host, new Action.OpenPrompt(2));
+		controller.handleAction(host, new Action.WorkOut(2, List.of(2), List.of()));
+		assertTrue(chat.texts(host.id(), Line.Kind.STORYTELLER).contains("Organ Grinder (Player2): Player2 would be drunk until dusk."));
+		assertEquals(List.of("Place \"Drunk\" on Player2 (until dusk)"), toApply());
+	}
+
 	@Test
 	void whatADeadMoonchildChoseIsTheStorytellersToEnter() {
 		bmrNightTwo("moonchild", "assassin", "chambermaid", "po", "pacifist");

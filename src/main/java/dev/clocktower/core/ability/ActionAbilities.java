@@ -170,6 +170,28 @@ final class ActionAbilities {
 		};
 	}
 
+	/** Organ Grinder: a yes or a no, each night, to being drunk until dusk. */
+	static Ability drunkByChoice(Abilities.Settings s) {
+		Abilities.Nights nights = s.nights();
+		return new Ability() {
+			@Override
+			public Optional<AbilityPrompt> nightPrompt(AbilityContext ctx, boolean firstNight) {
+				return nights.includes(firstNight) ? Optional.of(AbilityPrompt.yesOrNo(ctx.role().id(), ctx.label(), "Drunk until dusk?")) : Optional.empty();
+			}
+
+			@Override
+			public AbilityResult night(AbilityContext ctx, List<Seat> targets) {
+				if (targets.isEmpty()) {
+					return ctx.note("no.");
+				}
+				if (!ctx.broken()) {
+					ctx.suggestToken("Drunk", ctx.owner(), TokenEffect.DRUNK, AbilityContext.Expiry.DUSK);
+				}
+				return ctx.effect(ctx.owner().name() + " would be drunk until dusk.");
+			}
+		};
+	}
+
 	/**
 	 * The Demon's kill. One player a night, or {@code players} of them (the Shabaloth's two); with {@code optional}
 	 * they may choose nobody, and with {@code threeAfterNone} up to three the next time they choose (the Po); with

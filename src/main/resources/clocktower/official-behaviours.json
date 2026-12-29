@@ -69,5 +69,6 @@
   "shabaloth": {"kind": "demonKill", "players": "2"},
   "po": {"kind": "demonKill", "optional": "true", "threeAfterNone": "true"},
 
+  "organgrinder": {"kind": "drunkByChoice"},
   "vizier": {"kind": "safeByDay"}
 }

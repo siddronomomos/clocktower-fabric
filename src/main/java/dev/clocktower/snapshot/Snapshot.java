@@ -953,9 +953,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * @param automatic  whether the mod runs the ability; false for a character the Storyteller runs by hand
 	 * @param characters how many characters are chosen as well as the players (0 or 1)
 	 * @param ask        whether the choice is asked of the player; false where the Storyteller enters it themself
+	 * @param yesOrNo    whether it is a yes or a no: the player themself for a yes, nobody for a no
 	 */
 	record Prompt(int seat, String label, String instruction, int min, int max, boolean allowSelf, boolean automatic,
-	              int characters, boolean ask, List<String> warnings) {
+	              int characters, boolean ask, List<String> warnings, boolean yesOrNo) {
 		public Prompt {
 			warnings = copy(warnings);
 		}
