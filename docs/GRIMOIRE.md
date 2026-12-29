@@ -164,9 +164,10 @@ of it; once it is over they are told who babysits, and to close their eyes. Shou
 they are told again.
 
 **A Wraith opens its eyes itself**, so its step of the night is greyed (*on their own*). While they are open or half
-open, your grimoire has an eye on its token, and it sees what you show the others, and what they answer. When its
-ability doesn't work it is told, once a night, *You may not open your eyes.* (As night falls, only once the tokens that
-lasted until then are off.)
+open, your grimoire has an eye on its token, and it sees what you show the others, and what they answer. Each player who
+is shown something has one chance in ten of noticing, and you read it when one does: *[to Ann] You notice that Kat's
+eyes are open.* When its ability doesn't work it is told, once a night, *You may not open your eyes.* (As night falls,
+only once the tokens that lasted until then are off.)
 
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open, nobody pointing and no win waiting for you); **C** opens or closes the character sheet, **O** the night
@@ -516,7 +517,7 @@ have typed stays when the window changes size.
 - **If you are the Wraith**, three buttons under your table at night say how far your eyes are open: **Eyes closed**,
   **Half open** (you see who is shown something, and who answers) and **Open** (you read it too). It comes in the chat
   and in TEXT, which opens with your eyes; an eye at the right edge of the screen says that they are open. Meanwhile you
-  may whisper to anyone.
+  may whisper to anyone. Whoever is shown something may notice you.
 - **What you've been told:** your character, the cards and information the Storyteller has given you, and what you
   answered. New messages open the INFO panel (not while you point, or have your eyes open).
 

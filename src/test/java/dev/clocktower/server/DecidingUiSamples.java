@@ -133,7 +133,7 @@ class DecidingUiSamples {
 		write("g3-player-deciding-secret-mark-closed.json", t.chat(), t.player(1));
 	}
 
-	/** The Wraith's eyes, on its own screen and on the Storyteller's. */
+	/** The Wraith's eyes, on its own screen and on the Storyteller's, and whoever noticed them. */
 	@Test
 	void writeOpenEyes() throws IOException {
 		SeatedGame t = SeatedGame.of("tb", "washerwoman", "wraith", "chef", "monk", "imp", "empath", "slayer", "poisoner", "mayor");
@@ -144,7 +144,13 @@ class DecidingUiSamples {
 		t.act(Action.SendMessage.to(6, Action.Card.of(InfoCard.YOU_LEARN, Action.CardItem.word("1"))));
 		t.controller().handleAction(t.players().get(5), new Action.Answer(List.of(Action.CardItem.word("Got it"))));
 		write("g5-player-deciding-eyes-open-text.json", t.chat(), t.player(2));
+		for (int i = 0; i < 200 && ((Snapshot.Player) t.stateOf(3)).noticed().isEmpty(); i++) {
+			t.act(Action.SendMessage.to(3, Action.Card.of(InfoCard.YOU_LEARN, Action.CardItem.word(String.valueOf(i % 3)))));
+		}
+		assertFalse(((Snapshot.Player) t.stateOf(3)).noticed().isEmpty());
 		write("g6-storyteller-deciding-eyes.json", t.chat(), t.host().id());
+		write("g7-player-deciding-noticed-closed.json", t.chat(), t.player(3));
+		write("g8-player-deciding-noticed-mycards.json", t.chat(), t.player(3));
 		t.act(new Action.AddToken(2, "Poisoned", "poisoner"));
 		write("g9-player-deciding-eyes-refused.json", t.chat(), t.player(2));
 	}

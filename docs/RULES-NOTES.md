@@ -282,9 +282,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     a copy of the Grimoire, which told them the side. (`SeatLook`)
 66. **A character with no icon uses its type's icon**, then the generic one. (`IconPack.candidates`)
 67. **Every reminder token belongs to a character and shows its icon**, in its usual colours. A custom token belongs to
-    no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as
-    the physical token would on the table: making a token public reveals which character it comes from.
-    (`Icons.drawToken`, `Snapshots.tokens`)
+    no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as the
+    physical token would on the table: making a token public reveals which character it comes from. (The note a player
+    gets of eyes they have noticed, #97, is nobody's, and shows an open eye.) (`Icons.drawToken`, `Snapshots.tokens`)
 68. **The shows' figures are body models named for the part they play.** The executioner, the reaper and the angel
     are mannequins (drawn with the player model) in skins of the mod's own, named "Executioner.axe.dies", "ct.reaper",
     "ct.angel" ...; a soul is the player's own body model again, named "ct.soul" and drawn see-through by the mod; the
@@ -540,7 +540,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the night, it isn't to learn of it by its eyes shutting: they do at dawn, as everyone's. Nor is one that may not
     open them to learn by them that whoever did that to it (the Preacher, the Courtier, ...) has died tonight, or that
     the Preacher is drunk or poisoned: they stay shut until everyone knows of the death, or you take the token off by
-    hand. By their official jinx an Alchemist with this ability has none while a Wraith is in play. (`OpenEyes`,
+    hand. Whoever is shown something has one chance in ten of noticing, each for themself, and once a night. By their
+    official jinx an Alchemist with this ability has none while a Wraith is in play. (`OpenEyes`,
     `Game.worksAsFarAsTheyKnow`)
 98. **What the Preacher takes comes back** when the Preacher dies, or is drunk or poisoned: the *No Ability* token keeps
     a Minion from their ability only while the Preacher's own works. By their official jinxes a **Vizier** who has lost

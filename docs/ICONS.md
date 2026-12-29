@@ -24,8 +24,9 @@ Every icon is **16×16 pixel art, and only that**: there are no larger versions.
 ## Reminder tokens
 
 Every reminder token belongs to a character and shows **that character's icon**, in its usual colours (blue for
-Townsfolk and Outsiders, red for Minions and Demons). The tokens sit on the inner side of their player's seat, towards
-the middle of the circle, like tokens laid in a grimoire. Hover one to see its text and which character it belongs to.
+Townsfolk and Outsiders, red for Minions and Demons). (But for the note a player gets of eyes they have noticed: it is
+nobody's, and shows an open eye.) The tokens sit on the inner side of their player's seat, towards the middle of the
+circle, like tokens laid in a grimoire. Hover one to see its text and which character it belongs to.
 
 The faint purple **+** beside a player (see [GRIMOIRE.md](GRIMOIRE.md)) shows the tokens of the characters that matter:
 

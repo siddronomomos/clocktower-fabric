@@ -924,7 +924,7 @@ public final class Controller {
 			game.setKnownCharacters(id -> data.registry().find(id));
 			AbilityRunner runner = new AbilityRunner(game, random);
 			NightHelper helper = new NightHelper(game, runner, this::character);
-			OpenEyes eyes = new OpenEyes(game, this::tellAlone,
+			OpenEyes eyes = new OpenEyes(game, random, this::tellAlone, this::noteOpenEyes,
 				() -> runner.pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.RemoveTokens));
 			Session created = new Session(game, runner, actor.id(), actor.name(),
 				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks), helper,
@@ -1968,6 +1968,20 @@ public final class Controller {
 	private void tellAlone(Seat seat, String line) {
 		session.game.note(seat.id(), line);
 		playerUuid(seat).ifPresent(id -> messenger.send(id, Line.of(Line.Kind.PRIVATE, line)));
+	}
+
+	/** A note in a player's own grimoire beside whoever they noticed; what takes it away again. */
+	private Runnable noteOpenEyes(Seat player, Seat watcher) {
+		PlayerNotes notes = playerUuid(player).map(session::notesOf).orElse(null);
+		if (notes == null || notes.notes().size() >= PlayerNotes.MAX_NOTES) {
+			return () -> { };
+		}
+		int id = notes.add(watcher.id(), OpenEyes.NOTE, OpenEyes.PICTURE).id();
+		return () -> {
+			if (notes.notes().stream().anyMatch(note -> note.id() == id)) {
+				notes.remove(id);
+			}
+		};
 	}
 
 	/**

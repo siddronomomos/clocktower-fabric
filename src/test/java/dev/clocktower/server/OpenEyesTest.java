@@ -8,11 +8,12 @@ import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.snapshot.Snapshot;
+import dev.clocktower.snapshot.SnapshotJson;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** The Wraith: it opens its eyes at night, and sees what passes between the Storyteller and the others. */
+/** The Wraith: it opens its eyes at night, sees what passes between the Storyteller and the others, and may be noticed. */
 class OpenEyesTest {
 	private static final int WRAITH = 3;
 	private static final int POISONER = 6;
@@ -78,6 +79,10 @@ class OpenEyesTest {
 		apply("Place \"Poisoned\"");
 	}
 
+	private static List<String> notes(Snapshot own) {
+		return own.notes().stream().map(note -> note.seat() + " " + note.label()).toList();
+	}
+
 	@Test
 	void withOpenEyesItReadsWhatPasses() {
 		aNight();
@@ -125,6 +130,57 @@ class OpenEyesTest {
 		eyes(Eyes.OPEN);
 		show(1, "2");
 		assertTrue(t.chat().texts(t.host().id()).stream().noneMatch(line -> line.contains("is shown")));
+	}
+
+	/** Whoever is shown something may notice, once a night; the Storyteller reads that they did. */
+	@Test
+	void whoeverIsShownSomethingMayNotice() {
+		aNight();
+		eyes(Eyes.HALF);
+		String notices = "You notice that Papa's eyes are open.";
+		int shown = 0;
+		while (!t.chat().received(t.player(1), notices)) {
+			show(1, String.valueOf(++shown));
+			assertTrue(shown < 200, "one time in ten");
+		}
+		assertTrue(t.chat().received(t.host().id(), "[to Notch] " + notices));
+		assertEquals(List.of(notices), own(1).noticed());
+		assertEquals(List.of("3 Eyes open"), notes(own(1)), "a note of their own beside them");
+		assertEquals("eyes", own(1).notes().getFirst().source(), "with a picture of eyes");
+		assertFalse(SnapshotJson.write(own(1)).toLowerCase().contains("wraith"), "that they are open is all there was to notice");
+		assertEquals(List.of(), own(2).noticed(), "each for themself");
+		t.chat().clear();
+		for (int i = 0; i < 100; i++) {
+			show(1, "again");
+		}
+		assertFalse(t.chat().received(t.player(1), notices), "once a night");
+
+		t.next();
+		assertEquals(Phase.DAY, t.state().phase());
+		assertEquals(List.of(), notes(own(1)), "until dawn");
+		assertEquals(List.of(), own(1).noticed());
+		assertNull(own(WRAITH).eyes());
+	}
+
+	/** Nobody notices eyes that are closed, or by an answer of their own, or while they are away. */
+	@Test
+	void nobodyNoticesClosedEyes() {
+		aNight();
+		for (int i = 0; i < 100; i++) {
+			show(1, "0");
+		}
+		eyes(Eyes.OPEN);
+		for (int i = 0; i < 100; i++) {
+			answer(1, "Yes");
+		}
+		assertEquals(List.of(), own(1).noticed());
+		t.controller().playerLeft(t.player(2));
+		for (int i = 0; i < 100; i++) {
+			show(2, "0");
+		}
+		t.controller().playerJoined(t.player(2), "TheOneAndOnly");
+		assertEquals(List.of(), own(2).noticed());
+		assertEquals(List.of(), notes(own(2)));
 	}
 
 	@Test

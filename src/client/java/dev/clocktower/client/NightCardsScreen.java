@@ -30,6 +30,8 @@ import net.minecraft.network.chat.Component;
  */
 final class NightCardsScreen extends DraftScreen {
 	private static final int TOP = 20;
+	/** The line over the cards that says whose eyes they have noticed to be open. */
+	private static final int NOTICED_H = 9;
 	private static final int BETWEEN = 8;
 	private static final int PIECE_H = CardLook.BOX_H + 2;
 	private static final int LEAST_CARD_H = 34;
@@ -189,12 +191,13 @@ final class NightCardsScreen extends DraftScreen {
 	/** The row, from the top down to {@code bottom}: as many columns as fit, from the first one seen. */
 	private void addRow(List<NightMessage> messages, int bottom) {
 		// The card and what is under it share the height: the card gives way, but not to less than its words need.
-		int room = bottom - TOP;
+		int above = ClientState.state().noticed().isEmpty() ? TOP : TOP + NOTICED_H;
+		int room = bottom - above;
 		int most = Math.max(1, (room - LEAST_CARD_H - 2) / PIECE_H);
 		List<Column> row = messages.stream().flatMap(message -> message.cards().stream().map(card -> Column.of(message, card, most))).toList();
 		int deepest = row.stream().mapToInt(column -> column.boxes().size()).max().orElse(0);
 		int cardH = Math.clamp(room - 2 - deepest * PIECE_H, LEAST_CARD_H, MOST_CARD_H);
-		int top = TOP + Math.max(0, (room - cardH - 2 - deepest * PIECE_H) / 2);
+		int top = above + Math.max(0, (room - cardH - 2 - deepest * PIECE_H) / 2);
 
 		if (messages.getLast().id() > newest) {
 			// Opened, or something has come: the row begins with the first that is new to them.
@@ -286,6 +289,11 @@ final class NightCardsScreen extends DraftScreen {
 		super.extractRenderState(g, mx, my, delta);
 		if (wanted()) {
 			g.centeredText(font, "From the Storyteller", width / 2, 8, Ui.GOLD);
+			// (Read here too: a card that comes at that moment covers the chat.)
+			List<String> noticed = ClientState.state().noticed();
+			if (!noticed.isEmpty()) {
+				Ui.centred(g, noticed.getLast(), width / 2, TOP - 2, 0.75f, Ui.GOLD, false);
+			}
 			g.text(font, "Your answer:", left, answerY + 7, Ui.TEXT, false);
 		}
 	}

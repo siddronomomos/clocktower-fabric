@@ -333,6 +333,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
+	/** What this player has noticed tonight of whose eyes are open, in the words they were told it in. */
+	default List<String> noticed() {
+		return List.of();
+	}
+
 	// ============================================================ the states
 
 	enum Role {
@@ -367,7 +372,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
 	              Map<Integer, Guess> guesses, List<Note> notes, List<Character> myBluffs, Vote vote,
 	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
-	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching, Pointing pointing, OwnEyes eyes)
+	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching, Pointing pointing, OwnEyes eyes,
+	              List<String> noticed)
 		implements Snapshot {
 		public Player {
 			characters = copy(characters);
@@ -381,6 +387,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			nightMessages = copy(nightMessages);
 			ownAnswers = copy(ownAnswers);
 			inbox = copy(inbox);
+			noticed = copy(noticed);
 		}
 
 		@Override

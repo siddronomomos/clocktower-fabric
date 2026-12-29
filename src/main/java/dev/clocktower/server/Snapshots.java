@@ -179,7 +179,7 @@ public final class Snapshots {
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.townNumbers(), session.day.townTimer(),
 			// (With the game over the night's messages are put away, as the app's are.)
 			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()), SpecialCards.answers(seat, town.phase(), town.day()), inbox, result,
-			hud, watching, session.pointing.seenBy(seat), session.eyes.own(seat));
+			hud, watching, session.pointing.seenBy(seat), session.eyes.own(seat), session.eyes.noticedBy(seat));
 	}
 
 	// ------------------------------------------------------------ seats

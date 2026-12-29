@@ -2,6 +2,7 @@ package dev.clocktower.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.clocktower.ClocktowerMod;
+import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.Team;
 import dev.clocktower.server.IconPack;
 import dev.clocktower.snapshot.Snapshot;
@@ -92,16 +93,23 @@ final class Icons {
 		return false;
 	}
 
+	/** What a note of open eyes goes by in place of a character: that they are open is noticed, not whose doing it is. */
+	private static final String OPEN_EYES = "eyes";
+
 	/**
 	 * Draws a reminder token: the icon of the character it belongs to, in that character's usual
 	 * colours (blue for Townsfolk and Outsiders, red for Minions and Demons).
 	 *
-	 * @param sourceId the character the token belongs to
+	 * @param sourceId the character the token belongs to; or the eyes a player has noticed to be open
 	 * @return false if it belongs to no character (a custom note), so nothing was drawn
 	 */
 	static boolean drawToken(GuiGraphicsExtractor g, String sourceId, int x, int y, int size, int tint) {
 		if (sourceId == null || sourceId.isBlank()) {
 			return false;
+		}
+		if (sourceId.equals(OPEN_EYES)) {
+			Ui.sprite(g, "eye_open", x, y, size, size, tint);
+			return true;
 		}
 		Snapshot.Character character = characterById(sourceId);
 		return draw(g, character, usualTeam(character), x, y, size, tint);

@@ -13,20 +13,28 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
  * The eyes of a player whose character may open them at night (the Wraith): how far open they are, what they see pass
- * between the Storyteller and the others meanwhile, and whom they may whisper to.
+ * between the Storyteller and the others meanwhile, who notices that they are open, and whom they may whisper to.
  *
  * <p>Half open they see that a player is shown something, or answers; open, they read what. They are shut again at dawn, and
  * whenever they may not be open: nothing has to shut them when the ability goes.
  */
 final class OpenEyes {
-	/** One player and another: who whispered to whom. */
+	/** One in how many of those who are shown something notices, each for themself. */
+	static final int ONE_IN = 10;
+	/** What lies beside whoever's eyes were noticed to be open, in the grimoire of whoever noticed: its words, and its picture. */
+	static final String NOTE = "Eyes open";
+	static final String PICTURE = "eyes";
+
+	/** One player and another: who noticed whom, or who whispered to whom. */
 	private record Two(int one, int other) {
 	}
 
@@ -43,13 +51,18 @@ final class OpenEyes {
 	}
 
 	private final Game game;
+	private final Random random;
 	/** Tells a player something nobody else hears of, the Storyteller neither: it is what they sent themself. */
 	private final BiConsumer<Seat, String> tellAlone;
+	/** Puts a note of a player's own beside whom they noticed, and hands back what takes it away again. */
+	private final BiFunction<Seat, Seat, Runnable> noteBeside;
 	/** Whether the tokens beside the players are as they should be: no time that is up waits for the Storyteller to take one away. */
 	private final BooleanSupplier tokensAreRight;
 
 	private final Map<Integer, Eyes> eyes = new HashMap<>();
 	private final List<Sight> sights = new ArrayList<>();
+	private final Set<Two> noticed = new HashSet<>();
+	private final List<Runnable> notes = new ArrayList<>();
 	private final Set<Two> whispered = new HashSet<>();
 	/** Whoever has been told tonight that they may open them, and whoever that they may not. */
 	private final Set<Integer> offered = new HashSet<>();
@@ -57,9 +70,11 @@ final class OpenEyes {
 	/** Whoever may not open them for the rest of the night, though nothing keeps them from it any more ({@link #keptShut}). */
 	private final Set<Integer> shutUntilDawn = new HashSet<>();
 
-	OpenEyes(Game game, BiConsumer<Seat, String> tellAlone, BooleanSupplier tokensAreRight) {
+	OpenEyes(Game game, Random random, BiConsumer<Seat, String> tellAlone, BiFunction<Seat, Seat, Runnable> noteBeside, BooleanSupplier tokensAreRight) {
 		this.game = game;
+		this.random = random;
 		this.tellAlone = tellAlone;
+		this.noteBeside = noteBeside;
 		this.tokensAreRight = tokensAreRight;
 	}
 
@@ -122,13 +137,16 @@ final class OpenEyes {
 	void newPhase() {
 		eyes.clear();
 		sights.clear();
+		noticed.clear();
+		notes.forEach(Runnable::run);
+		notes.clear();
 		whispered.clear();
 		offered.clear();
 		refused.clear();
 		shutUntilDawn.clear();
 	}
 
-	// ======================================================= what they see
+	// ======================================================= what they see, and who notices
 
 	/** The Storyteller has just put something before this player. */
 	void shown(Seat player, String words) {
@@ -154,7 +172,20 @@ final class OpenEyes {
 				// (The same put before several, one after another: one line, with all their names.)
 				same.players().add(player.name());
 			}
+			if (!answer && player.isConnected() && random.nextInt(ONE_IN) == 0 && noticed.add(new Two(player.id(), watcher.id()))) {
+				game.sendPrivate(player.id(), notices(watcher));
+				notes.add(noteBeside.apply(player, watcher));
+			}
 		}
+	}
+
+	private static String notices(Seat watcher) {
+		return "You notice that " + watcher.name() + "'s eyes are open.";
+	}
+
+	/** What a player has noticed tonight, in the words they were told it in. */
+	List<String> noticedBy(Seat player) {
+		return noticed.stream().filter(two -> two.one() == player.id()).map(Two::other).flatMap(id -> game.findSeat(id).stream()).map(OpenEyes::notices).toList();
 	}
 
 	/**
