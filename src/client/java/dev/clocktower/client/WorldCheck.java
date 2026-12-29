@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntConsumer;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -93,6 +95,7 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 			deathsInTheNight();
 			twoDeathsInOneNight();
 			ownExecutionAndRevival();
+			anExplosionAndEveryonePoints();
 			aSecretVote();
 			seatsAndAHomeByHand();
 			following();
@@ -469,6 +472,73 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		expectMode(me, "adventure", "after their revival");
 		expectSeated(me, true, "back in their seat after their revival");
 		onController(c -> c.next(STORYTELLER)); // night, as the rest expects
+	}
+
+	/**
+	 * A Boomdandy is executed: their chair blows up, and the clock's hand goes round, with everyone's eyes behind it. Then
+	 * everyone points at Bot1, with the small hands before the seats, and the clock strikes them. This player, Bot1 and Bot3
+	 * (the Demon) live through the explosion.
+	 */
+	private void anExplosionAndEveryonePoints() {
+		onController(c -> {
+			c.next(STORYTELLER); // day
+			// (Nothing else waits to be applied: what is applied below is what comes of this.)
+			forEverySuggestion(id -> c.handleAction(STORYTELLER, new Action.DismissSuggestion(id)));
+			c.handleAction(STORYTELLER, new Action.Assign(seatOfBot(5), "boomdandy"));
+			c.handleAction(STORYTELLER, new Action.Execute(seatOfBot(5), false, "axe"));
+		});
+		context.waitTicks(200);
+		List<Integer> living = List.of(MY_SEAT, seatOfBot(1), seatOfBot(3));
+		onController(c -> forEverySuggestion(id -> c.handleAction(STORYTELLER, new Action.ApplySuggestion(id, living))));
+		context.waitTicks(20);
+		expectMode(me, "spectator", "as the Boomdandy's chair is about to blow up");
+		filmFrom("29b-explosion", 20, 56, 26, 31, 38, 50);
+		// (A display has no eyes of its own height: they are exactly where it is, and at once.)
+		String eyes = context.computeOnClient(client -> {
+			Entity through = client.getCameraEntity();
+			double high = client.gameRenderer.mainCamera().position().y;
+			return !(through instanceof Display) ? "through " + through
+				: Math.abs(high - through.getY()) > 0.05 ? "from " + high + ", not " + through.getY() + " high" : null;
+		});
+		if (eyes != null) {
+			findings.add("as the clock's hand goes round, the player looks " + eyes);
+		}
+		filmFrom("29c-the-clock-goes-round", 56, 205, 64, 80, 96, 112, 128, 144, 160, 176);
+		expectNone("ct_strikes", "the explosion, and the clock that went round");
+		expectMode(me, "adventure", "after the explosion");
+		expectSeated(me, true, "in their seat after the explosion");
+
+		onController(c -> {
+			forEverySuggestion(id -> c.handleAction(STORYTELLER, new Action.ApplySuggestion(id)));
+			c.handleAction(me, new Action.Point(seatOfBot(1)));
+			bots.forEach(bot -> c.handleAction(bot, new Action.Point(bot == bots.getFirst() ? MY_SEAT : seatOfBot(1))));
+		});
+		lookAtCentre(me);
+		context.waitTicks(30);
+		shot("29d-everyone-points");
+		int hands = countTagged("ct_finger");
+		if (hands != 7) {
+			findings.add("everyone points at someone, but there are " + hands + " small hands before the seven seats");
+		}
+		onController(c -> {
+			c.handleAction(STORYTELLER, new Action.FreezePointing());
+			forEverySuggestion(id -> c.handleAction(STORYTELLER, new Action.ApplySuggestion(id)));
+		});
+		filmFrom("29e-the-clock-strikes", 0, 80, 12, 26, 33, 46);
+		expectNone("ct_strikes", "the clock had struck whoever they pointed at");
+		expectNone("ct_finger", "the pointing");
+		onController(c -> {
+			// (With two left alive evil would win: the game goes on all the same.)
+			c.handleAction(STORYTELLER, new Action.DismissWin());
+			c.handleAction(STORYTELLER, new Action.Assign(seatOfBot(5), "librarian"));
+		});
+		List.of(1, 2, 4, 5, 6).forEach(bot -> quietRevive(seatOfBot(bot)));
+		onController(c -> c.next(STORYTELLER)); // night again
+	}
+
+	/** Does this with the number of every suggestion there can have been: with that of one that isn't waiting nothing happens. */
+	private static void forEverySuggestion(IntConsumer does) {
+		IntStream.range(0, 200).forEach(does);
 	}
 
 	/** A secret vote: from when its clock starts until it is over, this player's screen is dark, with their own hand on it. */

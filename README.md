@@ -99,10 +99,10 @@ Players press **G** to see their character, vote and keep notes.
   those two mods make every figure act its part (the axe falls, the condemned kneels and loses their head), and give
   the angel its wings and halo. Without them the shows still run, with stiff figures. See
   [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
-- **Game modes:** everyone in the circle is in spectator mode while a show plays (an execution, a death in the night,
-  a revival, the end of the game), with a stand-in in their chair, and gets the game mode they had back when it ends.
-  They see the show through its own camera, and with the mod through its own field of view (Minecraft's *Normal*,
-  70), whatever theirs is; it goes back to theirs when the show is over.
+- **Game modes:** everyone in the circle is in spectator mode while a show plays (an execution, an explosion, a death in
+  the night, a revival, the end of the game), with a stand-in in their chair, and gets the game mode they had back when
+  it ends. They see the show through its own camera, and with the mod through its own field of view (Minecraft's
+  *Normal*, 70), whatever theirs is; it goes back to theirs when the show is over.
 - **Time of day:** whoever is in a game sees a night sky while it is night in the game, and daylight while it is day.
   The world's own time isn't changed, so mobs, beds and other mods go by it as before.
 - **Saving:** a game in progress isn't saved across server restarts yet.

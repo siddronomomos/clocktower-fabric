@@ -142,14 +142,15 @@ their skin. It is the stand-in that is beheaded, hanged, drowned, burnt or flatt
 
 ## Everyone watches
 
-Every show (an execution, a death in the night, a revival, and the end of the game) is watched by **everyone in the
-circle as a spectator**, through **the show's camera**: the show puts everyone's eyes in the same place, close by and
-at about eye level, looking at it, and stages itself for that place. Nobody watches the back of it from across the
-circle, or over the back of their own chair.
+Every show (an execution, an explosion, a death in the night, a revival, and the end of the game) is watched by
+**everyone in the circle as a spectator**, through **the show's camera**: the show puts everyone's eyes in the same
+place, close by and at about eye level, looking at it, and stages itself for that place. Nobody watches the back of it
+from across the circle, or over the back of their own chair.
 
 | Show | Where it is seen from |
 |---|---|
 | An execution | The condemned's own seat, which stands empty: over the front of its cushion. The whole scene is turned to show that seat its best side. Some styles cut: while the anvil comes down the camera lies at their feet and looks up at it, and at the cross it goes close to each nail in turn. The firing squad is seen over the riflemen's shoulders. The grave is seen from over its foot, high up, looking down into it; and for the first spadeful the camera lies in the grave with them, looking up at who is burying them |
+| An explosion, and whoever they point at after it | In front of the seat of whoever blows up, or of whom the clock strikes; then behind the clock's hand, going round with it past every chair (with seats placed by hand, turning with it over the middle) |
 | A death in the night, a revival | Inside the circle, in front of the seat it happens at. The crows, the ghost and the clock tower cut closer, or look up, as the show goes on |
 | The end of the game | Each player's own seat (their own token is over and behind them, and doesn't hide the circle). The show turns everyone to look at each player as they are revealed, up at the result, and back at the middle for the bow. The player who is being revealed sees it from across the circle; when it is over they are back at their own place, a step into the circle now: in front of their own figure, which stands before their seat from then on |
 
@@ -174,9 +175,10 @@ player the show is about is left to the show's own figure of them. While a show 
 seat is out of sight, and the seat keeps the look it had until they are seen to die or be spared: no cushion turns grey
 or stops glowing before the blow falls. **There is one show at a time**: whatever is asked for while one plays begins a
 moment after it is over, and everyone stays for it. (The town is told of all of it together, once it has seen the last:
-of a revival, as its show begins.) Nobody who is at home (after *Everyone home*) is fetched to watch what happens in the
-square but the player the show is about, who watches it alone, then goes home again (or sits down, if their seat has no
-home spot). The end of the game is for everyone: they are all brought back to their seats for it.
+of a revival, as its show begins. An explosion can't be set off, and nobody asked to point, until the show is over.)
+Nobody who is at home (after *Everyone home*) is fetched to watch what happens in the square but the player the show is
+about, who watches it alone, then goes home again (or sits down, if their seat has no home spot). The end of the game is
+for everyone: they are all brought back to their seats for it.
 
 ## The execution styles
 
@@ -215,7 +217,7 @@ The style is a setting: one style, or *Random* (a different one each time). The 
 
 `style` is `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning`, `crucifixion`,
 `gas_chamber`, `firing_squad`, `electrocution`, `impalement`, `boiling` or `burial`.
-`"animation": false` turns the executions' and revivals' shows off.
+`"animation": false` turns the shows of executions, explosions and revivals off.
 
 The executioner (in every style but the anvil and judgement) is a body model with an axe, a torch, a hammer or a spade
 in its hand, or a paddle of the mod's own; or with its hands on the guillotine's rope, the pump's handle, the valve's
@@ -278,6 +280,27 @@ nears it.
 The player watches as a spectator, like the other shows, and is back in their seat when it ends. The angel is a body
 model named `ct.angel`. The show plays when `"execution": {"animation": true}` (the *Animation* switch in
 **Settings…**); with it off, a revived player is simply alive again.
+
+## The clock strikes: an explosion, and whoever they point at
+
+When a **Boomdandy** has been executed and the Storyteller sets the explosion off, everyone is back in the square and
+in their seats. It takes about ten seconds, eleven from thirteen seats on:
+
+1. The Boomdandy sits in their chair again. It hisses; they look down at the fuse, throw up their arms and laugh, and
+   the clock's long hand swings round to them.
+2. The chair blows up, with them on it. A little ash is left on the floor. (Did they live through their execution, and
+   do they through this, they are left sitting in it.)
+3. **The hand goes round once**, past every other player, and everyone's eyes go round with it, in one even sweep. Each
+   sees it come and shrinks from it. Whoever dies is gone in a puff of smoke as it passes, and their seat turns grey;
+   whoever lives breathes out.
+4. Then the town is told who died, and the chair is there again.
+
+Whoever everyone points at afterwards goes the same way: the hand comes to them alone, and they go up in smoke. If the
+Demon dies, or two are left, the end of the game waits until this has been seen, as it does for an execution.
+
+Going round, everyone looks through one display that nobody sees, which glides with the hand. The stand-ins' clips are
+`ct.body.round` and `ct.body.fuse`; what is to come of a player is told by their figure's health, which nothing shows.
+With *Animation* off in the settings there is no show, and the town is told at once.
 
 ## The end of the game: the grimoire's reveal
 
@@ -482,8 +505,9 @@ is asked to take it when they join. They still need the two mods themselves.
 | `cem/player65.jem`, `player66.jem` | A soul, leaving its body and coming back to it |
 | `cem/player67.jem` | The shadow on the clock tower |
 | `cem/player68.jem` to `player228.jem` | The reveal's emotes: one for each type of character, then one for each character, each ending in its side's flourish, how it takes the result, and its bow |
-| `cem/player_slim2.jem` to `player_slim228.jem` | The same clips again, for slim skins |
-| `cem/player_cape.properties`, `player_cape2.jem` to `player_cape191.jem` | The capes of the stand-ins whose clips move the body: each moves the cape's model as its clip moves the body. Players and other mannequins keep the normal cape |
+| `cem/player229.jem`, `player230.jem` | Whoever the clock's hand passes after an explosion, and whoever explodes |
+| `cem/player_slim2.jem` to `player_slim230.jem` | The same clips again, for slim skins |
+| `cem/player_cape.properties`, `player_cape2.jem` to `player_cape193.jem` | The capes of the stand-ins whose clips move the body: each moves the cape's model as its clip moves the body. Players and other mannequins keep the normal cape |
 | `optifine/random/entity/parrot/parrot_grey.properties`, `parrot_grey2.png` | The crows: grey parrots named `Crow` are painted black |
 | `assets/clocktower/...` (added when zipping) | From the mod: the figures' skins (`textures/entity/figure`), the scythe, the shows' props (`models/item/show_*`, `textures/block/show_*`), the clock's drawn hands and hub, and the reveal's tokens (their font, `font/token.json`, and its pictures) |
 

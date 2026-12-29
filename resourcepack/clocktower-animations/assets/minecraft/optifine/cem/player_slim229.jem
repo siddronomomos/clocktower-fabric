@@ -1,0 +1,42 @@
+{
+  "credit": "Clocktower mod: a player's stand-in in a show (ct.body.round). Original work, MIT licence.",
+  "textureSize": [64, 64],
+  "models": [
+    { "part": "head", "id": "head", "attach": true, "invertAxis": "xy", "translate": [0, -24, 0], "boxes": [],
+      "animations": [
+        {
+          "var.c0": "if(health<19.5,if(var.c0>0.5,var.c0,max(age,1)),0)",
+          "var.c": "if(var.c0>0.5,age-var.c0,-1)",
+          "var.f0": "if(health<18.5,if(var.f0>0.5,var.f0,max(age,1)),0)",
+          "var.f": "if(var.f0>0.5,age-var.f0,-1)",
+          "var.goes": "if(health<17.5,1,0)",
+          "var.calm": "(1-(clamp((var.c-0.0)/3.0,0,1)*clamp((var.c-0.0)/3.0,0,1)*(3-2*clamp((var.c-0.0)/3.0,0,1)))+(1-var.goes)*(clamp((var.f-50.0)/14.0,0,1)*clamp((var.f-50.0)/14.0,0,1)*(3-2*clamp((var.f-50.0)/14.0,0,1))))",
+          "var.see": "((clamp((var.c-0.0)/3.0,0,1)*clamp((var.c-0.0)/3.0,0,1)*(3-2*clamp((var.c-0.0)/3.0,0,1)))-(clamp((var.c-4.0)/4.0,0,1)*clamp((var.c-4.0)/4.0,0,1)*(3-2*clamp((var.c-4.0)/4.0,0,1))))",
+          "var.open": "var.goes*(clamp((var.f-0.0)/3.0,0,1)*clamp((var.f-0.0)/3.0,0,1)*(3-2*clamp((var.f-0.0)/3.0,0,1)))",
+          "var.down": "(1-var.goes)*(clamp((var.f-4.0)/6.0,0,1)*clamp((var.f-4.0)/6.0,0,1)*(3-2*clamp((var.f-4.0)/6.0,0,1)))",
+          "var.brace": "(clamp((var.c-3.0)/4.0,0,1)*clamp((var.c-3.0)/4.0,0,1)*(3-2*clamp((var.c-3.0)/4.0,0,1)))*(1-var.open)*(1-var.down)",
+          "var.fear": "(clamp((var.c-1.0)/2.0,0,1)*clamp((var.c-1.0)/2.0,0,1)*(3-2*clamp((var.c-1.0)/2.0,0,1)))*(1-(clamp((var.f-4.0)/6.0,0,1)*clamp((var.f-4.0)/6.0,0,1)*(3-2*clamp((var.f-4.0)/6.0,0,1))))",
+          "var.peep": "(1-var.goes)*((clamp((var.f-3.0)/3.0,0,1)*clamp((var.f-3.0)/3.0,0,1)*(3-2*clamp((var.f-3.0)/3.0,0,1)))-(clamp((var.f-9.0)/4.0,0,1)*clamp((var.f-9.0)/4.0,0,1)*(3-2*clamp((var.f-9.0)/4.0,0,1))))",
+          "var.relief": "(1-var.goes)*((clamp((var.f-9.0)/7.0,0,1)*clamp((var.f-9.0)/7.0,0,1)*(3-2*clamp((var.f-9.0)/7.0,0,1)))-(clamp((var.f-48.0)/12.0,0,1)*clamp((var.f-48.0)/12.0,0,1)*(3-2*clamp((var.f-48.0)/12.0,0,1))))",
+          "var.t": "(0.06+sin(age/23)*0.015)*var.calm+0.1*var.see-0.05*var.brace+sin(age*0.95)*0.03*var.fear-0.08*var.open+0.12*var.relief",
+          "body.rx": "var.t",
+          "body.ty": "body.ty+12*(1-cos(var.t))",
+          "body.tz": "body.tz-12*sin(var.t)",
+          "head.ty": "head.ty+12*(1-cos(var.t))",
+          "head.tz": "head.tz-12*sin(var.t)",
+          "left_arm.ty": "left_arm.ty+10*(1-cos(var.t))",
+          "left_arm.tz": "left_arm.tz-10*sin(var.t)",
+          "right_arm.ty": "right_arm.ty+10*(1-cos(var.t))",
+          "right_arm.tz": "right_arm.tz-10*sin(var.t)",
+          "head.rx": "(0.1+sin(age/29)*0.06)*var.calm+0.4*var.see+0.35*var.brace+(sin(age*1.9+0.0)+0.6*sin(age*2.8+0.0))*0.015*var.fear-0.25*var.open+0.2*var.peep+0.35*var.relief",
+          "head.ry": "sin(age/37)*0.3*var.calm+0.5*var.see-0.45*var.brace+sin(age*0.5)*0.25*var.peep",
+          "right_arm.rx": "-0.63*(1-var.brace-var.open-var.relief)-1.9*var.brace+(sin(age*1.9+1.7)+0.6*sin(age*2.8+2.9))*0.03*var.fear-1.3*var.open-1.1*var.relief",
+          "right_arm.rz": "-0.08*var.calm+0.45*var.brace*var.brace*var.brace+0.9*var.open-0.5*var.relief",
+          "right_arm.ry": "-0.35*var.brace",
+          "left_arm.rx": "-0.63*(1-var.brace-var.open)-1.9*var.brace+(sin(age*1.9+3.4)+0.6*sin(age*2.8+5.8))*0.03*var.fear-1.3*var.open",
+          "left_arm.rz": "0.08*var.calm-0.45*var.brace*var.brace*var.brace-0.9*var.open",
+          "left_arm.ry": "0.35*var.brace"
+        }
+      ] }
+  ]
+}

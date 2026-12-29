@@ -25,7 +25,7 @@ final class SquareClock {
 	/** The parts of the voting clock at the centre of the circle: its two hands, its hub and the text over it. */
 	private static final String[] PARTS = {HAND, HOUR, HUB, CircleStage.CENTRE};
 	/** The hands lie on the floor like a clock face, so the centre stays free for executions. */
-	private static final double HAND_HEIGHT = 0.02;
+	static final double HAND_HEIGHT = 0.02;
 	/** The short hand lies on top of the long one. */
 	private static final double HOUR_HEIGHT = 0.08;
 	/** How long a hand takes to swing to a new nominator or nominee: at least this, and this long for a whole turn. */
@@ -64,6 +64,8 @@ final class SquareClock {
 	private double longYaw = 180;
 	private double shortYaw = 180;
 	private final Map<String, Integer> handTicks = new HashMap<>();
+	/** How long the long hand is, as the clock was last laid. */
+	private double handLength = 1;
 	/** How many of the shows playing have the clock out of sight. */
 	private int hiddenBy;
 	/** Whether its hands and hub are out of sight for as long as players point at each other: they would seem to point too. */
@@ -88,7 +90,7 @@ final class SquareClock {
 			double[] place = circle.seatPlace(i, count);
 			nearest = Math.min(nearest, Math.hypot(place[0] - c.x(), place[2] - c.z()));
 		}
-		double handLength = Math.max(1.0, (count == 0 ? c.radiusFor(count) : nearest) - 1.0);
+		handLength = Math.max(1.0, (count == 0 ? c.radiusFor(count) : nearest) - 1.0);
 		double hourLength = handLength * SHORT_HAND;
 		if (circle.settings().drawnClock()) {
 			drawnClock(handLength, hourLength);
@@ -107,6 +109,15 @@ final class SquareClock {
 		longYaw = 180;
 		shortYaw = 180;
 		handTicks.clear();
+	}
+
+	/** Where the long hand points (a yaw), and how long it is: a show that has a hand of its own begins with one like it. */
+	double longHand() {
+		return longYaw;
+	}
+
+	double handLength() {
+		return handLength;
 	}
 
 	/** Whether these settings lay the clock another way: drawn by the mod, or made of blocks. */
@@ -262,10 +273,7 @@ final class SquareClock {
 	/** The clock made of blocks: a gold long hand, a grey short hand and a netherite hub, which every player sees. */
 	private void blockClock(double handLength, double hourLength) {
 		Settings.Circle c = circle.settings().circle();
-		run.accept(circle.in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"" + HAND + "\"],Rotation:[180f,0f],block_state:\"minecraft:gold_block\","
-			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-handLength * 0.015) + "f,0f,0f],"
-			+ "scale:[" + num(handLength * 0.03) + "f,0.06f," + num(handLength) + "f]}}");
+		run.accept(circle.in() + goldHand(false, num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z()), 180, handLength, handLength, TAG, HAND));
 		run.accept(circle.in() + "summon minecraft:block_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"" + HOUR + "\"],Rotation:[180f,0f],block_state:\"minecraft:iron_block\","
 			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[" + num(-hourLength * 0.015) + "f,0f,0f],"
@@ -282,10 +290,7 @@ final class SquareClock {
 	 */
 	private void drawnClock(double handLength, double hourLength) {
 		Settings.Circle c = circle.settings().circle();
-		run.accept(circle.in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z())
-			+ " {Tags:[\"" + TAG + "\",\"" + HAND + "\"],Rotation:[180f,0f]," + clockItem("clock_hand_long")
-			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(handLength / 2) + "f],"
-			+ "scale:[" + num(handLength) + "f," + num(handLength) + "f,1f]}}");
+		run.accept(circle.in() + goldHand(true, num(c.x()) + " " + num(c.y() + HAND_HEIGHT) + " " + num(c.z()), 180, handLength, handLength, TAG, HAND));
 		run.accept(circle.in() + "summon minecraft:item_display " + num(c.x()) + " " + num(c.y() + HOUR_HEIGHT) + " " + num(c.z())
 			+ " {Tags:[\"" + TAG + "\",\"" + HOUR + "\"],Rotation:[180f,0f]," + clockItem("clock_hand_short")
 			+ ",transformation:{left_rotation:" + LIE_ALONG + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(hourLength / 2) + "f],"
@@ -294,6 +299,21 @@ final class SquareClock {
 			+ " {Tags:[\"" + TAG + "\",\"" + HUB + "\"]," + clockItem("clock_hub")
 			+ ",transformation:{left_rotation:" + LIE_FLAT + ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],"
 			+ "scale:[" + num(handLength * HUB_SIZE) + "f," + num(handLength * HUB_SIZE) + "f,2f]}}");
+	}
+
+	/**
+	 * What summons a gold hand of the clock lying on the floor: it turns about {@code at} and points along {@code yaw}, its
+	 * tip {@code reach} blocks away. It is {@code length} blocks long, and broad to match; drawn by the mod, or made of a
+	 * block.
+	 */
+	static String goldHand(boolean drawn, String at, double yaw, double reach, double length, String... tags) {
+		String begins = at + " {Tags:[\"" + String.join("\",\"", tags) + "\"],Rotation:[" + num(yaw) + "f,0f],";
+		return drawn
+			? "summon minecraft:item_display " + begins + clockItem("clock_hand_long") + ",transformation:{left_rotation:" + LIE_ALONG
+				+ ",right_rotation:[0f,0f,0f,1f],translation:[0f,0f," + num(reach - length / 2) + "f],scale:[" + num(length) + "f," + num(length) + "f,1f]}}"
+			: "summon minecraft:block_display " + begins + "block_state:\"minecraft:gold_block\",transformation:{left_rotation:[0f,0f,0f,1f],"
+				+ "right_rotation:[0f,0f,0f,1f],translation:[" + num(-length * 0.015) + "f,0f," + num(reach - length) + "f],scale:["
+				+ num(length * 0.03) + "f,0.06f," + num(length) + "f]}}";
 	}
 
 	/** An item display's item, shown with one of the mod's item models. */

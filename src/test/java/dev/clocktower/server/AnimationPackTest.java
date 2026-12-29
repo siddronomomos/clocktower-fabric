@@ -65,9 +65,10 @@ class AnimationPackTest {
 			"the executioner at each of its eleven jobs, when the condemned dies and when they are spared; and the firing squad's riflemen");
 		assertEquals(22 + 5 + 5, all.keySet().stream().filter(name -> !isStandIn(name)).count(),
 			"and the reaper, the angel, the shadow, and a soul leaving and coming back");
-		// Every stand-in acts: in each execution either way, in each death in the night, brought back, and watching.
+		// Every stand-in acts: in each execution either way, in each death in the night, brought back, and watching; and as
+		// the clock strikes, or on a chair about to blow up.
 		// (And at the grimoire's reveal, as its character: RevealTest looks at those clips.)
-		assertEquals(2 * ExecutionStyle.values().length + NightDeathStyle.values().length + 2,
+		assertEquals(2 * ExecutionStyle.values().length + NightDeathStyle.values().length + 2 + 2,
 			all.keySet().stream().filter(AnimationPackTest::isStandIn).filter(name -> !name.startsWith(Ending.REVEAL_CLIP)).count());
 		try (var files = Files.walk(PACK)) {
 			List<String> stands = files.map(Path::toString).filter(f -> f.contains("armor_stand") || f.contains("armorstand")).toList();

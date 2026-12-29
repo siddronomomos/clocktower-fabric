@@ -1925,11 +1925,9 @@ public final class Controller {
 				beginPointing(character(start.roleId()), Set.of());
 				return;
 			}
-			if (effect instanceof Suggestion.Explode) {
-				// Everyone dies at once but whom the Storyteller picked, and the town is back in the square for it.
+			if (effect instanceof Suggestion.Explode explosion) {
 				requireNothingShown();
-				session.runner.apply(suggestionId, players, override);
-				session.town.toTownSquare(session.storyteller);
+				explode(suggestionId, explosion, players, override);
 				reply(actor, Line.Kind.FEEDBACK, "Done.");
 				return;
 			}
@@ -1943,6 +1941,11 @@ public final class Controller {
 				play(new Stage.Scene.Executed(seatView(executed.get().seat()), executed.get().died(), executionStyle(null)));
 				afterAnExecution();
 			}
+			if (effect instanceof Suggestion.Kill kill && kill.cause() == DeathCause.EXPLOSION && session.game.phase() == Phase.DAY) {
+				// Everyone has pointed at them: the town is in the square for it, and the clock's hand comes for them.
+				session.town.toTownSquare(session.storyteller);
+				play(new Stage.Scene.ClockStrikes(null, List.of(new Stage.Struck(seatView(session.game.seat(kill.seatId())), true))));
+			}
 			if (revived.isPresent() && !session.game.phase().isNight()) {
 				// Back to life by an ability, by day: shown at their seat, as when the Storyteller revives someone.
 				// (In the night, the Professor's: the town learns of it at dawn, and sees it then.)
@@ -1954,6 +1957,19 @@ public final class Controller {
 			}
 			session.nightHelper.readyStep();
 		});
+	}
+
+	/**
+	 * The explosion goes off: all but whom the Storyteller picked die at once, and the town, back in the square for it,
+	 * sees the chair blow up and the clock's hand go round, to each who was alive.
+	 */
+	private void explode(int suggestionId, Suggestion.Explode explosion, List<Integer> living, boolean override) {
+		Game game = session.game;
+		List<Seat> alive = game.seats().stream().filter(Seat::isAlive).toList();
+		session.runner.apply(suggestionId, living, override);
+		session.town.toTownSquare(session.storyteller);
+		play(new Stage.Scene.ClockStrikes(seatView(game.seat(explosion.seatId())),
+			alive.stream().map(seat -> new Stage.Struck(seatView(seat), !seat.isAlive())).toList()));
 	}
 
 	/** An execution has taken place: where something is still to come of it, the day's timer has nothing more to time. */

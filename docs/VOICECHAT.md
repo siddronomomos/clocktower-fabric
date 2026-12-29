@@ -82,7 +82,7 @@ and every Storyteller who runs a game in that world has the same town. You can a
 | Button | What happens |
 |---|---|
 | *Everyone home* (cog) | Each player is sent to the home spot of the seat they sit in, looking the way that spot keeps, and counts as inside their home: at night, alone in its group. Sent home by day, they are in no group until night falls. A player with no home spot stays where they stand but is at home all the same |
-| *Recall to the town square*, *Seats on circle*, nominations opening, each nomination, the voting clock, players pointing by day, an explosion, and the end of the game as it begins in the square | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
+| *Recall to the town square*, *Seats on circle*, nominations opening, each nomination, the voting clock, players pointing by day, an explosion or a death they pointed for, and the end of the game as it begins in the square | Everyone is seated again; nobody is inside anything; everyone (players, the Storyteller, people following) is out of their group |
 | *Teleport to them* (a player's menu, **[TP]** in the chat) | A player who is at home: you land on their home spot (beside them, facing them, if they stand on it), inside their home and in its group. Anyone else: you land beside them, looking at them (in front of their seat if they sit in the circle), inside whatever they are inside |
 | *Join their voice group* (a player's menu) | You join the group that player is in, without walking there |
 | *Let someone into their group…* (a player's menu) | Puts another player into that player's group, without their walking there |
@@ -133,8 +133,8 @@ drawn while the game's interface is hidden (F1).
   Simple Voice Chat's own instructions). Players install it on their clients to talk.
 - Clocktower finds it by itself; the server log says "Simple Voice Chat found; homes get their own voice groups."
 - Players without voice chat stay where they are in voice terms; the Storyteller is told who isn't using it.
-- While a show plays (an execution, a death in the night, a revival, the end of the game) **everyone** in the circle
-  watches it in spectator mode. With Simple Voice Chat's own default (`spectator_interaction=false` in
+- While a show plays (an execution, an explosion, a death in the night, a revival, the end of the game) **everyone** in
+  the circle watches it in spectator mode. With Simple Voice Chat's own default (`spectator_interaction=false` in
   `voicechat-server.properties`), spectators are heard only by other spectators: everyone watching still hears each
   other, but a Storyteller or visitor who isn't a spectator doesn't hear them until the show ends. Set it to `true` if
   they should be.

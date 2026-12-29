@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
  * circle's own things carry too (its chairs, cushions, labels) would take those along.
  */
 class ShowTagsTest {
+	private static final String EXPLOSION = "the clock striking after an explosion";
 	private static final Pattern TAGS = Pattern.compile("Tags:\\[([^\\]]*)\\]");
 
 	/** The tags given to whatever these commands summon. */
@@ -61,6 +62,9 @@ class ShowTagsTest {
 			shows.put(style + " in the night", played(new Stage.Scene.LastNight(List.of(new Stage.Died(seat, style)), List.of(), false), view));
 		}
 		shows.put("a revival", played(new Stage.Scene.Revived(seat), view));
+		shows.put(EXPLOSION, played(new Stage.Scene.ClockStrikes(seats.getFirst(),
+			List.of(new Stage.Struck(seat, true), new Stage.Struck(seats.get(3), false))), view));
+		shows.put("the clock striking whoever they pointed at", played(new Stage.Scene.ClockStrikes(null, List.of(new Stage.Struck(seat, true))), view));
 		shows.put("the ending", stage -> {
 			stage.revealBegins(seats, List.of());
 			stage.gameOver(true, List.of());
@@ -80,6 +84,10 @@ class ShowTagsTest {
 			Set<String> shared = tagsGiven(played);
 			shared.retainAll(circle);
 			shared.remove(CircleStage.TAG);
+			if (name.equals(EXPLOSION)) {
+				// (The chair that blew up is put back, as the circle's own.)
+				shared.removeAll(Set.of(CircleStage.SEAT_TAG, "ct_cushion", "ct_s1"));
+			}
 			assertEquals(Set.of(), shared, name);
 		});
 	}

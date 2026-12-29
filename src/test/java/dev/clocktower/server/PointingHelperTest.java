@@ -21,6 +21,7 @@ class PointingHelperTest {
 	/** A stage with no world that notes what it was shown, and who heard what; a show is on while {@code showing}. */
 	private static final class Watched extends EmptyStage {
 		private final List<View> square = new ArrayList<>();
+		private final List<Scene> scenes = new ArrayList<>();
 		private final Map<UUID, List<Sound>> heard = new HashMap<>();
 		private final List<String> hotbar = new ArrayList<>();
 		private boolean showing;
@@ -28,6 +29,11 @@ class PointingHelperTest {
 		@Override
 		public void show(View view) {
 			square.add(view);
+		}
+
+		@Override
+		public void play(Scene scene) {
+			scenes.add(scene);
 		}
 
 		@Override
@@ -148,10 +154,12 @@ class PointingHelperTest {
 		assertTrue(t.chat().received(t.player(1), "It is frozen: nobody can change their mind now."));
 		assertNull(seen(1).outcome(), "what comes of it is the Storyteller's");
 		assertEquals("Grumm dies", t.state().pointing().outcome().button());
+		stage.scenes.clear();
 		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
 		assertNull(t.state().pointing());
 		assertNull(seen(1));
 		assertNull(stage.square.getLast().pointing());
+		assertInstanceOf(Stage.Scene.ClockStrikes.class, stage.scenes.getLast());
 		assertEquals(Team.GOOD, t.state().pendingWin().team());
 	}
 
@@ -510,6 +518,22 @@ class PointingHelperTest {
 		sentHome();
 		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
 		assertFalse(atHome());
+	}
+
+	/** And for the death they have pointed for, if they were sent home meanwhile: night falls with everyone in the circle. */
+	@Test
+	void theLastDeathBringsEveryoneBackFromTheirHomes() {
+		exploded();
+		everyonePoints();
+		points(1, 7);
+		sentHome();
+		t.act(new Action.FreezePointing());
+		assertTrue(atHome());
+		t.act(new Action.ApplySuggestion(t.state().pointing().outcome().suggestion()));
+		assertFalse(atHome());
+		t.act(new Action.DismissWin());
+		t.next();
+		assertEquals(7, ((Stage.Scene.Dusk) stage.scenes.getLast()).seated().size());
 	}
 
 	/** Somebody in this seat of so many, who looks straight ahead at whoever sits in the other. */

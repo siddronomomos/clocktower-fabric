@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -287,11 +288,16 @@ public final class CircleStage implements Stage {
 	/** Draws what has changed of a seat's look (its cushion, the pad on its chair, its label) since {@code before}. */
 	private void drawLook(SeatView before, SeatView seat) {
 		if (before == null || before.alive() != seat.alive() || before.marked() != seat.marked()) {
-			run(entity("ct_cushion", seat.seatId()) + " " + cushionData(seat));
+			// (A cushion that has been blown up is laid again as its seat looks by then.)
+			boolean hasACushion = !chairsGone.contains(seat.seatId());
+			if (hasACushion) {
+				run(entity("ct_cushion", seat.seatId()) + " " + cushionData(seat));
+			}
 			run(entity("ct_pad", seat.seatId()) + " " + padData(seat));
 			if (before != null && before.marked() != seat.marked()) {
-				run("team " + (seat.marked() ? "join " + MARKED_TEAM : "leave") + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
-				run("team " + (seat.marked() ? "join " + MARKED_TEAM : "leave") + " @e[tag=ct_pad,tag=ct_s" + seat.seatId() + "]");
+				for (String part : hasACushion ? List.of("ct_cushion", "ct_pad") : List.of("ct_pad")) {
+					run("team " + (seat.marked() ? "join " + MARKED_TEAM : "leave") + " @e[tag=" + part + ",tag=ct_s" + seat.seatId() + "]");
+				}
 			}
 		}
 		if (before == null || !label(before).equals(label(seat))) {
@@ -317,19 +323,10 @@ public final class CircleStage implements Stage {
 			double[] place = seatPlace(i, count);
 			double[] p = {place[0], place[2]};
 			double floor = place[1];
-			String tags = "Tags:[\"" + TAG + "\",\"ct_s" + seat.seatId() + "\",";
-			// The cushion is the seat: Minecraft's own, which a player sits on, lying on the seat of its chair. Nobody can
-			// break it or carry it off. (It is told where it is and which block that is in its own data too: Minecraft
-			// checks the one against the other as it reads them, before the command has put it in place, and logs an error
-			// for each cushion otherwise.)
-			double seatY = floor + SEAT_HEIGHT;
-			run(in() + "summon minecraft:cushion " + num(p[0]) + " " + num(seatY) + " " + num(p[1]) + " {" + tags + "\"ct_cushion\",\"" + SEAT_TAG + "\"],"
-				+ "Pos:[" + num(p[0]) + "d," + num(seatY) + "d," + num(p[1]) + "d],"
-				+ "block_pos:[I;" + (int) Math.floor(p[0]) + "," + (int) Math.floor(seatY) + "," + (int) Math.floor(p[1]) + "],"
-				+ "Invulnerable:1b,Rotation:[" + num(facingCentre(i, count)) + "f,0f]," + cushionData(seat).substring(1));
+			String tags = tagsOf(seat);
+			cushion(i, count, seat);
 			chair(tags, p[0], floor, p[1], facingCentre(i, count), seat);
 			if (seat.marked()) {
-				run("team join " + MARKED_TEAM + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
 				run("team join " + MARKED_TEAM + " @e[tag=ct_pad,tag=ct_s" + seat.seatId() + "]");
 			}
 			run(in() + "summon minecraft:text_display " + num(p[0]) + " " + num(floor + LABEL_HEIGHT) + " " + num(p[1])
@@ -341,6 +338,7 @@ public final class CircleStage implements Stage {
 			shownNumbers.put(seat.seatId(), seat.voteNumber());
 			shown.put(seat.seatId(), seat);
 		}
+		chairsGone.forEach(this::takeChair);
 		clock.lay(count);
 		shownCentre = centreText(view);
 		run(in() + "summon minecraft:text_display " + num(c.x()) + " " + num(c.y() + 2.4) + " " + num(c.z())
@@ -350,6 +348,74 @@ public final class CircleStage implements Stage {
 			.forEach(show -> run(Show.seatLabel(show.about, false)));
 		built = true;
 		builtSeats = view.seats().stream().map(SeatView::seatId).toList();
+	}
+
+	/** How the tags of everything that belongs to a seat begin, as entity data. */
+	private static String tagsOf(SeatView seat) {
+		return "Tags:[\"" + TAG + "\",\"ct_s" + seat.seatId() + "\",";
+	}
+
+	/**
+	 * Lays a seat's cushion. It is the seat: Minecraft's own, which a player sits on, lying on the seat of its chair.
+	 * Nobody can break it or carry it off. (It is told where it is and which block that is in its own data too: Minecraft
+	 * checks the one against the other as it reads them, before the command has put it in place, and logs an error for each
+	 * cushion otherwise.)
+	 */
+	private void cushion(int index, int count, SeatView seat) {
+		double[] p = seatPlace(index, count);
+		double y = p[1] + SEAT_HEIGHT;
+		run(in() + "summon minecraft:cushion " + num(p[0]) + " " + num(y) + " " + num(p[2]) + " {" + tagsOf(seat) + "\"ct_cushion\",\"" + SEAT_TAG + "\"],"
+			+ "Pos:[" + num(p[0]) + "d," + num(y) + "d," + num(p[2]) + "d],"
+			+ "block_pos:[I;" + (int) Math.floor(p[0]) + "," + (int) Math.floor(y) + "," + (int) Math.floor(p[2]) + "],"
+			+ "Invulnerable:1b,Rotation:[" + num(facingCentre(index, count)) + "f,0f]," + cushionData(seat).substring(1));
+		if (seat.marked()) {
+			run("team join " + MARKED_TEAM + " @e[tag=ct_cushion,tag=ct_s" + seat.seatId() + "]");
+		}
+	}
+
+	// ------------------------------------------------------------ a chair that blows up
+
+	/** The seats without a chair at this moment: a show has blown it up. */
+	private final Set<Integer> chairsGone = new HashSet<>();
+
+	/** A show blows up a seat's chair: it is gone, cushion and all, until {@link #chairBack}. */
+	void chairGone(int seatId) {
+		if (built && builtSeats.contains(seatId) && chairsGone.add(seatId)) {
+			takeChair(seatId);
+		}
+	}
+
+	/** (Its wood is only put out of sight; a cushion can't be, so it goes.) */
+	private void takeChair(int seatId) {
+		run("execute as @e[tag=ct_chair,tag=ct_s" + seatId + "] run data merge entity @s {view_range:0f}");
+		run("kill @e[tag=ct_cushion,tag=ct_s" + seatId + "]");
+	}
+
+	/**
+	 * In {@code delay} ticks the seat has its chair again, with a cushion that looks as the seat does by then. (Players hear
+	 * of a new cushion at once, and of the wood's being in sight a tick later: it is told a tick before.)
+	 */
+	void chairBack(int seatId, int delay) {
+		cue(delay - 1, () -> {
+			if (chairsGone.contains(seatId)) {
+				run("execute as @e[tag=ct_chair,tag=ct_s" + seatId + "] run data merge entity @s {view_range:1f}");
+			}
+		});
+		cue(delay, () -> {
+			int index = builtSeats.indexOf(seatId);
+			if (chairsGone.remove(seatId) && built && index >= 0) {
+				cushion(index, builtSeats.size(), shown.get(seatId));
+			}
+		});
+	}
+
+	/** The chair's cushions flash white, or have their own colour again. */
+	void chairFlashes(int seatId, boolean white) {
+		SeatView seat = shown.get(seatId);
+		if (built && seat != null && !chairsGone.contains(seatId)) {
+			run(entity("ct_cushion", seatId) + " " + (white ? "{color:\"white\"}" : cushionData(seat)));
+			run(entity("ct_pad", seatId) + " " + (white ? "{block_state:\"minecraft:white_wool\"}" : padData(seat)));
+		}
 	}
 
 	/** How far it is from the middle of a seat to the middle of the nearer of its neighbours'. */
@@ -371,6 +437,11 @@ public final class CircleStage implements Stage {
 	}
 
 	private void removeAll() {
+		if (!clockStrikes()) {
+			// (The hand and what everyone looks through stay when the circle is laid again while it goes round: they don't have the
+			// circle's tag. Neither is left otherwise.)
+			run("kill @e[tag=" + ClockStrikes.STRIKES + ",tag=!" + TAG + "]");
+		}
 		run("kill @e[tag=" + GONE + "]");
 		allGoes(TAG);
 		standIns.clear();
@@ -463,10 +534,17 @@ public final class CircleStage implements Stage {
 		atHome = false;
 		for (SeatView seat : seats) {
 			// Someone watching a show stays a spectator: the show seats them when it ends.
-			if (seat.player() != null && !pendingSeats.containsKey(seat.seatId())) {
-				seat(seat);
+			if (seat.player() == null || pendingSeats.containsKey(seat.seatId())) {
+				continue;
 			}
+			// (Whoever has come in the middle of one that has its own figure in their seat sits down there once that has gone.)
+			withAFigure(seat.seatId()).ifPresentOrElse(show -> show.sitDownAfter.add(seat.seatId()), () -> seat(seat));
 		}
+	}
+
+	/** The show that has its own figure of this seat's player, if one does. */
+	private Optional<Playing> withAFigure(int seatId) {
+		return playing.stream().filter(show -> show.figures.contains(seatId)).findFirst();
 	}
 
 	/** A home spot as tp's arguments: where, and (if the spot keeps one) the way to look, level. */
@@ -573,8 +651,9 @@ public final class CircleStage implements Stage {
 	/** When each revealed token turns over, by this stage's ticks. */
 	private final TokenTurns turns = new TokenTurns();
 	/**
-	 * When it is seen what came of the execution being shown, or a revival has its turn, by this stage's ticks: the town waits
-	 * until then. Not once the stage is cleared ({@link #clear}): the show is cut, and there is no end left to wait for.
+	 * When it is seen what came of the execution being shown, or whom the clock struck, or a revival has its turn, by this
+	 * stage's ticks: the town waits until then. Not once the stage is cleared ({@link #clear}): the show is cut, and there is
+	 * no end left to wait for.
 	 */
 	private long unseenUntil;
 	/** The seats whose look is ahead of the town's view: their players have been seen to die, or to come back, and it hears of that once all of it is seen. */
@@ -601,6 +680,19 @@ public final class CircleStage implements Stage {
 				if (dusk.executed() != null) {
 					withTheView.add(execution(dusk.executed()));
 				}
+			}
+			case Scene.ClockStrikes strikes -> {
+				ClockStrikes show = new ClockStrikes(this, strikes.blownUp(), strikes.struck());
+				boolean isShown = show.outcomeTicks() > 0;
+				if (isShown) {
+					keepFromTheTown(show.outcomeTicks());
+				}
+				withTheView.add(() -> {
+					atHome = false;
+					if (isShown) {
+						inTurn(show.first(), 0, show.ends(), show.ends(), show::play);
+					}
+				});
 			}
 			case Scene.LastNight lastNight -> {
 				int pause = lastNight.afterAPause() ? NightDeath.DAWN_PAUSE : 0;
@@ -742,6 +834,8 @@ public final class CircleStage implements Stage {
 		private Function<SeatView, List<String>> place;
 		/** The seats of the players it has its own figure of: none of them gets a stand-in. */
 		private final Set<Integer> figures = new HashSet<>();
+		/** Those of them whose players are here in person, and are to sit down as it ends. */
+		private final Set<Integer> sitDownAfter = new LinkedHashSet<>();
 		/** Once it has ended, whoever it took and isn't seen again yet; and the seats those of them are in who sat down again. */
 		private final Set<UUID> unseen = new LinkedHashSet<>();
 		private final Set<Integer> unseenIn = new HashSet<>();
@@ -947,7 +1041,7 @@ public final class CircleStage implements Stage {
 
 	/**
 	 * From {@code delay} ticks from now a show has its own figure of this seat's player there, until it ends: the stand-in
-	 * makes room. (The end of the game reveals one player after another.)
+	 * makes room. (The end of the game reveals one player after another; the clock strikes one after another.)
 	 */
 	void figureFrom(Playing show, int delay, int seatId) {
 		cue(delay, () -> {
@@ -1019,6 +1113,9 @@ public final class CircleStage implements Stage {
 			}
 		}
 		away.removeIf(id -> !staysAway(id));
+		if (built && !atHome) {
+			lastView.seats().stream().filter(seat -> show.sitDownAfter.contains(seat.seatId()) && seat.player() != null && !staysAway(seat.seatId())).forEach(this::seat);
+		}
 		builtSeats.forEach(this::standInOrNone);
 		audienceChanged = true;
 	}
@@ -1090,6 +1187,11 @@ public final class CircleStage implements Stage {
 			: num(place[0]) + " " + num(place[1]) + " " + num(place[2]) + " " + num(facingCentre(index, builtSeats.size())) + " 0"));
 	}
 
+	/** Whether the clock's hand is going round, or is about to. */
+	private boolean clockStrikes() {
+		return playing.stream().anyMatch(show -> ClockStrikes.STRIKES.equals(show.props));
+	}
+
 	/** In how many ticks every show handed over by now is over, and a moment has passed (0: there is none). */
 	private int onceTheShowsAreOver() {
 		long over = playing.stream().filter(show -> show.about != null).mapToLong(show -> show.ends).max().orElse(Long.MIN_VALUE);
@@ -1115,7 +1217,7 @@ public final class CircleStage implements Stage {
 	/** Sits a stand-in in a seat that wants one, unless one is there or a show has its own figure of its player. */
 	private void putStandIn(int seatId) {
 		SeatView seat = shown.get(seatId);
-		if (seat == null || !built || !wantsStandIn(seatId) || playing.stream().anyMatch(show -> show.figures.contains(seatId)) || !standIns.add(seatId)) {
+		if (seat == null || !built || !wantsStandIn(seatId) || withAFigure(seatId).isPresent() || !standIns.add(seatId)) {
 			return;
 		}
 		new Show(this).standInFor(seat).forEach(this::run);
@@ -1161,6 +1263,10 @@ public final class CircleStage implements Stage {
 
 	int seatCount() {
 		return builtSeats.size();
+	}
+
+	SquareClock clock() {
+		return clock;
 	}
 
 	@Override
@@ -1311,6 +1417,7 @@ public final class CircleStage implements Stage {
 		playing.clear();
 		away.clear();
 		aheadOfTheView.clear();
+		chairsGone.clear();
 		holders.clear();
 		removeAll();
 		audienceChanged = true;

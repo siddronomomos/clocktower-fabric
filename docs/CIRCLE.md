@@ -31,14 +31,15 @@ stays there for the next games, whoever runs them. Press it again to move the ci
   both hands go round clockwise to their places: the grey one to the nominator, the golden one to the nominee. After the
   vote they tick on from there. Players need the client mod or the animation pack to see the drawn clock; with `"clock":
   {"drawn": false}` it's made of gold, iron and netherite blocks instead, which everyone sees. A text above shows the
-  day, the timer, the nominee or the vote count. While a show plays (an execution at the centre, a death in the night, a
-  revival, the end of the game), the clock and its text are out of sight; they come back when it is over.
-- **Everyone watches a show as a spectator** (an execution, a death in the night, a revival, the end of the game): they
-  see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere else. A
-  **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. As the show ends they are
-  back in their seat, and a moment later in their own game mode. Nobody at home is fetched to watch but the player the
-  show is about, who watches it alone, then goes home again (or sits down, if their seat has no home spot); for the end
-  of the game, everyone is. See [ANIMATIONS.md](ANIMATIONS.md).
+  day, the timer, the nominee or the vote count. While a show plays (an execution at the centre, an explosion, a death
+  in the night, a revival, the end of the game), the clock and its text are out of sight (the hand that goes round after
+  an explosion is the show's own); they come back when it is over.
+- **Everyone watches a show as a spectator** (an execution, an explosion, a death in the night, a revival, the end of
+  the game): they see it through the show's own camera, close by and in front of it, and can fly off and look from
+  anywhere else. A **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. As the
+  show ends they are back in their seat, and a moment later in their own game mode. Nobody at home is fetched to watch
+  but the player the show is about, who watches it alone, then goes home again (or sits down, if their seat has no home
+  spot); for the end of the game, everyone is. See [ANIMATIONS.md](ANIMATIONS.md).
 - When the game is closed, the circle is removed, and everyone stands where their chair was, even if a show was still
   playing.
 
@@ -208,7 +209,7 @@ Everything else is the server's, in `config/clocktower/settings.json`:
 | `pauseSeconds` | How long it stops at each player (0–10). Older files with `secondsPerPlayer` still work. |
 | `countdownSeconds` | Countdown before the hand moves (0–10). |
 | `discussionMinutes`, `nominationMinutes` | Default length of each part of the day (0–60; 0 = no time limit). The Storyteller can change it during the day. |
-| `execution.animation` | `false` to skip the shows of executions and revivals (see [ANIMATIONS.md](ANIMATIONS.md)). |
+| `execution.animation` | `false` to skip the shows of executions, explosions and revivals (see [ANIMATIONS.md](ANIMATIONS.md)). |
 | `execution.style` | `random`, `axe`, `guillotine`, `pyre`, `anvil`, `judgement`, `hanging`, `drowning`, `crucifixion`, `gas_chamber`, `firing_squad`, `electrocution`, `impalement`, `boiling` or `burial`: the default for new games. |
 | `nightDeaths.automatic` | `true`: deaths in the night are shown at dawn (or at the town square). `false`: only with *Show night deaths*. |
 | `nightDeaths.style` | `random`, `reaper`, `crows`, `ghost` or `clock`. See [ANIMATIONS.md](ANIMATIONS.md). |

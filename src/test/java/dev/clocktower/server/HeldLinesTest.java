@@ -57,6 +57,8 @@ class HeldLinesTest {
 			if (scene instanceof Scene.EndingTakenBack && ending != EndingSeen.NOTHING) {
 				clear();
 			}
+			// (An explosion waits for the last show to be over: it is shown from the click on.)
+			showing |= scene instanceof Scene.ClockStrikes;
 		}
 
 		@Override
@@ -329,6 +331,46 @@ class HeldLinesTest {
 		controller.tick();
 		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.NOMINATIONS, 120, false), chat.lastState(host.id()).dayTimer());
 		assertEquals(new Snapshot.DayTimer(Snapshot.DayTimer.Part.NOMINATIONS, 120, false), chat.lastState(p(3).id()).dayTimer());
+	}
+
+	/** Who dies of an explosion, and whoever they point at after it, the town learns from the clock's hand: until it has gone round nothing says so. */
+	@Test
+	void whoDiesOfAnExplosionIsNotOnAnyScreenBeforeTheClockHasStruck() {
+		controller.handleAction(host, new Action.Assign(2, "boomdandy"));
+		controller.handleAction(host, new Action.Execute(2, false, "axe"));
+		Snapshot.Suggestion explodes = chat.lastState(host.id()).suggestions().getFirst();
+		List<Integer> living = new ArrayList<>(explodes.toCome().picks().among());
+		living.remove(Integer.valueOf(living.stream().filter(id -> !explodes.toCome().picks().picked().contains(id)).findFirst().orElseThrow()));
+		heldUntilSeen(() -> controller.handleAction(host, new Action.ApplySuggestion(explodes.id(), living)), "An explosion! ");
+
+		controller.handleAction(host, new Action.StartPointing("boomdandy", List.of()));
+		int dies = living.getFirst();
+		players.forEach(who -> controller.handleAction(who, new Action.Point(dies)));
+		controller.handleAction(host, new Action.FreezePointing());
+		int outcome = chat.lastState(host.id()).pointing().outcome().suggestion();
+		heldUntilSeen(() -> controller.handleAction(host, new Action.ApplySuggestion(outcome)), " dies.");
+	}
+
+	/** The Storyteller does this, and what is shown of it begins: the town's screens, bar and chat stay as they were until it is over. */
+	private void heldUntilSeen(Runnable click, String told) {
+		List<List<Boolean>> alive = players.stream().map(who -> chat.lastState(who.id()).seats().stream().map(Snapshot.Seat::alive).toList()).toList();
+		chat.clear();
+		click.run();
+		assertTrue(stage.showing, "it is being shown");
+		for (int i = 0; i < 100; i++) {
+			controller.tick();
+			players.forEach(who -> assertTrue(chat.texts(who.id()).stream().noneMatch(line -> line.contains(told)), who.name()));
+			for (int seat = 0; seat < players.size(); seat++) {
+				Snapshot now = chat.lastState(players.get(seat).id());
+				assertEquals(alive.get(seat), now == null ? alive.get(seat) : now.seats().stream().map(Snapshot.Seat::alive).toList());
+			}
+		}
+		assertTrue(chat.lastState(host.id()).seats().stream().filter(Snapshot.Seat::alive).count() < alive.getFirst().stream().filter(on -> on).count(),
+			"the Storyteller's grimoire has it at once");
+		stage.showing = false;
+		controller.tick();
+		players.forEach(who -> assertTrue(chat.texts(who.id()).stream().anyMatch(line -> line.contains(told)), chat.texts(who.id()).toString()));
+		assertNotEquals(alive.getFirst(), chat.lastState(players.getFirst().id()).seats().stream().map(Snapshot.Seat::alive).toList());
 	}
 
 	@Test

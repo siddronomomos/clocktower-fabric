@@ -11,11 +11,11 @@ import java.util.UUID;
  * marked for execution, the voting clock's hand, executions and sounds. The
  * controller hands the stage the town's view and the scenes the town is to
  * watch; the stage keeps their order and their time, and the controller asks it
- * what the town has seen by now: whether an execution's end is still to come
- * ({@link #outcomeUnseen}), how much of the end of the game has been shown ({@link #endingSeen}), and which
- * tokens have turned over ({@link #tokensTurned}). {@link CircleStage} turns it
- * all into vanilla commands; {@link EmptyStage}, with no world, keeps only the
- * reveals' time.
+ * what the town has seen by now: whether what comes of an execution, an explosion
+ * or a pointing is still to be seen ({@link #outcomeUnseen}), how much of the end
+ * of the game has been shown ({@link #endingSeen}), and which tokens have turned
+ * over ({@link #tokensTurned}). {@link CircleStage} turns it all into vanilla
+ * commands; {@link EmptyStage}, with no world, keeps only the reveals' time.
  */
 public interface Stage {
 	/**
@@ -55,6 +55,10 @@ public interface Stage {
 		public View(List<SeatView> seats, ClockView clock, String centre) {
 			this(seats, clock, centre, -1, -1);
 		}
+	}
+
+	/** A player the clock's hand comes to ({@link Scene.ClockStrikes}), and whether they die of it. */
+	record Struck(SeatView seat, boolean dies) {
 	}
 
 	/** One of last night's deaths, as the town is to see it: in the style the game chose for it. */
@@ -128,6 +132,15 @@ public interface Stage {
 		record Executed(SeatView seat, boolean dies, ExecutionStyle style) implements Scene {
 		}
 
+		/**
+		 * The clock's long hand comes to a player, who goes up in smoke or gets off with a fright. With a blast, a player's chair
+		 * blows up first ({@code blownUp}, whatever becomes of them), and from there the hand goes all the way round, to each
+		 * of {@code struck}; with none ({@code blownUp} null) it goes to the one player there is in it. It begins once every
+		 * show still playing is over, and whoever is at home is back for it.
+		 */
+		record ClockStrikes(SeatView blownUp, List<Struck> struck) implements Scene {
+		}
+
 		/** A player comes back to life by day, at their seat ({@code seat}): once every show still playing is over. */
 		record Revived(SeatView seat) implements Scene {
 		}
@@ -167,7 +180,7 @@ public interface Stage {
 	 *
 	 * <p>There is one show at a time: each begins once every show that is playing by now is over.
 	 *
-	 * <p>As it is handed over: how an execution ends is unseen from now until its show gets there
+	 * <p>As it is handed over: how an execution ends, or whom the clock strikes, is unseen from now until its show gets there
 	 * ({@link #outcomeUnseen}), so that neither the chat nor anyone's grimoire gives it away, and so is a revival until its
 	 * show begins (the town hears of all of it together, once it has seen the last); each seat of last night's shows keeps
 	 * its look until its show gets there; back in the square, everyone sits down first; an ending taken back once it had
@@ -183,9 +196,10 @@ public interface Stage {
 	}
 
 	/**
-	 * Whether an execution is being shown whose end hasn't been seen yet, or somebody is to be shown coming back to life once
-	 * a show is over: the town knows nothing of it before that, from the chat or from their screens. A show that is cut
-	 * ({@link #clear}) has no end to see: nothing waits for it any more.
+	 * Whether something is being shown whose end hasn't been seen yet: an execution, an explosion, or the clock striking
+	 * whoever was pointed at; or somebody is to be shown coming back to life once that is over. The town knows nothing of it
+	 * before that, from the chat or from their screens. A show that is cut ({@link #clear}) has no end to see: nothing waits
+	 * for it any more.
 	 */
 	default boolean outcomeUnseen() {
 		return false;

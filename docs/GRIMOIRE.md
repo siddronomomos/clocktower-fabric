@@ -456,7 +456,7 @@ carries, and are taken back when it ends or when someone leaves it (from someone
 they come back). They can't be thrown away: one that is dropped comes straight back to the hand.
 
 **Settings:** *Settings…* in the cog's menu (key **Q**) opens the server's settings: the clock's speed, the day's
-timers, the clock's look (drawn, or blocks), the execution style, whether executions and revivals are shown
+timers, the clock's look (drawn, or blocks), the execution style, whether executions, explosions and revivals are shown
 (*Animation*), how and when deaths in the night are shown, and the circle's size and cushions (their colours are
 picked from the sixteen dyes: click to go through them). They're saved to `settings.json` and apply at once, also to a
 clock that is counting. If a box holds a wrong number, *Save* saves nothing and the screen stays open as you left it:
@@ -486,9 +486,9 @@ have typed stays when the window changes size.
   too, and again to point at nobody; you see whom everyone else points at, and may change your mind until it is frozen.
   Until it is over a click on a token is for nothing else. It costs no vote, and the dead point too. (In your seat your
   hand item points at whoever you look at.)
-- **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival, the end of the game), with any
-  box over it, so that you see it. Open it again when you like: it stays open then, though another show may follow at
-  once.
+- **A show closes your grimoire** as it begins (an execution, an explosion, a death at dawn, a revival, the end of the
+  game), with any box over it, so that you see it. Open it again when you like: it stays open then, though another show
+  may follow at once.
 - **The cog** has what your hotbar items do: *Raise or lower my hand* (not while players point), *Ping a player…*, and
   *Night cards* while you have any.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.

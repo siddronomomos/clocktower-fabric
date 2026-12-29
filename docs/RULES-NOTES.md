@@ -464,8 +464,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     condemned's mark with them: whether they die or are spared, whether night falls or a win waits for the Storyteller,
     it all looks the same. The Storyteller's grimoire has it at once, and they can go on with the night: whom they wake,
     and what they show or tell a player in it, reaches that player as the show ends for them. Whoever joins, leaves or
-    changes seats meanwhile does so at once. With no show there is nothing to wait for. (`Game.townWatches`,
-    `Game.townView`, `Stage.outcomeUnseen`, `Controller.putBefore`)
+    changes seats meanwhile does so at once. With no show there is nothing to wait for. The same holds for whoever dies
+    of an explosion, or of the pointing after it. (`Game.townWatches`, `Game.townView`, `Stage.outcomeUnseen`,
+    `Controller.putBefore`)
 90. **Who a player truly is goes by a token beside them, for four characters who hold another's:** the Drunk, the
     Marionette, the Philosopher and the Alchemist. Their *Is the …* token makes them that character for the setup's
     numbers, for true information, for what evil learns of each other and for the reveal ("Philosopher (Dreamer)"). It

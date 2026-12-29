@@ -7,6 +7,7 @@ import dev.clocktower.action.SettingsChange;
 import dev.clocktower.server.Stage.Died;
 import dev.clocktower.server.Stage.Scene;
 import dev.clocktower.server.Stage.SeatView;
+import dev.clocktower.server.Stage.Struck;
 import dev.clocktower.server.Stage.View;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -551,9 +552,13 @@ class ShowsPlayingTest {
 	private static List<Kind> kinds() {
 		Scene lastNight = new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.CROWS), new Died(seat(5, false), NightDeathStyle.GHOST)),
 			List.of(seat(2, true)), false);
+		Scene explosion = new Scene.ClockStrikes(seat(2, false), List.of(new Struck(seat(1, true), false), new Struck(seat(3, false), true),
+			new Struck(seat(4, true), false), new Struck(seat(7, false), true)));
 		return List.of(new Kind("an execution", seats(), executed(2, ExecutionStyle.AXE), Execution.EXEC),
 			new Kind("a revival", seats(), new Scene.Revived(seat(2, true)), "ct_revive_2"),
-			new Kind("two deaths in the night and a revival", seats(3, 5), lastNight, "ct_revive_2"));
+			new Kind("two deaths in the night and a revival", seats(3, 5), lastNight, "ct_revive_2"),
+			new Kind("an explosion", seats(2, 5), explosion, ClockStrikes.STRIKES),
+			new Kind("the clock coming for Player4", seats(), new Scene.ClockStrikes(null, List.of(new Struck(seat(4, false), true))), ClockStrikes.STRIKES));
 	}
 
 	/** Hands a scene over in a circle of its own, with these seats. */
@@ -618,6 +623,10 @@ class ShowsPlayingTest {
 			shows.add(new ToTheEnd(new Scene.LastNight(List.of(new Died(seat(2, false), style)), List.of(), false), "ct_night_2", "ct_night_2_body"));
 		}
 		shows.add(new ToTheEnd(new Scene.Revived(seat(2, true)), "ct_revive_2", "ct_revive_2_body"));
+		// (Whoever sat on the chair that blew up may live through it too, on the floor.)
+		shows.add(new ToTheEnd(new Scene.ClockStrikes(seat(2, true), List.of(new Struck(seat(2, true), false), new Struck(seat(4, true), false),
+			new Struck(seat(6, false), true))), ClockStrikes.STRIKES, "ct_strikes_fuse", "ct_strikes_4", ClockStrikes.HAND));
+		shows.add(new ToTheEnd(new Scene.ClockStrikes(null, List.of(new Struck(seat(4, false), true))), ClockStrikes.STRIKES, ClockStrikes.HAND));
 		for (ToTheEnd show : shows) {
 			play(PLACED, seats(), show.scene());
 			int over = tickUntilItIsOver();
@@ -821,11 +830,24 @@ class ShowsPlayingTest {
 		assertEquals(2, commands.matching(cushion(2)).size(), "and so they stay");
 	}
 
-	/** A spared player's seat isn't marked any more from the moment they are seen to live, whatever else waits. */
+	/** A blown-up player who dies has a dead player's chair as it is there again; a spared one's isn't marked any more. Whatever else waits. */
 	@Test
 	void aSeatLooksAsItsPlayerWasLastSeen() {
 		SeatView marked = new SeatView(2, player(2), "Player2", true, true, true, false, null);
 		List<SeatView> view = with(seats(), marked);
+		play(PLACED, view, new Scene.ClockStrikes(marked, List.of(new Struck(marked, true), new Struck(seat(4, true), false))));
+		int blast = handedOver;
+		tickUntil(blast + 10);
+		handOver(view, executed(3, ExecutionStyle.AXE));
+		tickUntil(blast + ClockStrikes.BOOM);
+		commands.clear();
+		stage.tick();
+		while (commands.stream().noneMatch(command -> command.contains("summon minecraft:cushion"))) {
+			assertEquals(List.of(), commands.matching(cushion(2)), "there is none in the meantime");
+			stage.tick();
+		}
+		assertTrue(cushionLaid(2).contains(PLACED.circle().deadCushion()), cushionLaid(2));
+
 		play(PLACED, view, new Scene.Executed(marked, false, ExecutionStyle.AXE));
 		int blow = handedOver + Execution.AXE_CHOP;
 		tickUntil(handedOver + 10);
@@ -934,6 +956,22 @@ class ShowsPlayingTest {
 		tickUntil(over + 2);
 		stage.keepSeated(seats(2));
 		assertEquals(Map.of(), stage.square().sitting(), "nor between two shows");
+	}
+
+	/** In the blast everyone's own figure sits in their chair: a substitute sits down once it has gone. */
+	@Test
+	void nobodySitsDownInAShowsOwnFigure() {
+		SeatView offline = new SeatView(4, null, "Player4", true, true, false, false, null);
+		SeatView substitute = new SeatView(4, new UUID(0, 40), "Substitute", true, true, false, false, null);
+		play(PLACED, with(seats(), offline), new Scene.ClockStrikes(seat(2, true), List.of(new Struck(seat(2, true), true), new Struck(offline, false))));
+		tickUntil(handedOver + 60);
+		takes(substitute, with(seats(), substitute));
+		assertFalse(stage.square().sitting().containsKey(substitute.player()));
+		tickUntilItIsOver();
+		assertEquals(4, stage.square().sitting().get(substitute.player()));
+		assertFalse(stage.square().standIns().contains(4), "they are seen at once: no stand-in keeps their place");
+		tickUntil(commands.now() + CircleStage.UNSEEN);
+		assertEquals(justThem(with(seats(), substitute)), stage.square());
 	}
 
 	/** A show is worked out as its turn comes: where the seats are by then, and who is in them. */
@@ -1108,6 +1146,7 @@ class ShowsPlayingTest {
 		});
 		happens.put("everyone is told to sit down", () -> sitDown(seats));
 		Map.of("Player3 is executed", executed(3, ExecutionStyle.AXE),
+			"the clock comes for Player3", new Scene.ClockStrikes(null, List.of(new Struck(seat(3, false), true))),
 			"day breaks, and Player3's death is shown after a pause", new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.CLOCK)), List.of(), true))
 			.forEach((what, scene) -> happens.put(what, () -> {
 				handOver(seats, scene);
