@@ -135,16 +135,8 @@ final class StorytellerScreen extends GrimoireScreen {
 
 	/** The next step of the game, always under the circle. */
 	private void quickBar(Snapshot s, Phase phase) {
-		Snapshot.Vote vote = s.vote();
-		if (vote != null) {
-			// The vote is run from the middle of the table, as in the app: the clock with its countdown or at once,
-			// then the count as it stands, or no vote at all.
-			if (vote.clock() == null) {
-				centre("Countdown", CtButton.Style.PRIMARY, () -> ClientState.send(new Action.StartClock(false)));
-				centre("Start", CtButton.Style.NORMAL, () -> ClientState.send(new Action.StartClock(true)));
-				centre("Count now", CtButton.Style.NORMAL, () -> ClientState.send(new Action.CloseVote()));
-			}
-			centre("Cancel vote", CtButton.Style.DANGER, () -> ClientState.send(new Action.CancelVote()));
+		if (deciding()) {
+			// A vote: it is run from the middle of the table, as in the app.
 			return;
 		}
 		switch (phase) {

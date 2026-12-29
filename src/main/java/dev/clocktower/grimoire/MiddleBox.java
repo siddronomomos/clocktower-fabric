@@ -1,0 +1,90 @@
+package dev.clocktower.grimoire;
+
+import dev.clocktower.action.Action;
+import dev.clocktower.core.Nomination;
+import dev.clocktower.snapshot.Snapshot;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The box in the middle of the table while the town votes. Two lines, a number that counts down, and buttons. What it says
+ * and offers is worked out here, from the state of whoever's grimoire it is; the screen only draws it.
+ *
+ * @param title     the first line
+ * @param line      the second line, smaller
+ * @param countdown the seconds counted down, which have the box to themselves; 0 while none are
+ * @param buttons   its buttons, in their places
+ */
+public record MiddleBox(String title, Line line, int countdown, List<Button> buttons) {
+	public MiddleBox {
+		buttons = List.copyOf(buttons);
+	}
+
+	/**
+	 * A line that names two players: where it is too long, it is the names that give way.
+	 *
+	 * @param first  the first name
+	 * @param verb   what goes between the two
+	 * @param second the second name, which gives way last
+	 * @param end    what is after them, and stays whole
+	 */
+	public record Line(String first, String verb, String second, String end) {
+		/** All of it. */
+		public String whole() {
+			return first + verb + second + end;
+		}
+	}
+
+	/** How a button is drawn. */
+	public enum Look {
+		/** The next thing to do. */
+		MAIN, PLAIN,
+		/** Something that can't be taken back, or stops what is going on. */
+		DANGER
+	}
+
+	/** A button, and what it does. */
+	public record Button(String words, Look look, Gestures.Does does) {
+		private static Button of(String words, Look look, Action action) {
+			return new Button(words, look, new Gestures.Does.Send(action));
+		}
+	}
+
+	/** The box for this state; empty while there is no vote. */
+	public static Optional<MiddleBox> of(Snapshot state) {
+		return state.vote() == null ? Optional.empty() : Optional.of(vote(state, state.vote()));
+	}
+
+	private static String name(Snapshot state, int seat) {
+		return state.seats().stream().filter(at -> at.id() == seat).map(Snapshot.Seat::name).findFirst().orElse("Seat " + seat);
+	}
+
+	/**
+	 * A vote: the majority, who nominated whom, and the hands up, or the votes the clock has counted. The Storyteller runs it
+	 * from here, as in the app: the clock with its countdown or at once, the count as it stands, or no vote at all. A player
+	 * has two hands: the one that is theirs now stands out.
+	 */
+	private static MiddleBox vote(Snapshot state, Snapshot.Vote vote) {
+		boolean storyteller = state.role() == Snapshot.Role.STORYTELLER;
+		boolean exile = vote.kind() == Nomination.Kind.EXILE;
+		Snapshot.Clock clock = vote.clock();
+		String end = "  ✋ " + (clock == null ? vote.hands().size() : vote.counted());
+		Line line = new Line(name(state, vote.nominator()), exile ? " exiles " : " nominated ", name(state, vote.nominee()), end);
+		List<Button> buttons = new ArrayList<>();
+		if (storyteller) {
+			if (clock == null) {
+				buttons.add(Button.of("Countdown", Look.MAIN, new Action.StartClock(false)));
+				buttons.add(Button.of("Start", Look.PLAIN, new Action.StartClock(true)));
+				buttons.add(Button.of("Count now", Look.PLAIN, new Action.CloseVote()));
+			}
+			buttons.add(Button.of("Cancel vote", Look.DANGER, new Action.CancelVote()));
+		} else if (state.role() == Snapshot.Role.PLAYER && !vote.myVoteLocked() && vote.canVote()) {
+			boolean up = vote.myHand();
+			buttons.add(Button.of("✋ Down", up ? Look.PLAIN : Look.MAIN, new Action.Vote(false)));
+			buttons.add(Button.of("✋ Up", up ? Look.MAIN : Look.PLAIN, new Action.Vote(true)));
+		}
+		int threshold = state.threshold();
+		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), line, clock == null ? 0 : clock.countdown(), buttons);
+	}
+}

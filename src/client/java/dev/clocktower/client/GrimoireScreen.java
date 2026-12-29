@@ -6,10 +6,10 @@ import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
-import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
+import dev.clocktower.grimoire.MiddleBox;
 import dev.clocktower.grimoire.TableLayout;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -117,6 +117,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private final EdgeTabs edge;
 	private final GrimoireKey grimoireKey = new GrimoireKey();
 	protected final Settling settling = new Settling();
+	/** The box in the middle of the table while the town decides something together, as the screen was last built; else null. */
+	private MiddleBox deciding;
 	/** Whether the INFO panel has anything in it this frame; with nothing, it and its tab aren't there. */
 	private boolean infoContent;
 
@@ -422,6 +424,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		revealHeading = null;
 		revealText = null;
 		revealNote = null;
+		deciding = middleWords() == null ? MiddleBox.of(state).orElse(null) : null;
+		addDecidingButtons();
 		buildPanel(state);
 		if (revealHeading != null && !table().fits()) {
 			// No room for the reveal's box among the tokens: its buttons go under the table.
@@ -429,9 +433,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			centreButtons.clear();
 			revealHeading = null;
 		}
-		Snapshot.Vote vote = vote();
-		if (vote != null && revealHeading == null && !centreButtons.isEmpty() && voteButtonsBelow(vote, state.seats().size())) {
-			// No room for the vote's buttons among the tokens (a small window, a large GUI scale): they go under the
+		if (deciding != null && !centreButtons.isEmpty() && decidingButtonsBelow(state)) {
+			// No room for the box's buttons among the tokens (a small window, a large GUI scale): they go under the
 			// table, whole, and the box in the middle keeps its two lines.
 			quick.addAll(centreButtons);
 			centreButtons.clear();
@@ -445,14 +448,32 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		addCentreButtons();
 	}
 
+	/** Whether the town is deciding something together: the box for it has the middle of the table, and the game goes no further meanwhile. */
+	protected final boolean deciding() {
+		return deciding != null;
+	}
+
+	/** That box's buttons, in their places. */
+	private void addDecidingButtons() {
+		List<MiddleBox.Button> buttons = deciding == null ? List.of() : deciding.buttons();
+		for (MiddleBox.Button button : buttons) {
+			CtButton.Style style = switch (button.look()) {
+				case MAIN -> CtButton.Style.PRIMARY;
+				case PLAIN -> CtButton.Style.NORMAL;
+				case DANGER -> CtButton.Style.DANGER;
+			};
+			centreButtons.add(new Quick(button.words(), style, () -> perform(button.does()), null));
+		}
+	}
+
 	/**
-	 * The buttons in the middle of the table: the seats', a vote's or the reveal's, each where the table has it. (What has
-	 * been done already in the reveal stays where it was, greyed, as in the app.)
+	 * The buttons in the middle of the table: the seats', the reveal's or those of what the town decides together, each where
+	 * the table has it. (What has been done already in the reveal stays where it was, greyed, as in the app.)
 	 */
 	private void addCentreButtons() {
-		List<TableLayout.Area> places = table().box().buttons();
+		TableLayout.Box box = table().box();
 		for (int i = 0; i < centreButtons.size(); i++) {
-			TableLayout.Area at = places.get(i);
+			TableLayout.Area at = box.buttons().get(i);
 			addRenderableWidget(centreButtons.get(i).button(at.x(), at.y(), at.w(), at.h()));
 		}
 	}
@@ -461,7 +482,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private TableLayout table() {
 		Snapshot state = state();
 		return new TableLayout(measure, new TableLayout.Room(circleLeft(), circleRight(), tableBottom()), state.seats(),
-			seat -> look(seat).character(), canMoveSeats(), middle(state));
+			seat -> look(seat).character(), canMoveSeats(), middle());
 	}
 
 	/** Where the table ends: just over the bar of buttons, or at the foot of the screen without one. */
@@ -469,7 +490,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return height - (quick.isEmpty() ? 4 : QUICK_H + 8);
 	}
 
-	/** The open vote, where it is shown in the middle of the table; null for none. */
+	/** The open vote, where it is shown on the table; null for none. */
 	private Snapshot.Vote vote() {
 		return middleWords() == null ? state().vote() : null;
 	}
@@ -482,50 +503,27 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return null;
 	}
 
-	/** What is in the middle of the table: the reveal's box, a vote's, or only buttons. */
-	private TableLayout.Middle middle(Snapshot state) {
+	/** What is in the middle of the table: the reveal's box, that of what the town decides together, or only buttons. */
+	private TableLayout.Middle middle() {
 		List<String> buttons = centreButtons.stream().map(Quick::label).toList();
 		if (revealHeading != null) {
 			return shownResult() != null ? new TableLayout.Middle.Won(buttons)
 				: new TableLayout.Middle.Reveal(w -> Ui.wrap(revealText, (int) ((w - 12) / REVEAL_TEXT), 6), revealNote != null, buttons);
 		}
-		Snapshot.Vote vote = vote();
-		if (vote == null) {
+		if (deciding == null) {
 			return new TableLayout.Middle.Buttons(buttons);
 		}
-		VoteLines lines = voteLines(state, vote);
-		return new TableLayout.Middle.Vote(lines.majority(), lines.nomination(), buttons);
+		return new TableLayout.Middle.Box(deciding.title(), deciding.line().whole(), buttons);
 	}
 
 	/**
-	 * A vote's two lines: the majority it needs, and who nominated whom with the hands that are up, or the votes the
-	 * clock has counted, kept in its parts (where the line is too long, it is the names that are cut: see nominationLine).
+	 * A line that names two players, within {@code room}: the first name gives way first, so the one on trial is still
+	 * read; with both names long, each keeps half of what is left.
 	 */
-	private record VoteLines(String majority, String nominator, String verb, String nominee, String hands) {
-		/** The second line, whole. */
-		String nomination() {
-			return nominator + verb + nominee + hands;
-		}
-	}
-
-	private VoteLines voteLines(Snapshot state, Snapshot.Vote vote) {
-		int threshold = state.threshold();
-		boolean exile = vote.kind() == Nomination.Kind.EXILE;
-		return new VoteLines("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"),
-			seatName(vote.nominator()),
-			exile ? " exiles " : " nominated ",
-			seatName(vote.nominee()),
-			"  ✋ " + (vote.clock() == null ? vote.hands().size() : vote.counted()));
-	}
-
-	/**
-	 * Who nominated whom and the count, within {@code room}: the nominator's name gives way first, so the one on trial
-	 * is still read; with both names long, each keeps half of what is left.
-	 */
-	private String nominationLine(VoteLines lines, int room) {
-		int names = room - font.width(lines.verb()) - font.width(lines.hands());
-		String nominee = fit(lines.nominee(), Math.max(names / 2, names - font.width(lines.nominator())));
-		return fit(lines.nominator(), names - font.width(nominee)) + lines.verb() + nominee + lines.hands();
+	private String fit(MiddleBox.Line line, int room) {
+		int names = room - font.width(line.verb()) - font.width(line.end());
+		String second = fit(line.second(), Math.max(names / 2, names - font.width(line.first())));
+		return fit(line.first(), names - font.width(second)) + line.verb() + second + line.end();
 	}
 
 	/** The buttons under the circle, centred, in one row. */
@@ -680,7 +678,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return "Click to claim";
 	}
 
-	/** A button in the middle of the table (the seat buttons, in setup; the vote's). */
+	/** A button in the middle of the table (the seats', in setup; the reveal's). */
 	protected void centre(String label, CtButton.Style style, Runnable onPress) {
 		centreButtons.add(new Quick(label, style, onPress, null));
 	}
@@ -905,19 +903,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		rebuildWidgets();
 	}
 
-	/** The vote whose buttons were last placed, on which table, and whether they went under it. */
-	private String placedVote = "";
+	/** What was being decided when the box's buttons were last placed, on which table, and whether they went under it. */
+	private String placed = "";
 	private boolean placedBelow;
 
 	/**
-	 * Whether a vote's buttons go under the table: when no way of laying them out in the middle lies clear of every
+	 * Whether the box's buttons go under the table: when no way of laying them out in the middle lies clear of every
 	 * token. Decided once for a vote on a table, so that they stay where they are while the hands go up.
 	 */
-	private boolean voteButtonsBelow(Snapshot.Vote vote, int seats) {
-		String key = vote.nominator() + ">" + vote.nominee() + " " + seats
-			+ " " + width + "x" + height + " " + circleLeft() + "-" + circleRight();
-		if (!key.equals(placedVote)) {
-			placedVote = key;
+	private boolean decidingButtonsBelow(Snapshot state) {
+		String key = state.vote().nominator() + ">" + state.vote().nominee() + " " + state.seats().size() + " " + width + "x" + height + " "
+			+ circleLeft() + "-" + circleRight();
+		if (!key.equals(placed)) {
+			placed = key;
 			placedBelow = !table().fits();
 		}
 		return placedBelow;
@@ -1139,9 +1137,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// is up is never under the box.)
 			int vx = x + size - 10;
 			int vy = y - 4;
-			if (asDrawn.underVote(vx - 1, vy - 1, 15, 15)) {
+			if (asDrawn.underBox(vx - 1, vy - 1, 15, 15)) {
 				int leftY = id == marked ? y + 8 : y - 4;
-				if (asDrawn.underVote(x - 4, leftY - 1, 15, 15)) {
+				if (asDrawn.underBox(x - 4, leftY - 1, 15, 15)) {
 					vy = y + size - 9;
 				} else {
 					vx = x - 3;
@@ -1176,7 +1174,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				int addInset = l.tokenInset(angle, addSize) + arcs * (addSize + 2);
 				int px = l.x(angle, addInset) - addSize / 2;
 				int py = l.y(angle, addInset) - addSize / 2;
-				if (!asDrawn.underVote(px, py, addSize, addSize)) {
+				if (!asDrawn.underBox(px, py, addSize, addSize)) {
 					addSpots.put(id, new int[] {px, py, addSize});
 				}
 				boolean onSpot = addSpots.containsKey(id) && Ui.inside(mx, my, px, py, addSize, addSize);
@@ -1201,7 +1199,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (reveal) {
 			drawReveal(g);
 		} else {
-			drawVoteBox(g, state, vote);
+			drawDeciding(g);
 		}
 	}
 
@@ -1332,7 +1330,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				drawLines(g, List.of("+" + (notes.size() - c) + " more"), cx, y + 1, 0.75f, GREY, true);
 				break;
 			}
-			if (asDrawn.underVote(x, y, chipW, 8)) {
+			if (asDrawn.underBox(x, y, chipW, 8)) {
 				y += step;
 				continue;
 			}
@@ -1375,7 +1373,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				double a = angle + (k - (here - 1) / 2.0) * step / ring;
 				int x = l.x(a, inset) - size / 2;
 				int y = l.y(a, inset) - size / 2;
-				boolean hidden = asDrawn.underVote(x - 1, y - 1, size + 2, size + 2);
+				boolean hidden = asDrawn.underBox(x - 1, y - 1, size + 2, size + 2);
 				if (overflow && k == here - 1) {
 					if (!hidden) {
 						g.fill(x, y, x + size, y + size, 0xC0303030);
@@ -1571,34 +1569,28 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/**
-	 * The vote, in a box under the hub as in the app: the majority, who nominated whom and the hands so far, and
-	 * under them the buttons of whoever's grimoire this is (see {@link #middle}). Drawn after the seats: on a table too
-	 * small to leave it room, it is the tokens that are covered, not what the vote says.
+	 * What the town decides together, in a box under the hub as the app's vote is: its two lines, and under them the buttons
+	 * of whoever's grimoire this is (see {@link MiddleBox}). Drawn after the seats: on a table too small to leave it room, it
+	 * is the tokens that are covered, not what it says.
 	 */
-	private void drawVoteBox(GuiGraphicsExtractor g, Snapshot state, Snapshot.Vote vote) {
-		if (vote == null) {
+	private void drawDeciding(GuiGraphicsExtractor g) {
+		if (deciding == null) {
 			return;
 		}
-		int cx = asDrawn.ring().cx();
 		TableLayout.Area box = asDrawn.box().area();
+		int cx = asDrawn.ring().cx();
 		int top = box.y();
 		g.fill(box.x(), top, box.x() + box.w(), top + box.h(), 0xD0100C0A);
 		g.outline(box.x(), top, box.w(), box.h(), 0xFF6A5030);
-		Snapshot.Clock clock = vote.clock();
-		int countdown = clock == null ? 0 : clock.countdown();
+		int countdown = deciding.countdown();
 		if (countdown > 0) {
-			g.pose().pushMatrix();
-			g.pose().translate(cx, top + 13);
-			g.pose().scale(2.5f, 2.5f);
-			g.centeredText(font, String.valueOf(countdown), 0, -4, GOLD);
-			g.pose().popMatrix();
+			drawLines(g, List.of(String.valueOf(countdown)), cx, top + 3, 2.5f, GOLD, true);
 			return;
 		}
-		VoteLines lines = voteLines(state, vote);
-		float scale = font.width(lines.majority()) <= box.w() - 6 ? 1f : 0.75f;
-		drawLines(g, List.of(lines.majority()), cx, top + 4, scale, GOLD, true);
+		float scale = font.width(deciding.title()) <= box.w() - 6 ? 1f : 0.75f;
+		drawLines(g, List.of(deciding.title()), cx, top + 4, scale, GOLD, true);
 		// Who nominated whom, and the count so far.
-		drawLines(g, List.of(nominationLine(lines, (int) ((box.w() - 6) / 0.75f))), cx, top + TableLayout.VOTE_NOMINATION, 0.75f, WHITE, true);
+		drawLines(g, List.of(fit(deciding.line(), (int) ((box.w() - 6) / 0.75f))), cx, top + TableLayout.BOX_LINE, 0.75f, WHITE, true);
 	}
 
 	/**
@@ -1620,7 +1612,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				hand(g, l, l.direction(minute), Math.max(10, (int) (l.reach(minute) - l.token() / 2.0 - 6)), LONG_HAND);
 			}
 		}
-		if (vote == null && !centreButtons.isEmpty()) {
+		if (deciding == null && !centreButtons.isEmpty()) {
 			// (The seats' buttons, in setup, lie over the middle: the hub would show between them.)
 			return;
 		}

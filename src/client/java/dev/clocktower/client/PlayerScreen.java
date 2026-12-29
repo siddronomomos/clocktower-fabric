@@ -166,10 +166,7 @@ final class PlayerScreen extends GrimoireScreen {
 			if (locked) {
 				text(vote.myHand() ? "Your vote counted." : "The clock has passed you: you didn't vote.", GREY);
 			} else if (canVote) {
-				// The two hands in the middle of the table, as in the app: the one that is yours now stands out.
-				boolean up = vote.myHand();
-				centre("✋ Down", up ? CtButton.Style.NORMAL : CtButton.Style.PRIMARY, () -> ClientState.send(new Action.Vote(false)));
-				centre("✋ Up", up ? CtButton.Style.PRIMARY : CtButton.Style.NORMAL, () -> ClientState.send(new Action.Vote(true)));
+				// (The two hands are in the middle of the table.)
 				text("Raise or lower your hand with the two ✋ buttons by the table (or your hand item).", GREY);
 				boolean dead = s.seats().stream().anyMatch(seat -> seat.id() == mySeat() && !seat.alive());
 				if (dead && !exile) {

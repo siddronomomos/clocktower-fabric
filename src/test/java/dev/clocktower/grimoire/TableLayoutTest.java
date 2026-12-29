@@ -95,7 +95,7 @@ class TableLayoutTest {
 	}
 
 	private static Middle vote(List<String> buttons) {
-		return new Middle.Vote(MAJORITY, "Notch nominated TheOneAndOnly  ✋ 0", buttons);
+		return new Middle.Box(MAJORITY, "Notch nominated TheOneAndOnly  ✋ 0", buttons);
 	}
 
 	/** The reveal's box with two lines of text over its buttons. */
@@ -423,15 +423,15 @@ class TableLayoutTest {
 		assertTrue(five.fits());
 		assertEquals(new Area(259, 188, 122, 63), five.box().area());
 		// Two to a row under the whole of a line longer than they are, where there is room for it.
-		TableLayout fourteen = table(WIDE, 14, new Middle.Vote(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS));
+		TableLayout fourteen = table(WIDE, 14, new Middle.Box(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS));
 		assertTrue(fourteen.fits());
 		assertEquals(new Area(208, 188, 224, 63), fourteen.box().area());
 		// Where there is not, the line is cut, and the box is no wider than the buttons.
-		TableLayout thirteen = table(OVER_THE_BAR, 13, new Middle.Vote(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS));
+		TableLayout thirteen = table(OVER_THE_BAR, 13, new Middle.Box(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS));
 		assertTrue(thirteen.fits());
 		assertEquals(new Area(238, 177, 164, 63), thirteen.box().area());
 		// While the clock counts there is one button: as wide as its words, though the line over it is cut.
-		TableLayout counting = table(WIDE, 8, new Middle.Vote(MAJORITY, LONG_NOMINATION, List.of("Cancel vote")));
+		TableLayout counting = table(WIDE, 8, new Middle.Box(MAJORITY, LONG_NOMINATION, List.of("Cancel vote")));
 		assertTrue(counting.fits());
 		assertEquals(new Area(260, 188, 120, 45), counting.box().area());
 		assertEquals(List.of(new Area(282, 213, 76, 16)), counting.box().buttons());
@@ -447,7 +447,7 @@ class TableLayoutTest {
 		assertEquals(new Area(240, 188, 161, 25), table.box().area());
 		assertTrue(table.box().buttons().isEmpty());
 		// (The majority is written larger than who nominated whom.)
-		assertEquals(122, table(WIDE, 12, new Middle.Vote(MAJORITY, "Bo nominated Bo", List.of())).box().area().w());
+		assertEquals(122, table(WIDE, 12, new Middle.Box(MAJORITY, "Bo nominated Bo", List.of())).box().area().w());
 		// (Even over the tokens of a small window.)
 		assertEquals(161, table(SMALL, 5, vote(List.of())).box().area().w());
 	}
@@ -456,16 +456,16 @@ class TableLayoutTest {
 	void onlyAVotesBoxPutsTheRemindersUnderItAway() {
 		TableLayout voting = table(WIDE, 12, vote(List.of()));
 		Area box = voting.box().area();
-		assertTrue(voting.underVote(box.x(), box.y(), 16, 16));
-		assertTrue(voting.underVote(box.x() - 15, box.y() - 15, 16, 16));
-		assertFalse(voting.underVote(box.x() - 16, box.y(), 16, 16));
-		assertFalse(voting.underVote(box.x(), box.y() + box.h(), 16, 16));
-		assertFalse(voting.underVote(box.x() + box.w(), box.y(), 16, 16));
-		assertFalse(voting.underVote(box.x(), box.y() - 16, 16, 16));
+		assertTrue(voting.underBox(box.x(), box.y(), 16, 16));
+		assertTrue(voting.underBox(box.x() - 15, box.y() - 15, 16, 16));
+		assertFalse(voting.underBox(box.x() - 16, box.y(), 16, 16));
+		assertFalse(voting.underBox(box.x(), box.y() + box.h(), 16, 16));
+		assertFalse(voting.underBox(box.x() + box.w(), box.y(), 16, 16));
+		assertFalse(voting.underBox(box.x(), box.y() - 16, 16, 16));
 		TableLayout seats = table(WIDE, 12, new Middle.Buttons(SEATS_BUTTONS));
-		assertFalse(seats.underVote(seats.box().area().x(), seats.box().area().y(), 16, 16));
+		assertFalse(seats.underBox(seats.box().area().x(), seats.box().area().y(), 16, 16));
 		TableLayout ended = table(WIDE, 12, REVEAL);
-		assertFalse(ended.underVote(ended.box().area().x(), ended.box().area().y(), 16, 16));
+		assertFalse(ended.underBox(ended.box().area().x(), ended.box().area().y(), 16, 16));
 	}
 
 	@Test

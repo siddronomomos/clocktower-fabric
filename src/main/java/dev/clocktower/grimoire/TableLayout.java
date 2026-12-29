@@ -28,8 +28,8 @@ public final class TableLayout {
 	public static final int CROSS_W = 9;
 	/** How far above the middle of the table the phase is written. */
 	public static final int PHASE_ABOVE = 22;
-	/** How far down a vote's box its second line is (who nominated whom), under the majority. */
-	public static final int VOTE_NOMINATION = 15;
+	/** How far down the box in the middle its second line is (who nominated whom), under the first (the majority). */
+	public static final int BOX_LINE = 15;
 	/** How tall the heading of the reveal's box is, over its text. */
 	public static final int REVEAL_HEADING_H = 17;
 	/** How tall a line of the reveal's text is, and its note. */
@@ -45,10 +45,10 @@ public final class TableLayout {
 	/** Between the buttons in the middle, both ways. */
 	private static final int GAP = 2;
 	private static final int CENTRE_BUTTON_H = 16;
-	/** How far under the middle of the table the vote's box begins. */
-	private static final int VOTE_BOX = 9;
-	/** The two lines of a vote's box, over its buttons. */
-	private static final int VOTE_LINES_H = VOTE_NOMINATION + 10;
+	/** How far under the middle of the table that box begins. */
+	private static final int BOX_TOP = 9;
+	/** Its two lines, over its buttons. */
+	private static final int BOX_LINES_H = BOX_LINE + 10;
 	private static final int REVEAL_BUTTON_H = 15;
 
 	/** Measures what the table has to make room for. */
@@ -86,8 +86,11 @@ public final class TableLayout {
 		record Buttons(List<String> buttons) implements Middle {
 		}
 
-		/** The box of the vote that is on: its two lines, the second written smaller, over its buttons. */
-		record Vote(String majority, String nomination, List<String> buttons) implements Middle {
+		/**
+		 * The box of what the town decides together ({@link MiddleBox}): its two lines, the second written smaller, over its
+		 * buttons.
+		 */
+		record Box(String title, String line, List<String> buttons) implements Middle {
 		}
 
 		/**
@@ -248,7 +251,7 @@ public final class TableLayout {
 			spots.put(seat.id(), spot(angle(i), seat, shown.apply(seat), crosses));
 		}
 		box = switch (middle) {
-			case Middle.Buttons _, Middle.Vote _ -> centreBox();
+			case Middle.Buttons _, Middle.Box _ -> centreBox();
 			case Middle.Reveal reveal -> revealBox(reveal);
 			case Middle.Won _ -> wonBox();
 		};
@@ -283,7 +286,7 @@ public final class TableLayout {
 	 */
 	public boolean fits() {
 		Area at = box.area();
-		if (middle instanceof Middle.Buttons || middle instanceof Middle.Vote) {
+		if (middle instanceof Middle.Buttons || middle instanceof Middle.Box) {
 			return covered(at) == 0;
 		}
 		// (Measured from the middle, both sides alike: a box of an odd width may come that pixel nearer to a token.)
@@ -298,11 +301,11 @@ public final class TableLayout {
 	}
 
 	/**
-	 * Whether the box of the vote that is on lies over this place. The reminders under it are put away until the vote
+	 * Whether the box of what the town decides together lies over this place. The reminders under it are put away until it
 	 * is over: neither drawn in pieces round its buttons, nor picked up by a click meant for the box.
 	 */
-	public boolean underVote(int x, int y, int w, int h) {
-		return middle instanceof Middle.Vote && box.area().over(new Area(x, y, w, h));
+	public boolean underBox(int x, int y, int w, int h) {
+		return middle instanceof Middle.Box && box.area().over(new Area(x, y, w, h));
 	}
 
 	/** The winner's name: it and the box of buttons under it, where there is one, are in the middle together. */
@@ -443,12 +446,12 @@ public final class TableLayout {
 		}
 		int narrow = Math.min(Math.max(words, 42), Math.clamp((int) (ring.radius() * 0.6), 42, 96));
 		List<Box> ways = new ArrayList<>();
-		if (middle instanceof Middle.Vote vote) {
-			int text = Math.max(measure.width(vote.majority()), (int) Math.ceil(measure.width(vote.nomination()) * 0.75f)) + 8;
+		if (middle instanceof Middle.Box decides) {
+			int text = Math.max(measure.width(decides.title()), (int) Math.ceil(measure.width(decides.line()) * 0.75f)) + 8;
 			// (Tight: the box as narrow as its buttons let it be, its lines cut to fit.)
 			int tight = Math.min(text, 2 * narrow + 10);
 			ways.add(centreBox(count, 0, text));
-			if (!vote.buttons().isEmpty()) {
+			if (!decides.buttons().isEmpty()) {
 				// (With no buttons in it, its two lines are all there is: as wide as they are.)
 				ways.add(centreBox(2, words, text));
 				ways.add(centreBox(2, words, tight));
@@ -486,16 +489,16 @@ public final class TableLayout {
 		}
 		int widest = widest(rows);
 		int buttonsH = rows.size() * (CENTRE_BUTTON_H + GAP);
-		if (!(middle instanceof Middle.Vote)) {
+		if (!(middle instanceof Middle.Box)) {
 			// No box: only the buttons themselves.
 			int top = ring.cy() - 8;
 			Area area = new Area(ring.cx() - widest / 2, top, widest, Math.max(0, buttonsH - GAP));
 			return new Box(area, List.of(), centred(rows, top, CENTRE_BUTTON_H));
 		}
-		int top = ring.cy() + VOTE_BOX;
+		int top = ring.cy() + BOX_TOP;
 		int w = Math.max(widest + 10, text);
-		return new Box(new Area(ring.cx() - w / 2, top, w, VOTE_LINES_H + buttonsH + (rows.isEmpty() ? 0 : 2)), List.of(),
-			centred(rows, top + VOTE_LINES_H, CENTRE_BUTTON_H));
+		return new Box(new Area(ring.cx() - w / 2, top, w, BOX_LINES_H + buttonsH + (rows.isEmpty() ? 0 : 2)), List.of(),
+			centred(rows, top + BOX_LINES_H, CENTRE_BUTTON_H));
 	}
 
 	/** How wide a row of buttons is, the gaps between them with it. */

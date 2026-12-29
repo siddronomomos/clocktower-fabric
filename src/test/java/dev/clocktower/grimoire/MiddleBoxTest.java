@@ -1,0 +1,86 @@
+package dev.clocktower.grimoire;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.clocktower.action.Action;
+import dev.clocktower.grimoire.Nights.Table;
+import dev.clocktower.snapshot.Snapshot;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+/** The box in the middle of the table, in real games: what it says and offers while the town votes. */
+class MiddleBoxTest {
+	/** The Storyteller's box; none is an error. */
+	private static MiddleBox box(Table t) {
+		return box(t.state());
+	}
+
+	private static MiddleBox box(Snapshot state) {
+		return MiddleBox.of(state).orElseThrow();
+	}
+
+	/** The box of the player in that seat. */
+	private static MiddleBox boxOf(Table t, int seat) {
+		return box(own(t, seat));
+	}
+
+	private static Snapshot own(Table t, int seat) {
+		return t.sent().latest(t.players().get(seat - 1).id());
+	}
+
+	/** Its buttons: "[Countdown]* [Start] [Cancel vote]!", with a star on the lit one and "!" on a red one. */
+	private static String read(MiddleBox box) {
+		return box.buttons().stream().map(button -> "[" + button.words() + "]" + switch (button.look()) {
+			case MAIN -> "*";
+			case PLAIN -> "";
+			case DANGER -> "!";
+		}).collect(Collectors.joining(" "));
+	}
+
+	private static void as(Table t, int seat, Action action) {
+		t.controller().handleAction(t.players().get(seat - 1), action);
+	}
+
+	/** The first day of seven players, with everyone who raises a hand here. */
+	private static Table aDay(String... characters) {
+		Table t = Nights.seated("tb", characters);
+		t.act(new Action.Next());
+		return t;
+	}
+
+	// ------------------------------------------------------------ a vote
+
+	@Test
+	void theStorytellerRunsAVoteFromIt() {
+		Table t = aDay("washerwoman", "empath", "chef", "monk", "imp");
+		assertTrue(MiddleBox.of(t.state()).isEmpty());
+		t.act(new Action.Nominate(1, 3));
+		MiddleBox box = box(t);
+		assertEquals("Majority is 3 votes", box.title());
+		assertEquals("Notch nominated Papa  ✋ 0", box.line().whole());
+		assertEquals("[Countdown]* [Start] [Count now] [Cancel vote]!", read(box));
+		as(t, 2, new Action.Vote(true));
+		assertEquals("Notch nominated Papa  ✋ 1", box(t).line().whole());
+
+		t.act(new Action.StartClock(false));
+		box = box(t);
+		assertEquals(3, box.countdown());
+		assertEquals("[Cancel vote]!", read(box));
+	}
+
+	@Test
+	void aVotersHandsAreInIt() {
+		Table t = aDay("washerwoman", "empath", "chef", "monk", "imp");
+		t.act(new Action.Nominate(1, 3));
+		assertEquals("[✋ Down]* [✋ Up]", read(boxOf(t, 2)));
+		as(t, 2, new Action.Vote(true));
+		assertEquals("[✋ Down] [✋ Up]*", read(boxOf(t, 2)));
+
+		t.act(new Action.CancelVote());
+		t.act(new Action.Kill(4, false));
+		t.act(new Action.TakeGhostVote(4));
+		t.act(new Action.Nominate(2, 1));
+		assertEquals("", read(boxOf(t, 4)), "a dead player without a vote has no hand to raise");
+	}
+}
