@@ -394,6 +394,20 @@ class ControllerTest {
 		assertEquals(Phase.ENDED, chat.lastState(host.id()).phase());
 	}
 
+	/** The town learns who died in the night the game ended in from the first thing shown, not from a wrong click. */
+	@Test
+	void whoDiedTonightIsTheStorytellersUntilTheEndingStands() {
+		fixedFivePlayerGame();
+		controller.handleAction(host, new Action.Kill(5, false));
+		controller.handleAction(host, new Action.DeclareWinner("good", null));
+		assertTrue(chat.lastState(p(1).id()).seats().get(4).alive());
+		controller.handleAction(host, new Action.CancelReveal());
+		assertTrue(chat.lastState(p(1).id()).seats().get(4).alive());
+		controller.handleAction(host, new Action.DeclareWinner("good", null));
+		controller.handleAction(host, new Action.RevealCharacter(1));
+		assertFalse(chat.lastState(p(1).id()).seats().get(4).alive());
+	}
+
 	@Test
 	void aGameClosedWithoutAWinnerRevealsNobody() {
 		fixedFivePlayerGame();

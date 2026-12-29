@@ -69,15 +69,36 @@ class WinConditionTest {
 	}
 
 	@Test
-	void aDeathInTheNightTheGameEndedOnComesOutWithTheEnd() {
+	void aDeathInTheNightTheGameEndedOnComesOutOnceTheEndingStands() {
 		Game game = startedGame(7);
 		game.kill(7, DeathCause.NIGHT_KILL);
 		game.confirmWin();
 		assertTrue(town(game, 7).alive(), "it is still night for the town");
 		assertEquals(4, game.townView().votesToExecute());
 		game.townHasSeen(EndingSeen.BEGUN);
+		assertTrue(town(game, 7).alive(), "it can still be taken back");
+		game.letTheEndingStand();
 		assertFalse(town(game, 7).alive());
 		assertEquals(3, game.townView().votesToExecute());
+		assertThrows(GameRuleException.class, game::cancelEnding);
+	}
+
+	@Test
+	void anEndingTakenBackInTheNightTellsNobodyWhoDiedInIt() {
+		Game game = dayOne(7);
+		game.kill(1, DeathCause.DAY_KILL);
+		game.advancePhase(); // night 2
+		game.kill(6, DeathCause.NIGHT_KILL);
+		game.revive(1);
+		TownView nightfall = game.townView();
+		game.declareWinner(Team.GOOD, null);
+		game.townHasSeen(EndingSeen.BEGUN);
+		assertEquals(nightfall.seats(), game.townView().seats());
+		game.cancelEnding();
+		assertEquals(nightfall, game.townView());
+		game.advancePhase();
+		assertFalse(town(game, 6).alive());
+		assertTrue(town(game, 1).alive());
 	}
 
 	@Test
@@ -109,12 +130,13 @@ class WinConditionTest {
 	}
 
 	@Test
-	void whoCameBackInTheNightIsAliveToTheTownOnceItSeesTheEnd() {
+	void whoCameBackInTheNightIsAliveToTheTownOnceTheEndingStands() {
 		Game game = dayOne(7);
 		game.kill(1, DeathCause.DAY_KILL);
 		game.advancePhase(); // night 2
 		game.revive(1);
 		game.declareWinner(Team.GOOD, null);
+		game.announceResult();
 		assertFalse(town(game, 1).alive(), "for the town it is still night");
 		game.townHasSeen(EndingSeen.BEGUN);
 		assertTrue(town(game, 1).alive());

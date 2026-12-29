@@ -63,6 +63,8 @@ public final class Game {
 	private int night;
 	private GameResult result;
 	private boolean resultAnnounced;
+	/** Whether the Storyteller has shown something of the ending: until then it can be taken back. */
+	private boolean endingStands;
 	private EndingSeen seen = EndingSeen.NOTHING;
 	private GameResult pendingWin;
 	private NightOrderSheet defaultNightOrder = NightOrderSheet.standard();
@@ -961,12 +963,20 @@ public final class Game {
 	 * grimoire right.
 	 */
 	private boolean looksAlive(Seat seat) {
-		return phaseToShow().isNight() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
+		return isAsAtNightfall() ? aliveAtNightfall.contains(seat.id()) : seat.isAlive();
+	}
+
+	/**
+	 * Whether the town still takes everyone to be as they were at nightfall: until dawn, or as long as an ending in the
+	 * night can be taken back, and the night can go on.
+	 */
+	private boolean isAsAtNightfall() {
+		return (phase == Phase.ENDED && !endingStands ? endedFrom : phaseToShow()).isNight();
 	}
 
 	/** The ghost vote the town sees on a player it takes to be dead. */
 	private boolean looksToHaveGhostVote(Seat seat) {
-		if (phaseToShow().isNight() && !aliveAtNightfall.contains(seat.id())) {
+		if (isAsAtNightfall() && !aliveAtNightfall.contains(seat.id())) {
 			// Came back to life tonight (and perhaps died again): as it was before, until dawn.
 			return ghostBeforeRevival.getOrDefault(seat.id(), seat.hasGhostVote());
 		}
@@ -1608,6 +1618,7 @@ public final class Game {
 		endedFrom = phase;
 		result = win;
 		resultAnnounced = false;
+		endingStands = false;
 		pendingWin = null;
 		phase = Phase.ENDED;
 		return result;
@@ -1688,19 +1699,25 @@ public final class Game {
 			return false;
 		}
 		resultAnnounced = true;
+		letTheEndingStand();
 		return true;
+	}
+
+	/** The Storyteller shows something of the ending, who won or who somebody was: from now on it can't be taken back. */
+	public void letTheEndingStand() {
+		endingStands = true;
 	}
 
 	/**
 	 * The Storyteller takes the ending back (a wrong click): the game goes on from the phase it was in, and the town is
-	 * told so if it has seen it end. Only while who won hasn't been shown.
+	 * told so if it has seen it end. Only while nothing of it has been shown ({@link #letTheEndingStand}).
 	 */
 	public void cancelEnding() {
 		if (phase != Phase.ENDED) {
 			throw new GameRuleException("The game hasn't ended.");
 		}
-		if (resultAnnounced) {
-			throw new GameRuleException("You have chosen to show who won: the ending can't be taken back.");
+		if (endingStands) {
+			throw new GameRuleException("You have already chosen to show part of the ending: it can't be taken back. Close the game when you are done.");
 		}
 		phase = endedFrom;
 		endedFrom = null;

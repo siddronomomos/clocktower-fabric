@@ -2514,9 +2514,6 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			requireEnded();
-			if (!session.revealedSeats.isEmpty() || !session.revealing.isEmpty() || session.game.resultAnnounced()) {
-				throw new GameRuleException("You have already chosen to show part of the ending: it can't be taken back. Close the game when you are done.");
-			}
 			boolean seen = session.game.publicPhase() == Phase.ENDED;
 			session.game.cancelEnding();
 			if (seen) {
@@ -2609,6 +2606,7 @@ public final class Controller {
 	 * at once.
 	 */
 	private void revealSeats(List<Seat> seats) {
+		session.game.letTheEndingStand();
 		List<Stage.Reveal> reveals = seats.stream().map(this::revealOf).toList();
 		seats.forEach(seat -> session.revealing.add(seat.id()));
 		stage.reveal(reveals);
