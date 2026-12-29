@@ -35,7 +35,8 @@ The grimoire is laid out like the table of the game, and like the online app for
   **Count now** (no clock) and **Cancel vote**. A player's has their two hands: **Down** and **Up**. The box is as wide
   as its words where the tokens leave it the room, and lies clear of them wherever it can. In a window too small for
   that (or at a large GUI scale) the buttons go under the table, whole, and the box keeps its two lines. The space bar
-  presses the Storyteller's lit button, and raises or lowers a player's hand.
+  presses the Storyteller's lit button, and raises or lowers a player's hand. While players **point** (below), the same
+  box is for that.
 - **In the top left corner:** the Storyteller, as the app shows them: their picture, and a plate with their name.
   **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
 - **Whoever is talking has an orange ring round their picture**, and their name in orange, as in the app (with Simple
@@ -53,7 +54,7 @@ The grimoire is laid out like the table of the game, and like the online app for
   - **TEXT**: everything that has been said to you.
   - **NPCS**: the Fabled and Loric in play, as tokens. Hover one to read it. The Storyteller's has a **+** to add
     one, and a click on one offers *Remove from the game* (and by day, on the Ferryman, *Give back every ghost vote*
-    once a dead player has spent theirs).
+    once a dead player has spent theirs; and on the Fiddler, *Start pointing…*).
   - **BLUFFS**: three character tokens that **only you see**. The Storyteller's are the Demon's bluffs, which are
     **never chosen for you**: click each place to choose one. A player's are their own notes (characters they were
     shown as not in play, or mean to claim). The tab opens by itself for the Demon.
@@ -136,11 +137,25 @@ clock to its end their screen is dark, with their own hand on it. Whom the vote 
 is marked for execution (secret)*), and so is a ghost vote spent in it, which its player knows of. An exile is never
 secret. A Butler's hand counts only with their master's up: your line in the chat says so when it doesn't.
 
+**Players pointing at players.** For the Fiddler the others decide by pointing, all at once:
+
+| Whose | Start it with | Who points, at whom | What comes of it |
+|---|---|---|---|
+| The **Fiddler**, by day | *Start pointing…* in the NPCS tab or the cog's menu; click the two, the Demon being picked already (if there is just one) | Everyone, at one of the two | The one with more wins it for their side: *Good won* or *Evil won*. A tie is evil's |
+
+It is run from the box in the middle: what they decide, how many point so far, and three buttons that stay in their
+places. **Countdown** counts ten seconds down, for everyone who points to hear; **Freeze** ends it at once. Then nobody
+can change their mind: the first button says what comes of it, *Point again* lets them go on (so does somebody they
+point at leaving the game), and *Close* leaves it at that. (*Cancel*, before it is frozen, only calls it off: you can
+start it again.) On every token is whom that player points at, and on whoever is pointed at, how many do. Meanwhile
+there is no nominating, no execution and no dusk.
+
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
-vote open and no win waiting for you); **C** opens or closes the character sheet, **O** the night order; **Q** opens
-the settings; **R** calls everyone back to the town square, once the circle is built; **Z** sets the day's timer; **Tab**
-opens or closes the INFO panel; **3** opens the **Town** screen (where the app has its rules); before the game, **1**,
-**2**, **4** and **5** are the setup screens (below; **4** works all game). The cog's menu shows each row's key.
+vote open, nobody pointing and no win waiting for you); **C** opens or closes the character sheet, **O** the night
+order; **Q** opens the settings; **R** calls everyone back to the town square, once the circle is built; **Z** sets the
+day's timer; **Tab** opens or closes the INFO panel; **3** opens the **Town** screen (where the app has its rules);
+before the game, **1**, **2**, **4** and **5** are the setup screens (below; **4** works all game). The cog's menu shows
+each row's key.
 
 **Setting up** is done as in the app, from the bar under the table or with the keys:
 
@@ -168,8 +183,8 @@ opens or closes the INFO panel; **3** opens the **Town** screen (where the app h
     are the Drunk, and are told they are the Townsfolk they hold. Drag the token to another Townsfolk if you would
     rather; choosing the Drunk for a player in *Change character…* puts the token beside their Townsfolk too, and
     takes it from whoever had it.
-  - **The Marionette** is the same among the Minions: one more Townsfolk (or an Outsider, if you choose one instead), and
-    its token goes beside a good player next to the Demon.
+  - **The Marionette** is the same among the Minions: one more Townsfolk (or an Outsider, if you choose one instead),
+    and its token goes beside a good player next to the Demon.
   - **Lil' Monsta** isn't dealt either: the Minion row asks for one more. It is in play all the same, with a line of its
     own in the night's order (a click on that line can take it out of the game again).
   - **The same character more than once:** a click on the Village Idiot or on Legion adds one more (**×2**), and a
@@ -183,16 +198,15 @@ opens or closes the INFO panel; **3** opens the **Town** screen (where the app h
   and the first night begins. What is unusual is said first, with *Do it anyway* or *Cancel*: the wrong number of a
   type, or no circle built in this world (nobody would be seated).
 
-**The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with
-their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add
-Traveller…*, **Reveal Grimoire**, *Close the game*), **During game** (*Go to the night* / *Go to the day*, the
-character and night order sheets; on the first night *Give Minion info*, *Give Demon info* and *Demon bluffs…*; at
-night *Night order to chat*; by day *Set timer…*, *Timer name…*, *Give back every ghost vote* with the Ferryman in the
-game (once a dead player has spent theirs) and, when someone died or came back in the night, *Show night deaths again*
-(or *Show the revival again*);
-*Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*) and **Server** (*Settings…*, *Reload
-config files*, *Leave my voice group*). It opens on New game before the game and on During game after; the page you
-pick is kept until the phase changes.
+**The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with their
+keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add Traveller…*,
+**Reveal Grimoire**, *Close the game*), **During game** (*Go to the night* / *Go to the day*, the character and night
+order sheets; on the first night *Give Minion info*, *Give Demon info* and *Demon bluffs…*; at night *Night order to
+chat*; by day *Set timer…*, *Timer name…*, *Start pointing…* with the Fiddler in the game, *Give back every ghost vote*
+with the Ferryman in it (once a dead player has spent theirs) and, when someone died or came back in the night, *Show
+night deaths again* (or *Show the revival again*); *Announce…*, *Recall to the town square*, *Everyone home*, *Seats on
+circle*) and **Server** (*Settings…*, *Reload config files*, *Leave my voice group*). It opens on New game before the
+game and on During game after; the page you pick is kept until the phase changes.
 
 **The Town screen** (key **3**, or the cog) is where everything that is placed in the world is set, in one list:
 
@@ -367,8 +381,9 @@ nothing changes in your grimoire, unless you press a button for it.
   pressed twice, it sends once. In the box in the middle, and where *Do it anyway* has just come up, a button takes no
   press for half a second after its words have changed, by the key or by a click.
 - **The space bar never ends the game, and a warning or a win stops it.** While what waits to be applied would end it
-  (*Evil wins: The Saint was executed*), and while a warning or a win to confirm waits, the space bar does nothing:
-  click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss* yourself.
+  (*Evil wins: The Saint was executed*, or what a contest has come to), and while a warning or a win to confirm waits,
+  the space bar does nothing: click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss*
+  yourself.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
 chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Message]**
@@ -393,8 +408,8 @@ one card or several, sent together. From the top down:
   grimoire knows:
   - *Use your ability?*, *Make a choice*: the card alone.
   - *These characters are not in play*: the Demon's bluffs, once you have chosen them.
-  - *This is the Demon*, for a Minion or an evil Traveller, and *These are your Minions*, for the Demon: the same players
-    as at Minion and Demon info.
+  - *This is the Demon*, for a Minion or an evil Traveller, and *These are your Minions*, for the Demon: the same
+    players as at Minion and Demon info.
   - *You are*: that player's alignment and character.
   - *This player is*: asks for a player, then a character. *This character selected you*: asks for a character.
 - **What has passed between you tonight.** The wheel scrolls it; a Grimoire you sent opens again.
@@ -455,11 +470,14 @@ have typed stays when the window changes size.
   bar raises and lowers your hand too.
 - **A secret vote** is dark: from when the clock starts until it is over all you see is your own hand. Click it, or
   press the space bar, to raise or lower it, until the clock has passed you.
+- **When you are asked to point**, the box in the middle says what is decided. Click a player to point at them, yourself
+  too, and again to point at nobody; you see whom everyone else points at, and may change your mind until it is frozen.
+  Until it is over a click on a token is for nothing else. It costs no vote, and the dead point too.
 - **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival, the end of the game), with any
   box over it, so that you see it. Open it again when you like: it stays open then, though another show may follow at
   once.
-- **The cog** has what your hotbar items do: *Raise or lower my hand*, *Ping a player…*, and *Night cards* while
-  you have any.
+- **The cog** has what your hotbar items do: *Raise or lower my hand* (not while players point), *Ping a player…*, and
+  *Night cards* while you have any.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.
 - **After the game** every token lies face down, yours too, and the Storyteller reveals the players one at a time:
   each one's token then turns over and shows who they were, in their side's colour (a Drunk is the Drunk, with the
@@ -470,7 +488,7 @@ have typed stays when the window changes size.
   your own: everyone's character and side in place of your guesses, its reminder tokens (in place of those of an earlier
   copy), and its bluffs. Your own reminder tokens stay. If you have guesses or bluffs of your own, it asks first.
 - **What you've been told:** your character, the cards and information the Storyteller has given you, and what you
-  answered. New messages open the INFO panel.
+  answered. New messages open the INFO panel (not while you point).
 
 Players can't follow others: the glow would show where people are talking privately.
 

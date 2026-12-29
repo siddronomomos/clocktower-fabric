@@ -378,7 +378,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		}
 	}
 
-	/** The Storyteller: everything, and the mod's help in running the game. */
+	/**
+	 * The Storyteller: everything, and the mod's help in running the game.
+	 *
+	 * @param theDemon the seat of the living Demon, where there is exactly one; else null
+	 */
 	record Storyteller(Phase phase, int day, int night, int threshold, List<Character> characters, String script,
 	                   List<Character> fabled, NightOrder nightOrder, Integer aboutToDie, String table,
 	                   List<String> tables, List<String> places, Town town, List<ScriptChoice> scripts,
@@ -388,7 +392,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
 	                   List<SheetStep> nightSheet, List<Suggestion> suggestions, List<PendingInfo> pendingInfo,
 	                   Prompt prompt, Warning warning, Result pendingWin, Result result, EvilInfo evilInfo,
-	                   Integer following, Integer lastCircle, Hud hud, boolean voice, Pointing pointing, boolean markIsSecret) implements Snapshot {
+	                   Integer following, Integer lastCircle, Hud hud, boolean voice, Pointing pointing, boolean markIsSecret,
+	                   Integer theDemon) implements Snapshot {
 		public Storyteller {
 			characters = copy(characters);
 			fabled = copy(fabled);

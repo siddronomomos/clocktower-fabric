@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class WinConditionTest {
@@ -424,6 +425,21 @@ class WinConditionTest {
 		assertFalse(game.demonAlive());
 		game.livesOn(7);
 		assertTrue(game.demonAlive(), "dead to everyone's eyes only");
+	}
+
+	/** Whom a contest begins with: with two alive it isn't clear. */
+	@Test
+	void theOneDemonIsTheOnlyOneReallyAlive() {
+		Game game = dayOne(7);
+		assertEquals(Optional.of(game.seat(7)), game.theOneDemon());
+		game.changeCharacter(6, IMP, false);
+		assertEquals(Optional.empty(), game.theOneDemon());
+		game.execute(7, true);
+		assertEquals(Optional.of(game.seat(6)), game.theOneDemon());
+		game.livesOn(7);
+		assertEquals(Optional.empty(), game.theOneDemon());
+		game.kill(6, DeathCause.DAY_KILL);
+		assertEquals(Optional.of(game.seat(7)), game.theOneDemon(), "though it looks dead");
 	}
 
 	@Test

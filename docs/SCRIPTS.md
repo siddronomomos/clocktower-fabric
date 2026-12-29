@@ -79,6 +79,7 @@ The mod uses these:
 | `selection` | `bag-duplicate` | | It can be in a game more than once |
 | `selection` | `good-duplicate`, `evil-duplicate` | | With it in the game, any good or any evil character can be there more than once |
 | `ability` | `ghost-votes` | | The Storyteller can give every spent ghost vote back at once |
+| `ability` | `pointing` | | The Storyteller can have everyone point at a player (with `"global": "minion"` only the Minions). What comes of it is suggested for the Fiddler; for any other character it is the Storyteller's to say |
 | `vote` | `hidden` | | Votes for an execution are secret while its ability works |
 
 For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;

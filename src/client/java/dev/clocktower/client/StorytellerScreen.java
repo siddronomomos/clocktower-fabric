@@ -10,6 +10,7 @@ import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.NightButtons;
+import dev.clocktower.grimoire.PointingGestures;
 import dev.clocktower.grimoire.SteadyButtons;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
@@ -136,7 +137,7 @@ final class StorytellerScreen extends GrimoireScreen {
 	/** The next step of the game, always under the circle. */
 	private void quickBar(Snapshot s, Phase phase) {
 		if (deciding()) {
-			// A vote: it is run from the middle of the table, as in the app.
+			// A vote, or players pointing: it is run from the middle of the table, as in the app.
 			return;
 		}
 		switch (phase) {
@@ -238,7 +239,7 @@ final class StorytellerScreen extends GrimoireScreen {
 		for (Snapshot.PendingInfo info : s.pendingInfo()) {
 			b.append("i").append(info.seat()).append(info.text());
 		}
-		for (Snapshot.Suggestion suggestion : s.suggestions()) {
+		for (Snapshot.Suggestion suggestion : NightButtons.suggested(s)) {
 			b.append("s").append(suggestion.id());
 		}
 		// The step the night helper is on: something to do, even where the mod has nothing to work out for it.
@@ -609,6 +610,7 @@ final class StorytellerScreen extends GrimoireScreen {
 				"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
 				name -> ClientState.send(new Action.NameTimer(name)))));
 			Gestures.ghostVotesBack(s).ifPresent(entry -> m.add(entry.words(), () -> perform(entry.does())));
+			PointingGestures.start(s).forEach(entry -> m.add(entry.words(), () -> perform(entry.does())));
 			if (!s.nightDeaths().isEmpty()) {
 				m.add("Show night deaths again", () -> ClientState.send(new Action.ShowNightDeaths()));
 			} else if (!s.nightRevivals().isEmpty()) {
@@ -825,6 +827,14 @@ final class StorytellerScreen extends GrimoireScreen {
 				"Private message", "", t -> ClientState.send(new Action.Tell(seat, t))));
 			case Gestures.Does.LetIntoGroup(var seat) -> pickVisitor(seat);
 			case Gestures.Does.AddToken(var seat) -> pickToken(seat);
+			case Gestures.Does.ChooseTwo(var character) -> {
+				List<Integer> theDemon = state() instanceof Snapshot.Storyteller mine && mine.theDemon() != null ? List.of(mine.theDemon()) : List.of();
+				minecraft.setScreenAndShow(ChoosePlayerScreen.two(this, () -> PointingGestures.canChooseTwo(state(), character), theDemon, two -> {
+					// (The NPCS panel, where this began, would lie over some of those who point.)
+					tabs.closeSheets();
+					ClientState.send(new Action.StartPointing(character, two));
+				}));
+			}
 			case Gestures.Does.TakeCharacterOff _, Gestures.Does.TurnSide _, Gestures.Does.TakeTokenOff _ -> {
 				// (Only in a copy of the Grimoire: see GrimoireEditScreen.)
 			}

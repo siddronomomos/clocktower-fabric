@@ -20,27 +20,47 @@ final class ChoosePlayerScreen extends GrimoireScreen {
 	private final Screen opener;
 	/** Whether the screen it goes back to still needs a player. */
 	private final BooleanSupplier wanted;
-	private final boolean several;
+	private final HowMany howMany;
 	private final Consumer<List<Integer>> then;
 	private List<Integer> picked;
 
-	private ChoosePlayerScreen(Screen opener, BooleanSupplier wanted, boolean several, List<Integer> picked, Consumer<List<Integer>> then) {
-		super(several ? "Click the players" : "Click a player", new EdgeTabs.Open());
+	private enum HowMany {
+		/** The first click is the answer. */
+		ONE("Click a player"),
+		/** One player or more, and then Done. */
+		SEVERAL("Click the players"),
+		/** Two, and then Done: a third takes the place of the one clicked last. */
+		TWO("Click the two players");
+
+		private final String words;
+
+		HowMany(String words) {
+			this.words = words;
+		}
+	}
+
+	private ChoosePlayerScreen(Screen opener, BooleanSupplier wanted, HowMany howMany, List<Integer> picked, Consumer<List<Integer>> then) {
+		super(howMany.words, new EdgeTabs.Open());
 		this.opener = opener;
 		this.wanted = wanted;
-		this.several = several;
+		this.howMany = howMany;
 		this.picked = List.copyOf(picked);
 		this.then = then;
 	}
 
 	/** One player: the first click is the answer. */
 	static ChoosePlayerScreen one(Screen opener, BooleanSupplier wanted, Consumer<Snapshot.Seat> then) {
-		return new ChoosePlayerScreen(opener, wanted, false, List.of(), picked -> then.accept(ClientState.seat(picked.getFirst())));
+		return new ChoosePlayerScreen(opener, wanted, HowMany.ONE, List.of(), picked -> then.accept(ClientState.seat(picked.getFirst())));
 	}
 
 	/** One player or more, with those already picked. */
 	static ChoosePlayerScreen several(Screen opener, BooleanSupplier wanted, List<Integer> picked, Consumer<List<Integer>> then) {
-		return new ChoosePlayerScreen(opener, wanted, true, picked, then);
+		return new ChoosePlayerScreen(opener, wanted, HowMany.SEVERAL, picked, then);
+	}
+
+	/** Two players, with one of them picked to begin with, perhaps. */
+	static ChoosePlayerScreen two(Screen opener, BooleanSupplier wanted, List<Integer> picked, Consumer<List<Integer>> then) {
+		return new ChoosePlayerScreen(opener, wanted, HowMany.TWO, picked, then);
 	}
 
 	@Override
@@ -82,8 +102,8 @@ final class ChoosePlayerScreen extends GrimoireScreen {
 	@Override
 	protected void perform(Gestures.Does does) {
 		if (does instanceof Gestures.Does.Picks(var seats)) {
-			picked = seats;
-			if (!several) {
+			picked = howMany == HowMany.TWO && seats.size() > 2 ? List.of(seats.getFirst(), seats.getLast()) : seats;
+			if (howMany == HowMany.ONE) {
 				finish();
 			}
 		}
@@ -91,12 +111,14 @@ final class ChoosePlayerScreen extends GrimoireScreen {
 
 	@Override
 	protected void buildPanel(Snapshot state) {
-		if (several) {
+		if (howMany == HowMany.SEVERAL) {
 			quick("Everyone", CtButton.Style.NORMAL, () -> {
 				picked = state().seats().stream().filter(seat -> !seat.empty()).map(Snapshot.Seat::id).toList();
 				rebuildWidgets();
 			});
-			quick("Done", CtButton.Style.PRIMARY, picked.isEmpty() ? null : this::finish);
+		}
+		if (howMany != HowMany.ONE) {
+			quick("Done", CtButton.Style.PRIMARY, picked.isEmpty() || howMany == HowMany.TWO && picked.size() < 2 ? null : this::finish);
 		}
 		quick("Cancel", CtButton.Style.NORMAL, this::leave);
 	}

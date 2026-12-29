@@ -165,9 +165,11 @@ final class UiScreenshots {
 				copy.tabs.closeRight();
 				copy.relayout();
 			}
-		} else if (file.contains("-choose")) {
+		} else if (file.contains("-choose") && !file.contains("-choosetwo")) {
 			client.setScreenAndShow(file.contains("-several") ? ChoosePlayerScreen.several(screen, () -> true, List.of(2, 5), picked -> { })
 				: ChoosePlayerScreen.one(screen, () -> true, picked -> { }));
+		} else if (file.contains("-choosetwo")) {
+			client.setScreenAndShow(ChoosePlayerScreen.two(screen, () -> true, List.of(((Snapshot.Storyteller) ClientState.state()).theDemon()), picked -> { }));
 		} else if (file.contains("-charpick")) {
 			client.setScreenAndShow(new CharactersScreen(screen));
 		} else if (file.contains("-edition")) {

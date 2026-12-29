@@ -129,8 +129,8 @@ the official reminder.
 | Sects & Violets | 22 of 25: Clockmaker, Dreamer, Snake Charmer, Mathematician, Flowergirl, Town Crier, Oracle, Seamstress, Philosopher, Juggler, Sage, Sweetheart, Klutz, Barber, Evil Twin, Witch, Cerenovus, Pit-Hag, Fang Gu, Vigormortis, Vortox, No Dashii | Savant, Artist, Mutant |
 
 Of the other official characters the mod works out the **Organ Grinder**'s yes or no, and that the **Vizier** can't die
-by day; and with the characters' own tools (see [RULES-NOTES.md](RULES-NOTES.md) #96 and #98) the Organ Grinder's secret
-votes.
+by day; and with the characters' own tools (see [RULES-NOTES.md](RULES-NOTES.md) #94, #96 and #98) what players decide
+by pointing for the **Fiddler**, and the Organ Grinder's secret votes.
 
 **Why those are by hand.** Their abilities are the Storyteller's own judgment, with nothing for the mod to work out:
 how the Recluse registers (the helper names them over every answer); whether the Gossip spoke true, and who dies of

@@ -104,10 +104,10 @@ final class EdgeTabs {
 
 		/**
 		 * What needs attention now ("" for nothing), and what is new to read: when either changes to something else, the
-		 * INFO panel opens by itself.
+		 * INFO panel opens by itself. (Not for the news while {@code newsWaits}: it is read when the panel is next opened.)
 		 */
-		void heed(String attentionNow, String newsNow) {
-			if (!attentionNow.isEmpty() && !attentionNow.equals(attention) || !newsNow.isEmpty() && !newsNow.equals(news)) {
+		void heed(String attentionNow, String newsNow, boolean newsWaits) {
+			if (!attentionNow.isEmpty() && !attentionNow.equals(attention) || !newsWaits && !newsNow.isEmpty() && !newsNow.equals(news)) {
 				openRight(INFO);
 			}
 			attention = attentionNow;

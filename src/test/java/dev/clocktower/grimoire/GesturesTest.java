@@ -125,6 +125,86 @@ class GesturesTest {
 		}
 	}
 
+	// ------------------------------------------------------------ players pointing at players
+
+	private static List<String> words(List<Gestures.Entry> menu) {
+		return menu.stream().map(Gestures.Entry::words).toList();
+	}
+
+	@Test
+	void whoeverPointsClicksThePlayerTheyPointAt() {
+		Table t = Nights.seated("tb", "washerwoman", "empath", "chef", "boomdandy", "imp");
+		t.act(new Action.Next());
+		t.act(new Action.Kill(3, true));
+		t.act(new Action.StartPointing("boomdandy", List.of()));
+		// The dead too, at anyone, themselves as well.
+		assertSeatClick(new Gestures.Does.Send(new Action.Point(5)), List.of("Click: point at them"), Gestures.Offer.NONE, click(own(t, 3), 5, NOBODY));
+		assertSeatClick(new Gestures.Does.Send(new Action.Point(3)), List.of("Click: point at them"), Gestures.Offer.NONE, click(own(t, 3), 3, NOBODY));
+		t.controller().handleAction(t.players().get(2), new Action.Point(5));
+		assertSeatClick(new Gestures.Does.Send(new Action.Point(null)), List.of("Click: point at nobody"), Gestures.Offer.NONE, click(own(t, 3), 5, NOBODY));
+		assertEquals(List.of("Points at Dinnerbone", "Click: point at them"), click(own(t, 1), 3, NOBODY).hints());
+		assertEquals("Points at Dinnerbone", click(t.state(), 3, NOBODY).hints().getFirst());
+
+		// Meanwhile the game goes no further, and nobody is nominated.
+		assertTrue(Gestures.keys(t.state(), false).stream().noneMatch(key -> key.name().equals("N")));
+		noSeatCarriesTheHand(t.state(), "while players point");
+		List<String> menu = words(Gestures.seatMenu(t.state(), Snapshot.Role.STORYTELLER, seat(t.state(), 1)));
+		assertFalse(menu.contains("Nominates themselves") || menu.contains("Execute (dies)"), menu.toString());
+
+		// Once it is frozen a click does nothing: one a moment too late isn't for guessing.
+		t.act(new Action.FreezePointing());
+		assertSeatClick(new Gestures.Does.Nothing(), List.of("Points at Dinnerbone"), Gestures.Offer.NONE, click(own(t, 1), 3, NOBODY));
+		assertTrue(PointingGestures.onlyPoints(own(t, 1)));
+		assertFalse(PointingGestures.onlyPoints(t.state()), "the Storyteller's grimoire is what it always is");
+		t.act(new Action.ClosePointing());
+		assertEquals(List.of("Click: guess their character", ADD_TOKEN), click(own(t, 1), 3, NOBODY).hints());
+	}
+
+	/** The Fiddler's contest is between two players, who are chosen first; nobody else can be pointed at. */
+	@Test
+	void theFiddlersContestIsBetweenTwo() {
+		Table t = Nights.seated("tb", "washerwoman", "empath", "chef", "poisoner", "imp");
+		t.act(new Action.AddFabled("fiddler"));
+		assertFalse(PointingGestures.canChooseTwo(t.state(), "fiddler"), "not in the night");
+		t.act(new Action.Next());
+		Snapshot.Character fiddler = t.state().fabled().getFirst();
+		assertEquals("Start pointing…", Gestures.npcMenu(t.state(), fiddler).getFirst().words());
+		assertEquals(List.of("Start pointing…"), words(PointingGestures.start(t.state())));
+		assertTrue(PointingGestures.canChooseTwo(t.state(), "fiddler"));
+		assertEquals(5, ((Snapshot.Storyteller) t.state()).theDemon(), "the Demon is one of them, picked beforehand");
+		t.act(new Action.StartPointing("fiddler", List.of(5, 2)));
+		assertEquals(List.of(2, 5), own(t, 1).pointing().among());
+		assertSeatClick(new Gestures.Does.Nothing(), List.of(), Gestures.Offer.NONE, click(own(t, 1), 3, NOBODY));
+		assertEquals(new Gestures.Does.Send(new Action.Point(2)), click(own(t, 1), 2, NOBODY).does());
+		assertFalse(PointingGestures.canChooseTwo(t.state(), "fiddler"), "while they point");
+		t.act(new Action.ClosePointing());
+		t.act(new Action.Assign(4, "vigormortis"));
+		assertNull(((Snapshot.Storyteller) t.state()).theDemon(), "with two Demons it is the Storyteller's to say which");
+	}
+
+	/** The one a contest begins with; null for nobody. */
+	private static Integer theDemon(Table t) {
+		return ((Snapshot.Storyteller) t.state()).theDemon();
+	}
+
+	/** Whoever is the Demon now is picked beforehand: one who has died and lives on, but nobody who is dead. */
+	@Test
+	void theDemonIsPickedBeforehandHoweverTheyAreIt() {
+		Table t = Nights.seated("tb", "washerwoman", "empath", "boomdandy", "poisoner", "zombuul", "chef");
+		t.act(new Action.AddFabled("fiddler"));
+		t.act(new Action.Next());
+		t.act(new Action.Kill(5, false));
+		assertNull(theDemon(t), "dead, as far as anyone knows yet");
+		Snapshot.Suggestion livesOn = t.state().suggestions().getFirst();
+		assertEquals("Dinnerbone (Zombuul) lives on, looking dead", livesOn.text());
+		t.act(new Action.ApplySuggestion(livesOn.id()));
+		assertFalse(seat(t.state(), 5).alive(), "to everyone's eyes");
+		assertEquals(5, theDemon(t));
+		t.act(new Action.StartPointing("fiddler", List.of(theDemon(t), 2)));
+		assertEquals(List.of(2, 5), own(t, 1).pointing().among());
+		t.act(new Action.ClosePointing());
+	}
+
 	@Test
 	void byDayAClickPicksAPlayerUpAndASecondPutsThemDown() {
 		Table t = Nights.seven();

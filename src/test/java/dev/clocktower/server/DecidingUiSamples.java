@@ -5,13 +5,39 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import java.io.IOException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
  * The samples of what the town decides together besides an ordinary vote, for the same screenshot run as {@link UiSamples}:
- * a secret vote.
+ * players pointing at players, and a secret vote.
  */
 class DecidingUiSamples {
+	/** Nine players on the first day, one of them dead; the Boomdandy is in seat 5, the Imp in seat 7. */
+	private static SeatedGame aDay() {
+		SeatedGame t = SeatedGame.of("tb", "washerwoman", "sailor", "chef", "monk", "boomdandy", "empath", "imp", "slayer", "poisoner");
+		t.next();
+		t.act(new Action.Kill(4, true));
+		return t;
+	}
+
+	private static void point(SeatedGame t, int from, Integer at) {
+		t.controller().handleAction(t.players().get(from - 1), new Action.Point(at));
+	}
+
+	@Test
+	void writeAContest() throws IOException {
+		SeatedGame t = aDay();
+		t.act(new Action.AddFabled("fiddler"));
+		write("e8-storyteller-deciding-npcs-choosetwo.json", t.chat(), t.host().id());
+		t.act(new Action.StartPointing("fiddler", List.of(7, 2)));
+		point(t, 1, 7);
+		point(t, 3, 2);
+		point(t, 8, 7);
+		write("e9-storyteller-deciding-contest-closed.json", t.chat(), t.host().id());
+		write("f0-player-deciding-contest-closed.json", t.chat(), t.player(6));
+	}
+
 	@Test
 	void writeASecretVote() throws IOException {
 		SeatedGame t = SeatedGame.of("tb", "washerwoman", "organgrinder", "chef", "monk", "imp", "empath", "slayer", "poisoner", "mayor");

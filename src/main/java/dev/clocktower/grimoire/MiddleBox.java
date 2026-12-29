@@ -8,31 +8,45 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The box in the middle of the table while the town votes. Two lines, a number that counts down, and buttons. What it says
- * and offers is worked out here, from the state of whoever's grimoire it is; the screen only draws it.
+ * The box in the middle of the table while the town decides something together: a vote, or players pointing at players. Two
+ * lines, a number that counts down, and buttons. What it says and offers is worked out here, from the state of whoever's
+ * grimoire it is; the screen only draws it.
  *
  * @param title     the first line
  * @param tick      something to switch at the end of that line; null for none
  * @param line      the second line, smaller
- * @param countdown the seconds counted down, which have the box to themselves; 0 while none are
+ * @param countdown the seconds counted down; 0 while none are
+ * @param alone     whether that number has the box to itself; else it takes the first line's place
  * @param buttons   its buttons, in their places
  * @param space     what the space bar does: what the main button does; for a voter, whose lit button is the hand they have,
  *                  the other hand. Null for nothing
  */
-public record MiddleBox(String title, Tick tick, Line line, int countdown, List<Button> buttons, Gestures.Does space) {
+public record MiddleBox(String title, Tick tick, Line line, int countdown, boolean alone, List<Button> buttons, Gestures.Does space) {
 	public MiddleBox {
 		buttons = List.copyOf(buttons);
 	}
 
 	/**
-	 * A line that names two players: where it is too long, it is the names that give way.
+	 * Whether what it says is on the tokens too: its words give way then, to the tokens and to its buttons, which stay where
+	 * they are whatever it comes to say.
+	 */
+	public boolean givesWay() {
+		return !alone;
+	}
+
+	/**
+	 * A line that may name two players: where it is too long, it is the names that give way.
 	 *
-	 * @param first  the first name
-	 * @param verb   what goes between the two
+	 * @param first  the first name, or all there is of the line
+	 * @param verb   what goes between the two; "" for none
 	 * @param second the second name, which gives way last
 	 * @param end    what is after them, and stays whole
 	 */
 	public record Line(String first, String verb, String second, String end) {
+		private static Line of(String words) {
+			return new Line(words, "", "", "");
+		}
+
 		/** All of it. */
 		public String whole() {
 			return first + verb + second + end;
@@ -51,26 +65,49 @@ public record MiddleBox(String title, Tick tick, Line line, int countdown, List<
 		DANGER
 	}
 
-	/** A button, and what it does. */
-	public record Button(String words, Look look, Gestures.Does does) {
+	/**
+	 * A button.
+	 *
+	 * @param does   what it does; null: it is there, greyed (what has done its work stays where it was)
+	 * @param tip    its tooltip, or null
+	 * @param widest the longest words its place will hold meanwhile: it is that wide from the start, and stays where it is
+	 */
+	public record Button(String words, Look look, Gestures.Does does, String tip, String widest) {
 		private static Button of(String words, Look look, Action action) {
-			return new Button(words, look, new Gestures.Does.Send(action));
+			return new Button(words, look, action == null ? null : new Gestures.Does.Send(action), null, words);
+		}
+
+		private Button as(Look other) {
+			return new Button(words, other, does, tip, widest);
+		}
+
+		private Button tip(String words) {
+			return new Button(this.words, look, does, words, widest);
+		}
+
+		private Button room(String forThese) {
+			return new Button(words, look, does, tip, forThese);
 		}
 	}
 
-	/** What the main button does; null for nothing. */
+	/** What the main button does now; null for nothing. */
 	private static Gestures.Does main(List<Button> buttons) {
-		return buttons.stream().filter(button -> button.look() == Look.MAIN).map(Button::does).findFirst().orElse(null);
+		return buttons.stream().filter(button -> button.look() == Look.MAIN && button.does() != null).map(Button::does).findFirst().orElse(null);
 	}
 
-	/** The box for this state; empty while there is no vote. */
+	/** The box for this state; empty while there is nothing for the town to decide together. */
 	public static Optional<MiddleBox> of(Snapshot state) {
+		if (state.pointing() != null) {
+			return Optional.of(pointing(state, state.pointing()));
+		}
 		return state.vote() == null ? Optional.empty() : Optional.of(vote(state, state.vote()));
 	}
 
 	private static String name(Snapshot state, int seat) {
 		return state.seats().stream().filter(at -> at.id() == seat).map(Snapshot.Seat::name).findFirst().orElse("Seat " + seat);
 	}
+
+	// ======================================================= a vote
 
 	/**
 	 * A vote: the majority, who nominated whom, and the hands up, or the votes the clock has counted. The Storyteller runs it
@@ -103,6 +140,44 @@ public record MiddleBox(String title, Tick tick, Line line, int countdown, List<
 		Tick secret = vote.hiddenBy() == null ? null
 			: new Tick("Secret", vote.secret(), vote.hiddenBy().isEmpty() ? null : vote.hiddenBy(), new Action.SetVoteSecret(!vote.secret()));
 		int threshold = state.threshold();
-		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), secret, line, clock == null ? 0 : clock.countdown(), buttons, space);
+		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), secret, line, clock == null ? 0 : clock.countdown(), true, buttons,
+			space);
+	}
+
+	// ======================================================= pointing
+
+	/**
+	 * Players pointing at players. The Storyteller's three buttons keep their places from the beginning to the end: what has
+	 * done its work is greyed where it is, or makes way for what is next.
+	 */
+	private static MiddleBox pointing(Snapshot state, Snapshot.Pointing pointing) {
+		List<Button> buttons = state.role() == Snapshot.Role.STORYTELLER ? pointingButtons(state, pointing) : List.of();
+		// (The space bar never ends the game: that takes a click.)
+		boolean ends = pointing.outcome() != null && pointing.outcome().ends();
+		return new MiddleBox(pointing.title(), null, Line.of(pointing.line()), pointing.countdown(), false, buttons, ends ? new Gestures.Does.Nothing() : main(buttons));
+	}
+
+	private static List<Button> pointingButtons(Snapshot state, Snapshot.Pointing pointing) {
+		boolean frozen = pointing.frozen();
+		String widest = widestOutcome(state);
+		Button first;
+		if (!frozen) {
+			first = Button.of("Countdown", Look.MAIN, pointing.countdown() > 0 ? null : new Action.CountDownPointing());
+		} else if (pointing.outcome() != null) {
+			first = Button.of(pointing.outcome().button(), Look.MAIN, new Action.ApplySuggestion(pointing.outcome().suggestion()));
+		} else {
+			first = Button.of("Countdown", Look.PLAIN, null);
+		}
+		Button second = frozen ? Button.of("Point again", Look.PLAIN, new Action.PointAgain()).tip("They still point as now, and may change their mind")
+			: Button.of("Freeze", Look.PLAIN, new Action.FreezePointing());
+		Button third = Button.of(frozen ? "Close" : "Cancel", frozen ? Look.PLAIN : Look.DANGER, new Action.ClosePointing())
+			.tip(frozen ? "Nothing comes of it" : null);
+		boolean nothingComes = frozen && pointing.outcome() == null;
+		return List.of(first.room(widest), second.room("Point again"), nothingComes ? third.as(Look.MAIN).room("Cancel") : third.room("Cancel"));
+	}
+
+	/** The longest words the first button may come to hold: whoever has the longest name dies. */
+	private static String widestOutcome(Snapshot state) {
+		return state.seats().stream().map(Snapshot.Seat::name).max((a, b) -> Integer.compare(a.length(), b.length())).orElse("") + " dies";
 	}
 }

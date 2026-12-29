@@ -106,7 +106,7 @@ public final class Snapshots {
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
 			session.messages.evilInfo(), session.town.following(session.storyteller), lastCircle, hud, voice, session.pointing.storytellers(),
-			game.markIsSecret());
+			game.markIsSecret(), game.theOneDemon().map(Seat::id).orElse(null));
 	}
 
 	/**

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.clocktower.action.Action;
 import dev.clocktower.grimoire.Nights.Table;
 import dev.clocktower.grimoire.TableLayout.Area;
+import dev.clocktower.grimoire.TableLayout.Box;
 import dev.clocktower.grimoire.TableLayout.Middle;
 import dev.clocktower.grimoire.TableLayout.Ring;
 import dev.clocktower.grimoire.TableLayout.Room;
@@ -95,7 +96,7 @@ class TableLayoutTest {
 	}
 
 	private static Middle vote(List<String> buttons) {
-		return new Middle.Box(MAJORITY, "Notch nominated TheOneAndOnly  ✋ 0", buttons);
+		return new Middle.Box(MAJORITY, "Notch nominated TheOneAndOnly  ✋ 0", buttons, false);
 	}
 
 	/** The reveal's box with two lines of text over its buttons. */
@@ -229,6 +230,41 @@ class TableLayoutTest {
 		// (A short name's plate is nearly as wide as the picture all the same.)
 		assertEquals(new SeatSpot(-Math.PI / 2 + 2 * Math.PI * 11 / 12, 234, 92, 46, 24, true, new Area(186, 21, 54, 11), new Area(184, 27, 58, 58)),
 			spots.getLast());
+	}
+
+	/** The room in a window of 1920 by 1080 at GUI scale 4, Minecraft's own choice there; and with a bar of buttons. */
+	private static final Room LARGE_LETTERS = new Room(12, 468, 266);
+	private static final Room LARGE_LETTERS_OVER_THE_BAR = new Room(12, 468, 244);
+
+	/** The seats whose line of words by the name plate lies over their picture. */
+	private static List<Integer> overTheirPicture(TableLayout table) {
+		return table.spots().entrySet().stream().filter(seat -> {
+			int line = table.lineByThePlate(seat.getValue());
+			Area picture = seat.getValue().picture();
+			return line > picture.y() && line + 8 < picture.y() + picture.h();
+		}).map(Map.Entry::getKey).toList();
+	}
+
+	/**
+	 * What is written by a name plate (whom somebody points at, a Traveller's character) is off the picture, on the plate's
+	 * other side; but at the top and the foot of the table there is no room for it there, and it is over the picture.
+	 */
+	@Test
+	void theLineByANamePlateIsNeverOffTheTable() {
+		TableLayout crowded = table(LARGE_LETTERS_OVER_THE_BAR, 15, NOTHING);
+		assertEquals(25, crowded.ring().token(), "too small for the words to be on it");
+		assertEquals(List.of(1, 8, 9), overTheirPicture(crowded));
+		for (Room room : List.of(WIDE, OVER_THE_BAR, SMALL, BY_THE_PANEL, LARGE_LETTERS, LARGE_LETTERS_OVER_THE_BAR)) {
+			for (int seats = 5; seats <= 20; seats++) {
+				TableLayout table = table(room, seats, NOTHING);
+				table.spots().forEach((id, spot) -> {
+					String where = "seat " + id + " of " + table.spots().size() + " in " + room;
+					Area line = new Area(spot.plate().x(), table.lineByThePlate(spot), spot.plate().w(), 8);
+					assertTrue(line.y() >= 0 && line.y() + line.h() <= room.bottom(), where + ": " + line);
+					assertFalse(line.over(spot.plate()), where + ", on the name");
+				});
+			}
+		}
 	}
 
 	@Test
@@ -423,15 +459,15 @@ class TableLayoutTest {
 		assertTrue(five.fits());
 		assertEquals(new Area(259, 188, 122, 63), five.box().area());
 		// Two to a row under the whole of a line longer than they are, where there is room for it.
-		TableLayout fourteen = table(WIDE, 14, new Middle.Box(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS));
+		TableLayout fourteen = table(WIDE, 14, new Middle.Box(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS, false));
 		assertTrue(fourteen.fits());
 		assertEquals(new Area(208, 188, 224, 63), fourteen.box().area());
 		// Where there is not, the line is cut, and the box is no wider than the buttons.
-		TableLayout thirteen = table(OVER_THE_BAR, 13, new Middle.Box(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS));
+		TableLayout thirteen = table(OVER_THE_BAR, 13, new Middle.Box(MAJORITY, LONG_NOMINATION, VOTES_BUTTONS, false));
 		assertTrue(thirteen.fits());
 		assertEquals(new Area(238, 177, 164, 63), thirteen.box().area());
 		// While the clock counts there is one button: as wide as its words, though the line over it is cut.
-		TableLayout counting = table(WIDE, 8, new Middle.Box(MAJORITY, LONG_NOMINATION, List.of("Cancel vote")));
+		TableLayout counting = table(WIDE, 8, new Middle.Box(MAJORITY, LONG_NOMINATION, List.of("Cancel vote"), false));
 		assertTrue(counting.fits());
 		assertEquals(new Area(260, 188, 120, 45), counting.box().area());
 		assertEquals(List.of(new Area(282, 213, 76, 16)), counting.box().buttons());
@@ -447,9 +483,30 @@ class TableLayoutTest {
 		assertEquals(new Area(240, 188, 161, 25), table.box().area());
 		assertTrue(table.box().buttons().isEmpty());
 		// (The majority is written larger than who nominated whom.)
-		assertEquals(122, table(WIDE, 12, new Middle.Box(MAJORITY, "Bo nominated Bo", List.of())).box().area().w());
+		assertEquals(122, table(WIDE, 12, new Middle.Box(MAJORITY, "Bo nominated Bo", List.of(), false)).box().area().w());
 		// (Even over the tokens of a small window.)
 		assertEquals(161, table(SMALL, 5, vote(List.of())).box().area().w());
+	}
+
+	/** What a pointing's box says is on the tokens too: its words give way to them, and its buttons never move for them. */
+	@Test
+	void aPointingsWordsGiveWayToItsButtonsAndToTheTokens() {
+		List<String> buttons = List.of("Notch babysits", "Point again", "Cancel");
+		String count = "3 point at TheOneAndOnly, 2 at Notch, 1 at Papa, 1 at Dinnerbone";
+		Box asked = table(WIDE, 5, new Middle.Box("Who babysits?", "0 of 5 point", buttons, true)).box();
+		Box frozen = table(WIDE, 5, new Middle.Box("They don't agree", count, buttons, true)).box();
+		assertEquals(asked, frozen, "nothing moves, whatever it comes to say");
+		// With no buttons it is as wide as its words where there is room for them, and else ends where the tokens begin.
+		TableLayout roomy = table(WIDE, 5, new Middle.Box("Who dies?", "Click a player to point at them", List.of(), true));
+		assertEquals((int) Math.ceil(EVEN.width("Click a player to point at them") * 0.75f) + 8, roomy.box().area().w());
+		for (int seats = 5; seats <= 20; seats++) {
+			for (Room room : List.of(WIDE, SMALL)) {
+				TableLayout table = table(room, seats, new Middle.Box("Who dies?", count, List.of(), true));
+				int title = EVEN.width("Who dies?") + 8;
+				assertTrue(table.fits() || table.box().area().w() == title, seats + " seats: " + table.box().area());
+				assertTrue(table.box().area().w() >= title, "but the question is always read");
+			}
+		}
 	}
 
 	@Test

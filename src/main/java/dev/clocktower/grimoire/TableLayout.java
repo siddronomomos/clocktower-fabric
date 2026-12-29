@@ -28,6 +28,8 @@ public final class TableLayout {
 	public static final int CROSS_W = 9;
 	/** How far above the middle of the table the phase is written. */
 	public static final int PHASE_ABOVE = 22;
+	/** The smallest token with room for words along its bottom. */
+	public static final int NAMED = 26;
 	/** How far down the box in the middle its second line is (who nominated whom), under the first (the majority). */
 	public static final int BOX_LINE = 15;
 	/** How tall the heading of the reveal's box is, over its text. */
@@ -89,8 +91,14 @@ public final class TableLayout {
 		/**
 		 * The box of what the town decides together ({@link MiddleBox}): its two lines, the second written smaller, over its
 		 * buttons.
+		 *
+		 * @param title   the first line, with what is at its end
+		 * @param line    the second, or the longest it has to have room for
+		 * @param buttons the longest words each of them will hold: they keep their places
+		 * @param gives   whether its words give way: over buttons it is no wider than those are, and with none its second line
+		 *                ends where the tokens begin
 		 */
-		record Box(String title, String line, List<String> buttons) implements Middle {
+		record Box(String title, String line, List<String> buttons, boolean gives) implements Middle {
 		}
 
 		/**
@@ -308,6 +316,21 @@ public final class TableLayout {
 		return middle instanceof Middle.Box && box.area().over(new Area(x, y, w, h));
 	}
 
+	/** How tall a line of small words is that is written by a name plate. */
+	private static final int LINE_BY_PLATE = 8;
+
+	/**
+	 * Where a line of small words by a seat's name plate begins: on the plate's outer side (over it where it lies over the
+	 * picture, under it where it lies under); or on its inner side, over the picture, where that would be off the table.
+	 */
+	public int lineByThePlate(SeatSpot spot) {
+		Area plate = spot.plate();
+		int over = plate.y() - LINE_BY_PLATE;
+		int under = plate.y() + plate.h() + 1;
+		boolean outerIsOver = plate.y() < spot.picture().y();
+		return outerIsOver ? over >= 0 ? over : under : under + LINE_BY_PLATE <= room.bottom() ? under : over;
+	}
+
 	/** The winner's name: it and the box of buttons under it, where there is one, are in the middle together. */
 	public Result result() {
 		return resultOver(box.area().h());
@@ -417,7 +440,7 @@ public final class TableLayout {
 		int ax = acx - av / 2;
 		int ay = ring.y(angle, -ring.pull()) - av / 2;
 		// The name runs along the bottom of a token where there is one, and room for it: the icon is smaller over it.
-		boolean named = character != null && character.name() != null && size >= 26;
+		boolean named = character != null && character.name() != null && size >= NAMED;
 		int icon = measure.crisp((int) (size * (named ? 0.56 : 0.66)));
 		// The name plate lies across the picture's outer edge: over it at the top of the table, under it below.
 		boolean above = Math.sin(ring.direction(angle)) < -0.05;
@@ -431,8 +454,8 @@ public final class TableLayout {
 	}
 
 	/**
-	 * The buttons in the middle of the table: a vote's, in its box under the hub, or the seats', in setup, by the
-	 * phase. They are as wide as their words wherever the tokens leave the room: all in one row or two to a row,
+	 * The buttons in the middle of the table: a vote's or a pointing's, in its box under the hub, or the seats', in setup, by
+	 * the phase. They are as wide as their words wherever the tokens leave the room: all in one row or two to a row,
 	 * whichever lies clear of every token (a vote's box is better short, so its row is tried first; the seats' four
 	 * are better two to a row, all alike, or else each as wide as its own words). On a table too crowded for any of
 	 * those they are two to a row and as narrow as they must be; and of the ways that all lie over a token, the one
@@ -448,6 +471,10 @@ public final class TableLayout {
 		List<Box> ways = new ArrayList<>();
 		if (middle instanceof Middle.Box decides) {
 			int text = Math.max(measure.width(decides.title()), (int) Math.ceil(measure.width(decides.line()) * 0.75f)) + 8;
+			if (decides.gives()) {
+				int top = ring.cy() + BOX_TOP;
+				text = count > 0 ? 0 : Math.max(Math.min(text, 2 * clearOfSeats(ring, top - 2, top + BOX_LINES_H + 2) - 4), measure.width(decides.title()) + 8);
+			}
 			// (Tight: the box as narrow as its buttons let it be, its lines cut to fit.)
 			int tight = Math.min(text, 2 * narrow + 10);
 			ways.add(centreBox(count, 0, text));

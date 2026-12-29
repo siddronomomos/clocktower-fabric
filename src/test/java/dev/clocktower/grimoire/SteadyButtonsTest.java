@@ -13,23 +13,26 @@ class SteadyButtonsTest {
 
 	@Test
 	void whatIsThereAsTheScreenOpensTakesAPressAtOnce() {
-		buttons.show(List.of("Countdown", "Start", "Count now", "Cancel vote"));
+		buttons.show(List.of("Countdown", "Freeze", "Cancel"));
 		assertTrue(buttons.takes(0));
-		assertTrue(buttons.takes(3));
-		assertFalse(buttons.takes(4), "there is no fifth");
+		assertTrue(buttons.takes(2));
+		assertFalse(buttons.takes(3), "there is no fourth");
 	}
 
 	@Test
 	void aButtonWhoseWordsJustChangedTakesNoneForAMoment() {
-		buttons.show(List.of("Countdown", "Start", "Count now", "Cancel vote"));
+		buttons.show(List.of("Countdown", "Freeze", "Cancel"));
 		now += 5_000;
-		buttons.show(List.of("Cancel vote"));
+		buttons.show(List.of("Papa dies", "Point again", "Cancel"));
 		assertFalse(buttons.takes(0));
+		assertFalse(buttons.takes(1));
+		assertTrue(buttons.takes(2), "it says what it said");
 		now += SteadyButtons.MOMENT - 1;
-		buttons.show(List.of("Cancel vote"));
+		buttons.show(List.of("Papa dies", "Point again", "Cancel"));
 		assertFalse(buttons.takes(0));
 		now++;
 		assertTrue(buttons.takes(0), "the same words put there again begin no new moment");
+		assertTrue(buttons.takes(1));
 	}
 
 	@Test

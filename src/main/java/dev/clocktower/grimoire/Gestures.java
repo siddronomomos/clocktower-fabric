@@ -20,12 +20,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
  * it holds: what a left click on a seat does with what its tooltip says and what it shows the mouse, also where the
- * grimoire is there to choose a player in, or a copy being made; what the menus on a player offer; what is on each line of a night's order, with its menu; and what
- * the Storyteller's keys do, with their rows in the cog's menu and their buttons under the table.
+ * grimoire is there to choose a player in, or a copy being made; what the menus on a player offer; what is on each line of
+ * a night's order, with its menu; and what the Storyteller's keys do, with their rows in the cog's menu and their buttons
+ * under the table. (While players point at each other: {@link PointingGestures}.)
  */
 public final class Gestures {
 	/** The last line of the Storyteller's tooltip on a seat. */
@@ -165,6 +167,10 @@ public final class Gestures {
 		/** The picker of a reminder token to put beside the player. */
 		record AddToken(int seat) implements Does {
 		}
+
+		/** The two players this character has everyone choose between (the Fiddler's contest), to click. */
+		record ChooseTwo(String character) implements Does {
+		}
 	}
 
 	/** What a seat shows the mouse: the shroud or the vote token faintly where a click puts it, or a pointing hand. */
@@ -245,8 +251,11 @@ public final class Gestures {
 			List.of(following ? "Click: stop following" : "Click: follow (they glow for you)"), Offer.NONE);
 	}
 
-	/** A player guesses the others' characters. */
+	/** A player guesses the others' characters; while they are asked to, they point at one. */
 	private static SeatClick player(Snapshot state, Snapshot.Seat seat) {
+		if (PointingGestures.onlyPoints(state)) {
+			return PointingGestures.click(state, seat);
+		}
 		boolean own = seat.id() == state.seatId();
 		Does does = own ? new Does.Nothing() : new Does.Ask(seat.id());
 		List<String> hints;
@@ -260,6 +269,10 @@ public final class Gestures {
 		return new SeatClick(does, hints, Offer.NONE);
 	}
 
+	private static List<String> with(List<String> first, List<String> then) {
+		return Stream.concat(first.stream(), then.stream()).toList();
+	}
+
 	/**
 	 * The Storyteller. Some clicks take the whole token, so that nobody is shrouded by mistake: the exile call being made;
 	 * after the game the reveal; by day, with a player picked up and no vote or prompt, the nomination (the others carry
@@ -267,6 +280,12 @@ public final class Gestures {
 	 * player's vote token, or the top quarter (the shroud); anywhere else the player is picked up, or put down.
 	 */
 	private static SeatClick storyteller(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
+		boolean shift) {
+		SeatClick click = storytellers(state, seat, held, top, voteToken, shift);
+		return new SeatClick(click.does(), with(PointingGestures.pointsAt(state, seat), click.hints()), click.offer());
+	}
+
+	private static SeatClick storytellers(Snapshot state, Snapshot.Seat seat, Held held, boolean top, boolean voteToken,
 		boolean shift) {
 		int id = seat.id();
 		Phase phase = phase(state);
@@ -334,14 +353,19 @@ public final class Gestures {
 	}
 
 	/** From the first night until the game is over: the only time the game takes a death, a revival or a ghost vote. */
-	private static boolean playing(Snapshot state) {
+	static boolean playing(Snapshot state) {
 		Phase phase = phase(state);
 		return phase != Phase.SETUP && phase != Phase.ENDED;
 	}
 
-	/** By day with no vote open: the only time the game takes a nomination, a call for an exile or an execution. */
+	/** Whether no vote is open and nobody points: while either is, the game goes no further and takes nothing else of the kind. */
+	static boolean nothingOpen(Snapshot state) {
+		return state.vote() == null && state.pointing() == null;
+	}
+
+	/** By day with nothing open: the only time the game takes a nomination, a call for an exile or an execution. */
 	private static boolean betweenVotes(Snapshot state) {
-		return phase(state) == Phase.DAY && state.vote() == null;
+		return phase(state) == Phase.DAY && nothingOpen(state);
 	}
 
 	/** A call for an exile also needs a Traveller in the circle who hasn't been exiled. */
@@ -356,9 +380,9 @@ public final class Gestures {
 			&& (vote == null || vote.nominee() != seat.id() && vote.nominator() != seat.id());
 	}
 
-	/** Dawn comes at night, and dusk by day with no vote open; neither while a win waits for the Storyteller. */
+	/** Dawn comes at night, and dusk by day, with nothing open; neither while a win waits for the Storyteller. */
 	private static boolean canMoveOn(Snapshot state) {
-		return (phase(state).isNight() || betweenVotes(state)) && state.pendingWin() == null;
+		return (phase(state).isNight() || phase(state) == Phase.DAY) && nothingOpen(state) && state.pendingWin() == null;
 	}
 
 	/** Whether the circle is built in the world: without one there is no town square, and no seat to sit in. */
@@ -388,11 +412,11 @@ public final class Gestures {
 			return new Entry(words, null, false);
 		}
 
-		private static Entry of(String words, Does does) {
+		static Entry of(String words, Does does) {
 			return new Entry(words, does, false);
 		}
 
-		private static Entry sends(String words, Action action) {
+		static Entry sends(String words, Action action) {
 			return of(words, new Does.Send(action));
 		}
 
@@ -743,6 +767,7 @@ public final class Gestures {
 	/** The menu of a Fabled or a Loric in the game. */
 	public static List<Entry> npcMenu(Snapshot state, Snapshot.Character npc) {
 		List<Entry> menu = new ArrayList<>();
+		PointingGestures.start(state, npc).ifPresent(menu::add);
 		if (givesGhostVotesBack(state, npc)) {
 			ghostVotesBack(state).ifPresent(menu::add);
 		}
@@ -883,7 +908,7 @@ public final class Gestures {
 		return marked >= 0 ? "Dusk: execute " + name(state.seats(), marked) : "Dusk";
 	}
 
-	private static String name(List<? extends Snapshot.Seat> seats, int seat) {
+	static String name(List<? extends Snapshot.Seat> seats, int seat) {
 		return seats.stream().filter(s -> s.id() == seat).map(Snapshot.Seat::name).findFirst().orElse("?");
 	}
 }

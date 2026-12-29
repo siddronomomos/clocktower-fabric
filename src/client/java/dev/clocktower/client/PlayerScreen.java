@@ -8,6 +8,8 @@ import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
 import dev.clocktower.grimoire.Gestures;
+import dev.clocktower.grimoire.PointingGestures;
+import dev.clocktower.grimoire.SteadyButtons;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.List;
 import java.util.Objects;
@@ -35,6 +37,9 @@ final class PlayerScreen extends GrimoireScreen {
 	private int mySeat() {
 		return state().seatId();
 	}
+
+	/** Whom they point at: the second half of a double click was meant for how it was, and doesn't take their finger off again. */
+	private final SteadyButtons finger = new SteadyButtons(System::currentTimeMillis);
 
 	/** A voter's hand goes up at once: what the key does to it never changes under their finger. */
 	@Override
@@ -72,11 +77,21 @@ final class PlayerScreen extends GrimoireScreen {
 	/** The cog: the things the hotbar items do, for a player who would rather click. */
 	@Override
 	protected void cogMenu(CtMenu m) {
-		m.add("Raise or lower my hand", () -> ClientState.send(new Action.ToggleHand()));
+		if (state().pointing() == null) {
+			// (While players point, that is what the hand is for.)
+			m.add("Raise or lower my hand", () -> ClientState.send(new Action.ToggleHand()));
+		}
 		m.add("Ping a player…", () -> PingScreen.open(minecraft));
 		if (!state().nightMessages().isEmpty()) {
 			m.add(cards(), () -> minecraft.setScreenAndShow(new NightCardsScreen(this)));
 		}
+	}
+
+	/** Whether whom they point at has stood for a moment, as it is now (the server's answer may have come since the screen was built). */
+	private boolean fingerIsSteady() {
+		Snapshot.Pointing pointing = state().pointing();
+		finger.show(pointing == null ? List.of() : List.of("At " + pointing.fingers().get(mySeat())));
+		return finger.takes(0);
 	}
 
 	/** What the Storyteller has sent them is called; it is there by day too, until the next dawn. */
@@ -109,6 +124,7 @@ final class PlayerScreen extends GrimoireScreen {
 
 	@Override
 	protected void buildPanel(Snapshot s) {
+		fingerIsSteady();
 		text(centerText(), GOLD);
 		Snapshot.Me me = s.me();
 		Snapshot.Character character = me == null ? null : me.character();
@@ -184,8 +200,10 @@ final class PlayerScreen extends GrimoireScreen {
 			}
 		}
 
-		gap(4);
-		text("Click a player to guess their character; right-click for your own reminder tokens. Only you can see these.", GREY);
+		if (!PointingGestures.onlyPoints(s)) {
+			gap(4);
+			text("Click a player to guess their character; right-click for your own reminder tokens. Only you can see these.", GREY);
+		}
 
 		List<String> inbox = s.inbox();
 		if (!inbox.isEmpty()) {
@@ -231,6 +249,8 @@ final class PlayerScreen extends GrimoireScreen {
 		switch (does) {
 			case Gestures.Does.Ask(var seat) -> pickGuess(seat);
 			case Gestures.Does.AddToken(var seat) -> pickToken(seat);
+			case Gestures.Does.Send(Action.Point(var at)) when at == null && !fingerIsSteady() -> {
+			}
 			default -> super.perform(does);
 		}
 	}
@@ -252,6 +272,12 @@ final class PlayerScreen extends GrimoireScreen {
 	protected String news(Snapshot s) {
 		List<String> inbox = s.inbox();
 		return inbox.isEmpty() ? "" : inbox.size() + inbox.getLast();
+	}
+
+	/** While they point the tokens and the buttons stay where they are: what they are told is in the text. */
+	@Override
+	protected boolean newsWaits(Snapshot s) {
+		return s.pointing() != null;
 	}
 
 	@Override

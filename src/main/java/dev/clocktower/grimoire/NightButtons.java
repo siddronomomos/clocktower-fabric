@@ -37,7 +37,7 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	 */
 	public static NightButtons of(Snapshot state, List<Integer> picked, String character) {
 		boolean night = state.phase() != null && state.phase().isNight();
-		List<Snapshot.Suggestion> suggestions = state.suggestions();
+		List<Snapshot.Suggestion> suggestions = suggested(state);
 		// At night the oldest of what waits to be applied has the first button, and the step's own next thing is an
 		// ordinary one under it.
 		Snapshot.Suggestion ahead = night && !suggestions.isEmpty() ? suggestions.getFirst() : null;
@@ -67,12 +67,19 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 				waiting.add(new Waiting(info, answer(info, false)));
 			}
 		}
-		// Where the first button would end the game, the space bar is used up and does nothing: that takes a click.
-		Press space = ahead == null ? next : ahead.ends() ? new Press.Nothing() : apply(ahead);
+		// Where the first button would end the game, the space bar is used up and does nothing: that takes a click. While
+		// players point, the key is their box's.
+		Press space = state.pointing() != null ? null : ahead == null ? next : ahead.ends() ? new Press.Nothing() : apply(ahead);
 		NightButtons buttons = new NightButtons(toApply, own.step(), waiting, space);
 		// A warning, or a win to confirm, comes first and takes a click on its own buttons: at night the helper then has
 		// no first button, and the space bar is used up and does nothing.
 		return night && (state.warning() != null || state.pendingWin() != null) ? buttons.noneFirst() : buttons;
+	}
+
+	/** What the mod suggests that is to be applied here: all but what the box in the middle of the table has a button for. */
+	public static List<Snapshot.Suggestion> suggested(Snapshot state) {
+		Snapshot.Outcome pointed = state.pointing() == null ? null : state.pointing().outcome();
+		return pointed == null ? state.suggestions() : state.suggestions().stream().filter(suggestion -> suggestion.id() != pointed.suggestion()).toList();
 	}
 
 	/** Something the mod suggests, with its Apply and Dismiss. */

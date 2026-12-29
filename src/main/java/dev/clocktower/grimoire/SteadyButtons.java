@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Buttons that keep their places while what they do changes: the one that started a vote's clock cancels that vote a
- * moment later, a warning's "Do it anyway" comes up where the button was that it warns of. A button whose words have just
- * changed takes no press for a moment, as the second half of a double click was meant for what was there.
+ * Buttons that keep their places while what they do changes: the one that froze a pointing kills somebody a moment later, a
+ * warning's "Do it anyway" comes up where the button was that it warns of. A button whose words have just changed takes no
+ * press for a moment, as the second half of a double click was meant for what was there.
  */
 public final class SteadyButtons {
 	/** How long that is, in milliseconds. */

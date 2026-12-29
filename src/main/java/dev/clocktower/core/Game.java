@@ -1761,6 +1761,12 @@ public final class Game {
 		}
 	}
 
+	/** The living Demon, where there is exactly one: one who only looks dead counts. */
+	public Optional<Seat> theOneDemon() {
+		List<Seat> demons = seats.stream().filter(seat -> reallyAlive(seat) && isTheDemon(seat)).toList();
+		return demons.size() == 1 ? Optional.of(demons.getFirst()) : Optional.empty();
+	}
+
 	/** Whether a Demon is alive: one who only looks dead counts. */
 	public boolean demonAlive() {
 		return seats.stream().anyMatch(s -> reallyAlive(s) && isTheDemon(s));

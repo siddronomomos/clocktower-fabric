@@ -9,8 +9,10 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.Fingers;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.MiddleBox;
+import dev.clocktower.grimoire.PointingGestures;
 import dev.clocktower.grimoire.SteadyButtons;
 import dev.clocktower.grimoire.TableLayout;
 import dev.clocktower.snapshot.Snapshot;
@@ -98,8 +100,16 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 	}
 
-	/** A button in the bar under the circle. */
-	private record Quick(String label, CtButton.Style style, Runnable onPress, String tip) {
+	/**
+	 * A button in the bar under the circle, or in the middle of the table.
+	 *
+	 * @param widest the longest words its place will hold: it has room for them from the start
+	 */
+	private record Quick(String label, CtButton.Style style, Runnable onPress, String tip, String widest) {
+		Quick(String label, CtButton.Style style, Runnable onPress, String tip) {
+			this(label, style, onPress, tip, label);
+		}
+
 		/** The same button without the key in brackets after its words ("Edition (2)": "Edition"); the key is in its tooltip then. */
 		Quick withoutKey() {
 			Matcher key = KEY_IN_BRACKETS.matcher(label);
@@ -423,7 +433,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		seenVersion = ClientState.version();
 		Snapshot state = state();
 		built = state;
-		tabs.heed(attention(state), news(state));
+		tabs.heed(attention(state), news(state), newsWaits(state));
 		panelTexts.clear();
 		panelIcons.clear();
 		panelButtons.clear();
@@ -474,11 +484,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				case PLAIN -> CtButton.Style.NORMAL;
 				case DANGER -> CtButton.Style.DANGER;
 			};
-			centreButtons.add(new Quick(button.words(), style, () -> {
+			centreButtons.add(new Quick(button.words(), style, button.does() == null ? null : () -> {
 				if (decidingButtons.takes(place)) {
 					perform(button.does());
 				}
-			}, null));
+			}, button.tip(), button.widest()));
 		}
 	}
 
@@ -517,6 +527,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return middleWords() == null ? state().vote() : null;
 	}
 
+	/** Whom players point at, where it is shown on the table. */
+	private Fingers fingers() {
+		return middleWords() == null ? Fingers.of(state()) : Fingers.NONE;
+	}
+
 	/**
 	 * Words that have the middle of the table to themselves ("Click a player"): the phase, the timer, the vote and the
 	 * clock's hands aren't there then. Null for a grimoire as it is played with.
@@ -527,7 +542,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** What is in the middle of the table: the reveal's box, that of what the town decides together, or only buttons. */
 	private TableLayout.Middle middle() {
-		List<String> buttons = centreButtons.stream().map(Quick::label).toList();
+		List<String> buttons = centreButtons.stream().map(Quick::widest).toList();
 		if (revealHeading != null) {
 			return shownResult() != null ? new TableLayout.Middle.Won(buttons)
 				: new TableLayout.Middle.Reveal(w -> Ui.wrap(revealText, (int) ((w - 12) / REVEAL_TEXT), 6), revealNote != null, buttons);
@@ -535,7 +550,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (deciding == null) {
 			return new TableLayout.Middle.Buttons(buttons);
 		}
-		return new TableLayout.Middle.Box(firstLineWords(), deciding.line().whole(), buttons);
+		return new TableLayout.Middle.Box(firstLineWords(), deciding.line().whole(), buttons, deciding.givesWay());
 	}
 
 	/** Room for the square of the box's tick, between the words before it and its own: five spaces, as wide as that is. */
@@ -622,7 +637,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	private int[] wordWidths(List<Quick> buttons) {
 		int[] widths = new int[buttons.size()];
 		for (int i = 0; i < widths.length; i++) {
-			widths[i] = font.width(buttons.get(i).label()) + CtButton.MARGIN + EASE;
+			widths[i] = Math.max(font.width(buttons.get(i).label()), font.width(buttons.get(i).widest())) + CtButton.MARGIN + EASE;
 		}
 		return widths;
 	}
@@ -711,6 +726,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		int button = deciding.buttons().stream().map(MiddleBox.Button::does).toList().indexOf(deciding.space());
 		return button < 0 || decidingButtons.takes(button);
+	}
+
+	/** Whether what is new to read waits: the INFO panel doesn't open for it now, and the table stays where it is. */
+	protected boolean newsWaits(Snapshot s) {
+		return false;
 	}
 
 	/** A key pressed with no menu open: this grimoire's own shortcuts. True if it did something. */
@@ -917,6 +937,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			drawTooltip(g, lines, hit.x() - 10, tipY - 10, hit.tipCharacter(), hit.tipCharacter() == null ? null : Icons.usualTeam(hit.tipCharacter()));
 		} else if (edge.overPanel(mx, my) || infoOpen() && mx >= width - panelW()) {
 			// Over a panel: nothing of the circle underneath to describe.
+		} else if (cutLine(mx, my) != null) {
+			drawTooltip(g, List.of(cutLine(mx, my)), mx, my, null, null);
 		} else if (!drawChipTooltip(g, mx, my)) {
 			drawSeatTooltip(g, mx, my);
 		}
@@ -967,11 +989,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/**
 	 * Whether the box's buttons go under the table: when no way of laying them out in the middle lies clear of every
-	 * token. Decided once for a vote on a table, so that they stay where they are while the hands go up.
+	 * token. Decided once for a vote or a pointing on a table, so that they stay where they are while the hands go up.
 	 */
 	private boolean decidingButtonsBelow(Snapshot state) {
-		String key = state.vote().nominator() + ">" + state.vote().nominee() + " " + state.seats().size() + " " + width + "x" + height + " "
-			+ circleLeft() + "-" + circleRight();
+		String what = state.vote() == null ? "pointing" : state.vote().nominator() + ">" + state.vote().nominee();
+		String key = what + " " + state.seats().size() + " " + width + "x" + height + " " + circleLeft() + "-" + circleRight();
 		if (!key.equals(placed)) {
 			placed = key;
 			placedBelow = !table().fits();
@@ -1003,6 +1025,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		Snapshot.Vote vote = vote();
 		Set<Integer> hands = vote == null ? Set.of() : new HashSet<>(vote.hands());
 		Set<Integer> locked = vote == null ? Set.of() : new HashSet<>(vote.locked());
+		Fingers fingers = fingers();
+		// (A player who points clicks the others for nothing else: what lies between the tokens is put away.)
+		boolean onlyPoints = middleWords() == null && PointingGestures.onlyPoints(state);
+		// Whom each points at is what everyone looks for just now: it is written larger where every name has the room.
+		boolean largeFingers = fingers.fitIn((l.token() - 6) / 0.75f, font::width);
 		int marked = Objects.requireNonNullElse(state.aboutToDie(), -1);
 		int nominee = vote == null ? -1 : vote.nominee();
 		int following = Objects.requireNonNullElse(state.following(), -1);
@@ -1050,6 +1077,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// An empty seat's plate says so under its name, small, as the app's says "Click to claim".
 			boolean empty = seat.empty();
 			Faces.picture(g, seat, ax, ay, av, alive, menu == null && spot.on(mx, my));
+			// Whoever can't be pointed at (all but two, in a contest) lies in the shade.
+			boolean shaded = fingers.isShaded(id);
+			if (shaded) {
+				g.fill(ax, ay, ax + av, ay + av, SHADE);
+			}
 
 			if (id == marked) {
 				Ui.sprite(g, "seat_rim", x - 4, y - 4, size + 8, size + 8, MARKED);
@@ -1084,8 +1116,10 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			Snapshot.Character character = down ? null : look.character();
 			// Icons are 16x16 pixel art: drawn at a size where every one of their pixels is the same size on screen.
 			// The character's name runs along the bottom of the token, as on the tokens of the game.
-			String written = character == null ? null : character.name();
-			boolean strip = !down && spot.named();
+			// (While players point, whom each points at is written there; by the plate, where the token is too small for it.)
+			String finger = fingers.words().get(id);
+			boolean fingerStrip = finger != null && size >= TableLayout.NAMED;
+			boolean strip = fingerStrip || !down && spot.named();
 			int iconSize = spot.icon();
 			int iconY = strip ? y + (size - NAME_STRIP - iconSize) / 2 + 1 : cy - iconSize / 2 + size / 14;
 			boolean drawn = character != null && Icons.draw(g, character, look.team(), cx - iconSize / 2, iconY, iconSize,
@@ -1102,9 +1136,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				List<String> lines = Ui.wrap(look.label(), (int) ((size - 8) / 0.5f), 3);
 				drawLines(g, lines, cx, cy - lines.size() * 2 - 1 + size / 14, 0.5f, Ui.INK, false);
 			}
-			if (strip) {
-				g.fill(x + 2, y + size - NAME_STRIP - 1, x + size - 2, y + size - 2, 0xC0241A10);
-				drawLines(g, List.of(fit(written, (int) ((size - 6) / 0.5f))), cx, y + size - NAME_STRIP + 1, 0.5f, alive ? Ui.TEXT : 0xFFB0A898, false);
+			if (shaded) {
+				g.fill(x, y, x + size, y + size, SHADE);
+			}
+			if (fingerStrip) {
+				drawStrip(g, x, y, size, finger, GOLD, largeFingers);
+			} else if (strip) {
+				drawStrip(g, x, y, size, character.name(), alive ? Ui.TEXT : 0xFFB0A898, false);
 			}
 			Snapshot.Character second = down ? null : look.second();
 			if (second != null) {
@@ -1188,43 +1226,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				g.fill(x - 3, y + size - 13, x + 9, y + size - 1, 0xFF8E1E1E);
 				g.centeredText(font, "☠", x + 3, y + size - 11, WHITE);
 			}
-			// The clock's count: the number it reached with each voter, kept until the next nomination.
-			Integer number = state.voteCounts().get(id);
-			// (These are on the token's top right corner. On a table so small that the vote's box lies over that
-			// corner, they are on the top left one, or, with the box over both, on the bottom right one: whose hand
-			// is up is never under the box.)
-			int vx = x + size - 10;
-			int vy = y - 4;
-			if (asDrawn.underBox(vx - 1, vy - 1, 15, 15)) {
-				int leftY = id == marked ? y + 8 : y - 4;
-				if (asDrawn.underBox(x - 4, leftY - 1, 15, 15)) {
-					vy = y + size - 9;
-				} else {
-					vx = x - 3;
-					vy = leftY;
-				}
-			}
-			if (number != null) {
-				countBadge(g, vx + 2, vy, number);
-			} else if (locked.contains(id)) {
-				badge(g, vx + 3, vy + 2, "–", 0xFF505050);
-			} else if (hands.contains(id)) {
-				// A hand up: the hand of the hotbar item, on the corner of their token.
-				g.fill(vx - 1, vy - 1, vx + 14, vy + 14, Ui.EDGE);
-				g.fill(vx, vy, vx + 13, vy + 13, 0xFF3A2C10);
-				g.blit(RenderPipelines.GUI_TEXTURED, HAND_UP, vx, vy, 0f, 0f, 13, 13, 1, 1, 1, 1, WHITE);
-			}
-			String traveller = seat.traveller();
-			if (traveller != null && role() != Snapshot.Role.STORYTELLER) {
-				// (On the plate's outer side: over it where it lies over the picture, under it where it lies under.)
-				drawLines(g, List.of(fit(traveller, (int) ((av + 20) / 0.75f))), ax + av / 2, bannerY < ay ? bannerY - 8 : bannerY + bannerH + 1, 0.75f, 0xFFE0C080, true);
+			drawCorner(g, id, x, y, size, id == marked, fingers.count().get(id), locked.contains(id), hands.contains(id));
+			String traveller = role() == Snapshot.Role.STORYTELLER ? null : seat.traveller();
+			String byThePlate = finger != null && !fingerStrip ? finger : traveller;
+			if (byThePlate != null) {
+				drawLines(g, List.of(fit(byThePlate, (int) ((av + 20) / 0.75f))), ax + av / 2, asDrawn.lineByThePlate(spot), 0.75f,
+					byThePlate.equals(finger) ? GOLD : 0xFFE0C080, true);
 			}
 
 			// Reminder tokens: their character's icon, on the inner side of the seat towards the middle of the
 			// circle, like tokens laid in a grimoire. Custom tokens and notes go under the banner as text.
-			List<SeatLook.Chip> chips = down ? List.of() : look.chips();
+			List<SeatLook.Chip> chips = down || onlyPoints ? List.of() : look.chips();
 			int arcs = drawTokenRing(g, chips.stream().filter(SeatLook.Chip::hasIcon).toList(), angle, n);
-			boolean addsTokens = !reveal && changesTokens();
+			boolean addsTokens = !reveal && !onlyPoints && changesTokens();
 			if (addsTokens) {
 				// As in the app: on the inner side of a player's token, just past their reminder tokens, a faint purple
 				// token shows while the mouse is by that player. Clicking it adds a reminder token.
@@ -1256,8 +1270,55 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		}
 		if (reveal) {
 			drawReveal(g);
-		} else {
+		} else if (deciding != null) {
 			drawDeciding(g);
+		}
+	}
+
+	private static final int SHADE = 0x90100C0A;
+
+	/** Words along the bottom of a token, on a dark strip: a character's name; or, larger where there is the room, whom a player points at. */
+	private void drawStrip(GuiGraphicsExtractor g, int x, int y, int size, String words, int colour, boolean large) {
+		int bottom = y + size;
+		if (large) {
+			g.fill(x + 2, bottom - NAME_STRIP - 3, x + size - 2, bottom - 2, 0xE0241A10);
+			drawLines(g, List.of(words), x + size / 2, bottom - NAME_STRIP - 1, 0.75f, colour, false);
+		} else {
+			g.fill(x + 2, bottom - NAME_STRIP - 1, x + size - 2, bottom - 2, 0xC0241A10);
+			drawLines(g, List.of(fit(words, (int) ((size - 6) / 0.5f))), x + size / 2, bottom - NAME_STRIP + 1, 0.5f, colour, false);
+		}
+	}
+
+	/**
+	 * What a token has on its corner: how many point at them; the number the clock reached with them, kept until the next
+	 * nomination; a dash, where it passed them with their hand down; or their hand, while it is up.
+	 */
+	private void drawCorner(GuiGraphicsExtractor g, int seat, int x, int y, int size, boolean marked, Integer pointAtThem, boolean passed, boolean handUp) {
+		// (On the token's top right corner. On a table so small that the vote's box lies over that corner, on the top left
+		// one, or, with the box over both, on the bottom right one: whose hand is up is never under the box.)
+		int vx = x + size - 10;
+		int vy = y - 4;
+		if (asDrawn.underBox(vx - 1, vy - 1, 15, 15)) {
+			int leftY = marked ? y + 8 : y - 4;
+			if (asDrawn.underBox(x - 4, leftY - 1, 15, 15)) {
+				vy = y + size - 9;
+			} else {
+				vx = x - 3;
+				vy = leftY;
+			}
+		}
+		Integer number = state().voteCounts().get(seat);
+		if (pointAtThem != null) {
+			countBadge(g, vx + 2, vy, pointAtThem, Ui.GOLD_FILL, 0xFF2E2204);
+		} else if (number != null) {
+			countBadge(g, vx + 2, vy, number, 0xFF2E8E3E, 0xFF0E2E12);
+		} else if (passed) {
+			badge(g, vx + 3, vy + 2, "–", 0xFF505050);
+		} else if (handUp) {
+			// The hand of the hotbar item.
+			g.fill(vx - 1, vy - 1, vx + 14, vy + 14, Ui.EDGE);
+			g.fill(vx, vy, vx + 13, vy + 13, 0xFF3A2C10);
+			g.blit(RenderPipelines.GUI_TEXTURED, HAND_UP, vx, vy, 0f, 0f, 13, 13, 1, 1, 1, 1, WHITE);
 		}
 	}
 
@@ -1634,27 +1695,42 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	 * is the tokens that are covered, not what it says.
 	 */
 	private void drawDeciding(GuiGraphicsExtractor g) {
-		if (deciding == null) {
-			return;
-		}
 		TableLayout.Area box = asDrawn.box().area();
 		int cx = asDrawn.ring().cx();
 		int top = box.y();
 		g.fill(box.x(), top, box.x() + box.w(), top + box.h(), 0xD0100C0A);
 		g.outline(box.x(), top, box.w(), box.h(), 0xFF6A5030);
 		int countdown = deciding.countdown();
-		if (countdown > 0) {
+		if (countdown > 0 && deciding.alone()) {
 			drawLines(g, List.of(String.valueOf(countdown)), cx, top + 3, 2.5f, GOLD, true);
 			return;
 		}
-		FirstLine first = firstLine(box);
-		g.pose().pushMatrix();
-		g.pose().translate(first.x(), top + 4);
-		g.pose().scale(first.scale(), first.scale());
-		g.text(font, deciding.title(), 0, 0, GOLD, true);
-		g.pose().popMatrix();
-		// Who nominated whom, and the count so far.
-		drawLines(g, List.of(fit(deciding.line(), (int) ((box.w() - 6) / 0.75f))), cx, top + TableLayout.BOX_LINE, 0.75f, WHITE, true);
+		String line = deciding.line().whole();
+		if (countdown > 0) {
+			drawLines(g, List.of(String.valueOf(countdown)), cx, top + 2, 1.5f, GOLD, true);
+		} else {
+			FirstLine first = firstLine(box);
+			g.pose().pushMatrix();
+			g.pose().translate(first.x(), line.isEmpty() ? top + (box.h() - 7) / 2 : top + 4);
+			g.pose().scale(first.scale(), first.scale());
+			g.text(font, fit(deciding.title(), (int) ((box.w() - 6) / first.scale())), 0, 0, GOLD, true);
+			g.pose().popMatrix();
+		}
+		drawLines(g, List.of(fit(deciding.line(), lineRoom(box))), cx, top + TableLayout.BOX_LINE, 0.75f, WHITE, true);
+	}
+
+	/** How wide the box's second line may be, in the font's own pixels: it is written smaller. */
+	private static int lineRoom(TableLayout.Area box) {
+		return (int) ((box.w() - 6) / 0.75f);
+	}
+
+	/** What the box in the middle says in its second line, for the mouse over it where that was cut short; else null. */
+	private String cutLine(int mx, int my) {
+		if (deciding == null || deciding.countdown() > 0 && deciding.alone() || !asDrawn.box().area().holds(mx, my)) {
+			return null;
+		}
+		String whole = deciding.line().whole();
+		return font.width(whole) > lineRoom(asDrawn.box().area()) ? whole : null;
 	}
 
 	/**
@@ -1760,12 +1836,12 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		drawLines(g, List.of(String.valueOf(number)), x + 5, y + 2, 0.75f, WHITE, false);
 	}
 
-	/** A green badge with the count the clock reached with this voter. */
-	private void countBadge(GuiGraphicsExtractor g, int x, int y, int number) {
+	/** A badge with a number: in green the count the clock reached with this voter, in gold how many point at them. */
+	private void countBadge(GuiGraphicsExtractor g, int x, int y, int number, int colour, int edge) {
 		String text = String.valueOf(number);
 		int w = Math.max(11, font.width(text) + 4);
-		g.fill(x, y, x + w, y + 11, 0xFF2E8E3E);
-		g.outline(x, y, w, 11, 0xFF0E2E12);
+		g.fill(x, y, x + w, y + 11, colour);
+		g.outline(x, y, w, 11, edge);
 		g.centeredText(font, text, x + w / 2 + 1, y + 2, WHITE);
 	}
 
