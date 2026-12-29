@@ -6,6 +6,7 @@ import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
+import dev.clocktower.core.Phase;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.server.ServerData;
@@ -76,6 +77,30 @@ class GamesWithoutADemonTest {
 		assertEquals("", win(t), "they only had it the night before");
 		t.game().kill(7, DeathCause.DAY_KILL);
 		assertEquals("GOOD: The Demon is dead.", win(t));
+	}
+
+	/** (By their official jinx the Scarlet Woman babysits from then on: the Storyteller puts the token beside her.) */
+	@Test
+	void withTheTokenBesideSomeoneAliveTheDemonIsNotDead() {
+		Table t = lilMonsta().start().next();
+		ReminderToken token = babysits(t, 6);
+		t.game().execute(6, true);
+		assertEquals("GOOD: The Demon is dead.", win(t));
+		t.game().moveReminder(token.id(), 7);
+		assertEquals("", win(t));
+		assertEquals(Phase.NIGHT, t.next().game().phase(), "no win keeps the night from falling");
+	}
+
+	/** With no script, and nobody told that it is in the game: whoever has the token is the Demon, and is to be shown it. */
+	@Test
+	void lilMonstaCanBeRunByHand() {
+		Table t = Table.amongAll("chef", "empath", "washerwoman", "poisoner", "monk").start();
+		t.game().drainOutbox();
+		babysits(t, 4);
+		assertEquals(List.of(), t.game().drainOutbox(), "nothing went wrong");
+		assertEquals(List.of("Show P4: You are: Lil' Monsta"), t.runner().pendingSuggestions().stream().map(Suggestion::text).toList());
+		t.applyAll();
+		assertEquals("You are: Lil' Monsta", t.seat(4).inbox().getLast().text());
 	}
 
 	/** Whoever babysits is the Demon to the others' abilities too. */

@@ -9,6 +9,8 @@ import dev.clocktower.core.GameListener;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.Pointing;
+import dev.clocktower.core.ReminderToken;
+import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
@@ -221,6 +223,73 @@ class PointingTest {
 		applyFirst(t);
 		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
 		assertEquals(List.of("P7 dies."), said(game));
+	}
+
+	/** Whoever babysits is the Demon, however the token was put down: there is one of it, and beside a dead player good wins. */
+	@Test
+	void thereIsOneBabysitter() {
+		Table t = byNight();
+		Game game = t.game();
+		t.put("lilmonsta", "Is The Demon", 4);
+		ReminderToken second = t.put("lilmonsta", "Is The Demon", 5);
+		assertEquals(List.of("Is The Demon"), game.remindersOn(5).stream().map(ReminderToken::label).toList());
+		assertEquals(List.of(), game.remindersOn(4));
+		t.next();
+		t.next();
+		game.kill(4, DeathCause.NIGHT_KILL);
+		assertTrue(game.pendingWin().isEmpty());
+		game.moveReminder(second.id(), 4);
+		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
+	}
+
+	/** A dead one is warned of. Put right, a wrong click is no win any more. */
+	@Test
+	void whoBabysitsIsTheStorytellersChoice() {
+		Table t = byNight();
+		Game game = t.game();
+		BlastAndPointing choice = t.runner().blastAndPointing();
+		game.kill(5, DeathCause.NIGHT_KILL);
+		assertEquals(List.of("P5 is dead: good wins."), assertThrows(RuleWarning.class, () -> choice.babysits(5, false)).warnings());
+		assertEquals(List.of(), game.reminders());
+		choice.babysits(5, true);
+		assertEquals(Team.GOOD, game.pendingWin().orElseThrow().winner());
+		choice.babysits(6, false);
+		assertTrue(game.pendingWin().isEmpty());
+		assertEquals(List.of(6), game.reminders().stream().map(ReminderToken::seatId).toList());
+		assertEquals("Nobody has to babysit.", refused(() -> byDay().runner().blastAndPointing().babysits(1, false)));
+	}
+
+	/** Chosen again, that night or the next: nobody who had the token before is still to be told that they are it. */
+	@Test
+	void onlyWhoeverHasTheTokenNowIsToBeShownIt() {
+		Table t = byNight();
+		BlastAndPointing choice = t.runner().blastAndPointing();
+		choice.babysits(4, false);
+		choice.babysits(5, false);
+		assertEquals(List.of("Show P5: You are: Lil' Monsta"), pending(t));
+		t.next().next();
+		choice.babysits(1, false);
+		assertEquals(List.of("Show P1: You are: Lil' Monsta"), pending(t));
+		t.next();
+		t.game().moveReminder(t.game().remindersOn(1).getFirst().id(), 2);
+		assertEquals(List.of(), pending(t), "by day nobody is shown it");
+	}
+
+	/** A wrong click, and the token taken off again: nobody babysits, or is still to be told that they do. */
+	@Test
+	void theTokenTakenOffNobodyIsToBeShownIt() {
+		Table t = byNight();
+		BlastAndPointing choice = t.runner().blastAndPointing();
+		choice.babysits(1, false);
+		assertEquals(Optional.of(t.seat(1)), choice.tonightsBabysitter());
+		t.game().removeReminder(t.game().remindersOn(1).getFirst().id());
+		assertEquals(List.of(), pending(t));
+		assertEquals(Optional.empty(), choice.tonightsBabysitter());
+		choice.babysits(2, false);
+		t.game().removeFabled("lilmonsta");
+		assertEquals(List.of(), pending(t), "nor when it is gone from the game");
+		assertEquals(Optional.empty(), choice.tonightsBabysitter());
+		assertEquals(List.of(), t.game().reminders());
 	}
 
 	@Test

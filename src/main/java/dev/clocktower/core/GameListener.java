@@ -41,6 +41,14 @@ public interface GameListener {
 	default void onPointed(Game game, Pointing pointing, Pointing.Moment moment) {
 	}
 
+	/** Whoever this token lies beside is the Demon now (Lil' Monsta's babysitter). */
+	default void onDemonMarked(Game game, ReminderToken token) {
+	}
+
+	/** That token has been taken off again, and lies beside nobody. */
+	default void onDemonUnmarked(Game game, ReminderToken token) {
+	}
+
 	/** True on a day the game is played on for though the Demon is dead (the Mastermind's): two left alive don't end it. */
 	default boolean isAnExtraDay(Game game) {
 		return false;

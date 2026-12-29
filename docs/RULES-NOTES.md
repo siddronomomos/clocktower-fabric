@@ -201,6 +201,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - an explosion that leaves other than three alive, or kills the Demon or somebody who wouldn't normally die
     - dusk while an explosion, or the pointing after it, is still to come
     - pointing for a Boomdandy who hasn't exploded, or between two of the same side
+    - a dead babysitter
 
     Things that can't make sense stay errors: a vote already in progress, the wrong number of choices, or killing
     someone already dead. The grimoire's menus leave out what would only be such an error just then (executing someone

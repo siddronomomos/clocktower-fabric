@@ -632,6 +632,16 @@ public final class Controller {
 		});
 	}
 
+	/** The Storyteller says who babysits the Demon that is nobody's (Lil' Monsta). */
+	public void babysits(Actor actor, int seatId) {
+		runOverridable(actor, override -> {
+			requireStoryteller(actor);
+			session.runner.blastAndPointing().babysits(seat(seatId).id(), override);
+			reply(actor, Line.Kind.FEEDBACK, "Done.");
+			session.nightHelper.readyStep();
+		});
+	}
+
 	/** Something has become of a pointing, whoever's doing it was: everyone is told. */
 	private void tellOf(PointingHelper.Became became) {
 		Pointing pointing = became.pointing();

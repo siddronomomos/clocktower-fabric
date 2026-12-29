@@ -671,18 +671,26 @@ class NightButtonsTest {
 		assertNull(night.space());
 	}
 
-	/** Lil' Monsta is nobody's: the helper stops at its line all the same, and the Minions are the ones to wake. */
+	/** Lil' Monsta is nobody's: the helper stops at its line all the same, for the Storyteller to choose who babysits. The Minions are the ones to wake. */
 	@Test
-	void atLilMonstasLineTheMinionsAreWoken() {
+	void atLilMonstasLineTheStorytellerChoosesWhoBabysits() {
 		Table t = Nights.lilMonstasLine();
 		NightButtons night = buttons(t);
 		assertEquals("Lil' Monsta", night.step().on().label());
-		assertEquals(List.of("[Message…] [Done]"), read(night.step()));
+		assertEquals(List.of("[Choose…]* [Message…]", "[Done]"), read(night.step()));
 		List<Integer> minions = t.state().seats().stream().filter(seat -> seat.character().type() == CharacterType.MINION).map(Snapshot.Seat::id).toList();
 		assertEquals(2, minions.size());
-		assertEquals(new Press.Message(minions, List.of()), night.step().rows().getFirst().onLeft());
-		assertNull(night.space());
-		t.act(((Press.Send) night.step().rows().getFirst().onRight()).action());
+		assertEquals(new Press.Message(minions, List.of()), night.step().rows().getFirst().onRight());
+		assertEquals(new Press.Babysitter(), night.space());
+
+		// Once somebody has been chosen it is done, but for whatever else there is to the step.
+		t.act(new Action.Babysits(minions.getFirst()));
+		night = buttons(t);
+		assertEquals("[Apply]* [Dismiss]", read(night.toApply().getFirst().row()), "whoever babysits is shown it");
+		t.act(((Press.Send) night.space()).action());
+		night = buttons(t);
+		assertEquals(List.of("[Done]* [Message…]", "[Choose…]"), read(night.step()));
+		t.act(((Press.Send) night.space()).action());
 		assertTrue(t.state().nightSheet().stream().noneMatch(step -> step.current() && step.label().equals("Lil' Monsta")));
 	}
 

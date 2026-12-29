@@ -327,6 +327,10 @@ public sealed interface Action {
 	record PointAgain() implements Action {
 	}
 
+	/** The Storyteller says who babysits the Demon that is nobody's (Lil' Monsta). */
+	record Babysits(int seat) implements Action {
+	}
+
 	/** The pointing is over, with nothing come of it. */
 	record ClosePointing() implements Action {
 	}

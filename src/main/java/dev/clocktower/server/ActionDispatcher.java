@@ -99,6 +99,7 @@ final class ActionDispatcher {
 			case Action.FreezePointing() -> c.freezePointing(actor);
 			case Action.PointAgain() -> c.pointAgain(actor);
 			case Action.ClosePointing() -> c.closePointing(actor);
+			case Action.Babysits(var seat) -> c.babysits(actor, seat);
 			case Action.SetVoteSecret(var secret) -> c.setVoteSecret(actor, secret);
 			case Action.CloseVote() -> c.closeVote(actor);
 			case Action.StartClock(var now) -> c.startClock(actor, now);

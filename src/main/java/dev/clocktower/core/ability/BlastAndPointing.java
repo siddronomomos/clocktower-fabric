@@ -3,11 +3,16 @@ package dev.clocktower.core.ability;
 import dev.clocktower.core.CharacterIds;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Pointing;
+import dev.clocktower.core.ReminderToken;
+import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
+import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -20,8 +25,9 @@ import java.util.stream.Stream;
 
 /**
  * An explosion, and players pointing at players: what is still to come of a day's execution (a Boomdandy's), and what a
- * pointing comes to (who dies, who wins). As with everything an ability would do it is suggested to the Storyteller, through
- * the {@link AbilityRunner} this is a part of, and nothing of it happens until they apply it.
+ * pointing comes to (who dies, who wins); and who babysits a Demon that is nobody's (Lil' Monsta). As with everything an
+ * ability would do it is suggested to the Storyteller, through the {@link AbilityRunner} this is a part of, and nothing of
+ * it happens until they apply it.
  */
 public final class BlastAndPointing {
 	/** What a pointing has come to, once it is frozen. */
@@ -50,6 +56,12 @@ public final class BlastAndPointing {
 	private final Map<Integer, Integer> explodedOnDay = new HashMap<>();
 	/** The last day on which it stood whom everyone points at; -1: none, or not since the last explosion. */
 	private int pointedOnDay = -1;
+	/** Who babysits, chosen in the night that was on then; null: nobody has been. */
+	private Babysitter babysitter;
+
+	private record Babysitter(int seatId, int night) {
+	}
+
 	/** What is suggested of the pointing that is frozen now: what comes of it, and then what to do instead. */
 	private final List<Suggestion> pointed = new ArrayList<>();
 
@@ -245,5 +257,57 @@ public final class BlastAndPointing {
 		if (!pointed.isEmpty() && outcome().isEmpty()) {
 			game.closePointing();
 		}
+	}
+
+	// ======================================================= who babysits
+
+	/** Who has been chosen tonight to babysit: beside whom the token of a Demon that is nobody's (Lil' Monsta's) has been put down. */
+	public Optional<Seat> tonightsBabysitter() {
+		return Optional.ofNullable(babysitter).filter(chosen -> game.phase().isNight() && chosen.night() == game.night())
+			.flatMap(chosen -> game.findSeat(chosen.seatId()));
+	}
+
+	/** The Storyteller says who babysits. */
+	public void babysits(int seatId, boolean override) {
+		RoleDefinition demon = game.nobodys().stream().filter(role -> role.demonToken().isPresent()).findFirst()
+			.orElseThrow(() -> new GameRuleException("Nobody has to babysit."));
+		Seat seat = game.seat(seatId);
+		warnOfADeadDemon(seat, override);
+		game.placeReminder(demon.id(), demon.demonToken().orElseThrow(), seat.id(), TokenEffect.NONE);
+	}
+
+	/** A token would make this player the Demon: a warning, if they are dead. */
+	void warnOfADeadDemon(Seat seat, boolean override) {
+		RuleWarning.check(game.reallyAlive(seat) ? List.of() : List.of(seat.name() + " is dead: good wins."), override);
+	}
+
+	/** Whoever this token lies beside is the Demon now. In the night they are shown it. */
+	void onDemonMarked(ReminderToken token) {
+		if (game.phase().isNight()) {
+			babysitter = new Babysitter(token.seatId(), game.night());
+		}
+		// (Whoever had it before isn't to be told any more.)
+		nobodyIsToldThatTheyAre(token.sourceRoleId());
+		if (game.phase().isNight()) {
+			RoleDefinition demon = runner.roleById(token.sourceRoleId()).orElseThrow();
+			runner.suggest("Show " + game.seat(token.seatId()).name() + ": " + InfoCard.YOU_ARE.title() + ": " + demon.name(),
+				new Suggestion.ShowCard(token.seatId(), InfoCard.YOU_ARE, onTheCard(demon)));
+		}
+	}
+
+	/** The token has been taken off again: nobody babysits, or is to be told that they do. */
+	void onDemonUnmarked(ReminderToken token) {
+		babysitter = null;
+		nobodyIsToldThatTheyAre(token.sourceRoleId());
+	}
+
+	private void nobodyIsToldThatTheyAre(String demonId) {
+		List<AbilityResult.Part> onTheCard = onTheCard(runner.roleById(demonId).orElseThrow());
+		waiting().filter(s -> s.effect() instanceof Suggestion.ShowCard card && card.card() == InfoCard.YOU_ARE && card.parts().equals(onTheCard))
+			.forEach(runner::drop);
+	}
+
+	private static List<AbilityResult.Part> onTheCard(RoleDefinition demon) {
+		return List.of(AbilityResult.Part.character(demon));
 	}
 }

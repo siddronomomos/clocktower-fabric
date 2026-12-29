@@ -231,7 +231,7 @@ class GesturesTest {
 		return ((Snapshot.Storyteller) t.state()).theDemon();
 	}
 
-	/** Whoever is the Demon now is picked beforehand: one who has died and lives on, but nobody who is dead. */
+	/** Whoever is the Demon now is picked beforehand: one who has died and lives on, or whoever babysits one that is nobody's; but nobody who is dead. */
 	@Test
 	void theDemonIsPickedBeforehandHoweverTheyAreIt() {
 		Table t = Nights.seated("tb", "washerwoman", "empath", "boomdandy", "poisoner", "zombuul", "chef");
@@ -250,6 +250,14 @@ class GesturesTest {
 		// Who lives through an explosion begins with the same one.
 		t.act(new Action.Execute(3, false, null));
 		assertEquals(List.of(5), Gestures.explosion(t.state()).orElseThrow().toCome().picks().picked());
+
+		t = Nights.lilMonstasLine();
+		assertNull(theDemon(t), "nobody babysits yet");
+		int babysits = t.state().evilInfo().minions().seats().getFirst();
+		t.act(new Action.Babysits(babysits));
+		assertEquals(babysits, theDemon(t));
+		t.act(new Action.Kill(babysits, true));
+		assertNull(theDemon(t));
 	}
 
 	@Test

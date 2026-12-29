@@ -370,8 +370,10 @@ nothing changes in your grimoire, unless you press a button for it.
     Grower, Tor or Lil' Monsta, it says so first and waits for *Do it anyway*.
   - **Someone who says yes or no** (the Organ Grinder: *Drunk until dusk?*): *Ask* shows them the question, and their
     *Yes* or *No* is taken as it; or press *Yes* or *No* yourself.
-  - **Lil' Monsta** has a step and no player: *Message…* is to the Minions, who wake for it. Its *Is The Demon* token
-    goes beside whoever they choose.
+  - **Lil' Monsta** has a step and no player: the Minions wake for it, and *Message…* is to them. With *Choose…* you
+    click whoever babysits (for a dead one it asks first: good wins then); its *Is The Demon* token goes beside them, and
+    off whoever had it, and *Done* is the first button from then on. Showing them who they are is then under **To
+    apply**.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
 - **In gold, what may change it**, in a few words: *Poisoned (Poisoner)*, *Drunk*, *Marionette*, *Vortox*, *Spy*,
   *Recluse*, *Legion*. The answer shown is always the true one; what you tell them is yours to decide.

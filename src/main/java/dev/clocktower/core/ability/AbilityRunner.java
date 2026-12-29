@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Helps the Storyteller run the built-in ability behaviours for one game. The
@@ -551,6 +552,16 @@ public final class AbilityRunner implements GameListener {
 	}
 
 	@Override
+	public void onDemonMarked(Game g, ReminderToken token) {
+		blastAndPointing.onDemonMarked(token);
+	}
+
+	@Override
+	public void onDemonUnmarked(Game g, ReminderToken token) {
+		blastAndPointing.onDemonUnmarked(token);
+	}
+
+	@Override
 	public boolean dayGoesOn(Game g) {
 		return blastAndPointing.isStillToCome();
 	}
@@ -596,7 +607,7 @@ public final class AbilityRunner implements GameListener {
 		};
 	}
 
-	/** A character by its id: from the script, or the circle. */
+	/** A character by its id: from the script, the circle, those in the game that no player has, or any there is. */
 	Optional<RoleDefinition> roleById(String roleId) {
 		Optional<RoleDefinition> onScript = game.script().flatMap(script -> script.find(roleId));
 		if (onScript.isPresent()) {
@@ -610,7 +621,7 @@ public final class AbilityRunner implements GameListener {
 				return Optional.of(seat.shownRole());
 			}
 		}
-		return Optional.empty();
+		return Stream.concat(game.nobodys().stream(), game.fabled().stream()).filter(role -> role.id().equals(roleId)).findFirst().or(() -> game.character(roleId));
 	}
 
 	// --------------------------------------------------------- reactions

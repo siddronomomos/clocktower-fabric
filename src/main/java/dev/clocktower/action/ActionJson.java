@@ -103,6 +103,7 @@ public final class ActionJson {
 		entry("pointing.freeze", Action.FreezePointing.class),
 		entry("pointing.again", Action.PointAgain.class),
 		entry("pointing.close", Action.ClosePointing.class),
+		entry("babysits", Action.Babysits.class),
 		entry("vote.secret", Action.SetVoteSecret.class),
 		entry("close", Action.CloseVote.class),
 		entry("clock", Action.StartClock.class),

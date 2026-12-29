@@ -53,6 +53,14 @@ class TokenWordsTest {
 		assertEquals(TokenEffect.NONE, TokenWords.effect("Has Ability", "pixie"));
 	}
 
+	/** (Lil' Monsta has another, for whoever dies.) */
+	@Test
+	void oneOfficialTokenMakesWhoeverHasItTheDemon() {
+		assertEquals(List.of("lilmonsta: Is The Demon"),
+			Table.PACK.all().stream().flatMap(role -> role.demonToken().map(words -> role.id() + ": " + words).stream()).toList());
+		assertFalse(Table.role("lilmonsta").marksTheDemon("Dead"));
+	}
+
 	/** (The one official token with that word, the Angel's, stops no death. A server's own characters may have one that does.) */
 	@Test
 	void protectedStopsTheDemonUnlessItIsTheAngels() {

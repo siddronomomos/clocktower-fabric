@@ -694,9 +694,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * @param current whether the night helper is on it
 	 * @param grimoire whether the player wakes to look at the Grimoire
 	 * @param caveats for Minion and Demon info, what is out of the ordinary in it, in a few words each
+	 * @param chosen  whether it has been chosen tonight who babysits (at Lil' Monsta's)
 	 */
 	record SheetStep(NightStep.Kind kind, String label, int seat, boolean dead, String reminder, boolean wakes,
-	                 String why, String key, boolean done, boolean current, boolean grimoire, List<String> caveats) {
+	                 String why, String key, boolean done, boolean current, boolean grimoire, List<String> caveats, boolean chosen) {
 		public SheetStep {
 			caveats = copy(caveats);
 		}

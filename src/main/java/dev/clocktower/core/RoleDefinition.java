@@ -3,6 +3,7 @@ package dev.clocktower.core;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -55,12 +56,16 @@ public record RoleDefinition(
 	}
 
 	/**
-	 * Whether a token of this character with these words says that the player beside it is the Demon now, whatever they
-	 * hold: "Is The Demon", of a Demon that no player is (Lil' Monsta).
+	 * The words of this character's token that says that the player beside it is the Demon now, whatever they hold: "Is The
+	 * Demon", of a Demon that no player is (Lil' Monsta). Any other character has none.
 	 */
+	public Optional<String> demonToken() {
+		return type == CharacterType.DEMON && has(SpecialFeature.Kind.NOT_IN_THE_BAG) ? globalReminders.stream().findFirst() : Optional.empty();
+	}
+
+	/** Whether a token of this character with these words is its {@link #demonToken}. */
 	public boolean marksTheDemon(String words) {
-		return type == CharacterType.DEMON && has(SpecialFeature.Kind.NOT_IN_THE_BAG) && !globalReminders.isEmpty()
-			&& globalReminders.getFirst().equalsIgnoreCase(words);
+		return demonToken().filter(words::equalsIgnoreCase).isPresent();
 	}
 
 	/**

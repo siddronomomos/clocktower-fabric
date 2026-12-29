@@ -107,10 +107,12 @@ final class NightHelper {
 		for (NightStep step : NightOrder.tonight(game)) {
 			AbilityRunner.Wake wake = runner.wakeTonight(step);
 			String key = step.key();
+			boolean together = step.kind() == NightStep.Kind.CHARACTER && game.isNobodys(step.roleId());
 			sheet.add(new Snapshot.SheetStep(step.kind(), step.label(), step.seatId(), step.seatDead(), step.reminder(),
 				wake.wakes(), wake.why(), key, doneTonight.contains(key), key.equals(current),
 				game.findSeat(step.seatId()).filter(seat -> SpecialCards.wakesForTheGrimoire(game, seat)).isPresent(),
-				game.evilInfo().about(step.kind())));
+				game.evilInfo().about(step.kind()),
+				together && runner.blastAndPointing().tonightsBabysitter().isPresent()));
 		}
 		return sheet;
 	}

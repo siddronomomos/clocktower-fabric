@@ -197,6 +197,10 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		record PickCharacter() implements Press {
 		}
 
+		/** Opens the table to click who babysits: the Storyteller chooses. */
+		record Babysitter() implements Press {
+		}
+
 		/** Nothing, and the key is used up: the space bar's alone. */
 		record Nothing() implements Press {
 		}
@@ -252,9 +256,10 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 			// the Minions wake.
 			boolean npc = state.fabled().stream().anyMatch(fabled -> fabled.id().equals(NightStep.characterIn(on.key())));
 			List<Integer> wake = npc ? List.of() : state.evilInfo().minions().seats();
-			Row row = wake.isEmpty() ? new Row("Done", skip, null, null, false)
-				: new Row("Message…", new Press.Message(wake, List.of()), "Done", skip, false);
-			return new Own(new Step(on, null, null, false, null, List.of(row)), null);
+			if (wake.isEmpty()) {
+				return new Own(new Step(on, null, null, false, null, List.of(new Row("Done", skip, null, null, false))), null);
+			}
+			return together(on, first, new Press.Message(wake, List.of()), skip);
 		}
 		Press goTo = new Press.Send(new Action.TeleportTo(seat));
 		Press message = new Press.Message(seat);
@@ -346,6 +351,20 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		boolean answered = last != null && last.from() == Snapshot.NightMessage.From.PLAYER;
 		return new Own(new Step(on, null, prompt, awaited, answered ? last : null,
 			List.of(new Row(awaited ? "Ask again" : "Ask", ask, "Message…", message, first && !awaited), yesOrNo, goOrSkip)), awaited ? null : ask);
+	}
+
+	/**
+	 * The step of a character that is nobody's, for whom the Minions wake together: the Storyteller chooses who babysits it.
+	 * Once somebody has been chosen tonight, whatever else there is to the step is the Storyteller's own, and it is done.
+	 */
+	private static Own together(Snapshot.SheetStep on, boolean first, Press message, Press done) {
+		Press choose = new Press.Babysitter();
+		if (on.chosen()) {
+			return new Own(new Step(on, null, null, false, null, List.of(new Row("Done", done, "Message…", message, first),
+				new Row("Choose…", choose, null, null, false))), done);
+		}
+		return new Own(new Step(on, null, null, false, null, List.of(new Row("Choose…", choose, "Message…", message, first),
+			new Row("Done", done, null, null, false))), choose);
 	}
 
 	/**

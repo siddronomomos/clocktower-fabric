@@ -517,6 +517,7 @@ final class StorytellerScreen extends GrimoireScreen {
 				chosenCharacter = id;
 				rebuildWidgets();
 			});
+			case NightButtons.Press.Babysitter() -> chooseBabysitter();
 			case NightButtons.Press.Nothing() -> {
 				// (The space bar's, where the first button would end the game or a warning or a win waits: that takes
 				// a click.)
@@ -907,6 +908,11 @@ final class StorytellerScreen extends GrimoireScreen {
 				// (Only in a copy of the Grimoire: see GrimoireEditScreen.)
 			}
 		}
+	}
+
+	/** The Storyteller clicks who babysits the Demon that is nobody's: its token goes beside them. */
+	private void chooseBabysitter() {
+		minecraft.setScreenAndShow(ChoosePlayerScreen.one(this, () -> phase().isNight(), seat -> ClientState.send(new Action.Babysits(seat.id()))));
 	}
 
 	// ----------------------------------------------------------- what the edge tabs ask

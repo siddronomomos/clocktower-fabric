@@ -376,9 +376,9 @@ public final class Game {
 		requireNotEnded();
 		RoleDefinition role = Stream.concat(fabled.stream(), nobodys.stream()).filter(r -> r.id().equals(roleId)).findFirst()
 			.orElseThrow(() -> new GameRuleException("That character isn't in play."));
+		remindersOf(role.id()).forEach(token -> removeReminder(token.id()));
 		nobodys.remove(role);
 		boolean everyoneSawIt = fabled.remove(role);
-		tokens.removeIf(t -> t.sourceRoleId().equals(role.id()));
 		if (everyoneSawIt && phase != Phase.SETUP) {
 			announce("The Storyteller removes the " + role.name() + ".");
 		}
@@ -621,18 +621,18 @@ public final class Game {
 
 	/** The tokens beside a player that say who they really are: the ones the player isn't to know of first. */
 	private List<Named> named(Seat seat) {
-		return remindersOn(seat.id()).stream().flatMap(token -> characterOf(token.sourceRoleId()).filter(role -> role.isNamedBy(token.label()))
+		return remindersOn(seat.id()).stream().flatMap(token -> character(token.sourceRoleId()).filter(role -> role.isNamedBy(token.label()))
 			.map(role -> new Named(token, role, seat.hasRole() && canBeSecretly(role, seat.trueRole().type()))).stream())
 			.sorted(Comparator.comparing(named -> !isKeptFromThem(named.role()))).toList();
 	}
 
 	/** The character with this id: the script's, or else the server's; empty for "", a custom token's. */
-	private Optional<RoleDefinition> characterOf(String roleId) {
+	public Optional<RoleDefinition> character(String roleId) {
 		return roleId.isEmpty() ? Optional.empty() : script().flatMap(s -> s.find(roleId)).or(() -> known.apply(roleId));
 	}
 
 	private String nameOf(String roleId) {
-		return characterOf(roleId).map(RoleDefinition::name).orElse(roleId);
+		return character(roleId).map(RoleDefinition::name).orElse(roleId);
 	}
 
 	/**
@@ -803,11 +803,29 @@ public final class Game {
 			throw new GameRuleException("A reminder token needs a label.");
 		}
 		String source = sourceRoleId == null ? "" : sourceRoleId;
-		boolean isPublic = characterOf(source).filter(role -> role.has(SpecialFeature.Kind.PUBLIC_TOKENS)).isPresent();
+		boolean isPublic = character(source).filter(role -> role.has(SpecialFeature.Kind.PUBLIC_TOKENS)).isPresent();
 		ReminderToken token = new ReminderToken(nextTokenId++, label, source, seatId, effect == null ? TokenEffect.NONE : effect, isPublic);
+		if (marksTheDemon(token)) {
+			// There is one babysitter at a time.
+			tokens.removeIf(older -> older.sourceRoleId().equals(source) && marksTheDemon(older));
+		}
 		withTheirSide(seatId, () -> tokens.add(token));
 		sayWhereItIs(token);
+		noteTheDemon(token);
 		return token;
+	}
+
+	/** Whoever a token makes the Demon is it from now on: abilities hear of it, one who is dead is a dead Demon, and one who is alive is not. */
+	private void noteTheDemon(ReminderToken token) {
+		if (phase == Phase.SETUP || !marksTheDemon(token)) {
+			return;
+		}
+		notifyListeners(l -> l.onDemonMarked(this, token));
+		if (reallyAlive(seat(token.seatId()))) {
+			dismissDemonIsDead();
+		} else {
+			checkWin();
+		}
 	}
 
 	/** Tells everyone where a token lies that they can all see. */
@@ -820,6 +838,9 @@ public final class Game {
 	public void removeReminder(int tokenId) {
 		ReminderToken token = token(tokenId);
 		withTheirSide(token.seatId(), () -> tokens.remove(token));
+		if (phase != Phase.SETUP && marksTheDemon(token)) {
+			notifyListeners(l -> l.onDemonUnmarked(this, token));
+		}
 	}
 
 	/** Moves a reminder token next to another seat (dragging it in the grimoire). */
@@ -831,6 +852,7 @@ public final class Game {
 		ReminderToken token = token(tokenId);
 		if (from != seatId) {
 			sayWhereItIs(token);
+			noteTheDemon(token);
 		}
 		return token;
 	}
@@ -860,6 +882,10 @@ public final class Game {
 			}
 		}
 		throw new GameRuleException("There is no reminder token " + tokenId + ".");
+	}
+
+	private List<ReminderToken> remindersOf(String roleId) {
+		return tokens.stream().filter(t -> t.sourceRoleId().equals(roleId)).toList();
 	}
 
 	public List<ReminderToken> remindersOn(int seatId) {
@@ -1543,7 +1569,7 @@ public final class Game {
 			return 0;
 		}
 		return remindersOn(voterSeatId).stream().map(ReminderToken::sourceRoleId).distinct().filter(this::hasItsAbility)
-			.map(this::characterOf).flatMap(Optional::stream).flatMap(role -> role.specials().stream())
+			.map(this::character).flatMap(Optional::stream).flatMap(role -> role.specials().stream())
 			.filter(special -> special.kind() == SpecialFeature.Kind.VOTE_COUNTS_AS)
 			.mapToInt(special -> Integer.parseInt(special.value())).reduce(1, (votes, times) -> votes * times);
 	}
@@ -1843,7 +1869,7 @@ public final class Game {
 	}
 
 	private boolean marksTheDemon(ReminderToken token) {
-		return characterOf(token.sourceRoleId()).filter(role -> role.marksTheDemon(token.label())).isPresent();
+		return character(token.sourceRoleId()).filter(role -> role.marksTheDemon(token.label())).isPresent();
 	}
 
 	/** Alive, or dead only to everyone's eyes (see {@link #onlyLooksDead}). */
