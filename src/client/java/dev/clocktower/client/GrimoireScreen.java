@@ -6,6 +6,7 @@ import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.client.ui.CtTick;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Eyes;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
@@ -523,7 +524,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** Where the table ends: just over the bar of buttons, or at the foot of the screen without one. */
-	private int tableBottom() {
+	int tableBottom() {
 		return height - (quick.isEmpty() ? 4 : QUICK_H + 8);
 	}
 
@@ -1226,6 +1227,11 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (movingSeat != null && movingSeat == id) {
 				g.outline(ax - 2, ay - 2, av + 4, av + 4, GOLD);
 				g.outline(x - 2, y - 2, size + 4, size + 4, GOLD);
+			}
+			if (seat.eyes() != null && seat.eyes() != Eyes.CLOSED) {
+				// The Storyteller sees whose eyes are open.
+				int eye = Math.min(16, size / 2);
+				Ui.sprite(g, HudOverlay.eye(seat.eyes()), x - 4, y + size - eye - 1, eye, eye);
 			}
 			if (id == following) {
 				badge(g, x + size - 9, y + size / 2 + 5, "◎", 0xFF2A7A8A);

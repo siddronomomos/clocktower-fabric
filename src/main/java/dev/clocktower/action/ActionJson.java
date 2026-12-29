@@ -31,6 +31,7 @@ public final class ActionJson {
 		entry("vote", Action.Vote.class),
 		entry("hand", Action.ToggleHand.class),
 		entry("point", Action.Point.class),
+		entry("eyes", Action.OpenEyes.class),
 		entry("ping", Action.Ping.class),
 		entry("guess", Action.Guess.class),
 		entry("mybluff", Action.MyBluff.class),

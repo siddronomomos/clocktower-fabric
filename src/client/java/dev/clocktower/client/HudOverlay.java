@@ -1,5 +1,6 @@
 package dev.clocktower.client;
 
+import dev.clocktower.core.Eyes;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.client.mixin.BossBarsAccessor;
@@ -19,7 +20,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  *       dusk on the left to dawn on the right. Done steps are dimmed and ticked, the next one has a gold frame,
  *       and the steps of dead players are greyed.</li>
  * </ol>
- * Y turns the timer and count off and on, J the night row (both changeable in Controls). (Not H: that is Simple Voice
+ * And at the right edge an eye, while a player whose character does so has theirs open at night.
+ *
+ * <p>Y turns the timer and count off and on, J the night row (both changeable in Controls). (Not H: that is Simple Voice
  * Chat's key for hiding its icons, and one press would do both.)
  */
 final class HudOverlay {
@@ -33,6 +36,7 @@ final class HudOverlay {
 
 	static void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Snapshot state = ClientState.state();
+		drawOpenEye(g, state);
 		Snapshot.Hud hud = state.hud();
 		if (hud == null) {
 			return;
@@ -48,6 +52,20 @@ final class HudOverlay {
 		if (ClientState.role() == Snapshot.Role.STORYTELLER && hud.night()) {
 			drawNightRow(g, width / 2, y, state);
 		}
+	}
+
+	/** While a player's eyes are open at night (the Wraith's), an eye at the right edge says so. */
+	private static void drawOpenEye(GuiGraphicsExtractor g, Snapshot state) {
+		if (state.eyes() != null && state.eyes().how() != Eyes.CLOSED) {
+			Ui.sprite(g, eye(state.eyes().how()), g.guiWidth() - EYE - 4, (g.guiHeight() - EYE) / 2, EYE, EYE);
+		}
+	}
+
+	private static final int EYE = 16;
+
+	/** The picture of eyes that far open. */
+	static String eye(Eyes how) {
+		return how == Eyes.OPEN ? "eye_open" : "eye_half";
 	}
 
 	/** How many boss bars Minecraft draws right now: all there are, until they would fill a third of the screen. */

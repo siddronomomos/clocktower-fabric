@@ -46,6 +46,9 @@ class ActionJsonTest {
 		if (type == Action.CardItem.class) {
 			return Action.CardItem.player(2);
 		}
+		if (type instanceof Class<?> c && c.isEnum()) {
+			return c.getEnumConstants()[1];
+		}
 		if (type instanceof Class<?> c && c.isRecord()) {
 			RecordComponent[] parts = c.getRecordComponents();
 			Class<?>[] types = new Class<?>[parts.length];

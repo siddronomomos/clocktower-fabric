@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Eyes;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.snapshot.Snapshot;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -129,5 +131,21 @@ class DecidingUiSamples {
 		assertTrue(t.state().markIsSecret());
 		write("g2-storyteller-deciding-secret-mark-closed.json", t.chat(), t.host().id());
 		write("g3-player-deciding-secret-mark-closed.json", t.chat(), t.player(1));
+	}
+
+	/** The Wraith's eyes, on its own screen and on the Storyteller's. */
+	@Test
+	void writeOpenEyes() throws IOException {
+		SeatedGame t = SeatedGame.of("tb", "washerwoman", "wraith", "chef", "monk", "imp", "empath", "slayer", "poisoner", "mayor");
+		write("g4-player-deciding-eyes-closed.json", t.chat(), t.player(2));
+		t.controller().handleAction(t.players().get(1), new Action.OpenEyes(Eyes.OPEN));
+		t.act(new Action.MinionInfo());
+		t.act(new Action.DemonInfo());
+		t.act(Action.SendMessage.to(6, Action.Card.of(InfoCard.YOU_LEARN, Action.CardItem.word("1"))));
+		t.controller().handleAction(t.players().get(5), new Action.Answer(List.of(Action.CardItem.word("Got it"))));
+		write("g5-player-deciding-eyes-open-text.json", t.chat(), t.player(2));
+		write("g6-storyteller-deciding-eyes.json", t.chat(), t.host().id());
+		t.act(new Action.AddToken(2, "Poisoned", "poisoner"));
+		write("g9-player-deciding-eyes-refused.json", t.chat(), t.player(2));
 	}
 }

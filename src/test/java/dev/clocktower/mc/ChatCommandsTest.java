@@ -227,7 +227,7 @@ class ChatCommandsTest {
 	void theWordsAndArgumentsAreTheseInThisOrder() {
 		assertEquals(List.of("clocktower me", "clocktower circle", "clocktower watch", "clocktower hud", "clocktower hud night",
 				"clocktower vote yes", "clocktower vote no", "clocktower point none", "clocktower point <seat>",
-				"clocktower st tp <seat>", "clocktower st message <seat>",
+				"clocktower eyes open", "clocktower eyes half", "clocktower eyes closed", "clocktower st tp <seat>", "clocktower st message <seat>",
 				"clocktower st lower <seat>", "clocktower st done <step>", "clocktower st minioninfo", "clocktower st demoninfo"),
 			List.of(dispatcher.getAllUsage(dispatcher.getRoot(), host, false)));
 		assertEquals("clocktower st tp seat=-1", path("/clocktower st tp -1"));

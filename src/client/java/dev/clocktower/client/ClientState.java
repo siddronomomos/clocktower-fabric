@@ -28,6 +28,8 @@ public final class ClientState {
 
 	private static Snapshot state = SnapshotJson.read("{}");
 	private static int version;
+	/** How many lines of what has been said are kept: all that a player with open eyes sees in a night, and some. */
+	private static final int KEPT = 60;
 	private static final Deque<LogLine> log = new ArrayDeque<>();
 	private static Card card;
 	private static String clockKey = "";
@@ -70,7 +72,7 @@ public final class ClientState {
 
 	static void log(String kind, String text) {
 		log.addLast(new LogLine(kind, text));
-		while (log.size() > 8) {
+		while (log.size() > KEPT) {
 			log.removeFirst();
 		}
 		version++;

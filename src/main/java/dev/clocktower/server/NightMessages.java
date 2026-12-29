@@ -51,6 +51,8 @@ final class NightMessages {
 	private final BiConsumer<Seat, Runnable> putBefore;
 	/** Opens a message on a player's screen. */
 	private final BiConsumer<Seat, NightMessage> open;
+	/** Whoever sees it pass. */
+	private final OpenEyes eyes;
 	/** The number of each player's last message or answer, by seat. */
 	private final Map<Integer, Integer> lastId = new HashMap<>();
 
@@ -65,12 +67,13 @@ final class NightMessages {
 	private final Set<Integer> away = new HashSet<>();
 
 	NightMessages(Game game, NightHelper helper, Function<String, RoleDefinition> characters, BiConsumer<Seat, Runnable> putBefore,
-		BiConsumer<Seat, NightMessage> open) {
+		BiConsumer<Seat, NightMessage> open, OpenEyes eyes) {
 		this.game = game;
 		this.helper = helper;
 		this.characters = characters;
 		this.putBefore = putBefore;
 		this.open = open;
+		this.eyes = eyes;
 	}
 
 	// ======================================================= tonight's
@@ -206,6 +209,15 @@ final class NightMessages {
 			}
 			open.accept(seat, sent);
 			tellThemWhoTheyAre(seat, message);
+			eyes.shown(seat, sent.words());
+		});
+	}
+
+	/** Tells a player something in words alone, with no card. It doesn't wake them. */
+	void tell(Seat seat, String words) {
+		putBefore.accept(seat, () -> {
+			game.sendPrivate(seat.id(), words);
+			eyes.shown(seat, words);
 		});
 	}
 
@@ -318,7 +330,9 @@ final class NightMessages {
 		if (answer.size() > MOST_IN_AN_ANSWER) {
 			throw new GameRuleException("That answer is too long.");
 		}
-		return keep(seat, From.PLAYER, List.of(NightCard.loose(answer)), null);
+		NightMessage said = keep(seat, From.PLAYER, List.of(NightCard.loose(answer)), null);
+		eyes.answered(seat, said.words());
+		return said;
 	}
 
 	/** The copy of the Grimoire that went with this message to a player. */

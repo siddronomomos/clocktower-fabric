@@ -1,6 +1,7 @@
 package dev.clocktower.action;
 
 import com.google.gson.annotations.SerializedName;
+import dev.clocktower.core.Eyes;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.PieceKind;
 import java.lang.annotation.ElementType;
@@ -333,6 +334,13 @@ public sealed interface Action {
 
 	/** The pointing is over, with nothing come of it. */
 	record ClosePointing() implements Action {
+	}
+
+	/** A player whose character may do so opens their eyes at night, half or all the way, or shuts them. */
+	record OpenEyes(Eyes how) implements Action {
+		public OpenEyes {
+			Objects.requireNonNull(how);
+		}
 	}
 
 	/** Has the vote that is open be secret, or not. */

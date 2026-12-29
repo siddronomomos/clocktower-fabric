@@ -15,6 +15,7 @@ import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.RuleWarning;
 import dev.clocktower.core.Seat;
+import dev.clocktower.core.SpecialFeature;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import java.util.ArrayList;
@@ -144,8 +145,12 @@ public final class AbilityRunner implements GameListener {
 			return Wake.YES;
 		}
 		Optional<Ability> ability = actingAbility(seat).filter(does -> !does.onlyFlags());
+		if (ability.isEmpty() && seat.isAlive()) {
+			// (The Wraith opens its eyes itself, when it likes.)
+			return seat.shownRole().has(SpecialFeature.Kind.OPEN_EYES) ? new Wake(false, "on their own") : Wake.YES;
+		}
 		if (ability.isEmpty()) {
-			return seat.isAlive() ? Wake.YES : new Wake(false, "dead");
+			return new Wake(false, "dead");
 		}
 		Optional<String> keptAsleep = keptAsleepBy(seat);
 		if (keptAsleep.isPresent()) {

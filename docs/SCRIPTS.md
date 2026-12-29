@@ -81,11 +81,12 @@ The mod uses these:
 | `ability` | `ghost-votes` | | The Storyteller can give every spent ghost vote back at once |
 | `ability` | `pointing` | | The Storyteller can have everyone point at a player (with `"global": "minion"` only the Minions). What comes of it is suggested for the Boomdandy, the Fiddler and Lil' Monsta; for any other character it is the Storyteller's to say |
 | `vote` | `hidden` | | Votes for an execution are secret while its ability works |
+| `player` | `open-eyes` | | The player may open their eyes at night, and see what the others are shown |
 
-For `signal` and `ability`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or `otherNight`;
-without it, at any time of a game that is being played. Every other official feature is read and kept; the mod does what
-it does another way, or not yet. Up to 50 letters are the most that reads well on a card. One that can't be read is left
-out, with a note.
+For `signal`, `ability` and `player`, `time` says when: `day`, `night`, `firstDay`, `otherDay`, `firstNight` or
+`otherNight`; without it, at any time of a game that is being played. Every other official feature is read and kept; the
+mod does what it does another way, or not yet. Up to 50 letters are the most that reads well on a card. One that can't
+be read is left out, with a note.
 
 ### What makes a script fail to import
 

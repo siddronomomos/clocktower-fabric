@@ -179,7 +179,7 @@ public final class Snapshots {
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.townNumbers(), session.day.townTimer(),
 			// (With the game over the night's messages are put away, as the app's are.)
 			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()), SpecialCards.answers(seat, town.phase(), town.day()), inbox, result,
-			hud, watching, session.pointing.seenBy(seat));
+			hud, watching, session.pointing.seenBy(seat), session.eyes.own(seat));
 	}
 
 	// ------------------------------------------------------------ seats
@@ -234,7 +234,7 @@ public final class Snapshots {
 			SpecialCards.cards(session.game, seat).stream().map(card -> new Snapshot.NightCard(card.id(), card.title(), List.of())).toList(),
 			SpecialCards.signs(seat),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,
-			inside != null && session.town.isPrivate(inside));
+			inside != null && session.town.isPrivate(inside), session.eyes.opensThem(seat) ? session.eyes.of(seat) : null);
 	}
 
 	/** A Traveller's character, which is public; null for anyone else. */

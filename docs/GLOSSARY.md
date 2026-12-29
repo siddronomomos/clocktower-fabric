@@ -31,6 +31,9 @@ no vote.
 
 **Secret vote**: a vote in which nobody but the Storyteller sees whose hand is up, or what it came to, until dusk.
 
+**Open eyes**: a Wraith's at night, closed, **half open** (it sees who is shown something) or **open** (it reads it
+too).
+
 **The bag**: the characters chosen for a game, before they are passed out. One can be chosen and still not be **dealt**,
 handed to a player: the Drunk's and the Marionette's tokens lie beside someone who was dealt another character, and Lil'
 Monsta is **nobody's**.

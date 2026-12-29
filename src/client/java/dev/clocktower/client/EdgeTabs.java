@@ -52,6 +52,8 @@ final class EdgeTabs {
 		private int scrollRight;
 		/** How tall what is in the left panel was when it was last drawn. */
 		private int leftContent = 60;
+		/** The last line of the text when it was last drawn: opened, and with a new one, the panel is at its end. */
+		private ClientState.LogLine lastRead;
 		private String attention = "";
 		private String news = "";
 
@@ -80,6 +82,7 @@ final class EdgeTabs {
 		void openLeft(String id) {
 			left = id;
 			scrollLeft = 0;
+			lastRead = null;
 		}
 
 		/** Closes the sheets that lie over the table (every panel but INFO); true if one was open. */
@@ -196,6 +199,11 @@ final class EdgeTabs {
 
 	// ------------------------------------------------------------ drawing
 
+	/** How tall the open panel on the left is: as tall as what is in it, which is known once it has been drawn. */
+	private int leftBoxHeight(int bottom) {
+		return Math.clamp(open.leftContent + 12, 40, Math.max(40, bottom - LEFT_TABS + 4));
+	}
+
 	void draw(GuiGraphicsExtractor g, int mx, int my) {
 		tabs.clear();
 		hits.clear();
@@ -217,8 +225,9 @@ final class EdgeTabs {
 		int lw = leftPanelWidth();
 		leftBox = new int[] {0, 0, 0, 0};
 		if (lw > 0) {
-			int boxH = Math.clamp(open.leftContent + 12, 40, host.height - LEFT_TABS);
-			int top = Math.clamp(openTabY - 8, LEFT_TABS - 4, Math.max(LEFT_TABS - 4, host.height - boxH - 2));
+			int bottom = host.tableBottom();
+			int boxH = leftBoxHeight(bottom);
+			int top = Math.clamp(openTabY - 8, LEFT_TABS - 4, Math.max(LEFT_TABS - 4, bottom - boxH));
 			leftBox = new int[] {0, top, lw, boxH};
 			g.fill(0, top, lw, top + boxH, 0xF0120E0C);
 			Ui.panel(g, 0, top, lw, boxH);
@@ -231,7 +240,13 @@ final class EdgeTabs {
 			};
 			g.disableScissor();
 			open.leftContent = end - start;
-			open.scrollLeft = Math.clamp(open.scrollLeft, 0, Math.max(0, open.leftContent - (boxH - 12)));
+			if (open.left.equals("text") && !ClientState.log().isEmpty() && ClientState.log().getLast() != open.lastRead) {
+				// (From the next picture on it is at its end: until it has been drawn, where that is isn't known.)
+				open.lastRead = ClientState.log().getLast();
+				open.scrollLeft = open.leftContent;
+			}
+			// (By the box of the next picture, which has grown with what came: this one's would leave the words too high in it.)
+			open.scrollLeft = Math.clamp(open.scrollLeft, 0, Math.max(0, open.leftContent - (leftBoxHeight(bottom) - 12)));
 		}
 		int rw = rightPanelWidth();
 		if (rw > 0 && !open.infoOpen()) {
@@ -450,7 +465,8 @@ final class EdgeTabs {
 			boolean done = night.done();
 			boolean sleeps = night.asleep();
 			boolean marked = night.inPlay();
-			List<FormattedCharSequence> text = open.nightWide && !reminder.isEmpty() ? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
+			List<FormattedCharSequence> text = open.nightWide && !reminder.isEmpty()
+				? font.split(Component.literal(reminder), (int) ((w - nameW - 20) / 0.75f)) : List.of();
 			List<String> who = players.stream().map(p -> p.name()).toList();
 			int rowH = Math.max(14 + (open.nightWide && !who.isEmpty() ? 6 : 0), text.size() * 8 + 4);
 

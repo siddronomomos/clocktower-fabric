@@ -3,6 +3,7 @@ package dev.clocktower.snapshot;
 import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Eyes;
 import dev.clocktower.core.Featured;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
@@ -327,6 +328,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
+	/** The eyes of a player who may open them at night; null for everyone else, and by day. */
+	default OwnEyes eyes() {
+		return null;
+	}
+
 	// ============================================================ the states
 
 	enum Role {
@@ -361,7 +367,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
 	              Map<Integer, Guess> guesses, List<Note> notes, List<Character> myBluffs, Vote vote,
 	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
-	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching, Pointing pointing)
+	              List<String> ownAnswers, List<String> inbox, Result result, Hud hud, boolean watching, Pointing pointing, OwnEyes eyes)
 		implements Snapshot {
 		public Player {
 			characters = copy(characters);
@@ -598,6 +604,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		default boolean isPrivate() {
 			return false;
 		}
+
+		/** How far open their eyes are at night, for whoever may open them; null for everyone else. */
+		default Eyes eyes() {
+			return null;
+		}
 	}
 
 	/** A seat as everyone knows it. */
@@ -629,7 +640,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                       Team team, Team thinksTeam, Team sideToTell, boolean hand, List<Token> tokens, boolean awake,
 	                       List<NightMessage> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
 	                       List<String> caveats, List<NightCard> specialCards, List<String> ownSigns, boolean home, boolean door, String inside,
-	                       @SerializedName("private") boolean isPrivate) implements Seat {
+	                       @SerializedName("private") boolean isPrivate, Eyes eyes) implements Seat {
 		public StorytellerSeat {
 			tokens = copy(tokens);
 			exchange = copy(exchange);
@@ -1002,6 +1013,14 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			among = copy(among);
 			fingers = copy(fingers);
 		}
+	}
+
+	/**
+	 * The eyes of a player whose character may open them at night (the Wraith).
+	 *
+	 * @param may whether they may be open now: not while the ability doesn't work
+	 */
+	record OwnEyes(Eyes how, boolean may) {
 	}
 
 	/** What comes of a pointing: a suggestion to apply, the words of the button that does, and whether that ends the game. */

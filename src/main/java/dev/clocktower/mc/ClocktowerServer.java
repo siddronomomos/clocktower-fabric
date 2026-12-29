@@ -140,6 +140,13 @@ public final class ClocktowerServer {
 		return null;
 	}
 
+	/** A whisper goes to these players: it wasn't refused. */
+	public static void whispered(ServerPlayer sender, Collection<ServerPlayer> targets) {
+		if (controller != null) {
+			targets.forEach(target -> controller.whispered(sender.getUUID(), target.getUUID()));
+		}
+	}
+
 	/** The controller, or null before the server has started. */
 	public static Controller controller() {
 		return controller;

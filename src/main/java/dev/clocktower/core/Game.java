@@ -901,7 +901,11 @@ public final class Game {
 	 * they are really the Marionette), or by one that makes everyone else drunk (the Minstrel's; Travellers stay sober).
 	 */
 	public boolean abilityIsBroken(int seatId) {
-		return tokens.stream().anyMatch(t -> t.seatId() == seatId ? t.effect().breaksAbility() && doesWhatItSays(t)
+		return isBroken(seatId, this::doesWhatItSays);
+	}
+
+	private boolean isBroken(int seatId, Predicate<ReminderToken> doesWhatItSays) {
+		return tokens.stream().anyMatch(t -> t.seatId() == seatId ? t.effect().breaksAbility() && doesWhatItSays.test(t)
 			: t.effect() == TokenEffect.OTHERS_DRUNK && !findSeat(seatId).map(Seat::isTraveller).orElse(true));
 	}
 
@@ -913,6 +917,28 @@ public final class Game {
 		return token.effect() != TokenEffect.NO_ABILITY
 			|| findSeat(token.seatId()).filter(seat -> seat.hasRole() && seat.trueRole().id().equals(token.sourceRoleId())).isPresent()
 			|| hasItsAbility(token.sourceRoleId());
+	}
+
+	/** Whether the town takes a player to be alive: whoever has died in the night is, until dawn. */
+	public boolean seemsAlive(Seat seat) {
+		return townView().seat(seat.id()).map(TownView.PublicSeat::alive).orElse(seat.isAlive());
+	}
+
+	/**
+	 * Whether a player's ability works as far as they can tell: nothing breaks it, and they are alive, or dead with their
+	 * ability. Whoever has been killed in the night isn't to learn of it by their ability before dawn.
+	 */
+	public boolean worksAsFarAsTheyKnow(Seat seat) {
+		return !isBroken(seat.id(), this::seemsToDoWhatItSays) && (seemsAlive(seat) || hasEffect(seat.id(), TokenEffect.KEEPS_ABILITY));
+	}
+
+	/**
+	 * The same, as far as whoever it lies beside can tell: whom the Preacher chose isn't to learn by it that the Preacher is
+	 * drunk or poisoned, nor before everyone does that they have died, or come back to life.
+	 */
+	private boolean seemsToDoWhatItSays(ReminderToken token) {
+		List<Seat> givers = seats.stream().filter(seat -> seat.hasRole() && seat.trueRole().id().equals(token.sourceRoleId())).toList();
+		return token.effect() != TokenEffect.NO_ABILITY || givers.isEmpty() || givers.stream().anyMatch(this::seemsAlive);
 	}
 
 	// ---------------------------------------------------------- phases

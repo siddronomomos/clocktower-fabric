@@ -10,6 +10,7 @@ import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Distribution;
 import dev.clocktower.core.EndingSeen;
 import dev.clocktower.core.ExecutionResult;
+import dev.clocktower.core.Eyes;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameResult;
 import dev.clocktower.core.GameRuleException;
@@ -121,6 +122,8 @@ public final class Controller {
 		final NightHelper nightHelper;
 		/** What the Storyteller sends the players at night, and what they answer. */
 		final NightMessages messages;
+		/** The eyes of whoever may open them at night, and what they see pass. */
+		final OpenEyes eyes;
 		final Map<Integer, Runnable> confirmations = new HashMap<>();
 		final Map<UUID, PlayerNotes> notes = new HashMap<>();
 		int nextConfirmation = 1;
@@ -164,7 +167,7 @@ public final class Controller {
 		}
 
 		Session(Game game, AbilityRunner runner, UUID storyteller, String storytellerName, Town town, NightHelper nightHelper,
-			NightMessages messages, Day day, Sky sky) {
+			NightMessages messages, OpenEyes eyes, Day day, Sky sky) {
 			this.game = game;
 			this.runner = runner;
 			this.storyteller = storyteller;
@@ -172,6 +175,7 @@ public final class Controller {
 			this.town = town;
 			this.nightHelper = nightHelper;
 			this.messages = messages;
+			this.eyes = eyes;
 			this.day = day;
 			this.sky = sky;
 			pointing = new PointingHelper(game, runner.blastAndPointing());
@@ -920,9 +924,11 @@ public final class Controller {
 			game.setKnownCharacters(id -> data.registry().find(id));
 			AbilityRunner runner = new AbilityRunner(game, random);
 			NightHelper helper = new NightHelper(game, runner, this::character);
+			OpenEyes eyes = new OpenEyes(game, this::tellAlone,
+				() -> runner.pendingSuggestions().stream().noneMatch(s -> s.effect() instanceof Suggestion.RemoveTokens));
 			Session created = new Session(game, runner, actor.id(), actor.name(),
 				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks), helper,
-				new NightMessages(game, helper, this::character, this::putBefore, this::openMessage), new Day(game, () -> settings),
+				new NightMessages(game, helper, this::character, this::putBefore, this::openMessage, eyes), eyes, new Day(game, () -> settings),
 				new Sky(game, () -> stage, () -> players, messenger));
 			if (scriptKey != null && !scriptKey.isBlank()) {
 				Script script = data.script(scriptKey).orElseThrow(() -> unknownScript(scriptKey));
@@ -1576,7 +1582,7 @@ public final class Controller {
 			if (answer.isGrimoire()) {
 				session.messages.send(seat, NightMessages.message(Snapshots.grimoireCopy(session)));
 			} else if (answer.shown().isEmpty()) {
-				putBefore(seat, () -> session.game.sendPrivate(seat.id(), answer.text()));
+				session.messages.tell(seat, answer.text());
 			} else {
 				session.messages.send(seat, NightMessages.message(InfoCard.YOU_LEARN, answer.shown()));
 			}
@@ -1590,7 +1596,7 @@ public final class Controller {
 			requireStoryteller(actor);
 			Seat seat = seat(seatId);
 			String told = requireText(text);
-			putBefore(seat, () -> session.game.sendPrivate(seat.id(), told));
+			session.messages.tell(seat, told);
 			session.nightHelper.told(seat);
 		});
 	}
@@ -1905,6 +1911,9 @@ public final class Controller {
 		if (sender.isEmpty() || target.isEmpty()) {
 			return "During a game of Clocktower, players and people outside the game can't whisper to each other.";
 		}
+		if (session.eyes.mayWhisper(sender.get(), target.get())) {
+			return null;
+		}
 		List<Seat> seats = session.game.seats();
 		int n = seats.size();
 		int gap = Math.floorMod(seats.indexOf(sender.get()) - seats.indexOf(target.get()), n);
@@ -1920,6 +1929,45 @@ public final class Controller {
 			return target.get().name() + " isn't in their seat: you can only whisper while you both sit.";
 		}
 		return null;
+	}
+
+	/** A whisper has been let through: whoever got one from a player with open eyes may answer it. */
+	public void whispered(UUID from, UUID to) {
+		if (session != null) {
+			seatOf(from).ifPresent(sender -> seatOf(to).ifPresent(target -> session.eyes.whispered(sender, target)));
+		}
+	}
+
+	// ------------------------------------------------ eyes that open at night
+
+	/** A player whose character may do so opens their eyes, half or all the way, or shuts them. */
+	public void openEyes(Actor actor, Eyes how) {
+		run(actor, () -> {
+			session.eyes.set(requireSeat(actor), how);
+			if (!messenger.hasScreens(actor.id())) {
+				reply(actor, Line.Kind.FEEDBACK, switch (how) {
+					case CLOSED -> "Your eyes are closed.";
+					case HALF -> "Your eyes are half open.";
+					case OPEN -> "Your eyes are open.";
+				});
+			}
+		});
+	}
+
+	/** Whoever may open their eyes and plays without the mod gets the buttons for it in the chat. */
+	private void offerOpenEyes(Seat seat) {
+		playerUuid(seat).filter(id -> !messenger.hasScreens(id)).ifPresent(id -> putBefore(seat, () -> {
+			if (session.eyes.may(seat)) {
+				messenger.send(id, Line.of(Line.Kind.PRIVATE, "Your eyes are closed.").button("[Open]", CMD + " eyes open", "You read what the others are shown")
+					.button("[Half open]", CMD + " eyes half", "You see who is shown something").button("[Close]", CMD + " eyes closed", "You see nothing"));
+			}
+		}));
+	}
+
+	/** What a player sees with open eyes: it stays with what they have been told, and nobody else hears of it. */
+	private void tellAlone(Seat seat, String line) {
+		session.game.note(seat.id(), line);
+		playerUuid(seat).ifPresent(id -> messenger.send(id, Line.of(Line.Kind.PRIVATE, line)));
 	}
 
 	/**
@@ -2038,7 +2086,8 @@ public final class Controller {
 			}
 			Optional<Seat> revived = effect instanceof Suggestion.Revive revive ? session.game.findSeat(revive.seatId()) : Optional.empty();
 			boolean wasOver = session.game.result().isPresent();
-			Optional<ExecutionResult> executed = session.nightHelper.apply(suggestionId, players, override);
+			Optional<ExecutionResult> executed = effect instanceof Suggestion.RemoveTokens
+				? session.eyes.keptShut(() -> session.nightHelper.apply(suggestionId, players, override)) : session.nightHelper.apply(suggestionId, players, override);
 			reply(actor, Line.Kind.FEEDBACK, "Done.");
 			if (executed.isPresent()) {
 				// An execution an ability called for (a Townsfolk who nominated the Virgin): shown like any other.
@@ -2116,6 +2165,7 @@ public final class Controller {
 			session.messages.newPhase(change);
 			session.day.newPhase(change);
 			session.pointing.newPhase();
+			session.eyes.newPhase();
 			Stage.Scene scene = switch (change) {
 				case PhaseChange.Dawn told -> dawn(told);
 				case PhaseChange.Dusk dusk -> {
@@ -3096,6 +3146,7 @@ public final class Controller {
 	/** Sends the game's messages that are due to the people allowed to see them. */
 	private void deliver() {
 		Game game = session.game;
+		session.eyes.tell();
 		List<Message> due = game.drainOutbox();
 		for (int i = 0; i < due.size(); i++) {
 			Message message = due.get(i);
@@ -3118,6 +3169,7 @@ public final class Controller {
 				}
 			}
 		}
+		session.eyes.toOffer().forEach(this::offerOpenEyes);
 	}
 
 	/**

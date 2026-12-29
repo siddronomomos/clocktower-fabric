@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Whispers during a game of Clocktower ({@code /msg}, {@code /tell}, {@code /w}): a player may only whisper to the
- * player on either side of them, and only while both sit in their seats. Anything else is refused, with the reason.
+ * player on either side of them, and only while both sit in their seats (or with their eyes open at night, to anyone).
+ * Anything else is refused, with the reason.
  * The rule itself is {@link dev.clocktower.server.Controller#whisperRefusal}; outside a game nothing changes.
  */
 @Mixin(MsgCommand.class)
@@ -30,6 +31,8 @@ abstract class MsgCommandMixin {
 		if (refusal != null) {
 			source.sendFailure(Component.literal(refusal));
 			ci.cancel();
+		} else {
+			ClocktowerServer.whispered(sender, targets);
 		}
 	}
 }

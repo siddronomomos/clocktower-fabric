@@ -9,6 +9,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.action.Action;
+import dev.clocktower.core.Eyes;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
 import java.util.function.BiConsumer;
@@ -45,6 +46,10 @@ final class ChatCommands<S> {
 			.then(literal("point")
 				.then(literal("none").executes(c -> action(c, new Action.Point(null))))
 				.then(seat().executes(c -> action(c, new Action.Point(seatOf(c))))))
+			.then(literal("eyes")
+				.then(literal("open").executes(c -> action(c, new Action.OpenEyes(Eyes.OPEN))))
+				.then(literal("half").executes(c -> action(c, new Action.OpenEyes(Eyes.HALF))))
+				.then(literal("closed").executes(c -> action(c, new Action.OpenEyes(Eyes.CLOSED)))))
 			// The buttons of the Storyteller's chat lines run these. The controller refuses them from anyone else.
 			.then(literal("st")
 				.then(literal("tp").then(seat().executes(c -> action(c, new Action.TeleportTo(seatOf(c))))))

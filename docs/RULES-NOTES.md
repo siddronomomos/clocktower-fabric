@@ -268,9 +268,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     and reminder tokens, and the Demon's bluffs, as they were when it was sent, with whatever the Storyteller changed in
     it. Nothing of the Storyteller's own work (prompts, suggestions, messages) is in it, nor in what order the tokens
     were laid down. It can't be taken away; it goes at dawn. The official jinxes (the Magician, the Poppy Grower, being
-    the Alchemist) are named to the Storyteller, who changes the copy or doesn't show it: nothing is taken out by itself.
-    A player can copy it into their own grimoire; what they know of themselves stays. (`SpecialCards.looksAtGrimoire`,
-    `Snapshots.grimoireCopy`, `GrimoireCopies`, `PlayerNotes.take`)
+    the Alchemist) are named to the Storyteller, who changes the copy or doesn't show it: nothing is taken out by
+    itself. A player can copy it into their own grimoire; what they know of themselves stays.
+    (`SpecialCards.looksAtGrimoire`, `Snapshots.grimoireCopy`, `GrimoireCopies`, `PlayerNotes.take`)
 
 ## Art
 
@@ -278,8 +278,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     it sends them once to each client, which checks them again (PNG, at most 64 pixels a side, 16 KB each, 2,000
     icons). (`Icons`, `IconPack`)
 65. **An icon's colour never tells a player anything new.** The Storyteller's grimoire colours icons by true alignment.
-    A player sees their own icon in their own alignment, and every guess in the neutral version, but for what came with a
-    copy of the Grimoire, which told them the side. (`SeatLook`)
+    A player sees their own icon in their own alignment, and every guess in the neutral version, but for what came with
+    a copy of the Grimoire, which told them the side. (`SeatLook`)
 66. **A character with no icon uses its type's icon**, then the generic one. (`IconPack.candidates`)
 67. **Every reminder token belongs to a character and shows its icon**, in its usual colours. A custom token belongs to
     no character and shows as text. A token the Storyteller makes public shows its character's icon to everyone, as
@@ -535,6 +535,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     the vote is open when an Alchemist with this ability and the Organ Grinder are both at work. A Butler votes for real
     only if their master's hand is up too, which nobody else could tell; the Flowergirl learns whether the Demon voted
     all the same. (`Game.votesAreSecret`, `TownView.Vote`, `Game.dusk`)
+97. **A Wraith's eyes** are its own to open and close, at night, while its ability works. It sees every message of the
+    Storyteller's and every answer that passes while they are open, but not what is on a copy of the Grimoire. Killed in
+    the night, it isn't to learn of it by its eyes shutting: they do at dawn, as everyone's. Nor is one that may not
+    open them to learn by them that whoever did that to it (the Preacher, the Courtier, ...) has died tonight, or that
+    the Preacher is drunk or poisoned: they stay shut until everyone knows of the death, or you take the token off by
+    hand. By their official jinx an Alchemist with this ability has none while a Wraith is in play. (`OpenEyes`,
+    `Game.worksAsFarAsTheyKnow`)
 98. **What the Preacher takes comes back** when the Preacher dies, or is drunk or poisoned: the *No Ability* token keeps
     a Minion from their ability only while the Preacher's own works. By their official jinxes a **Vizier** who has lost
     theirs to the Preacher or the Courtier still can't die by day; but one who babysits Lil' Monsta dies when executed.

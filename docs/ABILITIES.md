@@ -131,8 +131,8 @@ the official reminder.
 
 Of the other official characters the mod works out the **Boomdandy**'s explosion, the **Organ Grinder**'s yes or no, and
 that the **Vizier** can't die by day; and with the characters' own tools (see [RULES-NOTES.md](RULES-NOTES.md) #94 to
-#96 and #98) what players decide by pointing for the Boomdandy, the **Fiddler** and **Lil' Monsta**, and the Organ
-Grinder's secret votes.
+#98) what players decide by pointing for the Boomdandy, the **Fiddler** and **Lil' Monsta**, the Organ Grinder's secret
+votes, and the **Wraith**'s eyes.
 
 **Why those are by hand.** Their abilities are the Storyteller's own judgment, with nothing for the mod to work out:
 how the Recluse registers (the helper names them over every answer); whether the Gossip spoke true, and who dies of
@@ -151,7 +151,8 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
 - **Who wakes.** The night order in the Storyteller's chat (and the night row at the top of the screen) greys out
   the players who won't wake tonight, with the reason: *dead*, *not tonight* (an Undertaker when nobody died by
   execution, a Ravenkeeper who didn't die tonight, a first-night character, a Zombuul after a day with a death, a
-  Moonchild who is alive), *used up*, or the character that keeps them asleep (*Exorcist*). Their buttons still work.
+  Moonchild who is alive), *used up*, *on their own* (a Wraith opens its eyes when it likes), or the character that
+  keeps them asleep (*Exorcist*). Their buttons still work.
   Minion or Demon info with *nobody to tell* is greyed out too.
 - **A step at a time.** In the grimoire it is on one step of the night, with the next thing to do as its first
   button, and moves on when that step is done (see [GRIMOIRE.md](GRIMOIRE.md)). An ability that asks its player for
@@ -169,8 +170,8 @@ the Grandmother's grandchild is (one is suggested), who the Sweetheart makes dru
   - the Recluse is alive;
   - Legion is alive.
 
-  Over the Grimoire (the Spy's answer) it is what keeps them from seeing all of it: a Magician or a Poppy Grower at work,
-  or that they are the Alchemist.
+  Over the Grimoire (the Spy's answer) it is what keeps them from seeing all of it: a Magician or a Poppy Grower at
+  work, or that they are the Alchemist.
 
   Each is named and no more (*Vortox*, *Spy*, *Recluse*, *Legion*): what it does is yours to know. So is who else only
   believes they have their character (a Lunatic): the helper doesn't say.

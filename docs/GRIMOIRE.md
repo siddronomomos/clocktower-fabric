@@ -163,6 +163,11 @@ there is no nominating, no execution, no dusk and no dawn. The Minions point on 
 of it; once it is over they are told who babysits, and to close their eyes. Should you choose somebody else that night,
 they are told again.
 
+**A Wraith opens its eyes itself**, so its step of the night is greyed (*on their own*). While they are open or half
+open, your grimoire has an eye on its token, and it sees what you show the others, and what they answer. When its
+ability doesn't work it is told, once a night, *You may not open your eyes.* (As night falls, only once the tokens that
+lasted until then are off.)
+
 **Keys** (while no text box is being typed in), the app's: **N** moves between day and night (dusk and dawn, with no
 vote open, nobody pointing and no win waiting for you); **C** opens or closes the character sheet, **O** the night
 order; **Q** opens the settings; **R** calls everyone back to the town square, once the circle is built; **Z** sets the
@@ -508,8 +513,12 @@ have typed stays when the window changes size.
   your screen as it was sent, and a click on its card brings it back until morning. **Copy to my grimoire** puts it into
   your own: everyone's character and side in place of your guesses, its reminder tokens (in place of those of an earlier
   copy), and its bluffs. Your own reminder tokens stay. If you have guesses or bluffs of your own, it asks first.
+- **If you are the Wraith**, three buttons under your table at night say how far your eyes are open: **Eyes closed**,
+  **Half open** (you see who is shown something, and who answers) and **Open** (you read it too). It comes in the chat
+  and in TEXT, which opens with your eyes; an eye at the right edge of the screen says that they are open. Meanwhile you
+  may whisper to anyone.
 - **What you've been told:** your character, the cards and information the Storyteller has given you, and what you
-  answered. New messages open the INFO panel (not while you point).
+  answered. New messages open the INFO panel (not while you point, or have your eyes open).
 
 Players can't follow others: the glow would show where people are talking privately.
 
@@ -556,5 +565,6 @@ once.
 
 During a game, Minecraft's `/msg` (and `/tell`, `/w`) only reaches **the player sitting on either side of you**, and
 only while **both of you sit in your seats**; anything else is refused with the reason. The Storyteller can whisper to
-anyone and be whispered to by anyone. People who aren't in the game whisper among themselves as ever, but not with
+anyone and be whispered to by anyone. A Wraith with open eyes can whisper to anyone in the game at night, and they can
+answer until dawn. People who aren't in the game whisper among themselves as ever, but not with
 players. Before the game starts and after it ends, whispers are Minecraft's own again.

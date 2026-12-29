@@ -4,6 +4,7 @@ import dev.clocktower.action.Action;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.CtMenu;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Eyes;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.Team;
@@ -208,6 +209,9 @@ final class PlayerScreen extends GrimoireScreen {
 			text("You are the " + character.name() + (team == null ? "" : " (" + team.displayName() + ")") + ".", WHITE);
 			text(character.ability(), GREY);
 		}
+		if (s.eyes() != null && !s.eyes().may()) {
+			text(MAY_NOT_OPEN, GOLD);
+		}
 
 		Snapshot.DayTimer day = s.dayTimer();
 		if (day != null && day.part() != Snapshot.DayTimer.Part.AFTERWARDS) {
@@ -234,6 +238,13 @@ final class PlayerScreen extends GrimoireScreen {
 			.mapToInt(message -> message.cards().size()).sum();
 		if (nightCards > 0) {
 			quick(cards() + " (" + nightCards + ")", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(new NightCardsScreen(this)));
+		}
+
+		// Whoever may open their eyes at night (the Wraith) does it here: how far open they are now stands out.
+		if (s.eyes() != null) {
+			eyes("Eyes closed", Eyes.CLOSED, null);
+			eyes("Half open", Eyes.HALF, "You see who is shown something. " + MAY_WHISPER);
+			eyes("Open", Eyes.OPEN, "You read what they are shown. " + MAY_WHISPER);
 		}
 
 		Snapshot.Vote vote = s.vote();
@@ -277,6 +288,20 @@ final class PlayerScreen extends GrimoireScreen {
 				text(line, PRIVATE);
 			}
 		}
+	}
+
+	private static final String MAY_NOT_OPEN = "You may not open your eyes.";
+	private static final String MAY_WHISPER = "Meanwhile you may /msg anyone.";
+
+	/** A button that has their eyes be that far open. What they see is in the text: it comes out with them. */
+	private void eyes(String words, Eyes how, String tip) {
+		Snapshot.OwnEyes now = state().eyes();
+		quick(words, now.how() == how && now.may() ? CtButton.Style.PRIMARY : CtButton.Style.NORMAL, now.may() ? () -> {
+			if (how != Eyes.CLOSED) {
+				tabs.openLeft("text");
+			}
+			ClientState.send(new Action.OpenEyes(how));
+		} : null, now.may() ? tip : MAY_NOT_OPEN);
 	}
 
 	private void pickGuess(int seat) {
@@ -339,10 +364,10 @@ final class PlayerScreen extends GrimoireScreen {
 		return inbox.isEmpty() ? "" : inbox.size() + inbox.getLast();
 	}
 
-	/** While they point the tokens and the buttons stay where they are: what they are told is in the text. */
+	/** While they point, or watch with open eyes, the tokens and the buttons stay where they are: what they see is in the text. */
 	@Override
 	protected boolean newsWaits(Snapshot s) {
-		return s.pointing() != null;
+		return s.pointing() != null || s.eyes() != null && s.eyes().how() != Eyes.CLOSED;
 	}
 
 	@Override
