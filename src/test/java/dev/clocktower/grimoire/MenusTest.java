@@ -37,7 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** What the menus of a grimoire offer, and that the game takes it, in real games. */
 class MenusTest {
-	private static final String VOTE_ON = "A vote is already in progress.";
+	private static final String VOTE_ON = "Close or cancel the current vote first.";
 
 	// ------------------------------------------------------------ the games
 

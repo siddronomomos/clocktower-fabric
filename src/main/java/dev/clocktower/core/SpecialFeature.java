@@ -9,10 +9,14 @@ import java.util.Optional;
  * vote count as three. Each character's are in the official data, under "special".
  *
  * @param kind  what it is
- * @param value what goes with it, as the data writes it: a card's words, how many votes a vote counts as; "" for nothing
+ * @param value what goes with it, as the data writes it: a card's words, how many votes a vote counts as, whose it is to
+ *              point ({@link #THE_MINIONS}); "" for nothing
  * @param time  when it can be used
  */
 public record SpecialFeature(Kind kind, String value, Time time) {
+	/** What the data calls the Minions, where only they point (Lil' Monsta's). */
+	public static final String THE_MINIONS = "minion";
+
 	public SpecialFeature {
 		Objects.requireNonNull(kind, "kind");
 		Objects.requireNonNull(value, "value");

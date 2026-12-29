@@ -25,6 +25,10 @@ gives a character of its own.
 the special cards are three of them; the others are about votes, tokens, the bag, the night and the end of the game.
 *Not:* special card, for one that isn't a card.
 
+**Pointing**: players point at players, all at once and until the Storyteller freezes it, to decide something a
+character leaves to them: who dies, who wins, who babysits. *Not:* vote. No hand is counted by the clock, and it costs
+no vote.
+
 **Secret vote**: a vote in which nobody but the Storyteller sees whose hand is up, or what it came to, until dusk.
 
 **The bag**: the characters chosen for a game, before they are passed out. One can be chosen and still not be **dealt**,

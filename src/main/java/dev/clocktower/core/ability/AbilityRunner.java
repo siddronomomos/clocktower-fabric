@@ -10,6 +10,7 @@ import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.Pointing;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.RuleWarning;
@@ -92,6 +93,7 @@ public final class AbilityRunner implements GameListener {
 	private final Map<String, List<Integer>> seatLists = new HashMap<>();
 	private Integer executedSeatId;
 	private int executedOnDay = -1;
+	private final BlastAndPointing blastAndPointing;
 	/** Whom an execution killed during the day that is on, or has just ended; null: nobody. */
 	private Integer diedByExecutionSeatId;
 
@@ -109,6 +111,7 @@ public final class AbilityRunner implements GameListener {
 	public AbilityRunner(Game game, Random random) {
 		this.game = Objects.requireNonNull(game, "game");
 		this.random = Objects.requireNonNull(random, "random");
+		this.blastAndPointing = new BlastAndPointing(game, this);
 		game.addListener(this);
 	}
 
@@ -375,10 +378,11 @@ public final class AbilityRunner implements GameListener {
 			throw new GameRuleException("There is no waiting suggestion " + suggestionId + ".");
 		}
 		alternatives.remove(suggestionId);
+		blastAndPointing.dealtWith();
 	}
 
 	/** Takes a suggestion away, if it still waits. */
-	private void drop(Suggestion suggestion) {
+	void drop(Suggestion suggestion) {
 		pending.remove(suggestion.id());
 		alternatives.remove(suggestion.id());
 	}
@@ -518,7 +522,50 @@ public final class AbilityRunner implements GameListener {
 		}
 		pending.remove(suggestionId);
 		dropAlternativesOf(suggestionId);
+		blastAndPointing.dealtWith();
 		return Optional.ofNullable(executed);
+	}
+
+	/** The part of it that is about players pointing at players. */
+	public BlastAndPointing blastAndPointing() {
+		return blastAndPointing;
+	}
+
+	@Override
+	public void onPointed(Game g, Pointing pointing, Pointing.Moment moment) {
+		blastAndPointing.onPointed(pointing, moment);
+	}
+
+	/**
+	 * Suggests a kill, flagged with whatever stands in its way (a token that protects them, a Soldier, a Tea Lady beside
+	 * them): suggested all the same, for the Storyteller decides.
+	 *
+	 * @param byDemon true if it is the Demon's own kill
+	 * @param why     a word for whose doing it is ("Grandmother"), which comes first; or null
+	 * @return the words it was flagged with; none if they would simply die
+	 */
+	List<String> suggestKillUnlessSpared(Seat target, DeathCause cause, boolean byDemon, String why) {
+		List<String> spared = spares(target, cause, byDemon);
+		List<String> words = new ArrayList<>();
+		if (why != null && !why.isBlank()) {
+			words.add(why);
+		}
+		if (!spared.isEmpty()) {
+			words.add(String.join(", ", spared) + "!");
+		}
+		// What to do instead, if they are to live (a Fool's "No Ability" token): one or the other.
+		List<Suggestion> either = new ArrayList<>(List.of(suggestKill(target, cause, String.join("; ", words), byDemon)));
+		either.addAll(insteadOfDying(target, cause, byDemon));
+		if (either.size() > 1) {
+			eitherOr(either);
+		}
+		return spared;
+	}
+
+	/** Suggests a kill, whatever stands in its way, with a word or two on it. */
+	Suggestion suggestKill(Seat target, DeathCause cause, String why, boolean byDemon) {
+		return suggest("Kill " + target.name() + (why == null || why.isBlank() ? "" : " (" + why + ")"),
+			new Suggestion.Kill(target.id(), cause, byDemon));
 	}
 
 	/** A piece of an answer in words: a player's name, a character's name, the word. Nothing for a player who has left the game. */
@@ -579,6 +626,9 @@ public final class AbilityRunner implements GameListener {
 			diedByExecutionSeatId = dead.id();
 		}
 		deaths.merge(dead.id(), 1, Integer::sum);
+		if (cause != DeathCause.EXPLOSION) {
+			blastAndPointing.diedOtherwise(dead);
+		}
 		forEachTrueAbility((ability, ctx) -> ability.onDeath(ctx, dead, cause));
 	}
 

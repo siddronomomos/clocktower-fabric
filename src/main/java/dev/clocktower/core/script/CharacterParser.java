@@ -132,11 +132,13 @@ final class CharacterParser {
 			return Optional.empty();
 		}
 		JsonObject object = entry.getAsJsonObject();
-		String value = word(object, "value").strip();
-		return SpecialFeature.Kind.of(word(object, "type"), word(object, "name"))
-			.filter(kind -> switch (kind) {
+		Optional<SpecialFeature.Kind> known = SpecialFeature.Kind.of(word(object, "type"), word(object, "name"));
+		// (Whose it is to point is a word of its own. Of any other type's, nobody would learn that they are asked to.)
+		String value = known.filter(kind -> kind == SpecialFeature.Kind.POINTING).isPresent() ? word(object, "global") : word(object, "value").strip();
+		return known.filter(kind -> switch (kind) {
 				case CARD, ANSWER -> !value.isEmpty();
 				case VOTE_COUNTS_AS -> value.matches("-?\\d{1,3}");
+				case POINTING -> value.isEmpty() || value.equals(SpecialFeature.THE_MINIONS);
 				default -> true;
 			})
 			.flatMap(kind -> SpecialFeature.Time.of(word(object, "time")).map(time -> new SpecialFeature(kind, value, time)));

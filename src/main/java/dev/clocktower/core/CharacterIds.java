@@ -19,6 +19,10 @@ public final class CharacterIds {
 	/** The Preacher and the Courtier: who take a Minion's ability. */
 	public static final String PREACHER = "preacher";
 	public static final String COURTIER = "courtier";
+	/** Those who have players point: at whoever dies, wins, or babysits. */
+	public static final String BOOMDANDY = "boomdandy";
+	static final String FIDDLER = "fiddler";
+	static final String LIL_MONSTA = "lilmonsta";
 
 	private CharacterIds() {
 	}

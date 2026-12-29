@@ -498,6 +498,14 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     says whose character it belongs to, not whose player: of two Grandmothers, the mod takes the same Grandchild for
     both. With the Atheist or Legion the usual numbers don't hold, so neither ever comes up in a random set: they are
     chosen by hand. (`Bag.canRepeat`, `Bag.shuffle`, `Game.setDemonBluffs`)
+94. **Players point at players** for the Boomdandy (who dies) and the Fiddler (which of two wins), once the Storyteller
+    asks them to, and until they freeze it. Everyone points, the dead too. They may point at anyone, at themselves, and
+    at someone dead; for the Fiddler only at the two of the contest. While anyone points nothing else of the day goes
+    on. What comes of it is suggested, once it is frozen: with a tie nobody dies of the Boomdandy's; a tie, or nobody
+    pointing at either, is evil's win of the Fiddler's. Somebody who comes into the circle meanwhile points too. Once it
+    is frozen it stands, though one who pointed leaves; if somebody they pointed at does, they may point again, and
+    whoever has left points at nobody any more. The end of the game ends it without a word. (`Pointing`,
+    `Game.startPointing`, `BlastAndPointing`)
 96. **A vote is secret while an Organ Grinder's ability works**, from the nomination on; the Storyteller may switch it
     for each vote, until the clock starts. The town knows that there was a vote, on whom, and that it is over. It
     doesn't learn how many voted, or who is about to die, before dusk; once one secret vote was counted that day, that

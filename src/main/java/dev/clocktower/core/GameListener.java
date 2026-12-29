@@ -29,6 +29,10 @@ public interface GameListener {
 		return false;
 	}
 
+	/** Players point at players, and this has just become of it. */
+	default void onPointed(Game game, Pointing pointing, Pointing.Moment moment) {
+	}
+
 	default void onNomination(Game game, Nomination nomination) {
 	}
 

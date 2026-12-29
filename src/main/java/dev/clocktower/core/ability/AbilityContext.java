@@ -76,12 +76,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 	}
 
 	public Suggestion suggestKill(Seat target, DeathCause cause, String why) {
-		return suggestKill(target, cause, why, false);
-	}
-
-	private Suggestion suggestKill(Seat target, DeathCause cause, String why, boolean byDemon) {
-		return suggest("Kill " + target.name() + (why == null || why.isBlank() ? "" : " (" + why + ")"),
-			new Suggestion.Kill(target.id(), cause, byDemon));
+		return runner.suggestKill(target, cause, why, false);
 	}
 
 	/**
@@ -97,22 +92,7 @@ public record AbilityContext(Game game, Seat owner, RoleDefinition role, boolean
 
 	/** As {@link #suggestKillUnlessSpared(Seat, DeathCause, boolean)}, with a word for whose doing it is ("Grandmother") first. */
 	public List<String> suggestKillUnlessSpared(Seat target, DeathCause cause, boolean byDemon, String why) {
-		List<String> spared = spares(target, cause, byDemon);
-		List<String> words = new ArrayList<>();
-		if (why != null && !why.isBlank()) {
-			words.add(why);
-		}
-		if (!spared.isEmpty()) {
-			words.add(String.join(", ", spared) + "!");
-		}
-		Suggestion kill = suggestKill(target, cause, String.join("; ", words), byDemon);
-		// What to do instead, if they are to live (a Fool's "No Ability" token): one or the other.
-		List<Suggestion> either = new ArrayList<>(List.of(kill));
-		either.addAll(runner.insteadOfDying(target, cause, byDemon));
-		if (either.size() > 1) {
-			runner.eitherOr(either);
-		}
-		return spared;
+		return runner.suggestKillUnlessSpared(target, cause, byDemon, why);
 	}
 
 	/**

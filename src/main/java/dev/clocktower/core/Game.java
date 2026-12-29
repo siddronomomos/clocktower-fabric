@@ -98,6 +98,9 @@ public final class Game {
 	private boolean executedToday;
 	private int nextNominationId = 1;
 
+	/** Players pointing at players now, by day or in the night; null while they aren't. */
+	private Pointing pointing;
+
 	// Deaths during a night are announced together at dawn.
 	private final List<Integer> diedTonight = new ArrayList<>();
 	// Who the town took to be alive when the night began: what happens in the night is theirs to learn at dawn.
@@ -158,6 +161,7 @@ public final class Game {
 		checkNewPerson(playerId, name);
 		seat.rebind(playerId, name);
 		seat.setConnected(true);
+		circleChanged();
 		if (phase != Phase.SETUP) {
 			announce(name + " takes an empty seat.");
 		}
@@ -173,6 +177,7 @@ public final class Game {
 		seat.rebind(Seat.EMPTY_PREFIX + seat.id(), "Seat " + seat.id());
 		seat.setConnected(false);
 		nameEmptySeats();
+		circleChanged();
 		if (phase != Phase.SETUP) {
 			announce(who + " leaves their seat.");
 		}
@@ -499,6 +504,7 @@ public final class Game {
 		tellTeamIfUnusual(seat);
 		seats.add(seat);
 		aliveAtNightfall.add(seat.id());
+		circleChanged();
 		if (phase != Phase.SETUP) {
 			announce(name + " joins as the " + role.name() + " (a Traveller).");
 			tellCharacter(seat, "You are the ");
@@ -529,6 +535,7 @@ public final class Game {
 		if (Objects.equals(aboutToDieSeatId, seatId)) {
 			aboutToDieSeatId = null;
 		}
+		circleChanged();
 		announce(seat.name() + " the " + seat.trueRole().name() + " leaves the game.");
 	}
 
@@ -539,6 +546,7 @@ public final class Game {
 		String oldName = seat.name();
 		seat.rebind(newPlayerId, newName);
 		seat.setConnected(true);
+		circleChanged();
 		if (phase != Phase.SETUP) {
 			announce(newName + " takes over " + oldName + "'s seat.");
 		}
@@ -901,6 +909,7 @@ public final class Game {
 	}
 
 	private PhaseChange.Dawn dawn() {
+		requireNobodyPointing();
 		// Told at dawn: whoever the town saw alive at nightfall and is dead now, and whoever it saw dead and is alive.
 		List<Seat> died = diedTonight.stream().map(this::findSeat).flatMap(Optional::stream)
 			.filter(seat -> !seat.isAlive() && aliveAtNightfall.contains(seat.id())).toList();
@@ -1015,9 +1024,7 @@ public final class Game {
 	}
 
 	private PhaseChange.Dusk dusk() {
-		if (currentVote != null) {
-			throw new GameRuleException("Close or cancel the current vote first.");
-		}
+		requireNothingOpen();
 		Optional<Seat> condemned = duskWouldExecute();
 		ExecutionResult executed = null;
 		if (condemned.isPresent()) {
@@ -1054,7 +1061,17 @@ public final class Game {
 		if (!seat.isAlive()) {
 			throw new GameRuleException(seat.name() + " is already dead.");
 		}
-		die(seat, Objects.requireNonNull(cause, "cause"), phase.isNight() ? null : seat.name() + " has died.", quiet);
+		boolean isShown = keptUntilShown(cause);
+		die(seat, Objects.requireNonNull(cause, "cause"), phase.isNight() ? null : seat.name() + (isShown ? " dies." : " has died."), quiet);
+	}
+
+	/** By day the town is shown somebody they pointed at die, and is told only then: the game stays to it as it was until it has. */
+	private boolean keptUntilShown(DeathCause cause) {
+		if (cause != DeathCause.EXPLOSION || phase != Phase.DAY) {
+			return false;
+		}
+		keepTheTownsPicture();
+		return true;
 	}
 
 	/** Brings a dead player back to life. They regain their ghost vote for when they next die. */
@@ -1215,9 +1232,7 @@ public final class Game {
 	/** Executes a player; a second execution in a day is a warning the Storyteller can override. */
 	public ExecutionResult execute(int seatId, boolean dies, boolean override) {
 		requirePhase(Phase.DAY);
-		if (currentVote != null) {
-			throw new GameRuleException("Close or cancel the current vote first.");
-		}
+		requireNothingOpen();
 		Seat seat = seat(seatId);
 		RuleWarning.check(executedToday ? List.of("There has already been an execution today.") : List.of(), override);
 		keepTheTownsPicture();
@@ -1286,13 +1301,16 @@ public final class Game {
 	}
 
 	/**
-	 * A player who only looks dead dies, this time for good: nothing shows, abilities hear of the death, and the win is
-	 * checked.
+	 * A player who only looks dead dies, this time for good: nothing shows (unless everyone has pointed at them for it),
+	 * abilities hear of the death, and the win is checked.
 	 */
 	public void killForGood(int seatId, DeathCause cause) {
 		Seat seat = seat(seatId);
 		if (!onlyLooksDead(seat)) {
 			throw new GameRuleException(seat.name() + " doesn't only look dead.");
+		}
+		if (keptUntilShown(cause)) {
+			announce(seat.name() + " dies.");
 		}
 		diesForGood(seat);
 		notifyListeners(l -> l.onDeath(this, seat, cause));
@@ -1317,7 +1335,7 @@ public final class Game {
 	 */
 	public Nomination nominate(int nominatorSeatId, int nomineeSeatId, boolean override) {
 		requirePhase(Phase.DAY);
-		requireNoVoteInProgress();
+		requireNothingOpen();
 		Seat nominator = seat(nominatorSeatId);
 		Seat nominee = seat(nomineeSeatId);
 		RuleWarning.check(nominationWarnings(nominator, nominee), override);
@@ -1379,7 +1397,7 @@ public final class Game {
 	/** Records a call for exile; a second call for the same Traveller in a day is a warning to override. */
 	public Nomination callForExile(int callerSeatId, int travellerSeatId, boolean override) {
 		requirePhase(Phase.DAY);
-		requireNoVoteInProgress();
+		requireNothingOpen();
 		Seat caller = seat(callerSeatId);
 		Seat traveller = seat(travellerSeatId);
 		if (!traveller.isTraveller()) {
@@ -1605,6 +1623,120 @@ public final class Game {
 		announce("The vote is cancelled.");
 	}
 
+	// ------------------------------------------------------- pointing
+
+	/**
+	 * Players start pointing at players, as this character has them do: the Minions, those who learn of each other on the
+	 * first night (Lil' Monsta's), or else everyone; the dead too. They may point at anyone, at the dead too (a Zombuul only
+	 * looks it), and at themselves.
+	 *
+	 * @param between the two they are to choose between (the Fiddler's); none given: anyone
+	 */
+	public Pointing startPointing(RoleDefinition by, Set<Integer> between) {
+		requireInProgress();
+		requireNothingOpen();
+		SpecialFeature feature = by.specials().stream().filter(special -> special.kind() == SpecialFeature.Kind.POINTING && special.time().isNow(phase, day))
+			.findFirst().orElseThrow(() -> new GameRuleException("Nobody points for the " + by.name() + " now."));
+		Pointing.Decides what = Pointing.Decides.of(by.id());
+		if (what.isBetweenTwo() != (between.size() == 2) || !what.isBetweenTwo() && !between.isEmpty()) {
+			throw new GameRuleException(what.isBetweenTwo() ? "Choose two players." : "They may point at anyone.");
+		}
+		between.forEach(this::seat);
+		Pointing begun = new Pointing(by.id(), what, feature.value().equals(SpecialFeature.THE_MINIONS), between);
+		followsTheCircle(begun);
+		pointing = begun;
+		notifyListeners(l -> l.onPointed(this, begun, Pointing.Moment.BEGUN));
+		return begun;
+	}
+
+	/**
+	 * Who points, and whom they may point at, are those who are in the circle now, in its order (whichever of two the
+	 * Storyteller picked first). Whether somebody was pointed at who is gone.
+	 */
+	private boolean followsTheCircle(Pointing now) {
+		List<Seat> here = seats.stream().filter(seat -> !seat.isEmpty()).toList();
+		List<Seat> minions = now.isTheMinions() ? evilInfo().toTell(NightStep.Kind.MINION_INFO) : here;
+		return now.isBy(here.stream().filter(minions::contains).map(Seat::id).toList(), here.stream().map(Seat::id).toList());
+	}
+
+	/**
+	 * Somebody has come into the circle, or has left it: whoever comes while players point does so too. Once it is frozen it
+	 * stands as it is; unless somebody was pointed at who is gone, and then they may point again.
+	 */
+	private void circleChanged() {
+		Pointing now = pointing;
+		if (now != null && followsTheCircle(now) && now.isFrozen()) {
+			now.thaw();
+			notifyListeners(l -> l.onPointed(this, now, Pointing.Moment.AGAIN));
+		}
+	}
+
+	/** A player points at another, or at themselves; with null, at nobody. */
+	public void point(int fromSeatId, Integer atSeatId) {
+		Pointing now = requirePointing();
+		Seat from = seat(fromSeatId);
+		if (!now.pointers().contains(fromSeatId)) {
+			// (In the same words as when nobody is: that somebody is awake is not for them to know.)
+			throw nobodyPoints();
+		}
+		if (now.isFrozen()) {
+			throw new GameRuleException("It is frozen: nobody can change their mind now.");
+		}
+		if (atSeatId != null && !now.among().contains(atSeatId)) {
+			throw new GameRuleException("You can't point at " + seat(atSeatId).name() + ".");
+		}
+		now.point(from.id(), atSeatId);
+	}
+
+	/** Nobody can change their mind any more. */
+	public void freezePointing() {
+		Pointing now = requirePointing();
+		if (now.isFrozen()) {
+			throw new GameRuleException("It is frozen already.");
+		}
+		now.freeze();
+		notifyListeners(l -> l.onPointed(this, now, Pointing.Moment.FROZEN));
+	}
+
+	/** They may change their mind again, from whom they point at now. */
+	public void pointAgain() {
+		Pointing now = requirePointing();
+		if (!now.isFrozen()) {
+			throw new GameRuleException("It isn't frozen.");
+		}
+		now.thaw();
+		notifyListeners(l -> l.onPointed(this, now, Pointing.Moment.AGAIN));
+	}
+
+	/** The pointing is over: everyone's hand comes down. */
+	public void closePointing() {
+		Pointing was = requirePointing();
+		pointing = null;
+		notifyListeners(l -> l.onPointed(this, was, Pointing.Moment.OVER));
+	}
+
+	/** Players pointing at players, while they do. */
+	public Optional<Pointing> currentPointing() {
+		return Optional.ofNullable(pointing);
+	}
+
+	private Pointing requirePointing() {
+		if (pointing == null) {
+			throw nobodyPoints();
+		}
+		return pointing;
+	}
+
+	private static GameRuleException nobodyPoints() {
+		return new GameRuleException("Nobody is asked to point now.");
+	}
+
+	private void requireNobodyPointing() {
+		if (pointing != null) {
+			throw new GameRuleException("Finish or cancel the pointing first.");
+		}
+	}
+
 	// ------------------------------------------------------------ win
 
 	/**
@@ -1738,6 +1870,11 @@ public final class Game {
 	private GameResult end(GameResult win) {
 		if (currentVote != null) {
 			cancelVote();
+		}
+		if (pointing != null) {
+			// (It is called off, whatever it had come to.)
+			pointing.thaw();
+			closePointing();
 		}
 		endedFrom = phase;
 		result = win;
@@ -2135,10 +2272,12 @@ public final class Game {
 		return warnings;
 	}
 
-	private void requireNoVoteInProgress() {
+	/** Refuses what can't be done while a vote is open or players point. */
+	private void requireNothingOpen() {
 		if (currentVote != null) {
-			throw new GameRuleException("A vote is already in progress.");
+			throw new GameRuleException("Close or cancel the current vote first.");
 		}
+		requireNobodyPointing();
 	}
 
 	private Nomination requireVoteInProgress() {
