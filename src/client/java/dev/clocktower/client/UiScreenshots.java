@@ -29,8 +29,8 @@ import dev.clocktower.snapshot.Snapshot;
  * shows the character picker ("-picker-travellers" its Travellers tab, "-picker-fabled" the picker of the Fabled and
  * the Loric, "-picker-loric" its Loric tab), "-tokens" the reminder token picker, "-settings" the settings screen
  * ("-refused": after a Save it refused), "-menu" the right-click menu of the third seat, "-nightcard" the night card of
- * the player being woken, "-mycards" a player's own night cards, "-ping" the list the ping item opens, and "-closed" the
- * grimoire with its drawer folded away.
+ * the player being woken, "-mycards" a player's own night cards, "-choose" the table to pick a player in, "-ping" the list
+ * the ping item opens, and "-closed" the grimoire with its drawer folded away.
  * The sample states are written by the tests whose names end in {@code UiSamples}. Never active otherwise.
  */
 final class UiScreenshots {
@@ -154,6 +154,8 @@ final class UiScreenshots {
 			client.setScreenAndShow(new TownScreen(screen));
 		} else if (file.contains("-showngrimoire")) {
 			client.setScreenAndShow(new ShownGrimoireScreen(screen));
+		} else if (file.contains("-choose")) {
+			client.setScreenAndShow(ChoosePlayerScreen.one(screen, () -> true, picked -> { }));
 		} else if (file.contains("-charpick")) {
 			client.setScreenAndShow(new CharactersScreen(screen));
 		} else if (file.contains("-edition")) {

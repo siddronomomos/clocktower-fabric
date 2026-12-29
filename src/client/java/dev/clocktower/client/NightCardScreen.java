@@ -272,7 +272,7 @@ final class NightCardScreen extends BoxScreen {
 			x = left + (w - (3 * (sw + 8) + 2 * 2)) / 2;
 		}
 		int addW = oneRow ? sw : sw + 8;
-		addRenderableWidget(new Sign(x, y, addW, sh, "q_player", "Player", Ui.WHITE, () -> pickPlayer("A player", this::addPlayer)).saying("Add a player"));
+		addRenderableWidget(new Sign(x, y, addW, sh, "q_player", "Player", Ui.WHITE, () -> pickPlayer(this::addPlayer)).saying("Add a player"));
 		x += addW + 2;
 		addRenderableWidget(new Sign(x, y, addW, sh, "q_character", oneRow ? "Char." : "Character", Ui.WHITE,
 			() -> pickCharacter("A character", this::addCharacter)).saying("Add a character"));
@@ -329,8 +329,8 @@ final class NightCardScreen extends BoxScreen {
 		rebuildWidgets();
 	}
 
-	private void addPlayer(PickerScreen.Option option) {
-		add(new Piece(PieceKind.PLAYER, option.id(), option.label(), false));
+	private void addPlayer(Snapshot.Seat player) {
+		add(new Piece(PieceKind.PLAYER, String.valueOf(player.id()), player.name(), false));
 	}
 
 	private void addCharacter(PickerScreen.Option option) {
@@ -374,9 +374,9 @@ final class NightCardScreen extends BoxScreen {
 			}
 			case "this_player_is" -> {
 				rebuildWidgets();
-				pickPlayer("This player is…", player -> {
+				pickPlayer(player -> {
 					addPlayer(player);
-					pickCharacter(player.label() + " is…", this::addCharacter);
+					pickCharacter(player.name() + " is…", this::addCharacter);
 				});
 				return;
 			}
@@ -399,12 +399,12 @@ final class NightCardScreen extends BoxScreen {
 		pieces.add(new Piece(PieceKind.PLAYER, String.valueOf(s.id()), s.name(), true));
 	}
 
-	private void pickPlayer(String title, Consumer<PickerScreen.Option> then) {
-		List<PickerScreen.Option> options = ClientState.state().seats().stream()
-			.map(s -> new PickerScreen.Option(String.valueOf(s.id()), s.name(), null,
-				s.character()))
-			.toList();
-		minecraft.setScreenAndShow(new PickerScreen(this, title, options, then));
+	/**
+	 * Asks for a player: by a click on them at the table. (Not once day has come, for an answer: the night's cards are
+	 * gone.)
+	 */
+	private void pickPlayer(Consumer<Snapshot.Seat> then) {
+		minecraft.setScreenAndShow(ChoosePlayerScreen.one(this, () -> storyteller || !exchange().isEmpty(), then));
 	}
 
 	private void pickCharacter(String title, Consumer<PickerScreen.Option> then) {

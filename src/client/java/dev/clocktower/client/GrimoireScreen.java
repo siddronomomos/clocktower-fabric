@@ -188,14 +188,14 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	}
 
 	/** What a left click on this seat would do with the mouse there, with its tooltip's last lines and its offer. */
-	private Gestures.SeatClick seatClickAt(Snapshot.Seat seat, double x, double y, boolean shift) {
+	protected Gestures.SeatClick seatClick(Snapshot.Seat seat, double x, double y, boolean shift) {
 		TableLayout.SeatSpot spot = asDrawn.spots().get(seat.id());
 		return Gestures.seatClick(state(), role(), seat, held(), spot.onTop(x, y), spot.onVoteToken(x, y), shift);
 	}
 
-	/** The menu of a right click on a seat, as {@link Gestures#seatMenu} decided it. */
-	private CtMenu seatMenu(Snapshot.Seat seat) {
-		return menuOf(seat.name(), Gestures.seatMenu(state(), role(), seat));
+	/** The entries of a right click on a seat, as {@link Gestures} decides them; none for no menu. */
+	protected List<Gestures.Entry> seatMenu(Snapshot.Seat seat) {
+		return Gestures.seatMenu(state(), role(), seat);
 	}
 
 	/** A menu with these entries: a click on one does what it does. */
@@ -424,7 +424,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			centreButtons.clear();
 			revealHeading = null;
 		}
-		Snapshot.Vote vote = state.vote();
+		Snapshot.Vote vote = vote();
 		if (vote != null && revealHeading == null && !centreButtons.isEmpty() && voteButtonsBelow(vote, state.seats().size())) {
 			// No room for the vote's buttons among the tokens (a small window, a large GUI scale): they go under the
 			// table, whole, and the box in the middle keeps its two lines.
@@ -464,6 +464,19 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return height - (quick.isEmpty() ? 4 : QUICK_H + 8);
 	}
 
+	/** The open vote, where it is shown in the middle of the table; null for none. */
+	private Snapshot.Vote vote() {
+		return middleWords() == null ? state().vote() : null;
+	}
+
+	/**
+	 * Words that have the middle of the table to themselves ("Click a player"): the phase, the timer, the vote and the
+	 * clock's hands aren't there then. Null for a grimoire as it is played with.
+	 */
+	protected String middleWords() {
+		return null;
+	}
+
 	/** What is in the middle of the table: the reveal's box, a vote's, or only buttons. */
 	private TableLayout.Middle middle(Snapshot state) {
 		List<String> buttons = centreButtons.stream().map(Quick::label).toList();
@@ -471,7 +484,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			return shownResult() != null ? new TableLayout.Middle.Won(buttons)
 				: new TableLayout.Middle.Reveal(w -> Ui.wrap(revealText, (int) ((w - 12) / REVEAL_TEXT), 6), revealNote != null, buttons);
 		}
-		Snapshot.Vote vote = state.vote();
+		Snapshot.Vote vote = vote();
 		if (vote == null) {
 			return new TableLayout.Middle.Buttons(buttons);
 		}
@@ -926,7 +939,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			g.centeredText(font, emptyText(), l.cx(), centreButtons.isEmpty() ? l.cy() : l.cy() - 22, GREY);
 			return;
 		}
-		Snapshot.Vote vote = state.vote();
+		Snapshot.Vote vote = vote();
 		Set<Integer> hands = vote == null ? Set.of() : new HashSet<>(vote.hands());
 		Set<Integer> locked = vote == null ? Set.of() : new HashSet<>(vote.locked());
 		int marked = Objects.requireNonNullElse(state.aboutToDie(), -1);
@@ -935,7 +948,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 		boolean reveal = revealing();
 		boolean lookOnly = Gestures.lookOnly(state);
-		if (!reveal) {
+		if (middleWords() != null) {
+			centreLine(g, l.cy() - 4, GOLD, false, middleWords());
+		} else if (!reveal) {
 			// The clock first, so the words in the middle and the vote's box are read over its hands. (The reveal has the
 			// table to itself: no clock, only who won and the Storyteller's box, drawn last, over everything.)
 			drawClockHands(g, vote);
@@ -1041,7 +1056,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			// the reveal: the tokens are laid bare, as in the app.) It hangs from the middle of the token's top, as big as
 			// the icon, and the vote token on it half as big, so their pixels are the icon's.
 			int shroud = spot.icon();
-			Gestures.Offer offer = seatClickAt(seat, mx, my, false).offer();
+			Gestures.Offer offer = seatClick(seat, mx, my, false).offer();
 			if (reveal) {
 				// Nothing over a token.
 			} else if (!alive) {
@@ -1751,7 +1766,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (seat == null) {
 			return;
 		}
-		List<String> hints = seatClickAt(seat, mx, my, false).hints();
+		List<String> hints = seatClick(seat, mx, my, false).hints();
 		List<String> lines = new ArrayList<>();
 		lines.add(seat.name() + (seat.connected() ? "" : " (offline)"));
 		SeatLook look = look(seat);
@@ -1918,7 +1933,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		if (seat != null) {
 			mouseX = width / 3.0;
 			mouseY = height / 4.0;
-			openMenu(seatMenu(seat));
+			openMenu(menuOf(seat.name(), seatMenu(seat)));
 		}
 	}
 
@@ -2010,8 +2025,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (seat != null) {
 				if (!lookOnly) {
 					switch (button) {
-						case LEFT -> perform(seatClickAt(seat, x, y, event.hasShiftDown()).does());
-						case RIGHT -> openMenu(seatMenu(seat));
+						case LEFT -> perform(seatClick(seat, x, y, event.hasShiftDown()).does());
+						case RIGHT -> openMenu(menuOf(seat.name(), seatMenu(seat)));
 						case MIDDLE -> seatMiddleClicked(seat);
 						default -> {
 						}
@@ -2039,7 +2054,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (target != null && target != moved) {
 				seatMoved(moved, indexOf(seats, target));
 			} else if (target != null && seatById(moved) != null) {
-				perform(seatClickAt(seatById(moved), event.x(), event.y(), event.hasShiftDown()).does());
+				perform(seatClick(seatById(moved), event.x(), event.y(), event.hasShiftDown()).does());
 			}
 			rebuildWidgets();
 			return true;
@@ -2084,7 +2099,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 				// The key that opens the grimoire closes it again, sheets and all: once it has been let go and pressed
 				// again (held down a moment too long as it opened, it repeats).
 				if (grimoireKey.closes()) {
-					super.onClose();
+					leave();
 				}
 				return true;
 			}
@@ -2100,15 +2115,18 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	/** Esc: an open menu closes first, then a sheet lying over the table (the characters, a night order...), then the grimoire. */
 	@Override
-	public void onClose() {
+	public final void onClose() {
 		if (menu != null) {
 			menu = null;
-			return;
-		}
-		if (hasSheets() && tabs.closeSheets()) {
+		} else if (hasSheets() && !tabsHidden() && tabs.closeSheets()) {
 			relayout();
-			return;
+		} else {
+			leave();
 		}
+	}
+
+	/** The way out of this grimoire: back to the world. (One opened from another screen goes back to that.) */
+	protected void leave() {
 		super.onClose();
 	}
 

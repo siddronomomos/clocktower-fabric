@@ -352,8 +352,8 @@ woken:
 - **Message:** along the top, what you are about to show: the card, then everything added to it, in order. Click a
   box to take it off again; the bin empties the message.
 - In gold: what the night sheet says to do with that character tonight.
-- Things to show: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player*, *Character*,
-  *Custom* to add one of those.
+- Things to show: *Got it*, *Yes*, *No*, *Good*, *Evil*, a number from *Zero* to *Five*; and *Player* (then click one
+  at the table), *Character*, *Custom* to add one of those.
 - The cards. Picking one puts it in the message and greys it; some fill in what your grimoire knows:
   - *Use your ability?*, *Make a choice*, *These characters are not in play*: the card alone.
   - *This is the Demon*: the Demon, if there is one. *These are your Minions*: the Minions.

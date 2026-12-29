@@ -79,7 +79,7 @@ final class ShownGrimoireScreen extends StorytellerScreen {
 	}
 
 	@Override
-	public void onClose() {
+	protected void leave() {
 		minecraft.setScreenAndShow(parent);
 	}
 

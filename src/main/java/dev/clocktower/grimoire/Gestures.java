@@ -21,8 +21,9 @@ import java.util.stream.Collectors;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
- * it holds: whether it is only looked at; what a left click on a seat does with what its tooltip says and what it
- * shows the mouse; what the menus on a player offer; what is on each line of a night's order, with its menu; and what
+ * it holds: whether it is only looked at; what a left click on a seat does with what its tooltip
+ * says and what it shows the mouse, also where the grimoire is there to choose a player in; what
+ * the menus on a player offer; what is on each line of a night's order, with its menu; and what
  * the Storyteller's keys do, with their rows in the cog's menu and their buttons under the table.
  */
 public final class Gestures {
@@ -170,6 +171,8 @@ public final class Gestures {
 	 * @param offer the hand wherever the mouse is; the shroud and the vote token only for the mouse there
 	 */
 	public record SeatClick(Does does, List<String> hints, Offer offer) {
+		public static final SeatClick NOTHING = new SeatClick(new Does.Nothing(), List.of(), Offer.NONE);
+
 		public SeatClick {
 			hints = List.copyOf(hints);
 		}
@@ -195,6 +198,24 @@ public final class Gestures {
 			case PLAYER -> player(state, seat);
 			case STORYTELLER -> storyteller(state, seat, held, top, voteToken, shift);
 		};
+	}
+
+	/**
+	 * A left click on a seat of a grimoire that is there to choose players in (whom a card is about), and for nothing
+	 * else: any player, whoever they are; nobody in an empty seat.
+	 *
+	 * @param picked the players picked, in the order they were
+	 */
+	public static SeatClick choosing(Snapshot.Seat seat, List<Integer> picked) {
+		if (seat.empty()) {
+			return SeatClick.NOTHING;
+		}
+		List<Integer> picks = new ArrayList<>(picked);
+		boolean out = picks.remove(Integer.valueOf(seat.id()));
+		if (!out) {
+			picks.add(seat.id());
+		}
+		return new SeatClick(new Does.Picks(picks), List.of(out ? "Click: unpick them" : "Click: pick them"), Offer.NONE);
 	}
 
 	/** Someone outside the game: an empty seat is anyone's to take; a player is followed, or no more. */
