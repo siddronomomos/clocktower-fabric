@@ -419,7 +419,7 @@ public final class CircleStage implements Stage {
 			// the grimoire.
 			parts.add(seat.ghostVote() ? dead : dead + ",{text:\" \"}," + Tokens.voteToken().written(null));
 		}
-		if (seat.handRaised() && !seat.voteCounted()) {
+		if (seat.handRaised()) {
 			parts.add(component("✋ Hand raised", "yellow", true));
 		}
 		if (parts.isEmpty()) {

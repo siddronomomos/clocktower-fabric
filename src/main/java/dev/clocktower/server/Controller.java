@@ -1592,7 +1592,7 @@ public final class Controller {
 
 	/**
 	 * Raises or lowers the actor's hand (the hand item). While a vote is open it is their vote. Otherwise it says they
-	 * want to speak: the Storyteller is told, and their seat shows it, until a vote opens or the day ends.
+	 * want to speak: the Storyteller is told, and by day their seat shows it, until a vote opens or the day ends.
 	 */
 	public void toggleHand(Actor actor) {
 		run(actor, () -> {
@@ -2865,12 +2865,15 @@ public final class Controller {
 	/** A seat for the stage, as the town sees it. */
 	private Stage.SeatView seatView(Seat seat, TownView town) {
 		TownView.PublicSeat seen = town.seat(seat.id()).orElseThrow();
-		// A hand is up for the vote, or (when there is none) because they want to speak.
-		boolean raised = town.vote() != null ? town.vote().hands().contains(seat.id()) : session.day.wantsToSpeak(seat.id());
+		Integer counted = session.day.townNumbers().get(seat.id());
+		// A hand is up for the vote, until the clock has counted it, or (when there is none) because they want to speak: in
+		// the night for the Storyteller alone, as nobody else is to know who is awake.
+		boolean raised = town.vote() != null ? town.vote().hands().contains(seat.id()) && counted == null
+			: session.day.wantsToSpeak(seat.id()) && !town.phase().isNight();
 		// Offline players have no body to seat or move, so the stage gets no player for them.
 		UUID body = seat.isConnected() ? playerUuid(seat).orElse(null) : null;
 		return new Stage.SeatView(seat.id(), body, seat.name(), seen.alive(), seen.hasGhostVote(),
-			Objects.equals(town.aboutToDie(), seat.id()), raised, session.day.townNumbers().get(seat.id()));
+			Objects.equals(town.aboutToDie(), seat.id()), raised, counted);
 	}
 
 	private List<Stage.SeatView> seatViews() {

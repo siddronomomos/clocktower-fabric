@@ -161,4 +161,15 @@ class SecretVotesTest {
 		assertEquals("Papa raises their hand.", lines(1).getLast());
 		assertEquals("Organ Grinder", t.state().vote().hiddenBy(), "and back again, if they like");
 	}
+
+	/** In the night nobody is to know who is awake: a hand up is for the Storyteller alone. */
+	@Test
+	void aHandUpInTheNightIsTheStorytellersToSee() {
+		aDay(0.2);
+		t.next();
+		stage.square.clear();
+		t.controller().toggleHand(t.players().get(2));
+		assertTrue(((Snapshot.StorytellerSeat) t.seat(3)).hand());
+		assertTrue(stage.square.stream().flatMap(view -> view.seats().stream()).noneMatch(Stage.SeatView::handRaised));
+	}
 }

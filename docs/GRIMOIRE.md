@@ -419,11 +419,11 @@ they have been told.
 screen goes on showing what they knew, and your grimoire says "Not told yet". They learn of it when you send them a
 *You are* card (with the character, or *Good* / *Evil*), or press *Tell them who they are*.
 
-**Raised hands.** Everyone in a game carries three items: a **hand** (raises or lowers their hand: to speak, or to
-vote while a vote is open), the **grimoire** (opens it, like G) and a **bell** (pings another player or you: "… wants
-to talk to you"). A hand raised to speak shows over the seat, gets a gold ring in your grimoire and a line in your
-chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire item.
-The items are given when the game starts (and at once to whoever joins later: a Traveller, a substitute, someone
+**Raised hands.** Everyone in a game carries three items: a **hand** (raises or lowers their hand: to speak, or to vote
+while a vote is open), the **grimoire** (opens it, like G) and a **bell** (pings another player or you: "… wants to talk
+to you"). A hand raised to speak shows over the seat by day, and by day or night gets a gold ring in your grimoire and a
+line in your chat with **[TP]**; it comes down when you lower it, when a vote opens, or at dusk. You carry the grimoire
+item. The items are given when the game starts (and at once to whoever joins later: a Traveller, a substitute, someone
 taking an empty seat), never replace anything a player carries, and are taken back when it ends or when someone leaves
 it (from someone who wasn't on the server then, when they come back). They can't be thrown away: one that is dropped
 comes straight back to the hand.

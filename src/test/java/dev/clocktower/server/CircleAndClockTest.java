@@ -203,6 +203,27 @@ class CircleAndClockTest {
 		}
 	}
 
+	/** A voter's hand is over their seat until the clock has counted it: then the number is. That stays after the vote, and a hand raised to speak is seen beside it. */
+	@Test
+	void aHandIsOverItsSeatUntilItIsCountedAndAgainWhenItIsRaisedToSpeak() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player3"));
+		controller.vote(p(4), true);
+		assertTrue(commands.matching("ct_label,tag=ct_s4").getLast().contains("Hand raised"));
+		controller.startClock(host);
+		while (commands.matching("ct_count,tag=ct_s4").stream().noneMatch(c -> c.contains("green"))) {
+			ticks(1);
+		}
+		assertNotNull(chat.lastState(host.id()).vote(), "the vote is still on");
+		assertFalse(commands.matching("ct_label,tag=ct_s4").getLast().contains("Hand raised"));
+		while (chat.lastState(host.id()).vote() != null) {
+			ticks(1);
+		}
+		assertTrue(commands.matching("ct_count,tag=ct_s4").getLast().contains("green"), "the number stays");
+		controller.handleAction(p(4), new Action.ToggleHand());
+		assertTrue(commands.matching("ct_label,tag=ct_s4").getLast().contains("Hand raised"));
+	}
+
 	@Test
 	void deadAndMarkedPlayersAreShownOnTheirCushionAndLabel() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
