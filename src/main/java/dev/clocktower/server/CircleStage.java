@@ -219,9 +219,8 @@ public final class CircleStage implements Stage {
 		if (!built || !ids.equals(builtSeats)) {
 			boolean again = built;
 			if (again) {
-				// Laid again with a seat more, or fewer: whoever is sitting now is noted, to sit down again in the new one.
-				run("tag @a remove " + RESEAT);
-				run("execute as @e[type=minecraft:cushion,tag=" + SEAT_TAG + "] on passengers run tag @s add " + RESEAT);
+				// (Laid again with a seat more, or fewer.)
+				noteWhoSits();
 			}
 			build(view);
 			// The circle was built again while a show is being watched: the stand-ins sit down again.
@@ -264,6 +263,12 @@ public final class CircleStage implements Stage {
 
 	/** The tag on players who were sitting when the circle was laid again. */
 	private static final String RESEAT = "ct_reseat";
+
+	/** The circle is about to be laid again: whoever is sitting now is noted, to sit down again in the new one ({@link #sitDownAgain}). */
+	private void noteWhoSits() {
+		run("tag @a remove " + RESEAT);
+		run("execute as @e[type=minecraft:cushion,tag=" + SEAT_TAG + "] on passengers run tag @s add " + RESEAT);
+	}
 
 	/**
 	 * The circle has just been laid again, and every seat has moved: the players who were sitting when it was (tagged
@@ -1151,9 +1156,17 @@ public final class CircleStage implements Stage {
 		boolean moved = !newSettings.circle().equals(settings.circle()) || clock.looksOtherwise(newSettings);
 		settings = newSettings;
 		if (moved) {
+			// (With everyone at home nobody is sat down in the circle.)
+			boolean again = built && !atHome;
+			if (again) {
+				noteWhoSits();
+			}
 			removeAll();
 			if (lastView != null) {
 				draw(lastView);
+				if (again) {
+					sitDownAgain(lastView);
+				}
 			}
 		}
 	}

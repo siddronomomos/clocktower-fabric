@@ -470,6 +470,28 @@ class ShowsPlayingTest {
 		assertEquals(List.of(), commands.seating(player(5)), "not whoever the first show found there");
 	}
 
+	/** A wider circle, say: whoever sat in it sits in the new one, unless everyone is at home. */
+	@Test
+	void aCircleLaidAgainByTheSettingsHasWhoeverSatInItSitDownAgain() {
+		for (boolean atHome : new boolean[] {false, true}) {
+			Settings.Circle homes = PLACED.circle();
+			for (int i = 0; i < 6; i++) {
+				homes = homes.withHome(i, new Settings.Pos(40 + i * 3, 70, 12, 180f));
+			}
+			place(PLACED.withCircle(homes), seats());
+			stage.seatEveryone(seats());
+			if (atHome) {
+				stage.sendHome(seats());
+			}
+			commands.clear();
+			stage.settingsChanged(PLACED.withCircle(homes.at("minecraft:overworld", 1, 64, 1)));
+			for (int id = 1; id <= 7; id++) {
+				assertEquals(atHome ? 0 : 1, commands.stream().filter(("execute as " + player(id) + " if entity @s[tag=ct_reseat] run ride @s mount "
+					+ "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + id + ",limit=1]")::equals).count(), "seat " + id);
+			}
+		}
+	}
+
 	// What runs in one tick runs in an order, and each kind of show has its own.
 
 	@Test
