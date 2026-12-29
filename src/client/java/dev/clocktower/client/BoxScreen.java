@@ -8,11 +8,12 @@ import net.minecraft.network.chat.Component;
 
 /**
  * A screen opened from another, to choose something or to put something together: closed, it goes back there. The game
- * goes on behind it.
+ * goes on behind it, and in its first moment it takes no click ({@link Settling}).
  */
 abstract class BoxScreen extends Screen {
 	/** Where it goes back to; null for the world. */
 	protected final Screen parent;
+	protected final Settling settling = new Settling();
 
 	BoxScreen(Screen parent, String title) {
 		super(Component.literal(title));
@@ -30,8 +31,14 @@ abstract class BoxScreen extends Screen {
 	}
 
 	@Override
+	public void added() {
+		super.added();
+		settling.shown();
+	}
+
+	@Override
 	public final boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		return super.mouseClicked(event, doubleClick) || clicked(event);
+		return !settling.isOver() || super.mouseClicked(event, doubleClick) || clicked(event);
 	}
 
 	@Override

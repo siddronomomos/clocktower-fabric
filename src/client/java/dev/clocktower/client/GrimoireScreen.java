@@ -115,6 +115,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	/** Which of the tabs down both edges are open, and the tabs themselves with the panel the open one shows. */
 	protected final EdgeTabs.Open tabs;
 	private final EdgeTabs edge;
+	private final GrimoireKey grimoireKey = new GrimoireKey();
+	protected final Settling settling = new Settling();
 	/** Whether the INFO panel has anything in it this frame; with nothing, it and its tab aren't there. */
 	private boolean infoContent;
 
@@ -380,6 +382,13 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	@Override
+	public void added() {
+		super.added();
+		grimoireKey.shown();
+		settling.shown();
 	}
 
 	@Override
@@ -1920,6 +1929,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (!settling.isOver()) {
+			return true;
+		}
 		double x = event.x();
 		double y = event.y();
 		mouseX = x;
@@ -2076,7 +2088,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			if (ClocktowerClient.isGrimoireKey(event)) {
 				// The key that opens the grimoire closes it again, sheets and all: once it has been let go and pressed
 				// again (held down a moment too long as it opened, it repeats).
-				if (!openingKeyDown) {
+				if (grimoireKey.closes()) {
 					super.onClose();
 				}
 				return true;
@@ -2085,14 +2097,9 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		return super.keyPressed(event);
 	}
 
-	/** Whether the key that opened this grimoire is still down from opening it. */
-	private boolean openingKeyDown = ClocktowerClient.grimoireKeyDown();
-
 	@Override
 	public boolean keyReleased(KeyEvent event) {
-		if (ClocktowerClient.isGrimoireKey(event)) {
-			openingKeyDown = false;
-		}
+		grimoireKey.released(event);
 		return super.keyReleased(event);
 	}
 

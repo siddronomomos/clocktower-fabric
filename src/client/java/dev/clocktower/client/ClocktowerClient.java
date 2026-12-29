@@ -144,9 +144,10 @@ public final class ClocktowerClient implements ClientModInitializer {
 		return openGrimoire.matches(event);
 	}
 
-	/** Whether that key is held down right now. */
+	/** Whether that key is held down right now. (On the keyboard: the game lets go of every key it knows when a screen opens.) */
 	static boolean grimoireKeyDown() {
-		return openGrimoire.isDown();
+		InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(openGrimoire);
+		return key.getType() == InputConstants.Type.KEYBOARD && !key.equals(InputConstants.UNKNOWN) && InputConstants.isKeyDown(key.getValue());
 	}
 
 	/** Opens the right grimoire for this player: the Storyteller's, or their own. */
