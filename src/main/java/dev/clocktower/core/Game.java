@@ -50,6 +50,7 @@ public final class Game {
 	public static final int MAX_SEATS = 20;
 
 	private static final String ALCHEMIST = "alchemist";
+	private static final String VIZIER = "vizier";
 
 	/** Good's win when no Demon is alive. */
 	private static final GameResult DEMON_IS_DEAD = new GameResult(Team.GOOD, "The Demon is dead.");
@@ -568,55 +569,19 @@ public final class Game {
 		noteADemon();
 	}
 
-	/** First night, 7+ players: each Minion learns the Demon and the other Minions. */
-	public void giveMinionInfo() {
-		giveMinionInfo(false);
-	}
-
-	/** Gives Minion info; outside the first night or with fewer than 7 players it's a warning to override. */
-	public void giveMinionInfo(boolean override) {
-		requireInProgress();
-		RuleWarning.check(evilInfoWarnings(), override);
-		List<Seat> minions = seatsOfType(CharacterType.MINION);
-		String demons = names(seatsOfType(CharacterType.DEMON));
-		for (Seat minion : minions) {
-			String others = names(minions.stream().filter(m -> m != minion).toList());
-			sendPrivate(minion.id(), "The Demon is: " + demons + ". "
-				+ (others.isEmpty() ? "There are no other Minions." : "The other Minions are: " + others + "."));
-		}
-	}
-
-	/** First night, 7+ players: the Demon learns their Minions and the bluffs. */
-	public void giveDemonInfo() {
-		giveDemonInfo(false);
-	}
-
-	/** Gives Demon info; outside the first night or with fewer than 7 players it's a warning to override. */
-	public void giveDemonInfo(boolean override) {
-		requireInProgress();
-		// Too few bluffs is said before anything is told, not after: the Storyteller chooses them first, or goes ahead.
-		List<String> warnings = new ArrayList<>(evilInfoWarnings());
-		if (demonBluffs.size() < 3) {
-			warnings.add(demonBluffs.isEmpty() ? "No bluffs are chosen for the Demon: they would be told of none."
-				: "Only " + demonBluffs.size() + " of the 3 bluffs are chosen for the Demon.");
-		}
-		RuleWarning.check(warnings, override);
-		String minions = names(seatsOfType(CharacterType.MINION));
-		String bluffs = demonBluffs.stream().map(RoleDefinition::name).collect(Collectors.joining(", "));
-		for (Seat demon : seatsOfType(CharacterType.DEMON)) {
-			sendPrivate(demon.id(), "Your Minions are: " + (minions.isEmpty() ? "none" : minions) + "."
-				+ (bluffs.isEmpty() ? "" : " These characters are not in play: " + bluffs + "."));
-		}
+	/** Who the evil players are told of on the first night, as the circle stands now. */
+	public EvilInfo evilInfo() {
+		return new EvilInfo(this);
 	}
 
 	// -------------------------------------------------------- reminders
 
 	/**
-	 * The character a seat truly is, for the setup's numbers, for true information (an Undertaker, a Ravenkeeper) and for
-	 * the reveal after the game: its own, or the one whose "Is the ..." token sits beside it. The Drunk's player holds a
-	 * Townsfolk, but they are the Drunk, an Outsider; a Philosopher who gained the Dreamer's ability holds the Dreamer, and
-	 * is the Philosopher. The token's character is looked up on the script, then among the characters the server has
-	 * ({@link #setKnownCharacters}).
+	 * The character a seat truly is, for the setup's numbers, for true information (an Undertaker, a Ravenkeeper), for what
+	 * the evil players learn of each other and for the reveal after the game: its own, or the one whose "Is the ..." token
+	 * sits beside it. The Drunk's player holds a Townsfolk, but they are the Drunk, an Outsider; a Philosopher who gained
+	 * the Dreamer's ability holds the Dreamer, and is the Philosopher. The token's character is looked up on the script,
+	 * then among the characters the server has ({@link #setKnownCharacters}).
 	 */
 	public RoleDefinition characterOf(Seat seat) {
 		return named(seat).stream().filter(Named::holds).findFirst().map(Named::role).orElse(seat.trueRole());
@@ -689,6 +654,21 @@ public final class Game {
 	public Team sideToTell(Seat seat) {
 		return isSecretlySomeoneElse(seat) && seat.team() == characterOf(seat).type().defaultTeam() ? seat.trueRole().type().defaultTeam()
 			: seat.team();
+	}
+
+	/**
+	 * The living player whose ability of this character works, if there is one: whoever holds it, though they are really
+	 * the Philosopher, but not when they are poisoned or drunk, or only think they are it. (A Magician has none while a
+	 * Vizier is in play, by their official jinx.)
+	 */
+	public Optional<Seat> atWork(String roleId) {
+		return seats.stream().filter(seat -> isAtWork(seat, roleId)).findFirst();
+	}
+
+	/** Whether this is a living player whose ability of this character works (see {@link #atWork}): there can be two. */
+	boolean isAtWork(Seat seat, String roleId) {
+		return seat.isAlive() && seat.hasRole() && seat.trueRole().id().equals(roleId) && !abilityIsBroken(seat.id())
+			&& !(roleId.equals(CharacterIds.MAGICIAN) && seats.stream().anyMatch(other -> other.hasRole() && other.trueRole().id().equals(VIZIER)));
 	}
 
 	/**
@@ -1882,10 +1862,6 @@ public final class Game {
 		seat.setToldTeam(unusual ? side : null);
 	}
 
-	private List<Seat> seatsOfType(CharacterType type) {
-		return seats.stream().filter(s -> s.hasRole() && s.trueRole().type() == type).toList();
-	}
-
 	private static String names(List<Seat> list) {
 		return list.stream().map(Seat::name).collect(Collectors.joining(", "));
 	}
@@ -1917,18 +1893,6 @@ public final class Game {
 		if (phase == Phase.ENDED) {
 			throw new GameRuleException("The game is over.");
 		}
-	}
-
-	private List<String> evilInfoWarnings() {
-		List<String> warnings = new ArrayList<>();
-		if (phase != Phase.FIRST_NIGHT) {
-			warnings.add("Minion and Demon info is normally given on the first night.");
-		}
-		if (nonTravellerCount() < NightOrder.EVIL_INFO_MIN_PLAYERS) {
-			warnings.add("Minion and Demon info is normally only given with " + NightOrder.EVIL_INFO_MIN_PLAYERS
-				+ " or more players.");
-		}
-		return warnings;
 	}
 
 	/** Why a nomination would break the usual rules (empty if it doesn't). */

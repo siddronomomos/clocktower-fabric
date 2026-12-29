@@ -1,19 +1,23 @@
 package dev.clocktower.server;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.EvilInfo;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.InfoCard;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PhaseChange;
 import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
+import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
 import dev.clocktower.snapshot.Snapshot.NightMessage.From;
 import dev.clocktower.snapshot.Snapshot.Shown;
+import dev.clocktower.snapshot.Snapshot.Told;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -84,8 +88,7 @@ final class NightMessages {
 		stillThere = Map.of();
 	}
 
-	/** Keeps a message with tonight's. */
-	NightMessage keep(Seat seat, From from, List<NightCard> cards) {
+	private NightMessage keep(Seat seat, From from, List<NightCard> cards) {
 		// (The night as the town has it: an answer during the show that ends the day is of the day.)
 		NightMessage message = new NightMessage(lastId.merge(seat.id(), 1, Integer::sum), game.publicPhase().isNight() ? game.night() : 0, from, cards);
 		kept.computeIfAbsent(seat.id(), id -> new ArrayList<>()).add(message);
@@ -159,12 +162,26 @@ final class NightMessages {
 	 * says they are. It doesn't wake them.
 	 */
 	void put(Seat seat, NightMessage message) {
+		List<NightCard> theirs = message.cards().stream().map(card -> forThem(seat, card)).flatMap(Optional::stream).toList();
+		if (theirs.isEmpty()) {
+			return;
+		}
 		putBefore.accept(seat, () -> {
-			NightMessage sent = keep(seat, From.STORYTELLER, message.cards());
+			NightMessage sent = keep(seat, From.STORYTELLER, theirs);
 			game.sendPrivate(seat.id(), sent.words());
 			open.accept(seat, sent);
 			tellThemWhoTheyAre(seat, message);
 		});
+	}
+
+	/** A card as one player gets it: nobody is among "the other Minions" to themself. */
+	private Optional<NightCard> forThem(Seat seat, NightCard card) {
+		if (!card.is(InfoCard.THE_OTHER_MINIONS)) {
+			return Optional.of(card);
+		}
+		List<Shown> others = card.items().stream()
+			.filter(item -> !(item.kind() == PieceKind.PLAYER && item.value().equals(String.valueOf(seat.id())))).toList();
+		return others.isEmpty() ? Optional.empty() : Optional.of(card.with(others));
 	}
 
 	/**
@@ -197,6 +214,55 @@ final class NightMessages {
 			}
 		}
 		return Optional.empty();
+	}
+
+	// ======================================================= what evil learns of each other
+
+	/** What the evil players learn of each other, as the circle stands now: who is told, and the cards for them. */
+	Snapshot.EvilInfo evilInfo() {
+		EvilInfo evil = game.evilInfo();
+		List<Seat> minions = evil.toTell(NightStep.Kind.MINION_INFO);
+		List<NightCard> toMinions = new ArrayList<>();
+		add(toMinions, InfoCard.THIS_IS_THE_DEMON, players(evil.asDemons()));
+		if (minions.size() > 1) {
+			add(toMinions, InfoCard.THE_OTHER_MINIONS, players(minions));
+		}
+		List<NightCard> toDemons = new ArrayList<>();
+		if (!evil.isOnlyWhoIsApart()) {
+			if (evil.isTheDemonMany()) {
+				add(toDemons, InfoCard.THIS_IS_THE_DEMON, players(evil.asDemons()));
+			}
+			add(toDemons, InfoCard.THESE_ARE_YOUR_MINIONS, players(evil.asMinions()));
+			add(toDemons, InfoCard.NOT_IN_PLAY, game.demonBluffs().stream().map(NightMessages::shown).toList());
+		}
+		evil.apartToTheDemon().forEach(seat -> add(toDemons, InfoCard.THIS_PLAYER_IS, List.of(shown(seat), shown(game.characterOf(seat)))));
+		return new Snapshot.EvilInfo(told(minions, toMinions), told(evil.toTell(NightStep.Kind.DEMON_INFO), toDemons));
+	}
+
+	private static Told told(List<Seat> seats, List<NightCard> cards) {
+		return new Told(seats.stream().map(Seat::id).toList(), cards);
+	}
+
+	/** One card more, unless there is nothing on it. */
+	private static void add(List<NightCard> cards, InfoCard card, List<Shown> items) {
+		if (!items.isEmpty()) {
+			cards.add(NightCard.of(card, items));
+		}
+	}
+
+	private static List<Shown> players(List<Seat> seats) {
+		return seats.stream().map(NightMessages::shown).toList();
+	}
+
+	/**
+	 * Gives the Minions, or the Demon, what they learn at this step, and says to whom. (It doesn't count as waking them:
+	 * nobody has to put them to sleep again.)
+	 */
+	List<Seat> giveEvilInfo(NightStep.Kind step) {
+		Told told = evilInfo().at(step);
+		List<Seat> to = told.cards().isEmpty() ? List.of() : told.seats().stream().map(game::seat).toList();
+		to.forEach(seat -> put(seat, NightMessage.unsent(told.cards())));
+		return to;
 	}
 
 	// ======================================================= what a player answers

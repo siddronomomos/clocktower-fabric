@@ -165,10 +165,10 @@ class ChatCommandsTest {
 		enter(host, button(poisoner, "[Done]"));
 		assertTrue(step("character:2:poisoner").done());
 		enter(host, button(minionInfo, "[Give]"));
-		said(host, "Minion info sent.");
+		said(host, "Minion info sent to Player2.");
 		controller.bluffs(host, List.of("soldier", "mayor", "monk"));
 		enter(host, button(demonInfo, "[Give]"));
-		said(host, "Demon info sent.");
+		said(host, "Demon info sent to Player4.");
 		// Nobody is online here, and the circle is placed.
 		enter(host, button(poisoner, "[TP]"));
 		said(host, "Player2 is offline: you're at their seat.");

@@ -240,6 +240,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
+	/** What the evil players learn of each other; null if not the Storyteller's. */
+	default EvilInfo evilInfo() {
+		return null;
+	}
+
 	/** In an empty circle: how many of the last game's players could be seated again, as they sat; else null. */
 	default Integer lastCircle() {
 		return null;
@@ -371,7 +376,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                   List<Style> nightDeathStyles, Map<Integer, Integer> voteCounts, DayTimer dayTimer,
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
 	                   List<SheetStep> nightSheet, List<Suggestion> suggestions, List<PendingInfo> pendingInfo,
-	                   Prompt prompt, Warning warning, Result pendingWin, Result result,
+	                   Prompt prompt, Warning warning, Result pendingWin, Result result, EvilInfo evilInfo,
 	                   Integer following, Integer lastCircle, Hud hud, boolean voice) implements Snapshot {
 		public Storyteller {
 			characters = copy(characters);
@@ -635,9 +640,13 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	 * @param key     the step, as the Storyteller's clicks name it
 	 * @param done    whether the Storyteller has done it tonight
 	 * @param current whether the night helper is on it
+	 * @param caveats for Minion and Demon info, what is out of the ordinary in it, in a few words each
 	 */
 	record SheetStep(NightStep.Kind kind, String label, int seat, boolean dead, String reminder, boolean wakes,
-	                 String why, String key, boolean done, boolean current) {
+	                 String why, String key, boolean done, boolean current, List<String> caveats) {
+		public SheetStep {
+			caveats = copy(caveats);
+		}
 	}
 
 	/**
@@ -655,6 +664,10 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		/** One the Storyteller is to send: these cards. */
 		public static NightMessage unsent(List<NightCard> cards) {
 			return new NightMessage(0, 0, From.STORYTELLER, cards);
+		}
+
+		public boolean has(InfoCard card) {
+			return cards.stream().anyMatch(on -> on.is(card));
 		}
 
 		public enum From {
@@ -707,6 +720,11 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return new NightCard("", "", items);
 		}
 
+		/** The same card with these on it. */
+		public NightCard with(List<Shown> others) {
+			return new NightCard(card, title, others);
+		}
+
 		public boolean is(InfoCard which) {
 			return card.equals(which.id());
 		}
@@ -748,6 +766,29 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		/** A side: "Good" or "Evil". */
 		public static Shown side(Team team) {
 			return word(team == Team.GOOD ? "Good" : "Evil");
+		}
+	}
+
+	/** What the evil players learn of each other: at Minion info the Minions, at Demon info the Demons. */
+	record EvilInfo(Told minions, Told demons) {
+		/** What is given at this step of the night: to nobody, at any other. */
+		public Told at(NightStep.Kind step) {
+			return switch (step) {
+				case MINION_INFO -> minions;
+				case DEMON_INFO -> demons;
+				case CHARACTER, DUSK, DAWN -> new Told(List.of(), List.of());
+			};
+		}
+	}
+
+	/**
+	 * Who is told, by seat, and the cards they are shown. On the card of the other Minions are all of them: each Minion is
+	 * shown it without themself.
+	 */
+	record Told(List<Integer> seats, List<NightCard> cards) {
+		public Told {
+			seats = copy(seats);
+			cards = copy(cards);
 		}
 	}
 

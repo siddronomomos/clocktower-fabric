@@ -12,6 +12,8 @@ public final class CharacterIds {
 	public static final String ATHEIST = "atheist";
 	/** The Marionette: a good player's character is dealt in its place, beside the Demon. */
 	public static final String MARIONETTE = "marionette";
+	/** The Magician: to the Minions one of the Demons, and to the Demon one of the Minions. */
+	static final String MAGICIAN = "magician";
 
 	private CharacterIds() {
 	}

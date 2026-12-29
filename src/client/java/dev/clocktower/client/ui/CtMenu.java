@@ -108,9 +108,11 @@ public final class CtMenu {
 		for (Entry e : entries) {
 			widest = Math.max(widest, Ui.font().width(e.label()) + (e.heading() ? 0 : 6) + (e.key() == null ? 0 : keyWidth(e.key()) + 6));
 		}
-		columnW = Math.min(widest + 2 * PAD, Math.max(80, screenW / 2 - 8));
-		columnW = Math.max(columnW, pages.size() * 24);
 		rowsPerColumn = Math.max(1, (screenH - 2 * PAD - ROW - 8 - (pages.isEmpty() ? 0 : TAB_H)) / ROW);
+		// (In one column it has all the room it needs for its words; two of them have half the screen each.)
+		boolean oneColumn = !pages.isEmpty() || entries.size() <= rowsPerColumn;
+		columnW = Math.min(widest + 2 * PAD, oneColumn ? screenW - 4 : Math.max(80, screenW / 2 - 8));
+		columnW = Math.max(columnW, pages.size() * 24);
 		if (!pages.isEmpty()) {
 			// One column, as tall as the longest page, so switching pages doesn't move the tabs.
 			int longest = 1;

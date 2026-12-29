@@ -158,9 +158,16 @@ public final class AbilityRunner implements GameListener {
 		return Wake.YES;
 	}
 
-	/** Whether a step of tonight's order wakes its player (see {@link #wakeTonight(int)}); a step with no player always does. */
+	/**
+	 * Whether a step of tonight's order wakes its player (see {@link #wakeTonight(int)}), or for Minion and Demon info
+	 * anyone; any other step with no player always does.
+	 */
 	public Wake wakeTonight(NightStep step) {
-		return step.seatId() < 0 ? Wake.YES : wakeTonight(step.seatId());
+		if (step.seatId() >= 0) {
+			return wakeTonight(step.seatId());
+		}
+		boolean isEvilInfo = step.kind() == NightStep.Kind.MINION_INFO || step.kind() == NightStep.Kind.DEMON_INFO;
+		return isEvilInfo && game.evilInfo().isEmpty(step.kind()) ? new Wake(false, "nobody to tell") : Wake.YES;
 	}
 
 	/** Whether a player wakes tonight, and if not, why. */

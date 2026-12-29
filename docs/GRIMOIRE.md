@@ -308,9 +308,14 @@ nothing changes in your grimoire, unless you press a button for it.
   - **A player whose character you changed without telling them** is woken as the one they believe they are. Who
     they really are is yours to remember. Once a *You are* card tells them, their new character's step comes in its
     own place in the night.
-  - **Minion info, Demon info**: *Give*. They get it as night cards (*This is the Demon*, *These are your Minions*,
-    *These characters are not in play*) and as a line in their chat. With fewer than three bluffs chosen it says so
-    first, and waits for *Do it anyway*.
+  - **Minion info, Demon info**: *Give*. They get it in one message (*This is the Demon* and *The other Minions*;
+    *These are your Minions* and *These characters are not in play*; Legion are shown each other), and as a line in
+    their chat. With nobody to tell there is only *Skip*.
+    In gold is whoever makes it different tonight: a Magician at work is shown to both sides (*With Dan (Magician)*);
+    a Marionette is told nothing and left out, and the Demon gets a card for them (*And Bob (Marionette)*), as for a
+    Lunatic, but not with that Magician about (*Without Bob (Marionette)*); a Minion of the good team, or one who hasn't
+    been told what they are, isn't told (*Not Eve (not told yet)*). With fewer than three bluffs chosen, or with a Poppy
+    Grower, Tor or Lil' Monsta, it says so first and waits for *Do it anyway*.
   - **Lil' Monsta** has a step and no player: only *Done*. Its *Is The Demon* token goes beside whoever the Minions
     choose.
   - *Go to them* takes you to the player; *Skip* ticks the step off with nothing told.
@@ -338,8 +343,8 @@ nothing changes in your grimoire, unless you press a button for it.
 
 **The night order in chat.** The same order comes in your chat when a night begins (and again with *Night order to
 chat*), for when you are walking the town and not in your grimoire: a line for each step, with **[TP]**, **[Card]**
-and **[Done]**, and **[Give]** for *Minion info* and *Demon info*. The ticks also show in the night row at the top of
-the screen.
+and **[Done]**, and **[Give]** for *Minion info* and *Demon info*, with what is different in them. The ticks also show
+in the night row at the top of the screen.
 
 **The night card** (*Night card…* in a player's menu, or **[Card]** in the chat) is what you show a player you have
 woken:

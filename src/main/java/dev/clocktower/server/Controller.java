@@ -1359,54 +1359,29 @@ public final class Controller {
 	public void minionInfo(Actor actor) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			session.game.giveMinionInfo(override);
-			// What they were told in words is a night card on their screen as well: the Demon, then the other Minions.
-			List<Seat> minions = seatsOfType(CharacterType.MINION);
-			for (Seat minion : minions) {
-				List<Snapshot.Shown> shown = new ArrayList<>();
-				seatsOfType(CharacterType.DEMON).forEach(demon -> shown.add(NightMessages.shown(demon)));
-				if (minions.size() > 1) {
-					shown.add(Snapshot.Shown.word("The other Minions:"));
-					minions.stream().filter(other -> other != minion).forEach(other -> shown.add(NightMessages.shown(other)));
-				}
-				alsoAsCard(minion, InfoCard.THIS_IS_THE_DEMON, shown);
-			}
-			session.nightHelper.given(NightStep.Kind.MINION_INFO);
-			reply(actor, Line.Kind.FEEDBACK, "Minion info sent.");
+			giveEvilInfo(actor, NightStep.Kind.MINION_INFO, override);
 		});
 	}
 
 	public void demonInfo(Actor actor) {
 		runOverridable(actor, override -> {
 			requireStoryteller(actor);
-			session.game.giveDemonInfo(override);
-			// What they were told in words is on their screen as night cards as well: their Minions, then the bluffs.
-			List<Snapshot.Shown> minions = seatsOfType(CharacterType.MINION).stream().map(NightMessages::shown).toList();
-			List<Snapshot.Shown> bluffs = session.game.demonBluffs().stream().map(NightMessages::shown).toList();
-			for (Seat demon : seatsOfType(CharacterType.DEMON)) {
-				if (!minions.isEmpty()) {
-					alsoAsCard(demon, InfoCard.THESE_ARE_YOUR_MINIONS, minions);
-				}
-				if (!bluffs.isEmpty()) {
-					alsoAsCard(demon, InfoCard.NOT_IN_PLAY, bluffs);
-				}
-			}
-			session.nightHelper.given(NightStep.Kind.DEMON_INFO);
-			reply(actor, Line.Kind.FEEDBACK, "Demon info sent.");
+			giveEvilInfo(actor, NightStep.Kind.DEMON_INFO, override);
 		});
 	}
 
-	private List<Seat> seatsOfType(CharacterType type) {
-		return session.game.seats().stream().filter(s -> s.hasRole() && s.trueRole().type() == type).toList();
-	}
-
-	/**
-	 * Something the game has just told a player in words, put before them as a night card as well: it opens on their
-	 * screen and is kept with tonight's messages. (It isn't told a second time, and doesn't count as waking them: nobody
-	 * has to put them to sleep again.)
-	 */
-	private void alsoAsCard(Seat seat, InfoCard card, List<Snapshot.Shown> shown) {
-		openMessage(seat, session.messages.keep(seat, Snapshot.NightMessage.From.STORYTELLER, List.of(Snapshot.NightCard.of(card, shown))));
+	/** Tells the Minions, or the Demon, what they learn of each other; the Storyteller reads who was told, and what is unusual in it. */
+	private void giveEvilInfo(Actor actor, NightStep.Kind step, boolean override) {
+		RuleWarning.check(session.game.evilInfo().warnings(step), override);
+		String what = step == NightStep.Kind.DEMON_INFO ? "Demon info" : "Minion info";
+		List<String> about = session.game.evilInfo().about(step);
+		List<Seat> told = session.messages.giveEvilInfo(step);
+		if (!session.game.evilInfo().isEmpty(step)) {
+			session.nightHelper.given(step);
+		}
+		String done = !told.isEmpty() ? what + " sent to " + told.stream().map(Seat::name).collect(Collectors.joining(", "))
+			: what + (session.game.evilInfo().toTell(step).isEmpty() ? ": there is nobody to tell" : ": there is nothing to tell");
+		reply(actor, Line.Kind.FEEDBACK, done + "." + (about.isEmpty() ? "" : " " + String.join(". ", about) + "."));
 	}
 
 	// --------------------------------------------------- waking
@@ -1543,16 +1518,21 @@ public final class Controller {
 		UUID to = session.storyteller;
 		messenger.send(to, Line.of(Line.Kind.HEADER, "Night " + game.night() + ": the night order"));
 		for (NightStep step : NightOrder.tonight(game)) {
+			AbilityRunner.Wake wake = session.runner.wakeTonight(step);
+			String asleep = wake.wakes() || wake.why().isEmpty() ? "" : " (" + wake.why() + ")";
 			Line line;
 			switch (step.kind()) {
-				case MINION_INFO -> line = Line.of(Line.Kind.STORYTELLER, step.label())
-					.button("[Give]", CMD + " st minioninfo", "Tell each Minion who the Demon and the other Minions are");
-				case DEMON_INFO -> line = Line.of(Line.Kind.STORYTELLER, step.label())
-					.button("[Give]", CMD + " st demoninfo", "Tell the Demon their Minions and three characters not in play");
+				case MINION_INFO, DEMON_INFO -> {
+					// (Who is different in it is said before it is given.)
+					List<String> about = game.evilInfo().about(step.kind());
+					boolean demon = step.kind() == NightStep.Kind.DEMON_INFO;
+					line = Line.of(Line.Kind.STORYTELLER, step.label() + asleep + (about.isEmpty() ? "" : ": " + String.join(", ", about)));
+					if (wake.wakes()) {
+						line = line.button("[Give]", CMD + (demon ? " st demoninfo" : " st minioninfo"), "Send the " + (demon ? "Demon" : "Minions") + " what they learn");
+					}
+				}
 				case CHARACTER -> {
-					AbilityRunner.Wake wake = session.runner.wakeTonight(step);
-					String text = (step.seatDead() ? "☠ " : "") + step.label() + (wake.wakes() || wake.why().isEmpty() ? "" : " (" + wake.why() + ")");
-					line = Line.of(Line.Kind.STORYTELLER, text);
+					line = Line.of(Line.Kind.STORYTELLER, (step.seatDead() ? "☠ " : "") + step.label() + asleep);
 					if (step.seatId() >= 0) {
 						line = line.button("[TP]", CMD + " st tp " + step.seatId(), "Go to them")
 							.button("[Card]", CMD + " st card " + step.seatId(), step.reminder().isEmpty() ? "Show them a night card" : step.reminder());

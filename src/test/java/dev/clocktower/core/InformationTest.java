@@ -73,37 +73,17 @@ class InformationTest {
 	}
 
 	@Test
-	void minionInfoGoesOnlyToMinions() {
-		Game game = startedGame(10); // seats 8, 9 Minions; 10 Demon
-		game.giveMinionInfo();
-		List<Message> sent = game.drainOutbox();
-		assertEquals(2, sent.size());
-		assertTrue(sent.stream().allMatch(m -> m.audience().kind() == Audience.Kind.PLAYER
-			&& (m.audience().seatId() == 8 || m.audience().seatId() == 9)));
-		Message toEight = sent.stream().filter(m -> m.audience().seatId() == 8).findFirst().orElseThrow();
-		assertEquals("The Demon is: P10. The other Minions are: P9.", toEight.text());
-	}
-
-	@Test
-	void demonInfoGoesOnlyToTheDemonWithBluffs() {
-		Game game = seatedGame(10);
-		game.setDemonBluffs(List.of(SOLDIER, MAYOR, DRUNK));
+	void minionAndDemonInfoAreForTheFirstNightAndTheDemonsWithItsBluffs() {
+		String firstNight = "Minion and Demon info is normally given on the first night.";
+		Game game = seatedGame(7);
+		assertThrows(GameRuleException.class, () -> game.evilInfo().warnings(NightStep.Kind.MINION_INFO));
 		game.start();
-		game.drainOutbox();
-		game.giveDemonInfo();
-		List<Message> sent = game.drainOutbox().stream().filter(m -> m.audience().kind() != Audience.Kind.STORYTELLER).toList();
-		assertEquals(1, sent.size());
-		assertEquals(Audience.player(10), sent.getFirst().audience());
-		assertEquals("Your Minions are: P8, P9. These characters are not in play: Soldier, Mayor, Drunk.",
-			sent.getFirst().text());
-	}
-
-	@Test
-	void evilInfoOnlyOnTheFirstNight() {
-		Game game = startedGame(7);
+		assertEquals(List.of(), game.evilInfo().warnings(NightStep.Kind.MINION_INFO));
+		assertEquals(List.of("No bluffs are chosen for the Demon: they would be told of none."), game.evilInfo().warnings(NightStep.Kind.DEMON_INFO));
+		game.setDemonBluffs(List.of(SOLDIER, MAYOR), true);
+		assertEquals(List.of("Only 2 of the 3 bluffs are chosen for the Demon."), game.evilInfo().warnings(NightStep.Kind.DEMON_INFO));
 		game.advancePhase();
-		assertThrows(GameRuleException.class, game::giveMinionInfo);
-		assertThrows(GameRuleException.class, game::giveDemonInfo);
+		assertEquals(List.of(firstNight), game.evilInfo().warnings(NightStep.Kind.MINION_INFO));
 	}
 
 	@Test

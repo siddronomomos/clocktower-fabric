@@ -160,9 +160,9 @@ class FifthPlayTestTest {
 		started();
 		controller.handleAction(host, new Action.DemonInfo());
 		assertTrue(warning().contains("No bluffs are chosen for the Demon"), warning());
-		assertEquals(0, toldInChat(p(4), "Your Minions are"), "nothing has been told yet");
+		assertEquals(0, toldInChat(p(4), "These are your Minions"), "nothing has been told yet");
 		doItAnyway();
-		assertEquals(1, toldInChat(p(4), "Your Minions are: Player2."));
+		assertEquals(1, toldInChat(p(4), "These are your Minions: Player2"));
 		assertEquals(0, toldInChat(p(4), "not in play"), "and nothing is said of bluffs there aren't");
 		assertEquals(List.of("these_are_your_minions: Player2"), cardsOf(p(4)), "nor is there a card for them");
 	}
@@ -173,7 +173,7 @@ class FifthPlayTestTest {
 		controller.handleAction(host, new Action.Bluffs(List.of("soldier", "mayor")));
 		controller.handleAction(host, new Action.DemonInfo());
 		assertTrue(warning().contains("Only 2 of the 3 bluffs are chosen for the Demon."), warning());
-		assertEquals(0, toldInChat(p(4), "Your Minions are"));
+		assertEquals(0, toldInChat(p(4), "These are your Minions"));
 	}
 
 	@Test
@@ -203,13 +203,12 @@ class FifthPlayTestTest {
 		assertEquals(List.of("this_is_the_demon: Player4"), cardsOf(p(2)), "the Minion's card shows the Demon");
 		assertTrue(chat.opened.contains(p(2).id() + " cards -1"), "and it opens on their screen");
 		assertTrue(chat.cards.contains(p(2).id() + ": This is the Demon: Player4"), chat.cards.toString());
-		assertEquals(1, toldInChat(p(2), "The Demon is: Player4."), "told in words once");
-		assertEquals(0, toldInChat(p(2), "This is the Demon"), "and not a second time for the card");
+		assertEquals(1, toldInChat(p(2), "This is the Demon: Player4"), "told in words once");
 
 		controller.handleAction(host, new Action.DemonInfo());
 		assertEquals(List.of("these_are_your_minions: Player2", "not_in_play: Soldier, Mayor, Monk"), cardsOf(p(4)));
 		assertTrue(chat.opened.contains(p(4).id() + " cards -1"));
-		assertEquals(1, toldInChat(p(4), "These characters are not in play: Soldier, Mayor, Monk."));
+		assertEquals(1, toldInChat(p(4), "These are your Minions: Player2. These characters are not in play: Soldier, Mayor, Monk"));
 		// Shown a card, they aren't left "awake" for the Storyteller to put to sleep again.
 		for (var seat : state().seats()) {
 			assertFalse(seat.awake(), seat.toString());

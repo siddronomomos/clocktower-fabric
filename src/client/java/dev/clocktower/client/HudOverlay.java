@@ -121,13 +121,14 @@ final class HudOverlay {
 	private static void drawStep(GuiGraphicsExtractor g, Snapshot.SheetStep s, int x, int y, boolean next) {
 		NightStep.Kind kind = s.kind();
 		boolean done = s.done() || kind == NightStep.Kind.DUSK;
+		boolean dark = done || !s.wakes();
 		// Won't wake tonight (the night helper): greyed out.
 		int tint = done ? 0xFF6A6A6A : !s.wakes() ? 0xFF404040 : s.dead() ? 0xFF8A8A8A : Ui.WHITE;
 		switch (kind) {
 			case DUSK -> symbol(g, "☾", x, y, 0xFF8A9AD0);
 			case DAWN -> symbol(g, "☀", x, y, Ui.GOLD);
-			case MINION_INFO -> letter(g, "M", x, y, done ? 0xFF5A2A20 : 0xFFA8442E);
-			case DEMON_INFO -> letter(g, "D", x, y, done ? 0xFF4A1414 : 0xFF8E1E1E);
+			case MINION_INFO -> letter(g, "M", x, y, dark ? 0xFF5A2A20 : 0xFFA8442E);
+			case DEMON_INFO -> letter(g, "D", x, y, dark ? 0xFF4A1414 : 0xFF8E1E1E);
 			case CHARACTER -> {
 				Snapshot.Seat seat = seat(s);
 				// (With no player, it is a Fabled's or a Loric's, or Lil' Monsta's.)

@@ -275,10 +275,7 @@ class StorytellerScreen extends GrimoireScreen {
 			targetsForPromptSeat = seat;
 		}
 		heading(prompt.label());
-		List<String> warnings = prompt.warnings();
-		if (!warnings.isEmpty()) {
-			text(String.join(" · ", warnings), GOLD);
-		}
+		caveats(prompt.warnings());
 		text(prompt.instruction(), GREY);
 		int max = prompt.max();
 		if (prompt.automatic()) {
@@ -354,14 +351,14 @@ class StorytellerScreen extends GrimoireScreen {
 	/** The step the night helper is on: who, and the answer or what is still needed. */
 	private void stepTexts(NightButtons.Step step) {
 		heading("▶ " + step.on().label());
+		caveats(step.on().caveats());
 		Snapshot.Prompt prompt = step.prompt();
 		if (step.answer() != null) {
 			answerTexts(step.answer());
-		} else if (prompt != null) {
-			List<String> warnings = prompt.warnings();
-			if (!warnings.isEmpty()) {
-				text(String.join(" · ", warnings), GOLD);
-			}
+		} else if (prompt == null) {
+			byHandTexts(step.on());
+		} else {
+			caveats(prompt.warnings());
 			text(prompt.instruction(), GREY);
 			if (prompt.needsChoice()) {
 				// Their choice: what they answer with on their card is taken as it; or click the players in the circle.
@@ -378,6 +375,18 @@ class StorytellerScreen extends GrimoireScreen {
 				}
 			}
 		}
+	}
+
+	/** A step the mod has nothing to work out for. */
+	private void byHandTexts(Snapshot.SheetStep on) {
+		if (on.kind() != NightStep.Kind.CHARACTER && state().evilInfo().at(on.kind()).seats().isEmpty()) {
+			text("Nobody to tell", GREY);
+		}
+	}
+
+	/** What is out of the ordinary, in gold: in a few words each. */
+	private void caveats(List<String> words) {
+		text(String.join(" · ", words), GOLD);
 	}
 
 	/** What a prompt asks for, in a few words: "Picks 2", "May pick 1", "Picks 1 and a character", "Pick 1" (the Storyteller's own). */
@@ -400,10 +409,7 @@ class StorytellerScreen extends GrimoireScreen {
 
 	/** A true answer that waits to be sent: what may change it in a few words, and the answer. */
 	private void answerTexts(Snapshot.PendingInfo info) {
-		List<String> caveats = info.caveats();
-		if (!caveats.isEmpty()) {
-			text(String.join(" · ", caveats), GOLD);
-		}
+		caveats(info.caveats());
 		String brief = info.brief();
 		// The answer is the thing to read: large, unless it is a sentence (more than two lines of it, written large).
 		if (font.width(brief) <= panelWidth()) {
@@ -595,8 +601,8 @@ class StorytellerScreen extends GrimoireScreen {
 		m.page("During game", "☾");
 		keyedRows(m, keys, "N", "C", "O");
 		if (phase == Phase.FIRST_NIGHT) {
-			m.add("Give Minion info", () -> ClientState.send(new Action.MinionInfo()));
-			m.add("Give Demon info", () -> ClientState.send(new Action.DemonInfo()));
+			m.add(Gestures.giving(s, NightStep.Kind.MINION_INFO), () -> ClientState.send(new Action.MinionInfo()));
+			m.add(Gestures.giving(s, NightStep.Kind.DEMON_INFO), () -> ClientState.send(new Action.DemonInfo()));
 			m.add("Demon bluffs…", this::pickBluffs);
 		}
 		if (phase.isNight()) {

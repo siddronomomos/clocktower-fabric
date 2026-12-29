@@ -24,9 +24,6 @@ import java.util.stream.Stream;
  * still work after death and that is the Storyteller's call.
  */
 public final class NightOrder {
-	/** Minion and Demon info are only given in games with this many non-Traveller players or more. */
-	public static final int EVIL_INFO_MIN_PLAYERS = 7;
-
 	/**
 	 * A line of a script's night order: a character that wakes, or a marker (dusk, the Minion and Demon info, dawn),
 	 * which has no id or type.
@@ -60,11 +57,14 @@ public final class NightOrder {
 		NightOrderSheet sheet = game.nightOrderSheet();
 		List<String> order = sheet.forNight(firstNight);
 		int dawnSlot = order.indexOf(NightOrderSheet.DAWN);
-		boolean evilInfo = firstNight && game.nonTravellerCount() >= EVIL_INFO_MIN_PLAYERS;
+		// (In a small game the Demon still learns who the Marionette or the Lunatic is.)
+		boolean minionInfo = firstNight && game.evilInfo().isForAGameThisLarge();
+		boolean demonInfo = minionInfo || firstNight && game.evilInfo().isOnlyWhoIsApart();
 
 		List<Ranked<Pending>> ranked = new ArrayList<>();
 		for (int slot = 0; slot < order.size(); slot++) {
-			Entry marker = marker(order.get(slot), evilInfo, false);
+			boolean given = order.get(slot).equals(NightOrderSheet.MINION_INFO) ? minionInfo : demonInfo;
+			Entry marker = marker(order.get(slot), given, false);
 			if (marker != null) {
 				ranked.add(new Ranked<>(slot, false, 0,
 					new Pending(marker.kind(), marker.name(), order.get(slot), -1, false, marker.reminder())));
@@ -123,7 +123,7 @@ public final class NightOrder {
 	 * on a script's list ({@code scriptWide}) their words say how many players they need.
 	 */
 	private static Entry marker(String id, boolean evilInfo, boolean scriptWide) {
-		String wake = scriptWide ? "With " + EVIL_INFO_MIN_PLAYERS + " or more players, wake" : "Wake";
+		String wake = scriptWide ? "With " + EvilInfo.MIN_PLAYERS + " or more players, wake" : "Wake";
 		return switch (id) {
 			case NightOrderSheet.DUSK -> new Entry(NightStep.Kind.DUSK, null, "Dusk", null, "Everyone closes their eyes.");
 			case NightOrderSheet.DAWN -> new Entry(NightStep.Kind.DAWN, null, "Dawn", null,

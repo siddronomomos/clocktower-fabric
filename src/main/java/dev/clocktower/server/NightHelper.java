@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import dev.clocktower.core.Caveats;
+import dev.clocktower.core.EvilInfo;
 import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * The night helper: the Storyteller's work with abilities, one step of tonight's order at a time. It keeps the step it
@@ -120,7 +122,7 @@ final class NightHelper {
 			AbilityRunner.Wake wake = runner.wakeTonight(step);
 			String key = step.key();
 			sheet.add(new Snapshot.SheetStep(step.kind(), step.label(), step.seatId(), step.seatDead(), step.reminder(),
-				wake.wakes(), wake.why(), key, doneTonight.contains(key), key.equals(current)));
+				wake.wakes(), wake.why(), key, doneTonight.contains(key), key.equals(current), game.evilInfo().about(step.kind())));
 		}
 		return sheet;
 	}
@@ -169,7 +171,7 @@ final class NightHelper {
 		if (game.phase().isNight()) {
 			for (NightStep step : NightOrder.tonight(game)) {
 				boolean toDo = switch (step.kind()) {
-					case MINION_INFO, DEMON_INFO -> true;
+					case MINION_INFO, DEMON_INFO -> runner.wakeTonight(step).wakes();
 					// (Of the lines with no player: Lil' Monsta's, for whom the Minions wake; a Fabled's asks for nothing.)
 					case CHARACTER -> step.seatId() >= 0 ? runner.wakeTonight(step).wakes() : game.isNobodys(step.roleId());
 					default -> false;
@@ -529,11 +531,17 @@ final class NightHelper {
 	 * The Storyteller sends a message of their own. Said before the players are told what is on it: it may be that they are
 	 * someone else now, with a step of its own.
 	 *
-	 * <p>Where an answer is waiting for the one player it goes to, that answer is dropped, and their step is done. (Not by
-	 * one that asks them something. Nor by one in the Storyteller's own words while their choice is open again: it may be
-	 * asking too.)
+	 * <p>With the helper on Minion or Demon info, that is done, once one of those who learn it is sent what they learn.
+	 * (What is made up for the Lunatic doesn't tell the Demon.) Or else, where an answer is waiting for the one player it
+	 * goes to, that answer is dropped, and their step is done. (Not by one that asks them something. Nor by one in the
+	 * Storyteller's own words while their choice is open again: it may be asking too.)
 	 */
 	void sends(List<Seat> to, NightMessage message) {
+		if (tonight(current).filter(step -> isWhatEvilLearns(step.kind(), to, message)).isPresent()) {
+			to.forEach(seat -> awake.remove(seat.id()));
+			stepDone(current);
+			return;
+		}
 		List<Optional<InfoCard>> known = message.cards().stream().map(card -> InfoCard.byId(card.card())).toList();
 		boolean asks = known.stream().flatMap(Optional::stream).anyMatch(InfoCard::asks);
 		boolean onlyWords = known.stream().allMatch(Optional::isEmpty);
@@ -541,6 +549,18 @@ final class NightHelper {
 		if (to.size() == 1 && !asks && !(onlyWords && answer(one.id()).isEmpty()) && answers.containsKey(one.id())) {
 			told(one);
 		}
+	}
+
+	/** Whether that message tells one of those who learn it what evil learns at this step. */
+	private boolean isWhatEvilLearns(NightStep.Kind step, List<Seat> to, NightMessage message) {
+		EvilInfo evil = game.evilInfo();
+		return evil.toTell(step).stream().anyMatch(to::contains) && switch (step) {
+			// (With no Demon to show them, the Minions only learn of each other.)
+			case MINION_INFO -> message.has(InfoCard.THIS_IS_THE_DEMON) || message.has(InfoCard.THE_OTHER_MINIONS) && evil.asDemons().isEmpty();
+			case DEMON_INFO -> Stream.of(InfoCard.THESE_ARE_YOUR_MINIONS, InfoCard.NOT_IN_PLAY, InfoCard.THIS_PLAYER_IS, InfoCard.THIS_IS_THE_DEMON)
+				.anyMatch(message::has);
+			case CHARACTER, DUSK, DAWN -> false;
+		};
 	}
 
 	/** True for a character whose ability has them look at the Grimoire: the Spy, the Widow. */

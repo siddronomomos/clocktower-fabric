@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * What the clicks and keys in a grimoire may do, decided from the state it is drawn from, whose grimoire it is and what
@@ -629,14 +630,24 @@ public final class Gestures {
 					menu.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(seat.id())));
 					addTeleport(menu, state, seat);
 				});
-				case MINION_INFO -> menu.add(Entry.sends("Give Minion info", new Action.MinionInfo()));
-				case DEMON_INFO -> menu.add(Entry.sends("Give Demon info", new Action.DemonInfo()));
+				case MINION_INFO, DEMON_INFO -> {
+					if (step.wakes()) {
+						menu.add(Entry.sends(giving(state, step.kind()), step.kind() == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo()));
+					}
+				}
 				case DUSK, DAWN -> {
 				}
 			}
 			menu.add(Entry.sends(step.done() ? "Not done yet" : "Done", new Action.MarkNightStep(step.key(), !step.done())));
 		}
 		return menu;
+	}
+
+	/** What giving Minion or Demon info is called in a menu, with what is out of the ordinary in it tonight: "Give Minion info: With Dan (Magician)". */
+	public static String giving(Snapshot state, NightStep.Kind kind) {
+		String about = state.nightSheet().stream().filter(step -> step.kind() == kind).flatMap(step -> step.caveats().stream())
+			.collect(Collectors.joining(", "));
+		return (kind == NightStep.Kind.MINION_INFO ? "Give Minion info" : "Give Demon info") + (about.isEmpty() ? "" : ": " + about);
 	}
 
 	/** The bag for this table, with these characters in it. */

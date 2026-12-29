@@ -174,6 +174,9 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		Press skip = new Press.Send(new Action.MarkNightStep(on.key(), true));
 		if (on.kind() == NightStep.Kind.MINION_INFO || on.kind() == NightStep.Kind.DEMON_INFO) {
 			Press give = new Press.Send(on.kind() == NightStep.Kind.MINION_INFO ? new Action.MinionInfo() : new Action.DemonInfo());
+			if (!on.wakes()) {
+				return new Own(new Step(on, null, null, false, null, List.of(new Row("Skip", skip, null, null, false))), null);
+			}
 			return new Own(new Step(on, null, null, false, null, List.of(new Row("Give", give, "Skip", skip, first))), give);
 		}
 		if (seat < 0) {

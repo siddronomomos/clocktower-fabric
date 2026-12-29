@@ -141,8 +141,9 @@ class NightCardPiecesTest {
 		act(new Action.Bluffs(List.of("soldier", "mayor", "monk")));
 		act(new Action.MinionInfo());
 		act(new Action.DemonInfo());
-		assertEquals(List.of(List.of("player|10|Player10", "word|The other Minions:|The other Minions:", "player|9|Player9")), cards(8));
-		assertEquals(List.of(List.of("player|10|Player10", "word|The other Minions:|The other Minions:", "player|8|Player8")), cards(9));
+		assertEquals(List.of(List.of("player|10|Player10"), List.of("player|9|Player9")), cards(8));
+		assertEquals("This is the Demon: Player10. The other Minions: Player9", told(8));
+		assertEquals(List.of(List.of("player|10|Player10"), List.of("player|8|Player8")), cards(9));
 		assertEquals(List.of(List.of("player|8|Player8", "player|9|Player9"),
 			List.of("character|soldier|Soldier", "character|mayor|Mayor", "character|monk|Monk")), cards(10));
 	}

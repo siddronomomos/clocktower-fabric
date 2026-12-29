@@ -72,7 +72,7 @@ class NightOrderTest {
 		game.setNightOrderSheet(SHEET);
 		assertTrue(NightOrder.tonight(game).stream()
 			.noneMatch(s -> s.kind() == NightStep.Kind.MINION_INFO || s.kind() == NightStep.Kind.DEMON_INFO));
-		assertThrows(GameRuleException.class, game::giveMinionInfo);
+		assertEquals(List.of("Minion and Demon info is normally only given with 7 or more players."), game.evilInfo().warnings(NightStep.Kind.MINION_INFO));
 	}
 
 	@Test

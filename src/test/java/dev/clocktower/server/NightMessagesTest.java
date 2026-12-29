@@ -6,6 +6,8 @@ import dev.clocktower.action.Action;
 import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Team;
+import dev.clocktower.grimoire.Gestures;
+import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.NightMessage;
@@ -20,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The night's messages as they go from the Storyteller's screen to the players': several cards in one, the same to several
- * players, all of it checked before any of it goes; and how long a message lasts.
+ * players, all of it checked before any of it goes; what evil learns; and how long a message lasts.
  */
 class NightMessagesTest {
 	private SeatedGame t = SeatedGame.of("tb", "washerwoman", "poisoner", "spy", "imp", "empath", "magician", "saint");
@@ -57,6 +59,17 @@ class NightMessagesTest {
 		assertEquals(1, of(1).size(), "nobody gets it twice");
 		assertEquals(List.of(), of(2));
 		assertTrue(t.chat().received(t.host().id(), "[to Notch, Dinnerbone] Good evening"));
+	}
+
+	/** Each of them is left out of what the others are shown. */
+	@Test
+	void nobodyIsAmongTheOtherMinionsToThemself() {
+		Action.Card others = Action.Card.of(InfoCard.THE_OTHER_MINIONS, Action.CardItem.player(2), Action.CardItem.player(3));
+		send(List.of(2, 3), Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(4)), others);
+		assertEquals("This is the Demon: jeb_. The other Minions: Papa", of(2).getFirst().words());
+		assertEquals("This is the Demon: jeb_. The other Minions: TheOneAndOnly", of(3).getFirst().words());
+		send(List.of(2), Action.Card.of(InfoCard.THE_OTHER_MINIONS, Action.CardItem.player(2)));
+		assertEquals(1, of(2).size(), "with nobody else on it there is no such card");
 	}
 
 	// ------------------------------------------------------------ what is refused
@@ -102,6 +115,72 @@ class NightMessagesTest {
 		assertEquals(NightMessage.From.PLAYER, t.seat(1).exchange().getLast().from());
 	}
 
+	// ------------------------------------------------------------ what evil learns
+
+	@Test
+	void minionAndDemonInfoAreGivenAsCardsAndTheStorytellerReadsWhatIsUnusual() {
+		t.act(new Action.Bluffs(List.of("monk", "chef", "mayor")));
+		t.act(new Action.MinionInfo());
+		assertEquals("This is the Demon: jeb_, ABCDEFGHIJKLMNOP. The other Minions: Papa", of(2).getLast().words());
+		assertTrue(t.chat().received(t.host().id(), "Minion info sent to TheOneAndOnly, Papa. With ABCDEFGHIJKLMNOP (Magician)."));
+		t.act(new Action.DemonInfo());
+		assertEquals("These are your Minions: TheOneAndOnly, Papa, ABCDEFGHIJKLMNOP. These characters are not in play: Monk, Chef, Mayor", of(4).getLast().words());
+		assertEquals(List.of(), of(6), "the Magician is told nothing");
+		assertTrue(t.state().seats().stream().noneMatch(Snapshot.Seat::awake), "nobody has to be put to sleep again");
+		assertTrue(t.step(NightStep.Kind.MINION_INFO).done() && t.step(NightStep.Kind.DEMON_INFO).done());
+	}
+
+	@Test
+	void theMarionetteIsLeftOutAndShownToTheDemon() {
+		t = SeatedGame.of("tb", "washerwoman", "poisoner", "spy", "imp", "empath", "chef", "saint");
+		t.act(new Action.Bluffs(List.of("monk", "butler", "mayor")));
+		t.act(new Action.AddToken(5, "Is the Marionette", "marionette"));
+		assertTrue(t.chat().received(t.host().id(), "They are evil now, and haven't been told."), t.chat().texts(t.host().id())::toString);
+		assertNotEquals(Team.EVIL, t.stateOf(5).me().team());
+		t.act(new Action.MinionInfo());
+		assertEquals(List.of(), of(5));
+		assertEquals("This is the Demon: jeb_. The other Minions: Papa", of(2).getLast().words(), "nobody learns of them");
+		t.act(new Action.DemonInfo());
+		assertEquals("These are your Minions: TheOneAndOnly, Papa. These characters are not in play: Monk, Butler, Mayor."
+			+ " This player is: Dinnerbone, Marionette", of(4).getLast().words());
+	}
+
+	@Test
+	void withNobodyToTellItSaysSo() {
+		t = SeatedGame.of("tb", "washerwoman", "monk", "butler", "imp", "empath", "chef", "saint");
+		t.act(new Action.MinionInfo());
+		assertTrue(t.chat().received(t.host().id(), "Minion info: there is nobody to tell."));
+		assertFalse(t.step(NightStep.Kind.MINION_INFO).done(), "nothing was given");
+		// The Demon has no Minions there, and no bluffs are chosen.
+		t.act(new Action.DemonInfo());
+		t.act(new Action.Confirm(t.state().warning().id()));
+		assertTrue(t.chat().received(t.host().id(), "Demon info: there is nothing to tell."), t.chat().texts(t.host().id())::toString);
+		assertTrue(t.step(NightStep.Kind.DEMON_INFO).done(), "that was confirmed");
+	}
+
+	@Test
+	void aPoppyGrowerIsAskedAboutFirst() {
+		t = SeatedGame.of("tb", "poppygrower", "poisoner", "spy", "imp", "empath", "chef", "saint");
+		t.act(new Action.MinionInfo());
+		assertEquals(List.of("Minion and Demon info is normally skipped (Poppy Grower)."), t.state().warning().lines());
+		assertEquals(List.of(), of(2));
+		t.act(new Action.Confirm(t.state().warning().id()));
+		assertEquals(1, of(2).size());
+	}
+
+	/** Sent with changes of the Storyteller's own, it is given just the same. */
+	@Test
+	void evilInfoSentByHandTicksItsStep() {
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		send(List.of(2), Action.Card.of(InfoCard.YOU_ARE, Action.CardItem.character("poisoner")));
+		assertFalse(t.step(NightStep.Kind.MINION_INFO).done(), "that isn't it");
+		send(List.of(2, 3), Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(4)));
+		assertTrue(t.step(NightStep.Kind.MINION_INFO).done());
+		t.turnTo(t.step(NightStep.Kind.DEMON_INFO));
+		send(List.of(4), Action.Card.of(InfoCard.THESE_ARE_YOUR_MINIONS, Action.CardItem.player(2)));
+		assertTrue(t.step(NightStep.Kind.DEMON_INFO).done());
+	}
+
 	/** The answer that waited was for who they were: it goes, and the character they are told they are has its own. */
 	@Test
 	void whoeverIsToldAtTheirStepThatTheyAreSomeoneElseHasThatCharactersStepToo() {
@@ -120,7 +199,55 @@ class NightMessagesTest {
 		assertNotEquals(washerwomans, librarians);
 	}
 
-	// ------------------------------------------------------------ Lil' Monsta
+	/** Sent by hand it is as given with one click: nobody has to be put to sleep for it. */
+	@Test
+	void theMinionsSleepAgainOnceTheirInfoIsSentByHand() {
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		send(List.of(2, 3), Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(4)));
+		assertFalse(t.seat(2).awake());
+		assertFalse(t.seat(3).awake());
+	}
+
+	/**
+	 * What evil learns is sent to the one Minion by hand, and the helper goes on to that Minion's own step: the answer
+	 * worked out for it is still to be told.
+	 */
+	@Test
+	void theInfoSentByHandLeavesTheMinionsOwnAnswerWaiting() {
+		t = SeatedGame.of("bmr", "sailor", "godfather", "gossip", "zombuul", "pacifist", "fool", "tinker");
+		t.act(new Action.MarkNightStep(t.step(1).key(), true));
+		t.act(new Action.MarkNightStep(t.step(NightStep.Kind.DEMON_INFO).key(), true));
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		send(List.of(2), Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(4)));
+		assertTrue(t.step(NightStep.Kind.MINION_INFO).done());
+		assertTrue(t.step(2).current(), t.state().nightSheet()::toString);
+		assertFalse(t.step(2).done());
+		assertEquals(List.of(2), t.state().pendingInfo().stream().map(Snapshot.PendingInfo::seat).toList());
+	}
+
+	/** It waited before their info was sent: it waits still. */
+	@Test
+	void anAnswerThatWaitedAlreadyIsntDroppedByWhatEvilLearns() {
+		t = SeatedGame.of("tb", "washerwoman", "spy", "chef", "imp", "empath", "monk", "saint");
+		t.turnTo(t.step(2));
+		assertEquals(List.of(2), t.state().pendingInfo().stream().map(Snapshot.PendingInfo::seat).toList());
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		send(List.of(2), Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(4)));
+		assertTrue(t.step(NightStep.Kind.MINION_INFO).done());
+		assertFalse(t.step(2).done());
+		assertEquals(List.of(2), t.state().pendingInfo().stream().map(Snapshot.PendingInfo::seat).toList());
+	}
+
+	/** With no Demon among the players the Minions are shown each other, and that is the step. */
+	@Test
+	void theOtherMinionsAloneTickTheStepToo(@TempDir Path config) throws Exception {
+		t = withLilMonsta(config);
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		send(minions(), Action.Card.of(InfoCard.THE_OTHER_MINIONS, minions().stream().map(Action.CardItem::player).toArray(Action.CardItem[]::new)));
+		assertTrue(t.step(NightStep.Kind.MINION_INFO).done());
+	}
+
+	// ------------------------------------------------------------ Lil' Monsta and Legion
 
 	private static SeatedGame withLilMonsta(Path config) throws Exception {
 		Files.createDirectories(config.resolve("scripts"));
@@ -130,6 +257,10 @@ class NightMessagesTest {
 		game.act(new Action.DealChosen(List.of("washerwoman", "chef", "monk", "mayor", "soldier", "poisoner", "spy", "lilmonsta")));
 		game.controller().start(game.host());
 		return game;
+	}
+
+	private List<Integer> minions() {
+		return t.state().evilInfo().minions().seats();
 	}
 
 	private int holderOf(String character) {
@@ -148,6 +279,87 @@ class NightMessagesTest {
 		// Any other character is one they are told they are.
 		send(List.of(poisoner), Action.Card.of(InfoCard.YOU_ARE, Action.CardItem.character("spy")));
 		assertEquals("spy", t.stateOf(poisoner).me().character().id());
+	}
+
+	/** One Minion and no Demon: the helper passes over the step, and turned to, it is only skipped. */
+	@Test
+	void aStepWithNobodyToTellIsPassedOver() {
+		t = SeatedGame.of("tb", "washerwoman", "poisoner", "chef", "monk", "empath", "mayor", "saint");
+		assertFalse(t.step(NightStep.Kind.MINION_INFO).wakes());
+		assertEquals("nobody to tell", t.step(NightStep.Kind.MINION_INFO).why());
+		assertTrue(t.step(2).current(), t.state().nightSheet()::toString);
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		assertEquals(List.of("Skip"), NightButtons.of(t.state(), List.of(), null).step().rows().stream().map(NightButtons.Row::left).toList());
+		// Nor is there anything to give from the night's order, or from the chat.
+		assertEquals(List.of("Done"), Gestures.nightLines(t.state(), true).stream()
+			.filter(line -> line.entry().kind() == NightStep.Kind.MINION_INFO).findFirst().orElseThrow().menu().stream().map(Gestures.Entry::words).toList());
+		t.chat().clear();
+		t.act(new Action.NightOrderToChat());
+		Line inTheChat = t.chat().lines(t.host().id()).stream().filter(line -> line.text().startsWith("Minion info")).findFirst().orElseThrow();
+		assertEquals("Minion info (nobody to tell)", inTheChat.text());
+		assertEquals(List.of(), inTheChat.buttons());
+	}
+
+	/** There are no Minions to show them: what Legion learn is who the others are. */
+	@Test
+	void legionAreShownEachOther() {
+		t = SeatedGame.of("tb", "legion", "chef", "legion", "legion", "empath", "legion", "legion");
+		t.act(new Action.Bluffs(List.of("monk", "butler", "mayor")));
+		t.act(new Action.DemonInfo());
+		assertEquals("This is the Demon: Notch, Papa, jeb_, ABCDEFGHIJKLMNOP, Grumm. These characters are not in play: Monk, Butler, Mayor",
+			of(3).getLast().words());
+		assertEquals(List.of(), of(2));
+	}
+
+	/** What is made up for the Lunatic doesn't tell the Demon; nor does what an evil Traveller learns tell the Minions. */
+	@Test
+	void whatSomeoneElseIsSentTicksNoStepOfEvils() {
+		t = SeatedGame.of("tb", "lunatic", "poisoner", "spy", "imp", "empath", "chef", "saint");
+		t.controller().addTraveller(t.host(), UUID.randomUUID(), "Tess", "thief", "evil");
+		t.turnTo(t.step(NightStep.Kind.MINION_INFO));
+		send(List.of(8), Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(4)));
+		assertFalse(t.step(NightStep.Kind.MINION_INFO).done());
+		t.turnTo(t.step(NightStep.Kind.DEMON_INFO));
+		send(List.of(1), Action.Card.of(InfoCard.THESE_ARE_YOUR_MINIONS, Action.CardItem.player(5)), Action.Card.of(InfoCard.NOT_IN_PLAY,
+			Action.CardItem.character("monk")));
+		assertFalse(t.step(NightStep.Kind.DEMON_INFO).done());
+		// An answer sent in the Storyteller's own cards is that player's step, whatever the helper turns to with it.
+		t = SeatedGame.of("tb", "washerwoman", "poisoner", "spy", "imp", "empath", "chef", "saint");
+		t.act(new Action.MinionInfo());
+		t.turnTo(t.step(1));
+		assertEquals(1, t.state().pendingInfo().size());
+		send(List.of(1), Action.Card.of(InfoCard.THIS_PLAYER_IS, Action.CardItem.player(6), Action.CardItem.character("chef")));
+		assertTrue(t.step(1).done());
+		assertTrue(t.step(NightStep.Kind.DEMON_INFO).current());
+		assertFalse(t.step(NightStep.Kind.DEMON_INFO).done());
+	}
+
+	/** Under seven players the Demon learns who the Marionette is, and no more; with no Marionette, all of it, once asked for. */
+	@Test
+	void whatTheDemonOfASmallGameLearns() {
+		t = SeatedGame.of("tb", "washerwoman", "poisoner", "chef", "imp", "empath");
+		t.act(new Action.Bluffs(List.of("monk", "butler", "mayor")));
+		t.act(new Action.DemonInfo());
+		assertEquals(List.of("Minion and Demon info is normally only given with 7 or more players."), t.state().warning().lines());
+		t.act(new Action.Confirm(t.state().warning().id()));
+		assertEquals("These are your Minions: TheOneAndOnly. These characters are not in play: Monk, Butler, Mayor", of(4).getLast().words());
+		t.act(new Action.AddToken(5, "Is the Marionette", "marionette"));
+		t.act(new Action.DemonInfo());
+		assertEquals("This player is: Dinnerbone, Marionette", of(4).getLast().words());
+	}
+
+	/** What is out of the ordinary in it is said wherever it can be given from, before it is. */
+	@Test
+	void whoIsDifferentInItIsNamedBeforeItIsGiven() {
+		String magician = "With ABCDEFGHIJKLMNOP (Magician)";
+		assertEquals(List.of(magician), t.step(NightStep.Kind.MINION_INFO).caveats());
+		assertEquals("Give Minion info: " + magician, Gestures.giving(t.state(), NightStep.Kind.MINION_INFO));
+		assertEquals("Give Demon info: " + magician, Gestures.nightLines(t.state(), true).stream()
+			.filter(line -> line.entry().kind() == NightStep.Kind.DEMON_INFO).findFirst().orElseThrow().menu().getFirst().words());
+		t.chat().clear();
+		t.act(new Action.NightOrderToChat());
+		assertTrue(t.chat().received(t.host().id(), "Minion info: " + magician), t.chat().texts(t.host().id())::toString);
+		assertEquals(List.of(), t.step(1).caveats());
 	}
 
 	/** From the number of a message its player could tell how many the others have had. */

@@ -17,7 +17,8 @@ public enum InfoCard {
 	YOU_ARE("You are"),
 	THIS_PLAYER_IS("This player is"),
 	THIS_CHARACTER_SELECTED_YOU("This character selected you"),
-	YOU_LEARN("You learn");
+	YOU_LEARN("You learn"),
+	THE_OTHER_MINIONS("The other Minions");
 
 	private final String title;
 

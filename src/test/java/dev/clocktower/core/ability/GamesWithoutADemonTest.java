@@ -57,6 +57,7 @@ class GamesWithoutADemonTest {
 		assertEquals(-1, step.seatId());
 		assertEquals("Lil' Monsta", step.label());
 		assertFalse(step.reminder().isEmpty());
+		assertEquals(List.of("Lil' Monsta"), t.game().evilInfo().skippedBy(), "evil isn't told of each other the usual way");
 		t.next().next();
 		assertTrue(NightOrder.tonight(t.game()).stream().anyMatch(line -> line.roleId().equals("lilmonsta")), "every night");
 	}

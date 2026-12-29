@@ -28,11 +28,21 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 6. **Alignment.** A player is told their alignment explicitly only if they're a Traveller, or if their alignment differs
    from the one their true character normally has. Otherwise it's implied by the character they're told.
    (`Game.toldTeam`)
-7. **Minion and Demon info** is given when the Storyteller triggers that step. It's on the night sheet only on the
-   first night with 7 or more players (not counting Travellers); giving it at another time or with fewer players is a
-   warning (#46). Minions and Demons are identified by their *true* character type. If a
-   player falsely believes they're evil, the Storyteller sends them fake info by hand. (`Game.giveMinionInfo`,
-   `Game.giveDemonInfo`)
+7. **Minion and Demon info** is given when the Storyteller triggers that step, in cards: what evil learns of each other
+   goes by who the players *truly* are (#90). It's on the night sheet only on the first night with 7 or more players
+   (not counting Travellers), or with the Toymaker; giving it at another time or with fewer players is a warning (#46).
+   - Only those who know what they are get it: a Minion of the evil team, and a Demon, who believe they are one. Whoever
+     falsely believes they're evil is sent made-up info by hand.
+   - A Magician whose ability works is among the Demons to the Minions and among the Minions to the Demon, in the order
+     of the circle. (Not with a Vizier in play: their jinx.)
+   - A Marionette is told nothing, and the other Minions aren't told of them. The Demon is shown who they are, as they
+     are shown who the Lunatic is, also in a game too small for the rest; but not who the Marionette is, with a Magician
+     at work.
+   - Legion are many, and each is shown who the others are (*This is the Demon*). A Magician at work is among them.
+   - With a Poppy Grower at work, Tor, or Lil' Monsta (#92), it is normally skipped: giving it asks first.
+   - The night helper passes over a step with nobody to tell, or with one Minion alone and no Demon to show them.
+
+   What is out of the ordinary is named to the Storyteller before they give it. (`EvilInfo`, `NightMessages.evilInfo`)
 8. **Traveller characters are public; Traveller alignments are secret.** (`PlayerView.PublicSeat`)
 9. **Reminder tokens are Storyteller-only unless made public** (#49). A player's death is shown by their alive/dead
    state, not by a reminder token. (`ReminderToken`, `Seat.isAlive`)
@@ -178,7 +188,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     - a second nomination by or of the same player
     - a second exile call for a Traveller
     - a second execution in a day
-    - evil info outside the first night or with fewer than 7 players
+    - evil info outside the first night, with fewer than 7 players, or with a Poppy Grower, Tor or Lil' Monsta
     - Demon info with fewer than three bluffs chosen
     - starting with unusual numbers, or with no circle built
     - unusual bluffs
@@ -444,7 +454,7 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `Stage.executionUnseen`, `Controller.putBefore`)
 90. **Who a player truly is goes by a token beside them, for four characters who hold another's:** the Drunk, the
     Marionette, the Philosopher and the Alchemist. Their *Is the …* token makes them that character for the setup's
-    numbers, for true information and for the reveal ("Philosopher (Dreamer)"). It
+    numbers, for true information, for what evil learns of each other and for the reveal ("Philosopher (Dreamer)"). It
     counts only beside a character they can hold (a good one for the Marionette and the Philosopher, a Townsfolk for
     the Drunk, a Minion for the Alchemist): left beside someone who has become something else, it says nothing. A
     Marionette is evil and an Alchemist good: the token takes the player over to that side, quietly, and taking it off
@@ -457,12 +467,13 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 92. **A game can have no Demon among its players.** Starting one is a warning, like any other number that is unusual (the
     Atheist's game). *The Demon is dead* is proposed only where there has been one, who died or became someone else; and
     with none, two players left alive are still evil's win. **Lil' Monsta** is in play and nobody's: one more Minion is
-    dealt in its place, and it has its own line in every night's order.
+    dealt in its place, it has its own line in every night's order, and Minion and Demon info are normally skipped.
     Whoever its *Is The Demon* token lies beside is the Demon: to the abilities that look for one (a Fortune Teller, a
     Slayer), and their death is the Demon's. Two go by the character a player holds, so with a babysitter they are the
     Storyteller's by hand: the Scarlet Woman (who babysits in their place if they die with five or more alive) and the
     Exorcist. Shown *You are* with Lil' Monsta, whoever babysits keeps their own character and their own step of the
-    night. (`Featured.dealtInItsPlace`, `Game.nobodys`, `Game.isTheDemon`, `Game.hasLostItsDemon`)
+    night. (`Featured.dealtInItsPlace`, `Game.nobodys`, `Game.isTheDemon`, `Game.hasLostItsDemon`,
+    `NightMessages.tellThemWhoTheyAre`)
 93. **The same character twice** is a warning when the game starts, but not one that can be there more often: the Village
     Idiot and Legion; any good or evil character with the Atheist or the Pope. With the Pope a character in play is no
     unusual bluff either, and there can be more than one Drunk, each with a token of their own. A reminder token says
