@@ -28,7 +28,6 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
@@ -88,9 +87,10 @@ public final class ClocktowerServer {
 				controller.playerJoined(player.getUUID(), player.getScoreboardName());
 			}
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, srv) -> {
+		// While they are still in the world, and by the server's own doing: a connection is told of its end by another thread.
+		ServerPlayerEvents.LEAVE.register(player -> {
 			if (controller != null) {
-				controller.playerLeft(handler.getPlayer().getUUID());
+				controller.playerLeft(player.getUUID());
 			}
 		});
 		// The shortcut items in everyone's hotbar: using one raises a hand, opens the grimoire or the list of players to ping.

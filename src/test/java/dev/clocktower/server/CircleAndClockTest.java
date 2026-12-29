@@ -498,6 +498,17 @@ class CircleAndClockTest {
 			"and whoever does not is sat on it again");
 	}
 
+	/** Minecraft takes along what somebody sits on as they leave the server: they get up before that, and the cushion stays on their chair. */
+	@Test
+	void whoeverLeavesTheServerLeavesTheirCushionOnTheirChair() {
+		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);
+		commands.clear();
+		controller.playerLeft(p(4).id());
+		assertEquals(List.of("execute as " + p(4).id() + " on vehicle if entity @s[tag=ct_seat,tag=ct_s4] run ride " + p(4).id() + " dismount"),
+			commands.matching("dismount"));
+		assertEquals(List.of(), commands.matching("ct_cushion"));
+	}
+
 	@Test
 	void anExecutionIsStagedAtTheCentreAndThePlayerReturnsToTheirSeat() {
 		controller.setCircle(host, "minecraft:overworld", 0, 64, 0);

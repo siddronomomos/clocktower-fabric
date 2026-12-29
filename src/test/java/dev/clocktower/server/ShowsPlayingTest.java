@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static dev.clocktower.server.Commands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.server.Stage.Died;
 import dev.clocktower.server.Stage.Scene;
 import dev.clocktower.server.Stage.SeatView;
 import dev.clocktower.server.Stage.View;
@@ -470,6 +471,18 @@ class ShowsPlayingTest {
 		assertEquals(List.of(), commands.seating(player(5)), "not whoever the first show found there");
 	}
 
+	/** Whoever leaves the server gets up first: Minecraft would take along what they sit on. Whatever a show is still to tell of them makes no difference. */
+	@Test
+	void whoeverLeavesTheServerGetsUpThoughTheirDeathIsStillToBeShown() {
+		place(PLACED, seats());
+		tickUntil(3);
+		handOver(seats(3), new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.REAPER)), List.of(), true));
+		commands.clear();
+		changed(with(seats(3), empty(3)));
+		assertEquals(List.of("execute as " + player(3) + " on vehicle if entity @s[tag=ct_seat,tag=ct_s3] run ride " + player(3) + " dismount"), commands.matching("dismount"));
+		assertEquals(List.of(), commands.matching("ct_cushion"), "their cushion stays as it is");
+	}
+
 	/** A wider circle, say: whoever sat in it sits in the new one, unless everyone is at home. */
 	@Test
 	void aCircleLaidAgainByTheSettingsHasWhoeverSatInItSitDownAgain() {
@@ -490,6 +503,20 @@ class ShowsPlayingTest {
 					+ "@e[type=minecraft:cushion,tag=ct_seat,tag=ct_s" + id + ",limit=1]")::equals).count(), "seat " + id);
 			}
 		}
+	}
+
+	/** These seats, but this one as it is here. */
+	private static List<SeatView> with(List<SeatView> seats, SeatView other) {
+		return seats.stream().map(seat -> seat.seatId() == other.seatId() ? other : seat).toList();
+	}
+
+	private static SeatView empty(int id) {
+		return new SeatView(id, null, "Seat " + id, true, true, false, false, null);
+	}
+
+	private List<SeatView> changed(List<SeatView> seats) {
+		stage.show(new View(seats, null, ""));
+		return seats;
 	}
 
 	// What runs in one tick runs in an order, and each kind of show has its own.

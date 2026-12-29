@@ -62,6 +62,8 @@ public final class CircleStage implements Stage {
 	private boolean built;
 	private List<Integer> builtSeats = List.of();
 	private final Map<Integer, SeatView> shown = new HashMap<>();
+	/** Whose each seat is, as it was last drawn: the players who are here. */
+	private final Map<Integer, UUID> holders = new HashMap<>();
 	/** The voting clock in the middle; its commands go out through {@link #run}, like the circle's own. */
 	private final SquareClock clock = new SquareClock(this, this::run);
 	private final Map<Integer, Integer> shownNumbers = new HashMap<>();
@@ -229,6 +231,7 @@ public final class CircleStage implements Stage {
 				sitDownAgain(view);
 			}
 		}
+		holders.keySet().retainAll(ids);
 		int count = view.seats().size();
 		for (int i = 0; i < count; i++) {
 			SeatView seat = view.seats().get(i);
@@ -236,17 +239,19 @@ public final class CircleStage implements Stage {
 				run(entity("ct_count", seat.seatId()) + " {text:" + countText(seat) + "}");
 				shownNumbers.put(seat.seatId(), seat.voteNumber());
 			}
+			UUID satThere = seat.player() == null ? holders.remove(seat.seatId()) : holders.put(seat.seatId(), seat.player());
+			if (satThere != null && !satThere.equals(seat.player())) {
+				// The seat has changed hands (a substitute), or was given up, or its player is leaving the server: whoever sat
+				// in it gets up. (A cushion takes whoever is put on it, so two of them would be sitting in each other. And
+				// Minecraft takes what a player sits on out of the world with them.)
+				run("execute as " + satThere + " on vehicle if entity @s[tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId()
+					+ "] run ride " + satThere + " dismount");
+			}
 			if (keepsLook(seat.seatId())) {
 				// A show about this seat hasn't reached the moment that changes it: it stays as it is until then.
 				continue;
 			}
 			SeatView before = shown.get(seat.seatId());
-			if (before != null && before.player() != null && !before.player().equals(seat.player())) {
-				// The seat has changed hands (a substitute), or was given up: whoever sat in it gets up. (A cushion
-				// takes whoever is put on it, so the two of them would be sitting in each other.)
-				run("execute as " + before.player() + " on vehicle if entity @s[tag=" + SEAT_TAG + ",tag=ct_s" + seat.seatId()
-					+ "] run ride " + before.player() + " dismount");
-			}
 			if (before != null && before.alive() != seat.alive()) {
 				lookBefore.put(seat.seatId(), before);
 				lookChanged.put(seat.seatId(), now);
@@ -1115,6 +1120,7 @@ public final class CircleStage implements Stage {
 		clock.showsCut();
 		pendingSeats.clear();
 		playing.clear();
+		holders.clear();
 		removeAll();
 		audienceChanged = true;
 		atHome = false;
