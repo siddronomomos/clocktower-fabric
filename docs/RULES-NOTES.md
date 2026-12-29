@@ -161,7 +161,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 39. **Becoming the Demon** (`inheritDemon`) counts the players alive at the moment the Demon died, including the Demon
     and excluding Travellers. It is a suggestion: the Demon's death proposes good's win all the same, and applying the
     suggestion dismisses it (#44). It isn't suggested if the inheritor is dead, poisoned, or another Demon is still
-    alive (one who only looks dead counts). (`PassiveAbilities.inheritDemon`) **(check the count)**
+    alive (one who only looks dead counts). Of an explosion, whoever died in the same moment counts as alive, and nobody
+    who did takes the Demon's place. (`PassiveAbilities.inheritDemon`) **(check the count)**
 40. **A first-nomination trap** is spent by the first nomination of its player, even if the nominator was good or the
     ability was broken. (`ActionAbilities.nominationTrap`)
 41. **"If executed, your team loses"** only triggers for a death by execution. The other team's win is a suggestion
@@ -507,6 +508,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     is frozen it stands, though one who pointed leaves; if somebody they pointed at does, they may point again, and
     whoever has left points at nobody any more. The end of the game ends it without a word. (`Pointing`,
     `Game.startPointing`, `BlastAndPointing`, `PointingHelper`)
+95. **In an explosion all but a few players die at once.** Abilities hear of the deaths once everyone has fallen, so that
+    nobody who dies in it takes the Demon's place. A win is looked for once, after all of them: with the Demon among
+    them good wins, also when only two are left, unless an ability keeps good from winning (the Evil Twin's, or the
+    Mastermind's extra day). (`Game.blast`)
 96. **A vote is secret while an Organ Grinder's ability works**, from the nomination on; the Storyteller may switch it
     for each vote, until the clock starts. The town knows that there was a vote, on whom, and that it is over. It
     doesn't learn how many voted, or who is about to die, before dusk; once one secret vote was counted that day, that

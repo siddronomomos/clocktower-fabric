@@ -33,6 +33,11 @@ public interface GameListener {
 	default void onPointed(Game game, Pointing pointing, Pointing.Moment moment) {
 	}
 
+	/** True on a day the game is played on for though the Demon is dead (the Mastermind's): two left alive don't end it. */
+	default boolean isAnExtraDay(Game game) {
+		return false;
+	}
+
 	default void onNomination(Game game, Nomination nomination) {
 	}
 

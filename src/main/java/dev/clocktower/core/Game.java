@@ -36,7 +36,7 @@ import java.util.stream.Stream;
  *       through {@link #drainOutbox()} with an {@link Audience}. A player's own view
  *       of themselves is {@link #viewFor(int)}; what the whole town sees is
  *       {@link #townView()}: the night's deaths and revivals come out at dawn, how an
- *       execution ends once they have watched it ({@link #townWatches}), and the end of
+ *       execution ends (or a blast) once they have watched it ({@link #townWatches}), and the end of
  *       the game as they see it ({@link #townHasSeen}, {@link #publicResult}).</li>
  *   <li>Win conditions are checked immediately after every death and execution,
  *       once ability hooks ({@link GameListener}) have run. A win is only
@@ -1268,10 +1268,6 @@ public final class Game {
 	}
 
 	private void die(Seat seat, DeathCause cause, String publicNotice, boolean quiet) {
-		seat.setAlive(false);
-		seat.setGhostVote(true);
-		// They were alive to die: whatever they looked like before is over.
-		lookingDead.remove(seat.id());
 		if (quiet) {
 			// Nothing for the town: no notice now, and not among those who "died last night" at dawn.
 			aliveAtNightfall.remove(seat.id());
@@ -1280,9 +1276,61 @@ public final class Game {
 		} else {
 			announce(publicNotice);
 		}
-		tellStoryteller(seat.name() + " died (" + cause.name().toLowerCase().replace('_', ' ') + (quiet ? ", quietly)." : ")."));
+		falls(seat, cause, quiet);
 		notifyListeners(l -> l.onDeath(this, seat, cause));
 		checkWin();
+	}
+
+	/** Somebody falls dead. Who hears of it, and whether somebody has won, is the caller's to see to. */
+	private void falls(Seat seat, DeathCause cause, boolean quiet) {
+		seat.setAlive(false);
+		seat.setGhostVote(true);
+		// They were alive to die: whatever they looked like before is over.
+		lookingDead.remove(seat.id());
+		tellStoryteller(seat.name() + " died (" + cause.name().toLowerCase(Locale.ROOT).replace('_', ' ') + (quiet ? ", quietly)." : ")."));
+	}
+
+	/** Whoever died at the same moment, while abilities hear of one after another of them: a blast's. */
+	private List<Seat> atOnce = List.of();
+
+	/** How many were alive as this player died, they and whoever died at the same moment with them; the Travellers don't count. */
+	public long aliveAsTheyDied(Seat dead) {
+		return Stream.concat(seats.stream().filter(Seat::isAlive), atOnce.contains(dead) ? atOnce.stream() : Stream.of(dead)).filter(seat -> !seat.isTraveller()).count();
+	}
+
+	/**
+	 * A blast: everyone alive but these dies at once (one who only looks dead, for good). The town is told in one line, once
+	 * it has seen it. Abilities hear of each death once everyone has fallen, of the Demon's first; and the win is checked
+	 * once, when it is over.
+	 *
+	 * @param living who lives, by seat
+	 * @return who died, clockwise as they sit
+	 */
+	public List<Seat> blast(Set<Integer> living) {
+		requirePhase(Phase.DAY);
+		requireNothingOpen();
+		if (watching) {
+			// (There is one earlier picture of the game for the town: what it is being shown now it would only learn with this.)
+			throw new GameRuleException("Everyone is still watching how the execution ends.");
+		}
+		living.forEach(this::seat);
+		List<Seat> dying = seats.stream().filter(seat -> reallyAlive(seat) && !living.contains(seat.id())).toList();
+		List<Seat> seenToDie = dying.stream().filter(Seat::isAlive).toList();
+		keepTheTownsPicture();
+		announce("An explosion! " + (seenToDie.isEmpty() ? "Nobody else dies." : namesInWords(seenToDie) + (seenToDie.size() == 1 ? " dies." : " die.")));
+		dying.forEach(seat -> {
+			if (seat.isAlive()) {
+				falls(seat, DeathCause.EXPLOSION, false);
+			} else {
+				diesForGood(seat);
+			}
+		});
+		atOnce = dying;
+		Stream.concat(dying.stream().filter(this::isTheDemon), dying.stream().filter(seat -> !isTheDemon(seat))).toList()
+			.forEach(seat -> notifyListeners(l -> l.onDeath(this, seat, DeathCause.EXPLOSION)));
+		atOnce = List.of();
+		checkWin();
+		return dying;
 	}
 
 	/** True for a player who is dead to everyone's eyes but alive: the win conditions count them as alive. */
@@ -1741,8 +1789,9 @@ public final class Game {
 
 	/**
 	 * Checks the standard win conditions: good wins when no Demon is alive any more ({@link #hasLostItsDemon}); evil
-	 * wins when only two players (not counting Travellers) are alive. If one is met and no win is already waiting, it is
-	 * proposed to the Storyteller.
+	 * wins when only two players (not counting Travellers) are alive, also when it is an ability alone that keeps good from
+	 * winning (the last two are the Evil Twin and their twin). If one is met and no win is already waiting, it is proposed
+	 * to the Storyteller.
 	 * Runs after deaths and executions.
 	 */
 	private void checkWin() {
@@ -1751,11 +1800,10 @@ public final class Game {
 		}
 		if (pendingWin == null) {
 			long living = seats.stream().filter(s -> reallyAlive(s) && !s.isTraveller()).count();
-			if (!demonAlive() && hasLostItsDemon()) {
-				if (!asksListeners(l -> l.playsOnWithoutDemon(this))) {
-					propose(DEMON_IS_DEAD);
-				}
-			} else if (living <= 2) {
+			boolean noDemon = !demonAlive() && hasLostItsDemon();
+			if (noDemon && !asksListeners(l -> l.playsOnWithoutDemon(this))) {
+				propose(DEMON_IS_DEAD);
+			} else if (living <= 2 && !(noDemon && asksListeners(l -> l.isAnExtraDay(this)))) {
 				propose(new GameResult(Team.EVIL, "Only two players are left alive."));
 			}
 		}
@@ -1782,6 +1830,11 @@ public final class Game {
 
 	private void noteADemon() {
 		hasHadADemon |= seats.stream().anyMatch(seat -> seat.hasRole() && seat.trueRole().type() == CharacterType.DEMON);
+	}
+
+	/** Whether this Demon's death left none alive. (Of several who died at the same moment, it is the last that abilities hear of.) */
+	public boolean wasTheLastDemon(Seat dead) {
+		return isTheDemon(dead) && !demonAlive() && atOnce.stream().filter(this::isTheDemon).reduce((one, next) -> next).filter(last -> last != dead).isEmpty();
 	}
 
 	/** Whether a player is the Demon: by their character, or by the token of a Demon that is nobody's (Lil' Monsta's babysitter). */
@@ -1892,8 +1945,9 @@ public final class Game {
 	}
 
 	/**
-	 * How the town saw the game before something it hasn't seen the end of yet: an execution, or a revival that waits for one
-	 * to be over (the first of them); null when there is nothing of the kind.
+	 * How the town saw the game before something it hasn't seen the end of yet: an execution, a blast, a death the players
+	 * pointed for, a revival that waits for one of those to be over (the first of them); null when there is nothing of the
+	 * kind.
 	 */
 	private TownView lastSeen;
 	/** Whether the town is still being shown it. */
@@ -1907,9 +1961,9 @@ public final class Game {
 	}
 
 	/**
-	 * Whether the town is being shown an execution now, and is still to see how it ends. Until they have, the game stays
-	 * to them as it was before it ({@link #townView}), and what everyone is told waits ({@link #drainOutbox}): neither
-	 * their screens nor the chat run ahead of the show. The Storyteller knows at once.
+	 * Whether the town is being shown an execution now (or a blast, or the death they pointed for), and is still to see how
+	 * it ends. Until they have, the game stays to them as it was before it ({@link #townView}), and what everyone is told
+	 * waits ({@link #drainOutbox}): neither their screens nor the chat run ahead of the show. The Storyteller knows at once.
 	 *
 	 * @return whether there is news for the town: they watched one until now
 	 */
@@ -2225,6 +2279,12 @@ public final class Game {
 		Team side = seat.hasRole() ? sideToTell(seat) : null;
 		boolean unusual = seat.hasRole() && (seat.isTraveller() || side != seat.trueRole().type().defaultTeam());
 		seat.setToldTeam(unusual ? side : null);
+	}
+
+	/** "Ann", "Ann and Bob", "Ann, Bob and Cat". */
+	private static String namesInWords(List<Seat> list) {
+		String last = list.getLast().name();
+		return list.size() == 1 ? last : names(list.subList(0, list.size() - 1)) + " and " + last;
 	}
 
 	private static String names(List<Seat> list) {

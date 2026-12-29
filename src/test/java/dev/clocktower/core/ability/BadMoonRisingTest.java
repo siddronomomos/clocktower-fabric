@@ -520,6 +520,17 @@ class BadMoonRisingTest {
 		assertEquals("good wins: Nobody was executed on the Mastermind's day.", waiting(nobody).getFirst());
 	}
 
+	/** With no Demon left it isn't their number that decides, but whom the town executes. */
+	@Test
+	void onTheMastermindsDayTwoLeftAliveDontEndTheGame() {
+		Table t = mastermindsDay();
+		t.game().kill(3, DeathCause.DAY_KILL);
+		t.game().kill(5, DeathCause.DAY_KILL);
+		assertTrue(t.game().pendingWin().isEmpty());
+		t.next();
+		assertEquals("good wins: Nobody was executed on the Mastermind's day.", waiting(t).getFirst());
+	}
+
 	/** The Demon was executed on day 1 and the Mastermind (P2) plays on: this is day 2. */
 	private static Table mastermindsDay() {
 		Table t = Table.of("pacifist", "mastermind", "chambermaid", "po", "tealady", "gossip").start().next();

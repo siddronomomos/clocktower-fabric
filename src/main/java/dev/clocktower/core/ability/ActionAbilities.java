@@ -743,8 +743,7 @@ final class ActionAbilities {
 
 			@Override
 			public void onDeath(AbilityContext ctx, Seat dead, DeathCause cause) {
-				boolean lastDemon = ctx.game().isTheDemon(dead) && !ctx.game().demonAlive();
-				if (lastDemon && ctx.owner().isAlive() && !ctx.broken() && twinLives(ctx) && !ctx.runner().mayLiveOn(dead)) {
+				if (ctx.game().wasTheLastDemon(dead) && ctx.owner().isAlive() && !ctx.broken() && twinLives(ctx) && !ctx.runner().mayLiveOn(dead)) {
 					ctx.game().tellStoryteller(ctx.label() + ": good can't win while both twins live.");
 				}
 			}

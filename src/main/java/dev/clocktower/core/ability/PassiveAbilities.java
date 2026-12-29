@@ -71,9 +71,7 @@ final class PassiveAbilities {
 					|| !ctx.owner().isAlive() || ctx.broken() || ctx.runner().mayLiveOn(dead)) {
 					return false;
 				}
-				// Count as the Demon died: the players alive now plus the Demon.
-				long aliveAtDeath = ctx.game().seats().stream().filter(seat -> seat.isAlive() && !seat.isTraveller()).count() + 1;
-				return !ctx.game().demonAlive() && aliveAtDeath >= minAlive;
+				return ctx.game().wasTheLastDemon(dead) && ctx.game().aliveAsTheyDied(dead) >= minAlive;
 			}
 
 			@Override

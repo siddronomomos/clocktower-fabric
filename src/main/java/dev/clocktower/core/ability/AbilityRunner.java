@@ -640,8 +640,13 @@ public final class AbilityRunner implements GameListener {
 	}
 
 	@Override
+	public boolean isAnExtraDay(Game g) {
+		return extraDay >= 0 && game.day() <= extraDay;
+	}
+
+	@Override
 	public boolean playsOnWithoutDemon(Game g) {
-		if (extraDay >= 0 && game.day() <= extraDay) {
+		if (isAnExtraDay(g)) {
 			return true;
 		}
 		// An ability that keeps good from winning (an Evil Twin, both twins alive).
