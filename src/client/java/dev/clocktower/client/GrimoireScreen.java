@@ -117,6 +117,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	protected final EdgeTabs.Open tabs;
 	private final EdgeTabs edge;
 	private final GrimoireKey grimoireKey = new GrimoireKey();
+	private final SpaceBar spaceBar = new SpaceBar();
 	protected final Settling settling = new Settling();
 	/** The box in the middle of the table while the town decides something together, as the screen was last built; else null. */
 	private MiddleBox deciding;
@@ -127,6 +128,8 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	protected Integer selectedSeat;
 	private int seenVersion = -1;
+	/** The state the screen was last built for: each the server sends is a new one. */
+	private Snapshot built;
 	private int panelY;
 	private int panelScroll;
 	private final List<PanelText> panelTexts = new ArrayList<>();
@@ -398,6 +401,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	public void added() {
 		super.added();
 		grimoireKey.shown();
+		spaceBar.shown();
 		settling.shown();
 	}
 
@@ -417,6 +421,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 		Icons.refresh();
 		seenVersion = ClientState.version();
 		Snapshot state = state();
+		built = state;
 		tabs.heed(attention(state), news(state));
 		panelTexts.clear();
 		panelIcons.clear();
@@ -663,6 +668,20 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 
 	String bluffsNote() {
 		return "Only you see these.";
+	}
+
+	/** What the space bar does, as the screen was last built: what one of the buttons of the box in the middle does; null for nothing. */
+	protected Runnable spaceBar() {
+		return deciding == null || deciding.space() == null ? null : () -> perform(deciding.space());
+	}
+
+	/** Whether that takes a press by now, as a click on that button would. */
+	protected boolean spaceBarIsReady() {
+		if (deciding == null || deciding.space() == null) {
+			return true;
+		}
+		int button = deciding.buttons().stream().map(MiddleBox.Button::does).toList().indexOf(deciding.space());
+		return button < 0 || decidingButtons.takes(button);
 	}
 
 	/** A key pressed with no menu open: this grimoire's own shortcuts. True if it did something. */
@@ -2100,6 +2119,17 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 			toggleDrawer();
 			return true;
 		}
+		if (event.input() == InputConstants.KEY_SPACE) {
+			// (Noted also while there is nothing for it to do: what comes up while it is held wasn't what it was pressed for.)
+			Runnable press = menu == null ? spaceBar() : null;
+			boolean presses = spaceBar.presses(built, press != null && spaceBarIsReady());
+			if (press != null) {
+				if (presses) {
+					press.run();
+				}
+				return true;
+			}
+		}
 		if (menu == null) {
 			if (hotkey(event.input())) {
 				return true;
@@ -2119,6 +2149,7 @@ abstract class GrimoireScreen extends Screen implements Ui.Backdrop {
 	@Override
 	public boolean keyReleased(KeyEvent event) {
 		grimoireKey.released(event);
+		spaceBar.released(event);
 		return super.keyReleased(event);
 	}
 

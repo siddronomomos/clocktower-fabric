@@ -15,8 +15,10 @@ import java.util.Optional;
  * @param line      the second line, smaller
  * @param countdown the seconds counted down, which have the box to themselves; 0 while none are
  * @param buttons   its buttons, in their places
+ * @param space     what the space bar does: what the main button does; for a voter, whose lit button is the hand they have,
+ *                  the other hand. Null for nothing
  */
-public record MiddleBox(String title, Line line, int countdown, List<Button> buttons) {
+public record MiddleBox(String title, Line line, int countdown, List<Button> buttons, Gestures.Does space) {
 	public MiddleBox {
 		buttons = List.copyOf(buttons);
 	}
@@ -38,7 +40,7 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 
 	/** How a button is drawn. */
 	public enum Look {
-		/** The next thing to do. */
+		/** The next thing to do; the space bar does it. */
 		MAIN, PLAIN,
 		/** Something that can't be taken back, or stops what is going on. */
 		DANGER
@@ -49,6 +51,11 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 		private static Button of(String words, Look look, Action action) {
 			return new Button(words, look, new Gestures.Does.Send(action));
 		}
+	}
+
+	/** What the main button does; null for nothing. */
+	private static Gestures.Does main(List<Button> buttons) {
+		return buttons.stream().filter(button -> button.look() == Look.MAIN).map(Button::does).findFirst().orElse(null);
 	}
 
 	/** The box for this state; empty while there is no vote. */
@@ -72,6 +79,7 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 		String end = "  ✋ " + (clock == null ? vote.hands().size() : vote.counted());
 		Line line = new Line(name(state, vote.nominator()), exile ? " exiles " : " nominated ", name(state, vote.nominee()), end);
 		List<Button> buttons = new ArrayList<>();
+		Gestures.Does space = null;
 		if (storyteller) {
 			if (clock == null) {
 				buttons.add(Button.of("Countdown", Look.MAIN, new Action.StartClock(false)));
@@ -79,12 +87,14 @@ public record MiddleBox(String title, Line line, int countdown, List<Button> but
 				buttons.add(Button.of("Count now", Look.PLAIN, new Action.CloseVote()));
 			}
 			buttons.add(Button.of("Cancel vote", Look.DANGER, new Action.CancelVote()));
+			space = main(buttons);
 		} else if (state.role() == Snapshot.Role.PLAYER && !vote.myVoteLocked() && vote.canVote()) {
 			boolean up = vote.myHand();
 			buttons.add(Button.of("✋ Down", up ? Look.PLAIN : Look.MAIN, new Action.Vote(false)));
 			buttons.add(Button.of("✋ Up", up ? Look.MAIN : Look.PLAIN, new Action.Vote(true)));
+			space = new Gestures.Does.Send(new Action.Vote(!up));
 		}
 		int threshold = state.threshold();
-		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), line, clock == null ? 0 : clock.countdown(), buttons);
+		return new MiddleBox("Majority is " + threshold + " vote" + (threshold == 1 ? "" : "s"), line, clock == null ? 0 : clock.countdown(), buttons, space);
 	}
 }

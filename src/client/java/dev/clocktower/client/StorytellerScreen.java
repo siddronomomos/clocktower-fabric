@@ -48,13 +48,6 @@ final class StorytellerScreen extends GrimoireScreen {
 	private String chosenCharacter;
 	/** What the space bar does, as the panel was last built; null when the key is not the night helper's. */
 	private NightButtons.Press space;
-	/** How long the space bar waits for the server's answer before it presses again: a refusal brings no state. */
-	private static final long ANSWER_MILLIS = 1000;
-	/** The state the panel was last built for: each state the server sends is a new one. */
-	private Snapshot built;
-	/** The state the space bar last pressed on, and when. */
-	private Snapshot pressedOn;
-	private long pressedAt;
 	private int targetsForPromptSeat = -1;
 	/** The warning's "Do it anyway" comes up where another button was: a double click there was meant for that one. */
 	private final SteadyButtons warned = new SteadyButtons(System::currentTimeMillis);
@@ -136,7 +129,6 @@ final class StorytellerScreen extends GrimoireScreen {
 			suggestionSection(helper);
 		}
 		space = helper.space();
-		built = s;
 		selectedSection();
 		quickBar(s, phase);
 	}
@@ -732,23 +724,16 @@ final class StorytellerScreen extends GrimoireScreen {
 		Map.entry(InputConstants.KEY_O, "O"), Map.entry(InputConstants.KEY_Z, "Z"), Map.entry(InputConstants.KEY_R, "R"),
 		Map.entry(InputConstants.KEY_Q, "Q"));
 
-	/**
-	 * The app's keys, as {@link Gestures#keys} has them (3 is the town here, where the app has its rules); and at night
-	 * the space bar, the night helper's first button.
-	 */
+	/** While the town decides something together, what the box in the middle says; at night, the night helper's first button. */
+	@Override
+	protected Runnable spaceBar() {
+		Runnable box = super.spaceBar();
+		return box != null || space == null || !phase().isNight() ? box : () -> press(space);
+	}
+
+	/** The app's keys, as {@link Gestures#keys} has them (3 is the town here, where the app has its rules). */
 	@Override
 	protected boolean hotkey(int key) {
-		if (key == InputConstants.KEY_SPACE && space != null && phase().isNight()) {
-			// Once pressed, the space bar presses nothing more until the panel is built for the server's answer, or a second
-			// has passed.
-			long now = System.currentTimeMillis();
-			if (pressedOn != built || now - pressedAt >= ANSWER_MILLIS) {
-				pressedOn = built;
-				pressedAt = now;
-				press(space);
-			}
-			return true;
-		}
 		Gestures.Key pressed = key(KEY_NAMES.get(key));
 		if (pressed == null) {
 			return false;

@@ -34,7 +34,8 @@ The grimoire is laid out like the table of the game, and like the online app for
   so far. The Storyteller's box has **Countdown** (the clock, after a countdown), **Start** (the clock, at once),
   **Count now** (no clock) and **Cancel vote**. A player's has their two hands: **Down** and **Up**. The box is as wide
   as its words where the tokens leave it the room, and lies clear of them wherever it can. In a window too small for
-  that (or at a large GUI scale) the buttons go under the table, whole, and the box keeps its two lines.
+  that (or at a large GUI scale) the buttons go under the table, whole, and the box keeps its two lines. The space bar
+  presses the Storyteller's lit button, and raises or lowers a player's hand.
 - **In the top left corner:** the Storyteller, as the app shows them: their picture, and a plate with their name.
   **In the top right corner** the **cog** (the game's menu) and, beside it, the latest thing said to you.
 - **Whoever is talking has an orange ring round their picture**, and their name in orange, as in the app (with Simple
@@ -354,7 +355,7 @@ nothing changes in your grimoire, unless you press a button for it.
   answer still waiting, in seat order. A choice that is yours to enter has no first button until you have clicked the
   players. Once pressed, it does nothing more until your grimoire has the server's answer, or a second has passed:
   pressed twice, it sends once. In the box in the middle, and where *Do it anyway* has just come up, a button takes no
-  press for half a second after its words have changed.
+  press for half a second after its words have changed, by the key or by a click.
 - **The space bar never ends the game, and a warning or a win stops it.** While what waits to be applied would end it
   (*Evil wins: The Saint was executed*), and while a warning or a win to confirm waits, the space bar does nothing:
   click *Apply* or *Dismiss*, *Do it anyway* or *Cancel*, *Confirm win* or *Dismiss* yourself.
@@ -440,7 +441,8 @@ have typed stays when the window changes size.
   God of Ug's hat). They are the Storyteller's to move.
 - **Votes:** when someone is nominated, the box in the middle of the table has your two hands, **Down** and **Up**
   (under the table in a small window; your hand item does the same). Once the clock reaches you, your vote is locked in.
-  Dead, you are told that this is your one vote: it is spent if your hand is up when the clock reaches you.
+  Dead, you are told that this is your one vote: it is spent if your hand is up when the clock reaches you. The space
+  bar raises and lowers your hand too.
 - **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival, the end of the game), with any
   box over it, so that you see it. Open it again when you like: it stays open then, though another show may follow at
   once.

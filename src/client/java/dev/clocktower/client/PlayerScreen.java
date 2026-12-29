@@ -36,6 +36,12 @@ final class PlayerScreen extends GrimoireScreen {
 		return state().seatId();
 	}
 
+	/** A voter's hand goes up at once: what the key does to it never changes under their finger. */
+	@Override
+	protected boolean spaceBarIsReady() {
+		return true;
+	}
+
 	/** This player's own character, or null while they have none. */
 	private Snapshot.Character myCharacter() {
 		Snapshot.Me me = state().me();

@@ -1,6 +1,7 @@
 package dev.clocktower.grimoire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.clocktower.action.Action;
@@ -38,6 +39,10 @@ class MiddleBoxTest {
 		}).collect(Collectors.joining(" "));
 	}
 
+	private static Gestures.Does send(Action action) {
+		return new Gestures.Does.Send(action);
+	}
+
 	private static void as(Table t, int seat, Action action) {
 		t.controller().handleAction(t.players().get(seat - 1), action);
 	}
@@ -60,6 +65,7 @@ class MiddleBoxTest {
 		assertEquals("Majority is 3 votes", box.title());
 		assertEquals("Notch nominated Papa  ✋ 0", box.line().whole());
 		assertEquals("[Countdown]* [Start] [Count now] [Cancel vote]!", read(box));
+		assertEquals(send(new Action.StartClock(false)), box.space());
 		as(t, 2, new Action.Vote(true));
 		assertEquals("Notch nominated Papa  ✋ 1", box(t).line().whole());
 
@@ -67,20 +73,24 @@ class MiddleBoxTest {
 		box = box(t);
 		assertEquals(3, box.countdown());
 		assertEquals("[Cancel vote]!", read(box));
+		assertNull(box.space(), "it stops nothing");
 	}
 
 	@Test
-	void aVotersHandsAreInIt() {
+	void aVotersHandsAreInItAndTheSpaceBarIsTheOtherOne() {
 		Table t = aDay("washerwoman", "empath", "chef", "monk", "imp");
 		t.act(new Action.Nominate(1, 3));
 		assertEquals("[✋ Down]* [✋ Up]", read(boxOf(t, 2)));
+		assertEquals(send(new Action.Vote(true)), boxOf(t, 2).space());
 		as(t, 2, new Action.Vote(true));
 		assertEquals("[✋ Down] [✋ Up]*", read(boxOf(t, 2)));
+		assertEquals(send(new Action.Vote(false)), boxOf(t, 2).space());
 
 		t.act(new Action.CancelVote());
 		t.act(new Action.Kill(4, false));
 		t.act(new Action.TakeGhostVote(4));
 		t.act(new Action.Nominate(2, 1));
 		assertEquals("", read(boxOf(t, 4)), "a dead player without a vote has no hand to raise");
+		assertNull(boxOf(t, 4).space());
 	}
 }
