@@ -227,9 +227,9 @@ Only the copy changes: your own grimoire, and the game, stay as they are.
 - in the world everyone watches as a spectator, the grimoire comes up in the middle of the circle as a great book and
   opens, and a token flies out of it to lie face down over every chair (see [ANIMATIONS.md](ANIMATIONS.md)).
 
-If an execution is being shown, only your own grimoire turns to the reveal at once. The square, the chat and everyone
-else's grimoire wait until it ends, so that nobody learns that the game is over while they watch it; and what you click
-of the reveal meanwhile waits with them.
+If something is being shown (an execution, last night's deaths), only your own grimoire turns to the reveal at once. The
+square, the chat and everyone else's grimoire wait until the last of it ends, so that nobody learns that the game is over
+while they watch; and what you click of the reveal meanwhile waits with them.
 
 Nothing has been shown yet. In the middle of your table is the reveal's box, as the app has it: *Reveal the game
 result and each player by clicking on their token. You can mouse over the token to peek at their character.* with its
@@ -440,8 +440,9 @@ have typed stays when the window changes size.
 - **Votes:** when someone is nominated, the box in the middle of the table has your two hands, **Down** and **Up**
   (under the table in a small window; your hand item does the same). Once the clock reaches you, your vote is locked in.
   Dead, you are told that this is your one vote: it is spent if your hand is up when the clock reaches you.
-- **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival), with any box over it, so
-  that you see it. Open it again when you like.
+- **A show closes your grimoire** as it begins (an execution, a death at dawn, a revival, the end of the game), with any
+  box over it, so that you see it. Open it again when you like: it stays open then, though another show may follow at
+  once.
 - **The cog** has what your hotbar items do: *Raise or lower my hand*, *Ping a player…*, and *Night cards* while
   you have any.
 - **BLUFFS** (left edge) are three tokens of your own: click one to choose a character, right-click to empty it.

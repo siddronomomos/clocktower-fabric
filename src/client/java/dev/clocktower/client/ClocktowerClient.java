@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class ClocktowerClient implements ClientModInitializer {
 	private static KeyMapping openGrimoire;
-	private static boolean wasInAShow;
+	private static boolean wasWatching;
 	private static KeyMapping toggleHud;
 	private static KeyMapping toggleNightRow;
 
@@ -69,12 +69,14 @@ public final class ClocktowerClient implements ClientModInitializer {
 			// A show has begun for this player (they are in its audience, or it is about them): it is the thing to look at, so
 			// their grimoire gets out of its way, with any box over it. Once, as it begins: they can open it again while it
 			// plays. (Only a player is ever in a show.)
-			boolean inAShow = ClientState.inAShow();
+			boolean watching = ShowLens.watching(client);
 			Screen open = client.gui.screen();
-			if (inAShow && !wasInAShow && (open instanceof GrimoireScreen || open instanceof BoxScreen)) {
+			if (watching && !wasWatching && (open instanceof GrimoireScreen || open instanceof BoxScreen)) {
 				client.setScreenAndShow(null);
 			}
-			wasInAShow = inAShow;
+			wasWatching = watching;
+			// (What is put before them waits for one that is still to begin, too.)
+			boolean inAShow = ClientState.inAShow();
 			NightCardsScreen.tick(client, inAShow);
 		});
 

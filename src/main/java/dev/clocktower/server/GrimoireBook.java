@@ -41,7 +41,7 @@ final class GrimoireBook extends Show {
 	private int leafNumber;
 
 	GrimoireBook(CircleStage stage) {
-		super(stage, 0);
+		super(stage);
 	}
 
 	/** From {@code tick} it comes up out of the floor, shut, standing on its spine: dust where it breaks the floor, and a hum as it rises. */

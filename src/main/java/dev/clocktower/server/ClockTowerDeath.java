@@ -56,8 +56,8 @@ final class ClockTowerDeath extends NightDeath {
 	private static final HandPiece HOUR = new HandPiece("hour", Quat.NONE, new double[3], new double[] {-0.03, -0.08, -0.03},
 		new double[] {0.06, HOUR_HAND + 0.08, 0.06});
 
-	ClockTowerDeath(CircleStage stage, int delay) {
-		super(stage, delay, CLOCK_STAB + 8);
+	ClockTowerDeath(CircleStage stage) {
+		super(stage, CLOCK_STAB + 8);
 	}
 
 	@Override

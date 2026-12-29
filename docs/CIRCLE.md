@@ -25,15 +25,14 @@ stays there for the next games, whoever runs them. Press it again to move the ci
   Traveller, a substitute, someone taking an empty seat) is taken to their seat at once, or when the show is over if the
   seat's player was watching one; when that adds a seat, or the settings change the circle's size, the circle is laid
   again and whoever was sitting sits down again in their new cushion.
-- In the middle lies a clock on the floor: a netherite hub, a long golden hand and a grey one nearly as long, drawn
-  by the mod (pictures in its assets). The whole clock is in proportion to the circle: a bigger circle has broader
-  hands and a bigger hub. **While nobody is nominated it ticks like any clock**, a step a second. When someone is
-  nominated, both hands go round clockwise to their places: the grey one to the nominator, the golden one to the
-  nominee. After the vote they tick on from there. Players need the client mod or the animation pack to see the drawn
-  clock; with `"clock": {"drawn": false}` it's made of gold, iron and netherite blocks instead, which everyone sees. A text above shows the day, the
-  timer, the nominee or the vote count. While a show plays (an execution at the centre, a death in the night, a
-  revival, the end of the game), the clock and its text are out of sight; they come back when the last show playing
-  is over.
+- In the middle lies a clock on the floor: a netherite hub, a long golden hand and a grey one nearly as long, drawn by
+  the mod (pictures in its assets). The whole clock is in proportion to the circle: a bigger circle has broader hands
+  and a bigger hub. **While nobody is nominated it ticks like any clock**, a step a second. When someone is nominated,
+  both hands go round clockwise to their places: the grey one to the nominator, the golden one to the nominee. After the
+  vote they tick on from there. Players need the client mod or the animation pack to see the drawn clock; with `"clock":
+  {"drawn": false}` it's made of gold, iron and netherite blocks instead, which everyone sees. A text above shows the
+  day, the timer, the nominee or the vote count. While a show plays (an execution at the centre, a death in the night, a
+  revival, the end of the game), the clock and its text are out of sight; they come back when it is over.
 - **Everyone watches a show as a spectator** (an execution, a death in the night, a revival, the end of the game): they
   see it through the show's own camera, close by and in front of it, and can fly off and look from anywhere else. A
   **stand-in** with their skin sits in their chair meanwhile, so the circle never looks empty. As the show ends they are

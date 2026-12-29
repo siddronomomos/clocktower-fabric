@@ -15,22 +15,19 @@ final class Revival extends Show {
 	static final int REVIVE_END = 104;
 	static final int REVIVE_BACK = 60;
 
-	/** At dawn, one revival starts this long after the one before: once that has ended, and a moment has passed. */
-	static final int EVERY = REVIVE_END + 8;
-
 	/** Every prop of a revival has this tag, plus one for that revival. */
 	static final String REVIVE = "ct_revive";
 
 	/** A revived player, alive in their seat again. */
 	static final String BODY_REVIVED = "ct.body.revived";
 
-	/** A revival that begins {@code delay} ticks from now. */
-	Revival(CircleStage stage, int delay) {
-		super(stage, delay);
+	Revival(CircleStage stage) {
+		super(stage);
 	}
 
 	/** Shows the revival at the player's seat. */
-	void play(SeatView seat) {
+	void play(Playing playing) {
+		SeatView seat = playing.about();
 		Spot s = spot(seat);
 		if (s == null || !stage.settings().executionAnimation()) {
 			return;
@@ -45,8 +42,7 @@ final class Revival extends Show {
 		float in = s.facingIn();
 		// Everyone sees it from inside the circle, a little above and to one side of the seat, the angel on the other.
 		Camera camera = new Camera(s.point(-3.9, -1.6, 2.4 + EYE), s.point(0.2, 0.5, 1.4));
-		// Their seat stays a dead player's until they sit in it again, alive.
-		Playing playing = watched(seat, camera, REVIVE_END, REVIVE_BACK);
+		watched(playing, camera);
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
 		clockOutOfSight();
 		List<String> start = new ArrayList<>();

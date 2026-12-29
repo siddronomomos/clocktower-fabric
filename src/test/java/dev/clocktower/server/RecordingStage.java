@@ -127,8 +127,8 @@ final class RecordingStage implements Stage {
 	}
 
 	@Override
-	public boolean executionUnseen() {
-		return stage.executionUnseen();
+	public boolean outcomeUnseen() {
+		return stage.outcomeUnseen();
 	}
 
 	@Override

@@ -13,6 +13,10 @@ import java.util.function.Consumer;
  * tick twice.
  */
 final class Commands extends AbstractList<String> implements Consumer<String> {
+	/** Of last night's shows each begins a moment after the one before is over: so long after a death in the night began, or a revival. */
+	static final int NEXT_DEATH = NightDeath.NIGHT_END + CircleStage.BETWEEN_SHOWS;
+	static final int NEXT_REVIVAL = Revival.REVIVE_END + CircleStage.BETWEEN_SHOWS;
+
 	/** The tags of the clock in the middle of the circle: its two hands, their hub, and the words over them. */
 	static final List<String> CLOCK_PARTS = List.of("ct_hand", "ct_hour", "ct_hub", "ct_centre");
 

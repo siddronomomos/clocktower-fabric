@@ -126,7 +126,7 @@ class FourthPlayTestTest {
 		assertTrue(chat.received(p(1).id(), "Player2 died last night."));
 		// Their seat turns in the death's show, not before: it keeps its look until the reaper strikes.
 		assertTrue(commands.matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "not yet: " + commands.matching("ct_cushion,tag=ct_s" + seat));
-		ticks(45 + NightDeath.EVERY);
+		ticks(45 + Commands.NEXT_DEATH);
 		assertFalse(commands.matching("ct_cushion,tag=ct_s" + seat).isEmpty(), "the show turns their cushion");
 	}
 
@@ -172,7 +172,7 @@ class FourthPlayTestTest {
 		ticks(45);
 		assertFalse(commands.matching("\"ct_night_" + seatOf(5) + "\"").isEmpty(), "the death is shown first");
 		assertTrue(commands.matching("\"ct_revive_" + seat + "\"").isEmpty(), "the revival waits for it");
-		ticks(NightDeath.EVERY);
+		ticks(Commands.NEXT_DEATH);
 		assertFalse(commands.matching("\"ct_revive_" + seat + "\"").isEmpty(), "then they are seen coming back");
 		assertEquals(List.of("Player2"), chat.lastState(host.id()).nightRevivals());
 	}

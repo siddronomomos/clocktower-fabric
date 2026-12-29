@@ -2,7 +2,6 @@ package dev.clocktower.server;
 
 import dev.clocktower.server.CircleStage.Playing;
 import dev.clocktower.server.Stage.SeatView;
-import java.util.List;
 
 /**
  * A death in the night, shown at dawn at the dead player's seat in one of the {@link NightDeathStyle styles}. Everyone
@@ -14,46 +13,27 @@ abstract class NightDeath extends Show {
 	/** When a death in the night has finished and its props are gone. */
 	static final int NIGHT_END = 92;
 
-	/** One death in the night starts this long after the one before: once that has ended, and a moment has passed. */
-	static final int EVERY = NIGHT_END + 8;
-
 	/** A pause after dawn breaks (or after the town is back in the square), before the first of last night's shows. */
 	static final int DAWN_PAUSE = 40;
-
-	/**
-	 * Last night, at the seats: each death in its style, one after another, then each player who came back to life,
-	 * after a pause or at once (see {@link Stage.Scene.LastNight}).
-	 */
-	static void lastNight(CircleStage stage, List<Stage.Died> deaths, List<SeatView> revivals, boolean afterAPause) {
-		int at = afterAPause ? DAWN_PAUSE : 0;
-		for (Stage.Died died : deaths) {
-			of(stage, died.style(), at).play(died.seat());
-			at += EVERY;
-		}
-		for (SeatView seat : revivals) {
-			new Revival(stage, at).play(seat);
-			at += Revival.EVERY;
-		}
-	}
 
 	/** Every prop of a death in the night has this tag, plus one for that death. */
 	static final String NIGHT = "ct_night";
 
 	/** The tick at which the player is seen to die: their seat keeps its look until then. */
-	private final int kills;
+	final int kills;
 
-	/** A death in the night in a style, yet to be played: it begins {@code delay} ticks from now. */
-	static NightDeath of(CircleStage stage, NightDeathStyle style, int delay) {
+	/** A death in the night in a style, yet to be played. */
+	static NightDeath of(CircleStage stage, NightDeathStyle style) {
 		return switch (style) {
-			case REAPER -> new ReaperDeath(stage, delay);
-			case CROWS -> new CrowsDeath(stage, delay);
-			case GHOST -> new GhostDeath(stage, delay);
-			case CLOCK -> new ClockTowerDeath(stage, delay);
+			case REAPER -> new ReaperDeath(stage);
+			case CROWS -> new CrowsDeath(stage);
+			case GHOST -> new GhostDeath(stage);
+			case CLOCK -> new ClockTowerDeath(stage);
 		};
 	}
 
-	NightDeath(CircleStage stage, int delay, int kills) {
-		super(stage, delay);
+	NightDeath(CircleStage stage, int kills) {
+		super(stage);
 		this.kills = kills;
 	}
 
@@ -64,14 +44,15 @@ abstract class NightDeath extends Show {
 	abstract void scene(Spot s, SeatView seat, String tag, String body);
 
 	/** Shows the death at the player's seat. */
-	void play(SeatView seat) {
+	void play(Playing playing) {
+		SeatView seat = playing.about();
 		Spot s = spot(seat);
 		if (s == null) {
 			return;
 		}
 		String tag = NIGHT + "_" + seat.seatId();
 		String body = tag + "_body";
-		Playing playing = watched(seat, camera(s), NIGHT_END, kills);
+		watched(playing, camera(s));
 		// The voting clock and the words over the middle are out of the picture, and the name over the seat.
 		clockOutOfSight();
 		at(0, seatLabel(seat, false));

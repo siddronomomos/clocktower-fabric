@@ -2794,7 +2794,7 @@ public final class Controller {
 	private boolean townSeesMore() {
 		Game game = session.game;
 		Phase before = game.publicPhase();
-		boolean more = game.townWatches(stage.executionUnseen());
+		boolean more = game.townWatches(stage.outcomeUnseen());
 		if (!game.townIsWatching()) {
 			session.day.changeSeen();
 			session.messages.changeSeen();

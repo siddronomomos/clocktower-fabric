@@ -13,8 +13,8 @@ final class CrowsDeath extends NightDeath {
 	/** The stand-in's clip: it sits in its seat. */
 	static final String BODY_NIGHT_CROWS = "ct.body.night.crows";
 
-	CrowsDeath(CircleStage stage, int delay) {
-		super(stage, delay, CROWS_KILL);
+	CrowsDeath(CircleStage stage) {
+		super(stage, CROWS_KILL);
 	}
 
 	@Override

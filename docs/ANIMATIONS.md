@@ -169,13 +169,14 @@ screen, between the stand-ins in the seats beside the camera. So with the mod, w
 narrows to 70, over half a second, and widens back to your own setting when the show is over. (Players without the
 mod see the shows with their own field of view.)
 
-A **stand-in** with their skin sits in each of their chairs meanwhile, so the circle never looks empty; the chair of
-the player the show is about is left to the show's own figure of them. While a show is about a player, the name over
-their seat is out of sight, and the seat keeps the look it had until they are seen to die or be spared: no cushion
-turns grey or stops glowing before the blow falls. When the show is over the stand-ins go and everyone sits down again, in the game mode they
-had. Shows that overlap are watched as one. Nobody who is at home (after *Everyone home*) is fetched to watch what
-happens in the square but the player the show is about, who watches it alone, then goes home again (or sits down, if
-their seat has no home spot). The end of the game is for everyone: they are all brought back to their seats for it.
+A **stand-in** with their skin sits in each of their chairs meanwhile, so the circle never looks empty; the chair of the
+player the show is about is left to the show's own figure of them. While a show is about a player, the name over their
+seat is out of sight, and the seat keeps the look it had until they are seen to die or be spared: no cushion turns grey
+or stops glowing before the blow falls. **There is one show at a time**: whatever is asked for while one plays begins a
+moment after it is over, and everyone stays for it. (The town is told of all of it together, once it has seen the last:
+of a revival, as its show begins.) Nobody who is at home (after *Everyone home*) is fetched to watch what happens in the
+square but the player the show is about, who watches it alone, then goes home again (or sits down, if their seat has no
+home spot). The end of the game is for everyone: they are all brought back to their seats for it.
 
 ## The execution styles
 
@@ -280,8 +281,8 @@ model named `ct.angel`. The show plays when `"execution": {"animation": true}` (
 
 ## The end of the game: the grimoire's reveal
 
-The end works as it does in the app, in the world, and grander. When the Storyteller says who won (*Reveal
-Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that show ends:
+The end works as it does in the app, in the world, and grander. When the Storyteller says who won (*Reveal Grimoire*, or
+*Confirm win*), or, if something is being shown then (an execution, last night's deaths), as the last of it ends:
 
 - everyone becomes a spectator, free to fly round, with a stand-in in each chair, until the game is closed. Whoever is
   at home is brought to their seat for it (and out of their home's voice group). They watch from a step into the
@@ -305,17 +306,17 @@ Grimoire*, or *Confirm win*), or, if an execution is being shown then, as that s
   [the curtain call](#the-curtain-call));
 - the reveal's *Cancel* takes the ending back: everything of it goes from the square, everyone sits down again, and
   the game goes on. It does so until the Storyteller turns a token over or shows who won, even if that click still
-  waits for an execution to end. Taken back while all of it still waits for one, the execution is shown to its end and
-  the town never learns that the game was over;
+  waits for a show to end. Taken back while all of it still waits for one, that show goes on to its end and the town
+  never learns that the game was over;
 - *Close* (the reveal's third button from then on) clears it all away and gives everyone their game mode back. It
   reveals nobody more: whoever wasn't revealed stays hidden, and nobody's character is ever written in the chat.
 
-**An execution is watched to its end first.** While one is being shown, nothing of the end of the game is in the
-square or across the screens: it all begins as the execution's show ends. Nobody is taken from the execution before
-it is over, and the book doesn't come up through it. What the Storyteller clicks meanwhile waits with it, and then
-for the book and the tokens, as above. Only the Storyteller knows until then that the game is over: their grimoire
-turns to the reveal at once, while the players' go on with the day (and its timer with it, once the blow has been
-seen), and *The game has ended.* is in the chat as the reveal begins, not at the blow.
+**Whatever is being shown is watched to its end first**, an execution above all. Until then nothing of the end of the
+game is in the square or across the screens: it all begins as the last show ends. Nobody is taken from it before it is
+over, and the book doesn't come up through it. What the Storyteller clicks meanwhile waits with it, and then for the
+book and the tokens, as above. Only the Storyteller knows until then that the game is over: their grimoire turns to the
+reveal at once, while the players' go on with the day (and its timer with it, once the blow has been seen), and *The
+game has ended.* is in the chat as the reveal begins, not at the blow.
 
 ### A reveal
 

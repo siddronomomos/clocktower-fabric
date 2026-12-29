@@ -3,18 +3,22 @@ package dev.clocktower.server;
 import static dev.clocktower.server.Commands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.clocktower.action.SettingsChange;
 import dev.clocktower.server.Stage.Died;
 import dev.clocktower.server.Stage.Scene;
 import dev.clocktower.server.Stage.SeatView;
 import dev.clocktower.server.Stage.View;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -257,10 +261,12 @@ class ShowsPlayingTest {
 	void revivedThenSparedAtOnceTheSeatTakesItsLookOnceBothHaveBeenSeen() {
 		place(PLACED, seats(2));
 		tickUntil(3);
-		handOver(seats(), new Scene.Revived(seat(2, true)), new Scene.Executed(seat(2, true), false, ExecutionStyle.AXE));
+		handOver(seats(), new Scene.Revived(seat(2, true)));
+		handOver(seats(), new Scene.Executed(seat(2, true), false, ExecutionStyle.AXE));
 		int back = handedOver + Revival.REVIVE_BACK;
-		int stroke = handedOver + Execution.AXE_CHOP;
-		int end = handedOver + Execution.END;
+		int second = handedOver + Revival.REVIVE_END + CircleStage.BETWEEN_SHOWS;
+		int stroke = second + Execution.AXE_CHOP;
+		int end = second + Execution.END;
 		commands.clear();
 		tickUntil(back);
 		assertTrue(circle.keepsLook(2), "the revival has brought them back, but the axe hasn't fallen");
@@ -316,11 +322,11 @@ class ShowsPlayingTest {
 		int first = handedOver;
 		tickUntil(first + 40);
 		handOver(seats(2, 3), executed(3, ExecutionStyle.AXE));
-		int second = handedOver;
-		tickUntil(second);
-		assertEquals(List.of(), commands.matching(whisked(CircleStage.standInTag(3))), "Player3 still watches the first show");
+		int second = first + Execution.END + CircleStage.BETWEEN_SHOWS;
+		tickUntil(second - 1);
+		assertEquals(List.of(), commands.matching(whisked(CircleStage.standInTag(3))), "Player3 watches the first show, and waits for theirs");
 		tickUntil(second + Execution.END + CircleStage.UNSEEN);
-		assertEquals(second + 1, commands.firstTick(whisked(CircleStage.standInTag(3))), "the second show's figure takes seat 3");
+		assertEquals(second, commands.firstTick(whisked(CircleStage.standInTag(3))), "the second show's figure takes seat 3");
 		assertEquals(first + Execution.END, commands.firstTick(standInSummoned(2)), "Player2 watches the second show once theirs is over");
 		assertEquals(second + Execution.END + CircleStage.UNSEEN, commands.firstTick(whisked(CircleStage.standInTag(1))), "Player1 watched both");
 	}
@@ -346,11 +352,12 @@ class ShowsPlayingTest {
 	}
 
 	@Test
-	void twoExecutionsHandedOverTogetherSeatEveryoneOnceWhenBothAreOver() {
+	void twoExecutionsAtOnceSeatEveryoneOnceWhenBothAreOver() {
 		place(PLACED, seats());
 		tickUntil(3);
-		handOver(seats(2, 3), executed(2, ExecutionStyle.AXE), executed(3, ExecutionStyle.GUILLOTINE));
-		int end = handedOver + Execution.END;
+		handOver(seats(2, 3), executed(2, ExecutionStyle.AXE));
+		handOver(seats(2, 3), executed(3, ExecutionStyle.GUILLOTINE));
+		int end = handedOver + Execution.END + CircleStage.BETWEEN_SHOWS + Execution.END;
 		tickUntil(end - 1);
 		assertEquals(List.of(), seated(), "nobody before both are over");
 		tickUntil(end + CircleStage.UNSEEN);
@@ -404,20 +411,19 @@ class ShowsPlayingTest {
 	}
 
 	@Test
-	void eachOfLastNightsDeathsHidesTheClockFromWhenItBeginsUntilItIsOver() {
+	void lastNightsDeathsHideTheClockFromWhenTheFirstBeginsUntilTheLastIsOver() {
 		place(PLACED, seats());
 		tickUntil(3);
 		handOver(seats(3, 5), new Scene.LastNight(List.of(new Stage.Died(seat(3, false), NightDeathStyle.REAPER),
 			new Stage.Died(seat(5, false), NightDeathStyle.REAPER)), List.of(), false));
-		int second = handedOver + NightDeath.EVERY;
+		int second = handedOver + Commands.NEXT_DEATH;
 		commands.clear();
-		tickUntil(handedOver + NightDeath.NIGHT_END);
+		tickUntil(second);
 		assertEquals(handedOver + 1, commands.firstTick(CLOCK_HIDDEN), "the first death begins");
-		assertEquals(handedOver + NightDeath.NIGHT_END, commands.firstTick(CLOCK_BACK), "and is over");
-		commands.clear();
-		tickUntil(second + NightDeath.NIGHT_END);
-		assertEquals(second, commands.firstTick(CLOCK_HIDDEN), "the second begins");
-		assertEquals(second + NightDeath.NIGHT_END, commands.firstTick(CLOCK_BACK), "and is over");
+		assertEquals(List.of(), commands.matching(CLOCK_BACK), "nor does it come back for the moment between the two");
+		tickUntil(second + NightDeath.NIGHT_END + 20);
+		assertEquals(second + NightDeath.NIGHT_END, commands.firstTick(CLOCK_BACK), "both are over");
+		assertEquals(1, commands.matching(CLOCK_BACK).size());
 	}
 
 	@Test
@@ -426,7 +432,7 @@ class ShowsPlayingTest {
 		tickUntil(3);
 		handOver(seats(3, 5), new Scene.LastNight(List.of(new Stage.Died(seat(3, false), NightDeathStyle.REAPER),
 			new Stage.Died(seat(5, false), NightDeathStyle.REAPER)), List.of(), false));
-		int second = handedOver + NightDeath.EVERY;
+		int second = handedOver + Commands.NEXT_DEATH;
 		tickUntil(second + NightDeath.NIGHT_END);
 		assertEquals(handedOver + 1, commands.firstTick(nameOver(3, false)), "the first death begins");
 		assertEquals(handedOver + NightDeath.NIGHT_END, commands.firstTick(nameOver(3, true)),
@@ -442,7 +448,7 @@ class ShowsPlayingTest {
 		handOver(seats(3, 5), new Scene.LastNight(List.of(new Stage.Died(seat(3, false), NightDeathStyle.REAPER),
 			new Stage.Died(seat(5, false), NightDeathStyle.REAPER)), List.of(), true));
 		int first = handedOver + NightDeath.DAWN_PAUSE;
-		int second = first + NightDeath.EVERY;
+		int second = first + Commands.NEXT_DEATH;
 		commands.clear();
 		assertTrue(stage.inAShow(1), "in both from the moment they are handed over");
 		tickUntil(first - 1);
@@ -528,14 +534,15 @@ class ShowsPlayingTest {
 		place(PLACED, seats());
 		tickUntil(3);
 		handOver(seats(2), executed(2, ExecutionStyle.AXE));
-		tickUntil(handedOver + 40);
+		int first = handedOver;
+		tickUntil(first + 40);
 		// A substitute takes seat 5 while the first execution plays; then the second is handed over.
 		UUID substitute = new UUID(0, 50);
 		List<SeatView> substituted = new ArrayList<>(seats(2, 3));
 		substituted.set(4, new SeatView(5, substitute, "Substitute", true, true, false, false, null));
 		handOver(substituted, executed(3, ExecutionStyle.AXE));
 		commands.clear();
-		tickUntil(handedOver + Execution.END + 1);
+		tickUntil(first + Execution.END + CircleStage.BETWEEN_SHOWS + Execution.END + 1);
 		assertEquals(1, commands.seating(substitute).size(), "whoever the second show found in the seat sits down in it");
 		assertEquals(List.of(), commands.seating(player(5)), "not whoever the first show found there");
 	}
@@ -628,7 +635,78 @@ class ShowsPlayingTest {
 		}
 	}
 
-	/** Whoever takes a seat while a show plays isn't in it: they sit there, and the stand-in in it makes room. */
+	/** One show at a time: whatever is asked for while one plays begins a moment after it is over, and everyone stays for it. */
+	@Test
+	void aShowAskedForDuringAnotherBeginsOnceThatIsOver() {
+		for (Kind first : kinds()) {
+			play(PLACED, first.seats(), first.scene());
+			int lasts = tickUntilItIsOver() - handedOver;
+			for (Kind second : kinds()) {
+				for (int moment : new int[] {0, 1, lasts / 2, lasts - 1}) {
+					String when = second.name() + ", asked for " + moment + " ticks into " + first.name();
+					play(PLACED, first.seats(), first.scene());
+					int over = handedOver + lasts;
+					tickUntil(handedOver + moment);
+					handOver(second.seats(), second.scene());
+					commands.clear();
+					tickUntil(over);
+					assertEquals(over, commands.firstTick("kill @e[tag=" + first.things() + "]"), when);
+					assertEquals(List.of(), seated(), when + ": nobody gets up in between");
+					commands.clear();
+					tickUntil(over + CircleStage.BETWEEN_SHOWS - 1);
+					assertEquals(List.of(), commands.stream().filter(command -> command.contains("summon") && !command.contains("\"" + Show.STAND_IN + "\"")).toList(), when);
+					tickUntil(over + CircleStage.BETWEEN_SHOWS);
+					assertEquals(7, IntStream.rangeClosed(1, 7).filter(id -> commands.matching("execute as " + player(id) + " run tp").size()
+						+ commands.matching("run tp " + player(id) + " ").size() + commands.matching(spectator(id)).size() > 0).count(), when + ": everyone is put where it is seen from");
+					int end = tickUntilItIsOver();
+					assertEquals(end, commands.firstTick("kill @e[tag=" + second.things() + "]"), when);
+					assertEquals(sitting(seats()), stage.square().sitting(), when);
+					tickUntil(end + CircleStage.UNSEEN);
+					assertEquals(justThem(seats()), stage.square(), when);
+				}
+			}
+		}
+	}
+
+	/** Dawn comes as the execution at dusk is over, and last night's deaths are shown after a pause: nobody is missing from their chair until then. */
+	@Test
+	void noChairIsEmptyInThePauseBeforeAShow() {
+		for (int moment : new int[] {-30, -10, -1, 0, 1, 2}) {
+			play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+			int over = handedOver + Execution.END;
+			tickUntil(over + moment);
+			handOver(seats(2, 3), new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.REAPER)), List.of(), true));
+			tickUntil(Math.max(handedOver, over));
+			while (commands.now() < handedOver + NightDeath.DAWN_PAUSE - 1) {
+				stage.tick();
+				RecordingStage.Square square = stage.square();
+				for (int id = 1; id <= 7; id++) {
+					boolean seen = square.sitting().containsKey(player(id)) && !square.spectators().contains(player(id));
+					assertTrue(seen || square.standIns().contains(id), "seat " + id + ", " + (commands.now() - over) + " ticks after it, handed over after " + moment);
+				}
+			}
+		}
+	}
+
+	/** Whoever leaves the game while a show waits its turn isn't taken to it any more, once a later one has the substitute in their seat. */
+	@Test
+	void whoeverIsSubstitutedWhileShowsWaitIsLeftAlone() {
+		SeatView substitute = new SeatView(5, new UUID(0, 50), "Substitute", true, true, false, false, null);
+		for (int about : new int[] {3, 5}) {
+			play(PLACED, seats(), executed(2, ExecutionStyle.AXE));
+			tickUntil(handedOver + 10);
+			handOver(seats(), executed(about, ExecutionStyle.AXE));
+			takes(substitute, with(seats(), substitute));
+			tickUntil(handedOver + 10);
+			handOver(with(seats(), substitute), executed(4, ExecutionStyle.AXE));
+			commands.clear();
+			tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+			assertEquals(List.of(), commands.matching(spectator(5)), "the second execution is of Player" + about);
+			assertEquals(justThem(with(seats(), substitute)), stage.square());
+		}
+	}
+
+	/** Whoever takes a seat while a show plays isn't in it: they sit there, and the stand-in in it makes room. In one still to begin they are. */
 	@Test
 	void whoeverTakesASeatDuringAShowSitsThereAlone() {
 		List<SeatView> seats = with(seats(2), empty(6));
@@ -640,6 +718,89 @@ class ShowsPlayingTest {
 		assertEquals(6, stage.square().sitting().get(player(6)));
 		tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
 		assertEquals(justThem(seats()), stage.square());
+
+		List<SeatView> dawn = with(seats(3), empty(6));
+		play(PLACED, dawn, new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.REAPER)), List.of(), true));
+		tickUntil(handedOver + 10);
+		takes(seat(6, true), with(dawn, seat(6, true)));
+		assertEquals(6, stage.square().sitting().get(player(6)));
+		tickUntil(handedOver + NightDeath.DAWN_PAUSE + 5);
+		assertTrue(stage.square().spectators().contains(player(6)), "they watch it with everyone");
+		assertTrue(stage.square().standIns().contains(6));
+		tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+		assertEquals(justThem(seats()), stage.square());
+	}
+
+	/** Sent home while a show is on, or about to begin: they go once, as it ends. Whoever has taken over a seat meanwhile goes at once. */
+	@Test
+	void whoeverIsSentHomeBeforeAShowGoesOnceItIsOver() {
+		Settings.Circle homes = PLACED.circle();
+		for (int i = 0; i < 7; i++) {
+			homes = homes.withHome(i, new Settings.Pos(40 + i * 3, 70, 12, 180f));
+		}
+		Settings settings = PLACED.withCircle(homes);
+		play(settings, seats(3), new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.REAPER)), List.of(), true));
+		tickUntil(handedOver + 10);
+		commands.clear();
+		stage.sendHome(seats(3));
+		int end = tickUntilItIsOver();
+		for (int id = 1; id <= 7; id++) {
+			assertEquals(1, commands.matching("tp " + player(id) + " " + (40 + (id - 1) * 3)).size(), "seat " + id);
+			assertEquals(end, commands.firstTick("tp " + player(id) + " " + (40 + (id - 1) * 3)), "seat " + id);
+		}
+
+		play(settings, seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		SeatView substitute = new SeatView(4, new UUID(0, 40), "Substitute", true, true, false, false, null);
+		takes(substitute, with(seats(2), substitute));
+		commands.clear();
+		stage.sendHome(with(seats(2), substitute));
+		assertEquals(1, commands.matching("tp " + substitute.player() + " 49").size());
+		tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+		assertEquals(1, commands.matching("tp " + substitute.player() + " ").size());
+	}
+
+	/** Back in the middle of the show after the one they dropped out of: they watch it from where everyone does. */
+	@Test
+	void whoeverIsBackDuringTheNextShowWatchesItFromItsCamera() {
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		int second = handedOver + Execution.END + CircleStage.BETWEEN_SHOWS;
+		changed(with(seats(2), empty(4)));
+		handOver(with(seats(2), empty(4)), new Scene.Revived(seat(6, true)));
+		tickUntil(second + 10);
+		String put = Show.FOR_A_SHOW + "in minecraft:overworld anchored eyes run tp @s ";
+		String camera = commands.matching("execute as " + player(1) + " " + put).getLast();
+		commands.clear();
+		stage.playerJoined(player(4));
+		assertEquals(List.of(camera.replace(player(1).toString(), player(4).toString())), commands.matching("execute as " + player(4) + " " + put));
+		changed(seats(2));
+		tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+		assertEquals(4, stage.square().sitting().get(player(4)));
+	}
+
+	/** Whoever is back from being offline during a show watches the next one, their own death too: nobody has two bodies in their chair, or keeps one. */
+	@Test
+	void whoeverIsBackBetweenTwoShowsIsInTheSecond() {
+		for (int gone : new int[] {4, 5}) {
+			for (int back : new int[] {10, NightDeath.NIGHT_END - 1, NightDeath.NIGHT_END + 3}) {
+				String when = "Player" + gone + " back after " + back;
+				List<SeatView> dawn = seats(3, 5);
+				SeatView offline = new SeatView(gone, null, "Player" + gone, gone != 5, true, false, false, null);
+				play(PLACED, with(dawn, offline), new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.REAPER),
+					new Died(offline.alive() ? seat(5, false) : offline, NightDeathStyle.GHOST)), List.of(), false));
+				int second = handedOver + Commands.NEXT_DEATH;
+				tickUntil(handedOver + back);
+				stage.playerJoined(player(gone));
+				changed(dawn);
+				tickUntil(second + GhostDeath.GHOST_SLUMP);
+				assertEquals(second, commands.firstTick(spectator(gone)), when);
+				assertEquals(gone != 5, stage.square().standIns().contains(gone), when + ": a stand-in, unless the show has its own figure of them");
+				assertFalse(stage.square().standIns().contains(5), when);
+				tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+				assertEquals(justThem(dawn), stage.square(), when);
+			}
+		}
 	}
 
 	/** Whoever is back in the middle of a show finds a stand-in in their chair: they are put on it once that has gone. */
@@ -656,6 +817,120 @@ class ShowsPlayingTest {
 		stage.keepSeated(seats(2));
 		tickUntil(over + CircleStage.UNSEEN);
 		assertEquals(justThem(seats(2)), stage.square());
+
+		play(PLACED, with(seats(2), offline), executed(2, ExecutionStyle.AXE));
+		over = handedOver + Execution.END;
+		tickUntil(handedOver + 20);
+		handOver(with(seats(2), offline), new Scene.Revived(seat(6, true)));
+		stage.playerJoined(player(4));
+		changed(seats(2));
+		tickUntil(over + 2);
+		stage.keepSeated(seats(2));
+		assertEquals(Map.of(), stage.square().sitting(), "nor between two shows");
+	}
+
+	/** A show is worked out as its turn comes: where the seats are by then, and who is in them. */
+	@Test
+	void aShowThatWaitsIsPlayedWhereTheCircleIsByThen() {
+		String light = "\"ct_revive_6_light\"";
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		handOver(seats(2), new Scene.Revived(seat(6, true)));
+		String there = summoned(light, () -> tickUntilItIsOver());
+
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		handOver(seats(2), new Scene.Revived(seat(6, true)));
+		Settings elsewhere = PLACED.withCircle(PLACED.circle().at("minecraft:overworld", 30, 64, 30));
+		stage.settingsChanged(elsewhere);
+		String moved = summoned(light, () -> tickUntilItIsOver());
+		assertNotEquals(there, moved);
+
+		play(elsewhere, seats(2), new Scene.Revived(seat(6, true)));
+		assertEquals(summoned(light, () -> tickUntilItIsOver()), moved, "as in one asked for in the circle that is there now");
+
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		handOver(seats(2), new Scene.Revived(seat(6, true)));
+		SeatView substitute = new SeatView(6, new UUID(0, 60), "Substitute", true, true, false, false, null);
+		takes(substitute, with(seats(2), substitute));
+		tickUntilItIsOver();
+		String back = commands.matching("CustomName:\"" + Revival.BODY_REVIVED + "\"").getFirst();
+		assertTrue(back.contains("name:\"Substitute\""), back);
+	}
+
+	/** Where the first thing with this tag was put while this happened. */
+	private String summoned(String tag, Runnable happens) {
+		happens.run();
+		return commands.stream().filter(command -> command.contains(" summon ") && command.contains(tag)).map(command -> command.substring(0, command.indexOf('{')))
+			.findFirst().orElseThrow();
+	}
+
+	/** Asked for while everyone is at home, and they are called back before its turn: they all watch it. Sent home meanwhile, they stay for it. */
+	@Test
+	void whoWatchesAShowThatWaitsGoesByWhereEveryoneIsByThen() {
+		for (boolean calledBack : new boolean[] {true, false}) {
+			place(PLACED, seats());
+			tickUntil(3);
+			if (calledBack) {
+				stage.sendHome(seats());
+			}
+			handOver(seats(2), executed(2, ExecutionStyle.AXE));
+			tickUntil(handedOver + 20);
+			handOver(seats(2), new Scene.Revived(seat(6, true)));
+			assertEquals(!calledBack, stage.inAShow(4));
+			if (calledBack) {
+				stage.seatEveryone(seats(2));
+			} else {
+				stage.sendHome(seats(2));
+			}
+			assertTrue(stage.inAShow(4));
+			tickUntil(handedOver - 20 + Execution.END + CircleStage.BETWEEN_SHOWS + 1);
+			for (int id = 1; id <= 7; id++) {
+				assertTrue(stage.square().spectators().contains(player(id)), "seat " + id + (calledBack ? ", called back" : ", sent home"));
+			}
+		}
+	}
+
+	/** A Traveller who leaves before their revival has its turn: there is nothing to show, and nobody is kept for it. */
+	@Test
+	void aShowOfSomebodyWhoHasGoneByThenIsOverAtOnce() {
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		int over = handedOver + Execution.END;
+		tickUntil(handedOver + 20);
+		handOver(seats(2), new Scene.Revived(seat(6, true)));
+		List<SeatView> left = seats(2).stream().filter(seat -> seat.seatId() != 6).toList();
+		changed(left);
+		commands.clear();
+		tickUntil(over + CircleStage.BETWEEN_SHOWS + CircleStage.UNSEEN);
+		assertEquals(List.of(), commands.matching("ct_revive_6"));
+		assertEquals(justThem(left), stage.square());
+		assertTrue(IntStream.rangeClosed(1, 7).noneMatch(stage::inAShow));
+	}
+
+	/** Nor is anyone kept while nothing plays, though a third show is still to come at its time; and the name over the seat isn't lost with the show that never was. */
+	@Test
+	void nobodyHangsInTheAirWhileThereIsNothingToSee() {
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		int over = handedOver + Execution.END;
+		tickUntil(handedOver + 20);
+		handOver(seats(2), new Scene.Revived(seat(6, true)));
+		handOver(seats(2), executed(3, ExecutionStyle.AXE));
+		int third = over + CircleStage.BETWEEN_SHOWS + Revival.REVIVE_END + CircleStage.BETWEEN_SHOWS;
+		List<SeatView> left = seats(2).stream().filter(seat -> seat.seatId() != 6).toList();
+		changed(left);
+		tickUntil(over + CircleStage.BETWEEN_SHOWS + CircleStage.UNSEEN);
+		assertEquals(justThem(left), stage.square());
+		tickUntil(third);
+		assertTrue(stage.square().spectators().contains(player(1)));
+
+		play(PLACED, seats(2), executed(2, ExecutionStyle.AXE));
+		tickUntil(handedOver + 20);
+		handOver(seats(2), new Scene.Revived(seat(2, true)));
+		stage.settingsChanged(PLACED.with(new SettingsChange(new SettingsChange.Execution(false, null)), new ArrayList<>()));
+		commands.clear();
+		tickUntil(handedOver - 20 + Execution.END + CircleStage.BETWEEN_SHOWS);
+		assertEquals(1, commands.matching(nameOver(2, true)).size());
 	}
 
 	/** Whoever leaves the server gets up first: Minecraft would take along what they sit on. Whatever a show is still to tell of them makes no difference. */
@@ -701,6 +976,54 @@ class ShowsPlayingTest {
 		return new SeatView(id, null, "Seat " + id, true, true, false, false, null);
 	}
 
+	/** What else can happen to a circle with these seats, as the controller tells the stage of it; each gives the seats that are sat in after it. */
+	private Map<String, Supplier<List<SeatView>>> whateverElse(Settings settings, List<SeatView> seats) {
+		Map<String, Supplier<List<SeatView>>> happens = new LinkedHashMap<>();
+		happens.put("Player2 is out of the game", () -> changed(with(seats, empty(2))));
+		happens.put("Player4 is out of the game", () -> changed(with(seats, empty(4))));
+		SeatView substitute = new SeatView(4, new UUID(0, 40), "Substitute", true, true, false, false, null);
+		happens.put("a substitute has Player4's seat", () -> takes(substitute, with(seats, substitute)));
+		happens.put("Player6 takes the empty seat", () -> takes(seat(6, true), with(seats, seat(6, true))));
+		happens.put("Player8 joins, with a seat more", () -> takes(seat(8, true), Stream.concat(seats.stream(), Stream.of(seat(8, true))).toList()));
+		happens.put("Player5 leaves, seat and all", () -> changed(seats.stream().filter(seat -> seat.seatId() != 5).toList()));
+		happens.put("the circle is laid somewhere else", () -> {
+			stage.settingsChanged(settings.withCircle(settings.circle().at("minecraft:overworld", 30, 64, 30)));
+			return sitDown(changed(seats));
+		});
+		happens.put("everyone goes home", () -> {
+			stage.sendHome(seats);
+			return List.of();
+		});
+		happens.put("everyone goes home, and is called back a tick later", () -> {
+			stage.sendHome(seats);
+			stage.tick();
+			return sitDown(seats);
+		});
+		happens.put("everyone is told to sit down", () -> sitDown(seats));
+		Map.of("Player3 is executed", executed(3, ExecutionStyle.AXE),
+			"day breaks, and Player3's death is shown after a pause", new Scene.LastNight(List.of(new Died(seat(3, false), NightDeathStyle.CLOCK)), List.of(), true))
+			.forEach((what, scene) -> happens.put(what, () -> {
+				handOver(seats, scene);
+				return seats;
+			}));
+		happens.put("Player3 is executed, and the game closed meanwhile", () -> {
+			handOver(seats, executed(3, ExecutionStyle.AXE));
+			return closed(40);
+		});
+		happens.put("the game is over, and closed later", () -> {
+			stage.revealBegins(seats, List.of());
+			return closed(40);
+		});
+		happens.put("the game is over, which is taken back", () -> {
+			stage.revealBegins(seats, List.of());
+			stage.tick();
+			handOver(seats, new Scene.EndingTakenBack(seats));
+			return seats;
+		});
+		happens.put("the game is closed", () -> closed(0));
+		return happens;
+	}
+
 	private List<SeatView> changed(List<SeatView> seats) {
 		stage.show(new View(seats, null, ""));
 		return seats;
@@ -716,6 +1039,37 @@ class ShowsPlayingTest {
 	private List<SeatView> sitDown(List<SeatView> seats) {
 		stage.seatEveryone(seats);
 		return seats;
+	}
+
+	/** The game is closed so many ticks from now: there is no seat any more. */
+	private List<SeatView> closed(int ticks) {
+		tickUntil(commands.now() + ticks);
+		stage.clear();
+		return List.of();
+	}
+
+	@Test
+	void whateverElseHappensAsAShowEndsNobodyIsLeftASpectatorAndNoStandInIsLeft() {
+		Settings.Circle homes = PLACED.circle();
+		for (int i = 0; i < 8; i++) {
+			homes = homes.withHome(i, new Settings.Pos(40 + i * 3, 70, 12, 180f));
+		}
+		Settings settings = PLACED.withCircle(homes);
+		for (Kind kind : kinds()) {
+			List<SeatView> seats = with(kind.seats(), empty(6));
+			play(settings, seats, kind.scene());
+			int lasts = tickUntilItIsOver() - handedOver;
+			whateverElse(settings, seats).forEach((what, happens) -> {
+				// From its last tick but one until everyone is seen again.
+				for (int moment = -1; moment < CircleStage.UNSEEN; moment++) {
+					play(settings, seats, kind.scene());
+					tickUntil(handedOver + lasts + moment);
+					List<SeatView> satIn = happens.get();
+					tickUntil(tickUntilItIsOver() + CircleStage.UNSEEN);
+					assertEquals(justThem(satIn), stage.square(), what + ", " + moment + " ticks after " + kind.name());
+				}
+			});
+		}
 	}
 
 	@Test
@@ -767,7 +1121,7 @@ class ShowsPlayingTest {
 		place(PLACED, seats(5));
 		tickUntil(3);
 		handOver(seats(3), new Scene.LastNight(List.of(new Stage.Died(seat(3, false), NightDeathStyle.REAPER)), List.of(seat(5, true)), false));
-		int revival = handedOver + NightDeath.EVERY;
+		int revival = handedOver + Commands.NEXT_DEATH;
 		commands.clear();
 		tickUntil(handedOver + 1);
 		assertInOrder(handedOver + 1, spectator(7), spectator(3), CLOCK_HIDDEN, nameOver(3, false));

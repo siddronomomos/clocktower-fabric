@@ -20,8 +20,8 @@ final class GhostDeath extends NightDeath {
 	 */
 	static final double SLUMP_OUT = 1.6;
 
-	GhostDeath(CircleStage stage, int delay) {
-		super(stage, delay, GHOST_SLUMP);
+	GhostDeath(CircleStage stage) {
+		super(stage, GHOST_SLUMP);
 	}
 
 	@Override

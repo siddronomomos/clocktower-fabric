@@ -118,7 +118,7 @@ public final class ClientState {
 		return seats.size() > 2 ? first + " +" + (seats.size() - 2) : first;
 	}
 
-	/** Whether the server has this player in a show now: in its audience, or as the one it is about. */
+	/** Whether the server has this player in a show, now or soon: in its audience, or as the one it is about. */
 	public static boolean inAShow() {
 		// (Only a player is ever in one. Someone outside the game has a "watching" of their own: that they follow it.)
 		return state instanceof Snapshot.Player player && player.watching();

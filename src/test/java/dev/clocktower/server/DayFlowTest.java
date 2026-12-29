@@ -49,8 +49,8 @@ class DayFlowTest {
 			}
 
 			@Override
-			public boolean executionUnseen() {
-				return circle.executionUnseen();
+			public boolean outcomeUnseen() {
+				return circle.outcomeUnseen();
 			}
 
 			@Override

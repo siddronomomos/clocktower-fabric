@@ -40,8 +40,6 @@ class Show {
 	static final String SKY_LIGHT = ",brightness:{sky:15,block:0}";
 
 	final CircleStage stage;
-	/** How many ticks from now the show begins: every tick given to {@link #at} counts from there. */
-	private final int startsAt;
 	/**
 	 * How far the show's whole scene is turned about the middle of the circle from the way it is written (a yaw, in
 	 * degrees). An execution's scene is written facing one way (the condemned looks south, or east), and is turned so
@@ -49,9 +47,8 @@ class Show {
 	 */
 	double turned;
 
-	Show(CircleStage stage, int startsAt) {
+	Show(CircleStage stage) {
 		this.stage = stage;
-		this.startsAt = startsAt;
 	}
 
 	// ================================================================ when and where
@@ -65,11 +62,11 @@ class Show {
 	}
 
 	void at(int tick, String... commands) {
-		stage.schedule(startsAt + tick, List.of(commands));
+		stage.schedule(tick, List.of(commands));
 	}
 
 	void at(int tick, List<String> commands) {
-		stage.schedule(startsAt + tick, commands);
+		stage.schedule(tick, commands);
 	}
 
 	/** The centre of the circle, {@code up} blocks above the floor, as "x y z". */
@@ -180,13 +177,11 @@ class Show {
 	// ================================================================ a show about one player
 
 	/**
-	 * Everyone watches the show from its camera until {@code ends}, as spectators, a stand-in in each of their seats; so
-	 * does the player it is about, whose figure is the show's own. The seat the show is about keeps its look until
-	 * {@code keepsLook}: when its player is seen to die, or to sit there alive again. The show playing, for
-	 * {@link CircleStage#over} at its end.
+	 * Everyone watches the show from its camera until it ends, as spectators, a stand-in in each of their seats; so does the
+	 * player it is about, whose figure is the show's own.
 	 */
-	Playing watched(SeatView seat, Camera camera, int ends, int keepsLook) {
-		return stage.begins(seat, startsAt, startsAt + ends, startsAt + keepsLook, watcher -> toCamera(watcher, camera));
+	void watched(Playing playing, Camera camera) {
+		stage.watched(playing, watcher -> toCamera(watcher, camera));
 	}
 
 	/** Shows or hides the label over a seat (its player's name): hidden while a show about them plays, where it would be in the way. */
@@ -196,7 +191,7 @@ class Show {
 
 	/** The voting clock goes out of sight when the show begins, until no show playing hides it. */
 	void clockOutOfSight() {
-		stage.clockOutOfSight(startsAt);
+		stage.clockOutOfSight();
 	}
 
 	// ================================================================ figures

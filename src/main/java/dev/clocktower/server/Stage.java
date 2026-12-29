@@ -11,7 +11,7 @@ import java.util.UUID;
  * controller hands the stage the town's view and the scenes the town is to
  * watch; the stage keeps their order and their time, and the controller asks it
  * what the town has seen by now: whether an execution's end is still to come
- * ({@link #executionUnseen}), how much of the end of the game has been shown ({@link #endingSeen}), and which
+ * ({@link #outcomeUnseen}), how much of the end of the game has been shown ({@link #endingSeen}), and which
  * tokens have turned over ({@link #tokensTurned}). {@link CircleStage} turns it
  * all into vanilla commands; {@link EmptyStage}, with no world, keeps only the
  * reveals' time.
@@ -39,8 +39,8 @@ public interface Stage {
 	}
 
 	/**
-	 * Everything the stage shows, as the town sees it: while an execution is being shown, as it was before it
-	 * ({@link #executionUnseen}). {@code clock} is null when no clock is running.
+	 * Everything the stage shows, as the town sees it: while it is being shown how somebody dies, as it was before that
+	 * ({@link #outcomeUnseen}). {@code clock} is null when no clock is running.
 	 * {@code nominator} and {@code nominee} are seat ids while a vote is open, otherwise -1:
 	 * the clock's short hand points at the nominator and its long hand at the nominee.
 	 */
@@ -121,7 +121,7 @@ public interface Stage {
 		record Executed(SeatView seat, boolean dies, ExecutionStyle style) implements Scene {
 		}
 
-		/** A player comes back to life by day, at their seat ({@code seat}). */
+		/** A player comes back to life by day, at their seat ({@code seat}): once every show still playing is over. */
 		record Revived(SeatView seat) implements Scene {
 		}
 
@@ -147,7 +147,7 @@ public interface Stage {
 		/**
 		 * The ending is taken back before anyone was revealed and who won was shown: everything of it goes, everyone gets
 		 * their game mode back, and the circle is as it was while the game was played, with everyone ({@code seated})
-		 * sitting in it again. If it still waited for an execution to be seen, that show goes on, and nothing follows it.
+		 * sitting in it again. If it still waited for a show to be over, that show goes on, and nothing follows it.
 		 */
 		record EndingTakenBack(List<SeatView> seated) implements Scene {
 		}
@@ -158,11 +158,14 @@ public interface Stage {
 	 * anything of it, and then at once the town's view ({@link #show}), changed or not. The order of the rest is the
 	 * stage's to keep, all in this tick.
 	 *
+	 * <p>There is one show at a time: each begins once every show that is playing by now is over.
+	 *
 	 * <p>As it is handed over: how an execution ends is unseen from now until its show gets there
-	 * ({@link #executionUnseen}), so that neither the chat nor anyone's grimoire gives it away; last night's shows begin, and
-	 * each of their seats keeps its look until its show gets there; back in the square, everyone sits down first; an ending
-	 * taken back once it had begun goes, with every show playing with it, so the town waits for none (one that hadn't begun leaves
-	 * everything as it is: {@link Scene.EndingTakenBack}).
+	 * ({@link #outcomeUnseen}), so that neither the chat nor anyone's grimoire gives it away, and so is a revival until its
+	 * show begins (the town hears of all of it together, once it has seen the last); each seat of last night's shows keeps
+	 * its look until its show gets there; back in the square, everyone sits down first; an ending taken back once it had
+	 * begun goes, with every show playing with it, so the town waits for none (one that hadn't begun leaves everything as it
+	 * is: {@link Scene.EndingTakenBack}).
 	 *
 	 * <p>With the view, once it is drawn: at dusk the town sits down, then the execution begins; a revival by day draws its
 	 * seat as it was again, before anyone has seen the change, and either keeps its seat's look until the show gets there
@@ -173,10 +176,11 @@ public interface Stage {
 	}
 
 	/**
-	 * Whether an execution is being shown whose end hasn't been seen yet: the town knows nothing of it before that, from
-	 * the chat or from their screens. A show that is cut ({@link #clear}) has no end to see: nothing waits for it any more.
+	 * Whether an execution is being shown whose end hasn't been seen yet, or somebody is to be shown coming back to life once
+	 * a show is over: the town knows nothing of it before that, from the chat or from their screens. A show that is cut
+	 * ({@link #clear}) has no end to see: nothing waits for it any more.
 	 */
-	default boolean executionUnseen() {
+	default boolean outcomeUnseen() {
 		return false;
 	}
 
@@ -196,9 +200,9 @@ public interface Stage {
 	 * game is closed ({@link #clear}). Who won, and who was who, are shown when the Storyteller says ({@link #gameOver},
 	 * {@link #reveal}).
 	 *
-	 * <p>While an execution is being shown, this waits until a tick before that show ends, and so do {@link #gameOver}
-	 * and {@link #reveal} if they are asked for meanwhile: they begin in that tick, in the order they were asked for. The
-	 * end of the game gives nothing of an execution away, and goes through nothing of it.
+	 * <p>While something is still to be shown, this waits until a tick before the last of it ends, and so do
+	 * {@link #gameOver} and {@link #reveal} if they are asked for meanwhile: they begin in that tick, in the order they were
+	 * asked for. The end of the game gives nothing of it away, and goes through nothing of it.
 	 */
 	default void revealBegins(List<SeatView> seats, Collection<UUID> audience) {
 	}
@@ -285,7 +289,7 @@ public interface Stage {
 
 	/**
 	 * The game ended: remove the circle's labels and the clock, and forget the tokens still to turn. Every show still
-	 * playing is cut, so the town waits for none ({@link #executionUnseen}).
+	 * playing is cut, so the town waits for none ({@link #outcomeUnseen}).
 	 */
 	default void clear() {
 	}

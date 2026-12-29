@@ -111,8 +111,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	}
 
 	/**
-	 * In the lobby: whether they follow the game as someone watching it. For a player: whether they are in a show now
-	 * (in its audience, or the one it is about).
+	 * In the lobby: whether they follow the game as someone watching it. For a player: whether they are in a show, now or
+	 * soon (in its audience, or the one it is about).
 	 */
 	default boolean watching() {
 		return false;

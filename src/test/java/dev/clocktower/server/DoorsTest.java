@@ -282,7 +282,7 @@ class DoorsTest {
 		assertEquals(Optional.empty(), voice.groupOf(p(3).id()), "they are free to walk out");
 		walk(p(3), -32.0, 5.5);
 		assertEquals("Graveyard", voice.groupName(p(3).id()));
-		for (int i = 0; i < NightDeath.EVERY + NightDeath.NIGHT_END; i++) {
+		for (int i = 0; i < Commands.NEXT_DEATH + NightDeath.NIGHT_END; i++) {
 			controller.tick();
 		}
 		assertEquals(Optional.empty(), voice.groupOf(p(3).id()), "their show has put them in their home");

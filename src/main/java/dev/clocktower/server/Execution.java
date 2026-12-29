@@ -93,7 +93,7 @@ abstract class Execution extends Show {
 	int sparedName = AFTERMATH + 2;
 
 	Execution(CircleStage stage, Staging staging) {
-		super(stage, 0);
+		super(stage);
 		this.staging = staging;
 	}
 
@@ -105,19 +105,20 @@ abstract class Execution extends Show {
 		return circle().placed() && stage.settings().executionAnimation() ? staging.dead() : 0;
 	}
 
-	/** Shows the execution, from now. */
-	void play(SeatView seat, boolean dies) {
+	/** Shows the execution. */
+	void play(Playing playing, boolean dies) {
 		Settings.Circle c = circle();
-		if (!c.placed() || !stage.settings().executionAnimation()) {
+		if (outcomeTicks() == 0) {
 			return;
 		}
+		SeatView seat = playing.about();
 		// The scene is turned to show its best side to the condemned's own seat, which stands empty: the camera is there.
 		Spot own = spot(seat);
 		turned = own == null ? 0 : CircleStage.yawToward(own.ox(), own.oz()) - staging.from();
 		camera = cameraFor(own == null ? 3 : Math.hypot(own.x() - c.x(), own.z() - c.z()));
 		// Everyone watches as a spectator from the camera, a stand-in in each of their seats; the condemned too. Their
 		// seat keeps its look, mark and all, until it is seen how this ends: nothing in the square tells it before.
-		Playing playing = watched(seat, camera, END, staging.dead());
+		watched(playing, camera);
 		at(0, seatLabel(seat, false), in() + "playsound minecraft:block.bell.resonate master @a " + centre(0) + " 2 0.6");
 		// The voting clock lies at the centre, where this happens: it is out of sight until the show is over.
 		clockOutOfSight();

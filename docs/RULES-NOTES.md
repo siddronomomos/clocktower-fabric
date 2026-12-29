@@ -398,10 +398,10 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     sent to its home at once). Other players can't hurt or push the stand-in, and the voting clock at the centre is
     hidden while a show plays. (`Show.toSpectator`, `Show.fromSpectator`, `CircleStage.playerJoined`,
     `CircleStage.ended`, `CircleStage.seenAgain`)
-80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone
-    who is alive shows nothing. When two shows about one player overlap (revived, then executed at once), only the
-    last one sits them down and brings back the name over their seat. (`Controller.revive`, `Revival.play`,
-    `CircleStage.begins`, `CircleStage.over`)
+80. **A revival is shown at the player's seat**, with the same *Animation* switch as executions. Reviving someone who is
+    alive shows nothing. There is one show at a time: with two about one player (revived, then executed at once) the
+    second begins a moment after the first, and only the last one sits them down and brings back the name over their
+    seat. (`Controller.revive`, `Revival.play`, `CircleStage.inTurn`, `CircleStage.over`)
 81. **Icons are 16×16 pixel art and nothing else.** A screen draws one larger only at a size where every pixel of
     the art covers a whole number of screen pixels, so it never blurs. (`Icons.crispSize`)
 82. **A hand-designed icon shows its alignment by its outline:** blue for good, red for evil, near-black for neutral.
@@ -431,36 +431,36 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     `Town.homeOf`)
 86. **Everyone watches a show as a spectator**, with a stand-in in their chair; players at home aren't fetched, but the
     player a show is about is, and watches it alone. The end of the game is everyone's: whoever is at home is brought
-    back to their seat for it. The player a show is about has the show's own figure instead. (`CircleStage.begins`,
+    back to their seat for it. The player a show is about has the show's own figure instead. (`CircleStage.inTurn`,
     `CircleStage.endingWatched`)
 87. **The end of the game is the Storyteller's to tell**, as in the app. A win (noticed by the mod and confirmed, or
     declared) ends the game and shows nothing: everyone is told the game is over, not who won, and nobody is revealed.
-    While an execution is being shown only the Storyteller knows it: the town learns it, from the chat and from their
-    grimoires, as the end of the game begins in the square after it. The Storyteller shows the result, and reveals
-    each player with a click (or the rest, one after another), in any order; those clicked before the tokens are over
-    the seats are shown in the order of the clicks, as far apart as the rest. Only what they click is shown: a reveal
-    is seen at the seat and in the grimoires, never written in the chat, and closing the game reveals nobody more
-    (only the Storyteller is reminded of how many were left hidden). The chat says what the app's log says: that the
-    game has ended, and which team won, as the result is shown (or when the game is closed): nobody reads it in the
-    chat or in their grimoire before the book in the square lies open. Until anything of it has been clicked the
-    Storyteller can take the ending back, and the game goes on from the phase it was in (the town hears of neither if
-    it hadn't seen the end begin); so who died in the night a game ends in comes out with that first click. A host who starts a new game over one that is over closes it first, as its
-    Storyteller would. (`Controller.gameOver`, `Controller.showResult`, `Controller.reveal`,
-    `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`,
+    While something is being shown only the Storyteller knows it: the town learns it, from the chat and from their
+    grimoires, as the end of the game begins in the square after it. The Storyteller shows the result, and reveals each
+    player with a click (or the rest, one after another), in any order; those clicked before the tokens are over the
+    seats are shown in the order of the clicks, as far apart as the rest. Only what they click is shown: a reveal is
+    seen at the seat and in the grimoires, never written in the chat, and closing the game reveals nobody more (only the
+    Storyteller is reminded of how many were left hidden). The chat says what the app's log says: that the game has
+    ended, and which team won, as the result is shown (or when the game is closed): nobody reads it in the chat or in
+    their grimoire before the book in the square lies open. Until anything of it has been clicked the Storyteller can
+    take the ending back, and the game goes on from the phase it was in (the town hears of neither if it hadn't seen the
+    end begin); so who died in the night a game ends in comes out with that first click. A host who starts a new game
+    over one that is over closes it first, as its Storyteller would. (`Controller.gameOver`, `Controller.showResult`,
+    `Controller.reveal`, `Controller.cancelReveal`, `Controller.endGame`, `Controller.newGame`; `Game.announceResult`,
     `Game.townHasSeen`, `Game.cancelEnding`)
 88. **The sky follows the game**, over the people of the game only: night while it is night in the game, and noon by
     day and for the ending. The world's own time isn't touched, so nothing in the world changes with it and nothing is
     left to put right after a crash. The sun waits for the end of an execution shown at dusk. Every night in the game is
     the next one in the sky, so the moon changes. (`Sky`)
-89. **The town learns how an execution ends from its show**, and from nothing else first. Until the show gets there, what
-    everyone is told, their grimoires (and one they are shown, but for the tokens and characters in it), the lobby, the
-    seats in the square, the votes needed, the public tokens, the hands up to speak, the last vote's numbers, the day's
-    timer (which stands still), the sky and the homes' voice groups all stay as they were before it, the condemned's mark
-    with them: whether they die or are spared, whether night falls or a win waits for the Storyteller, it all looks the
-    same. The Storyteller's grimoire has it at once, and they can go on with the night: whom they wake, and what they show
-    or tell a player in it, reaches that player as the show ends for them. Whoever joins, leaves or changes seats
-    meanwhile does so at once. With no show there is nothing to wait for. (`Game.townWatches`, `Game.townView`,
-    `Stage.executionUnseen`, `Controller.putBefore`)
+89. **The town learns how an execution ends from its show**, and from nothing else first. Until the show gets there,
+    what everyone is told, their grimoires (and one they are shown, but for the tokens and characters in it), the lobby,
+    the seats in the square, the votes needed, the public tokens, the hands up to speak, the last vote's numbers, the
+    day's timer (which stands still), the sky and the homes' voice groups all stay as they were before it, the
+    condemned's mark with them: whether they die or are spared, whether night falls or a win waits for the Storyteller,
+    it all looks the same. The Storyteller's grimoire has it at once, and they can go on with the night: whom they wake,
+    and what they show or tell a player in it, reaches that player as the show ends for them. Whoever joins, leaves or
+    changes seats meanwhile does so at once. With no show there is nothing to wait for. (`Game.townWatches`,
+    `Game.townView`, `Stage.outcomeUnseen`, `Controller.putBefore`)
 90. **Who a player truly is goes by a token beside them, for four characters who hold another's:** the Drunk, the
     Marionette, the Philosopher and the Alchemist. Their *Is the …* token makes them that character for the setup's
     numbers, for true information, for what evil learns of each other and for the reveal ("Philosopher (Dreamer)"). It

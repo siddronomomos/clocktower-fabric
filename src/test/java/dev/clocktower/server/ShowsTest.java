@@ -108,32 +108,30 @@ class ShowsTest {
 		}
 	}
 
-	@Test
-	void revivedThenExecutedAtOnceTheClockComesBackWhenBothShowsAreOver() {
-		controller.kill(host, chat.seat("Player2"));
-		controller.revive(host, chat.seat("Player2"));
-		controller.execute(host, chat.seat("Player2"), false, "axe");
-		String back = sight("ct_hand", true);
-		ticks(Revival.REVIVE_END + 1);
-		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
-		assertEquals(List.of(), commands.matching(back), "but the execution still plays where the clock lies");
-		ticks(Execution.END - Revival.REVIVE_END);
-		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and then the execution");
-		assertEquals(List.of(back), commands.matching(back), "the clock is back once both are over");
-	}
-
+	/** One show at a time: the execution begins a moment after the revival is over. */
 	@Test
 	void revivedThenExecutedAtOnceTheNameOverTheSeatComesBackWhenBothAreOver() {
 		controller.kill(host, chat.seat("Player2"));
 		controller.revive(host, chat.seat("Player2"));
 		controller.execute(host, chat.seat("Player2"), false, "axe");
-		String back = nameOver(2, true);
-		ticks(Revival.REVIVE_END + 1);
+		String clock = sight("ct_hand", true);
+		String name = nameOver(2, true);
+		int revived = Revival.REVIVE_END;
+		int executed = revived + CircleStage.BETWEEN_SHOWS + Execution.END;
+		ticks(revived + CircleStage.BETWEEN_SHOWS - 1);
 		assertTrue(commands.contains("kill @e[tag=ct_revive_2]"), "the revival is over");
-		assertEquals(List.of(), commands.matching(back), "but the execution is still about them");
-		ticks(Execution.END - Revival.REVIVE_END);
-		assertEquals(List.of(back), commands.matching(back), "the name is back once both are over");
-		assertEquals(commands.firstTick("kill @e[tag=ct_exec]"), commands.firstTick(back), "as the execution is cleared away");
+		assertEquals(List.of(), commands.summons(Execution.EXEC));
+		assertEquals(List.of(), commands.matching(name), "the name stays away: the execution is about them too");
+		ticks(1);
+		assertNotEquals(List.of(), commands.summons(Execution.EXEC));
+		ticks(executed - revived - CircleStage.BETWEEN_SHOWS - 1);
+		assertFalse(commands.contains("kill @e[tag=ct_exec]"));
+		assertEquals(List.of(), commands.matching(clock), "nor is the clock back in between");
+		ticks(1);
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "and then the execution");
+		assertEquals(List.of(clock), commands.matching(clock));
+		assertEquals(List.of(name), commands.matching(name));
+		assertEquals(commands.firstTick("kill @e[tag=ct_exec]"), commands.firstTick(name), "as the execution is cleared away");
 	}
 
 	@Test
@@ -207,8 +205,9 @@ class ShowsTest {
 		assertEquals(6, commands.matching("execute as @e[tag=ct_head] run data merge entity @s {start_interpolation:0").size(), "it drops, then rolls");
 		assertEquals(1, commands.summons("ct_pool").size());
 
-		commands.clear();
 		controller.revive(host, chat.seat("Player2"));
+		ticks(Revival.REVIVE_END + CircleStage.BETWEEN_SHOWS);
+		commands.clear();
 		controller.execute(host, chat.seat("Player2"), true, "guillotine");
 		controller.confirm(host, chat.lastState(host.id()).warning().id());
 		// They get up only once slid out of the lunette, and aren't moved while they get up: a mannequin takes a while to
@@ -352,6 +351,35 @@ class ShowsTest {
 		assertEquals(DEAD, cushion(commands, seat));
 		ticks(1);
 		assertEquals(ALIVE, cushion(commands, seat), "alive once they sit in it again");
+	}
+
+	/** The town has seen how the execution ended, and still watches the rest of it: the revival is told as its own show begins. */
+	@Test
+	void aRevivalThatWaitsForAnotherShowIsToldAsItBegins() {
+		int seat = chat.seat("Player3");
+		UUID one = p(1).id();
+		controller.kill(host, seat);
+		controller.execute(host, chat.seat("Player2"), false, "axe");
+		for (int i = 0; i < Execution.END && !chat.received(one, "Player2 dies."); i++) {
+			ticks(1);
+		}
+		controller.revive(host, seat);
+		assertTrue(chat.received(host.id(), "Player3 was revived."), "the Storyteller hears of it at once");
+		assertTrue(alive(host.id(), seat));
+		ticks(1);
+		while (commands.summons("ct_revive_3").isEmpty()) {
+			assertFalse(chat.received(one, "Player3 has come back to life."), "nobody is told before they see it");
+			assertFalse(alive(one, seat), "nor does any grimoire show it");
+			ticks(1);
+		}
+		assertTrue(commands.contains("kill @e[tag=ct_exec]"), "once the execution is over");
+		assertTrue(chat.received(one, "Player3 has come back to life."));
+		assertTrue(alive(one, seat));
+		assertEquals(DEAD, cushion(commands, seat), "in the square once they are back in their seat");
+	}
+
+	private boolean alive(UUID player, int seat) {
+		return chat.lastState(player).seats().stream().filter(s -> s.id() == seat).findFirst().orElseThrow().alive();
 	}
 
 	@Test

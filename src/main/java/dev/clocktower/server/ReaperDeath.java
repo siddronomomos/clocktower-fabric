@@ -28,8 +28,8 @@ final class ReaperDeath extends NightDeath {
 	static final double REAPER_BEHIND = 1.05;
 	static final double REAPER_UP = 1.15;
 
-	ReaperDeath(CircleStage stage, int delay) {
-		super(stage, delay, REAPER_KILL);
+	ReaperDeath(CircleStage stage) {
+		super(stage, REAPER_KILL);
 	}
 
 	@Override

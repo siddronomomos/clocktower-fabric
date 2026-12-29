@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.EndingSeen;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -191,7 +189,7 @@ class StageTimeTest {
 	void aSceneByDayPlaysWithTheTownsViewEvenAnUnchangedOne() {
 		CircleStage stage = circle();
 		stage.play(new Stage.Scene.Executed(seat(2), true, ExecutionStyle.AXE));
-		assertTrue(stage.executionUnseen(), "what the town is told waits from the moment the execution is handed over");
+		assertTrue(stage.outcomeUnseen(), "what the town is told waits from the moment the execution is handed over");
 		assertFalse(stage.inAShow(2), "but the show waits for the town's view");
 		stage.show(new Stage.View(seats(), null, ""));
 		assertTrue(stage.inAShow(2), "which plays it, though nothing in it changed");
@@ -205,35 +203,22 @@ class StageTimeTest {
 	@Test
 	void theChatWaitsUntilTheEndOfAnExecutionIsSeen() {
 		CircleStage stage = circle();
-		assertFalse(stage.executionUnseen());
+		assertFalse(stage.outcomeUnseen());
 		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, Execution.AXE_CHOP - 1);
-		assertTrue(stage.executionUnseen(), "not before the axe falls");
+		assertTrue(stage.outcomeUnseen(), "not before the axe falls");
 		ticks(stage, 1);
-		assertFalse(stage.executionUnseen(), "at the stroke");
-		// A second execution while the first is still being shown: the chat waits for whichever ends later.
+		assertFalse(stage.outcomeUnseen(), "at the stroke");
+		// A second execution while the first is still being shown plays once that is over: the chat waits for it too.
 		execution(stage, ExecutionStyle.AXE);
-		ticks(stage, 10);
-		execution(stage, ExecutionStyle.AXE);
-		ticks(stage, Execution.AXE_CHOP - 1);
-		assertTrue(stage.executionUnseen());
+		ticks(stage, Execution.END - Execution.AXE_CHOP + CircleStage.BETWEEN_SHOWS + Execution.AXE_CHOP - 1);
+		assertTrue(stage.outcomeUnseen());
 		ticks(stage, 1);
-		assertFalse(stage.executionUnseen());
-		ExecutionStyle longest = Arrays.stream(ExecutionStyle.values())
-			.max(Comparator.comparingInt(style -> Execution.of(stage, style).outcomeTicks())).orElseThrow();
-		int longer = Execution.of(stage, longest).outcomeTicks();
-		assertTrue(longer > Execution.AXE_CHOP + 10, longest + " is seen to end at " + longer);
-		execution(stage, longest);
-		ticks(stage, 10);
-		execution(stage, ExecutionStyle.AXE);
-		ticks(stage, longer - 11);
-		assertTrue(stage.executionUnseen(), "the axe ends first, but " + longest + " is still being shown");
-		ticks(stage, 1);
-		assertFalse(stage.executionUnseen());
+		assertFalse(stage.outcomeUnseen());
 		// With no circle, or no world, no execution is shown: nothing waits for one.
 		for (Stage none : List.<Stage>of(new CircleStage(Settings.defaults(), commands::add), new EmptyStage())) {
 			execution(none, ExecutionStyle.AXE);
-			assertFalse(none.executionUnseen());
+			assertFalse(none.outcomeUnseen());
 		}
 	}
 
@@ -243,9 +228,9 @@ class StageTimeTest {
 		CircleStage closed = circle();
 		execution(closed, ExecutionStyle.AXE);
 		ticks(closed, 10);
-		assertTrue(closed.executionUnseen());
+		assertTrue(closed.outcomeUnseen());
 		closed.clear();
-		assertFalse(closed.executionUnseen(), "the game is closed");
+		assertFalse(closed.outcomeUnseen(), "the game is closed");
 		// The chat only stopped waiting because nothing more of the show plays.
 		commands.clear();
 		ticks(closed, Execution.END);
@@ -253,9 +238,9 @@ class StageTimeTest {
 		// The next execution is waited for as ever.
 		execution(closed, ExecutionStyle.AXE);
 		ticks(closed, Execution.AXE_CHOP - 1);
-		assertTrue(closed.executionUnseen());
+		assertTrue(closed.outcomeUnseen());
 		ticks(closed, 1);
-		assertFalse(closed.executionUnseen());
+		assertFalse(closed.outcomeUnseen());
 	}
 
 	@Test
@@ -285,17 +270,32 @@ class StageTimeTest {
 	}
 
 	@Test
-	void theEndOfTheGameWaitsForWhicheverExecutionEndsLater() {
+	void theEndOfTheGameWaitsForTheLastExecution() {
 		CircleStage stage = circle();
 		execution(stage, ExecutionStyle.AXE);
 		ticks(stage, 40);
 		// A second execution while the first is still being shown, and with it the game is over.
 		execution(stage, ExecutionStyle.AXE);
 		stage.revealBegins(seats(), List.of());
-		ticks(stage, Execution.END - 2);
+		ticks(stage, Execution.END - 40 + CircleStage.BETWEEN_SHOWS + Execution.END - 2);
 		assertFalse(commands.contains("team add ct_good"), "the first is over, but the second is still being shown");
 		ticks(stage, 1);
 		assertTrue(commands.contains("team add ct_good"), "a tick before the second one's end");
+	}
+
+	/** Declared at dawn: last night's deaths are shown first, each to its end. */
+	@Test
+	void theEndOfTheGameWaitsForLastNightsDeaths() {
+		CircleStage stage = circle();
+		stage.play(new Stage.Scene.LastNight(List.of(new Stage.Died(seat(3), NightDeathStyle.REAPER), new Stage.Died(seat(5), NightDeathStyle.CROWS)), List.of(), true));
+		stage.show(new Stage.View(seats(), null, ""));
+		ticks(stage, 10);
+		stage.revealBegins(seats(), List.of());
+		ticks(stage, NightDeath.DAWN_PAUSE - 10 + Commands.NEXT_DEATH + NightDeath.NIGHT_END - 2);
+		assertFalse(commands.contains("team add ct_good"));
+		assertEquals(EndingSeen.NOTHING, stage.endingSeen());
+		ticks(stage, 1);
+		assertTrue(commands.contains("team add ct_good"), "a tick before the last one's end");
 	}
 
 	@Test
@@ -326,9 +326,9 @@ class StageTimeTest {
 		for (String later : List.of("ct_night_5", "ct_revive_2", "ct_revive_4")) {
 			assertEquals(NightDeath.DAWN_PAUSE, atDawn.get(later) - byButton.get(later), "at dawn, a pause first: " + later);
 		}
-		assertEquals(NightDeath.EVERY, atDawn.get("ct_night_5") - atDawn.get("ct_night_3"), "one death after the other");
-		assertEquals(2 * NightDeath.EVERY, atDawn.get("ct_revive_2") - noDeaths.get("ct_revive_2"), "then whoever came back to life");
-		assertEquals(Revival.EVERY, atDawn.get("ct_revive_4") - atDawn.get("ct_revive_2"), "one after the other");
+		assertEquals(Commands.NEXT_DEATH, atDawn.get("ct_night_5") - atDawn.get("ct_night_3"), "one death after the other");
+		assertEquals(2 * Commands.NEXT_DEATH, atDawn.get("ct_revive_2") - noDeaths.get("ct_revive_2"), "then whoever came back to life");
+		assertEquals(Commands.NEXT_REVIVAL, atDawn.get("ct_revive_4") - atDawn.get("ct_revive_2"), "one after the other");
 	}
 
 	/** The tick at which each of last night's shows first runs a command of its own (by its tag). */
@@ -337,7 +337,7 @@ class StageTimeTest {
 		Stage stage = new RecordingStage(PLACED, ran);
 		stage.show(new Stage.View(seats(), null, ""));
 		stage.play(new Stage.Scene.LastNight(deaths, List.of(seat(2), seat(4)), afterAPause));
-		ticks(stage, NightDeath.DAWN_PAUSE + 2 * NightDeath.EVERY + 2 * Revival.EVERY);
+		ticks(stage, NightDeath.DAWN_PAUSE + 2 * Commands.NEXT_DEATH + 2 * Commands.NEXT_REVIVAL);
 		Map<String, Integer> first = new HashMap<>();
 		for (String tag : List.of("ct_night_3", "ct_night_5", "ct_revive_2", "ct_revive_4")) {
 			int tick = ran.firstTick(tag);

@@ -1,6 +1,7 @@
 package dev.clocktower.server;
 
 import dev.clocktower.core.EndingSeen;
+import dev.clocktower.server.CircleStage.Playing;
 import dev.clocktower.server.Stage.SeatView;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -122,7 +123,7 @@ final class Ending extends Show {
 	private final GrimoireBook book;
 
 	Ending(CircleStage stage) {
-		super(stage, 0);
+		super(stage);
 		book = new GrimoireBook(stage);
 	}
 
@@ -244,6 +245,8 @@ final class Ending extends Show {
 
 	/** How much of it the town may know by now ({@link Stage#endingSeen}): each part once it is shown, circle or not. */
 	private EndingSeen seen = EndingSeen.NOTHING;
+	/** Everyone watching it, once it has begun (null: nobody does, or there is no circle to watch it in). */
+	private Playing watched;
 
 	/** The last of what is being shown is over by then: the curtain call waits for it. */
 	private long busyUntil;
@@ -257,6 +260,7 @@ final class Ending extends Show {
 		bookOpen = 0;
 		tokenOut.clear();
 		seen = EndingSeen.NOTHING;
+		watched = null;
 		busyUntil = 0;
 		curtainCalled = false;
 	}
@@ -320,7 +324,7 @@ final class Ending extends Show {
 		}
 		// They watch from their own seats, looking over the book: at the figures across the circle, and the tokens over them.
 		String lookAt = centre(AUDIENCE_LOOKS_AT);
-		stage.endingWatched(watcher -> toOwnSeat(watcher, lookAt));
+		watched = stage.endingWatched(watcher -> toOwnSeat(watcher, lookAt));
 		clockOutOfSight();
 		List<String> start = new ArrayList<>();
 		start.add("team add " + GOOD_TEAM);
@@ -601,7 +605,9 @@ final class Ending extends Show {
 
 		// It lands. The stand-in makes room for the figure, on its feet in front of the seat with what its character carries.
 		Boolean won = goodWon == null ? null : good == goodWon;
-		stage.figureFrom(land, seat.seatId());
+		if (watched != null) {
+			stage.figureFrom(watched, land, seat.seatId());
+		}
 		at(land, in() + "summon minecraft:mannequin " + s.at(-REVEAL_OUT, 0, 0) + " {Tags:[" + tags(ENDING, tag, figure) + "],"
 				+ (knownName(seat.name()) ? "profile:{name:\"" + seat.name() + "\"}," : "") + "CustomName:\"" + revealClip(roleId, type) + "\","
 				+ "hide_description:1b,immovable:1b,Invulnerable:1b,NoGravity:1b,Silent:1b,Health:" + health(good, won, false) + "f,"

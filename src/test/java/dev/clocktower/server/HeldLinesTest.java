@@ -60,7 +60,7 @@ class HeldLinesTest {
 		}
 
 		@Override
-		public boolean executionUnseen() {
+		public boolean outcomeUnseen() {
 			return showing && !blowSeen;
 		}
 

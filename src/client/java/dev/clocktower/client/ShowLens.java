@@ -22,14 +22,18 @@ public final class ShowLens {
 	private static double on;
 	private static long last;
 
+	/** Whether a show has begun for this player: from then until it is over they are a spectator, at its camera. */
+	static boolean watching(Minecraft client) {
+		return client.player != null && client.player.isSpectator() && ClientState.inAShow();
+	}
+
 	/** The field of view to draw with, given the player's own. */
 	public static float through(float own) {
 		Minecraft client = Minecraft.getInstance();
-		boolean inAShow = client.player != null && client.player.isSpectator() && ClientState.inAShow();
 		long now = System.nanoTime();
 		double passed = last == 0 ? 0 : Math.min(0.25, (now - last) / 1e9);
 		last = now;
-		on = Math.clamp(on + (inAShow ? passed : -passed) / EASE, 0, 1);
+		on = Math.clamp(on + (watching(client) ? passed : -passed) / EASE, 0, 1);
 		if (on <= 0) {
 			return own;
 		}

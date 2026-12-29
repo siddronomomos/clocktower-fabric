@@ -929,7 +929,7 @@ public final class Game {
 	}
 
 	/**
-	 * What the whole town sees of the game by now. While they watch an execution ({@link #townWatches}) the game is to
+	 * What the whole town sees of the game by now. While they watch how somebody dies ({@link #townWatches}) the game is to
 	 * them as it was before it: who is alive, the votes needed, the mark, the public tokens, and whether it is day or
 	 * night. (Who comes or goes meanwhile does so at once.)
 	 */
@@ -937,8 +937,8 @@ public final class Game {
 		if (!watching) {
 			return viewToShow();
 		}
-		return view(beforeExecution.phase(), beforeExecution.day(), beforeExecution.night(), beforeExecution.aboutToDie(),
-			seats.stream().map(this::seatBeforeExecution).toList(), beforeExecution.tokens());
+		return view(lastSeen.phase(), lastSeen.day(), lastSeen.night(), lastSeen.aboutToDie(), seats.stream().map(this::seatAsLastSeen).toList(),
+			lastSeen.tokens());
 	}
 
 	/** What the town is to see of the game, once they have seen all that is being shown to them. */
@@ -960,10 +960,10 @@ public final class Game {
 			seat.isTraveller() ? seat.trueRole().name() : null, seat.isConnected());
 	}
 
-	/** A seat to a town that still watches an execution: as alive or dead as it was before it. */
-	private TownView.PublicSeat seatBeforeExecution(Seat seat) {
+	/** A seat to a town that still watches how somebody dies: as alive or dead as it was before it. */
+	private TownView.PublicSeat seatAsLastSeen(Seat seat) {
 		TownView.PublicSeat now = seatToShow(seat);
-		return beforeExecution.seat(seat.id()).map(was -> new TownView.PublicSeat(now.seatId(), now.name(), was.alive(),
+		return lastSeen.seat(seat.id()).map(was -> new TownView.PublicSeat(now.seatId(), now.name(), was.alive(),
 			was.hasGhostVote(), now.travellerCharacter(), now.connected())).orElse(now);
 	}
 
@@ -1055,6 +1055,9 @@ public final class Game {
 		}
 		if (phase.isNight() && !aliveAtNightfall.contains(seatId)) {
 			ghostBeforeRevival.putIfAbsent(seatId, seat.hasGhostVote());
+		}
+		if (!phase.isNight() && !quiet) {
+			keepTheTownsPicture();
 		}
 		seat.setAlive(true);
 		seat.setGhostVote(true);
@@ -1180,9 +1183,7 @@ public final class Game {
 		}
 		Seat seat = seat(seatId);
 		RuleWarning.check(executedToday ? List.of("There has already been an execution today.") : List.of(), override);
-		if (beforeExecution == null) {
-			beforeExecution = viewToShow();
-		}
+		keepTheTownsPicture();
 		executedToday = true;
 		aboutToDieSeatId = null;
 		announce(seat.name() + " is executed.");
@@ -1635,10 +1636,20 @@ public final class Game {
 		return result;
 	}
 
-	/** How the town saw the game before the execution they haven't seen yet (the first of them); null when there is none. */
-	private TownView beforeExecution;
-	/** Whether the town still watches an execution, and hasn't seen its end. */
+	/**
+	 * How the town saw the game before something it hasn't seen the end of yet: an execution, or a revival that waits for one
+	 * to be over (the first of them); null when there is nothing of the kind.
+	 */
+	private TownView lastSeen;
+	/** Whether the town is still being shown it. */
 	private boolean watching;
+
+	/** Somebody dies, or comes back to life, in a way the town may be shown: until then, this is how the game is to them. */
+	private void keepTheTownsPicture() {
+		if (lastSeen == null) {
+			lastSeen = viewToShow();
+		}
+	}
 
 	/**
 	 * Whether the town is being shown an execution now, and is still to see how it ends. Until they have, the game stays
@@ -1647,16 +1658,16 @@ public final class Game {
 	 *
 	 * @return whether there is news for the town: they watched one until now
 	 */
-	public boolean townWatches(boolean execution) {
+	public boolean townWatches(boolean showing) {
 		boolean was = watching;
-		watching = execution && beforeExecution != null;
+		watching = showing && lastSeen != null;
 		if (!watching) {
-			beforeExecution = null;
+			lastSeen = null;
 		}
 		return was && !watching;
 	}
 
-	/** Whether the town still watches an execution whose end it hasn't seen. */
+	/** Whether the town still watches something whose end it hasn't seen. */
 	public boolean townIsWatching() {
 		return watching;
 	}
@@ -1685,7 +1696,7 @@ public final class Game {
 
 	/** The phase the town takes the game to be in ({@link #townView}). */
 	public Phase publicPhase() {
-		return watching ? beforeExecution.phase() : phaseToShow();
+		return watching ? lastSeen.phase() : phaseToShow();
 	}
 
 	/** The phase the town is to be shown: the one the game ended from, until they have seen it end. */
@@ -1772,7 +1783,7 @@ public final class Game {
 
 	/**
 	 * Returns and clears the messages to be delivered now, in the order they were said. What everyone is told stays while
-	 * the town watches an execution ({@link #townWatches}).
+	 * the town watches how somebody dies ({@link #townWatches}).
 	 */
 	public List<Message> drainOutbox() {
 		List<Message> due = new ArrayList<>();
