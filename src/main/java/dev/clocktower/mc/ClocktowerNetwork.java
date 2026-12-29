@@ -44,9 +44,16 @@ public final class ClocktowerNetwork {
 	}
 
 	public record CardPayload(String title, String detail) implements CustomPacketPayload {
+		private static final int MOST_IN_TITLE = 512;
+		private static final int MOST_IN_DETAIL = 2048;
 		public static final Type<CardPayload> TYPE = new Type<>(ClocktowerMod.id("card"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, CardPayload> CODEC = StreamCodec.composite(
-			ByteBufCodecs.stringUtf8(512), CardPayload::title, ByteBufCodecs.stringUtf8(2048), CardPayload::detail, CardPayload::new);
+			ByteBufCodecs.stringUtf8(MOST_IN_TITLE), CardPayload::title, ByteBufCodecs.stringUtf8(MOST_IN_DETAIL), CardPayload::detail, CardPayload::new);
+
+		public CardPayload {
+			title = cut(title, MOST_IN_TITLE);
+			detail = cut(detail, MOST_IN_DETAIL);
+		}
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -55,9 +62,14 @@ public final class ClocktowerNetwork {
 	}
 
 	public record LinePayload(String kind, String text) implements CustomPacketPayload {
+		private static final int MOST_LETTERS = 4096;
 		public static final Type<LinePayload> TYPE = new Type<>(ClocktowerMod.id("line"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, LinePayload> CODEC = StreamCodec.composite(
-			ByteBufCodecs.stringUtf8(32), LinePayload::kind, ByteBufCodecs.stringUtf8(4096), LinePayload::text, LinePayload::new);
+			ByteBufCodecs.stringUtf8(32), LinePayload::kind, ByteBufCodecs.stringUtf8(MOST_LETTERS), LinePayload::text, LinePayload::new);
+
+		public LinePayload {
+			text = cut(text, MOST_LETTERS);
+		}
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -105,6 +117,11 @@ public final class ClocktowerNetwork {
 	}
 
 	private ClocktowerNetwork() {
+	}
+
+	/** Text no longer than this: a message with much in it is cut short where it is only a notice. (The state has all of it.) */
+	static String cut(String text, int most) {
+		return text.length() <= most ? text : text.substring(0, most - 1) + "…";
 	}
 
 	/** Registers the payload types (both sides) and the server's action handler. */

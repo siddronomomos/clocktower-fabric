@@ -415,6 +415,10 @@ public final class ClocktowerServer {
 		server = null;
 	}
 
+	/** The most of a card's words that fit on a screen as the game's own title and subtitle. */
+	private static final int TITLE_LETTERS = 30;
+	private static final int SUBTITLE_LETTERS = 60;
+
 	/** Puts a card on a player's screen: the mod's own notice, or without the client mod a title. Nothing is written in the chat. */
 	private static void showCard(UUID playerId, String title, String detail) {
 		ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(playerId);
@@ -425,8 +429,9 @@ public final class ClocktowerServer {
 			ServerPlayNetworking.send(player, new ClocktowerNetwork.CardPayload(title, detail == null ? "" : detail));
 		} else {
 			player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
-			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title).withStyle(ChatFormatting.LIGHT_PURPLE)));
-			player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(detail == null ? "" : detail)));
+			player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(ClocktowerNetwork.cut(title, TITLE_LETTERS))
+				.withStyle(ChatFormatting.LIGHT_PURPLE)));
+			player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(detail == null ? "" : ClocktowerNetwork.cut(detail, SUBTITLE_LETTERS))));
 		}
 	}
 

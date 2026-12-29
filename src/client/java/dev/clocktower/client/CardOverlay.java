@@ -1,5 +1,7 @@
 package dev.clocktower.client;
 
+import dev.clocktower.client.ui.Ui;
+import java.util.List;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -11,6 +13,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 final class CardOverlay {
 	private static final long SHOW_MILLIS = 8000;
+	private static final int MOST_LINES = 3;
+	private static final int LINE_H = 11;
 
 	private CardOverlay() {
 	}
@@ -32,16 +36,19 @@ final class CardOverlay {
 			ClientState.clearCard();
 			return;
 		}
-		Font font = Minecraft.getInstance().font;
-		int width = Math.max(160, Math.max(font.width(card.title()), font.width(card.detail())) + 24);
-		int height = card.detail().isEmpty() ? 28 : 42;
-		int x = (g.guiWidth() - width) / 2;
+		int most = g.guiWidth() - 44;
+		String title = Ui.fit(card.title(), most);
+		List<String> detail = Ui.wrap(card.detail(), most, MOST_LINES);
+		int widest = detail.stream().mapToInt(Ui.font()::width).max().orElse(0);
+		int w = Math.max(160, Math.max(Ui.font().width(title), widest) + 24);
+		int h = 28 + (detail.isEmpty() ? 0 : 3 + detail.size() * LINE_H);
+		int x = (g.guiWidth() - w) / 2;
 		int y = g.guiHeight() / 4;
-		g.fill(x, y, x + width, y + height, 0xE0281A30);
-		g.outline(x, y, width, height, 0xFFB48CFF);
-		g.centeredText(font, card.title(), g.guiWidth() / 2, y + 8, 0xFFF0E0FF);
-		if (!card.detail().isEmpty()) {
-			g.centeredText(font, card.detail(), g.guiWidth() / 2, y + 24, 0xFFD8C8F0);
+		g.fill(x, y, x + w, y + h, 0xE0281A30);
+		g.outline(x, y, w, h, 0xFFB48CFF);
+		g.centeredText(Ui.font(), title, g.guiWidth() / 2, y + 8, 0xFFF0E0FF);
+		for (int i = 0; i < detail.size(); i++) {
+			g.centeredText(Ui.font(), detail.get(i), g.guiWidth() / 2, y + 24 + i * LINE_H, 0xFFD8C8F0);
 		}
 	}
 }
