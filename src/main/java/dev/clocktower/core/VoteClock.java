@@ -65,7 +65,7 @@ public final class VoteClock {
 		if (order.isEmpty()) {
 			throw new IllegalArgumentException("Nobody to count.");
 		}
-		this.order = List.copyOf(order);
+		this.order = new ArrayList<>(order);
 		this.countdownSeconds = Math.max(0, countdownSeconds);
 		setTiming(moveTicks, pauseTicks);
 	}
@@ -74,6 +74,28 @@ public final class VoteClock {
 	public void setTiming(int newMoveTicks, int newPauseTicks) {
 		this.moveTicks = Math.max(1, newMoveTicks);
 		this.pauseTicks = Math.max(0, newPauseTicks);
+	}
+
+	/**
+	 * Someone has left the game in the middle of the vote: the hand goes on past where they were. (Never the nominee, with
+	 * whom the count ends.)
+	 */
+	public void remove(int seatId) {
+		int at = order.indexOf(seatId);
+		if (at < 0 || state == State.DONE) {
+			return;
+		}
+		order.remove(at);
+		counted.remove(Integer.valueOf(seatId));
+		if (at == index) {
+			// The hand was on its way to them, or at them: on to the next.
+			state = State.STOPPED;
+			phaseTick = 0;
+			phaseLength = 0;
+		}
+		if (at <= index) {
+			index--;
+		}
 	}
 
 	/**
@@ -145,7 +167,7 @@ public final class VoteClock {
 	}
 
 	public List<Integer> order() {
-		return order;
+		return List.copyOf(order);
 	}
 
 	/** How long the hand takes to move to a player (the current move, or the next one if it is stopped). */

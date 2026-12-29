@@ -41,6 +41,26 @@ class VoteClockTest {
 		assertEquals(List.of(4, 1), clock.counted());
 	}
 
+	/** Someone who leaves is passed over, whether the hand has yet to come to them, is on its way, or is at them. */
+	@Test
+	void theHandGoesOnPastWhoeverLeaves() {
+		for (int leaves : List.of(0, 7, 12, 16)) {
+			VoteClock clock = new VoteClock(List.of(3, 4, 5, 2), 6, 4, 0);
+			List<String> log = new ArrayList<>();
+			for (int tick = 0; tick < 200 && !clock.isFinished(); tick++) {
+				if (tick == leaves) {
+					clock.remove(4);
+					clock.remove(9);
+				}
+				clock.tick(seat -> true).forEach(event -> log.add(event.toString()));
+			}
+			assertEquals(List.of(3, 5, 2), clock.counted(), "left at " + leaves);
+			assertEquals(List.of(3, 5, 2), clock.order());
+			assertEquals(List.of("Moving[index=1, seatId=5]", "Locked[seatId=5, counted=true]", "Moving[index=2, seatId=2]",
+				"Locked[seatId=2, counted=true]", "Finished[]"), log.subList(log.size() - 5, log.size()), "left at " + leaves);
+		}
+	}
+
 	@Test
 	void theTimingCanChangeWhileTheClockRunsFromTheNextMoveOrStop() {
 		VoteClock clock = new VoteClock(List.of(3, 4, 2), 6, 4, 0);

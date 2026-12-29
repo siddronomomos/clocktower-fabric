@@ -1109,6 +1109,7 @@ public final class Controller {
 			Seat seat = seat(seatId);
 			Optional<UUID> leaving = playerUuid(seat);
 			session.game.travellerLeaves(seat.id());
+			session.day.leaves(seat.id());
 			leaving.ifPresent(this::leavesTheGame);
 		});
 	}

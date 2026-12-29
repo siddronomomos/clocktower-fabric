@@ -333,6 +333,22 @@ class FourthPlayTestTest {
 	}
 
 	@Test
+	void theClockGoesOnPastATravellerWhoLeaves() {
+		controller.next(host); // day 1
+		Actor tess = new Actor(UUID.randomUUID(), "Tess", false);
+		controller.addTraveller(host, tess.id(), tess.name(), "scapegoat", "good");
+		controller.nominate(host, chat.seat("Player1"), chat.seat("Player2"));
+		controller.handleAction(p(3), new Action.Vote(true));
+		controller.handleAction(tess, new Action.Vote(true));
+		controller.handleAction(host, new Action.StartClock(true));
+		ticks(30);
+		controller.travellerLeaves(host, chat.seat("Tess"));
+		ticks(600);
+		assertTrue(chat.received(p(1).id(), "Player2 received 1 vote (4 needed)."), chat.texts(p(1).id()).toString());
+		assertEquals(List.of(), chat.texts(host.id(), Line.Kind.ERROR));
+	}
+
+	@Test
 	void whoeverIsTakenOutOfASeatGetsUpFromIt() {
 		int seat = seatOf(5);
 		commands.clear();

@@ -339,6 +339,14 @@ final class Day {
 		game.cancelVote();
 	}
 
+	/** A player has left the game: the voting clock goes on past their place, and their hand is no longer up to speak. */
+	void leaves(int seatId) {
+		hands().remove(seatId);
+		if (clock != null) {
+			clock.remove(seatId);
+		}
+	}
+
 	/** Stops the voting clock where it is: an execution came first, or something went wrong. */
 	void stopClock() {
 		clock = null;
