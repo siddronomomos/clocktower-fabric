@@ -12,8 +12,6 @@ import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.NightButtons;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -57,7 +55,6 @@ class StorytellerScreen extends GrimoireScreen {
 	private Snapshot pressedOn;
 	private long pressedAt;
 	private int targetsForPromptSeat = -1;
-	private final List<String> pendingBluffs = new ArrayList<>();
 
 	StorytellerScreen() {
 		super("Grimoire");
@@ -870,51 +867,29 @@ class StorytellerScreen extends GrimoireScreen {
 	/** A bluff place was clicked: choose a good character for it, or (right click) take it out. */
 	@Override
 	void bluffClicked(int slot, boolean clear) {
-		List<String> now = new ArrayList<>(state().bluffs().stream().map(c -> c.id()).toList());
-		if (clear) {
-			if (slot < now.size()) {
-				now.remove(slot);
-				ClientState.send(new Action.Bluffs(now));
-			}
-			return;
+		List<Snapshot.Character> now = state().bluffs();
+		if (!clear) {
+			minecraft.setScreenAndShow(PickerScreen.bluff(this, state(), now, slot, StorytellerScreen::sendBluffs));
+		} else if (slot < now.size()) {
+			List<Snapshot.Character> left = new ArrayList<>(now);
+			left.remove(slot);
+			sendBluffs(left);
 		}
-		List<String> others = new ArrayList<>(now);
-		if (slot < others.size()) {
-			others.remove(slot);
-		}
-		minecraft.setScreenAndShow(new PickerScreen(this, "Demon bluff " + (Math.min(slot, now.size()) + 1) + " of 3", bluffOptions(others), o -> {
-			if (slot < now.size()) {
-				now.set(slot, o.id());
-			} else {
-				now.add(o.id());
-			}
-			ClientState.send(new Action.Bluffs(now));
-		}));
+	}
+
+	private static void sendBluffs(List<Snapshot.Character> bluffs) {
+		ClientState.send(new Action.Bluffs(bluffs.stream().map(Snapshot.Character::id).toList()));
 	}
 
 	// ----------------------------------------------------------- pickers
 
-	private static final Set<CharacterType> ADDED_TO_GAME = EnumSet.of(CharacterType.FABLED, CharacterType.LORIC);
-
-	/**
-	 * Characters a player can have: everything except Fabled and Loric. The Travellers are in a tab of their own,
-	 * apart from the characters that are dealt.
-	 */
 	void pickCharacter(String title, Consumer<String> onPick) {
-		pickCharacter(title, false, onPick);
-	}
-
-	/** {@code fabled}: the characters that are added to the game instead, the Fabled in one tab and the Loric in another. */
-	private void pickCharacter(String title, boolean fabled, Consumer<String> onPick) {
-		List<PickerScreen.Option> options = state().characters().stream()
-			.filter(c -> ADDED_TO_GAME.contains(c.type()) == fabled)
-			.map(c -> PickerScreen.Option.character(c, c.type().displayName() + ": " + c.ability()))
-			.toList();
-		minecraft.setScreenAndShow(new PickerScreen(this, title, options, o -> onPick.accept(o.id())));
+		minecraft.setScreenAndShow(new PickerScreen(this, title, PickerScreen.playersCharacters(state()), o -> onPick.accept(o.id())));
 	}
 
 	void pickFabled() {
-		pickCharacter("Add a Fabled or Loric", true, c -> ClientState.send(new Action.AddFabled(c)));
+		minecraft.setScreenAndShow(new PickerScreen(this, "Add a Fabled or Loric", PickerScreen.npcs(state()),
+			o -> ClientState.send(new Action.AddFabled(o.id()))));
 	}
 
 	/** Asks for an online player, a Traveller character and an alignment, then adds them to the circle. */
@@ -969,39 +944,17 @@ class StorytellerScreen extends GrimoireScreen {
 		}));
 	}
 
+	/** Chooses the Demon's bluffs anew, one after another. */
 	private void pickBluffs() {
-		pendingBluffs.clear();
-		pickNextBluff();
+		pickBluffsAfter(List.of());
 	}
 
-	/**
-	 * The good characters a bluff is chosen from, without those chosen already. The ones not in play come first; the
-	 * ones in play are kept apart, in a tab of their own: still there to choose, but never by mistake.
-	 */
-	private List<PickerScreen.Option> bluffOptions(Collection<String> chosen) {
-		Snapshot s = state();
-		List<PickerScreen.Option> free = new ArrayList<>();
-		List<PickerScreen.Option> played = new ArrayList<>();
-		for (Snapshot.Character c : s.characters()) {
-			String id = c.id();
-			if (c.type() != CharacterType.TOWNSFOLK && c.type() != CharacterType.OUTSIDER || chosen.contains(id)) {
-				continue;
-			}
-			boolean taken = s.inPlay().contains(id);
-			(taken ? played : free).add(new PickerScreen.Option(id, c.name(), c.ability(), c, null,
-				taken ? "In play" : "Not in play"));
-		}
-		free.addAll(played);
-		return free;
-	}
-
-	private void pickNextBluff() {
-		minecraft.setScreenAndShow(new PickerScreen(this, "Demon bluff " + (pendingBluffs.size() + 1) + " of 3", bluffOptions(pendingBluffs), o -> {
-			pendingBluffs.add(o.id());
-			if (pendingBluffs.size() < 3) {
-				pickNextBluff();
+	private void pickBluffsAfter(List<Snapshot.Character> chosen) {
+		minecraft.setScreenAndShow(PickerScreen.bluff(this, state(), chosen, chosen.size(), now -> {
+			if (now.size() < PickerScreen.BLUFFS) {
+				pickBluffsAfter(now);
 			} else {
-				ClientState.send(new Action.Bluffs(List.copyOf(pendingBluffs)));
+				sendBluffs(now);
 			}
 		}));
 	}
@@ -1011,17 +964,8 @@ class StorytellerScreen extends GrimoireScreen {
 		minecraft.setScreenAndShow(NightCardScreen.forStoryteller(this, seat));
 	}
 
-	/**
-	 * Chooses a reminder token: those of the characters in play (every seat's true and believed
-	 * character, and the Fabled and Loric in play), then "Other…" for every other character on the
-	 * script (the bluffs among them), then "Custom…".
-	 */
 	void pickToken(int seat) {
-		Snapshot s = state();
-		List<Snapshot.Character> everyone = new ArrayList<>(s.bluffs());
-		everyone.addAll(s.characters());
-		TokenPicker.open(this, "Token for " + seatName(seat), List.copyOf(Gestures.charactersInPlay(s)), everyone,
-			(source, label) -> ClientState.send(new Action.AddToken(seat, label, source)));
+		TokenPicker.ofTheGrimoire(this, "Token for " + seatName(seat), state(), (source, label) -> ClientState.send(new Action.AddToken(seat, label, source)));
 	}
 
 	/** Asks how long is left of this part of the day: "5" (minutes), "2:30", or "0" for no limit. */

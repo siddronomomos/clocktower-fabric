@@ -87,9 +87,7 @@ final class PlayerScreen extends GrimoireScreen {
 			ClientState.send(new Action.MyBluff(slot, null));
 			return;
 		}
-		List<PickerScreen.Option> options = state().characters().stream()
-			.map(c -> PickerScreen.Option.character(c, c.ability())).toList();
-		minecraft.setScreenAndShow(new PickerScreen(this, "Bluff " + (slot + 1) + " of 3", options,
+		minecraft.setScreenAndShow(new PickerScreen(this, "Bluff " + (slot + 1) + " of 3", PickerScreen.characters(state()),
 			o -> ClientState.send(new Action.MyBluff(slot, o.id()))));
 	}
 
@@ -194,11 +192,7 @@ final class PlayerScreen extends GrimoireScreen {
 	}
 
 	private void pickGuess(int seat) {
-		List<PickerScreen.Option> options = state().characters().stream()
-			.filter(c -> c.type() != CharacterType.FABLED && c.type() != CharacterType.LORIC)
-			.map(c -> PickerScreen.Option.character(c, c.ability()))
-			.toList();
-		minecraft.setScreenAndShow(new PickerScreen(this, "What is " + seatName(seat) + "?", options,
+		minecraft.setScreenAndShow(new PickerScreen(this, "What is " + seatName(seat) + "?", PickerScreen.playersCharacters(state()),
 			o -> ClientState.send(new Action.Guess(seat, o.id()))));
 	}
 

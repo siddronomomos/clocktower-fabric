@@ -1,8 +1,10 @@
 package dev.clocktower.client;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
@@ -60,6 +62,56 @@ final class PickerScreen extends BoxScreen {
 			case LORIC -> LORIC;
 			default -> CHARACTERS;
 		};
+	}
+
+	private static boolean isNpc(Snapshot.Character character) {
+		return character.type() == CharacterType.FABLED || character.type() == CharacterType.LORIC;
+	}
+
+	private static List<Option> characters(Snapshot state, Predicate<Snapshot.Character> which) {
+		return state.characters().stream().filter(which).map(c -> Option.character(c, c.type().displayName() + ": " + c.ability())).toList();
+	}
+
+	/** Every character there is: the script's, the Fabled and the Loric. */
+	static List<Option> characters(Snapshot state) {
+		return characters(state, any -> true);
+	}
+
+	/** The characters a player can have; the Travellers are in a tab of their own, apart from the characters that are dealt. */
+	static List<Option> playersCharacters(Snapshot state) {
+		return characters(state, character -> !isNpc(character));
+	}
+
+	/** The Fabled in one tab and the Loric in another: they are added to the game. */
+	static List<Option> npcs(Snapshot state) {
+		return characters(state, PickerScreen::isNpc);
+	}
+
+	/** How many bluffs the Demon is shown. */
+	static final int BLUFFS = 3;
+
+	/** Chooses the bluff for one of the Demon's places, counted from 0; {@code then} gets all of them, with it. */
+	static PickerScreen bluff(Screen parent, Snapshot state, List<Snapshot.Character> now, int place, Consumer<List<Snapshot.Character>> then) {
+		int at = Math.min(place, now.size());
+		List<Snapshot.Character> others = new ArrayList<>(now);
+		if (at < others.size()) {
+			others.remove(at);
+		}
+		return new PickerScreen(parent, "Demon bluff " + (at + 1) + " of " + BLUFFS, bluffs(state, others), picked -> {
+			List<Snapshot.Character> with = new ArrayList<>(others);
+			with.add(at, picked.character());
+			then.accept(with);
+		});
+	}
+
+	/**
+	 * The good characters a bluff is chosen from, without those chosen already. The ones not in play come first; the
+	 * ones in play are kept apart, in a tab of their own: still there to choose, but never by mistake.
+	 */
+	private static List<Option> bluffs(Snapshot state, List<Snapshot.Character> chosen) {
+		return state.characters().stream().filter(c -> (c.type() == CharacterType.TOWNSFOLK || c.type() == CharacterType.OUTSIDER) && !chosen.contains(c))
+			.sorted(Comparator.comparing(c -> state.inPlay().contains(c.id())))
+			.map(c -> new Option(c.id(), c.name(), c.ability(), c, null, state.inPlay().contains(c.id()) ? "In play" : "Not in play")).toList();
 	}
 
 	private record PlacedIcon(Option option, int x, int y) {

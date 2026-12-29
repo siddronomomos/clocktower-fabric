@@ -1,10 +1,12 @@
 package dev.clocktower.client;
 
+import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -53,6 +55,15 @@ final class TokenPicker {
 				default -> pick(o, onPick);
 			}
 		}));
+	}
+
+	/**
+	 * Chooses one for the Grimoire: first come the tokens of the characters in play (every seat's true and believed
+	 * character, and the Fabled and Loric), and under "Other…" the bluffs' before the rest of the script's.
+	 */
+	static void ofTheGrimoire(Screen parent, String title, Snapshot state, Picked onPick) {
+		open(parent, title, List.copyOf(Gestures.charactersInPlay(state)), Stream.concat(state.bluffs().stream(), state.characters().stream()).toList(),
+			onPick);
 	}
 
 	private static void pick(PickerScreen.Option option, Picked onPick) {
