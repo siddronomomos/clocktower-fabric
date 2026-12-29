@@ -142,9 +142,9 @@ secret. A Butler's hand counts only with their master's up: your line in the cha
 *Explode…* and opens the INFO panel. **Click who lives**, the Demon being picked already (if there is just one); whoever
 would die has the shroud on them, faintly, and the panel names them, with whatever would normally keep one of them alive
 (*Fay: Sailor*). *Explode* turns red once three are picked, and sets it off when the execution has been seen. (Anything
-else than three, or a death something stands in the way of, is a warning.) With three or fewer alive nobody else dies.
-Then *Start pointing* is next. *Dismiss* leaves either out, and *Dusk* asks first while one is still to come. The day's
-timer is gone by then; *Set timer…* gives the town a time to talk, if you want one.
+else than three, or a death something stands in the way of, is a warning; it goes when you change who lives.) With three
+or fewer alive nobody else dies. Then *Start pointing* is next. *Dismiss* leaves either out, and *Dusk* asks first while
+one is still to come. The day's timer is gone by then; *Set timer…* gives the town a time to talk, if you want one.
 
 **Players pointing at players.** For three characters the others decide by pointing, all at once:
 
@@ -315,8 +315,9 @@ then *Other…* for the rest of the script, then *Custom…*.
 
 **The INFO panel** (right edge):
 
-- **Warnings** (a second nomination of the same player, waking a dead player, executing a player who wouldn't
-  normally die of it, …) with *Do it anyway* or *Cancel*.
+- **Warnings** (a second nomination of the same player, waking a dead player, executing a player who wouldn't normally
+  die of it, …) with *Do it anyway* or *Cancel*. Only the last one waits. It goes with *Cancel*, with the next thing you
+  do that could bring one, once you pick other players, or when you dismiss something the mod suggested.
 - **At night, the night helper** (below).
 - **By day, an ability a player announces** (*Day ability…* in their menu): click the players they choose in the circle
   (green rim), then *Work it out*. A true answer comes with *Send* or *Other…*; anything it would change is under

@@ -275,13 +275,16 @@ public final class Controller {
 	/**
 	 * Runs a Storyteller action that the rules might normally forbid. If it
 	 * breaks a rule, nothing happens yet: the Storyteller's grimoire shows the warnings
-	 * with "Do it anyway", which runs it again with the rule overridden.
+	 * with "Do it anyway", which runs it again with the rule overridden. Only the last such warning waits, and only until
+	 * something else has been done: things have changed since it was given.
 	 */
 	private void runOverridable(Actor actor, Consumer<Boolean> command) {
 		run(actor, () -> {
 			try {
 				command.accept(false);
+				noWarningWaits();
 			} catch (RuleWarning warning) {
+				noWarningWaits();
 				Session current = session;
 				int id = current.nextConfirmation++;
 				current.confirmations.put(id, () -> command.accept(true));
@@ -291,6 +294,13 @@ public final class Controller {
 				reply(actor, Line.Kind.WARNING, "Nothing has happened yet. In your grimoire, choose \"Do it anyway\" or \"Cancel\".");
 			}
 		});
+	}
+
+	private void noWarningWaits() {
+		if (session != null) {
+			session.confirmations.clear();
+			session.warning = List.of();
+		}
 	}
 
 	/** The Storyteller confirms an action that broke a rule. */
@@ -312,8 +322,7 @@ public final class Controller {
 	public void dismissWarning(Actor actor) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			session.confirmations.remove(session.warningId);
-			session.warning = List.of();
+			noWarningWaits();
 		});
 	}
 
@@ -2079,6 +2088,7 @@ public final class Controller {
 		run(actor, () -> {
 			requireStoryteller(actor);
 			session.nightHelper.dismiss(suggestionId);
+			noWarningWaits();
 			reply(actor, Line.Kind.FEEDBACK, "Dismissed.");
 		});
 	}
@@ -2821,6 +2831,7 @@ public final class Controller {
 	 * the stage, which may still be showing them an execution ({@link #townSeesMore}).
 	 */
 	private void gameOver() {
+		noWarningWaits();
 		stage.revealBegins(session.game.seats().stream().filter(Seat::hasRole).map(this::seatView).toList(), audienceIds(session));
 		flush();
 		messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,

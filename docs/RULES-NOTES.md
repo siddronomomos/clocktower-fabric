@@ -183,7 +183,9 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
 45. **Information is never sent by the mod.** The Storyteller sees the true answer and sends it, or anything else they
     choose. (`Controller.workOut`, `sendInfo`, `tell`)
 46. **Rules on Storyteller actions are warnings, not blocks.** The action waits and the Storyteller can click *[Do it
-    anyway]*. This covers:
+    anyway]*. Only the last one waits: until the next action that could bring one, until they pick other players, or
+    until they dismiss a suggestion.
+    This covers:
     - nominating after an execution
     - a dead nominator
     - a second nomination by or of the same player

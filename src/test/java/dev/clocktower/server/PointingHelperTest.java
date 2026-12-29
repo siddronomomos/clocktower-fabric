@@ -286,6 +286,22 @@ class PointingHelperTest {
 		assertEquals("ABCDEFGHIJKLMNOP won", t.state().pointing().title());
 	}
 
+	/** An explosion that is dismissed, or a game that is over, leaves no warning of it behind. */
+	@Test
+	void aWarningGoesWithWhatItWasOf() {
+		aDay();
+		t.act(new Action.Execute(5, false, null));
+		int explodes = suggested("Dinnerbone explodes").id();
+		t.act(new Action.ApplySuggestion(explodes, List.of(1, 7)));
+		assertNotNull(t.state().warning());
+		t.act(new Action.DismissSuggestion(explodes));
+		assertNull(t.state().warning());
+		t.act(new Action.Execute(6, false, null));
+		assertNotNull(t.state().warning(), "there has been an execution today");
+		t.act(new Action.DeclareWinner("evil", null));
+		assertNull(t.state().warning());
+	}
+
 	/** What stands in the way of the death is said where the question was. */
 	@Test
 	void whatStandsInTheWay() {
@@ -688,6 +704,80 @@ class PointingHelperTest {
 		assertEquals(List.of("Nobody has pointed yet."), t.state().warning().lines());
 		t.act(new Action.Confirm(t.state().warning().id()));
 		assertEquals(Phase.NIGHT, t.state().phase());
+	}
+
+	private List<Integer> alive() {
+		return t.state().seats().stream().filter(Snapshot.Seat::alive).map(Snapshot.Seat::id).toList();
+	}
+
+	/** "Do it anyway", pressed for this warning, does nothing any more. */
+	private void hasExpired(int warning) {
+		t.chat().clear();
+		t.act(new Action.Confirm(warning));
+		assertEquals(List.of("That warning has expired; try the action again."), t.errors());
+	}
+
+	/** Picks that were warned of can't be gone ahead with once others have been, or once the warning is put away, as it is when the Storyteller picks anew. */
+	@Test
+	void anExplosionGoesByWhoIsPickedNow() {
+		aDay();
+		t.act(new Action.Execute(5, false, null));
+		int explodes = suggested("Dinnerbone explodes").id();
+		t.act(new Action.ApplySuggestion(explodes, List.of(7, 1)));
+		assertEquals(List.of("2 would live, not 3."), t.state().warning().lines());
+		int two = t.state().warning().id();
+		t.act(new Action.ApplySuggestion(explodes, List.of(7, 1, 2, 3)));
+		assertEquals(List.of("4 would live, not 3."), t.state().warning().lines());
+		int four = t.state().warning().id();
+		hasExpired(two);
+		assertEquals(List.of("4 would live, not 3."), t.state().warning().lines());
+		t.act(new Action.DismissWarning());
+		assertNull(t.state().warning());
+		hasExpired(four);
+		assertEquals(List.of(1, 2, 3, 4, 6, 7), alive(), "nothing has happened");
+		t.act(new Action.ApplySuggestion(explodes, List.of(7, 2, 3)));
+		assertNull(t.state().warning());
+		assertEquals(List.of(2, 3, 7), alive());
+	}
+
+	/** What Dusk warned of has been seen to: its warning goes with that, and can't end the day, or the night after it. */
+	@Test
+	void aWarningOfDuskIsGoneOnceWhatItSaidIsDone() {
+		aDay();
+		t.act(new Action.Execute(5, false, null));
+		t.next();
+		int explosion = t.state().warning().id();
+		t.act(new Action.ApplySuggestion(suggested("Dinnerbone explodes").id(), List.of(1, 2, 7)));
+		assertNull(t.state().warning());
+		hasExpired(explosion);
+		assertEquals(Phase.DAY, t.state().phase());
+		t.next();
+		assertEquals(List.of("Nobody has pointed yet."), t.state().warning().lines());
+		int pointing = t.state().warning().id();
+		everyonePoints();
+		assertNull(t.state().warning());
+		t.act(new Action.FreezePointing());
+		t.act(new Action.ClosePointing());
+		t.next();
+		assertEquals(Phase.NIGHT, t.state().phase());
+		hasExpired(pointing);
+		assertEquals(Phase.NIGHT, t.state().phase());
+	}
+
+	/** Warned that a Magician is in the game, the Storyteller chooses who babysits: the Minions aren't asked after all. */
+	@Test
+	void aWarningOfTheMagicianIsGoneOnceTheStorytellerHasChosen(@TempDir Path dir) throws Exception {
+		lilMonsta(dir);
+		int minion = minions().getFirst();
+		t.act(new Action.Assign(someoneGood(), "magician"));
+		t.act(new Action.StartPointing("lilmonsta", List.of()));
+		assertEquals(List.of("With a Magician you normally choose who babysits."), t.state().warning().lines());
+		int magician = t.state().warning().id();
+		t.act(new Action.Babysits(minion));
+		assertNull(t.state().warning());
+		hasExpired(magician);
+		assertNull(t.state().pointing());
+		assertNull(seen(minion));
 	}
 
 	/** Whether the Storyteller's grimoire has anyone inside their home. */

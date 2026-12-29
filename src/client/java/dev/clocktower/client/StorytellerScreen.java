@@ -505,6 +505,14 @@ final class StorytellerScreen extends GrimoireScreen {
 		}
 	}
 
+	/**
+	 * Others are picked now. A warning was about those picked before, and "Do it anyway" would do it with them: it goes, and
+	 * so does one that is still on its way.
+	 */
+	private static void picksChanged() {
+		ClientState.send(new Action.DismissWarning());
+	}
+
 	/** Does what a button of the night helper does, or the space bar. */
 	private void press(NightButtons.Press press) {
 		switch (press) {
@@ -515,6 +523,7 @@ final class StorytellerScreen extends GrimoireScreen {
 				new TextScreen(this, "Tell " + seatName(seat), "What they learn", words, t -> ClientState.send(new Action.Tell(seat, t))));
 			case NightButtons.Press.PickCharacter() -> pickCharacter("The character they choose", id -> {
 				chosenCharacter = id;
+				picksChanged();
 				rebuildWidgets();
 			});
 			case NightButtons.Press.Babysitter() -> chooseBabysitter();
@@ -863,6 +872,7 @@ final class StorytellerScreen extends GrimoireScreen {
 					targets.clear();
 					targets.addAll(seats);
 				}
+				picksChanged();
 			}
 			case Gestures.Does.PickUp(var seat) -> pickUp(seat);
 			case Gestures.Does.PutDown() -> selectedSeat = null;
