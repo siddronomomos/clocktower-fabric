@@ -301,7 +301,8 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     (cushion, label, vote number, seating, the clock's hands) uses its real place. Homes are only used when the
     Storyteller sends everyone home; players at home aren't pulled back to their seats until the town square.
     (`Settings.Circle`, `CircleStage.seatPlace`, `Controller.everyoneHome`)
-74. **A spent ghost vote can be given back** by the Storyteller, publicly. (`Game.giveGhostVote`)
+74. **A spent ghost vote can be given back** by the Storyteller, publicly; with the Ferryman in the game, by day, all of
+    them at once. (`Game.giveGhostVote`, `Game.giveGhostVotes`, `Gestures.ghostVotesBack`)
 75. **The night helper works from true characters and alignments.** Registering (the Spy as good, the Recluse as evil,
     Legion as Minions too), the Vortox's false information, and broken abilities (poisoned, drunk) are never applied by
     the mod: they are named in a word or two over the true answer, and the Storyteller chooses what is told. So is a

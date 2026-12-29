@@ -51,7 +51,8 @@ The grimoire is laid out like the table of the game, and like the online app for
 - **Down the left edge**, three tabs:
   - **TEXT**: everything that has been said to you.
   - **NPCS**: the Fabled and Loric in play, as tokens. Hover one to read it. The Storyteller's has a **+** to add
-    one, and a click on one offers *Remove from the game*.
+    one, and a click on one offers *Remove from the game* (and by day, on the Ferryman, *Give back every ghost vote*
+    once a dead player has spent theirs).
   - **BLUFFS**: three character tokens that **only you see**. The Storyteller's are the Demon's bluffs, which are
     **never chosen for you**: click each place to choose one. A player's are their own notes (characters they were
     shown as not in play, or mean to claim). The tab opens by itself for the Demon.
@@ -176,11 +177,13 @@ opens or closes the INFO panel; **3** opens the **Town** screen (where the app h
 **The cog's menu** has three pages, as the app's, with tabs along its bottom: **New game** (the setup screens with
 their keys, *Choose script…*, *Add everyone online*, *Add player…*, *Deal characters*, *Demon bluffs…*, *Add
 Traveller…*, **Reveal Grimoire**, *Close the game*), **During game** (*Go to the night* / *Go to the day*, the
-character and night order sheets; on the first night *Give Minion info*, *Give Demon info* and *Demon bluffs…*; at night
-*Night order to chat*; by day *Set timer…*, *Timer name…* and, when someone died or came back in the night, *Show night
-deaths again* (or *Show the revival again*); *Announce…*, *Recall to the town square*, *Everyone home*, *Seats on
-circle*) and **Server** (*Settings…*, *Reload config files*, *Leave my voice group*). It opens on New game before the
-game and on During game after; the page you pick is kept until the phase changes.
+character and night order sheets; on the first night *Give Minion info*, *Give Demon info* and *Demon bluffs…*; at
+night *Night order to chat*; by day *Set timer…*, *Timer name…*, *Give back every ghost vote* with the Ferryman in the
+game (once a dead player has spent theirs) and, when someone died or came back in the night, *Show night deaths again*
+(or *Show the revival again*);
+*Announce…*, *Recall to the town square*, *Everyone home*, *Seats on circle*) and **Server** (*Settings…*, *Reload
+config files*, *Leave my voice group*). It opens on New game before the game and on During game after; the page you
+pick is kept until the phase changes.
 
 **The Town screen** (key **3**, or the cog) is where everything that is placed in the world is set, in one list:
 

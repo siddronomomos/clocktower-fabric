@@ -1102,6 +1102,17 @@ public final class Game {
 		announce(seat.name() + " has their ghost vote back.");
 	}
 
+	/** The Storyteller gives every dead player who has spent it their ghost vote back (the Ferryman's doing). Public. */
+	public void giveGhostVotes() {
+		requireInProgress();
+		List<Seat> spent = seats.stream().filter(seat -> !seat.isAlive() && !seat.hasGhostVote()).toList();
+		if (spent.isEmpty()) {
+			throw new GameRuleException("Nobody has spent their ghost vote.");
+		}
+		spent.forEach(seat -> seat.setGhostVote(true));
+		announce("The dead have their ghost votes back: " + spent.stream().map(Seat::name).collect(Collectors.joining(", ")) + ".");
+	}
+
 	/**
 	 * The nearest living player on each side of a seat, skipping dead players.
 	 * Returns one seat if only one other player is alive, none if nobody else is.

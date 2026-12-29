@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.action.Action;
 import dev.clocktower.core.Bag;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.Phase;
 import dev.clocktower.grimoire.Gestures;
 import dev.clocktower.grimoire.Gestures.Does;
 import dev.clocktower.snapshot.Snapshot;
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * What a few characters bring to the game's own tools, from the Storyteller's screen to everyone's: votes that count for
- * more, the box of characters with some in it twice or handed to nobody, and tokens everyone sees.
+ * more, the box of characters with some in it twice or handed to nobody, and the dead's votes given back.
  */
 class SpecialFeaturesTest {
 	private SeatedGame t;
@@ -28,6 +29,18 @@ class SpecialFeaturesTest {
 	@BeforeEach
 	void aSquare() {
 		t = SeatedGame.of("tb", "washerwoman", "poisoner", "chef", "imp", "empath", "monk", "saint");
+	}
+
+	private void die(int seat) {
+		t.act(new Action.Kill(seat, true));
+	}
+
+	private List<String> ghostVotes() {
+		return Gestures.ghostVotesBack(t.state()).stream().map(Gestures.Entry::words).toList();
+	}
+
+	private static List<String> menu(Snapshot state) {
+		return Gestures.npcMenu(state, state.fabled().getFirst()).stream().map(Gestures.Entry::words).toList();
 	}
 
 	// ------------------------------------------------------------ votes
@@ -231,5 +244,37 @@ class SpecialFeaturesTest {
 		t.act(new Action.AddToken(3, "Hat", "godofug"));
 		assertEquals(List.of(new Snapshot.Token(1, "Hat", 3, true, "godofug")), ((Snapshot.Player) t.stateOf(2)).publicTokens());
 		assertEquals(3, t.seat(3).tokens().getFirst().id(), "the Storyteller's is the game's own");
+	}
+
+	// ------------------------------------------------------------ the ghost votes
+
+	@Test
+	void theFerrymanGivesTheDeadTheirVotesBackByDay() {
+		t.act(new Action.AddFabled("ferryman"));
+		assertEquals(List.of("Remove from the game"), menu(t.state()), "at night");
+		t.act(new Action.Next());
+		die(1);
+		die(3);
+		assertEquals(List.of(), ghostVotes(), "they have theirs");
+		t.act(new Action.TakeGhostVote(1));
+		t.act(new Action.TakeGhostVote(3));
+		assertEquals(List.of("Give back every ghost vote"), ghostVotes());
+		assertEquals(List.of("Give back every ghost vote", "Remove from the game"), menu(t.state()));
+		t.act(((Does.Send) Gestures.ghostVotesBack(t.state()).orElseThrow().does()).action());
+		assertTrue(t.state().seats().stream().allMatch(Snapshot.Seat::ghost));
+		assertEquals(List.of(), ghostVotes());
+		t.act(new Action.TakeGhostVote(1));
+		t.act(new Action.RemoveFabled("ferryman"));
+		assertEquals(List.of(), ghostVotes(), "nobody does that any more");
+	}
+
+	@Test
+	void anotherFabledsMenuHasNothingOfTheSort() {
+		t.act(new Action.AddFabled("angel"));
+		t.act(new Action.Next());
+		die(1);
+		t.act(new Action.TakeGhostVote(1));
+		assertEquals(Phase.DAY, t.state().phase());
+		assertEquals(List.of("Remove from the game"), menu(t.state()));
 	}
 }

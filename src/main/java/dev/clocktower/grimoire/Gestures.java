@@ -5,6 +5,7 @@ import dev.clocktower.core.Bag;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Phase;
+import dev.clocktower.core.SpecialFeature;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenWords;
 import dev.clocktower.snapshot.Snapshot;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -738,9 +740,34 @@ public final class Gestures {
 		return character != null && character.type() == CharacterType.TRAVELLER;
 	}
 
+	/** The menu of a Fabled or a Loric in the game. */
+	public static List<Entry> npcMenu(Snapshot state, Snapshot.Character npc) {
+		List<Entry> menu = new ArrayList<>();
+		if (givesGhostVotesBack(state, npc)) {
+			ghostVotesBack(state).ifPresent(menu::add);
+		}
+		menu.add(takenOut(npc.id()));
+		return menu;
+	}
+
 	/** A character that no player has goes from the game: a Fabled, a Loric, or one that is nobody's (Lil' Monsta). */
 	private static Entry takenOut(String character) {
 		return Entry.red("Remove from the game", new Does.Send(new Action.RemoveFabled(character)));
+	}
+
+	/**
+	 * Giving every ghost vote back at once: while a character that does so is in the game (the Ferryman), at its time, and
+	 * a dead player has spent theirs.
+	 */
+	public static Optional<Entry> ghostVotesBack(Snapshot state) {
+		return state.seats().stream().anyMatch(seat -> !seat.alive() && !seat.ghost())
+			&& charactersInPlay(state).stream().anyMatch(character -> givesGhostVotesBack(state, character))
+			? Optional.of(Entry.sends("Give back every ghost vote", new Action.GiveGhostVotes())) : Optional.empty();
+	}
+
+	private static boolean givesGhostVotesBack(Snapshot state, Snapshot.Character character) {
+		return character.specials().stream().anyMatch(special -> special.kind() == SpecialFeature.Kind.GHOST_VOTES
+			&& special.time().isNow(state.phase(), state.day()));
 	}
 
 	/** A character's reminder token, to put beside a player. */

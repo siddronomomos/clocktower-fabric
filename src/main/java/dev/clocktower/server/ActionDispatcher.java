@@ -116,6 +116,7 @@ final class ActionDispatcher {
 			case Action.SeatsOnCircle() -> c.autoSeats(actor);
 			case Action.GiveGhostVote(var seat) -> c.giveGhostVote(actor, seat);
 			case Action.TakeGhostVote(var seat) -> c.takeGhostVote(actor, seat);
+			case Action.GiveGhostVotes() -> c.giveGhostVotes(actor);
 			case Action.CancelVote() -> c.cancelVote(actor);
 			case Action.AddToken(var seat, var label, var source) -> c.addToken(actor, seat, label, source);
 			case Action.RemoveToken(var id) -> c.removeToken(actor, id);

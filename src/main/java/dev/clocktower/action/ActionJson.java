@@ -120,6 +120,7 @@ public final class ActionJson {
 		entry("place.auto", Action.SeatsOnCircle.class),
 		entry("ghostvote.give", Action.GiveGhostVote.class),
 		entry("ghostvote.take", Action.TakeGhostVote.class),
+		entry("ghostvotes.give", Action.GiveGhostVotes.class),
 		entry("cancel", Action.CancelVote.class),
 		entry("token.add", Action.AddToken.class),
 		entry("token.remove", Action.RemoveToken.class),

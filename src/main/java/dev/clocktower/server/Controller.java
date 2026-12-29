@@ -2393,6 +2393,14 @@ public final class Controller {
 		});
 	}
 
+	/** Gives every dead player who has spent it their ghost vote back. */
+	public void giveGhostVotes(Actor actor) {
+		run(actor, () -> {
+			requireStoryteller(actor);
+			session.game.giveGhostVotes();
+		});
+	}
+
 	// ======================================================= the circle
 
 	/** Moves the circle to where the actor is standing. */

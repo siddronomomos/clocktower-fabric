@@ -376,6 +376,10 @@ public sealed interface Action {
 	record TakeGhostVote(int seat) implements Action {
 	}
 
+	/** Every dead player who has spent their ghost vote has it back. */
+	record GiveGhostVotes() implements Action {
+	}
+
 	record CancelVote() implements Action {
 	}
 

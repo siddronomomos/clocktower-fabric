@@ -348,7 +348,7 @@ final class EdgeTabs {
 			Ui.centred(g, Ui.fit(npc.name(), (int) ((tile + 2) / 0.5f)), tx + tile / 2, ty + tile + 2, 0.5f, Ui.TEXT, false);
 			List<String> tip = new ArrayList<>(List.of(npc.name(), npc.ability()));
 			if (canAdd) {
-				tip.add("Click to take it out of the game");
+				tip.add("Click for what to do");
 			}
 			hits.add(new Hit(tx, ty, tile, tile + 8, canAdd ? () -> host.npcClicked(npc) : null, null, tip, npc));
 		}

@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.clocktower.core.Audience;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
+import dev.clocktower.core.GameRuleException;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.ReminderToken;
+import dev.clocktower.core.Seat;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
 import dev.clocktower.core.VoteResult;
@@ -16,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Votes that count for more or less than one by a token beside the voter (the Bureaucrat's, the Thief's, the God of
- * Ug's hat), and the tokens everyone sees.
+ * Ug's hat), the tokens everyone sees, and every ghost vote given back at once.
  */
 class VotesAndTokensTest {
 	/** Seven players and a Bureaucrat in seat 8, on the first day. */
@@ -180,5 +182,20 @@ class VotesAndTokensTest {
 		game.start();
 		assertEquals(List.of("The game begins. Night 1 falls.", "The Storyteller places a \"Hat\" token by P1."),
 			game.drainOutbox().stream().filter(message -> message.audience().equals(Audience.everyone())).map(Message::text).toList());
+	}
+
+	// ------------------------------------------------------------ ghost votes
+
+	@Test
+	void everySpentGhostVoteComesBackAtOnce() {
+		assertEquals("Nobody has spent their ghost vote.", assertThrows(GameRuleException.class, t.game()::giveGhostVotes).getMessage());
+		for (int seat : List.of(1, 2, 3)) {
+			t.game().kill(seat, DeathCause.DAY_KILL);
+		}
+		vote(4, 5, 1, 3);
+		said();
+		t.game().giveGhostVotes();
+		assertEquals(List.of("The dead have their ghost votes back: P1, P3."), said());
+		assertTrue(t.game().seats().stream().allMatch(Seat::hasGhostVote));
 	}
 }

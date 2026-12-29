@@ -614,6 +614,7 @@ final class StorytellerScreen extends GrimoireScreen {
 			m.add("Timer name…", () -> minecraft.setScreenAndShow(new TextScreen(this,
 				"The timer's name (blank for the usual one)", "Shown over the timer at the top of the screen", "",
 				name -> ClientState.send(new Action.NameTimer(name)))));
+			Gestures.ghostVotesBack(s).ifPresent(entry -> m.add(entry.words(), () -> perform(entry.does())));
 			if (!s.nightDeaths().isEmpty()) {
 				m.add("Show night deaths again", () -> ClientState.send(new Action.ShowNightDeaths()));
 			} else if (!s.nightRevivals().isEmpty()) {
@@ -853,10 +854,7 @@ final class StorytellerScreen extends GrimoireScreen {
 
 	@Override
 	void npcClicked(Snapshot.Character npc) {
-		String name = npc.name();
-		CtMenu m = new CtMenu(name);
-		m.danger("Remove from the game", () -> ClientState.send(new Action.RemoveFabled(npc.id())));
-		openMenuInTheMiddle(m);
+		openMenuInTheMiddle(menuOf(npc.name(), Gestures.npcMenu(state(), npc)));
 	}
 
 	@Override
