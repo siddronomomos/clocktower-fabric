@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.Featured;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
@@ -17,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * What one person's screens know of the game: the state the server sends them whenever it changes.
@@ -238,11 +240,6 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return null;
 	}
 
-	/** The info cards the Storyteller can show. */
-	default List<InfoCard> cards() {
-		return List.of();
-	}
-
 	/** In an empty circle: how many of the last game's players could be seated again, as they sat; else null. */
 	default Integer lastCircle() {
 		return null;
@@ -295,8 +292,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		return List.of();
 	}
 
-	/** Tonight's cards from the Storyteller, and what the player answered, oldest first. */
-	default List<NightCard> nightCards() {
+	/** Tonight's messages from the Storyteller, and what the player answered, oldest first. */
+	default List<NightMessage> nightMessages() {
 		return List.of();
 	}
 
@@ -343,7 +340,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	              List<Character> fabled, NightOrder nightOrder, Integer aboutToDie, String table, int seatId,
 	              String storyteller, String storytellerId, Me me, List<PublicSeat> seats, List<Token> publicTokens,
 	              Map<Integer, String> guesses, List<Note> notes, List<String> myBluffs, Vote vote,
-	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightCard> nightCards,
+	              Map<Integer, Integer> voteCounts, DayTimer dayTimer, List<NightMessage> nightMessages,
 	              ShownGrimoire grimoire, List<String> inbox, Result result, Hud hud, boolean watching)
 		implements Snapshot {
 		public Player {
@@ -355,7 +352,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			notes = copy(notes);
 			myBluffs = copy(myBluffs);
 			voteCounts = copy(voteCounts);
-			nightCards = copy(nightCards);
+			nightMessages = copy(nightMessages);
 			inbox = copy(inbox);
 		}
 
@@ -374,7 +371,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	                   List<Style> nightDeathStyles, Map<Integer, Integer> voteCounts, DayTimer dayTimer,
 	                   List<String> nightDeaths, List<String> nightRevivals, boolean nightDeathsShown,
 	                   List<SheetStep> nightSheet, List<Suggestion> suggestions, List<PendingInfo> pendingInfo,
-	                   Prompt prompt, Warning warning, Result pendingWin, Result result, List<InfoCard> cards,
+	                   Prompt prompt, Warning warning, Result pendingWin, Result result,
 	                   Integer following, Integer lastCircle, Hud hud, boolean voice) implements Snapshot {
 		public Storyteller {
 			characters = copy(characters);
@@ -395,7 +392,6 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			nightSheet = copy(nightSheet);
 			suggestions = copy(suggestions);
 			pendingInfo = copy(pendingInfo);
-			cards = copy(cards);
 		}
 
 		@Override
@@ -513,8 +509,8 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 			return false;
 		}
 
-		/** Tonight's cards to and from them. */
-		default List<NightCard> exchange() {
+		/** Tonight's messages to and from them, oldest first. */
+		default List<NightMessage> exchange() {
 			return List.of();
 		}
 
@@ -577,7 +573,7 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	record StorytellerSeat(int id, String name, boolean alive, boolean ghost, boolean connected, String traveller,
 	                       boolean exiled, String uuid, boolean empty, @SerializedName("char") Character character, Character believes,
 	                       Team team, Team thinksTeam, Team sideToTell, boolean hand, List<Token> tokens, boolean awake,
-	                       List<NightCard> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
+	                       List<NightMessage> exchange, boolean shownToAll, boolean revealing, boolean seesGrimoire,
 	                       boolean grimoireShown, boolean home, boolean door, String inside,
 	                       @SerializedName("private") boolean isPrivate) implements Seat {
 		public StorytellerSeat {
@@ -645,27 +641,114 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 	}
 
 	/**
-	 * A night card from the Storyteller, or a player's answer to one, with what is on it in order.
+	 * What the Storyteller sent a player in one go, or the player answered: its cards in order.
 	 *
-	 * @param card  the card's id: "" for an answer, or for words alone
-	 * @param title what the card says
+	 * @param id    its number among this player's messages, higher for each new one; 0 for one that isn't sent yet. (Not
+	 *              the game's: from that a player could tell how many the others have had.)
+	 * @param night the night it was sent in; 0 for by day
 	 */
-	record NightCard(From from, String card, String title, List<Shown> items) {
-		public NightCard {
-			items = copy(items);
+	record NightMessage(int id, int night, From from, List<NightCard> cards) {
+		public NightMessage {
+			cards = copy(cards);
+		}
+
+		/** One the Storyteller is to send: these cards. */
+		public static NightMessage unsent(List<NightCard> cards) {
+			return new NightMessage(0, 0, From.STORYTELLER, cards);
 		}
 
 		public enum From {
 			PLAYER,
 			STORYTELLER
 		}
+
+		/** All of it in words, as the chat says it: "This is the Demon: Kat. The other Minions: Bo, Lily". */
+		public String words() {
+			return sentences(cards.stream().map(NightCard::words).toList());
+		}
+
+		/** What a short notice of it says first: its first card, or the first thing on it where there is none. */
+		public String title() {
+			NightCard first = cards.getFirst();
+			return first.title().isEmpty() ? first.items().getFirst().label() : first.title();
+		}
+
+		/** The rest of what a short notice of it says. */
+		public String detail() {
+			NightCard first = cards.getFirst();
+			List<Shown> on = first.title().isEmpty() ? first.items().subList(1, first.items().size()) : first.items();
+			List<String> rest = new ArrayList<>(List.of(NightCard.labels(on)));
+			cards.stream().skip(1).map(NightCard::words).forEach(rest::add);
+			return sentences(rest);
+		}
+
+		private static String sentences(List<String> parts) {
+			return parts.stream().filter(part -> !part.isEmpty()).reduce((said, next) -> said + (said.endsWith("?") ? " " : ". ") + next).orElse("");
+		}
 	}
 
 	/**
-	 * One thing on a night card as it is shown: what it is, its value (a seat id, a character id, the word; nothing for
-	 * the Grimoire itself) and how it reads.
+	 * A card of a message, with what is on it in order.
+	 *
+	 * @param card  the card's id: "" for what goes with no card (a nod, a number, a few words)
+	 * @param title what the card says
 	 */
+	record NightCard(String card, String title, List<Shown> items) {
+		public NightCard {
+			items = copy(items);
+		}
+
+		public static NightCard of(InfoCard card, List<Shown> items) {
+			return new NightCard(card.id(), card.title(), items);
+		}
+
+		/** What goes with no card. */
+		public static NightCard loose(List<Shown> items) {
+			return new NightCard("", "", items);
+		}
+
+		public boolean is(InfoCard which) {
+			return card.equals(which.id());
+		}
+
+		/** How much of a message it is: the card and each thing on it counted. */
+		public int pieces() {
+			return 1 + items.size();
+		}
+
+		/** The card in words: "You are: Good, Empath". */
+		public String words() {
+			String on = labels(items);
+			return title.isEmpty() ? on : on.isEmpty() ? title : title + ": " + on;
+		}
+
+		private static String labels(List<Shown> items) {
+			return items.stream().map(Shown::label).collect(Collectors.joining(", "));
+		}
+	}
+
+	/** One thing on a night card as it is shown: what it is, its value (a seat id, a character id, the word) and how it reads. */
 	record Shown(PieceKind kind, String value, String label) {
+		/** Words read no longer than this on a card and in the chat. */
+		public static final int WORD_LIMIT = 80;
+
+		public static Shown player(int seat, String name) {
+			return new Shown(PieceKind.PLAYER, String.valueOf(seat), name);
+		}
+
+		public static Shown character(String id, String name) {
+			return new Shown(PieceKind.CHARACTER, id, name);
+		}
+
+		/** Words: kept whole, and cut short where they are read. */
+		public static Shown word(String words) {
+			return new Shown(PieceKind.WORD, words, words.length() > WORD_LIMIT ? words.substring(0, WORD_LIMIT) : words);
+		}
+
+		/** A side: "Good" or "Evil". */
+		public static Shown side(Team team) {
+			return word(team == Team.GOOD ? "Good" : "Evil");
+		}
 	}
 
 	/**
@@ -782,13 +865,6 @@ public sealed interface Snapshot permits Snapshot.Lobby, Snapshot.Player, Snapsh
 		public Warning {
 			lines = copy(lines);
 		}
-	}
-
-	/**
-	 * An info card the Storyteller can show. {@code asks}: it asks the player something and tells them nothing, so the
-	 * night helper waits for their answer.
-	 */
-	record InfoCard(String id, String title, boolean asks) {
 	}
 
 	/**

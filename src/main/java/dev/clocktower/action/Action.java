@@ -1,6 +1,7 @@
 package dev.clocktower.action;
 
 import com.google.gson.annotations.SerializedName;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.PieceKind;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -233,16 +234,22 @@ public sealed interface Action {
 	record Sleep(int seat) implements Action {
 	}
 
-	/** Shows a player a night card ("custom": the first thing on it is its words). */
-	record ShowCard(int seat, String card, List<CardItem> items) implements Action {
-		public ShowCard {
-			items = list(items);
+	/** Sends players a message, the same to each. */
+	record SendMessage(List<Integer> seats, List<Card> cards) implements Action {
+		public SendMessage {
+			seats = list(seats);
+			cards = list(cards);
+		}
+
+		/** A message to one player. */
+		public static SendMessage to(int seat, Card... cards) {
+			return new SendMessage(List.of(seat), List.of(cards));
 		}
 	}
 
-	/** A player answers the Storyteller's card. */
-	record ReplyToCard(List<CardItem> items) implements Action {
-		public ReplyToCard {
+	/** A player answers the Storyteller. */
+	record Answer(List<CardItem> items) implements Action {
+		public Answer {
 			items = list(items);
 		}
 	}
@@ -402,6 +409,18 @@ public sealed interface Action {
 	}
 
 	record DeclareWinner(String team, @Nullable String reason) implements Action {
+	}
+
+	/** A card of a message ("" for what goes with no card), with what is on it. */
+	record Card(String card, List<CardItem> items) {
+		public Card {
+			Objects.requireNonNull(card);
+			items = list(items);
+		}
+
+		public static Card of(InfoCard card, CardItem... items) {
+			return new Card(card.id(), List.of(items));
+		}
 	}
 
 	/**

@@ -10,7 +10,6 @@ import dev.clocktower.core.Seat;
 import dev.clocktower.core.ability.AbilityRunner;
 import dev.clocktower.core.script.Script;
 import dev.clocktower.snapshot.Snapshot;
-import dev.clocktower.snapshot.Snapshot.NightCard;
 import dev.clocktower.snapshot.Snapshot.Shown;
 import java.util.List;
 import java.util.Random;
@@ -153,8 +152,7 @@ class NightStepsTest {
 	@Test
 	void aPlayersChoiceOnTheirCardIsWorkedOutWhileTheirPromptIsOpen() {
 		toThePoisoner();
-		helper.answered(game.seat(2), List.of(Snapshots.playerPiece(game.seat(1))));
-		assertEquals(1, helper.cards(2).size(), "kept with tonight's cards");
+		helper.answered(game.seat(2), List.of(NightMessages.shown(game.seat(1))));
 		assertTrue(step(POISONER).done(), "worked out: there is nothing to tell the Poisoner");
 		assertEquals(WASHERWOMAN, on());
 	}
@@ -174,19 +172,14 @@ class NightStepsTest {
 	}
 
 	@Test
-	void dayTakesTheNightsCardsAndTheGrimoireAway() {
-		helper.keep(game.seat(1), "you_learn", "You learn", List.of(Snapshots.wordPiece("0")));
+	void dayTakesTheGrimoireAway() {
 		helper.wake(1);
 		helper.showGrimoireTo(2);
-		List<NightCard> tonights = helper.cards(1);
 
 		helper.newPhase(game.advancePhase());
 		assertFalse(helper.isAwake(1));
-		assertEquals(tonights, helper.cards(1), "until the town knows it is day");
-		assertTrue(helper.showsGrimoireTo(2));
-		helper.keep(game.seat(1), "you_learn", "You learn", List.of(Snapshots.wordPiece("1")));
+		assertTrue(helper.showsGrimoireTo(2), "until the town knows it is day");
 		helper.changeSeen();
-		assertEquals(List.of("1"), helper.cards(1).stream().map(card -> card.items().getFirst().label()).toList(), "one shown since stays");
 		assertFalse(helper.showsGrimoireTo(2));
 		assertNull(helper.prompt());
 		assertEquals(List.of(), helper.sheet());

@@ -4,6 +4,7 @@ import static dev.clocktower.server.FivePlayerGame.CHARACTERS;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.List;
@@ -60,7 +61,7 @@ class PlayTestFixesTest {
 		assertEquals("empath", seatForHost(1).believes().id(), "and shows what they still believe");
 		assertTrue(chat.texts(host.id()).getLast().contains("haven't been told"));
 
-		controller.handleAction(host, new Action.ShowCard(1, "you_are", List.of(Action.CardItem.character("investigator"))));
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("you_are", List.of(Action.CardItem.character("investigator")))));
 		assertEquals("investigator", me(1).character().id(), "the card told them");
 		assertNull(seatForHost(1).believes());
 		assertTrue(chat.lines(p(1).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You are") && l.detail().equals("Investigator")));
@@ -73,7 +74,7 @@ class PlayTestFixesTest {
 		assertEquals(Team.EVIL, seatForHost(1).team());
 		assertEquals(Team.GOOD, seatForHost(1).thinksTeam(), "the grimoire knows they haven't been told");
 
-		controller.handleAction(host, new Action.ShowCard(1, "your_alignment", List.of(Action.CardItem.word("Evil"))));
+		controller.handleAction(host, Action.SendMessage.to(1, Action.Card.of(InfoCard.YOU_ARE, Action.CardItem.word("Evil"))));
 		assertEquals(Team.EVIL, me(1).team());
 		assertEquals(Team.EVIL, seatForHost(1).thinksTeam());
 
@@ -83,7 +84,7 @@ class PlayTestFixesTest {
 		assertEquals("washerwoman", me(2).character().id());
 		Line card = chat.lines(p(2).id()).stream().filter(l -> l.kind() == Line.Kind.CARD).reduce((a, b) -> b).orElseThrow();
 		assertEquals("You are", card.text());
-		assertEquals("Washerwoman, evil", card.detail(), "Player2 was the evil Poisoner: a new character does not change their alignment");
+		assertEquals("Evil, Washerwoman", card.detail(), "Player2 was the evil Poisoner: a new character does not change their alignment");
 	}
 
 	@Test

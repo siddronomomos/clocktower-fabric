@@ -4,6 +4,7 @@ import dev.clocktower.core.CharacterType;
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -625,7 +626,7 @@ final class ActionAbilities {
 				}
 				ctx.suggestToken(token, target, TokenEffect.NONE, AbilityContext.Expiry.DUSK);
 				ctx.suggest("Show " + target.name() + ": This character selected you, " + ctx.role().name() + ", " + chosen.name(),
-					new Suggestion.ShowCard(target.id(), "this_character_selected_you", "This character selected you",
+					new Suggestion.ShowCard(target.id(), InfoCard.THIS_CHARACTER_SELECTED_YOU,
 						List.of(AbilityResult.Part.character(ctx.role()), AbilityResult.Part.character(chosen))));
 				return ctx.effect(target.name() + " would be \"" + token + "\" as the " + chosen.name() + " tomorrow.");
 			}
@@ -695,10 +696,10 @@ final class ActionAbilities {
 				}
 				RoleDefinition theirs = ctx.game().characterOf(twin);
 				ctx.suggest("Show " + ctx.owner().name() + ": This player is, " + twin.name() + ", " + theirs.name(),
-					new Suggestion.ShowCard(ctx.owner().id(), "this_player_is", "This player is",
+					new Suggestion.ShowCard(ctx.owner().id(), InfoCard.THIS_PLAYER_IS,
 						List.of(AbilityResult.Part.player(twin), AbilityResult.Part.character(theirs))));
 				ctx.suggest("Show " + twin.name() + ": This player is, " + ctx.owner().name() + ", " + ctx.role().name(),
-					new Suggestion.ShowCard(twin.id(), "this_player_is", "This player is",
+					new Suggestion.ShowCard(twin.id(), InfoCard.THIS_PLAYER_IS,
 						List.of(AbilityResult.Part.player(ctx.owner()), AbilityResult.Part.character(ctx.role()))));
 				return ctx.effect(ctx.owner().name() + " and " + twin.name() + " would learn of each other.");
 			}
@@ -778,7 +779,7 @@ final class ActionAbilities {
 				ctx.suggestToken(token, target, TokenEffect.NONE, until);
 				if (stopsDemon && target.trueRole().type() == CharacterType.DEMON) {
 					ctx.suggest("Show " + target.name() + ": This character selected you, " + ctx.role().name() + ", " + ctx.owner().name(),
-						new Suggestion.ShowCard(target.id(), "this_character_selected_you", "This character selected you",
+						new Suggestion.ShowCard(target.id(), InfoCard.THIS_CHARACTER_SELECTED_YOU,
 							List.of(AbilityResult.Part.character(ctx.role()), AbilityResult.Part.player(ctx.owner()))));
 					return ctx.effect("\"" + token + "\" would go on " + target.name() + ", the Demon: they wouldn't wake tonight.");
 				}

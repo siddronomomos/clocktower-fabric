@@ -319,7 +319,7 @@ class MenusTest {
 	void theRightClickMenuAfterTheGame() {
 		Table t = over(acting(withAlex(firstDay()), new Action.Kill(1, false)));
 		for (int seat : new int[] {1, 5, 8}) {
-			assertEquals(joined(List.of(heading("Game"), nightCard(seat)), player(seat)), rightClick(t.state(), seat));
+			assertEquals(player(seat), rightClick(t.state(), seat));
 		}
 	}
 
@@ -563,7 +563,7 @@ class MenusTest {
 	/** The first night of the seven with a second Empath, in seat 3, who has been told. */
 	private static Table twoEmpaths() {
 		return acting(Nights.seven(), new Action.Assign(3, "empath"),
-			new Action.ShowCard(3, "you_are", List.of(Action.CardItem.character("empath"))));
+			Action.SendMessage.to(3, new Action.Card("you_are", List.of(Action.CardItem.character("empath")))));
 	}
 
 	@Test

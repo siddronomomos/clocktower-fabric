@@ -3,6 +3,7 @@ package dev.clocktower.client;
 import dev.clocktower.ClocktowerMod;
 import dev.clocktower.action.Action;
 import dev.clocktower.action.SettingsChange;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Phase;
 import dev.clocktower.mc.ClocktowerServer;
 import dev.clocktower.server.Actor;
@@ -857,22 +858,22 @@ public final class WorldCheck extends WorldProbe implements FabricClientGameTest
 		int mySeat = context.computeOnClient(client -> ClientState.state().seatId());
 		int other = context.computeOnClient(client -> ClientState.state().seats().stream()
 			.mapToInt(seat -> seat.id()).filter(id -> id != mySeat).findFirst().orElse(-1));
-		onController(c -> c.handleAction(STORYTELLER, new Action.ShowCard(mySeat, "make_a_choice", List.of())));
+		onController(c -> c.handleAction(STORYTELLER, Action.SendMessage.to(mySeat, Action.Card.of(InfoCard.MAKE_A_CHOICE))));
 		context.waitTicks(10);
-		int cards = context.computeOnClient(client -> ClientState.state().nightCards().size());
+		int cards = context.computeOnClient(client -> ClientState.state().nightMessages().size());
 		if (cards == 0) {
 			findings.add("the Storyteller's night card didn't reach the player's game");
 		}
 		if (!context.computeOnClient(client -> client.gui.screen() instanceof NightCardScreen)) {
 			findings.add("the Storyteller's night card didn't open on the player's screen");
 		}
-		context.runOnClient(client -> ClientState.send(new Action.ReplyToCard(List.of(Action.CardItem.player(other)))));
+		context.runOnClient(client -> ClientState.send(new Action.Answer(List.of(Action.CardItem.player(other)))));
 		context.waitTicks(10);
 		List<String> told = context.computeOnClient(client -> ClientState.state().inbox());
 		if (told.isEmpty() || !told.getLast().startsWith("You answered: ")) {
 			findings.add("the player's answer to a night card isn't kept with what they were told: " + told);
 		}
-		if (context.computeOnClient(client -> ClientState.state().nightCards().size()) <= cards) {
+		if (context.computeOnClient(client -> ClientState.state().nightMessages().size()) <= cards) {
 			findings.add("the player's answer to a night card isn't shown on their own card");
 		}
 		// They put the card away, as a player does.

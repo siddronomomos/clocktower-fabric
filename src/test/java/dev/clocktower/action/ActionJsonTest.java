@@ -64,11 +64,11 @@ class ActionJsonTest {
 	void theNamesAndPartsAreTheOnesTheScreensHaveAlwaysSent() {
 		assertEquals("{\"a\":\"kill\",\"seat\":3,\"quiet\":false}", ActionJson.write(new Action.Kill(3, false)));
 		assertEquals("{\"a\":\"token.public\",\"id\":7,\"public\":true}", ActionJson.write(new Action.SetTokenPublic(7, true)));
-		assertEquals("{\"a\":\"card\",\"seat\":2,\"card\":\"this_player_is\",\"items\":[{\"k\":\"player\",\"v\":\"5\"},"
-			+ "{\"k\":\"character\",\"v\":\"imp\"}]}",
-			ActionJson.write(new Action.ShowCard(2, "this_player_is", List.of(Action.CardItem.player(5), Action.CardItem.character("imp")))));
-		assertEquals("{\"a\":\"card.reply\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}",
-			ActionJson.write(new Action.ReplyToCard(List.of(Action.CardItem.word("Yes")))));
+		assertEquals("{\"a\":\"message\",\"seats\":[2],\"cards\":[{\"card\":\"this_player_is\",\"items\":[{\"k\":\"player\",\"v\":\"5\"},"
+			+ "{\"k\":\"character\",\"v\":\"imp\"}]}]}",
+			ActionJson.write(Action.SendMessage.to(2, new Action.Card("this_player_is", List.of(Action.CardItem.player(5), Action.CardItem.character("imp"))))));
+		assertEquals("{\"a\":\"message.answer\",\"items\":[{\"k\":\"word\",\"v\":\"Yes\"}]}",
+			ActionJson.write(new Action.Answer(List.of(Action.CardItem.word("Yes")))));
 		assertEquals("{\"a\":\"ping\"}", ActionJson.write(new Action.Ping(null)), "a part with nothing in it is left out");
 	}
 
@@ -115,8 +115,8 @@ class ActionJsonTest {
 		assertEquals(new Action.WorkOut(2, List.of(), List.of()), ActionJson.read("{\"a\":\"act\",\"seat\":2}"));
 		assertEquals(new Action.Ping(null), ActionJson.read("{\"a\":\"ping\"}"));
 		assertEquals(new Action.Execute(4, false, null), ActionJson.read("{\"a\":\"execute\",\"seat\":4,\"style\":null}"));
-		assertEquals(new Action.ReplyToCard(List.of(Action.CardItem.player(5))),
-			ActionJson.read("{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\",\"v\":5}]}"), "a seat on a card may be a number");
+		assertEquals(new Action.Answer(List.of(Action.CardItem.player(5))),
+			ActionJson.read("{\"a\":\"message.answer\",\"items\":[{\"k\":\"player\",\"v\":5}]}"), "a seat on a card may be a number");
 	}
 
 	@Test
@@ -129,7 +129,7 @@ class ActionJsonTest {
 		assertEquals("The action is missing \"seat\".", refused("{\"a\":\"kill\",\"seat\":null}"));
 		assertEquals("That action couldn't be read.", refused("{\"a\":\"kill\",\"seat\":\"Player2\"}"));
 		assertEquals("That action couldn't be read.", refused("{\"a\":\"act\",\"seat\":2,\"targets\":[\"Player1\"]}"));
-		assertEquals("That action couldn't be read.", refused("{\"a\":\"card.reply\",\"items\":[{\"k\":\"player\"}]}"));
+		assertEquals("That action couldn't be read.", refused("{\"a\":\"message.answer\",\"items\":[{\"k\":\"player\"}]}"));
 	}
 
 	private static String refused(String json) {

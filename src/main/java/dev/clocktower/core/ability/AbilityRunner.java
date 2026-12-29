@@ -477,7 +477,7 @@ public final class AbilityRunner implements GameListener {
 				game.revive(r.seatId());
 			}
 			// In words, when nobody shows it as a card (see take).
-			case Suggestion.ShowCard c -> game.sendPrivate(c.seatId(), c.title() + ": "
+			case Suggestion.ShowCard c -> game.sendPrivate(c.seatId(), c.card().title() + ": "
 				+ String.join(", ", c.parts().stream().map(this::words).flatMap(Optional::stream).toList()));
 			case Suggestion.RemoveGhostVote g -> game.removeGhostVote(g.seatId());
 			case Suggestion.ChangeCharacter c -> {

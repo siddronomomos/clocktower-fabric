@@ -241,7 +241,7 @@ class HeldLinesTest {
 			controller.startNominations(host);
 			controller.addToken(host, 5, "Poisoned", "poisoner");
 			controller.handleAction(host, new Action.SetTokenPublic(chat.lastState(host.id()).seats().get(4).tokens().getFirst().id(), true));
-			controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
+			controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
 			controller.handleAction(host, new Action.Assign(3, "spy"));
 			controller.handleAction(host, new Action.ShowGrimoire(3, false));
 			assertNotNull(chat.lastState(p(3).id()).grimoire());
@@ -434,7 +434,7 @@ class HeldLinesTest {
 		List<Snapshot> before = town.stream().map(chat::lastState).toList();
 		chat.clear();
 		controller.handleAction(host, new Action.Wake(1));
-		controller.handleAction(host, new Action.ShowCard(1, "you_learn", List.of(new Action.CardItem("word", "0"))));
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("you_learn", List.of(new Action.CardItem("word", "0")))));
 		controller.handleAction(host, new Action.Sleep(1));
 		controller.handleAction(host, new Action.ShowGrimoire(3, false));
 		controller.handleAction(host, new Action.Tell(4, "Psst."));
@@ -458,7 +458,7 @@ class HeldLinesTest {
 		stage.showing = false;
 		controller.tick();
 		assertEquals(List.of("Wake up", "You learn: 0"), chat.texts(p(1).id()).stream().filter(List.of("Wake up", "You learn: 0")::contains).toList());
-		assertEquals(1, chat.lastState(p(1).id()).nightCards().size());
+		assertEquals(1, chat.lastState(p(1).id()).nightMessages().size());
 		assertNotNull(chat.lastState(p(3).id()).grimoire());
 		assertEquals(List.of("Psst.", "And again."), chat.texts(p(4).id(), Line.Kind.PRIVATE));
 		assertEquals("imp", chat.lastState(p(5).id()).me().character().id());
@@ -488,7 +488,7 @@ class HeldLinesTest {
 		stage.showing = true;
 		controller.next(host); // dusk
 		controller.handleAction(host, new Action.TellWhoTheyAre(1));
-		controller.handleAction(host, new Action.ShowCard(3, "you_learn", List.of(new Action.CardItem("word", "0"))));
+		controller.handleAction(host, Action.SendMessage.to(3, new Action.Card("you_learn", List.of(new Action.CardItem("word", "0")))));
 		controller.declareWinner(host, "evil", null);
 		stage.showing = false;
 		controller.tick();
@@ -499,11 +499,11 @@ class HeldLinesTest {
 
 	@Test
 	void whatAPlayerAnswersInANightTheTownDoesntKnowOfIsStillTheDaysToThem() {
-		controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
 		controller.handleAction(host, new Action.Mark(2));
 		stage.showing = true;
 		controller.next(host); // dusk
-		controller.replyToCard(p(1), List.of(new Action.CardItem("word", "Psst.")));
+		controller.answer(p(1), List.of(new Action.CardItem("word", "Psst.")));
 		controller.me(p(1));
 		assertEquals("[day 1] You answered: Psst.", chat.texts(p(1).id(), Line.Kind.PRIVATE).getLast());
 		stage.showing = false;

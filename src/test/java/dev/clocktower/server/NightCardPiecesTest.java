@@ -58,9 +58,10 @@ class NightCardPiecesTest {
 			.map(piece -> piece.get("kind").getAsString() + "|" + piece.get("value").getAsString() + "|" + piece.get("label").getAsString()).toList();
 	}
 
-	/** What is on each of a player's cards tonight, oldest first. */
+	/** What is on each of a player's cards tonight, of every message, oldest first. */
 	private List<List<String>> cards(int seat) {
-		return written(players.get(seat - 1), "nightCards").stream().map(card -> pieces(card, "items")).toList();
+		return written(players.get(seat - 1), "nightMessages").stream()
+			.flatMap(message -> objects(message.getAsJsonArray("cards")).stream()).map(card -> pieces(card, "items")).toList();
 	}
 
 	/** What the answer waiting for a player would put on their card. */
@@ -84,22 +85,22 @@ class NightCardPiecesTest {
 	@Test
 	void whateverElseAScreenCallsAPieceIsAWord() {
 		begin("tb", FivePlayerGame.CHARACTERS);
-		act(new Action.ShowCard(1, "this_player_is", List.of(CardItem.player(2), CardItem.character("imp"), new CardItem("Player", "2"),
-			new CardItem("grimoire", "x"), new CardItem("number", "3"), CardItem.word("  Evil "))));
-		assertEquals(List.of(List.of("player|2|Player2", "character|imp|Imp", "word|2|2", "word|x|x", "word|3|3", "word|Evil|Evil")), cards(1));
+		act(Action.SendMessage.to(1, new Action.Card("this_player_is", List.of(CardItem.player(2), CardItem.character("imp"), new CardItem("Player", "2"),
+			new CardItem("number", "3"), CardItem.word("  Evil ")))));
+		assertEquals(List.of(List.of("player|2|Player2", "character|imp|Imp", "word|2|2", "word|3|3", "word|Evil|Evil")), cards(1));
 	}
 
 	@Test
 	void aCharacterGivenByNameIsKeptByItsId() {
 		begin("tb", FivePlayerGame.CHARACTERS);
-		act(new Action.ShowCard(1, "this_character_selected_you", List.of(CardItem.character("Fortune Teller"))));
+		act(Action.SendMessage.to(1, new Action.Card("this_character_selected_you", List.of(CardItem.character("Fortune Teller")))));
 		assertEquals(List.of(List.of("character|fortuneteller|Fortune Teller")), cards(1));
 	}
 
 	@Test
 	void aBlankWordIsLeftOutAndALongOneIsKeptWholeAndReadsCutShort() {
 		begin("tb", FivePlayerGame.CHARACTERS);
-		act(new Action.ShowCard(1, "you_learn", List.of(CardItem.word("   "), CardItem.word("a".repeat(81)))));
+		act(Action.SendMessage.to(1, new Action.Card("you_learn", List.of(CardItem.word("   "), CardItem.word("a".repeat(81))))));
 		assertEquals(List.of(List.of("word|" + "a".repeat(81) + "|" + "a".repeat(80))), cards(1));
 		assertEquals("You learn: " + "a".repeat(80), told(1));
 	}
@@ -108,9 +109,9 @@ class NightCardPiecesTest {
 	void aPieceNobodyCanReadIsRefusedAndNothingIsShown() {
 		begin("tb", FivePlayerGame.CHARACTERS);
 		assertEquals("A player on a card is given by seat number.",
-			refused(new Action.ShowCard(1, "this_player_is", List.of(new CardItem("player", "Player2")))));
-		assertEquals("There is no seat 9.", refused(new Action.ShowCard(1, "this_player_is", List.of(CardItem.player(9)))));
-		assertEquals("Unknown character \"nobody\".", refused(new Action.ShowCard(1, "this_player_is", List.of(CardItem.character("nobody")))));
+			refused(Action.SendMessage.to(1, new Action.Card("this_player_is", List.of(new CardItem("player", "Player2"))))));
+		assertEquals("There is no seat 9.", refused(Action.SendMessage.to(1, new Action.Card("this_player_is", List.of(CardItem.player(9))))));
+		assertEquals("Unknown character \"nobody\".", refused(Action.SendMessage.to(1, new Action.Card("this_player_is", List.of(CardItem.character("nobody"))))));
 		assertEquals(List.of(), cards(1));
 	}
 
@@ -125,7 +126,7 @@ class NightCardPiecesTest {
 		apply("Show Player2: This player is, Tess, Barista");
 		assertEquals(List.of(List.of("character|barista|Barista")), cards(2));
 		assertEquals("This player is: Barista", told(2));
-		assertEquals("There is no seat 6.", refused(new Action.ShowCard(2, "this_player_is", List.of(CardItem.player(6)))));
+		assertEquals("There is no seat 6.", refused(Action.SendMessage.to(2, new Action.Card("this_player_is", List.of(CardItem.player(6))))));
 	}
 
 	private void apply(String text) {
@@ -149,7 +150,7 @@ class NightCardPiecesTest {
 	@Test
 	void onAYouAreCardTheOneCharacterIsWhoTheyAreAndOnlyWordsSayGoodOrEvil() {
 		begin("snv", "clockmaker", "eviltwin", "dreamer", "vortox", "oracle");
-		act(new Action.ShowCard(3, "you_are", List.of(CardItem.player(1), CardItem.character("eviltwin"), CardItem.word("Good"))));
+		act(Action.SendMessage.to(3, new Action.Card("you_are", List.of(CardItem.player(1), CardItem.character("eviltwin"), CardItem.word("Good")))));
 		Snapshot.Me told = chat.lastState(players.get(2).id()).me();
 		assertEquals("eviltwin", told.character().id());
 		assertEquals(Team.GOOD, told.team(), "the card says Good; Evil is only in the character's name");
@@ -159,11 +160,11 @@ class NightCardPiecesTest {
 	void toldWhoTheyAreAtNightTheCardIsKeptAndByDayNot() {
 		begin("tb", FivePlayerGame.CHARACTERS);
 		act(new Action.TellWhoTheyAre(1));
-		assertEquals("you_are", written(players.getFirst(), "nightCards").getFirst().get("card").getAsString());
-		assertEquals(List.of(List.of("word|good|good", "character|empath|Empath")), cards(1));
+		assertEquals("You are: Good, Empath", told(1));
+		assertEquals(List.of(List.of("word|Good|Good", "character|empath|Empath")), cards(1));
 		act(new Action.Assign(2, "washerwoman"));
 		act(new Action.TellWhoTheyAre(2));
-		assertEquals(List.of(List.of("word|evil|evil", "character|washerwoman|Washerwoman")), cards(2),
+		assertEquals(List.of(List.of("word|Evil|Evil", "character|washerwoman|Washerwoman")), cards(2),
 			"their own alignment: a new character doesn't change it");
 		controller.next(host);
 		act(new Action.TellWhoTheyAre(1));

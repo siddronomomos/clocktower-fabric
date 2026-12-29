@@ -192,11 +192,14 @@ Entries marked **(check)** are the ones most worth confirming by someone who kno
     at night, killing after the game). (`RuleWarning`, `Gestures.seatMenu`)
 47. **Nominations and exile calls are entered by the Storyteller** from what players say in voice chat. Players only
     raise and lower their own hands; the Storyteller counts the vote. (`Controller.nominate`, `vote`, `closeVote`)
-48. **Waking and info cards.** The Storyteller wakes and puts to sleep players, and shows them generic cards ("This is
-    the Demon", "These characters are not in play", "You learn", custom text…) so any character, including custom ones,
-    can be run by hand. Cards are kept in the player's notes, like any private information, and so is what the player
-    answered. Who a player is (when the game starts), Minion info and Demon info are cards too. Everyone awake goes
-    back to sleep at dawn and dusk. (`Controller.wake`, `showCard`, `InfoCard`)
+48. **Waking and messages.** The Storyteller wakes and puts to sleep players, and sends them messages of one or more
+    generic cards ("This is the Demon", "These characters are not in play", "You learn", custom text…) so any
+    character, including custom ones, can be run by hand. A message is checked before any of it is sent: refused, it
+    reaches nobody. It is kept in the player's notes, like any private information, and so is what the player answered.
+    Who a player is (when the game starts), Minion info and Demon info are cards too. A message sent at night wakes the
+    player; what the mod gives at the Storyteller's click (evil info, a suggestion) doesn't. Everyone awake goes back to
+    sleep at dawn and dusk, and the night's messages are gone at dawn. (`Controller.wake`, `sendMessage`,
+    `NightMessages`, `InfoCard`)
 49. **Reminder tokens are private unless the Storyteller makes one public.** Every player sees a public one in their
     grimoire, and where it lies is announced when it is made public and when it is moved. A few characters' tokens are
     public from the start (the God of Ug's hat). Of one laid down before the game everyone is told as the game begins.

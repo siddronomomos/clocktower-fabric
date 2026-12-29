@@ -9,7 +9,6 @@ import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightOrderSheet;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
-import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -40,7 +39,6 @@ import java.util.stream.IntStream;
  */
 public final class Snapshots {
 	private static final int INBOX_LIMIT = 30;
-	private static final int WORD_LIMIT = 80;
 
 	private Snapshots() {
 	}
@@ -98,7 +96,7 @@ public final class Snapshots {
 			session.nightHelper.prompt(), warning(session),
 			game.pendingWin().map(win -> new Snapshot.Result(win.winner(), win.reason(), false)).orElse(null),
 			game.result().map(result -> new Snapshot.Result(result.winner(), result.reason(), game.resultAnnounced())).orElse(null),
-			infoCards(), session.town.following(session.storyteller), lastCircle, hud, voice);
+			session.town.following(session.storyteller), lastCircle, hud, voice);
 	}
 
 	/**
@@ -139,7 +137,8 @@ public final class Snapshots {
 			scriptName(game), characters(game.fabled()), nightOrder(game, pool), town.aboutToDie(), session.table, seat.id(),
 			session.storytellerName, session.storyteller.toString(), me, publicSeats(session, town), publicTokens(town.tokens()), notes.guesses(),
 			playerNotes, notes.bluffs(), vote(session, seat), session.day.voteNumbers(), session.day.townTimer(),
-			session.nightHelper.cards(seat.id()),
+			// (With the game over the night's messages are put away, as the app's are.)
+			town.phase() == Phase.ENDED ? List.of() : session.messages.of(seat.id()),
 			session.nightHelper.showsGrimoireTo(seat.id()) ? shownGrimoire(session) : null, inbox,
 			result, hud, watching);
 	}
@@ -185,7 +184,7 @@ public final class Snapshots {
 		return new Snapshot.StorytellerSeat(g.id(), g.name(), g.alive(), g.ghost(), g.connected(), g.traveller(),
 			seat.isExiled(), g.uuid(), g.empty(), g.character(), g.believes(), g.team(), g.thinksTeam(),
 			seat.hasRole() ? session.game.sideToTell(seat) : null, g.hand(), g.tokens(),
-			session.nightHelper.isAwake(seat.id()), session.nightHelper.cards(seat.id()), session.revealedSeats.contains(seat.id()),
+			session.nightHelper.isAwake(seat.id()), session.messages.of(seat.id()), session.revealedSeats.contains(seat.id()),
 			session.revealing.contains(seat.id()), NightHelper.seesGrimoire(seat), session.nightHelper.showsGrimoireTo(seat.id()),
 			settings.circle().home(index) != null, settings.town().door(index) != null, inside,
 			inside != null && session.town.isPrivate(inside));
@@ -285,12 +284,6 @@ public final class Snapshots {
 		return session.warning.isEmpty() ? null : new Snapshot.Warning(session.warningId, session.warning);
 	}
 
-	private static List<Snapshot.InfoCard> infoCards() {
-		return Arrays.stream(InfoCard.values())
-			.map(card -> new Snapshot.InfoCard(card.id(), card == InfoCard.CUSTOM ? "Custom text" : card.title(), card.asks()))
-			.toList();
-	}
-
 	/**
 	 * The characters that change how many of each type a game has (the Baron: two more Outsiders, in place of two
 	 * Townsfolk), for the screen that chooses the characters to deal.
@@ -364,25 +357,5 @@ public final class Snapshots {
 		List<String> reminders = new ArrayList<>(role.reminders());
 		reminders.addAll(role.globalReminders());
 		return new Snapshot.Character(role.id(), role.name(), role.type(), role.ability(), reminders, role.specials());
-	}
-
-	/** A player on a night card. */
-	static Snapshot.Shown playerPiece(Seat seat) {
-		return new Snapshot.Shown(PieceKind.PLAYER, String.valueOf(seat.id()), seat.name());
-	}
-
-	/** A character on a night card. */
-	static Snapshot.Shown characterPiece(String id, String name) {
-		return new Snapshot.Shown(PieceKind.CHARACTER, id, name);
-	}
-
-	/** Words on a night card: kept whole, and cut short where they are read. */
-	static Snapshot.Shown wordPiece(String word) {
-		return new Snapshot.Shown(PieceKind.WORD, word, word.length() > WORD_LIMIT ? word.substring(0, WORD_LIMIT) : word);
-	}
-
-	/** The Grimoire itself (the Spy's answer): sent, it opens on their screen. */
-	static Snapshot.Shown grimoirePiece() {
-		return new Snapshot.Shown(PieceKind.GRIMOIRE, "", "The Grimoire");
 	}
 }

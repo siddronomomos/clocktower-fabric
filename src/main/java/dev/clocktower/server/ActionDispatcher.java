@@ -83,8 +83,8 @@ final class ActionDispatcher {
 			case Action.Announce(var text) -> c.announce(actor, text);
 			case Action.Wake(var seat) -> c.wake(actor, seat);
 			case Action.Sleep(var seat) -> c.sleep(actor, seat);
-			case Action.ShowCard(var seat, var card, var items) -> c.showCard(actor, seat, card, items);
-			case Action.ReplyToCard(var items) -> c.replyToCard(actor, items);
+			case Action.SendMessage(var seats, var cards) -> c.sendMessage(actor, seats, cards);
+			case Action.Answer(var items) -> c.answer(actor, items);
 			case Action.MinionInfo() -> c.minionInfo(actor);
 			case Action.DemonInfo() -> c.demonInfo(actor);
 			case Action.ApplySuggestion(var id) -> c.applySuggestion(actor, id);

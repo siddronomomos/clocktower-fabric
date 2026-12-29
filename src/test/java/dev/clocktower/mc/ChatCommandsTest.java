@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.ParsedCommandNode;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.server.Actor;
 import dev.clocktower.server.Controller;
 import dev.clocktower.server.Line;
@@ -122,8 +123,8 @@ class ChatCommandsTest {
 
 	@Test
 	void everyClickAGameSendsIsAWholeCommand() {
-		controller.showCard(host, 1, "make_a_choice", List.of());
-		controller.replyToCard(p(1), List.of(Action.CardItem.word("Yes")));
+		controller.handleAction(host, Action.SendMessage.to(1, Action.Card.of(InfoCard.MAKE_A_CHOICE)));
+		controller.answer(p(1), List.of(Action.CardItem.word("Yes")));
 		controller.info(p(1));
 		controller.info(outsider);
 		controller.next(host);

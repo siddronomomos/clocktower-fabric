@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.core.DeathCause;
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.PieceKind;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -85,7 +86,7 @@ class InfoAbilityTest {
 	@Test
 	void aNumberAndWordsOnACardAreToldAsTheyAre() {
 		Table t = Table.of("empath", "poisoner", "washerwoman", "imp", "investigator").start();
-		t.runner().suggest("Show P1", new Suggestion.ShowCard(1, "you_learn", "You learn",
+		t.runner().suggest("Show P1", new Suggestion.ShowCard(1, InfoCard.YOU_LEARN,
 			List.of(AbilityResult.Part.number(2), AbilityResult.Part.word("Minion"))));
 		t.applyAll();
 		assertEquals("You learn: 2, Minion", t.seat(1).inbox().getLast().text());

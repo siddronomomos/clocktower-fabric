@@ -68,7 +68,7 @@ final class PlayerScreen extends GrimoireScreen {
 	protected void cogMenu(CtMenu m) {
 		m.add("Raise or lower my hand", () -> ClientState.send(new Action.ToggleHand()));
 		m.add("Ping a player…", () -> PingScreen.open(minecraft));
-		if (!state().nightCards().isEmpty()) {
+		if (!state().nightMessages().isEmpty()) {
 			m.add("Night cards", () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
 		}
 	}
@@ -143,7 +143,7 @@ final class PlayerScreen extends GrimoireScreen {
 		}
 
 		// Tonight's cards from the Storyteller (and the answers sent back) can be looked at again until day comes.
-		int nightCards = s.nightCards().size();
+		int nightCards = s.nightMessages().size();
 		if (nightCards > 0) {
 			quick("Night cards (" + nightCards + ")", CtButton.Style.PRIMARY, () -> minecraft.setScreenAndShow(NightCardScreen.forPlayer(this)));
 		}

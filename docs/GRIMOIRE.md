@@ -287,7 +287,7 @@ nothing changes in your grimoire, unless you press a button for it.
     players they answer with are taken as their choice and worked out at once. Or click the players in the circle
     yourself (they said it aloud) and press *Work it out*. What they learn is then there to *Send*; what it does is
     under **To apply**, each with *Apply* or *Dismiss*. Until they answer, the step says *Asked*, with *Ask again*,
-    whichever card asked them (*Use your ability?*, *Make a choice*, *Choose a player*, *Choose a character*).
+    whichever card asked them (*Use your ability?*, *Make a choice*).
   - **A wrong click is easy to put right.** While the answer still waits, open *Their ability tonight* (in the
     player's menu): the choice is there again. Click the right players, or *Ask* again, and *Work it out*: the new
     answer takes the place of the old one. Until then the old answer is out of sight and can't be sent; click their

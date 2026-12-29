@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.NightStep;
 import dev.clocktower.snapshot.Snapshot;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,6 +77,10 @@ record SeatedGame(Controller controller, FakeMessenger chat, Actor host, List<Ac
 	/** That seat in the Storyteller's grimoire. */
 	Snapshot.Seat seat(int id) {
 		return state().seats().stream().filter(seat -> seat.id() == id).findFirst().orElseThrow();
+	}
+
+	Snapshot.SheetStep step(NightStep.Kind kind) {
+		return state().nightSheet().stream().filter(step -> step.kind() == kind).findFirst().orElseThrow();
 	}
 
 	/** A player's step of tonight's. */

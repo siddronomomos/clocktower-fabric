@@ -13,13 +13,13 @@ import dev.clocktower.core.ExecutionResult;
 import dev.clocktower.core.Game;
 import dev.clocktower.core.GameResult;
 import dev.clocktower.core.GameRuleException;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Message;
 import dev.clocktower.core.NightOrder;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.Nomination;
 import dev.clocktower.core.Phase;
 import dev.clocktower.core.PhaseChange;
-import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.PlayerView;
 import dev.clocktower.core.ReminderToken;
 import dev.clocktower.core.RoleDefinition;
@@ -37,7 +37,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -57,7 +56,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import dev.clocktower.snapshot.Snapshot;
-import dev.clocktower.snapshot.Snapshot.Shown;
 
 /**
  * Runs the server's game: one game at a time, with one Storyteller.
@@ -87,6 +85,8 @@ public final class Controller {
 	private final Set<UUID> nightRowHidden = new HashSet<>();
 
 	private final Map<UUID, Snapshot> lastState = new HashMap<>();
+	/** Screens to open for someone as soon as the state they show has been sent ({@link #pushStates}). */
+	private final List<Runnable> opening = new ArrayList<>();
 	private Stage stage = new EmptyStage();
 	private Players players = Players.NONE;
 	private VoiceGroups voice = VoiceGroups.NONE;
@@ -115,8 +115,10 @@ public final class Controller {
 		final AbilityRunner runner;
 		UUID storyteller;
 		String storytellerName;
-		/** Tonight's steps, the prompt the Storyteller has open, the answers waiting, who is awake, tonight's cards. */
+		/** Tonight's steps, the prompt the Storyteller has open, the answers waiting, who is awake. */
 		final NightHelper nightHelper;
+		/** What the Storyteller sends the players at night, and what they answer. */
+		final NightMessages messages;
 		final Map<Integer, Runnable> confirmations = new HashMap<>();
 		final Map<UUID, PlayerNotes> notes = new HashMap<>();
 		int nextConfirmation = 1;
@@ -158,13 +160,14 @@ public final class Controller {
 		}
 
 		Session(Game game, AbilityRunner runner, UUID storyteller, String storytellerName, Town town, NightHelper nightHelper,
-			Day day, Sky sky) {
+			NightMessages messages, Day day, Sky sky) {
 			this.game = game;
 			this.runner = runner;
 			this.storyteller = storyteller;
 			this.storytellerName = storytellerName;
 			this.town = town;
 			this.nightHelper = nightHelper;
+			this.messages = messages;
 			this.day = day;
 			this.sky = sky;
 		}
@@ -641,12 +644,11 @@ public final class Controller {
 			// Asked at each look-up: after a reload, a running game finds the reloaded characters.
 			game.setKnownCharacters(id -> data.registry().find(id));
 			AbilityRunner runner = new AbilityRunner(game, random);
+			NightHelper helper = new NightHelper(game, runner, this::character);
 			Session created = new Session(game, runner, actor.id(), actor.name(),
-				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks),
-				new NightHelper(game, runner, this::character), new Day(game, () -> settings),
+				new Town(game, () -> settings, () -> players, () -> voice, () -> stage, () -> ticks), helper,
+				new NightMessages(game, helper, this::character, this::putBefore, this::openMessage), new Day(game, () -> settings),
 				new Sky(game, () -> stage, () -> players, messenger));
-
-
 			if (scriptKey != null && !scriptKey.isBlank()) {
 				Script script = data.script(scriptKey).orElseThrow(() -> unknownScript(scriptKey));
 				game.useScript(script);
@@ -1267,8 +1269,8 @@ public final class Controller {
 		for (Seat seat : session.game.seats()) {
 			PlayerView view = session.game.viewFor(seat.id());
 			if (view.character() != null) {
-				String detail = view.character().name() + (view.toldTeam() == null ? "" : ", " + view.toldTeam().displayName());
-				playerUuid(seat).ifPresent(id -> messenger.card(id, InfoCard.YOU_ARE.title(), detail));
+				Snapshot.NightMessage notice = NightMessages.youAre(view.toldTeam(), view.character());
+				playerUuid(seat).ifPresent(id -> messenger.card(id, notice.title(), notice.detail()));
 			}
 		}
 	}
@@ -1331,8 +1333,7 @@ public final class Controller {
 			} else if (answer.shown().isEmpty()) {
 				putBefore(seat, () -> session.game.sendPrivate(seat.id(), answer.text()));
 			} else {
-				// As a night card: it opens on their screen, wakes them, and stays with tonight's cards.
-				deliverCard(seat, InfoCard.YOU_LEARN, answer.shown());
+				session.messages.send(seat, NightMessages.message(InfoCard.YOU_LEARN, answer.shown()));
 			}
 			session.nightHelper.told(seat);
 		});
@@ -1362,11 +1363,11 @@ public final class Controller {
 			// What they were told in words is a night card on their screen as well: the Demon, then the other Minions.
 			List<Seat> minions = seatsOfType(CharacterType.MINION);
 			for (Seat minion : minions) {
-				List<Shown> shown = new ArrayList<>();
-				seatsOfType(CharacterType.DEMON).forEach(demon -> shown.add(Snapshots.playerPiece(demon)));
+				List<Snapshot.Shown> shown = new ArrayList<>();
+				seatsOfType(CharacterType.DEMON).forEach(demon -> shown.add(NightMessages.shown(demon)));
 				if (minions.size() > 1) {
-					shown.add(Snapshots.wordPiece("The other Minions:"));
-					minions.stream().filter(other -> other != minion).forEach(other -> shown.add(Snapshots.playerPiece(other)));
+					shown.add(Snapshot.Shown.word("The other Minions:"));
+					minions.stream().filter(other -> other != minion).forEach(other -> shown.add(NightMessages.shown(other)));
 				}
 				alsoAsCard(minion, InfoCard.THIS_IS_THE_DEMON, shown);
 			}
@@ -1380,8 +1381,8 @@ public final class Controller {
 			requireStoryteller(actor);
 			session.game.giveDemonInfo(override);
 			// What they were told in words is on their screen as night cards as well: their Minions, then the bluffs.
-			List<Shown> minions = seatsOfType(CharacterType.MINION).stream().map(Snapshots::playerPiece).toList();
-			List<Shown> bluffs = session.game.demonBluffs().stream().map(b -> Snapshots.characterPiece(b.id(), b.name())).toList();
+			List<Snapshot.Shown> minions = seatsOfType(CharacterType.MINION).stream().map(NightMessages::shown).toList();
+			List<Snapshot.Shown> bluffs = session.game.demonBluffs().stream().map(NightMessages::shown).toList();
 			for (Seat demon : seatsOfType(CharacterType.DEMON)) {
 				if (!minions.isEmpty()) {
 					alsoAsCard(demon, InfoCard.THESE_ARE_YOUR_MINIONS, minions);
@@ -1401,16 +1402,11 @@ public final class Controller {
 
 	/**
 	 * Something the game has just told a player in words, put before them as a night card as well: it opens on their
-	 * screen and is kept with tonight's cards. (It isn't told a second time, and doesn't count as waking them: nobody
+	 * screen and is kept with tonight's messages. (It isn't told a second time, and doesn't count as waking them: nobody
 	 * has to put them to sleep again.)
 	 */
-	private void alsoAsCard(Seat seat, InfoCard card, List<Shown> shown) {
-		session.nightHelper.keep(seat, card.id(), card.title(), shown);
-		String detail = shown.stream().map(Shown::label).collect(Collectors.joining(", "));
-		playerUuid(seat).ifPresent(id -> {
-			messenger.card(id, card.title(), detail);
-			messenger.open(id, "cards", -1);
-		});
+	private void alsoAsCard(Seat seat, InfoCard card, List<Snapshot.Shown> shown) {
+		openMessage(seat, session.messages.keep(seat, Snapshot.NightMessage.From.STORYTELLER, List.of(Snapshot.NightCard.of(card, shown))));
 	}
 
 	// --------------------------------------------------- waking
@@ -1446,123 +1442,46 @@ public final class Controller {
 		});
 	}
 
-	/** Reads what was put on a card, in the order it was put there. */
-	private List<Shown> shown(List<Action.CardItem> items) {
-		return items.stream().map(this::piece).flatMap(Optional::stream).toList();
-	}
-
-	/** One thing put on a card; nothing for a blank word. A screen can't put the Grimoire itself there: that is a word too. */
-	private Optional<Shown> piece(Action.CardItem item) {
-		return switch (item.pieceKind()) {
-			case PLAYER -> {
-				try {
-					yield Optional.of(Snapshots.playerPiece(seat(Integer.parseInt(item.value()))));
-				} catch (NumberFormatException e) {
-					throw new GameRuleException("A player on a card is given by seat number.");
-				}
-			}
-			case CHARACTER -> {
-				RoleDefinition role = character(item.value());
-				yield Optional.of(Snapshots.characterPiece(role.id(), role.name()));
-			}
-			case WORD, GRIMOIRE -> {
-				String word = item.value().strip();
-				yield word.isEmpty() ? Optional.empty() : Optional.of(Snapshots.wordPiece(word));
-			}
-		};
-	}
-
 	/**
-	 * Shows a woken player a card with what the Storyteller put on it, in that order. The player's game opens it; it
-	 * stays with them for the night (see {@link #replyToCard}), and is kept in their notes.
+	 * Sends players a message the Storyteller put together, the same to each: cards with what is on them, in that order.
+	 * Each player's game opens it; it stays with them for the night (see {@link #answer}), and is kept in their
+	 * notes. All of it is checked before any of them gets it.
 	 */
-	public void showCard(Actor actor, int seatId, String cardId, List<Action.CardItem> items) {
+	public void sendMessage(Actor actor, List<Integer> seatIds, List<Action.Card> cards) {
 		run(actor, () -> {
 			requireStoryteller(actor);
-			Seat seat = seat(seatId);
-			InfoCard card = InfoCard.byId(cardId).orElseThrow(() -> new GameRuleException("Unknown card \"" + cardId
-				+ "\". Cards: " + Arrays.stream(InfoCard.values()).map(InfoCard::id).collect(Collectors.joining(", ")) + "."));
-			List<Shown> shown = shown(items);
-			deliverCard(seat, card, shown);
-			session.nightHelper.cardShown(seat, card);
-			// A card that says who they are is how a player learns of a change the Storyteller made quietly: from now on
-			// their own screen shows what the card said.
-			if (card == InfoCard.YOU_ARE || card == InfoCard.YOUR_ALIGNMENT) {
-				List<String> characters = shown.stream().filter(s -> s.kind() == PieceKind.CHARACTER).map(Shown::value).toList();
-				String words = shown.stream().filter(s -> s.kind() == PieceKind.WORD).map(Shown::label).collect(Collectors.joining(" "));
-				putBefore(seat, () -> {
-					// (Not whoever babysits Lil' Monsta tonight: they are shown its token, and keep their own character.)
-					if (card == InfoCard.YOU_ARE && characters.size() == 1 && !session.game.isNobodys(characters.getFirst())) {
-						session.nightHelper.tellCharacter(seat, character(characters.getFirst()));
-					}
-					alignmentIn(words).ifPresent(team -> session.game.tellAlignment(seat.id(), team));
-				});
-			}
+			session.game.requireInProgress();
+			List<Seat> to = seatIds.stream().distinct().map(this::seat).toList();
+			session.messages.send(to, session.messages.read(to, cards));
 		});
 	}
 
-	/** Puts a card before a player: it wakes them, opens on their screen, and is kept with tonight's cards and in their notes. */
-	private void deliverCard(Seat seat, InfoCard card, List<Shown> shown) {
-		List<String> parts = new ArrayList<>(shown.stream().map(Shown::label).toList());
-		String title = card == InfoCard.CUSTOM ? (parts.isEmpty() ? "" : parts.removeFirst()) : card.title();
-		if (title.isBlank()) {
-			throw new GameRuleException("A custom card needs some text.");
-		}
-		String detail = String.join(", ", parts);
-		// Showing someone a card wakes them, if they weren't awake already.
-		session.nightHelper.wake(seat.id());
-		putBefore(seat, () -> {
-			session.game.sendPrivate(seat.id(), title + (detail.isEmpty() ? "" : ": " + detail));
-			session.nightHelper.keep(seat, card == InfoCard.CUSTOM ? "" : card.id(), card == InfoCard.CUSTOM ? "" : card.title(), shown);
-			// (The words are in their chat already: the card is only put on their screen.)
-			playerUuid(seat).ifPresent(id -> {
-				messenger.card(id, title, detail);
-				messenger.open(id, "cards", -1);
-			});
+	/** Puts a message on a player's screen: the words are in their chat already. */
+	private void openMessage(Seat seat, Snapshot.NightMessage message) {
+		playerUuid(seat).ifPresent(id -> {
+			messenger.card(id, message.title(), message.detail());
+			opening.add(() -> messenger.open(id, "cards", -1));
 		});
 	}
 
 	/**
-	 * A player answers the Storyteller's card: a nod, yes or no, a player, a character, a number, a few words. The
-	 * Storyteller is told at once, and it is kept with tonight's cards.
+	 * A player answers the Storyteller: a nod, yes or no, a player, a character, a number, a few words. The Storyteller is
+	 * told at once, and it is kept with tonight's messages.
 	 */
-	public void replyToCard(Actor actor, List<Action.CardItem> items) {
+	public void answer(Actor actor, List<Action.CardItem> items) {
 		run(actor, () -> {
 			Seat seat = requireSeat(actor);
-			if (session.nightHelper.cards(seat.id()).isEmpty()) {
-				throw new GameRuleException("The Storyteller hasn't shown you a card tonight.");
-			}
-			List<Shown> shown = shown(items);
-			if (shown.isEmpty()) {
-				throw new GameRuleException("Pick something to answer with.");
-			}
-			if (shown.size() > 12) {
-				throw new GameRuleException("That answer is too long.");
-			}
-			String text = shown.stream().map(Shown::label).collect(Collectors.joining(", "));
+			Snapshot.NightMessage answer = session.messages.answer(seat, items);
+			String text = answer.words();
 			messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "✉ " + seat.name() + " answers: " + text)
 				.button("[Card]", CMD + " st card " + seat.id(), "Open their night card").button("[TP]", CMD + " st tp " + seat.id(), "Go to them"));
 			stage.sound(session.storyteller, Stage.Sound.PING);
 			reply(actor, Line.Kind.FEEDBACK, "Sent to the Storyteller: " + text);
 			// (Kept with what they were told tonight: the card asked, and this is what they said.)
 			session.game.note(seat.id(), "You answered: " + text);
-			// Kept with tonight's cards; the players their ability asks for, answered while the night helper is on them, are
-			// worked out at once.
-			session.nightHelper.answered(seat, shown);
+			// The players their ability asks for, answered while the night helper is on them, are worked out at once.
+			session.nightHelper.answered(seat, answer.cards().getFirst().items());
 		});
-	}
-
-	/** "Good" or "Evil" among the words the Storyteller put on a card, if either is there. */
-	private static Optional<Team> alignmentIn(String text) {
-		for (String word : text.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
-			if (word.equals("good")) {
-				return Optional.of(Team.GOOD);
-			}
-			if (word.equals("evil")) {
-				return Optional.of(Team.EVIL);
-			}
-		}
-		return Optional.empty();
 	}
 
 	/**
@@ -1580,26 +1499,18 @@ public final class Controller {
 		if (!seat.hasRole()) {
 			throw new GameRuleException(seat.name() + " has no character yet.");
 		}
-		RoleDefinition character = seat.trueRole();
-		Team team = session.game.sideToTell(seat);
-		String detail = character.name() + ", " + team.displayName();
-		boolean night = session.game.phase().isNight();
-		putBefore(seat, () -> {
-			session.nightHelper.tellCharacter(seat, character);
-			session.game.tellAlignment(seat.id(), team);
-			session.game.sendPrivate(seat.id(), InfoCard.YOU_ARE.title() + ": " + detail);
-			if (night) {
-				session.nightHelper.keep(seat, InfoCard.YOU_ARE.id(), InfoCard.YOU_ARE.title(), List.of(
-					Snapshots.wordPiece(team.displayName()), Snapshots.characterPiece(character.id(), character.name())));
-			}
-			playerUuid(seat).ifPresent(id -> {
-				messenger.card(id, InfoCard.YOU_ARE.title(), detail);
-				if (night) {
-					// Like any card of the night, it opens on their screen. By day it is a notice only.
-					messenger.open(id, "cards", -1);
-				}
+		Snapshot.NightMessage youAre = NightMessages.youAre(session.game.sideToTell(seat), seat.trueRole());
+		if (session.game.phase().isNight()) {
+			// Like any card of the night, it opens on their screen.
+			session.messages.put(seat, youAre);
+		} else {
+			// By day it is a notice only.
+			putBefore(seat, () -> {
+				session.messages.tellThemWhoTheyAre(seat, youAre);
+				session.game.sendPrivate(seat.id(), youAre.words());
+				playerUuid(seat).ifPresent(id -> messenger.card(id, youAre.title(), youAre.detail()));
 			});
-		});
+		}
 	}
 
 	/** Opens the night card for a player on the Storyteller's screen (the [Card] button of the night order in chat). */
@@ -1816,10 +1727,12 @@ public final class Controller {
 			requireStoryteller(actor);
 			Suggestion.Effect effect = session.runner.pendingSuggestions().stream().filter(s -> s.id() == suggestionId)
 				.map(Suggestion::effect).findFirst().orElse(null);
-			if (effect instanceof Suggestion.ShowCard card && InfoCard.byId(card.card()).isPresent()) {
-				// What another player's ability tells this one (the Demon, who the Exorcist is): as a night card.
+			if (effect instanceof Suggestion.ShowCard card) {
+				// What another player's ability tells this one (the Demon, who the Exorcist is): as a night card. (It doesn't
+				// wake them for more: nobody has to put them to sleep again.)
 				session.runner.take(suggestionId);
-				deliverCard(session.game.seat(card.seatId()), InfoCard.byId(card.card()).get(), session.nightHelper.shown(card.parts()));
+				Seat seat = session.game.seat(card.seatId());
+				session.messages.put(seat, NightMessages.message(card.card(), session.nightHelper.shown(card.parts())));
 				reply(actor, Line.Kind.FEEDBACK, "Done.");
 				session.nightHelper.readyStep();
 				return;
@@ -1875,8 +1788,9 @@ public final class Controller {
 			RuleWarning.check(game.duskWouldExecute().map(seat -> session.runner.executionWarnings(seat.id())).orElse(List.of()), override);
 			PhaseChange change = game.advancePhase();
 			ExecutionStyle shown = executionStyle(null);
-			// The night helper starts each phase afresh (and at dawn, the night's cards and a Grimoire being shown go).
+			// The night helper starts each phase afresh, and at dawn the night's messages go.
 			session.nightHelper.newPhase(change);
+			session.messages.newPhase(change);
 			session.day.newPhase(change);
 			Stage.Scene scene = switch (change) {
 				case PhaseChange.Dawn told -> dawn(told);
@@ -2832,15 +2746,26 @@ public final class Controller {
 	/** Sends the game's messages that are due to the people allowed to see them. */
 	private void deliver() {
 		Game game = session.game;
-		for (Message message : game.drainOutbox()) {
-			Audience audience = message.audience();
-			switch (audience.kind()) {
+		List<Message> due = game.drainOutbox();
+		for (int i = 0; i < due.size(); i++) {
+			Message message = due.get(i);
+			switch (message.audience().kind()) {
 				case EVERYONE -> audienceIds(session).forEach(id -> messenger.send(id, Line.of(Line.Kind.PUBLIC, message.text())));
 				case STORYTELLER -> messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, message.text()));
-				case PLAYER -> game.findSeat(audience.seatId()).ifPresent(seat -> {
-					playerUuid(seat).ifPresent(id -> messenger.send(id, Line.of(Line.Kind.PRIVATE, message.text())));
-					messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER, "[to " + seat.name() + "] " + message.text()));
-				});
+				case PLAYER -> {
+					// The same said to several players, one after another: the Storyteller reads it once.
+					List<Seat> told = new ArrayList<>();
+					int last = i;
+					while (last < due.size() && due.get(last).audience().kind() == Audience.Kind.PLAYER && due.get(last).text().equals(message.text())) {
+						game.findSeat(due.get(last++).audience().seatId()).ifPresent(told::add);
+					}
+					i = last - 1;
+					told.forEach(seat -> playerUuid(seat).ifPresent(id -> messenger.send(id, Line.of(Line.Kind.PRIVATE, message.text()))));
+					if (!told.isEmpty()) {
+						messenger.send(session.storyteller, Line.of(Line.Kind.STORYTELLER,
+							"[to " + told.stream().map(Seat::name).collect(Collectors.joining(", ")) + "] " + message.text()));
+					}
+				}
 			}
 		}
 	}
@@ -2859,6 +2784,7 @@ public final class Controller {
 		if (!game.townIsWatching()) {
 			session.day.changeSeen();
 			session.nightHelper.changeSeen();
+			session.messages.changeSeen();
 		}
 		more |= game.townHasSeen(stage.endingSeen());
 		if (!more || game.publicPhase() == before) {
@@ -2977,6 +2903,9 @@ public final class Controller {
 				lastState.put(id, state);
 			}
 		});
+		List<Runnable> due = List.copyOf(opening);
+		opening.clear();
+		due.forEach(Runnable::run);
 	}
 
 	/** The script's characters (or every known one), plus every Fabled and Loric, which can join any game. */

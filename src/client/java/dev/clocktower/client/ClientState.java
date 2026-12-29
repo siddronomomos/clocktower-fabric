@@ -169,7 +169,7 @@ public final class ClientState {
 
 	/** True while a night card the player hasn't looked at is waiting (and the night it came in isn't over). */
 	public static boolean unreadCards() {
-		if (unreadCards && state.nightCards().isEmpty()) {
+		if (unreadCards && state.nightMessages().isEmpty()) {
 			unreadCards = false;
 		}
 		return unreadCards;

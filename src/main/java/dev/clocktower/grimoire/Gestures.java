@@ -433,7 +433,7 @@ public final class Gestures {
 		return phase(state) == Phase.ENDED ? List.of() : List.of(changeCharacter(seat.id()), changeTeam(seat));
 	}
 
-	/** What can be done to a player tonight or today; after the game, only their night card. None before the game. */
+	/** What can be done to a player tonight or today. None before the game, and none after it. */
 	private static List<Entry> gameRows(Snapshot state, Snapshot.Seat seat) {
 		int id = seat.id();
 		Phase phase = phase(state);
@@ -442,7 +442,7 @@ public final class Gestures {
 			rows.add(seat.awake() ? Entry.sends("Put to sleep", new Action.Sleep(id)) : Entry.sends("Wake", new Action.Wake(id)));
 			rows.add(Entry.sends("Their ability tonight", new Action.OpenPrompt(id)));
 		}
-		if (phase != Phase.SETUP) {
+		if (playing(state)) {
 			rows.add(Entry.of("Night card…", new Does.NightCard(id)));
 		}
 		if (phase == Phase.DAY) {

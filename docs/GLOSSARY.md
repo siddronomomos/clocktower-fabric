@@ -9,6 +9,12 @@ Demon's bluffs. With a capital letter there is only one.
 **A player's own grimoire**: the same table on a player's screen, with what they have been told and what they noted down
 themselves. Nobody else sees it.
 
+**Message**: everything the Storyteller sends a player in one go, or a player answers in one go.
+
+**Card**: one titled card in a message (*This is the Demon*), with what is on it. A message holds one or more, or only
+loose signs and words. Shown at night, it is a **night card**.
+*Not:* info token.
+
 **Special feature**: anything a character brings to the game's own tools. The official data lists them under `special`:
 they are about cards, votes, tokens, the bag, the night and the end of the game.
 

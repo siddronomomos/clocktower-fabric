@@ -1905,7 +1905,8 @@ public final class Game {
 		}
 	}
 
-	private void requireInProgress() {
+	/** Refuses what is only for a game being played: it has started, and isn't over. */
+	public void requireInProgress() {
 		if (phase == Phase.SETUP) {
 			throw new GameRuleException("The game hasn't started yet.");
 		}
@@ -1967,7 +1968,8 @@ public final class Game {
 		}
 	}
 
-	private static void requireSeatable(RoleDefinition role) {
+	/** Refuses a character no player can have: a Fabled or Loric. */
+	public static void requireSeatable(RoleDefinition role) {
 		Objects.requireNonNull(role, "role");
 		if (!role.type().isSeatable()) {
 			throw new GameRuleException(role.name() + " is a " + role.type().name().toLowerCase()

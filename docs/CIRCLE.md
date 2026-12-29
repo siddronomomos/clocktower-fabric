@@ -209,7 +209,7 @@ in the world's file, are left out), and the server log says which.
 real game code. It checks that Minecraft accepts every command the circle runs, that the cushions, labels and clock
 hand exist, that the player is seated and is put back after standing up during nominations, and that everything is
 removed when the game ends. It saves screenshots of each stage. A few things it does as a player does them, with real
-key presses and mouse buttons: the grimoire item and the grimoire's key open and close the grimoire, a night card
+key presses and mouse buttons: the grimoire item and the grimoire's key open and close the grimoire, a message
 comes and its answer goes back, one of the game's items thrown away comes straight back, the player walks out of
 their home's door and in again, and a character is chosen for the bag and taken out of it.
 

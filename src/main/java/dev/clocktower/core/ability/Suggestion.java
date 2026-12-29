@@ -1,6 +1,7 @@
 package dev.clocktower.core.ability;
 
 import dev.clocktower.core.DeathCause;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.RoleDefinition;
 import dev.clocktower.core.Team;
 import dev.clocktower.core.TokenEffect;
@@ -73,11 +74,9 @@ public record Suggestion(int id, String text, Effect effect) {
 	/**
 	 * Show a player a night card: what another player's ability tells them (the Demon, who the Exorcist is).
 	 *
-	 * @param card  the card's id, e.g. {@code this_character_selected_you}
-	 * @param title what that card says
 	 * @param parts what is on it, in order
 	 */
-	public record ShowCard(int seatId, String card, String title, List<AbilityResult.Part> parts) implements Effect {
+	public record ShowCard(int seatId, InfoCard card, List<AbilityResult.Part> parts) implements Effect {
 		public ShowCard {
 			parts = List.copyOf(parts);
 		}

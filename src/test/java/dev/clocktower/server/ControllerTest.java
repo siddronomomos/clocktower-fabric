@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -235,7 +236,8 @@ class ControllerTest {
 		assertTrue(chat.texts(p(1).id()).isEmpty());
 		controller.wake(host, chat.seat("Player2"));
 		assertEquals("Wake up", chat.lines(p(2).id()).getFirst().text());
-		controller.showCard(host, chat.seat("Player2"), "this_is_the_demon", List.of(Action.CardItem.player(chat.seat("Player4"))));
+		controller.handleAction(host, Action.SendMessage.to(chat.seat("Player2"),
+			Action.Card.of(InfoCard.THIS_IS_THE_DEMON, Action.CardItem.player(chat.seat("Player4")))));
 		Line card = chat.lines(p(2).id()).stream().filter(l -> l.kind() == Line.Kind.CARD && l.text().equals("This is the Demon"))
 			.findFirst().orElseThrow();
 		assertEquals("Player4", card.detail());
@@ -246,8 +248,8 @@ class ControllerTest {
 		controller.me(p(2));
 		assertTrue(chat.texts(p(2).id(), Line.Kind.PRIVATE).stream().anyMatch(t -> t.contains("This is the Demon: Player4")),
 			"cards are kept in the player's notes");
-		// A custom card takes its title from its text.
-		controller.showCard(host, chat.seat("Player2"), "custom", List.of(Action.CardItem.word("You feel uneasy")));
+		// Words with no card are its title themselves.
+		controller.handleAction(host, Action.SendMessage.to(chat.seat("Player2"), new Action.Card("", List.of(Action.CardItem.word("You feel uneasy")))));
 		assertTrue(chat.lines(p(2).id()).stream().anyMatch(l -> l.kind() == Line.Kind.CARD && l.text().equals("You feel uneasy")));
 	}
 

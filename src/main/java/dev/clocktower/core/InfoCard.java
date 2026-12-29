@@ -1,4 +1,4 @@
-package dev.clocktower.server;
+package dev.clocktower.core;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -17,11 +17,7 @@ public enum InfoCard {
 	YOU_ARE("You are"),
 	THIS_PLAYER_IS("This player is"),
 	THIS_CHARACTER_SELECTED_YOU("This character selected you"),
-	YOU_LEARN("You learn"),
-	CHOOSE_A_PLAYER("Choose a player"),
-	CHOOSE_A_CHARACTER("Choose a character"),
-	YOUR_ALIGNMENT("Your alignment is"),
-	CUSTOM("");
+	YOU_LEARN("You learn");
 
 	private final String title;
 
@@ -36,7 +32,7 @@ public enum InfoCard {
 	/** Whether the card asks the player something, and tells them nothing: the Storyteller waits for their answer. */
 	public boolean asks() {
 		return switch (this) {
-			case USE_YOUR_ABILITY, MAKE_A_CHOICE, CHOOSE_A_PLAYER, CHOOSE_A_CHARACTER -> true;
+			case USE_YOUR_ABILITY, MAKE_A_CHOICE -> true;
 			default -> false;
 		};
 	}

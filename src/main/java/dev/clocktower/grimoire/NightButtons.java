@@ -1,6 +1,7 @@
 package dev.clocktower.grimoire;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.PieceKind;
 import dev.clocktower.snapshot.Snapshot;
@@ -85,11 +86,11 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 	 * @param prompt  their prompt, if the mod runs their ability and no answer waits. With neither there is only the step
 	 *                itself: Minion or Demon info, or a character run by hand
 	 * @param awaited whether their choice was asked of them tonight and they haven't answered
-	 * @param reply   what they last answered, where their choice is asked of them and that is the last card between the
+	 * @param reply   what they last answered, where their choice is asked of them and that is the last message between the
 	 *                Storyteller and them; else null
 	 */
 	public record Step(Snapshot.SheetStep on, Snapshot.PendingInfo answer, Snapshot.Prompt prompt, boolean awaited,
-	                   Snapshot.NightCard reply, List<Row> rows) {
+	                   Snapshot.NightMessage reply, List<Row> rows) {
 		public Step {
 			rows = List.copyOf(rows);
 		}
@@ -204,13 +205,13 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		int min = prompt.min();
 		// (Asked of the player, unless the choice is one the Storyteller enters: what a dead player chose aloud, say.)
 		boolean asks = prompt.ask();
-		Press ask = new Press.Send(new Action.ShowCard(seat, min == 0 ? "use_your_ability" : "make_a_choice", List.of()));
-		List<Snapshot.NightCard> exchange = asks ? exchange(state, seat) : List.of();
-		Snapshot.NightCard last = exchange.isEmpty() ? null : exchange.getLast();
-		boolean answered = last != null && last.from() == Snapshot.NightCard.From.PLAYER;
-		// Their last card tonight is a question they haven't answered.
+		Press ask = new Press.Send(Action.SendMessage.to(seat, Action.Card.of(min == 0 ? InfoCard.USE_YOUR_ABILITY : InfoCard.MAKE_A_CHOICE)));
+		List<Snapshot.NightMessage> exchange = asks ? exchange(state, seat) : List.of();
+		Snapshot.NightMessage last = exchange.isEmpty() ? null : exchange.getLast();
+		boolean answered = last != null && last.from() == Snapshot.NightMessage.From.PLAYER;
+		// The last message to them tonight asks them something, and they haven't answered.
 		boolean awaited = last != null && !answered
-			&& state.cards().stream().anyMatch(card -> card.asks() && card.id().equals(last.card()));
+			&& last.cards().stream().anyMatch(card -> InfoCard.byId(card.card()).map(InfoCard::asks).orElse(false));
 		boolean ready = (prompt.max() == 0 || picked.size() >= Math.max(1, min)) && (prompt.characters() == 0 || character != null);
 		String beside = min == 0 ? "Nobody" : "Card…";
 		Press onBeside = min == 0 ? work : openCard;
@@ -255,11 +256,12 @@ public record NightButtons(List<ToApply> toApply, Step step, List<Waiting> waiti
 		return new Press.Send(new Action.ApplySuggestion(suggestion.id()));
 	}
 
-	/** Tonight's night cards between the Storyteller and this player, the latest last. */
-	private static List<Snapshot.NightCard> exchange(Snapshot state, int seat) {
+	/** Tonight's messages between the Storyteller and this player, the latest last. */
+	private static List<Snapshot.NightMessage> exchange(Snapshot state, int seat) {
 		for (Snapshot.Seat found : state.seats()) {
 			if (found.id() == seat) {
-				return found.exchange();
+				// (What was said by day is still with them, but not of tonight.)
+				return found.exchange().stream().filter(message -> message.night() == state.night()).toList();
 			}
 		}
 		return List.of();

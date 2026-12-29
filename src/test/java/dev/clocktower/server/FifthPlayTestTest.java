@@ -98,10 +98,12 @@ class FifthPlayTestTest {
 	/** Tonight's cards on a player's screen, each as "card: item, item". */
 	private List<String> cardsOf(Actor who) {
 		List<String> out = new ArrayList<>();
-		for (var card : chat.lastState(who.id()).nightCards()) {
-			List<String> items = new ArrayList<>();
-			card.items().forEach(item -> items.add(item.label()));
-			out.add(card.card() + ": " + String.join(", ", items));
+		for (var message : chat.lastState(who.id()).nightMessages()) {
+			for (var card : message.cards()) {
+				List<String> items = new ArrayList<>();
+				card.items().forEach(item -> items.add(item.label()));
+				out.add(card.card() + ": " + String.join(", ", items));
+			}
 		}
 		return out;
 	}
@@ -218,11 +220,11 @@ class FifthPlayTestTest {
 	void aNightCardIsInTheChatOnceAndTheAnswerIsKeptWithIt() {
 		started();
 		int first = seatOf(1);
-		controller.handleAction(host, new Action.ShowCard(first, "make_a_choice", List.of()));
+		controller.handleAction(host, Action.SendMessage.to(first, new Action.Card("make_a_choice", List.of())));
 		assertEquals(1, toldInChat(p(1), "Make a choice"), "the card's words, once");
 		assertTrue(chat.cards.contains(p(1).id() + ": Make a choice"), "the card itself goes on their screen: " + chat.cards);
 
-		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.player(seatOf(3)))));
+		controller.handleAction(p(1), new Action.Answer(List.of(Action.CardItem.player(seatOf(3)))));
 		assertTrue(chat.received(p(1).id(), "Sent to the Storyteller: Player3"));
 		var told = chat.lastState(p(1).id()).inbox();
 		assertEquals("You answered: Player3", told.getLast(), "kept with what they were told");

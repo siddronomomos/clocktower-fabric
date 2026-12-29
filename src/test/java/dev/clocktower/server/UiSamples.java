@@ -3,6 +3,7 @@ package dev.clocktower.server;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.clocktower.action.Action;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.Team;
 import dev.clocktower.snapshot.Snapshot;
 import dev.clocktower.snapshot.SnapshotJson;
@@ -153,12 +154,12 @@ class UiSamples {
 		if (reader != null) {
 			int seatId = reader.id();
 			if (poisoner != null) {
-				// The Poisoner is asked (the "Choose a player" card, from the list): the helper waits for their answer. They
+				// The Poisoner is asked (the "Make a choice" card): the helper waits for their answer. They
 				// answer on their card: the poison is there to apply, and the helper has moved on.
 				Actor poisonerPlayer = new Actor(UUID.fromString(poisoner.uuid()), poisoner.name(), false);
-				n.handleAction(host, new Action.ShowCard(poisoner.id(), "choose_a_player", List.of()));
+				n.handleAction(host, Action.SendMessage.to(poisoner.id(), Action.Card.of(InfoCard.MAKE_A_CHOICE)));
 				write("9i0b-storyteller-12-official-night-helper-asked.json", nightChat, host.id());
-				n.handleAction(poisonerPlayer, new Action.ReplyToCard(List.of(Action.CardItem.player(seatId))));
+				n.handleAction(poisonerPlayer, new Action.Answer(List.of(Action.CardItem.player(seatId))));
 				write("9i1-storyteller-12-official-night-helper-apply.json", nightChat, host.id());
 				n.handleAction(host, new Action.ApplySuggestion(nightChat.lastState(host.id()).suggestions().get(0).id()));
 			} else {
@@ -187,9 +188,9 @@ class UiSamples {
 		if (woken != null) {
 			int seat = woken.id();
 			Actor player = new Actor(UUID.fromString(woken.uuid()), woken.name(), false);
-			n.handleAction(host, new Action.ShowCard(seat, "use_your_ability", List.of()));
-			n.handleAction(player, new Action.ReplyToCard(List.of(Action.CardItem.word("Yes"), Action.CardItem.player(1), Action.CardItem.player(2))));
-			n.handleAction(host, new Action.ShowCard(seat, "this_player_is", List.of(Action.CardItem.player(1), Action.CardItem.character("imp"), Action.CardItem.word("Evil"))));
+			n.handleAction(host, Action.SendMessage.to(seat, new Action.Card("use_your_ability", List.of())));
+			n.handleAction(player, new Action.Answer(List.of(Action.CardItem.word("Yes"), Action.CardItem.player(1), Action.CardItem.player(2))));
+			n.handleAction(host, Action.SendMessage.to(seat, new Action.Card("this_player_is", List.of(Action.CardItem.player(1), Action.CardItem.character("imp"), Action.CardItem.word("Evil")))));
 			write("9k-storyteller-12-official-nightcard-exchange.json", nightChat, host.id());
 			write("9l-player-12-official-mycards.json", nightChat, player.id());
 		}

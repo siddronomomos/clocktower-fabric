@@ -5,6 +5,7 @@ import dev.clocktower.client.ui.ClickButton;
 import dev.clocktower.client.ui.CtButton;
 import dev.clocktower.client.ui.Ui;
 import dev.clocktower.core.CharacterType;
+import dev.clocktower.core.InfoCard;
 import dev.clocktower.core.NightStep;
 import dev.clocktower.core.PieceKind;
 import dev.clocktower.core.Team;
@@ -60,6 +61,10 @@ final class NightCardScreen extends BoxScreen {
 	 * @param filledIn true if the card put it there itself (it goes again when another card is picked)
 	 */
 	private record Piece(PieceKind kind, String value, String label, boolean filledIn) {
+	}
+
+	/** A card of one of tonight's messages, and who sent it. */
+	private record Said(Snapshot.NightMessage.From from, Snapshot.NightCard card) {
 	}
 
 	private final boolean storyteller;
@@ -120,12 +125,10 @@ final class NightCardScreen extends BoxScreen {
 	}
 
 	/** Tonight's cards and answers, oldest first. */
-	private List<Snapshot.NightCard> exchange() {
-		if (!storyteller) {
-			return ClientState.state().nightCards();
-		}
-		Snapshot.Seat theirs = ClientState.seat(seat);
-		return theirs == null ? List.of() : theirs.exchange();
+	private List<Said> exchange() {
+		Snapshot.Seat theirs = storyteller ? ClientState.seat(seat) : null;
+		List<Snapshot.NightMessage> messages = !storyteller ? ClientState.state().nightMessages() : theirs == null ? List.of() : theirs.exchange();
+		return messages.stream().flatMap(message -> message.cards().stream().map(card -> new Said(message.from(), card))).toList();
 	}
 
 	/** What the night sheet says to do with this player's character tonight; nothing by day, or if they have no line. */
@@ -139,12 +142,7 @@ final class NightCardScreen extends BoxScreen {
 	}
 
 	private static String cardTitle(String id) {
-		for (Snapshot.InfoCard c : ClientState.state().cards()) {
-			if (id.equals(c.id())) {
-				return c.title();
-			}
-		}
-		return id.replace('_', ' ');
+		return InfoCard.byId(id).map(InfoCard::title).orElse("");
 	}
 
 	private static String[] cardLook(String id) {
@@ -424,11 +422,10 @@ final class NightCardScreen extends BoxScreen {
 		}
 		List<Action.CardItem> items = pieces.stream().map(piece -> Action.CardItem.of(piece.kind(), piece.value())).toList();
 		if (storyteller) {
-			// With no card, the first thing added is the card's own words.
-			ClientState.send(new Action.ShowCard(seat, card == null ? "custom" : card, items));
+			ClientState.send(Action.SendMessage.to(seat, new Action.Card(card == null ? "" : card, items)));
 			note = "Sent to " + ClientState.seatName(seat) + ".";
 		} else {
-			ClientState.send(new Action.ReplyToCard(items));
+			ClientState.send(new Action.Answer(items));
 			note = "Sent to the Storyteller.";
 		}
 		pieces.clear();
@@ -488,9 +485,9 @@ final class NightCardScreen extends BoxScreen {
 		g.fill(0, 0, width, height, 0xD0080810);
 		int w = Math.min(width - 16, 720);
 		int left = (width - w) / 2;
-		List<Snapshot.NightCard> exchange = exchange();
+		List<Said> exchange = exchange();
 		// Something new from the other side (a new card; the player's answer): "Sent" was about the one before it.
-		Snapshot.NightCard.From other = storyteller ? Snapshot.NightCard.From.PLAYER : Snapshot.NightCard.From.STORYTELLER;
+		Snapshot.NightMessage.From other = storyteller ? Snapshot.NightMessage.From.PLAYER : Snapshot.NightMessage.From.STORYTELLER;
 		int fromOther = (int) exchange.stream().filter(entry -> entry.from() == other).count();
 		if (fromOther != seenFromOther) {
 			if (seenFromOther >= 0 && fromOther > seenFromOther) {
@@ -510,16 +507,16 @@ final class NightCardScreen extends BoxScreen {
 			}
 		} else {
 			g.centeredText(font, "From the Storyteller", width / 2, 8, Ui.GOLD);
-			Snapshot.NightCard latest = null;
-			for (Snapshot.NightCard entry : exchange) {
-				if (entry.from() == Snapshot.NightCard.From.STORYTELLER) {
+			Said latest = null;
+			for (Said entry : exchange) {
+				if (entry.from() == Snapshot.NightMessage.From.STORYTELLER) {
 					latest = entry;
 				}
 			}
 			if (latest == null) {
 				g.centeredText(font, "Nothing tonight yet.", width / 2, shownCardY + shownCardH / 2 - 4, Ui.TEXT_DIM);
 			} else {
-				drawShownCard(g, latest);
+				drawShownCard(g, latest.card());
 				exchange = new ArrayList<>(exchange);
 				exchange.remove(latest);
 			}
@@ -531,24 +528,13 @@ final class NightCardScreen extends BoxScreen {
 		// Tonight so far, newest last.
 		int from = Math.max(0, exchange.size() - historyLines);
 		int y = historyY;
-		for (Snapshot.NightCard entry : exchange.subList(from, exchange.size())) {
-			boolean theirs = entry.from() == Snapshot.NightCard.From.PLAYER;
+		for (Said entry : exchange.subList(from, exchange.size())) {
+			boolean theirs = entry.from() == Snapshot.NightMessage.From.PLAYER;
 			String who = theirs ? (storyteller ? ClientState.seatName(seat) : "You") + " answered: " : storyteller ? "Shown: " : "Earlier: ";
-			g.centeredText(font, Ui.fit(who + words(entry), w), width / 2, y, theirs ? 0xFF9FE0A0 : Ui.TEXT_DIM);
+			g.centeredText(font, Ui.fit(who + entry.card().words(), w), width / 2, y, theirs ? 0xFF9FE0A0 : Ui.TEXT_DIM);
 			y += 10;
 		}
 		super.extractRenderState(g, mx, my, delta);
-	}
-
-	/** A card or an answer in words: "You are: Good, Empath". */
-	private static String words(Snapshot.NightCard entry) {
-		List<String> parts = new ArrayList<>();
-		for (Snapshot.Shown item : entry.items()) {
-			parts.add(item.label());
-		}
-		String title = entry.title();
-		String on = String.join(", ", parts);
-		return title.isEmpty() ? on : on.isEmpty() ? title : title + ": " + on;
 	}
 
 	/** The player's view of the card they were sent: the card itself, and under it what is on it. */

@@ -101,7 +101,7 @@ final class Nights {
 
 		/** The player in that seat answers the card before them. */
 		void answer(int seat, Action.CardItem... items) {
-			controller.handleAction(players.get(seat - 1), new Action.ReplyToCard(List.of(items)));
+			controller.handleAction(players.get(seat - 1), new Action.Answer(List.of(items)));
 		}
 
 		/** Someone outside the game who opens their grimoire. */
@@ -434,7 +434,7 @@ final class Nights {
 	/** Asked: their answer is awaited. */
 	static Table thePoisonerAsked() {
 		Table t = thePoisonerFirst();
-		t.act(new Action.ShowCard(2, "make_a_choice", List.of()));
+		t.act(Action.SendMessage.to(2, new Action.Card("make_a_choice", List.of())));
 		return t;
 	}
 
@@ -478,7 +478,7 @@ final class Nights {
 	/** Asked: their answer is awaited, and it may be nobody. */
 	static Table theCourtierAsked() {
 		Table t = theCourtier();
-		t.act(new Action.ShowCard(1, "use_your_ability", List.of()));
+		t.act(Action.SendMessage.to(1, new Action.Card("use_your_ability", List.of())));
 		return t;
 	}
 
@@ -493,7 +493,7 @@ final class Nights {
 	/** Asked, the Gambler answers with a player alone: half an answer, kept and not worked out. */
 	static Table theGamblersHalfAnswer() {
 		Table t = theGambler();
-		t.act(new Action.ShowCard(1, "make_a_choice", List.of()));
+		t.act(Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
 		t.answer(1, Action.CardItem.player(2));
 		return t;
 	}

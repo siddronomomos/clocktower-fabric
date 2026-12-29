@@ -140,17 +140,17 @@ class SecondPlayTestTest {
 
 	// ------------------------------------------------------------ night cards
 
-	private List<Snapshot.NightCard> myCards(int n) {
-		return chat.lastState(p(n).id()).nightCards();
+	private List<Snapshot.NightMessage> myMessages(int n) {
+		return chat.lastState(p(n).id()).nightMessages();
 	}
 
 	@Test
 	void aNightCardStaysWithThePlayerInTheOrderItWasPutTogether() {
-		controller.handleAction(host, new Action.ShowCard(1, "this_player_is", List.of(Action.CardItem.player(2), Action.CardItem.character("poisoner"), Action.CardItem.word("Evil"))));
-		var cards = myCards(1);
-		assertEquals(1, cards.size());
-		var card = cards.get(0);
-		assertEquals(Snapshot.NightCard.From.STORYTELLER, card.from());
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("this_player_is", List.of(Action.CardItem.player(2), Action.CardItem.character("poisoner"), Action.CardItem.word("Evil")))));
+		assertEquals(1, myMessages(1).size());
+		assertEquals(Snapshot.NightMessage.From.STORYTELLER, myMessages(1).getFirst().from());
+		assertEquals(1, myMessages(1).getFirst().cards().size());
+		var card = myMessages(1).getFirst().cards().getFirst();
 		assertEquals("this_player_is", card.card());
 		assertEquals("This player is", card.title());
 		assertEquals(List.of(new Snapshot.Shown(PieceKind.PLAYER, "2", "Player2"), new Snapshot.Shown(PieceKind.CHARACTER, "poisoner", "Poisoner"),
@@ -158,47 +158,47 @@ class SecondPlayTestTest {
 		// Their game opens it, they are awake, and nobody else has it.
 		assertTrue(chat.opened.contains(p(1).id() + " cards -1"), chat.opened.toString());
 		assertTrue(seatForHost(1).awake());
-		assertEquals(0, myCards(2).size());
+		assertEquals(0, myMessages(2).size());
 		// The Storyteller sees the same exchange on that seat.
 		assertEquals(1, seatForHost(1).exchange().size());
 	}
 
 	@Test
 	void thePlayerAnswersAndTheStorytellerIsToldAtOnce() {
-		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.word("Yes"))));
-		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't shown you a card"), "nothing to answer yet");
+		controller.handleAction(p(1), new Action.Answer(List.of(Action.CardItem.word("Yes"))));
+		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't sent you a message"), "nothing to answer yet");
 
-		controller.handleAction(host, new Action.ShowCard(1, "make_a_choice", List.of()));
-		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.player(3), Action.CardItem.word("Got it"))));
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
+		controller.handleAction(p(1), new Action.Answer(List.of(Action.CardItem.player(3), Action.CardItem.word("Got it"))));
 		Line told = chat.lines(host.id()).stream().filter(l -> l.text().contains("Player1 answers")).findFirst().orElseThrow();
 		assertTrue(told.text().contains("Player3, Got it"), told.text());
 		assertTrue(told.buttons().stream().anyMatch(b -> b.label().equals("[Card]") && b.command().endsWith("st card 1")), "with a way back to their card");
-		assertEquals(2, myCards(1).size());
-		assertEquals(Snapshot.NightCard.From.PLAYER, myCards(1).get(1).from());
+		assertEquals(2, myMessages(1).size());
+		assertEquals(Snapshot.NightMessage.From.PLAYER, myMessages(1).get(1).from());
 		assertEquals(2, seatForHost(1).exchange().size());
 		// Someone else's seat is not a way to speak for them, and an empty answer says nothing.
-		controller.handleAction(p(1), new Action.ReplyToCard(List.of()));
-		assertEquals(2, myCards(1).size());
+		controller.handleAction(p(1), new Action.Answer(List.of()));
+		assertEquals(2, myMessages(1).size());
 	}
 
 	@Test
 	void theNightsCardsAreGoneWhenDayComes() {
-		controller.handleAction(host, new Action.ShowCard(1, "use_your_ability", List.of()));
-		controller.handleAction(host, new Action.ShowCard(1, "custom", List.of(Action.CardItem.word("3"))));
-		assertEquals(2, myCards(1).size(), "words alone are a card too");
-		assertEquals("", myCards(1).get(1).card());
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("use_your_ability", List.of())));
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("", List.of(Action.CardItem.word("3")))));
+		assertEquals(2, myMessages(1).size(), "words alone are a card too");
+		assertEquals("", myMessages(1).get(1).cards().getFirst().card());
 		controller.next(host);
-		assertEquals(0, myCards(1).size());
+		assertEquals(0, myMessages(1).size());
 		assertEquals(0, seatForHost(1).exchange().size());
-		controller.handleAction(p(1), new Action.ReplyToCard(List.of(Action.CardItem.word("Yes"))));
-		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't shown you a card"));
+		controller.handleAction(p(1), new Action.Answer(List.of(Action.CardItem.word("Yes"))));
+		assertTrue(chat.texts(p(1).id()).getLast().contains("hasn't sent you a message"));
 	}
 
 	@Test
 	void aYouAreCardPutTogetherInTheQueueStillTellsThePlayerWhoTheyAre() {
 		controller.handleAction(host, new Action.Assign(1, "investigator"));
 		controller.handleAction(host, new Action.SetTeam(1, "evil"));
-		controller.handleAction(host, new Action.ShowCard(1, "you_are", List.of(Action.CardItem.word("Evil"), Action.CardItem.character("investigator"))));
+		controller.handleAction(host, Action.SendMessage.to(1, new Action.Card("you_are", List.of(Action.CardItem.word("Evil"), Action.CardItem.character("investigator")))));
 		var me = chat.lastState(p(1).id()).me();
 		assertEquals("investigator", me.character().id());
 		assertEquals(Team.EVIL, me.team());

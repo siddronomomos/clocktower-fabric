@@ -132,7 +132,7 @@ class NightButtonsTest {
 	}
 
 	private static Press ask(int seat, String card) {
-		return send(new Action.ShowCard(seat, card, List.of()));
+		return send(Action.SendMessage.to(seat, new Action.Card(card, List.of())));
 	}
 
 	private static Press apply(NightButtons night) {
@@ -165,7 +165,7 @@ class NightButtonsTest {
 				// They were asked: they answer with as many players as their choice takes, seat 1 first.
 				Snapshot.Prompt asked = night.step().prompt();
 				Action.CardItem[] choice = IntStream.rangeClosed(1, asked.max()).mapToObj(Action.CardItem::player).toArray(Action.CardItem[]::new);
-				sent.add(new Action.ReplyToCard(List.of(choice)));
+				sent.add(new Action.Answer(List.of(choice)));
 				t.answer(asked.seat(), choice);
 			} else {
 				assertNull(night.space(), "nothing is left for the key");
@@ -174,10 +174,10 @@ class NightButtonsTest {
 		}
 		assertTrue(over, "the night ends within thirty turns");
 		assertEquals(List.of("Give", "Give", "Ask", "Apply", "Send", "Send", "Send", "Send", "Ask", "Send"), pressed);
-		assertEquals(List.of(new Action.MinionInfo(), new Action.DemonInfo(), new Action.ShowCard(2, "make_a_choice", List.of()),
-			new Action.ReplyToCard(List.of(Action.CardItem.player(1))), new Action.ApplySuggestion(1), new Action.SendInfo(1),
-			new Action.SendInfo(7), new Action.SendInfo(3), new Action.SendInfo(5), new Action.ShowCard(6, "make_a_choice", List.of()),
-			new Action.ReplyToCard(List.of(Action.CardItem.player(1), Action.CardItem.player(2))), new Action.SendInfo(6)), sent);
+		assertEquals(List.of(new Action.MinionInfo(), new Action.DemonInfo(), Action.SendMessage.to(2, new Action.Card("make_a_choice", List.of())),
+			new Action.Answer(List.of(Action.CardItem.player(1))), new Action.ApplySuggestion(1), new Action.SendInfo(1),
+			new Action.SendInfo(7), new Action.SendInfo(3), new Action.SendInfo(5), Action.SendMessage.to(6, new Action.Card("make_a_choice", List.of())),
+			new Action.Answer(List.of(Action.CardItem.player(1), Action.CardItem.player(2))), new Action.SendInfo(6)), sent);
 		Snapshot end = t.state();
 		assertNull(buttons(t).step(), "the helper is on no step");
 		assertTrue(end.nightSheet().stream().filter(step -> step.kind() != NightStep.Kind.DUSK && step.kind() != NightStep.Kind.DAWN)
@@ -349,8 +349,8 @@ class NightButtonsTest {
 		assertEquals(workOut(1, List.of(1), List.of()), night.space());
 		// A card that asks, shown to them by hand, leaves the choice the Storyteller's to enter: no question waits.
 		t = Nights.theDeadMoonchild();
-		t.act(new Action.ShowCard(1, "make_a_choice", List.of()));
-		assertEquals("make_a_choice", t.state().seats().getFirst().exchange().getLast().card());
+		t.act(Action.SendMessage.to(1, new Action.Card("make_a_choice", List.of())));
+		assertEquals("Make a choice", t.state().seats().getFirst().exchange().getLast().words());
 		night = buttons(t);
 		assertEquals(List.of("[Nobody] [Card…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
@@ -391,7 +391,7 @@ class NightButtonsTest {
 	void aLastCardThatAsksNothingLeavesAskTheFirstButton() {
 		Table t = Nights.thePoisonerAfterMinionInfo();
 		Snapshot.Seat poisoner = t.state().seats().get(1);
-		assertEquals("this_is_the_demon", poisoner.exchange().getLast().card());
+		assertEquals("This is the Demon: jeb_", poisoner.exchange().getLast().words());
 		NightButtons night = buttons(t);
 		assertEquals(List.of("[Ask]* [Card…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
@@ -403,7 +403,7 @@ class NightButtonsTest {
 		assertEquals(List.of("[Ask]* [Card…]", "[Character…]", "[Go to them] [Skip]"), read(night.step()));
 		assertFalse(night.step().awaited());
 		assertEquals(t.state().seats().getFirst().exchange().getLast(), night.step().reply());
-		assertEquals(List.of(PieceKind.PLAYER), night.step().reply().items().stream().map(Snapshot.Shown::kind).toList());
+		assertEquals(List.of(PieceKind.PLAYER), night.step().reply().cards().getFirst().items().stream().map(Snapshot.Shown::kind).toList());
 	}
 
 	// ------------------------------------------------------------ the space bar never ends the game
